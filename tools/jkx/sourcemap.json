@@ -10614,6 +10614,1170 @@
       "responsibility": "player.academy-traversal",
       "caller": "EnterCinematic and ChangePlayerModel",
       "decision": "Clear Academy-only maneuver state on takeover or model replacement using effective actor variant."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/BobaFett.inl:jkxStormtrooper::BobaReceiver",
+          "commit": "e67bfe26353b",
+          "digest": "8bda4cb3c79c1df86f3189ef6edb954182d980eafb9d56860685b0c6e3ea28a1"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/ai/BobaFett.inl:jkxStormtrooper::BobaUpdate",
+          "commit": "0ff0d321d28f",
+          "digest": "cc2c867c9fb144941909217d00e10830fabfaedbb62b85cd747399122197294c"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.specialist-bounty",
+      "caller": "ThinkNPC and State_Trooper",
+      "decision": "Identify a living Academy Boba, then defer normal weapon tactics while disarmed. Bounty tactics and ordinary trooper orders share the actor."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/BobaFett.inl:jkxStormtrooper::State_BobaFlame",
+          "commit": "0ff0d321d28f",
+          "digest": "a21cb5d0dcd2fd3899d832e5d04082af12030d5728b00153bb334618d31e2b18"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.boba-flame",
+      "caller": "Torso_Flame state registration",
+      "decision": "Keep flame ownership only before the deadline with a live shooter and opponent."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/Force.inl:JediForceJK3",
+          "commit": "358aeedae32e",
+          "digest": "2e2f3ff082f982929be8dfa777cdcea1cbeefe2262f7a46cfe7768d13cea32c9"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "jedi.power-arbitration",
+      "caller": "TryForcePower",
+      "decision": "Jedi_CombatDistance reserves ongoing powers first. Below 75 percent health and with 20 energy, try close Drain before distant Heal, Protect, Absorb and Rage."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/Force.inl:UpdateJediForceJK3",
+          "commit": "358aeedae32e",
+          "digest": "5973e6ce111a2290473ffa88f3a6f31d4e0a3fcbd602462cf013be59490bd045"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "jedi.power-arbitration",
+      "caller": "ThinkNPC",
+      "decision": "Cancel queued Drain and healing on death or lost control. Heal one point at a time every 50 or 200 ms depending on rank and stop Drain on enemy loss."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/Howler.cpp:Draw",
+          "commit": "16129531f436",
+          "digest": "6189e1a5efbfd62126e9531f5037c6e6682d16572a41c7f24cd25c026e40db54"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/ai/Howler.cpp:jkxHowler::Bolt",
+          "commit": "16129531f436",
+          "digest": "d05556efe7d38ddeea79c1e253e2b1dfc9fb533c14335f2abe910d236a2854cf"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.specialist-howler",
+      "caller": "Howl, TryDamage and Attack",
+      "decision": "Resolve named rig joints for contact and FX. Inclusive random bounds use the same saved game stream as other NPC actions."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/Howler.cpp:jkxHowler::EnemyDown",
+          "commit": "16129531f436",
+          "digest": "fde3b323de7e3ba97d27c768cc3330eeb233d416d5dc5e6173c38f7e18a8ccaa"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.howler-contact",
+      "caller": "Attack and State_Howler",
+      "decision": "Check a victim's current leg knockdown before pursuing a downed-target attack."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/Howler.cpp:jkxHowler::Gait",
+          "commit": "16129531f436",
+          "digest": "f4fb18dde110ad2955bd60376a552d2399145e6f95c66cbb629a1aeca5c66c15"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.howler-pursuit",
+      "caller": "Attack and State_Howler",
+      "decision": "Only switch the full-body gait when the animation exists and differs from the active clip."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/Howler.cpp:jkxHowler::PlayPainSound",
+          "commit": "19d36bdfae20",
+          "digest": "d196dd2d18824a081b8a2b76ba384668851b9703d9462f5837004da80f03e18f"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/ai/Howler.cpp:jkxHowler::Think",
+          "commit": "19d36bdfae20",
+          "digest": "bfb691ff802c97312bc557b402774e04793a66d1e84d47d8b20391fbf0d01fcc"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.howler-sonic",
+      "caller": "Pain and Howler Think",
+      "decision": "Pain immediately stops the howl. Sonic presentation also expires under its own deadline independently of attack state."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/Infantry.h:BobaBetterPoint",
+          "commit": "845d5038e4fe",
+          "digest": "f0a6d68cd5ac55884947119899c0f6659393c964870e17610d4ad7c4321346d5"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.specialist-bounty",
+      "caller": "BobaPoint",
+      "decision": "Within 2048 units prefer predicted escape positions over unpredicted ones and resolve equal prediction quality by distance."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/Infantry.h:BobaDirection",
+          "commit": "e67bfe26353b",
+          "digest": "46749ba519546db68165e0a238f07bc363dfd6bbd7bb2312703d2339893f4909"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/ai/Infantry.h:BobaResponse",
+          "commit": "e67bfe26353b",
+          "digest": "41cf02e4f9bfcf4ceba5cd02a48f039e685768839887edbbd953098da5f926a1"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.boba-knockdown",
+      "caller": "BobaStopKnockdown",
+      "decision": "Forward projection thresholds of plus or minus 0.4 distinguish longitudinal reactions. Evading selects between a roll and a flip."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/Infantry.h:BobaFleeBonus",
+          "commit": "0ff0d321d28f",
+          "digest": "634a562d1ee12843e3b1da890863b250bbc647340a7c4bf9ba1a24979a6f7aac"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.boba-survival",
+      "caller": "BobaUpdate",
+      "decision": "Award one extra second of escape time per count short of six."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/Infantry.h:BobaRocketRange",
+          "commit": "0ff0d321d28f",
+          "digest": "435c92703b2a42685f3ead253f0c98e457e2e5072395dafbead8a1674ee738a3"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/ai/Infantry.h:BobaSniperReady",
+          "commit": "2b66984a0a3d",
+          "digest": "35210b8cbbd403622ec7aac2f59d0ec2e3a043f91c5b138285f0c1b506b01b24"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.specialist-bounty",
+      "caller": "BobaTacticsSelect and BobaUpdate",
+      "decision": "Rockets require range strictly between 300 and 2000. Sniping requires arrival within 50 and less than one second out of sight."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/Infantry.h:HazardStumble",
+          "commit": "c3ca5631bb6d",
+          "digest": "ef340c0f224037fc3513d64364f71bd91e3ed37b0be88ebd24fb31179f453b6e"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/ai/Troop.inl:jkxStormtrooper::ForceThrowReceiver",
+          "commit": "c3ca5631bb6d",
+          "digest": "823898dcd5f30e8c83da58fd321cdea541a16dc13fcbd93428b97e0fdc6425e7"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/ai/Troop.inl:jkxStormtrooper::ReceiveForceThrow",
+          "commit": "c3ca5631bb6d",
+          "digest": "2241327d23da8c2367d12d096f18c8151f8332bd42eadda43018483fa5feec7e"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.hazard-throw",
+      "caller": "ForceThrowable and ApplyForceThrow",
+      "decision": "Route Boba separately from the Hazard trooper. At rank three, front alignment relative to Pull selects the positive stumble or the reverse response."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/Infantry.h:JetJumpRange",
+          "commit": "d54677cdcce9",
+          "digest": "f9c929f96faddce049daf257d5048faabb219f1df874e9f1249fde4a826588c8"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/ai/RocketTrooper.inl:jkxStormtrooper::CheckJetJump",
+          "commit": "d54677cdcce9",
+          "digest": "a299cb81da631e246dfec84d666bb0b9ab40cbb6054b5debff952aa523416476"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.jet-jump",
+      "caller": "RocketTrooperJK3 and BobaUpdate",
+      "decision": "Check grounded, idle jetpack and navigation permission first. Rocket troopers allow a 1200-unit span versus 750 for ordinary pilots."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/Infantry.h:NoghriMelee",
+          "commit": "2d73441334f1",
+          "digest": "8cfce376a3bd3e434401f84dcf934d6f2cee4a44ccb2bc4c0e16bdcb3432f362"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.specialist-noghri",
+      "caller": "UsesAlternateFire",
+      "decision": "Select close combat strictly below a 48-unit distance."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/Infantry.h:RangedOrderJK3",
+          "commit": "a9193908e7bb",
+          "digest": "13718ae431a6fc355d07fbe81b253f28c7de526d8dd6d61164c3888211134ea2"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.specialist-dispatch",
+      "caller": "RangedAttackJK3",
+      "decision": "Dispatch by equipped weapon and alternate mode. Snipers use approach, scope or aim, while thrown attacks test clearance before pursuit."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/Infantry.h:RocketBackoffDelay",
+          "commit": "4f637774a58a",
+          "digest": "7149ad72991cd03780bf8f864db2f168830eec5dfd71fa63b0d65bdc093c9436"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.specialist-rocket",
+      "caller": "AdjustFlySpeed",
+      "decision": "Reset backoff delay while backing or at 50 health or less. Otherwise decrement it or take the supplied draw."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/Infantry.h:RocketHeightLimit",
+          "commit": "61b4a1e7fc1c",
+          "digest": "05f6ab437a29d48bcab451fa0997b4b64f49b7cef6ba8d5a19cf29cd1d9ee640"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/ai/Infantry.h:RocketMaintainHeight",
+          "commit": "61b4a1e7fc1c",
+          "digest": "04c07406b5564ebc708926afb150eb0b120b2c0694a92282f1d2e5b3afb2740b"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.specialist-rocket",
+      "caller": "AdjustFlySpeed",
+      "decision": "Scale the height limit up to 200 at 512 horizontal units and correct vertical speed by direction and excess."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/Infantry.h:RocketHoming",
+          "commit": "e9256cb071a4",
+          "digest": "73bd9d7734b4dd9fbe1714da5134a3fd4695ce69925d18bfc00be8c0a0a20bc3"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/ai/Infantry.h:RocketShotSafe",
+          "commit": "74952fda3e92",
+          "digest": "8e1c044436775747fb38aa8661f66a5047ee2912b61787365838b22fbfca50ca"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.specialist-rocket",
+      "caller": "CheckAction_RangedAttack",
+      "decision": "Test explosive proximity inside 128 before permitting the shot. Homing requires primary mode and a zero draw."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/Infantry.h:SniperLagSteps",
+          "commit": "a9193908e7bb",
+          "digest": "43bb2425208d30238e4dd6f0eeeefe145c54c630da9c756dc0e881c6473ad8b8"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/ai/Infantry.h:SniperMiss",
+          "commit": "c78e75408160",
+          "digest": "7ab25a5f5583212d911ae924f82fabf331e959b23eac8ca269c453b47cac46a9"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.specialist-sniper",
+      "caller": "RangedAttackJK3 and SniperFaceEnemyJK3",
+      "decision": "Reduce target history lag by aim and difficulty. Scripted misses require range beyond 256 and remaining miss allowance."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/Infantry.h:TroopCanFire",
+          "commit": "197e8f6816f4",
+          "digest": "f2d4df8083badf785aaeebd9bd68af6efad6499fea982f7bb5d1a8a0f4389cf9"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/ai/Infantry.h:TroopCanKneel",
+          "commit": "197e8f6816f4",
+          "digest": "1257a09ca7b22f71bb53aaf5974ef37813552667d7db85351f1866fa01fd9d36"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.specialist-troop",
+      "caller": "TrooperThinkJK3",
+      "decision": "Fire from position with an observation under 1500 ms old. Kneeling requires stationary posture and an expired kneel timer."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/Infantry.h:TroopEligible",
+          "commit": "3692097243ea",
+          "digest": "5531f4bfb557224c0369e1d34ed8727487b8e312c56f74912d5630eaca43218c"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/ai/Troop.inl:jkxStormtrooper::TrooperThinkJK3",
+          "commit": "3692097243ea",
+          "digest": "3a72e22316f5ecd6481af79a12ecbebc8fdc03cbe2e280e859de429b77e5890c"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.specialist-dispatch",
+      "caller": "ThinkNPC and State_Trooper",
+      "decision": "Require no_groups and an eligible equipped weapon before the Academy troop controller can own the tactical tick."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/Infantry.h:TroopPointPass",
+          "commit": "d06efde7f235",
+          "digest": "bd857789d6b4ab78254312427c12779141c20ea644e319e44b4d903488f29bd2"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/ai/Troop.inl:jkxStormtrooper::TroopFlank",
+          "commit": "d06efde7f235",
+          "digest": "e676979e3deba1725053368388c244acf1aac0d53b2539e9577e64d953f9e0b0"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.troop-flank",
+      "caller": "ThinkNPC and TrooperThinkJK3",
+      "decision": "Retain active flank points by spawn identity. Rank candidate passes by cover, approach and flank tests."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/Infantry.h:TroopRow",
+          "commit": "3692097243ea",
+          "digest": "def5129b2c9c93032d93db9b5577b9dba14b1cdd28d43b709f13f931d2eda8dc"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/ai/Infantry.h:TroopSide",
+          "commit": "3692097243ea",
+          "digest": "8aa7123377c31d0c263d6de61173d8aef98db27b0c261b61eed14aa4d565dc5c"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.specialist-troop",
+      "caller": "TrooperThinkJK3",
+      "decision": "Place the leader centrally and alternate sides per row, spacing Hazard troopers 50 units laterally versus 20 for others."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/Infantry.h:TrooperSmackAway",
+          "commit": "fb5e7df586c8",
+          "digest": "0d6f64e2a3d3b481c85015e0d2265ad76ecfcf5384acc3ea4e1d5a8f395d6d48"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.specialist-troop",
+      "caller": "TrooperThinkJK3",
+      "decision": "Only a standing shooter with a muzzle under 40 units away can smack aside a misaligned or obstructed threat."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/Infantry.h:TuskenAttack",
+          "commit": "2d73441334f1",
+          "digest": "2994d006df408a6c9c5621724b371d6098ab652be8e77168f1306a79c9177e26"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.specialist-tusken",
+      "caller": "UsesAlternateFire and TuskenAttackJK3",
+      "decision": "Rifle alternate mode enters sniper handling before distance-driven pursuit, alternate melee and short strikes."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/JediSpecial.inl:KyleCanDoGrab",
+          "commit": "105c97c93596",
+          "digest": "cde9197c1983c5d7369532a801871ddce7439372256ff5fabe6422b20ca4afee"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/ai/JediTactics.h:KyleGrabRange",
+          "commit": "105c97c93596",
+          "digest": "cda1511504a8ebf67882f8e503287fa0f9e16d441efd6c90998fde75670e4f06"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "jedi.kyle-grab",
+      "caller": "TrySpecialJK3 and InSpecialMoveJK3",
+      "decision": "Validate Kyle eligibility, vertical offset within eight and initial distance at most 100. Hand reach is limited to 72."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::CultistDestroyer",
+          "commit": "3fca9b02af00",
+          "digest": "e18eab8cb5b294d72c5582edb0bdcd3f64ca3fc0c647f31bfe2b2cd8e3649a06"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::DestroyerAttackJK3",
+          "commit": "3fca9b02af00",
+          "digest": "eed5c575466f98615bfb5364ad7c2d9784b1dfaa079dc9ada0b0db3fea21a9d1"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/ai/JediTactics.h:DestroyerCommitJK3",
+          "commit": "3fca9b02af00",
+          "digest": "79c413b3168564bdf01cdb4b6ec560236b1ec9cc34430eb408f66abb5c934a70"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "jedi.destroyer",
+      "caller": "ThinkNPC and DestroyerAttackJK3",
+      "decision": "Match the Academy Reborn melee destroyer profile, start Rage and commit after ally delay at truncated reach 32 or less."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::DestroyerFinishJK3",
+          "commit": "3fca9b02af00",
+          "digest": "93a081fadf7c939d4673256d3632490fe5428d80dbffcadb5b337b900eaa3fe9"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "jedi.destroyer",
+      "caller": "InSpecialMoveJK3",
+      "decision": "Face the enemy through commitment and guard the terminal event with destroyerExploded."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::EndSpecialJK3",
+          "commit": "aafb2c142927",
+          "digest": "18418e5e6f8cb24999c0efea0f45289987c65fa1cbbac9f1271121d3fc38f401"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::InSpecialMoveJK3",
+          "commit": "aafb2c142927",
+          "digest": "569773ffef75aed5c0c0bdc35e6702256ef6a2097fbeb601bacb33c95bc099b8"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::StartSpecialJK3",
+          "commit": "aafb2c142927",
+          "digest": "b4cf4320bf4a0116e426b3e111d69c80f396df982a91caee62bac13b64797d57"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "jedi.special-phase",
+      "caller": "ThinkNPC, OnDeath and TrySpecialJK3",
+      "decision": "Enter the recovery phase before stopping movement. Give Destroyer priority during active specials and clear temporary channel ownership on termination."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::ScepterDamageJK3",
+          "commit": "aafb2c142927",
+          "digest": "98fb2edddcb545c9b438ca67a62e305db3d26b7962ae43daebefc30afaff3d08"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "jedi.scepter-contact",
+      "caller": "InSpecialMoveJK3",
+      "decision": "Require the equipped offhand and its hilt data before the staff can deliver damage or a slam knockdown."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::TrySpecialJK3",
+          "commit": "aafb2c142927",
+          "digest": "d16286fc99e405fe0c1b3acd87490bee315ad0aa0cff16dcaf591a75c7a87678"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "jedi.special-phase",
+      "caller": "CombatDistance",
+      "decision": "Reject autonomous specials during scripts, cinematic control, committed moves, non-ready phases or saber flight."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/JediTactics.h:JediButterflyJK3",
+          "commit": "e2a3f27bad3b",
+          "digest": "05f223fe50413e003492bdda4cdbbd23ddb6646844ce6a2f4f04378f243d2be6"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "jedi.evade",
+      "caller": "SaberBlockAt",
+      "decision": "Only a free fast-class actor with charge 225 can pass the one-in-three butterfly draw before Alora-specific selection."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/JediTactics.h:JediGripFacingJK3",
+          "commit": "f7ed76bd2377",
+          "digest": "b89e73da8093b5737d09796d9e5224935c61b6f0293ec848310327ac2a803e97"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "jedi.power-arbitration",
+      "caller": "TryForcePower",
+      "decision": "Require Grip facing within 20 degrees horizontally and 30 vertically."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/JediTactics.h:JediHasOffhandJK3",
+          "commit": "9efc343d36e8",
+          "digest": "29be5e84feb2f33cb876dedb6e2e3ac079bf58d06285bcaf15a1282da8c39e16"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "saber.mount",
+      "caller": "ActiveOffhandJK3",
+      "decision": "Require dual style, blade index eight and an equipped active offhand for the second-hilt path."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/JediTactics.h:JediLockPressChanceJK3",
+          "commit": "e63a82559ff3",
+          "digest": "c102a50c8f6b9df4ab59840ee1a21abe5b2d760e8b0d82423618b2d46adc01be"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "jedi.attack",
+      "caller": "AttackDecide",
+      "decision": "Prioritize boss, elite and shadow or fencer probabilities before using rank for lock pressure."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/JediTactics.h:JediPowerScaleJK3",
+          "commit": "f7ed76bd2377",
+          "digest": "a1fe3a0b9a81859615f7ce45491981b8e6f2a06b7ae600ccacdadfd37908e6ef"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "jedi.power-arbitration",
+      "caller": "TryForcePower",
+      "decision": "Kyle boss receives the fixed bound before difficulty-scaled boss-versus-player and master cases."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/JediTactics.h:JediSaberStyleJK3",
+          "commit": "4e99eeb16d9a",
+          "digest": "6478f000fe68f46eb2b9036afe2b635b93b29db4e451d5d69e66bea0102120a8"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "jedi.style",
+      "caller": "SaberStyleJK3",
+      "decision": "Prefer a fixed style before clamping a request into the seven-style range. Validate against the known style mask."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/JediTactics.h:JediStartBackOffJK3",
+          "commit": "e63a82559ff3",
+          "digest": "744fcfed159b2b1cae68871d20f56117c853c3cb2c026135eee7de4197ede119"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "jedi.distance",
+      "caller": "CombatDistance",
+      "decision": "Rank controls the randomized decision to begin backing off."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/JediTactics.h:JediWallReleaseJK3",
+          "commit": "0c3ace3ccdca",
+          "digest": "ac27f618757bb514fa4ac7c517fd94fd0541930b6583a7957f47919e31907356"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "jedi.evade",
+      "caller": "SaberBlockAt",
+      "decision": "A wall release must move to the matching side with more than 400 ms both elapsed and remaining."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/JediTactics.h:KothosOrder",
+          "commit": "522ec254680c",
+          "digest": "01c47bf704be8a1773974d755b4b18433fcf4e1b66a65c8e79d6fcafe1c4819b"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/ai/Kothos.inl:jkxJedi::UpdateTwinsJK3",
+          "commit": "522ec254680c",
+          "digest": "47ef81f47866c756b87cf8c757e953221a19f7ee520fa5976754e60ffb11c697"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.specialist-kothos",
+      "caller": "ThinkNPC and UpdateTwinsJK3",
+      "decision": "Prioritize an eligible heal within 256 and clear sight, otherwise follow. Test the difficulty-scaled retreat radius before choosing whether to hold."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/Navigation.inl:jkxNPC::FleeingJK3",
+          "commit": "2203b52d4b18",
+          "digest": "904597becbd30b94911e18c92859d3eedaa9dfe52d13ae797bf679beaa1f10b7"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/ai/Navigation.inl:jkxNPC::UpdateFleeJK3",
+          "commit": "46c7bffe7ad6",
+          "digest": "020ccc766be177a7a91d2e9d518e2a3b824187983e22ad1cbc46702dd2e242bc"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.flee",
+      "caller": "UpdateFleeOrder and UpdateWeaponGoal",
+      "decision": "Distinguish authored flight from disarmed retreat and refresh visible threat information before choosing the retreat goal."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/Navigation.inl:jkxNPC::SafePathExistsJK3",
+          "commit": "596a4a46516a",
+          "digest": "c3090d3b9eaf5f45ec13ba8a5f800056f2b51be58f79c042c749573243fe45b3"
+        }
+      ],
+      "kind": "mixed",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.flee",
+      "caller": "MoveToRetreatPoint, TroopFlank and UpdateWeaponGoal",
+      "decision": "JKX rejects invalid areas and tests route safety using native AAS path decisions."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/Navigation.inl:jkxNPC::UpdateWanderJK3",
+          "commit": "46c7bffe7ad6",
+          "digest": "693464a38d99bf690df6d9b7b78b9ebb3284664b5c727af3d71c0f38503a43e4"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.wander",
+      "caller": "UpdateWaypointOrder",
+      "decision": "Treat a blocked move as stalled after one second without progress before changing the wandering destination."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/RocketTrooper.inl:JetEffect",
+          "commit": "a9399f8d49c4",
+          "digest": "1d86ce99af2c7c02426c859cb9f2db2bc621a70117c0fda776163f1b693b6fc4"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.specialist-rocket",
+      "caller": "ThinkNPC and BobaUpdate",
+      "decision": "Schedule jet effects independently by attachment tag and authored interval."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/RocketTrooper.inl:jkxStormtrooper::AdjustFlySpeed",
+          "commit": "61b4a1e7fc1c",
+          "digest": "ae1d1068393b5ecb7406f7f6b60d147429e27484163ab36ca8efe0ea5652569d"
+        }
+      ],
+      "kind": "mixed",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.specialist-rocket",
+      "caller": "FlyMove",
+      "decision": "Keep the native AI velocity adjustment, then apply Academy jetpack height and attack spacing for a live enemy reference."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/RocketTrooper.inl:jkxStormtrooper::FlyStartJK3",
+          "commit": "74952fda3e92",
+          "digest": "8d11f800686b1f91806e478b129d5669984dce4d56de0851faa88dbba37c6233"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/ai/RocketTrooper.inl:jkxStormtrooper::FlyStopJK3",
+          "commit": "74952fda3e92",
+          "digest": "0d4a2edd5c4fef60d51cdf8063227d2838f68f26742d066a4d6332e293046dc1"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.jet-cycle",
+      "caller": "RocketTrooperJK3, BobaUpdate and ThinkNPC",
+      "decision": "Refuse a second activation or one during recharge. Clear airborne deadlines on landing or forced stop."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/RocketTrooper.inl:jkxStormtrooper::RocketTrooperJK3",
+          "commit": "74952fda3e92",
+          "digest": "7e8065c7e11e07cd73ad396cfd67bf1eaf9a733571505c26ae74be3126b08feb"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.specialist-rocket",
+      "caller": "State_Trooper",
+      "decision": "Require an armed rocket trooper before choosing the aerial branch instead of ordinary ground behavior."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/Seeker.cpp:jkxSeeker::Spawn",
+          "commit": "c17f6d932ea0",
+          "digest": "53e0afe59cce0bcd06fccbb5a3d2e587557dbc0adcd5b166aaf88adede38ffcf"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.specialist-seeker-ai",
+      "caller": "Seeker spawn callback",
+      "decision": "Initialize orbit phase, body contents, damageability and active thinking."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/Seeker.cpp:jkxSeeker::Visible",
+          "commit": "c17f6d932ea0",
+          "digest": "1441e2661974a76f74f9d469955ea95860aebbb930059f13c0cb3aabd537adc5"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.seeker-acquisition",
+      "caller": "FindEnemy and Think",
+      "decision": "Reject dead, hidden, protected, untargetable and nonhostile actors before the seeker visibility test."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/ai/Troop.inl:jkxStormtrooper::StartReaction",
+          "commit": "fb5e7df586c8",
+          "digest": "67a3379df8b5afb1e12b1362d9bbdead4b55aea14207a701f4cf5288faa10c75"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/ai/Troop.inl:jkxStormtrooper::State_Reaction",
+          "commit": "fb5e7df586c8",
+          "digest": "0769aaf4027498d1feb8e67c97aa70a221eb0fac8d8836ff72754b16ae0312d1"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/ai/Troop.inl:jkxStormtrooper::UpdateReaction",
+          "commit": "fb5e7df586c8",
+          "digest": "a4b872cacbac5c4de7e3d3d583e0129e005527cd922d4fd2fc2d6c8b75651812"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.specialist-reaction",
+      "caller": "SpecialistReaction registration, Think and ReceiveForceThrow",
+      "decision": "Validate pose availability and script ownership before claiming channels. The state waits for the separate update to release the reaction."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/force/Drain.inl:CheckForceDraineeStopMe",
+          "commit": "d1972bd7743d",
+          "digest": "6e31a83362d5da451d32ef09f72f911cfd7caf834cd791ca2315f028cafecb81"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/force/Drain.inl:Drainable",
+          "commit": "d1972bd7743d",
+          "digest": "99d3fabd3b1a8eaada7d89e8d639804cde6fab752763b6d72860bdb4a8912474"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "force.drain",
+      "caller": "ForceDrainJK3",
+      "decision": "Require a different living damageable actor and give eligible Jedi the BreakForceJK3 interruption before processing the transfer."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/force/Drain.inl:DrainTrace",
+          "commit": "3a1365bddb00",
+          "digest": "79e81b1e2e948b796c532e9ae456cb93ec4b2ff66d9e829db11d41105919bec4"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "force.drain",
+      "caller": "ForceDrainJK3",
+      "decision": "Trace the shot bounds excluding the caster and return the first native entity hit."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/force/Drain.inl:StopDrain",
+          "commit": "3a1365bddb00",
+          "digest": "9a5c404f631207742596c696c97029a9a7e2266e001bdaa152bc07bf1ac4dec6"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "force.drain",
+      "caller": "ForcePowerStopJK3",
+      "decision": "Remember whether Drain had a victim before clearing the target key and ending grab ownership."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/force/Policy.h:AbsorbGain",
+          "commit": "c70a3908f49f",
+          "digest": "2d54e22ba05550c79fd711f92f6789db3984428bdabc6e554cda7c451a700bb8"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "force.absorb",
+      "caller": "AbsorbConversion",
+      "decision": "Zero spend or rank returns nothing. Positive spend below three returns one, larger amounts scale whole thirds by rank."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/force/Policy.h:BreakForceBound",
+          "commit": "d1972bd7743d",
+          "digest": "22dce823ba2a4197af103be6e056c7cadac71badc6892d0f23c158c00d5c22f0"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "force.grip",
+      "caller": "BreakForceJK3",
+      "decision": "Compute a lower-bounded resistance roll from evasion, difficulty and the distinction between Grip, Drain and a grab."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/force/Policy.h:DrainAmount",
+          "commit": "c70a3908f49f",
+          "digest": "6f0a5d990ac95cf32efa99d5749d2043db1ee2161eeda7378c47691d1d2bee43"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "force.drain",
+      "caller": "ForceDrainDamage",
+      "decision": "Subtract Absorb from rank with a zero floor. Without Absorb add four for a grab or one at range."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/force/Policy.h:ForceGestureJK3",
+          "commit": "261de1bc26c9",
+          "digest": "6814c1935587bd9296cdacad3d57ecb8e86071cb75ec6cbe49e79715f2cecff5"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "force.lifecycle",
+      "caller": "ForcePowerStartJK3",
+      "decision": "Paired combat and rank three suppress the normal gesture for eligible defensive powers."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/force/Policy.h:HealAmountJK3",
+          "commit": "358aeedae32e",
+          "digest": "809aa2697cf7513022aeb1662fb457f2af4d27470ffeafb8ad124db2dce76c7e"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "force.heal",
+      "caller": "ForceHeal and UpdateJK2ForceHeal",
+      "decision": "Award three, two or one health per Academy heal step by difficulty."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/force/Policy.h:LightningInFOV",
+          "commit": "5a73b003b2aa",
+          "digest": "ab0620ca7c199581fa25c84a70be50b4e625dd3de6247aa002603f279b9efbfb"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "force.lightning",
+      "caller": "BlockLightningJK3",
+      "decision": "Admit defensive facing within 20 degrees yaw and 35 pitch inclusive."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/force/Policy.h:RageAttackPower",
+          "commit": "b676d69ca601",
+          "digest": "c171f3bca5c309e62498e417f998c4c46d98d31046509f878b3554515b26a715"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/force/Policy.h:RageFireTime",
+          "commit": "b676d69ca601",
+          "digest": "07e25fa322a8e5f98ef025f3a2e05257ca4bf39f18fa4197b74ad73bda923443"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "force.rage",
+      "caller": "SubmitBlade and Profile",
+      "decision": "Preserve zero attack power. Active Rage raises power and shortens fire delay to three quarters, while recovery reduces power and lengthens delay."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/force/Policy.h:RageInterval",
+          "commit": "c70a3908f49f",
+          "digest": "89535e3232400fb07f461c56f1298199e41651fec83b0a184f988c3703040336"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/force/Policy.h:RageRecovery",
+          "commit": "c70a3908f49f",
+          "digest": "cd2eca375a26d9309852794b89b6021d9220ed6bd85cc11ee108051bedfb8f13"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "force.rage",
+      "caller": "ForcePowersUpdateJK3 and ForcePowerStopJK3",
+      "decision": "Drain at intervals of 100, 250 or 500 ms by rank. Deduct unused duration from ten seconds of recovery."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/force/Policy.h:SightVisible",
+          "commit": "358aeedae32e",
+          "digest": "809174f4ee70db10ffeaac950e9ad9a4c482c83d64203dca783f7b5d6a433dff"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "force.seeing",
+      "caller": "PresentSight",
+      "decision": "Allow hints at any active rank. Otherwise require an actor or rank two and test near distance or the narrowing cone out to 1024, 2048 or 4096."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/force/Powers.inl:ForceSoundJK3",
+          "commit": "2d81aaaa99fb",
+          "digest": "d7974b6b3d51ecf9dfbbc466b181aad232d28d3fb14b7f549762cb463bbcc19d"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "force.lifecycle",
+      "caller": "ForcePowerStartJK3, AbsorbConversion and ForceDamage",
+      "decision": "Resolve Academy sound declarations and submit only available cues."
     }
   ],
   "responsibilities": [
