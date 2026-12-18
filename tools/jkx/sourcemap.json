@@ -39347,13 +39347,13 @@
                 "usr": "c:@S@jkxHowler@F@State_Howler#&1$@S@stateParms_t#",
                 "kind": "CXXMethod",
                 "context": [],
-                "line": 260,
+                "line": 302,
                 "column": 1,
-                "endLine": 344,
+                "endLine": 409,
                 "endColumn": 2,
                 "provisional": false,
-                "fingerprint": "a416a8457cc5cc919d94e70ffdbacda1aef9e167083719ebda9693452af11f75",
-                "structure": "32b9adfe92310548ab5f8e0ca2effa2f9962bd7d49acfb71e0fc80bfb77b1469",
+                "fingerprint": "84a23d32fcdefa1ef40286737da380991aa37b79baa327ac7a1b6f745d85abe4",
+                "structure": "ac813ac1033dfde76671a7963a3fbf34428a629c510759aa326458d260d435eb",
                 "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
                 "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
                 "guards": [],
@@ -39850,6 +39850,21 @@
                   },
                   {
                     "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
                     "name": "SRESULT_WAIT",
                     "usr": "c:@E@stateResult_t@SRESULT_WAIT"
                   },
@@ -40089,36 +40104,6 @@
                     "usr": "c:@E@stateResult_t@SRESULT_WAIT"
                   },
                   {
-                    "kind": "DeclRef",
-                    "name": "now",
-                    "usr": ""
-                  },
-                  {
-                    "kind": "Member",
-                    "name": "GetInt",
-                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
-                  },
-                  {
-                    "kind": "Member",
-                    "name": "spawnArgs",
-                    "usr": "c:@S@idEntity@FI@spawnArgs"
-                  },
-                  {
-                    "kind": "DeclRef",
-                    "name": "now",
-                    "usr": ""
-                  },
-                  {
-                    "kind": "Member",
-                    "name": "GetInt",
-                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
-                  },
-                  {
-                    "kind": "Member",
-                    "name": "spawnArgs",
-                    "usr": "c:@S@idEntity@FI@spawnArgs"
-                  },
-                  {
                     "kind": "Member",
                     "name": "GetBool",
                     "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
@@ -40129,6 +40114,236 @@
                     "usr": "c:@S@idEntity@FI@spawnArgs"
                   },
                   {
+                    "kind": "Member",
+                    "name": "AnimNum",
+                    "usr": "c:@S@idAnimBlend@F@AnimNum#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "CurrentAnim",
+                    "usr": "c:@S@idAnimator@F@CurrentAnim#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "animator",
+                    "usr": "c:@S@idAnimatedEntity@FI@animator"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ANIMCHANNEL_ALL",
+                    "usr": "c:Anim.h@ANIMCHANNEL_ALL"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "moving",
+                    "usr": "c:@S@idMoveState@S@movementFlags_s@FI@moving"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fl",
+                    "usr": "c:@S@idMoveState@FI@fl"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "move",
+                    "usr": "c:@S@idAI@FI@move"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "current",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetAnim",
+                    "usr": "c:@S@idAnimator@F@GetAnim#*1C#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "animator",
+                    "usr": "c:@S@idAnimatedEntity@FI@animator"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "moving",
+                    "usr": "c:@S@idMoveState@S@movementFlags_s@FI@moving"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fl",
+                    "usr": "c:@S@idMoveState@FI@fl"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "move",
+                    "usr": "c:@S@idAI@FI@move"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "current",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetAnim",
+                    "usr": "c:@S@idAnimator@F@GetAnim#*1C#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "animator",
+                    "usr": "c:@S@idAnimatedEntity@FI@animator"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "berserk",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "wasWalking",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "wasRunning",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Draw",
+                    "usr": "c:Howler.cpp@aN@F@Draw#I#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "wasWalking",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "LengthSqr",
+                    "usr": "c:@S@idVec3@F@LengthSqr#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "offset",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Draw",
+                    "usr": "c:Howler.cpp@aN@F@Draw#I#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "StopMove",
+                    "usr": "c:@S@idAI@F@StopMove#$@EA@moveStatus_t#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MOVE_STATUS_DONE",
+                    "usr": "c:@EA@moveStatus_t@MOVE_STATUS_DONE"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Gait",
+                    "usr": "c:@S@jkxHowler@F@Gait#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SRESULT_WAIT",
+                    "usr": "c:@E@stateResult_t@SRESULT_WAIT"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "wasWalking",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Draw",
+                    "usr": "c:Howler.cpp@aN@F@Draw#I#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Draw",
+                    "usr": "c:Howler.cpp@aN@F@Draw#I#I#"
+                  },
+                  {
                     "kind": "DeclRef",
                     "name": "Draw",
                     "usr": "c:Howler.cpp@aN@F@Draw#I#I#"
@@ -40172,6 +40387,26 @@
                     "kind": "DeclRef",
                     "name": "Draw",
                     "usr": "c:Howler.cpp@aN@F@Draw#I#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Draw",
+                    "usr": "c:Howler.cpp@aN@F@Draw#I#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "visible",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "berserk",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "randomJump",
+                    "usr": ""
                   },
                   {
                     "kind": "Member",
@@ -40189,29 +40424,29 @@
                     "usr": "c:@S@idAI@FI@move"
                   },
                   {
+                    "kind": "Member",
+                    "name": "TryJump",
+                    "usr": "c:@S@jkxHowler@F@TryJump#&1$@S@idVec3#"
+                  },
+                  {
                     "kind": "DeclRef",
-                    "name": "visible",
+                    "name": "offset",
                     "usr": ""
                   },
                   {
                     "kind": "DeclRef",
-                    "name": "Draw",
-                    "usr": "c:Howler.cpp@aN@F@Draw#I#I#"
-                  },
-                  {
-                    "kind": "Member",
-                    "name": "GetBool",
-                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
-                  },
-                  {
-                    "kind": "Member",
-                    "name": "spawnArgs",
-                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                    "name": "SRESULT_WAIT",
+                    "usr": "c:@E@stateResult_t@SRESULT_WAIT"
                   },
                   {
                     "kind": "Member",
                     "name": "MoveToEnemy",
                     "usr": "c:@S@idAI@F@MoveToEnemy#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "randomJump",
+                    "usr": ""
                   },
                   {
                     "kind": "Member",
@@ -40222,6 +40457,11 @@
                     "kind": "DeclRef",
                     "name": "offset",
                     "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Gait",
+                    "usr": "c:@S@jkxHowler@F@Gait#*1C#"
                   },
                   {
                     "kind": "DeclRef",
@@ -40747,6 +40987,1432 @@
                   }
                 ]
               }
+            }
+          ],
+          "history": [
+            {
+              "notes": "Reviewed NPC_BSHowler_Default, Howler_Move and NPC_TryJump. Gait expiry and visible leap requests restored. Q4 hull checks support around the enemy. Wall backup and failed escape remain partial.",
+              "evidence": "jkx-npc-source-inventory.md#academy-howler-combat",
+              "impacts": [
+                {
+                  "id": "npc.specialist-howler",
+                  "variant": "jk3sp",
+                  "chain": [
+                    "npc.specialist-howler.sp.1"
+                  ],
+                  "axes": [
+                    "behavior",
+                    "callTree",
+                    "structure"
+                  ],
+                  "runtime": true
+                }
+              ],
+              "previous": [
+                {
+                  "file": "src/game/jkx/jk3sp/ai/Howler.cpp",
+                  "function": "jkxHowler::State_Howler",
+                  "usr": "c:@S@jkxHowler@F@State_Howler#&1$@S@stateParms_t#",
+                  "kind": "CXXMethod",
+                  "context": [],
+                  "line": 260,
+                  "column": 1,
+                  "endLine": 344,
+                  "endColumn": 2,
+                  "provisional": false,
+                  "fingerprint": "a416a8457cc5cc919d94e70ffdbacda1aef9e167083719ebda9693452af11f75",
+                  "structure": "32b9adfe92310548ab5f8e0ca2effa2f9962bd7d49acfb71e0fc80bfb77b1469",
+                  "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "guards": [],
+                  "dependencies": [
+                    {
+                      "kind": "Member",
+                      "name": "AcademyBehavior",
+                      "usr": "c:@S@jkxNPC@F@AcademyBehavior#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "scripted",
+                      "usr": "c:@S@idAI@S@aiFlags_s@FI@scripted"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "aifl",
+                      "usr": "c:@S@idAI@FI@aifl"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "CinematicOwnsBehavior",
+                      "usr": "c:@S@jkxNPC@F@CinematicOwnsBehavior#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "State_DefaultCombat",
+                      "usr": "c:@S@jkxNPC@F@State_DefaultCombat#&1$@S@stateParms_t#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "parms",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "time",
+                      "usr": "c:@S@idGameLocal@FI@time"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "health",
+                      "usr": "c:@S@idEntity@FI@health"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "IsFrozenSolid",
+                      "usr": "c:@S@idAI@F@IsFrozenSolid#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "now",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetInt",
+                      "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "SRESULT_WAIT",
+                      "usr": "c:@E@stateResult_t@SRESULT_WAIT"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "allowAnimMove",
+                      "usr": "c:@S@idMoveState@S@movementFlags_s@FI@allowAnimMove"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "fl",
+                      "usr": "c:@S@idMoveState@FI@fl"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "move",
+                      "usr": "c:@S@idAI@FI@move"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "now",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetInt",
+                      "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "SRESULT_WAIT",
+                      "usr": "c:@E@stateResult_t@SRESULT_WAIT"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "SetInt",
+                      "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "now",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "SpeakHowler",
+                      "usr": "c:@S@jkxHowler@F@SpeakHowler#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "now",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetInt",
+                      "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Attack",
+                      "usr": "c:@S@jkxHowler@F@Attack#f#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "SRESULT_WAIT",
+                      "usr": "c:@E@stateResult_t@SRESULT_WAIT"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "operator idEntity *",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "ent",
+                      "usr": "c:@S@rvAIEnemy_s@FI@ent"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "enemy",
+                      "usr": "c:@S@idAI@FI@enemy"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "health",
+                      "usr": "c:@S@idEntity@FI@health"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator->",
+                      "usr": "c:@ST>1#T@idEntityPtr@F@operator->#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "ent",
+                      "usr": "c:@S@rvAIEnemy_s@FI@ent"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "enemy",
+                      "usr": "c:@S@idAI@FI@enemy"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "ClearEnemy",
+                      "usr": "c:@S@idAI@F@ClearEnemy#b#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "operator idEntity *",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "ent",
+                      "usr": "c:@S@rvAIEnemy_s@FI@ent"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "enemy",
+                      "usr": "c:@S@idAI@FI@enemy"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "CheckForEnemy",
+                      "usr": "c:@S@jkxNPC@F@CheckForEnemy#b#b#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "operator idEntity *",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "ent",
+                      "usr": "c:@S@rvAIEnemy_s@FI@ent"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "enemy",
+                      "usr": "c:@S@idAI@FI@enemy"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Gait",
+                      "usr": "c:@S@jkxHowler@F@Gait#*1C#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "moving",
+                      "usr": "c:@S@idMoveState@S@movementFlags_s@FI@moving"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "fl",
+                      "usr": "c:@S@idMoveState@FI@fl"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "move",
+                      "usr": "c:@S@idAI@FI@move"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "SRESULT_WAIT",
+                      "usr": "c:@E@stateResult_t@SRESULT_WAIT"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator-",
+                      "usr": "c:@S@idVec3@F@operator-#&1$@S@idVec3#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetOrigin",
+                      "usr": "c:@S@idPhysics@F@GetOrigin#I#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetPhysics",
+                      "usr": "c:@S@idEntity@F@GetPhysics#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator->",
+                      "usr": "c:@ST>1#T@idEntityPtr@F@operator->#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "ent",
+                      "usr": "c:@S@rvAIEnemy_s@FI@ent"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "enemy",
+                      "usr": "c:@S@idAI@FI@enemy"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetOrigin",
+                      "usr": "c:@S@idPhysics_Actor@F@GetOrigin#I#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "physicsObj",
+                      "usr": "c:@S@idAI@FI@physicsObj"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Length",
+                      "usr": "c:@S@idVec2@F@Length#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "ToVec2",
+                      "usr": "c:@S@idVec3@F@ToVec2#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "offset",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "CanSee",
+                      "usr": "c:@S@idActor@F@CanSee#*1$@S@idEntity#b#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "operator idEntity *",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "ent",
+                      "usr": "c:@S@rvAIEnemy_s@FI@ent"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "enemy",
+                      "usr": "c:@S@idAI@FI@enemy"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "now",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetInt",
+                      "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "SetInt",
+                      "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "Max",
+                      "usr": "c:@FT@>1#TMax#t0.0#S0_#S0_#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetInt",
+                      "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "SetInt",
+                      "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "now",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "now",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetInt",
+                      "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "now",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetInt",
+                      "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "distance",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "moveCommand",
+                      "usr": "c:@S@idMoveState@FI@moveCommand"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "move",
+                      "usr": "c:@S@idAI@FI@move"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "MOVE_OUT_OF_RANGE",
+                      "usr": "c:@EA@aiMoveCommand_t@MOVE_OUT_OF_RANGE"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "MoveOutOfRange",
+                      "usr": "c:@S@idAI@F@MoveOutOfRange#*$@S@idEntity#f#f#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "operator idEntity *",
+                      "usr": "c:@S@idAI@F@MoveOutOfRange#*$@S@idEntity#f#f#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "ent",
+                      "usr": "c:@S@rvAIEnemy_s@FI@ent"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "enemy",
+                      "usr": "c:@S@idAI@FI@enemy"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "SetInt",
+                      "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetInt",
+                      "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Gait",
+                      "usr": "c:@S@jkxHowler@F@Gait#*1C#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "moving",
+                      "usr": "c:@S@idMoveState@S@movementFlags_s@FI@moving"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "fl",
+                      "usr": "c:@S@idMoveState@FI@fl"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "move",
+                      "usr": "c:@S@idAI@FI@move"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "SRESULT_WAIT",
+                      "usr": "c:@E@stateResult_t@SRESULT_WAIT"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetInt",
+                      "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "SetBool",
+                      "usr": "c:@S@idDict@F@SetBool#*1C#b#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "visible",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "visible",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "SetInt",
+                      "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "now",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "Draw",
+                      "usr": "c:Howler.cpp@aN@F@Draw#I#I#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "StopMove",
+                      "usr": "c:@S@idAI@F@StopMove#$@EA@moveStatus_t#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "MOVE_STATUS_DONE",
+                      "usr": "c:@EA@moveStatus_t@MOVE_STATUS_DONE"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Delete",
+                      "usr": "c:@S@idDict@F@Delete#*1C#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetBool",
+                      "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetInt",
+                      "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "Draw",
+                      "usr": "c:Howler.cpp@aN@F@Draw#I#I#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "SetBool",
+                      "usr": "c:@S@idDict@F@SetBool#*1C#b#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "OnGround",
+                      "usr": "c:@S@idPhysics_Monster@F@OnGround#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "physicsObj",
+                      "usr": "c:@S@idAI@FI@physicsObj"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "AnimNum",
+                      "usr": "c:@S@idAnimBlend@F@AnimNum#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "CurrentAnim",
+                      "usr": "c:@S@idAnimator@F@CurrentAnim#I#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "animator",
+                      "usr": "c:@S@idAnimatedEntity@FI@animator"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "ANIMCHANNEL_ALL",
+                      "usr": "c:Anim.h@ANIMCHANNEL_ALL"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetAnim",
+                      "usr": "c:@S@idAnimator@F@GetAnim#*1C#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "animator",
+                      "usr": "c:@S@idAnimatedEntity@FI@animator"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "TryDamage",
+                      "usr": "c:@S@jkxHowler@F@TryDamage#b#I#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "SRESULT_WAIT",
+                      "usr": "c:@E@stateResult_t@SRESULT_WAIT"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "visible",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "distance",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "EnemyDown",
+                      "usr": "c:@S@jkxHowler@F@EnemyDown#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "TurnToward",
+                      "usr": "c:@S@idAI@F@TurnToward#&1$@S@idVec3#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetOrigin",
+                      "usr": "c:@S@idPhysics@F@GetOrigin#I#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetPhysics",
+                      "usr": "c:@S@idEntity@F@GetPhysics#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator->",
+                      "usr": "c:@ST>1#T@idEntityPtr@F@operator->#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "ent",
+                      "usr": "c:@S@rvAIEnemy_s@FI@ent"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "enemy",
+                      "usr": "c:@S@idAI@FI@enemy"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Attack",
+                      "usr": "c:@S@jkxHowler@F@Attack#f#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "distance",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "now",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetInt",
+                      "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Gait",
+                      "usr": "c:@S@jkxHowler@F@Gait#*1C#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "SRESULT_WAIT",
+                      "usr": "c:@E@stateResult_t@SRESULT_WAIT"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "now",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetInt",
+                      "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "now",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetInt",
+                      "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetBool",
+                      "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "Draw",
+                      "usr": "c:Howler.cpp@aN@F@Draw#I#I#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "SetInt",
+                      "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "now",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "Draw",
+                      "usr": "c:Howler.cpp@aN@F@Draw#I#I#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "SetInt",
+                      "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "now",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "Draw",
+                      "usr": "c:Howler.cpp@aN@F@Draw#I#I#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "blocked",
+                      "usr": "c:@S@idMoveState@S@movementFlags_s@FI@blocked"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "fl",
+                      "usr": "c:@S@idMoveState@FI@fl"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "move",
+                      "usr": "c:@S@idAI@FI@move"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "visible",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "Draw",
+                      "usr": "c:Howler.cpp@aN@F@Draw#I#I#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetBool",
+                      "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "MoveToEnemy",
+                      "usr": "c:@S@idAI@F@MoveToEnemy#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "TryJump",
+                      "usr": "c:@S@jkxHowler@F@TryJump#&1$@S@idVec3#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "offset",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "SRESULT_WAIT",
+                      "usr": "c:@E@stateResult_t@SRESULT_WAIT"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Gait",
+                      "usr": "c:@S@jkxHowler@F@Gait#*1C#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "now",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetInt",
+                      "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "SRESULT_WAIT",
+                      "usr": "c:@E@stateResult_t@SRESULT_WAIT"
+                    }
+                  ]
+                },
+                {
+                  "file": "src/game/jkx/jk3sp/ai/Howler.cpp",
+                  "function": "jkxHowler::Attack",
+                  "usr": "c:@S@jkxHowler@F@Attack#f#",
+                  "kind": "CXXMethod",
+                  "context": [],
+                  "line": 162,
+                  "column": 1,
+                  "endLine": 206,
+                  "endColumn": 2,
+                  "provisional": false,
+                  "fingerprint": "df2e963b382a845c5232856cbf2864844cc3eddf0278244aaeb4c041f78dffca",
+                  "structure": "a1681fc57cfb5bb50bae9660a345b630895bf23433746556205dc9f1cd943b51",
+                  "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "guards": [],
+                  "dependencies": [
+                    {
+                      "kind": "Member",
+                      "name": "time",
+                      "usr": "c:@S@idGameLocal@FI@time"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "now",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetInt",
+                      "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "StopMove",
+                      "usr": "c:@S@idAI@F@StopMove#$@EA@moveStatus_t#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "MOVE_STATUS_DONE",
+                      "usr": "c:@EA@moveStatus_t@MOVE_STATUS_DONE"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "distance",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "EnemyDown",
+                      "usr": "c:@S@jkxHowler@F@EnemyDown#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "Draw",
+                      "usr": "c:Howler.cpp@aN@F@Draw#I#I#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "distance",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "Draw",
+                      "usr": "c:Howler.cpp@aN@F@Draw#I#I#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "attack",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "attack",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetAnim",
+                      "usr": "c:@S@idAnimator@F@GetAnim#*1C#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "animator",
+                      "usr": "c:@S@idAnimatedEntity@FI@animator"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "clip",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "anim",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Warning",
+                      "usr": "c:@S@idGameLocal@F@Warning#*1C.#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "clip",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetName",
+                      "usr": "c:@S@idEntity@F@GetName#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "PlayAnim",
+                      "usr": "c:@S@idAnimator@F@PlayAnim#I#I#I#I#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "animator",
+                      "usr": "c:@S@idAnimatedEntity@FI@animator"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "ANIMCHANNEL_ALL",
+                      "usr": "c:Anim.h@ANIMCHANNEL_ALL"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "anim",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "now",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "attack",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "SetLinearVelocity",
+                      "usr": "c:@S@idPhysics_Monster@F@SetLinearVelocity#&1$@S@idVec3#I#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "physicsObj",
+                      "usr": "c:@S@idAI@FI@physicsObj"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator+",
+                      "usr": "c:@S@idVec3@F@operator+#&1$@S@idVec3#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator*",
+                      "usr": "c:@S@idVec3@F@operator*#f#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator[]",
+                      "usr": "c:@S@idMat3@F@operator[]#I#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "viewAxis",
+                      "usr": "c:@S@idActor@FI@viewAxis"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "distance",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "now",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "AnimLength",
+                      "usr": "c:@S@idAnimator@F@AnimLength#I#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "animator",
+                      "usr": "c:@S@idAnimatedEntity@FI@animator"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "anim",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "SetInt",
+                      "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "attack",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "SetInt",
+                      "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "now",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "SetInt",
+                      "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "end",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "SetInt",
+                      "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "end",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetBool",
+                      "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "Draw",
+                      "usr": "c:Howler.cpp@aN@F@Draw#I#I#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "SetBool",
+                      "usr": "c:@S@idDict@F@SetBool#*1C#b#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "SetInt",
+                      "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "SetInt",
+                      "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "end",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "DebugActions",
+                      "usr": "c:@S@idAI@F@DebugActions#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Printf",
+                      "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetName",
+                      "usr": "c:@S@idEntity@F@GetName#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "clip",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "distance",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "end",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "now",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetInt",
+                      "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetInt",
+                      "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "now",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetInt",
+                      "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetBool",
+                      "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "left",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Gait",
+                      "usr": "c:@S@jkxHowler@F@Gait#*1C#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "attack",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "elapsed",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "left",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "TryDamage",
+                      "usr": "c:@S@jkxHowler@F@TryDamage#b#I#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "damage",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "attack",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "elapsed",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "left",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "TryDamage",
+                      "usr": "c:@S@jkxHowler@F@TryDamage#b#I#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "damage",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "attack",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "elapsed",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "left",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Howl",
+                      "usr": "c:@S@jkxHowler@F@Howl#"
+                    }
+                  ]
+                }
+              ]
             }
           ]
         }
