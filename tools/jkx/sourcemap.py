@@ -323,6 +323,16 @@ def evaluate(register, index, records, audit=None, *, discovery_rows=None):
                         "Invalid exclusion")
                 details.append(f"{prefix} · N/A. {row['excluded']}")
                 continue
+            if "scopePending" in row:
+                require(row["scopePending"] is True and v not in register["approvedScope"]
+                        and row["source"] == [] and row["classification"] == "unresolved"
+                        and set(row) == {"scopePending", "source", "notes", "classification", "reference",
+                                         "status", "reconciliation"}
+                        and set(row["status"].values()) == {"open"} and set(results.values()) == {"pending"}
+                        and "#" in row["reference"], f"Invalid pending scope {key}/{v}")
+                scores[v][area].update(score(parent, row, register["baseline"]))
+                details.append(f"{prefix} · Pending source identification. {row['notes']}")
+                continue
             require(row["source"] and len(set(row["source"])) == len(row["source"]), "Duplicate or absent source")
             sources = [resolve(index, ROOTS[v] + name) for name in row["source"]]
             for source in sources:

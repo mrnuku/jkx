@@ -103,6 +103,34 @@ class DashboardTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Conflicting"):
             self.evaluate()
 
+    def test_retired_proposals_require_real_targets_and_distinct_sources(self):
+        baseline = self.evaluate()[2]
+        item = {"target": "player.jump", "reference": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
+                "definitions": {"jk2sp": ["jump:Check"]}}
+        self.data["consolidation"] = {"player.start": item}
+        self.assertEqual(self.evaluate()[2], baseline)
+        self.assertIn("1 joined", self.report())
+        self.data["consolidation"]["player.repeat"] = item
+        with self.assertRaisesRegex(ValueError, "Invalid consolidation"):
+            self.evaluate()
+        del self.data["consolidation"]["player.repeat"]
+        item["target"] = "player.absent"
+        with self.assertRaisesRegex(ValueError, "Invalid consolidation"):
+            self.evaluate()
+
+    def test_unlocated_variant_stays_in_scope_without_credit(self):
+        self.row.pop("reviewed")
+        self.row.pop("owner")
+        self.row.update(scopePending=True, source=[], classification="unresolved",
+                        reference="jkx-modes-source-inventory.md#spawn-and-session-discovery",
+                        status={"a": "open", "b": "open"})
+        self.assertEqual(self.evaluate()[2]["jk2sp"]["player"]["open"], 3)
+        with patch.dict(self.row["status"], {"a": "blocked"}), self.assertRaisesRegex(ValueError, "pending scope"):
+            self.evaluate()
+        self.data["approvedScope"]["jk2sp"] = "attempt"
+        with self.assertRaisesRegex(ValueError, "pending scope"):
+            self.evaluate()
+
     def test_documented_dependency_stays_open(self):
         root = sourcemap.ROOTS["jk2sp"]
         self.records["jk2sp"][root + "jump", 1, "Blocked"] = ("player", "U")
