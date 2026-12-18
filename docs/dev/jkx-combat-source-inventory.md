@@ -534,6 +534,10 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 - **JK3SP** · partial · `combat.knockdown-entry.sp.owner1` · `src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::StaffKnockdown`. The staff contact path rejects active falls and selected rolls before initiating knockdown. This covers a weapon case, not every damage source.
 - **JK3MP** · partial · `combat.knockdown-entry.mp.owner2` · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::KnockDown`. ForceKickFlip enters predicted Knockdown with a deadline. Weapon and general damage entry conditions require separate comparison.
 
+Additional variants reviewed against `2909bd671`
+
+- **JK2MP** · partial · `combat.knockdown-entry.mp.owner1` · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ApplyThrow`. ForceThrow calls ApplyThrow after target trace. ThrowKnockdown requires rank 3, weaker defense and distance at most 128, then starts QuickKnockdown for 1100 ms (2ace42277). The rank passed here lacks the retail Absorb conversion.
+
 ### Implementation combat-npc-pain-pose
 
 [Choose NPC pain animation by hit region](#scope-combat-npc-pain-pose)

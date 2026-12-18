@@ -1835,6 +1835,10 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 - **JK3SP** · missing. Low-health Boba leads eligible enemy shots using missile speed by weapon and fire mode. BobaFett tactical selection and NPC_Weapon launch do not perform that pre-fire speed lookup.
 - **JK3MP** · blocked. NPC_AI_Jedi uses the speed table for Boba aim leading. No corresponding MP Boba NPC dispatch is established. Player bots use an independent aiming rule.
 
+Additional variants reviewed against `2909bd671`
+
+- **JK2MP** · implemented · `weapon.missile-speed.mp.owner1` · `src/game/jkx/mp/ai/Bot.cpp:BotAimLeading`. StandardBotAI passes the current weapon slot to BotWeaponCanLead at accuracy divided by skill at most eight. BotAimLeading uses normalized enemy velocity, summed absolute components capped at 400 and the retail integer distance factor. All seven weapon coefficients agree (32e5ce342).
+
 ### Implementation weapon-mp-concussion
 
 [Fire the multiplayer concussion weapon](#scope-weapon-mp-concussion)
@@ -1931,6 +1935,10 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 - **JK2MP, JK3MP** · partial · `weapon.turret-missile.mp.owner1` · `src/game/jkx/ai/PortableSentry.cpp:jkxPortableSentry::Fire`. ThinkMP calls Fire for sentry bolts credited to the deployer. Missile ignore rules and any independent turbolaser path remain unverified.
 - **JK3SP** · blocked. CeilingTurret rejects Academy at spawn. Portable sentry bolts do not supply the g_turret.cpp turbolaser launch path.
+
+Additional variants reviewed against `2909bd671`
+
+- **JK2SP** · partial · `weapon.turret-missile.sp.owner1` · `src/game/jkx/ai/CeilingTurret.cpp:jkxCeilingTurret::Fire`. jkxCeilingTurret::Think takes the transformed muzzle and calls Fire after the shot deadline. Fire spawns and launches the configured projectile with turret damage scaling. The panel turret emplaced-gun launch is not covered.
 
 ### Implementation weapon-wampa-timing
 
