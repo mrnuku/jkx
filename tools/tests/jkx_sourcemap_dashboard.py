@@ -103,6 +103,20 @@ class DashboardTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Conflicting"):
             self.evaluate()
 
+    def test_native_leads_prioritize_observed_decisions_without_transferring_credit(self):
+        self.row["decisionOwner"] = {"a": "Q4", "b": "JKX"}
+        self.parent["variants"]["jk3mp"]["ownershipPlan"] = {
+            "owner": "Q4", "confidence": "Expected", "basis": "Retail"}
+        mapped, reviewed, *_ = self.evaluate()
+        found = sourcemap.discovery.classify(sourcemap, self.data, {}, self.records, mapped, reviewed)
+        before = deepcopy(found)
+        result = sourcemap.discovery.export(sourcemap, self.data, found, {})
+        self.assertEqual(found, before)
+        self.assertEqual(result["queue"][0]["nativeLeads"], [
+            dict(source="jk2sp/jump:Move", relation="definition", owner="Q4", basis="player.jump")])
+        self.assertEqual(result["summary"]["jk3mp"].get("native", 0), 0)
+        self.assertIn("Q4 definition", sourcemap.discovery.review_queue(sourcemap, result, native_only=True))
+
     def test_independent_reviews_do_not_change_scores_or_scope(self):
         before, after = {}, {}
         scores = self.evaluate(before)[2]
