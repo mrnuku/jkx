@@ -1094,3 +1094,236 @@ These definitions already had candidate assignments. The findings below confirm 
 
 - mapped `mission.objectives` · JK2SP × 2, JK3SP × 2 · `OBJ_LoadMissionObjectives`, `OBJ_SaveMissionObjectives`. MX02 covers campaign objective state. OBJ_LoadObjectiveData and OBJ_SaveObjectiveData transfer the mission_objectives array in the OBJT chunk. Scope concerns this data only, not whole-save equivalence or failure conversion.
 - mapped `npc.cinematic` · JK3SP × 1 · `Q3_SetFireWeaponNoAnim`. CQuake3GameInterface::Set switches SCF_FIRE_WEAPON_NO_ANIM. NPC_BSCinematic gates direct FireWeapon by NoAnimFireDelay and resets it via NPC_AttackDebounceForWeapon. Only this consumer is in cinematic scope. ShootThink also uses the timing helper.
+
+### Retail first icarus
+
+Follow script dispatch from typed operands to the receiver and completion. Compare named target resolution separately from the prior Q3_Use evidence under mission.affect when promoting proposals.
+
+- supporting `mission.camera-follow` · JK2SP × 5, JK3SP × 5 · `CGCam_Distance`, `CGCam_FollowDisable`, `CGCam_TrackEntUpdate`. Manage camera distance and stop entity tracking or following without ending the shot.
+- new `mission.letterbox` · JK2SP × 2, JK3SP × 2 · `CGCam_DrawWideScreen`, `CGCam_UpdateBarFade`. Update and draw the widescreen bars independently of a camera color fade.
+- new `mission.camera-ownership` · JK2SP × 2, JK3SP × 2 · `CGCam_Init`, `CMD_CGCam_Disable`. Initialize camera state and transfer active view control when cinematics begin or end.
+- new `mission.camera-roll` · JK2SP × 2, JK3SP × 2 · `CGCam_Roll`, `CGCam_SetRoll`. Change scripted roll independently of position and pan.
+- supporting `mission.camera` · JK2SP × 3, JK3SP × 3 · `CGCam_SetAngles`, `CGCam_SetPosition`, `CGCam_Update`. Initialize and update camera pose, roll and lens interpolation and process manual release.
+- new `mission.camera-zoom` · JK2SP × 1, JK3SP × 3 · `CGCam_SetFOV`, `CGCam_Zoom2`, `CGCam_ZoomAccel`. Change scripted field of view, including accelerated zoom and direct FOV updates.
+- supporting `mission.roff` · JK2SP × 3, JK3SP × 7 · `CGCam_NotetrackProcessFov`, `CGCam_Roff`, `CG_RoffNotetrackCallback`. Camera track start and stop surround ROFF notetrack dispatch for lens changes.
+- supporting `mission.fade` · JK2SP × 1, JK3SP × 1 · `CGCam_SetFade`. Install the camera fade values used by the interpolator.
+- supporting `mission.shake` · JK2SP × 1, JK3SP × 1 · `CGCam_UpdateShake`. Apply the active camera shake during shot updates.
+- new `mission.camera-smoothing` · JK2SP × 1, JK3SP × 1 · `CGCam_UpdateSmooth`. Filter camera movement over the requested smoothing interval.
+- excluded · JK2SP × 2, JK3SP × 2 · `CG_CameraAutoAim`, `CG_CameraAutoTrack`. Auto aim and auto track contain no executable decisions in the two campaign trees.
+- excluded · JK2SP × 3, JK3SP × 3 · `SP_cam_point`, `cam_ctrl_point_link`, `cam_point_link`. The legacy camera point linking callbacks have no executable bodies.
+- supporting `mission.camera-follow` · JK2SP × 2, JK3SP × 2 · `SP_misc_camera_focus`, `SP_misc_camera_track`. Validate named camera focus and tracking targets.
+- new `mission.script-association` · JK2SP × 2 · `ICARUS_AssociateEnt`, `ICARUS_LinkEntity`. Bind a game entity to the interpreter and maintain its association on removal.
+- new `mission.script-registry` · JK2SP × 5 · `ICARUS_GetScript`, `ICARUS_PrecacheEnt`, `ICARUS_Shutdown`. Register and retrieve compiled scripts and precache dependencies before execution. Actor-runner limits apply later.
+- excluded · JK2SP × 1 · `Svcmd_ICARUS_f`. The log subcommand only changes ICARUS tracing verbosity and the debug entity filter.
+- supporting `mission.roff` · JK2SP × 4, JK3SP × 6 · `G_FreeRoff`, `G_LoadCachedRoffs`, `G_ValidRoff`. Manage cached authored motion tracks across initialization and saves.
+- new `mission.mover-interpolation` · JK3MP × 9 · `Blocked_Mover`, `Q3_Lerp2Pos`, `moverCallback`. MOVE and ROTATE interpolate position and angles, handle blocked travel and release the corresponding navigation and facing tasks.
+- new `mission.actor-relocation` · JK3MP × 1 · `MoveOwner`. Relocate to a specified position or another entity. The deferred MoveOwner callback retries occupied destinations.
+- excluded · JK3MP × 1 · `G_DebugPrint`. G_DebugPrint reports script diagnostics only.
+- excluded · JK3MP × 10 · `Q3_AddLHandModel`, `Q3_Face`, `Q3_ScrollText`. The Academy MP camera, hand prop, face and text callbacks explicitly warn that the feature is unsupported.
+- new `mission.server-variables` · JK3MP × 4 · `Q3_GameSideCheckStringCounterIncrement`, `Q3_GetFloat`, `Q3_GetString`, `Q3_GetVector`. Propagate typed ICARUS values through the server register and game callback path. Campaign save restoration is separate.
+- new `mission.animation-query` · JK3MP × 3 · `Q3_GetAnimBoth`, `Q3_GetAnimLower`, `Q3_GetAnimUpper`. Read active upper or lower animation state for script expressions.
+- new `mission.lower-animation` · JK3MP × 2 · `Q3_SetAnimLower`, `SetLowerAnim`. Schedule a legs animation with its own completion task.
+- supporting `mission.animation` · JK3MP × 1 · `SetUpperAnim`. Query and set supported actor animation channels through the server script bridge.
+- supporting `mission.mover-tags` · JK3MP × 1 · `Q3_GetTag`. Read the named tag transform through the MP callback.
+- new `mission.server-aggression` · JK3MP × 1 · `Q3_SetAggression`. Server script setter overrides combat aggression in NPC stats.
+- new `mission.aim-parameters` · JK3MP × 3 · `Q3_SetAim`, `Q3_SetShootDist`, `Q3_SetShotSpacing`. Set weapon aim, shooting distance or shot spacing through the command interface.
+- new `mission.actor-vitals` · JK3MP × 2 · `Q3_SetArmor`, `Q3_SetHealth`. Change current health or armor through script commands, separate from undying and threshold policy.
+- new `mission.actor-senses` · JK3MP × 5 · `Q3_SetEarshot`, `Q3_SetVFOV`, `Q3_SetVisrange`. Write hearing, field-of-view, vigilance and sight thresholds used by NPC detection.
+- new `mission.actor-name` · JK3MP × 1 · `Q3_SetFullName`. Set the display name independently of targetname or script lookup.
+- new `mission.actor-gait` · JK3MP × 3 · `Q3_SetRunSpeed`, `Q3_SetWalkSpeed`, `Q3_SetYawSpeed`. Set authored run, walk and turn rates rather than issuing a new movement goal.
+- new `mission.speech-policy` · JK3MP × 4 · `Q3_SetAlertTalk`, `Q3_SetCombatTalk`, `Q3_SetGreetAllies`, `Q3_SetNoResponse`. Enable or suppress alert chatter, combat speech, greetings and responses per actor before squad debouncing.
+- new `mission.fire-policy` · JK3MP × 4 · `Q3_SetAltFire`, `Q3_SetDontFire`, `Q3_SetDontShoot`, `Q3_SetFireWeapon`. Set fire mode, forced shooting and restrictions on firing or being shot.
+- new `mission.actor-heading` · JK3MP × 5 · `Q3_SetAngles`, `Q3_SetDYaw`, `Q3_SetLockAngle`. Set actor facing, desired pitch or yaw and control facing locks independently of translation.
+- new `mission.actor-relocation` · JK3MP × 4 · `Q3_SetCopyOrigin`, `Q3_SetOrigin`, `Q3_SetOriginOffset`, `Q3_SetTeleportDest`. Relocate to a specified position or another entity. The deferred MoveOwner callback retries occupied destinations.
+- new `mission.motion-input` · JK3MP × 1 · `Q3_SetVelocity`. Write forced movement input or velocity directly rather than authoring a navigation goal.
+- excluded · JK3MP × 10 · `Q3_SetAnimFrame`, `Q3_SetDisableShaderAnims`, `Q3_SetForceInvincible`. The server logs unsupported animation, skip, cleanup or timed property requests without applying them.
+- supporting `npc.orders` · JK3MP × 3 · `Q3_SetBState`, `Q3_SetDefaultBState`, `Q3_SetTempBState`. Set default, current or temporary NPC behavior from a script.
+- excluded · JK3MP × 4 · `Q3_SetCaptionTextColor`, `Q3_SetCenterTextColor`, `Q3_SetScrollTextColor`, `Q3_SetTextColor`. Caption, center and scroll colors forward to the unsupported MP text color stub.
+- supporting `mission.navigation` · JK3MP × 1 · `Q3_SetCaptureGoal`. Resolve the requested capture destination.
+- new `mission.movement-orders` · JK3MP × 8 · `Q3_SetChaseEnemies`, `Q3_SetNoAvoid`, `Q3_SetWalking`. Change chase, flee, stance, march, route preference and avoidance flags.
+- new `mission.entity-count` · JK3MP × 1 · `Q3_SetCount`. SET_COUNT changes the entity counter rather than a script parameter slot.
+- new `mission.entity-delay` · JK3MP × 1 · `Q3_SetWait`. Alter wait or delayed-script timing on the entity independently of ICARUS WAIT.
+- new `mission.enemy-orders` · JK3MP × 4 · `Q3_SetEnemy`, `Q3_SetIgnoreAlerts`, `Q3_SetLookForEnemies`, `Q3_SetNoTarget`. Assign a target or change perception and targeting permissions.
+- supporting `npc.leader` · JK3MP × 2 · `Q3_SetFollowDist`, `Q3_SetLeader`. Assign leader identity and preferred following distance.
+- new `mission.power-limits` · JK3MP × 3 · `Q3_SetForcePowerLevel`, `Q3_SetNoAcrobatics`, `Q3_SetNoForce`. Set available power rank and actor movement or Force restrictions.
+- excluded · JK3MP × 3 · `Q3_SetForwardMove`, `Q3_SetFriction`, `Q3_SetRightMove`. Forward movement, lateral movement and friction validate the target then report unsupported MP operations.
+- new `world.usable-visibility` · JK3MP × 1 · `Q3_SetFuncUsableVisible`. SetFuncUsableVisible controls display independently of the retry timer for restoring solid contents.
+- new `mission.actor-gravity` · JK3MP × 1 · `Q3_SetGravity`. Set gravity on a script-selected entity.
+- new `mission.freeze` · JK3MP × 1 · `Q3_SetICARUSFreeze`. Suspend and resume a named script owner.
+- excluded · JK3MP × 12 · `Q3_SetIgnoreEnemies`, `Q3_SetMoreLight`, `Q3_SetPlayerLocked`. These MP entity setters only warn that enemy, inventory, location, presentation or control overrides are unsupported.
+- new `mission.damage-guards` · JK3MP × 5 · `Q3_SetIgnorePain`, `Q3_SetNoFallToDeath`, `Q3_SetUndying`. Apply entity damage, death, pain and knockback restrictions.
+- new `world.activation-state` · JK3MP × 1 · `Q3_SetInactive`. SET_INACTIVE changes the activation gate rather than forwarding a use request.
+- new `world.player-use-gate` · JK3MP × 1 · `Q3_SetPlayerUsable`. SET_PLAYER_USABLE changes whether direct player interaction is allowed.
+- new `mission.retarget` · JK3MP × 3 · `Q3_SetRemoveTarget`, `Q3_SetTarget`, `Q3_SetTargetName`. Replace a script recipient, removal target or lookup name.
+- new `npc.server-saber-toggle` · JK3MP × 1 · `Q3_SetSaberActive`. Resolve explicit saber activation or automatic enemy acquisition through server saber state checks.
+- excluded · JK3MP × 8 · `Q3_SetShaderAnim`, `Q3_SetUseSubtitles`, `Q3_SetWidth`. MP warnings reject shader, shield, frame, target2, subtitles, vampire, view or width changes without implementing those actions.
+- new `mission.time-scale` · JK3MP × 1 · `Q3_SetTimeScale`. Set the simulation timescale through script.
+- supporting `mission.look` · JK3MP × 2 · `Q3_SetViewTarget`, `Q3_SetWatchTarget`. Resolve script-requested facing and persistent watch targets.
+- new `mission.equip-weapon` · JK3MP × 1 · `Q3_SetWeapon`. Equip an actor through a script-driven weapon assignment.
+- supporting `mission.wait` · JK3MP × 1 · `Q3_TaskIDClear`. Clear a server task identifier when the owner releases the wait.
+- supporting `mission.solidity` · JK3MP × 1 · `SolidifyOwner`. Retry actor solidification after obstruction.
+- new `mission.mover-interpolation` · JK2SP × 9, JK3SP × 7 · `Blocked_Mover`, `Q3_Lerp2Origin`, `moverCallback`. MOVE and ROTATE interpolate position and angles, handle blocked travel and release the corresponding navigation and facing tasks.
+- new `mission.actor-relocation` · JK2SP × 1, JK3SP × 1 · `MoveOwner`. Relocate to a specified position or another entity. The deferred MoveOwner callback retries occupied destinations.
+- new `mission.interpreter-lifetime` · JK2SP × 3, JK3SP × 10 · `CQuake3GameInterface::CQuake3GameInterface`, `CQuake3GameInterface::~CQuake3GameInterface`, `Interface_Init`. Create the game interface and own interpreter context, sequence IDs, allocation and shutdown separately from entity runner activation.
+- new `mission.script-registry` · JK2SP × 1, JK3SP × 7 · `CQuake3GameInterface::LoadFile`, `CQuake3GameInterface::PrecacheScript`, `Q3_ReadScript`. Register and retrieve compiled scripts and precache dependencies before execution. Actor-runner limits apply later.
+- new `world.activation-state` · JK3SP × 2 · `CQuake3GameInterface::Activate`, `CQuake3GameInterface::Deactivate`. The game interface delegates entity activation and deactivation to the inactive flag setter.
+- new `mission.script-association` · JK3SP × 4 · `CQuake3GameInterface::AssociateEntity`, `CQuake3GameInterface::FreeEntity`, `CQuake3GameInterface::InitEntity`, `CQuake3GameInterface::ValidEntity`. Bind a game entity to the interpreter and maintain its association on removal.
+- new `mission.interpreter-lifetime` · JK3SP × 1 · `CQuake3GameInterface::MaxFloat`. Provide the numeric bound requested by interpreter logic.
+- new `mission.sequence-dispatch` · JK3SP × 1 · `CQuake3GameInterface::RunScript`. Start or update a registered program through the interpreter independently of map-trigger cooldowns.
+- new `mission.camera-ownership` · JK3SP × 2 · `CQuake3GameInterface::CameraDisable`, `CQuake3GameInterface::CameraEnable`. Initialize camera state and transfer active view control when cinematics begin or end.
+- supporting `mission.camera` · JK3SP × 2 · `CQuake3GameInterface::CameraMove`, `CQuake3GameInterface::CameraPan`. Dispatch Academy camera activation, translation, pan, roll and lens changes.
+- new `mission.camera-roll` · JK3SP × 1 · `CQuake3GameInterface::CameraRoll`. Change scripted roll independently of position and pan.
+- new `mission.camera-zoom` · JK3SP × 1 · `CQuake3GameInterface::CameraZoom`. Change scripted field of view, including accelerated zoom and direct FOV updates.
+- supporting `mission.camera-follow` · JK2SP × 3, JK3SP × 6 · `CQuake3GameInterface::CameraDistance`, `Q3_CameraGroup`, `Q3_CameraGroupZOfs`. Bind camera group, tracking distance, offset and requested tracking point.
+- supporting `mission.fade` · JK2SP × 1, JK3SP × 1 · `CQuake3GameInterface::CameraFade`, `Q3_CameraFade`. Send the requested cinematic color and fade duration to camera execution.
+- supporting `mission.roff` · JK2SP × 1, JK3SP × 3 · `CQuake3GameInterface::CameraPath`, `CQuake3GameInterface::Play`, `CQuake3GameInterface::PrecacheRoff`, `Q3_CameraPath`. Resolve camera paths and preload or play authored motion.
+- supporting `mission.shake` · JK3SP × 1 · `CQuake3GameInterface::CameraShake`. Forward camera shake amplitude and duration.
+- new `mission.text-display` · JK2SP × 7, JK3SP × 7 · `CQuake3GameInterface::CenterPrint`, `Q3_SetCaptionTextColor`, `SetTextColor`. Send centered or scrolling messages and select separate script text colors.
+- excluded · JK2SP × 1, JK3SP × 2 · `CQuake3GameInterface::DebugPrint`, `CQuake3GameInterface::Svcmd`, `Q3_DebugPrint`. Developer print and ICARUS console entry points do not choose ordinary mission outcomes.
+- new `mission.condition` · JK2SP × 1, JK3SP × 1 · `CQuake3GameInterface::Evaluate`, `Q3_Evaluate`. Evaluate typed operands and comparison operators before branching.
+- supporting `mission.variables` · JK2SP × 4, JK3SP × 11 · `CQuake3GameInterface::FreeVariable`, `CQuake3GameInterface::SetVar`, `Q3_SetVar`. Resolve typed data, declaration state, relative increments and script variable assignment.
+- supporting `mission.affect` · JK2SP × 1, JK3SP × 1 · `CQuake3GameInterface::GetByName`, `Q3_GetEntityByName`. Resolve an entity by script identity before applying a remote sequence.
+- supporting `mission.mover-tags` · JK2SP × 1, JK3SP × 1 · `CQuake3GameInterface::GetTag`, `Q3_GetTag`. Read the position or angle associated with a named reference tag.
+- supporting `mission.wait` · JK2SP × 2, JK3SP × 1 · `CQuake3GameInterface::GetTime`, `Q3_GetTime`, `Q3_GetTimeScale`. Provide the simulation clock and time scale to timed requests.
+- new `mission.freeze` · JK2SP × 1, JK3SP × 2 · `CQuake3GameInterface::IsFrozen`, `Q3_SetICARUSFreeze`. Inspect or change the execution freeze state of an ICARUS owner.
+- new `mission.prisoner-count` · JK3SP × 1 · `CQuake3GameInterface::PrisonerObjCheck`. Update the prisoner objective counter on a matching script variable change.
+- new `mission.random` · JK3SP × 1 · `CQuake3GameInterface::Random`. Draw script-requested random values from the gameplay generator.
+- supporting `mission.named-removal` · JK2SP × 2, JK3SP × 4 · `CQuake3GameInterface::Remove`, `MakeOwnerInvis`, `Q3_SetSafeRemove`, `RemoveOwner`. Hide or safely remove a named recipient and release the temporary removal helper.
+- new `mission.named-use` · JK3SP × 1 · `CQuake3GameInterface::Use`. ICARUS USE resolves a target operand and issues activation as the script owner, including the SP walker handling where available. Touch gating is separate.
+- supporting `mission.task-save` · JK3SP × 7 · `CQuake3GameInterface::VariableLoad`, `CQuake3GameInterface::VariableSave`, `CQuake3GameInterface::get_saved_game_file`. Persist the script variable tables and access the active game save stream. STL_ITERATE represents a serialization loop.
+- excluded · JK3SP × 2 · `STL_ITERATE@1`, `STL_ITERATE@2`. The index captured a loop macro inside variable serialization. It is not a separate callable definition.
+- new `mission.equip-weapon` · JK2SP × 1, JK3SP × 2 · `G_SetWeapon`, `Q3_SetWeapon`. Translate requested campaign weapon identifiers before changing an actor's equipment.
+- new `mission.actor-width` · JK2SP × 2, JK3SP × 2 · `InflateOwner`, `Q3_SetWidth`. Resize the hull through SET_WIDTH and retry expansion while occupied.
+- excluded · JK2SP × 1, JK3SP × 1 · `MakeOwnerEnergy`. MakeOwnerEnergy frees the temporary helper without applying an energy effect.
+- new `mission.hand-props` · JK2SP × 4, JK3SP × 4 · `Q3_AddLHandModel`, `Q3_AddRHandModel`, `Q3_RemoveLHandModel`, `Q3_RemoveRHandModel`. Add or remove a model on the actor's left or right hand.
+- supporting `combat.detach` · JK3SP × 1 · `Q3_DismemberLimb`. Translate a script-selected hit location into a sever request.
+- new `mission.face-expression` · JK2SP × 1, JK3SP × 1 · `Q3_Face`. Request an actor-specific facial expression and hold.
+- new `mission.animation-query` · JK2SP × 3, JK3SP × 3 · `Q3_GetAnimBoth`, `Q3_GetAnimLower`, `Q3_GetAnimUpper`. Read active upper or lower animation state for script expressions.
+- new `mission.animation-hold` · JK2SP × 1, JK3SP × 1 · `Q3_SetAnimHoldTime`. Extend or alter scripted animation hold time independently of animation selection.
+- new `mission.lower-animation` · JK2SP × 2, JK3SP × 2 · `Q3_SetAnimLower`, `SetLowerAnim`. Schedule a legs animation with its own completion task.
+- supporting `mission.animation` · JK2SP × 1, JK3SP × 1 · `SetUpperAnim`. Read current clips, apply channel changes and establish hold deadlines.
+- supporting `world.security-key` · JK3SP × 1 · `Q3_GiveSecurityKey`. Give the campaign key through script inventory.
+- new `mission.objective-reset` · JK2SP × 1, JK3SP × 1 · `Q3_ObjectiveClearAll`. Clear objective state en masse apart from the display and completion operations.
+- new `mission.area-portal` · JK2SP × 1, JK3SP × 1 · `Q3_SetAdjustAreaPortals`. Set scripted area portal adjustment policy.
+- new `mission.aim-parameters` · JK2SP × 3, JK3SP × 3 · `Q3_SetAim`, `Q3_SetShootDist`, `Q3_SetShotSpacing`. Set weapon aim, shooting distance or shot spacing through the command interface.
+- new `mission.actor-vitals` · JK2SP × 2, JK3SP × 2 · `Q3_SetArmor`, `Q3_SetHealth`. Change current health or armor through script commands, separate from undying and threshold policy.
+- new `mission.actor-senses` · JK2SP × 5, JK3SP × 5 · `Q3_SetEarshot`, `Q3_SetVFOV`, `Q3_SetVisrange`. Write hearing, field-of-view, vigilance and sight thresholds used by NPC detection.
+- new `mission.actor-name` · JK2SP × 1 · `Q3_SetFullName`. Set the display name independently of targetname or script lookup.
+- new `mission.actor-gait` · JK2SP × 3, JK3SP × 3 · `Q3_SetRunSpeed`, `Q3_SetWalkSpeed`, `Q3_SetYawSpeed`. Set authored run, walk and turn rates rather than issuing a new movement goal.
+- new `mission.speech-policy` · JK2SP × 4, JK3SP × 4 · `Q3_SetAlertTalk`, `Q3_SetCombatTalk`, `Q3_SetGreetAllies`, `Q3_SetNoResponse`. Enable or suppress alert chatter, combat speech, greetings and responses per actor before squad debouncing.
+- new `mission.fire-policy` · JK2SP × 4, JK3SP × 4 · `Q3_SetAltFire`, `Q3_SetDontFire`, `Q3_SetDontShoot`, `Q3_SetFireWeapon`. Select alternate or forced fire and independent fire or targeting restrictions.
+- new `mission.actor-heading` · JK2SP × 5, JK3SP × 5 · `Q3_SetAngles`, `Q3_SetDYaw`, `Q3_SetLockAngle`. Set actor facing, desired pitch or yaw and control facing locks independently of translation.
+- new `mission.actor-relocation` · JK2SP × 4, JK3SP × 4 · `Q3_SetCopyOrigin`, `Q3_SetOrigin`, `Q3_SetOriginOffset`, `Q3_SetTeleportDest`. Relocate to a specified position or another entity. The deferred MoveOwner callback retries occupied destinations.
+- new `mission.motion-input` · JK2SP × 3, JK3SP × 3 · `Q3_SetForwardMove`, `Q3_SetRightMove`, `Q3_SetVelocity`. Write forced movement input or velocity directly rather than authoring a navigation goal.
+- supporting `npc.orders` · JK2SP × 3, JK3SP × 3 · `Q3_SetBState`, `Q3_SetDefaultBState`, `Q3_SetTempBState`. Override active, default or temporary behavior.
+- supporting `npc.jet-cycle` · JK3SP × 1 · `Q3_SetBobaJetPack`. Explicitly request Boba jetpack activation from a campaign script.
+- new `mission.render-flags` · JK2SP × 1, JK3SP × 3 · `Q3_SetBroadcast`, `Q3_SetMoreLight`, `Q3_SetRenderCullRadius`. Set broadcast, extra lighting and cinematic cull radius independently of gameplay targeting.
+- supporting `mission.navigation` · JK2SP × 1, JK3SP × 1 · `Q3_SetCaptureGoal`. Set the actor's capture goal through its script interface.
+- new `mission.movement-orders` · JK2SP × 9, JK3SP × 9 · `Q3_SetChaseEnemies`, `Q3_SetLean`, `Q3_SetWalking`. Modify march, stance, movement speed mode, chase and routing preferences.
+- new `mission.cleanup-damage` · JK2SP × 1, JK3SP × 1 · `Q3_SetCleanDamagingEnts`. Remove existing threats at a scripted cleanup boundary.
+- new `mission.entity-count` · JK2SP × 1, JK3SP × 1 · `Q3_SetCount`. SET_COUNT changes the entity counter rather than a script parameter slot.
+- new `mission.entity-delay` · JK2SP × 2, JK3SP × 2 · `Q3_SetDelayScriptTime`, `Q3_SetWait`. Alter wait or delayed-script timing on the entity independently of ICARUS WAIT.
+- new `mission.model-playback` · JK2SP × 3, JK3SP × 3 · `Q3_SetDisableShaderAnims`, `Q3_SetLoopAnim`, `Q3_SetShaderAnim`. Enable or suppress shader playback and looping separately from explicit frame assignment.
+- new `mission.damage-guards` · JK2SP × 9, JK3SP × 9 · `Q3_SetDismemberable`, `Q3_SetInvincible`, `Q3_SetVampire`. Apply script-driven vulnerability, dismemberment, impact, shield or vampire policies.
+- new `mission.enemy-orders` · JK2SP × 6, JK3SP × 6 · `Q3_SetEnemy`, `Q3_SetLockedEnemy`, `Q3_SetNoTarget`. Assign, ignore or lock enemies and change actor scan and target permissions.
+- new `mission.allegiance` · JK2SP × 2, JK3SP × 2 · `Q3_SetEnemyTeam`, `Q3_SetPlayerTeam`. Change the actor's own or hostile team through an ICARUS assignment.
+- excluded · JK2SP × 1, JK3SP × 1 · `Q3_SetEvent`. The SP event-name switch retains only EV_BAD and default return. The former disintegration event case is commented out.
+- supporting `npc.leader` · JK2SP × 2, JK3SP × 2 · `Q3_SetFollowDist`, `Q3_SetLeader`. Resolve scripted follow ownership and stand-off distance.
+- new `mission.power-limits` · JK2SP × 4, JK3SP × 3 · `Q3_SetForcePowerLevel`, `Q3_SetNoAcrobatics`, `Q3_SetNoForce`, `Q3_SetNoMindTrick`. Set Force power ranks and restrictions on Force use, mind tricks or acrobatics.
+- new `mission.actor-gravity` · JK2SP × 2, JK3SP × 2 · `Q3_SetFriction`, `Q3_SetGravity`. Override local friction or gravity for subsequent motion.
+- new `world.usable-visibility` · JK2SP × 1, JK3SP × 1 · `Q3_SetFuncUsableVisible`. SetFuncUsableVisible controls display independently of the retry timer for restoring solid contents.
+- new `world.activation-state` · JK2SP × 1, JK3SP × 1 · `Q3_SetInactive`. SET_INACTIVE changes the activation gate rather than forwarding a use request.
+- new `world.player-use-gate` · JK2SP × 1, JK3SP × 1 · `Q3_SetPlayerUsable`. SET_PLAYER_USABLE changes whether direct player interaction is allowed.
+- new `mission.interface` · JK2SP × 1, JK3SP × 1 · `Q3_SetInterface`. Set cg_drawStatus through the campaign interface command.
+- new `mission.equip-item` · JK2SP × 1, JK3SP × 1 · `Q3_SetItem`. Grant a script-selected inventory item.
+- new `mission.location-wait` · JK2SP × 1, JK3SP × 1 · `Q3_SetLocation`. Compare the current location and leave a pending task when the requested location has not been reached.
+- new `mission.player-lock` · JK2SP × 2, JK3SP × 2 · `Q3_SetLockPlayerWeapons`, `Q3_SetPlayerLocked`. Restrict player command or weapon input during scripted control.
+- new `mission.failure` · JK2SP × 2, JK3SP × 2 · `Q3_SetMissionFailed`, `Q3_SetStatusText`. Register the failure state and associated mission status message.
+- new `mission.squad-permission` · JK2SP × 1 · `Q3_SetNoGroups`. Apply the Outcast SCF_NO_GROUPS flag without inferring the Academy Hazard troop controller.
+- supporting `npc.specialist-troop` · JK3SP × 1 · `Q3_SetNoGroups`. Set the grouping flag consumed by specialized troop dispatch.
+- new `mission.retarget` · JK2SP × 5, JK3SP × 5 · `Q3_SetPainTarget`, `Q3_SetTarget`, `Q3_SetTargetName`. Replace pain and removal recipients, trigger targets or lookup identity.
+- new `mission.time-scale` · JK2SP × 1, JK3SP × 1 · `Q3_SetTimeScale`. Change the game time scale during scripted execution.
+- new `mission.subtitle-policy` · JK2SP × 1, JK3SP × 1 · `Q3_SetUseSubtitles`. Override the actor subtitle policy before deciding whether to show a cue.
+- supporting `mission.look` · JK2SP × 2, JK3SP × 2 · `Q3_SetViewTarget`, `Q3_SetWatchTarget`. Resolve view and watch targets during scripted actor control.
+- supporting `mission.variables` · JK2SP × 7 · `Q3_FreeVariable`, `Q3_InitVariables`, `Q3_VariableDeclared`. Manage declared variables, typed string and vector storage and removal.
+- supporting `mission.task-save` · JK2SP × 4 · `Q3_VariableLoadFloats`, `Q3_VariableLoadStrings`, `Q3_VariableSaveFloats`, `Q3_VariableSaveStrings`. Persist the campaign ICARUS variable tables. STL_ITERATE is the inlined table traversal.
+- excluded · JK2SP × 2 · `STL_ITERATE@1`, `STL_ITERATE@2`. The index captured a loop macro inside variable save loops. It is not a separate callable definition.
+- new `mission.ibi-decoding` · JK2SP × 33, JK3MP × 35, JK3SP × 39 · `CBlock`, `CBlockMember::SetData@3`, `~CBlock`. Read the compiled IBI stream and own decoded typed command blocks, member payloads and flags for sequence dispatch.
+- new `mission.ibi-decoding` · JK2SP × 14, JK3MP × 14, JK3SP × 9 · `CBlockMember::ReadMember`, `CBlockStream::GetInteger`, `~CBlockStream`. Read the compiled IBI stream and own decoded typed command blocks, member payloads and flags for sequence dispatch.
+- excluded · JK2SP × 2, JK3MP × 2, JK3SP × 2 · `CBlockMember::WriteMember`, `CBlockStream::WriteBlock`. Writing a standalone IBI stream is compiler output. Runtime sequence save uses its separate typed serializer.
+- new `mission.ibi-decoding` · JK2SP × 2, JK3MP × 2, JK3SP × 2 · `WriteData`, `WriteDataPointer`. Read the compiled IBI stream and own decoded typed command blocks, member payloads and flags for sequence dispatch.
+- new `mission.script-association` · JK3MP × 2 · `ICARUS_AssociateEnt`, `ICARUS_LinkEntity`. Bind a game entity to the interpreter and maintain its association on removal.
+- new `mission.script-registry` · JK3MP × 8 · `ICARUS_GetIDForString`, `ICARUS_PrecacheEnt`, `ICARUS_SoundPrecache`. Register and retrieve compiled scripts and precache dependencies before execution. Actor-runner limits apply later.
+- excluded · JK3MP × 1 · `Svcmd_ICARUS_f`. The server ICARUS console entry returns immediately.
+- supporting `mission.task-save` · JK3SP × 15 · `CIcarus::AllocateSequences`, `CIcarus::LoadSequencers`, `CIcarus::SaveSignals`. Buffer script state and restore sequence IDs, owners and pending signals.
+- new `mission.interpreter-lifetime` · JK3SP × 16 · `CIcarus::CIcarus`, `CIcarus::GetSequence@1`, `operator new`. Acquire, track and release interpreter instances, actor sequencers and sequence handles.
+- new `mission.sequence-dispatch` · JK3SP × 2 · `CIcarus::Run`, `CIcarus::Update`. Start or update a registered program through the interpreter independently of map-trigger cooldowns.
+- excluded · JK3SP × 7 · `STL_ITERATE@1`, `STL_ITERATE@4`, `STL_ITERATE@7`. The index captured a loop macro inside sequence lifecycle and save operations. It is not a separate callable definition.
+- supporting `mission.signal` · JK3SP × 3 · `CIcarus::CheckSignal`, `CIcarus::ClearSignal`, `CIcarus::Signal`. Set, inspect and clear a named signal.
+- supporting `mission.wait` · JK3SP × 2 · `CIcarus::Completed`, `CIcarus::IsRunning`. Inspect whether an owned sequence remains active or has completed.
+- new `mission.interpreter-lifetime` · JK2SP × 10, JK3MP × 10 · `GetInterface`, `ICARUS_Instance::GetSequence@1`, `ICARUS_Instance::~ICARUS_Instance`. Acquire, track and release interpreter instances, actor sequencers and sequence handles.
+- excluded · JK2SP × 7, JK3MP × 7 · `STL_ITERATE@1`, `STL_ITERATE@4`, `STL_ITERATE@7`. The index captured a loop macro inside sequence ownership and persistence. It is not a separate callable definition.
+- supporting `mission.task-save` · JK2SP × 11 · `ICARUS_Instance::AllocateSequences`, `ICARUS_Instance::LoadSignals`, `ICARUS_Instance::SaveSignals`. Serialize and reconstruct the instance's sequence IDs, sequencers and signals. Server save entry points are stubs.
+- excluded · JK3MP × 11 · `ICARUS_Instance::AllocateSequences`, `ICARUS_Instance::LoadSignals`, `ICARUS_Instance::SaveSignals`. The server save bridge is disabled. Save and load routines in the MP sequence and task graph have no working persistence consumer.
+- supporting `mission.signal` · JK2SP × 3, JK3MP × 3 · `ICARUS_Instance::CheckSignal`, `ICARUS_Instance::ClearSignal`, `ICARUS_Instance::Signal`. Maintain signal state across commands.
+- excluded · JK2SP × 1 · `Interface_Init`. The indexed Outcast interface initializer has no executable body.
+- excluded · JK2SP × 17, JK3MP × 17 · `CInterpreter::AddVar`, `CInterpreter::LookAhead`, `GetTypes`. ICARUS source compiler setup and token lookahead are outside the compiled IBI runtime. The game build does not link Interpreter.cpp.
+- excluded · JK2SP × 27, JK3MP × 27 · `CInterpreter::GetAffect`, `CInterpreter::GetIf`, `CInterpreter::GetWaitSignal`. These grammar actions compile variables, conditions and task structure to IBI. Runtime CSequencer reads those blocks separately.
+- excluded · JK2SP × 13, JK3MP × 13 · `CInterpreter::GetFlush`, `CInterpreter::GetRemove`, `CInterpreter::GetUse`. These parser functions emit command blocks for the script compiler. CTaskManager owns the gameplay effects.
+- new `mission.interpreter-lifetime` · JK3MP × 2 · `ICARUS_Free`, `ICARUS_Malloc`. Create the game interface and own interpreter context, sequence IDs, allocation and shutdown separately from entity runner activation.
+- excluded · JK3MP × 2 · `AppendToSaveGame`, `ReadFromSaveGame`. The MP save bridge returns success without storing or reading data.
+- excluded · JK3MP × 13 · `CGCam_Anything`, `CGCam_Pan`, `Q3_CameraPath`. The MP camera callbacks emit warnings, either directly or through CGCam_Anything.
+- new `mission.script-registry` · JK3MP × 2 · `Interface_Init`, `Q3_ReadScript`. Register and retrieve compiled scripts and precache dependencies before execution. Actor-runner limits apply later.
+- new `mission.text-display` · JK3MP × 1 · `Q3_CenterPrint`. Dispatch a script-requested server center print.
+- new `mission.server-variables` · JK3MP × 5 · `Q3_CheckStringCounterIncrement`, `Q3_GetString`, `Q3_SetVar`. Propagate typed ICARUS values through the server register and game callback path. Campaign save restoration is separate.
+- excluded · JK3MP × 1 · `Q3_DebugPrint`. Developer-only script diagnostics do not execute a task.
+- new `mission.condition` · JK3MP × 1 · `Q3_Evaluate`. Evaluate server script conditions before the sequencer branches.
+- supporting `mission.affect` · JK3MP × 1 · `Q3_GetEntityByName`. Resolve an entity by script identity on the server.
+- supporting `mission.mover-tags` · JK3MP × 1 · `Q3_GetTag`. Forward a reference tag query to game code.
+- supporting `mission.wait` · JK3MP × 2 · `Q3_GetTime`, `Q3_GetTimeScale`. Supply server simulation time and timescale for timed tasks.
+- supporting `mission.named-kill` · JK3MP × 1 · `Q3_Kill`. Marshal scripted kill data to the server game receiver.
+- new `mission.mover-interpolation` · JK3MP × 5 · `Q3_Lerp2Angles`, `Q3_Lerp2Origin`, `Q3_Lerp2Start`. MOVE and ROTATE interpolate position and angles, handle blocked travel and release the corresponding navigation and facing tasks.
+- supporting `mission.roff` · JK3MP × 1 · `Q3_Play`. Forward the authored motion request to the server game callback.
+- supporting `mission.named-removal` · JK3MP × 1 · `Q3_Remove`. Marshal named removal to server game code.
+- new `mission.property-dispatch` · JK3MP × 1 · `Q3_Set`. SET resolves property and value operands and forwards the command to the game-side setter. Parameter slots are only one property family.
+- new `mission.named-use` · JK3MP × 1 · `Q3_Use`. ICARUS USE resolves a target operand and issues activation as the script owner, including the SP walker handling where available. Touch gating is separate.
+- new `mission.server-variables` · JK3MP × 10 · `Q3_DeclareVariable`, `Q3_InitVariables`, `Q3_VariableDeclared`. Propagate typed ICARUS values through the server register and game callback path. Campaign save restoration is separate.
+- excluded · JK3MP × 4 · `Q3_VariableLoadFloats`, `Q3_VariableLoadStrings`, `Q3_VariableSaveFloats`, `Q3_VariableSaveStrings`. MP variable load and save hooks immediately return.
+- new `mission.sequence-dispatch` · JK2SP × 26, JK3MP × 28, JK3SP × 28 · `CSequence::AddChild`, `CSequence::SetReturn`, `operator new`. Order commands in child sequences, route nested runs and restore the return sequence on completion.
+- supporting `mission.task-save` · JK2SP × 3, JK3SP × 4 · `CSequence::Load`, `CSequence::LoadCommand`, `CSequence::Save`, `CSequence::SaveCommand`. Store command blocks and child references. The macro traversal writes child IDs rather than defining another task.
+- excluded · JK2SP × 2, JK3SP × 3 · `STL_ITERATE@1`, `STL_ITERATE@2`, `STL_ITERATE@3`. The index captured a loop macro inside child sequence iteration. It is not a separate callable definition.
+- excluded · JK3MP × 3 · `CSequence::Load`, `CSequence::Save`, `CSequence::SaveCommand`. The server save bridge is disabled. Save and load routines in the MP sequence and task graph have no working persistence consumer.
+- excluded · JK3MP × 2 · `STL_ITERATE@1`, `STL_ITERATE@2`. The index captured a loop macro inside child sequence iteration. It is not a separate callable definition.
+- supporting `mission.affect` · JK2SP × 3, JK3MP × 3, JK3SP × 3 · `CSequencer::AddAffect`, `CSequencer::CheckAffect`, `CSequencer::ParseAffect`. Apply a sequence to another entity and track pending cross-owner execution.
+- new `mission.sequence-dispatch` · JK2SP × 26, JK3MP × 28, JK3SP × 27 · `CSequencer::AddSequence@1`, `CSequencer::Prime`, `operator new`. Order commands in child sequences, route nested runs and restore the return sequence on completion.
+- new `mission.named-task` · JK2SP × 5, JK3MP × 5, JK3SP × 5 · `CSequencer::AddTaskSequence`, `CSequencer::CheckDo`, `CSequencer::ParseTask`. Resolve declared tasks by name and route DO callbacks through the selected sequence.
+- new `mission.sequence-flush` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CSequencer::CheckFlush`. Process an explicit ID_FLUSH by dropping pending sequences. This can occur independently of campaign cinematic skip.
+- new `mission.condition` · JK2SP × 4, JK3MP × 4, JK3SP × 4 · `CSequencer::CheckIf`, `CSequencer::EvaluateConditional`, `CSequencer::ParseElse`, `CSequencer::ParseIf`. Parse conditional branches, evaluate comparison results and select the alternative.
+- new `mission.loop` · JK2SP × 2, JK3MP × 2, JK3SP × 2 · `CSequencer::CheckLoop`, `CSequencer::ParseLoop`. Execute counted or indefinite script repetitions.
+- new `mission.interrupt` · JK2SP × 2, JK3MP × 2, JK3SP × 2 · `CSequencer::Interrupt`, `CSequencer::Recall`. Recall the current task and preserve pending commands for resumed execution.
+- excluded · JK2SP × 2, JK3SP × 3 · `STL_ITERATE@1`, `STL_ITERATE@2`, `STL_ITERATE@3`. The index captured a loop macro inside sequencer references. It is not a separate callable definition.
+- excluded · JK3MP × 3 · `STL_ITERATE@1`, `STL_ITERATE@2`, `STL_ITERATE@3`. The index captured a loop macro inside sequencer references. It is not a separate callable definition.
+- new `mission.task-dispatch` · JK2SP × 20, JK3MP × 20, JK3SP × 28 · `CTask::CTask`, `CTaskManager::Update`, `operator new@3`. Queue executable commands under their task IDs, run the current task and deliver its callback to the sequencer.
+- new `mission.named-task` · JK2SP × 12, JK3MP × 12, JK3SP × 12 · `CTaskGroup::Add`, `CTaskManager::AddTaskGroup`, `SetParent`. Track task group membership, parentage and completion by GUID.
+- supporting `mission.camera` · JK2SP × 1, JK3SP × 1 · `CTaskManager::Camera`. Decode camera commands and route them through the selected game interface.
+- excluded · JK3MP × 1 · `CTaskManager::Camera`. The server camera task decodes commands but all MP camera callbacks report unsupported.
+- supporting `mission.variables` · JK2SP × 6, JK3SP × 6 · `CTaskManager::Check`, `CTaskManager::Get`, `CTaskManager::GetVector`. Read typed task members and dispatch variable declaration or release.
+- new `mission.server-variables` · JK3MP × 6 · `CTaskManager::Check`, `CTaskManager::Get`, `CTaskManager::GetVector`. Propagate typed ICARUS values through the server register and game callback path. Campaign save restoration is separate.
+- excluded · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CTaskManager::Flush`. The task manager flush body returns success only. Sequence flushing is handled separately.
+- supporting `mission.named-kill` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CTaskManager::Kill`. Resolve the named victim from the task operand before requesting a kill.
+- supporting `mission.task-save` · JK2SP × 3, JK3SP × 3 · `CTaskManager::Load`, `CTaskManager::Save`, `CTaskManager::SaveCommand`. Restore the task queue and serialize command operands and task group IDs, including macro-based iteration.
+- excluded · JK2SP × 4, JK3SP × 4 · `STL_ITERATE@1`, `STL_ITERATE@2`, `STL_ITERATE@3`, `STL_ITERATE@4`. The index captured a loop macro inside task and group traversal. It is not a separate callable definition.
+- excluded · JK3MP × 3 · `CTaskManager::Load`, `CTaskManager::Save`, `CTaskManager::SaveCommand`. The server save bridge is disabled. Save and load routines in the MP sequence and task graph have no working persistence consumer.
+- excluded · JK3MP × 4 · `STL_ITERATE@1`, `STL_ITERATE@2`, `STL_ITERATE@3`, `STL_ITERATE@4`. The index captured a loop macro inside task and group traversal. It is not a separate callable definition.
+- new `mission.mover-interpolation` · JK2SP × 2, JK3SP × 2 · `CTaskManager::Move`, `CTaskManager::Rotate`. MOVE and ROTATE interpolate position and angles, handle blocked travel and release the corresponding navigation and facing tasks.
+- new `mission.mover-interpolation` · JK3MP × 2 · `CTaskManager::Move`, `CTaskManager::Rotate`. MOVE and ROTATE interpolate position and angles, handle blocked travel and release the corresponding navigation and facing tasks.
+- new `mission.text-display` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CTaskManager::Print`. Extract print text and dispatch to the game-side message handler.
+- new `mission.interrupt` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CTaskManager::RecallTask`. Return a pending task to the sequencer for interruption recovery.
+- supporting `mission.named-removal` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CTaskManager::Remove`. Issue removal for the named entity from the task operand.
+- new `mission.property-dispatch` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CTaskManager::SetCommand`. SET resolves property and value operands and forwards the command to the game-side setter. Parameter slots are only one property family.
+- new `mission.named-use` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CTaskManager::Use`. ICARUS USE resolves a target operand and issues activation as the script owner, including the SP walker handling where available. Touch gating is separate.
+- excluded · JK2SP × 69, JK3MP × 69 · `CCharToken::CCharToken`, `CIntToken::GetIntValue`, `CUserToken::~CUserToken`. Typed source tokens support textual script compilation. CBlockStream reads binary IBI operands at runtime without these token constructors.
+- excluded · JK2SP × 40, JK3MP × 40 · `CDirectiveSymbol::CDirectiveSymbol`, `CSymbolLookup::GetChildAddress`, `operator()`. Directive symbols, keyword tables and token lookup structures belong to the unlinked tokenizer implementation.
+- excluded · JK2SP × 63, JK3MP × 63 · `CParseBlock::CParseBlock`, `CParseMemory::NextChar`, `CParseToken::~CParseToken`. Source streams, macro definitions and character pushback feed the compiler tokenizer. The game builds consume compiled commands.
+- excluded · JK2SP × 47, JK3MP × 47 · `CTokenizer::AddDefineSymbol`, `CTokenizer::HandleIdentifier`, `CTokenizer::~CTokenizer`. Source token scanning and lexical errors are absent from game runtime builds, which omit Tokenizer.cpp.
+- excluded · JK2SP × 15, JK3MP × 15 · `CTokenizerHolderState::CTokenizerHolderState`, `CTokenizerState::Create`, `CTokenizerState::~CTokenizerState`. Compiler conditional directives and skipped source regions use these holder states, distinct from runtime IF and ELSE branches.
