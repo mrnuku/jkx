@@ -26,9 +26,9 @@ Discovery counts eligible retail definitions with a reviewed mapping, a supporti
 | Variant | Eligible | Mapped | Supporting | Native | Excluded | New | Unresolved | Discovery |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 3,504 | 689 | 408 | 35 | 218 | 336 | 1,818 | 38.5% |
-| JK2MP | 3,382 | 460 | 255 | 50 | 688 | 615 | 1,314 | 43.0% |
+| JK2MP | 3,382 | 460 | 344 | 50 | 1,367 | 673 | 488 | 65.7% |
 | JK3SP | 4,675 | 789 | 563 | 34 | 306 | 725 | 2,258 | 36.2% |
-| JK3MP | 6,006 | 788 | 440 | 48 | 792 | 749 | 3,189 | 34.4% |
+| JK3MP | 6,006 | 788 | 529 | 48 | 1,465 | 823 | 2,353 | 47.1% |
 
 ### Consolidated proposals
 
@@ -61,14 +61,14 @@ Each independent responsibility counts once per variant. Pending scope stays in 
 
 ### Pending source review
 
-The first two columns count unexamined definitions. Native and mixed leads come from related definitions or callers. Documented dependencies and proposals stay pending even when a caller changes. The register contains 222 distinct proposal IDs. Several definitions can support one proposal. No pending entry earns gameplay credit.
+The first two columns count unexamined definitions. Native and mixed leads come from related definitions or callers. Documented dependencies and proposals stay pending even when a caller changes. The register contains 229 distinct proposal IDs. Several definitions can support one proposal. No pending entry earns gameplay credit.
 
 | Variant | Native or mixed leads | Other leads | Proposal definitions | Documented dependencies |
 |---|---:|---:|---:|---:|
 | JK2SP | 0 | 1,797 | 336 | 21 |
-| JK2MP | 0 | 1,220 | 615 | 94 |
+| JK2MP | 0 | 391 | 673 | 97 |
 | JK3SP | 0 | 2,236 | 725 | 22 |
-| JK3MP | 0 | 3,126 | 749 | 63 |
+| JK3MP | 0 | 2,287 | 823 | 66 |
 
 ### Retail-first proposals
 
@@ -81,7 +81,8 @@ Counts use the proposed decision's subsystem. A proposal with definitions in sev
 | presentation | 81 | 116 | 118 | 145 | 199 |
 | systems | 3 | 0 | 3 | 2 | 3 |
 | weapon | 1 | 1 | 1 | 1 | 1 |
-| modes | 0 | 4 | 0 | 8 | 10 |
+| modes | 0 | 5 | 0 | 9 | 11 |
+| bots | 0 | 5 | 0 | 6 | 6 |
 | vehicle | 1 | 0 | 5 | 4 | 5 |
 
 ### Registered progress by subsystem
@@ -103,9 +104,9 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 | Mission | 10.5% · 63.2% · 0.0% | N/A · 0.0% · N/A | 14.5% · 58.0% · 0.0% | 5.6% · 0.0% · N/A |
 | Network | 16.4% · N/A · N/A | 25.4% · 57.1% · 0.0% | 17.5% · N/A · N/A | 23.2% · 26.3% · 0.0% |
 | Modes | 40.0% · 0.0% · N/A | 56.1% · 12.5% · 0.0% | 40.0% · 0.0% · N/A | 60.0% · 20.0% · 0.0% |
-| Bots | N/A · N/A · N/A | 8.3% · 25.7% · 0.0% | N/A · N/A · N/A | 8.3% · 16.7% · 0.0% |
+| Bots | N/A · N/A · N/A | 93.3% · 25.7% · 0.0% | N/A · N/A · N/A | 91.6% · 16.7% · 0.0% |
 | Vehicle | 10.0% · 50.0% · 0.0% | N/A · 0.0% · N/A | 13.7% · 40.0% · 0.0% | 11.5% · 0.0% · N/A |
-| All | 38.5% · 57.3% · 0.0% | 43.0% · 32.6% · 0.0% | 36.2% · 40.4% · 0.0% | 34.4% · 13.9% · 0.0% |
+| All | 38.5% · 57.3% · 0.0% | 65.7% · 32.6% · 0.0% | 36.2% · 40.4% · 0.0% | 47.1% · 13.9% · 0.0% |
 
 ## JKX reverse discovery
 
