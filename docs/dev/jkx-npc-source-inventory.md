@@ -1134,3 +1134,161 @@ Source review across both SP games and Academy MP, plus the two MP walker hitbox
 - [ReleaseCombatPoint](../../src/game/ai/AI_Move.cpp "idAI::ReleaseCombatPoint") is a JKX addition in SDK code. It checks occupant identity, stops a matching move and clears retry state. Compare Raven's last failed point before claiming identical retries. Group refresh in `jkx/ai/Squad.cpp` prunes dead actors and adjusts rank contributions. Outcast SP and Academy MP contain officer loss reactions. Academy SP's particular `AI_GroupMemberKilled` hook is empty. Excluding that hook leaves ordinary morale changes in scope.
 - [PilotMasterUpdate](../../src/game/jkx/jk3sp/vehicle/Pilot.inl "jkxNPC::PilotMasterUpdate") runs for eligible living Academy pilots during actor think. Trigger admission by pilot count is separate. [FlyStopJK3](../../src/game/jkx/jk3sp/ai/RocketTrooper.inl "jkxStormtrooper::FlyStopJK3") handles SP trooper flight shutdown. MP Boba gravity, deadlines and sound still require review. Both MP `ATST_ManageDamageBoxes` bodies need distinct head and leg collision ownership checked independently of SP walkers.
 - Additional candidates separate animation locks, skeleton selection, surface tilt, gaze, Mark I death, Boba dust and fighter landing from general actor execution. `InFront` requires caller-specific review of AI and Force thresholds. Developer displays, animation dumps and inert removal hooks supply no gameplay decisions.
+
+## Consolidated discovery scope
+
+### Scope npc-alert-renewal
+
+**Republish persistent threats after alert clearing** · `npc.alert-renewal`
+
+Reinsertion determines which threats remain discoverable on the next scan. The pool separately ranks the surviving alerts.
+
+- **JK2SP** · applies · Danger from a settled thermal, pushed objects and active saber sight must survive clearing the alert pool. `game/g_main.cpp:G_CheckSpecialPersistentEvents`
+- **JK2MP** · excluded · The MP frame path lacks this SP persistent-event refresh pass.
+- **JK3SP** · applies · Danger from a settled thermal, pushed objects and active saber sight must survive clearing the alert pool. `game/g_main.cpp:G_CheckSpecialPersistentEvents`
+- **JK3MP** · excluded · The MP frame path lacks this SP persistent-event refresh pass.
+
+Discovery evidence in [frame and lifetime discovery](jkx-modes-source-inventory.md#frame-and-lifetime-discovery).
+
+### Scope npc-animation-library
+
+**Bind an NPC animation library to its skeleton** · `npc.animation-library`
+
+Library resolution precedes both clip selection and channel requests.
+
+- **JK2SP** · applies · Resolve actor animation configuration from model skeleton and Academy character substitution. `game/NPC_stats.cpp:G_LoadAnimFileSet`
+- **JK2MP** · excluded · Outcast MP lacks the campaign NPC behavior path.
+- **JK3SP** · applies · Resolve actor animation configuration from model skeleton and Academy character substitution. `game/NPC_stats.cpp:G_LoadAnimFileSet`
+- **JK3MP** · applies · G_ParseAnimFileSet supplies the actor configuration filename to BG_ParseAnimationFile. `game/NPC_stats.c:G_ParseAnimFileSet`
+
+Discovery evidence in [native npc context discovery](jkx-npc-source-inventory.md#native-npc-context-discovery).
+
+### Scope npc-death-alert
+
+**Recruit nearby allies against a killer** · `npc.death-alert`
+
+The death event selects recipients and an attacker before ordinary enemy updates.
+
+- **JK2SP** · applies · Select nearby allies to acquire the attacker after a death, separate from general alerts. `game/g_combat.cpp:G_DeathAlert`, `game/g_combat.cpp:G_AlertTeam`
+- **JK2MP** · excluded · Outcast MP lacks the campaign NPC behavior path.
+- **JK3SP** · applies · Select nearby allies to acquire the attacker after a death, separate from general alerts. `game/g_combat.cpp:G_DeathAlert`, `game/g_combat.cpp:G_AlertTeam`
+- **JK3MP** · applies · Select nearby allies to acquire the attacker after a death, separate from general alerts. `game/g_combat.c:G_DeathAlert`, `game/g_combat.c:G_AlertTeam`
+
+Discovery evidence in [lethal hit discovery](jkx-combat-source-inventory.md#lethal-hit-discovery).
+
+### Scope npc-desired-speed
+
+**Approach the requested NPC gait speed** · `npc.desired-speed`
+
+Acceleration towards a chosen speed precedes movement integration and locomotion playback.
+
+- **JK2SP** · applies · Derive desired walk or run speed from NPC stats and class, then approach it with authored acceleration. Keep gait clip selection separate. `game/g_active.cpp:NPC_Accelerate`, `game/g_active.cpp:NPC_GetRunSpeed`, `game/g_active.cpp:NPC_GetWalkSpeed`
+- **JK2MP** · excluded · Outcast MP lacks the campaign NPC behavior path.
+- **JK3SP** · applies · Derive desired walk or run speed from NPC stats and class, then approach it with authored acceleration. Keep gait clip selection separate. Academy branches on NPC and vehicle movement before scaling desired speed. Player-specific restrictions need a separate comparison. `game/g_active.cpp:NPC_Accelerate`, `game/g_active.cpp:NPC_GetRunSpeed`, `game/g_active.cpp:NPC_GetWalkSpeed`, `game/g_active.cpp:ClientAlterSpeed`
+- **JK3MP** · applies · Derive desired walk or run speed from NPC stats and class, then approach it with authored acceleration. Keep gait clip selection separate. `game/g_active.c:NPC_Accelerate`, `game/g_active.c:NPC_GetRunSpeed`, `game/g_active.c:NPC_GetWalkSpeed`
+
+Discovery evidence in [native active motion discovery](jkx-player-source-inventory.md#native-active-motion-discovery).
+
+### Scope npc-enemy-assignment
+
+**Apply enemy replacement and its side effects** · `npc.enemy-assignment`
+
+Target assignment can change more state than the pointer consumed by pursuit.
+
+- **JK2SP** · applies · Review enemy assignment, target eligibility and replacement side effects before equating native SetEnemy with Raven. `game/NPC_combat.cpp:G_SetEnemy`
+- **JK2MP** · excluded · Outcast MP G_SetEnemy in g_items.c belongs to deployable turret targeting and does not run the NPC replacement path.
+- **JK3SP** · applies · Review enemy assignment, target eligibility and replacement side effects before equating native SetEnemy with Raven. `game/NPC_combat.cpp:G_SetEnemy`
+- **JK3MP** · applies · Review enemy assignment, target eligibility and replacement side effects before equating native SetEnemy with Raven. `game/NPC_combat.c:G_SetEnemy`
+
+Discovery evidence in [native npc context discovery](jkx-npc-source-inventory.md#native-npc-context-discovery).
+
+### Scope npc-interest-gaze
+
+**Select a visible interest point for idle gaze** · `npc.interest-gaze`
+
+Autonomous local interest has a distinct selection rule from authored watch targets.
+
+- **JK2SP** · applies · Review nearest visible local interest selection and the resulting gaze independently of scripted look orders. `game/NPC_senses.cpp:G_FindLocalInterestPoint`
+- **JK2MP** · excluded · Outcast MP lacks the campaign NPC behavior path.
+- **JK3SP** · applies · Review nearest visible local interest selection and the resulting gaze independently of scripted look orders. `game/NPC_senses.cpp:G_FindLocalInterestPoint`
+- **JK3MP** · applies · Review nearest visible local interest selection and the resulting gaze independently of scripted look orders. `game/NPC_senses.c:G_FindLocalInterestPoint`
+
+Discovery evidence in [native npc context discovery](jkx-npc-source-inventory.md#native-npc-context-discovery).
+
+### Scope npc-mark1-death
+
+**Select Mark I terminal animation and sound** · `npc.mark1-death`
+
+Terminal presentation fires on death independently of surviving weapon components.
+
+- **JK2SP** · applies · Check Mark I death animation and randomized sound selection independently of component failure. `game/AI_Mark1.cpp:Mark1_die`
+- **JK2MP** · excluded · Outcast MP lacks the campaign NPC behavior path.
+- **JK3SP** · applies · Check Mark I death animation and randomized sound selection independently of component failure. `game/AI_Mark1.cpp:Mark1_die`
+- **JK3MP** · excluded · Mark1_die survives in NPC_AI_Mark1.c with its registration commented out. No active caller was found.
+
+Discovery evidence in [native npc context discovery](jkx-npc-source-inventory.md#native-npc-context-discovery).
+
+### Scope npc-match-player-weapon
+
+**Mirror player equipment on eligible followers** · `npc.match-player-weapon`
+
+The companion flag and camera guard control when to copy the weapon.
+
+- **JK2SP** · applies · A flagged companion mirrors the player weapon outside camera ownership. Verify which authored profiles set the flag. `game/g_active.cpp:G_NPCMunroMatchPlayerWeapon`
+- **JK2MP** · excluded · The MP actor path lacks the SP companion mirroring flag decision.
+- **JK3SP** · applies · A flagged companion mirrors the player weapon outside camera ownership. Verify which authored profiles set the flag. `game/g_active.cpp:G_NPCMunroMatchPlayerWeapon`
+- **JK3MP** · excluded · The MP actor path lacks the SP companion mirroring flag decision.
+
+Discovery evidence in [native active equipment discovery](jkx-player-source-inventory.md#native-active-equipment-discovery).
+
+### Scope npc-mp-flight-stop
+
+**Clear Boba Fett flight state on interruption or death** · `npc.mp-flight-stop`
+
+Death cleanup must release flight even when there will be no next tactical update.
+
+- **JK2SP** · excluded · The Outcast roster has no Boba Fett jetpack path.
+- **JK2MP** · excluded · The Outcast roster has no Boba Fett jetpack path.
+- **JK3SP** · applies · Death dispatches JET_FlyStop to Boba_FlyStop to release flight. `game/AI_BobaFett.cpp:Boba_FlyStop`
+- **JK3MP** · applies · Audit MP Boba gravity restoration, flight timers and looping sound on stopping flight. `game/NPC_AI_Jedi.c:Boba_FlyStop`
+
+Discovery evidence in [native npc context discovery](jkx-npc-source-inventory.md#native-npc-context-discovery).
+
+### Scope npc-officer-loss
+
+**Apply squad morale consequences on officer loss** · `npc.officer-loss`
+
+Death notification and the resulting group response have independent eligibility.
+
+- **JK2SP** · applies · Check rank-dependent group morale and retreat decisions after a member dies. `game/AI_Utils.cpp:AI_GroupMemberKilled`
+- **JK2MP** · excluded · Outcast MP lacks the campaign NPC behavior path.
+- **JK3SP** · excluded · AI_GroupMemberKilled has a commented-out body even though the call survives.
+- **JK3MP** · applies · Check rank-dependent group morale and retreat decisions after a member dies. `game/NPC_AI_Utils.c:AI_GroupMemberKilled`
+
+Discovery evidence in [native npc context discovery](jkx-npc-source-inventory.md#native-npc-context-discovery).
+
+### Scope npc-route-clearance
+
+**Revalidate route edges when a blocker clears** · `npc.route-clearance`
+
+Changes to the navigation graph outlive a steering decision.
+
+- **JK2SP** · uncertain · Trace the original waypoint blocker removal path for an equivalent graph update.
+- **JK2MP** · excluded · Outcast bot waypoints have no campaign NPC edge invalidation state.
+- **JK3SP** · applies · Verify when formerly blocked edges become usable after their blocking entity clears. `game/g_navigator.cpp:NAV::WayEdgesNowClear`
+- **JK3MP** · uncertain · Check the MP navigator boundary for equivalent removal notifications.
+
+Discovery evidence in [native npc context discovery](jkx-npc-source-inventory.md#native-npc-context-discovery).
+
+### Scope npc-route-danger
+
+**Decay actor-local route danger** · `npc.route-danger`
+
+An actor can reconsider a route as its danger memory fades even if collision is unchanged.
+
+- **JK2SP** · uncertain · Check whether Outcast persists danger per route beyond the local alert interval.
+- **JK2MP** · excluded · Bot waypoint costs do not consume the SP actor danger memory.
+- **JK3SP** · applies · Review actor-local route danger decay and its effect on subsequent path selection. `game/g_navigator.cpp:NAV::DecayDangerSenses`
+- **JK3MP** · uncertain · Trace MP path cost consumers for retained danger per actor.
+
+Discovery evidence in [native npc context discovery](jkx-npc-source-inventory.md#native-npc-context-discovery).

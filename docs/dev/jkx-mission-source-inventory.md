@@ -847,3 +847,57 @@ In the two SP games and Academy MP, the task manager reads the current block and
 The ICARUS game interface and instance methods support registration, lookup and cleanup. Retail eligibility checks script names and behavior slots. [Restore](../../src/game/jkx/sp/script/ScriptRunner.cpp "jkxScriptRunner::Restore") reads pending runner state without posting a second event. Restoring the native Q4 object graph does not prove every actor wait is cancellable. Academy MP disables the sequencer save and load bodies. The variable helpers still exist, but require a live caller before assigning persistence scope.
 
 For both campaigns resolverator traced [SetPendingObjectives](../../src/game/jkx/sp/script/Objectives.inl "idPlayer::SetPendingObjectives") from Killed. Raven loops the fixed slot array and fails displayed pending entries. JKX iterates declared objective IDs only, preserving metadata under the same prefix. This reviews the death branch independently of mission completion and map transfer.
+
+## Consolidated discovery scope
+
+### Scope mission-guilt-deadline
+
+**Resolve the delayed penalty for killing a protected ally** · `mission.guilt-deadline`
+
+The penalty changes team vulnerability and player survival after the initiating kill. It needs a deadline check independent of friendly damage.
+
+- **JK2SP** · applies · Expired guilt timer can kill the player, stop scripting, delay respawn and expose the team. Remove protected status after the scripted friendly death condition. `game/g_main.cpp:G_CheckEndLevelTimers`, `game/g_combat.cpp:G_MakeTeamVulnerable`
+- **JK2MP** · excluded · Multiplayer team penalties have no campaign guilt deadline.
+- **JK3SP** · applies · Expired guilt timer can kill the player, stop scripting, delay respawn and expose the team. Remove protected status after the scripted friendly death condition. `game/g_main.cpp:G_CheckEndLevelTimers`, `game/g_combat.cpp:G_MakeTeamVulnerable`
+- **JK3MP** · excluded · Multiplayer team penalties have no campaign guilt deadline.
+
+Discovery evidence in [lethal hit discovery](jkx-combat-source-inventory.md#lethal-hit-discovery), [frame and lifetime discovery](jkx-modes-source-inventory.md#frame-and-lifetime-discovery).
+
+### Scope mission-key-drop
+
+**Transfer mission key identity to a stationary drop** · `mission.key-drop`
+
+The type of key and its target survive carrier death independently of ordinary inventory drops.
+
+- **JK2SP** · applies · Distinguish goodie and security key creation, stopped motion and transfer of key identity. `game/g_combat.cpp:G_DropKey`
+- **JK2MP** · excluded · Match pickups do not transfer the SP security-key target.
+- **JK3SP** · applies · Distinguish goodie and security key creation, stopped motion and transfer of key identity. `game/g_combat.cpp:G_DropKey`
+- **JK3MP** · excluded · Match pickups do not transfer the SP security-key target.
+
+Discovery evidence in [lethal hit discovery](jkx-combat-source-inventory.md#lethal-hit-discovery).
+
+### Scope mission-pilot-quota
+
+**Limit trigger admission by active pilot count** · `mission.pilot-quota`
+
+The trigger checks a population limit before an individual pilot can select a vehicle.
+
+- **JK2SP** · excluded · Only Academy SP admits pilots through this campaign trigger.
+- **JK2MP** · excluded · Only Academy SP admits pilots through this campaign trigger.
+- **JK3SP** · applies · Check active pilot count at trigger admission against the autonomous pilot cap. `game/AI_GalakMech.cpp:Pilot_ActivePilotCount`
+- **JK3MP** · excluded · Only Academy SP admits pilots through this campaign trigger.
+
+Discovery evidence in [native npc context discovery](jkx-npc-source-inventory.md#native-npc-context-discovery).
+
+### Scope mission-victory-callback
+
+**Offer the kill to the victory script before default reactions** · `mission.victory-callback`
+
+An accepted behavior suppresses subsequent fallback reactions. Kill attribution alone cannot qualify this branch.
+
+- **JK2SP** · applies · Try the winner victory behavior before default speech or combat reactions. `game/g_combat.cpp:G_CheckVictoryScript`
+- **JK2MP** · excluded · Outcast MP lacks the scripted NPC victory callback.
+- **JK3SP** · applies · Try the winner victory behavior before default speech or combat reactions. `game/g_combat.cpp:G_CheckVictoryScript`
+- **JK3MP** · applies · Try the winner victory behavior before default speech or combat reactions. `game/g_combat.c:G_CheckVictoryScript`
+
+Discovery evidence in [lethal hit discovery](jkx-combat-source-inventory.md#lethal-hit-discovery).
