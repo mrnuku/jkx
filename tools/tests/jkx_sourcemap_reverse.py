@@ -78,6 +78,9 @@ class ReverseTest(unittest.TestCase):
         self.assertIn("| JK2SP | 1 | 0 | 2 | 0 | 0 | 0 | 0 |", reverse.summary(sm, self.rows()))
         group.update(kind="unresolved", variants=[])
         self.assertIn("Read the surface.", reverse.queue(self.rows()))
+        summary = reverse.summary(sm, self.rows())
+        self.assertIn("### Unresolved JKX callers", summary)
+        self.assertEqual(sum("Read the surface." in line for line in summary), 1)
         with patch.dict(group, kind="decision"), self.assertRaises(ValueError):
             self.rows()
         with patch.dict(group, kind="unknown"), self.assertRaises(ValueError):
