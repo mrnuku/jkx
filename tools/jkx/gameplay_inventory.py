@@ -19,9 +19,11 @@ import hashlib
 
 if __package__:
     from . import ownership
+    from .sourcemap_sources import SCORE
     from .report_links import expand_symbols, local_links
 else:
     import ownership
+    from sourcemap_sources import SCORE
     from report_links import expand_symbols, local_links
 
 
@@ -62,6 +64,8 @@ def paths():
             for path in sorted((Path(root) / part).rglob("*")):
                 if path.suffix.lower() in (".h", ".cpp", ".inl", ".c", ".hpp"):
                     yield path.as_posix(), variant
+    for source in SCORE:
+        yield f"{ACADEMY}/{source}", "jk3sp"
     for path in git("ls-files", "src/game/jkx", "src/tools/q3converter"):
         if path.endswith((".cpp", ".inl", ".h")):
             yield path, "Converter" if "/tools/" in path else "JKX"
@@ -71,6 +75,8 @@ def paths():
 
 
 def owner(path):
+    if path.removeprefix(ACADEMY + "/") in SCORE:
+        return "mission"
     if path.startswith("src/game/jkx/mp/Player."):
         return "network"
     if path == "src/game/jkx/jk2mp/Movement.h":
@@ -224,6 +230,13 @@ def index(path):
     if path in {VARIANTS[v] + "/game/ai_main.c" for v in ("jk2mp", "jk3mp")} and not any(
             kind == "function" and name == "StandardBotAI" for _, kind, name, _ in entries):
         entries.append(bot_dispatch(source))
+    selected = SCORE.get(path.removeprefix(ACADEMY + "/"))
+    if selected:
+        functions = [e for e in entries if e[1] == "function" and e[2] in selected]
+        if {e[2] for e in functions} != selected:
+            raise ValueError(f"Missing score decision in {path}")
+        entries = functions + [e for e in entries if e[1] == "call"
+                               and any(start <= e[0] <= end for start, _, _, end in functions)]
     return sorted(entries)
 
 

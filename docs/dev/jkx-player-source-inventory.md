@@ -645,9 +645,9 @@ Discovery evidence in [native movement discovery](jkx-player-source-inventory.md
 Model capability determines valid joints and animation consumers independently of choosing Jaden parts or validating userinfo.
 
 - **JK2SP** · applies · G_SetG2PlayerModelInfo checks G_StandardHumanoid when setting up Kyle and alternate models. `game/g_client.cpp:G_SetG2PlayerModel`, `game/g_client.cpp:G_StandardHumanoid`, `game/g_client.cpp:G_SetSkin`, `game/g_client.cpp:G_SetG2PlayerModelInfo`
-- **JK2MP** · uncertain · Check the fixed MP skeleton contract and client model validation before sharing the SP capability decision.
+- **JK2MP** · applies · CG_RegisterClientModelname checks the model animation path against _humanoid/animation.cfg before accepting the client rig. `cgame/cg_players.c:CG_RegisterClientModelname`
 - **JK3SP** · applies · G_StandardHumanoid gates bindings in G_SetG2PlayerModelInfo and slope pose selection. `game/g_client.cpp:G_StandardHumanoid`
-- **JK3MP** · uncertain · Check player and NPC local animation indices against multiplayer rig acceptance.
+- **JK3MP** · applies · CG_RegisterClientModelname validates humanoid player media. CG_G2AnimEntModelLoad resolves a separate animation index for NPC models. `cgame/cg_players.c:CG_G2AnimEntModelLoad`
 
 Discovery evidence in [client rig discovery](jkx-combat-source-inventory.md#client-rig-discovery).
 
@@ -658,7 +658,7 @@ Discovery evidence in [client rig discovery](jkx-combat-source-inventory.md#clie
 Starting a different idle after a quiet interval is independent of looping the active animation in player.animation-loop.
 
 - **JK2SP** · applies · G_CheckClientIdle filters player input and camera state in client processing. `game/g_active.cpp:G_CheckClientIdle`
-- **JK2MP** · uncertain · Verify if client rendering adds timed idle changes outside the movement idle pose.
+- **JK2MP** · excluded · The movement pose and client lerp frames do not schedule an alternate standing clip from elapsed inactivity.
 - **JK3SP** · applies · G_CheckClientIdle filters zoom and animation state after movement. `game/g_active.cpp:G_CheckClientIdle`
 - **JK3MP** · applies · G_CheckClientIdle checks spectator eligibility and requests a held idle through G_SetAnim. `game/g_active.c:G_CheckClientIdle`
 
@@ -671,9 +671,9 @@ Discovery evidence in [native active client discovery](jkx-player-source-invento
 player.look chooses an enemy. G_FindLookItem rates visible pickups as a separate fallback during look selection.
 
 - **JK2SP** · applies · Client processing falls back to G_FindLookItem when choosing a look target. `game/g_active.cpp:G_FindLookItem`
-- **JK2MP** · uncertain · Check pickup-directed client gaze separately from CG_G2PlayerAngles view orientation.
+- **JK2MP** · excluded · CG_G2PlayerAngles orients the model from player angles. There is no pickup scan feeding a gaze target.
 - **JK3SP** · applies · G_FindLookItem supplies newLookTarget during Academy client processing. `game/g_active.cpp:G_FindLookItem`
-- **JK3MP** · uncertain · Check whether MP look-target handling admits nearby items without an explicit assignment.
+- **JK3MP** · excluded · Q3_LookTarget and NPC_TempLookTarget assign explicit targets. Replicating those targets does not select a nearby pickup for the player.
 
 Discovery evidence in [native active client discovery](jkx-player-source-inventory.md#native-active-client-discovery).
 
@@ -686,7 +686,7 @@ The airborne legs request depends on velocity in view space and existing Force j
 - **JK2SP** · excluded · Outcast SP Force jumps do not expose the Academy jetpack movement state.
 - **JK2MP** · excluded · Outcast MP lacks the Academy jetpack holdable and PM_JETPACK mode.
 - **JK3SP** · applies · PM_JetPackAnim compares lateral and forward speed while protecting a current Force jump. `game/bg_pmove.cpp:PM_JetPackAnim`
-- **JK3MP** · uncertain · PM_GroundTraceMissed skips the normal freefall change for PM_JETPACK. Verify any directional animation consumer beyond flame attachment.
+- **JK3MP** · applies · PmoveSingle handles PM_JETPACK directly. Right and left commands take precedence over forward and back when continuing the airborne legs pose. `game/bg_pmove.c:PmoveSingle`
 
 Discovery evidence in [native movement discovery](jkx-player-source-inventory.md#native-movement-discovery).
 
@@ -710,9 +710,9 @@ Discovery evidence in [native movement discovery](jkx-player-source-inventory.md
 player.view-input constrains view angles. Lean has separate stationary input, obstacle, recovery and attack eligibility rules.
 
 - **JK2SP** · applies · PM_UpdateViewAngles handles lateral lean offsets and debounce inline. `game/bg_pangles.cpp:PM_UpdateViewAngles`
-- **JK2MP** · uncertain · Verify a use-plus-strafe lean path before mapping MP use commands to SP lean.
+- **JK2MP** · excluded · The movement command path has no player lean offset or use-plus-strafe admission gate. Lateral input does not interrupt a dodge to enter the campaign lean state.
 - **JK3SP** · applies · G_OkayToLean receives different interruption permissions from view and saber callers. `game/bg_pangles.cpp:G_OkayToLean`
-- **JK3MP** · uncertain · Check the movement and saber view paths for a player-controlled lean admission rule.
+- **JK3MP** · excluded · The movement command path has no player lean offset or use-plus-strafe admission gate. Lateral input does not interrupt a dodge to enter the campaign lean state.
 
 Discovery evidence in [equipment utility discovery](jkx-weapon-source-inventory.md#equipment-utility-discovery).
 
@@ -748,7 +748,7 @@ Discovery evidence in [native movement discovery](jkx-player-source-inventory.md
 
 Player requests can fail on movement or busy state. Jedi chatter cooldown in jedi.taunt is unrelated to these command animations.
 
-- **JK2SP** · uncertain · Check whether SP speech taunts offer a player gesture command or only event-driven chatter.
+- **JK2SP** · excluded · The taunt command calls G_Taunt and PM_TorsoAnimation consumes the 100 ms request. This gesture is already assigned to player.campaign-taunt.
 - **JK2MP** · applies · PM_Animate checks BUTTON_GESTURE, timers and hand extension before EV_TAUNT. `game/bg_pmove.c:PM_Animate`
 - **JK3SP** · applies · G_SetTauntAnim handles commands including bow, meditate and flourish. `game/g_cmds.cpp:G_SetTauntAnim`
 - **JK3MP** · applies · G_SetTauntAnim checks movement and mode before accepting the selected request. `game/g_active.c:G_SetTauntAnim`
@@ -788,7 +788,7 @@ Discovery evidence in [native movement discovery](jkx-player-source-inventory.md
 Raven combines the push with local command components until the deadline. Neither platform displacement in player.mover-push nor physical force application settles input projection.
 
 - **JK2SP** · applies · BG_AddPushVecToUcmd transforms a pending push before movement. `game/g_active.cpp:BG_AddPushVecToUcmd`
-- **JK2MP** · uncertain · Check whether any caller synthesizes command input beyond ordinary MP knockback.
+- **JK2MP** · excluded · Damage and Force impulses modify velocity. Client movement has no separate push vector that it projects into forward and lateral command bytes.
 - **JK3SP** · applies · BG_AddPushVecToUcmd projects onto the current movement axes and expires the request. `game/g_active.cpp:BG_AddPushVecToUcmd`
 - **JK3MP** · applies · G_AddPushVecToUcmd manipulates authoritative commands for the active push. `game/g_active.c:G_AddPushVecToUcmd`
 
@@ -801,7 +801,7 @@ Discovery evidence in [native active motion discovery](jkx-player-source-invento
 Foot height differences choose discrete clips and recalc deadlines. player.ground-ik covers releasing continuous joint overrides.
 
 - **JK2SP** · applies · PM_AdjustStandAnimForSlope compares foot traces during standing. `game/bg_pmove.cpp:PM_AdjustStandAnimForSlope`
-- **JK2MP** · uncertain · Check client-side slope compensation independently of the absence of the SP movement helper.
+- **JK2MP** · excluded · Neither standing animation selection nor client leg orientation steps through the campaign slope pose series and back to level.
 - **JK3SP** · applies · PM_AdjustStandAnimForSlope checks compatible actors and rate-limits changes. `game/bg_pmove.cpp:PM_AdjustStandAnimForSlope`
 - **JK3MP** · applies · PM_LegsSlopeBackTransition unwinds the standing adjustment selected by PM_AdjustStandAnimForSlope. `game/bg_pmove.c:PM_AdjustStandAnimForSlope`, `game/bg_pmove.c:PM_LegsSlopeBackTransition`
 

@@ -1038,11 +1038,11 @@ JKX caller evidence in `reverseDiscovery` under `mission.runner-switch` covers `
 
 **Crossfade dynamic track transitions** · `mission.score-crossfade`
 
-After exit selection JKX alternates Q4 channels only on successful playback. Shared client/snd_dma.cpp is outside the indexed gameplay trees.
+After exit selection JKX alternates Q4 channels only on successful playback. The index includes both playback updates in the shared SP client.
 
-- **JK2SP** · uncertain · Engine definition outside the gameplay index. S_UpdateBackgroundTrack updates the outgoing fade alongside current Outcast music.
+- **JK2SP** · applies · OpenJK builds the client mixer for both campaigns. S_UpdateBackgroundTrack updates the active and outgoing tracks and the inner update applies the fade volume. `client/snd_dma.cpp:S_UpdateBackgroundTrack`, `client/snd_dma.cpp:S_UpdateBackgroundTrack_Actual`
 - **JK2MP** · excluded · Outcast MP plays the CS_MUSIC intro and loop without the campaign threat controller.
-- **JK3SP** · uncertain · Engine definition outside the gameplay index. S_UpdateBackgroundTrack_Actual applies iXFadeVolume to Academy dynamic tracks.
+- **JK3SP** · applies · OpenJK builds the client mixer for both campaigns. S_UpdateBackgroundTrack updates the active and outgoing tracks and the inner update applies the fade volume. `client/snd_dma.cpp:S_UpdateBackgroundTrack`, `client/snd_dma.cpp:S_UpdateBackgroundTrack_Actual`
 - **JK3MP** · excluded · Academy MP map music does not run G_DynamicMusicUpdate.
 
 JKX caller evidence in `reverseDiscovery` under `mission.score-crossfade` covers `jk2sp`, `jk3sp`.
@@ -1051,11 +1051,11 @@ JKX caller evidence in `reverseDiscovery` under `mission.score-crossfade` covers
 
 **Admit a transition at an authored cue** · `mission.score-exit`
 
-JKX PassedExit checks the loop seam and 300 ms window. The retail decision is in client/snd_music.cpp outside the indexed gameplay trees.
+JKX PassedExit checks the loop seam and 300 ms window. The index includes the shared client/snd_music.cpp cue decision.
 
-- **JK2SP** · uncertain · Engine definition outside the gameplay index. The shared SP sound engine tests exit markers in Music_AllowedToTransition for Outcast tracks.
+- **JK2SP** · applies · The shared SP music engine tests elapsed playback against authored exits and returns the transition and destination entry time. `client/snd_music.cpp:Music_AllowedToTransition`
 - **JK2MP** · excluded · Outcast MP plays the CS_MUSIC intro and loop without the campaign threat controller.
-- **JK3SP** · uncertain · Engine definition outside the gameplay index. Music_AllowedToTransition selects the exit and next entry point for Academy tracks.
+- **JK3SP** · applies · The shared SP music engine tests elapsed playback against authored exits and returns the transition and destination entry time. `client/snd_music.cpp:Music_AllowedToTransition`
 - **JK3MP** · excluded · Academy MP map music does not run G_DynamicMusicUpdate.
 
 JKX caller evidence in `reverseDiscovery` under `mission.score-exit` covers `jk2sp`, `jk3sp`.

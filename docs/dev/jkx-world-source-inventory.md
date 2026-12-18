@@ -363,7 +363,7 @@ Discovery evidence in [world utility discovery](jkx-world-source-inventory.md#wo
 Use_BinaryMover controls travel and reversal. Unlocking the linked set and changing future target activation precede the motion decision.
 
 - **JK2SP** · applies · UnLockDoors clears linked locks and non-toggle target names. `game/g_mover.cpp:UnLockDoors`
-- **JK2MP** · uncertain · The Outcast MP mover uses targetname and health for activation. Check remote unlock equivalents before excluding the group rule.
+- **JK2MP** · excluded · Named and shootable doors use target activation or health. Use_BinaryMover changes movement state without clearing a linked lock flag.
 - **JK3SP** · applies · UnLockDoors updates linked door state on successful unlocking. `game/g_mover.cpp:UnLockDoors`
 - **JK3MP** · applies · The MP door activation path calls UnLockDoors before ordinary travel. `game/g_mover.c:UnLockDoors`
 
@@ -389,9 +389,9 @@ Discovery evidence in [native active motion discovery](jkx-player-source-invento
 TieFighterThink belongs to authored scenery movement and player-targeted fire, independent of controllable fighter landing and steering.
 
 - **JK2SP** · applies · The breakable spawn assigns thinkF_TieFighterThink and the frame loop processes flybys. `game/g_breakable.cpp:TieFighterThink`
-- **JK2MP** · uncertain · Verify whether any moving MP model owns equivalent player-directed flyby fire.
+- **JK2MP** · excluded · Path-corner trains and moving models lack the scripted TieFighterThink bank and opportunistic fire decision. Pilot commands are a separate operation.
 - **JK3SP** · applies · The SP frame loop invokes TieFighterThink despite disabled breakable think assignment. `game/g_breakable.cpp:TieFighterThink`
-- **JK3MP** · uncertain · Check map-driven fighter passes separately from pilot-controlled Academy vehicles.
+- **JK3MP** · excluded · Path-corner trains and moving models lack the scripted TieFighterThink bank and opportunistic fire decision. Pilot commands are a separate operation.
 
 Discovery evidence in [world utility discovery](jkx-world-source-inventory.md#world-utility-discovery).
 
@@ -427,10 +427,10 @@ Discovery evidence in [native active motion discovery](jkx-player-source-invento
 
 Setting an origin does not necessarily invalidate the old path. Q4 StopMove clears movement state when requested. Check that the teleport invokes cancellation before assigning equivalent behavior.
 
-- **JK2SP** · uncertain · G_SetOrigin sets position. Verify any NPC caller invalidating cached waypoints separately.
+- **JK2SP** · excluded · G_SetOrigin writes the new position. G_RunFrame ages cached waypoints by noWaypointTime and navigation goal changes invalidate their own markers independently of origin reassignment.
 - **JK2MP** · excluded · The Outcast MP origin setter has no SP NPC route owner. Bot route resets remain separate.
 - **JK3SP** · applies · G_SetOrigin clears NPC waypoint and route bookkeeping during relocation. `game/g_utils.cpp:G_SetOrigin`
-- **JK3MP** · uncertain · Check NPC relocation callers outside the native origin setter for waypoint invalidation.
+- **JK3MP** · excluded · G_SetOrigin writes the new position. G_RunFrame ages cached waypoints by noWaypointTime and navigation goal changes invalidate their own markers independently of origin reassignment.
 
 Discovery evidence in [world utility discovery](jkx-world-source-inventory.md#world-utility-discovery).
 
@@ -466,10 +466,10 @@ Discovery evidence in [native mover and object discovery](jkx-player-source-inve
 
 Track-specific deadlines and exterior audibility are separate from binary mover wait and reversal.
 
-- **JK2SP** · uncertain · Check Outcast train scheduling for independently timed passing sounds before mapping rail traffic.
-- **JK2MP** · uncertain · Check MP path-corner trains for the same exterior sound gate.
+- **JK2SP** · excluded · Reached_Train advances through authored path corners and waits. It does not schedule independent rail passes or gate exterior passing sounds.
+- **JK2MP** · excluded · Reached_Train advances through authored path corners and waits. It does not schedule independent rail passes or gate exterior passing sounds.
 - **JK3SP** · applies · The SP frame calls Rail_Update and Active gates a passing sound per mover. `game/g_rail.cpp:Rail_Update`, `game/g_rail.cpp:Active`
-- **JK3MP** · uncertain · Check multiplayer train actors for autonomous rail scheduling beyond ordinary path following.
+- **JK3MP** · excluded · Reached_Train advances through authored path corners and waits. It does not schedule independent rail passes or gate exterior passing sounds.
 
 Discovery evidence in [serialization and support discovery](jkx-systems-source-inventory.md#serialization-and-support-discovery).
 

@@ -1273,10 +1273,10 @@ Discovery evidence in [native npc context discovery](jkx-npc-source-inventory.md
 
 Changes to the navigation graph outlive a steering decision.
 
-- **JK2SP** · uncertain · Trace the original waypoint blocker removal path for an equivalent graph update.
+- **JK2SP** · applies · G_RunFrame polls failed edges. CheckFailedEdge retries a hull test after the deadline and allows the graph to recover without a scripted removal notification. `game/g_navigator.cpp:CNavigator::CheckFailedEdge`
 - **JK2MP** · excluded · Outcast bot waypoints have no campaign NPC edge invalidation state.
 - **JK3SP** · applies · Verify when formerly blocked edges become usable after their blocking entity clears. `game/g_navigator.cpp:NAV::WayEdgesNowClear`
-- **JK3MP** · uncertain · Check the MP navigator boundary for equivalent removal notifications.
+- **JK3MP** · applies · G_RunFrame calls Nav_CheckAllFailedEdges. The server navigator checks PVS and traces the edge with the actor hull before clearing a failure. `game/g_main.c:G_RunFrame`
 
 Discovery evidence in [native npc context discovery](jkx-npc-source-inventory.md#native-npc-context-discovery).
 
@@ -1286,10 +1286,10 @@ Discovery evidence in [native npc context discovery](jkx-npc-source-inventory.md
 
 An actor can reconsider a route as its danger memory fades even if collision is unchanged.
 
-- **JK2SP** · uncertain · Check whether Outcast persists danger per route beyond the local alert interval.
+- **JK2SP** · excluded · The navigator retries failed edges and nodes. Alert events do not accumulate a per-actor danger cost on route segments.
 - **JK2MP** · excluded · Bot waypoint costs do not consume the SP actor danger memory.
 - **JK3SP** · applies · Review actor-local route danger decay and its effect on subsequent path selection. `game/g_navigator.cpp:NAV::DecayDangerSenses`
-- **JK3MP** · uncertain · Trace MP path cost consumers for retained danger per actor.
+- **JK3MP** · excluded · The server tracks failed edges. dangerTime feeds enemy awareness after hostile actions and does not decay a route cost for individual actors.
 
 Discovery evidence in [native npc context discovery](jkx-npc-source-inventory.md#native-npc-context-discovery).
 
