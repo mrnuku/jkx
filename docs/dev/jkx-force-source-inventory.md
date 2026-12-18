@@ -632,3 +632,44 @@ Mapped blocks `force.drain.sp.1`.
 ## Reverse discovery of MP interruption and recovery
 
 [KeepGrip](../../src/game/jkx/jk2mp/ForcePowers.h "KeepGrip") is shared by both titles through [DoGripAction](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::DoGripAction"). At rank three within 256 units, JKX ignores obstruction and facing. Outcast 85f5846 exempts both. Academy d71d53e and OpenJK retain the obstruction test. A wall should release Academy Grip. Check a covered target and a clear target behind the caster separately. The existing JK2CombatPolicyTest assertion covers Outcast. [ForceRegenIntervalJK3MP](../../src/game/jkx/jk3mp/ForceRegen.h "ForceRegenIntervalJK3MP") handles lone-duelist scaling but lacks Siege class rates. These are source findings without live qualification.
+
+## JKX reverse scope
+
+### Reverse force-hold-immunity
+
+**Reject campaign actors immune to Force holds** · `force.hold-immunity`
+
+CanHoldJK3 gates both Grip and Drain before attachment. The class list changes acquisition independently of force.grip sustain and force.drain transfer.
+
+- **JK2SP** · applies · ForceGrip rejects armored Galak and large actors and branches for droids. Outcast lacks Academy Drain grabs. `game/wp_saber.cpp:ForceGrip`
+- **JK2MP** · excluded · Outcast MP ForceGrip uses client target and resistance rules without the campaign class table.
+- **JK3SP** · applies · ForceGrip and ForceDrain2 filter armored and monster classes. FP_ForceDrainGrippableEnt further restricts Drain victims. `game/wp_saber.cpp:ForceGrip`, `game/wp_saber.cpp:ForceDrain2`, `game/wp_saber.cpp:FP_ForceDrainGrippableEnt`
+- **JK3MP** · uncertain · Academy MP has NPCs but ForceGrip and ForcePowerUsableOn alone do not establish an equivalent class immunity table.
+
+JKX caller evidence in `reverseDiscovery` under `force.hold-immunity` covers `jk3sp`.
+
+### Reverse force-selector-cycle
+
+**Cycle the active Force power in both directions** · `force.selector-cycle`
+
+Cmd_ForceBinding_f delegates to CycleJK2ForceSelection. This changes the selected known power. presentation.selector-restore concerns restoring an earlier selection and force.button concerns activation.
+
+- **JK2SP** · applies · CG_NextForcePower_f and its reverse wrap the selectable list and skip unavailable powers. `cgame/cg_main.cpp:CG_NextForcePower_f`, `cgame/cg_main.cpp:CG_PrevForcePower_f`
+- **JK2MP** · applies · Both commands reject follow mode and call BG_CycleForce on snapshot state before copying a known power. `cgame/cg_main.c:CG_NextForcePower_f`, `cgame/cg_main.c:CG_PrevForcePower_f`, `game/bg_misc.c:BG_CycleForce`
+- **JK3SP** · applies · Academy campaign commands scan the extended list and restore the old index when no alternative qualifies. `cgame/cg_main.cpp:CG_NextForcePower_f`, `cgame/cg_main.cpp:CG_PrevForcePower_f`
+- **JK3MP** · applies · Academy checks spectator state and may route to inventory before BG_CycleForce. JKX requires living Classic multiplayer controls. `cgame/cg_main.c:CG_NextForcePower_f`, `cgame/cg_main.c:CG_PrevForcePower_f`, `game/bg_misc.c:BG_CycleForce`
+
+JKX caller evidence in `reverseDiscovery` under `force.selector-cycle` covers `jk2mp`, `jk2sp`, `jk3mp`, `jk3sp`.
+
+### Reverse force-team-power-scaling
+
+**Scale team power range and payout by rank and recipients** · `force.team-power-scaling`
+
+ForceTeamPower shares the same helpers for healing and energy. The rank-dependent range and shared payment gate constrain recipient eligibility before the capped health and energy writes of force.team-heal and force.team-energy. Reference the split amounts without counting a second resource transfer.
+
+- **JK2SP** · excluded · Outcast campaign personal Heal lacks multiplayer team payout.
+- **JK2MP** · applies · ForceTeamHeal and ForceTeamForceReplenish search 256, 384 or 512 units and split 50, 33 or 25 by recipient count. JKX PerformImpulse currently gates this path to Academy. `game/w_force.c:ForceTeamHeal`, `game/w_force.c:ForceTeamForceReplenish`
+- **JK3SP** · excluded · Academy NPC linked healing uses encounter partners rather than a team radius and split.
+- **JK3MP** · applies · Both team functions scale radius by rank and choose awards by eligible count. JKX checks enough energy and the cooldown before target collection. `game/w_force.c:ForceTeamHeal`, `game/w_force.c:ForceTeamForceReplenish`
+
+JKX caller evidence in `reverseDiscovery` under `force.team-power-scaling` covers `jk3mp`.

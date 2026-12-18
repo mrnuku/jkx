@@ -583,3 +583,31 @@ G_ClearVote subtracts the recorded side and updates the configstring. This is se
 - **JK3MP** · applies · Academy SetTeam and ClientDisconnect call G_ClearVote to retract a live yes or no vote. `game/g_client.c:G_ClearVote`
 
 Discovery evidence in [client death and team discovery](jkx-combat-source-inventory.md#client-death-and-team-discovery).
+
+## JKX reverse scope
+
+### Reverse modes-siege-brush-damage
+
+**Reject protected or ineligible hits on destructible objectives** · `modes.siege-brush-damage`
+
+jkxSiegeBrush::Damage filters attacking team and damage type before idEntity damage. world.breakable-brush owns destruction and combat.siege-heavy-melee covers a class exception. The reverse target is Academy MP only.
+
+- **JK2SP** · applies · G_Damage checks the saber-only and heavy damage flags on campaign targets. `game/g_combat.cpp:G_Damage`
+- **JK2MP** · applies · G_Damage rejects allied teamnodmg hits unless g_ff_objectives permits them. No Academy class test follows. `game/g_combat.c:G_Damage`
+- **JK3SP** · applies · G_Damage retains the campaign heavy-weapon and saber-only filters. `game/g_combat.cpp:G_Damage`
+- **JK3MP** · applies · G_Damage handles teamnodmg and weapon restrictions including non-client ownership. JKX checks player teams and a damage-definition list. `game/g_combat.c:G_Damage`
+
+JKX caller evidence in `reverseDiscovery` under `modes.siege-brush-damage` covers `jk3mp`.
+
+### Reverse modes-siege-pain-trigger
+
+**Fire a breakable brush pain target before destruction** · `modes.siege-pain-trigger`
+
+ApplyDamage calls jkxSiegeBrush::Pain separately from Killed. Its debounce and attacker selection can trigger targets while collision remains intact. SP activators require distinct bindings.
+
+- **JK2SP** · applies · funcBBrushPain fires paintarget with the stored activator and invokes the pain behavior. `game/g_breakable.cpp:funcBBrushPain`
+- **JK2MP** · excluded · Outcast MP registers an empty BreakableBrushPain callback. Its destruction target is distinct.
+- **JK3SP** · applies · funcBBrushPain checks the pain deadline before activation and BSET_PAIN. `game/g_breakable.cpp:funcBBrushPain`
+- **JK3MP** · applies · funcBBrushPain prefers the activator and falls back to a client attacker. JKX requires a player attacker. `game/g_mover.c:funcBBrushPain`
+
+JKX caller evidence in `reverseDiscovery` under `modes.siege-pain-trigger` covers `jk3mp`.

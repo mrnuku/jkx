@@ -562,3 +562,31 @@ Discovery evidence in [objective priority leads](jkx-bots-source-inventory.md#ob
 ## Reverse discovery of route and command ownership
 
 In [UsesArenaCommands](../../src/game/jkx/mp/ai/Bot.cpp "jkxBot::UsesArenaCommands"), TDM, CTF and Duel require JK3MP. The adjacent UsesRoutes permits JK2MP route loading. In rvBot::Think the arena command gate precedes CTFTakesPriority, so finding flag points in a loaded route cannot establish Outcast CTF tactics. The JK3MP FlagPoint review applies only to Academy. Check an Outcast carrier and a dropped flag through actual commands before qualifying bots.outcast-ctf. The [reverse register](../../tools/jkx/sourcemap.json) records per-function history and callers, including the shared retreat checks. This is source evidence.
+
+## JKX reverse scope
+
+### Reverse bots-camp-hold
+
+**Hold an occupied camp waypoint until interrupted** · `bots.camp-hold`
+
+UpdateCamp and its pose and deadline helpers govern the stationary hold after arrival. bots.idle scores destinations and bots.guard-camp covers the missing flag-defender exception.
+
+- **JK2SP** · excluded · Outcast campaign sentries do not enter a client bot waypoint camp.
+- **JK2MP** · applies · WPTouchRoutine sets wpCamping and StandardBotAI faces the previous point during the hold. `game/ai_main.c:WPTouchRoutine`, `game/ai_main.c:StandardBotAI`
+- **JK3SP** · excluded · Academy NPC combat points lack bot camper personalities and trail index checks.
+- **JK3MP** · applies · Academy also checks the previous point and weapon at arrival, then updates or abandons the current camp. `game/ai_main.c:WPTouchRoutine`, `game/ai_main.c:StandardBotAI`
+
+JKX caller evidence in `reverseDiscovery` under `bots.camp-hold` covers `jk2mp`, `jk3mp`.
+
+### Reverse bots-team-aid
+
+**Choose team healing or Force support for a friendly in the firing line** · `bots.team-aid`
+
+CheckForFriendInLOF delegates to BotTeamPowerJK3. Aid selection precedes the server recipient and payment decisions of force.team-heal and force.team-energy.
+
+- **JK2SP** · excluded · Outcast allies use NPC behavior rather than client bot team commands.
+- **JK2MP** · applies · StandardBotAI tests low friendly health before low energy. The JKX caller currently gates aid to Academy. `game/ai_main.c:StandardBotAI`, `game/ai_main.c:CheckForFriendInLOF`
+- **JK3SP** · excluded · Academy companion assistance has no team bot line-of-fire command.
+- **JK3MP** · applies · StandardBotAI considers a teammate at 50 or less and requires more than the power cost. `game/ai_main.c:StandardBotAI`, `game/ai_main.c:CheckForFriendInLOF`
+
+JKX caller evidence in `reverseDiscovery` under `bots.team-aid` covers `jk3mp`.
