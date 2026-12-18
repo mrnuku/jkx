@@ -103,6 +103,19 @@ class DashboardTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Conflicting"):
             self.evaluate()
 
+    def test_documented_dependency_stays_open(self):
+        root = sourcemap.ROOTS["jk2sp"]
+        self.records["jk2sp"][root + "jump", 1, "Blocked"] = ("player", "U")
+        self.data["discovery"] = {"jk2sp": {"jump:Blocked": dict(
+            disposition="unresolved", reason="Trace the restore caller.",
+            evidence="jkx-modes-source-inventory.md#spawn-and-session-discovery")}}
+        found = {}
+        sourcemap.evaluate(self.data, {}, self.records, discovery_rows=found)
+        report = sourcemap.discovery.export(sourcemap, self.data, found, {})
+        self.assertEqual(report["summary"]["jk2sp"]["unresolved"], 2)
+        self.assertEqual(report["summary"]["jk2sp"]["resolved"], 1)
+        self.assertIn("jk2sp [unresolved]", sourcemap.discovery.review_queue(sourcemap, report))
+
     def test_native_leads_prioritize_observed_decisions_without_transferring_credit(self):
         self.row["decisionOwner"] = {"a": "Q4", "b": "JKX"}
         self.parent["variants"]["jk3mp"]["ownershipPlan"] = {

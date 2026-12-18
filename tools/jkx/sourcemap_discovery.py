@@ -41,7 +41,8 @@ def classify(sm, register, index, records, mapped, reviewed):
             sm.require(isinstance(rule, dict) and isinstance(rule.get("disposition"), str),
                        f"Invalid discovery rule {label}")
             kind = rule["disposition"]
-            extra = {"supporting": {"parent"}, "native": {"owner"}, "new": {"proposal"}, "excluded": set()}
+            extra = {"supporting": {"parent"}, "native": {"owner"}, "new": {"proposal"},
+                     "excluded": set(), "unresolved": set()}
             sm.require(kind in extra and rule.keys() == extra[kind] | {"disposition", "reason", "evidence"}
                        and all(isinstance(s, str) and s.strip() for s in rule.values())
                        and "#" in rule["evidence"], f"Invalid discovery rule {label}")
@@ -161,13 +162,14 @@ def export(sm, register, rows, pairs, calls=None):
         variants = {definitions[m]["variant"] for m in members}
         leads = members + [c for m in pending for c in definitions[m].get("candidateCallers", [])]
         queue.append(dict(unit=unit, name=name, members=members, pending=pending, variants=len(variants),
+                          investigated=all("evidence" in definitions[m] for m in pending),
                           proposed=any(definitions[m]["disposition"] == "new" for m in pending),
                           related=sorted({key for m in leads for key in definitions[m]["assigned"]})))
     native_leads(register, definitions, queue)
     def priority(group):
         rank = min((int(lead["relation"] == "caller") * 2 + int(lead["owner"] != "Q4")
                     for lead in group.get("nativeLeads", ())), default=4)
-        return rank, not group["proposed"], -group["variants"], not group["related"]
+        return rank, group["investigated"] and not group["proposed"], not group["proposed"], -group["variants"], not group["related"]
     queue.sort(key=priority)
     return dict(retail=register["retail"], summary={v: counts(items.values()) for v, items in rows.items()},
                 definitions=definitions, queue=queue)
@@ -194,7 +196,9 @@ def review_queue(sm, inventory, *, native_only=False):
                      f'#L{definitions[l["source"]]["line"]}) → `{l["basis"]}`' for l in group["nativeLeads"]]
         for area, variants in cells.items():
             links = [", ".join(variants[v]) or "—" for v in sm.ROOTS]
-            sections[area].append("| " + " | ".join([group["unit"], *links, ", ".join(leads) or "—"]) + " |")
+            notes = [f'{definitions[m]["variant"]} [{definitions[m]["disposition"]}](../../docs/dev/{definitions[m]["evidence"]})'
+                     for m in group["pending"] if definitions[m]["area"] == area and "evidence" in definitions[m]]
+            sections[area].append("| " + " | ".join([group["unit"], *links, ", ".join(notes + leads) or "—"]) + " |")
     lines = ["# Native Q4 discovery leads" if native_only else "# Pending responsibility discovery", "",
              "Q4 and mixed ownership on related definitions or callers only prioritizes review. "
              "A related outcome can cover a different branch. Check the inherited SDK implementation and JKX overrides.", "",
