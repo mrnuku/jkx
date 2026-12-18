@@ -543,3 +543,55 @@ PlayerDefinition chooses a player class after admission. Name cleanup and config
 - **JK3MP** · applies · ClientCleanName and configurable OpenJK G_ValidateUserinfo run before publication. `game/g_client.c:ClientCleanName`, `game/g_client.c:G_ValidateUserinfo`, `game/g_client.c:Svcmd_ToggleUserinfoValidation_f`
 
 Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
+
+## Retail-first implementation review
+
+Source comparison against `3f31f11e2`. Each block names the primary implementation under review. The linked scope lists the retail functions and variant exclusions. A primary owner does not establish a one-to-one binding for every helper. Runtime tests and unconfirmed axes remain separate.
+
+### Implementation network-address-filter
+
+[Apply server IP admission filters](#scope-network-address-filter)
+
+- **JK2MP, JK3MP** · partial · `network.address-filter.mp.owner1` · `src/game/Game_network.cpp:idGameLocal::ModerationRefuseBanned`. ServerAllowClient consults ModerationRefuseBanned for connection addresses. Native address prefixes differ from wildcard IP masks and reverse filtering.
+
+### Implementation network-campaign-snapshots
+
+[Reset campaign snapshot interpolation](#scope-network-campaign-snapshots)
+
+- **JK2SP, JK3SP** · open. Q4 single-player entities run locally. Verify discontinuity handling on level restart independently of MP snapshot interpolation.
+
+### Implementation network-client-admission
+
+[Admit a connecting multiplayer client](#scope-network-client-admission)
+
+- **JK2MP, JK3MP** · partial · `network.client-admission.mp.owner1` · `src/game/Game_network.cpp:idGameLocal::ServerAllowClient`. ServerAllowClient checks capacity, reserved slots and passwords before player creation. Raven duplicate address and userinfo rules remain separate.
+
+### Implementation network-scaled-health
+
+[Compress entity health for display](#scope-network-scaled-health)
+
+- **JK3MP** · open. SiegeBrush publishes broken state. Check high-health entity serializers and HUD consumers before assigning scaled display health.
+
+### Implementation network-scoreboard-rows
+
+[Encode scoreboard rows for clients](#scope-network-scoreboard-rows)
+
+- **JK2MP, JK3MP** · partial · `network.scoreboard-rows.mp.owner1` · `src/game/MultiplayerGame.cpp:idMultiplayerGame::WriteToSnapshot`. Match snapshots carry scores into native client state. Classic match rows consume the replicated data, with Raven field packing and awards still to compare.
+
+### Implementation network-skeletal-trace
+
+[Refine client traces against posed bodies](#scope-network-skeletal-trace)
+
+- **JK3MP** · open. Movement traces and the saber resolver are separate from targeting and camera model refinement. Confirm a posed-body trace caller on the client.
+
+### Implementation network-team-command
+
+[Send a server command to one team](#scope-network-team-command)
+
+- **JK2MP, JK3MP** · open. ProcessChatMessage filters team text. Determine whether arbitrary team-only server commands use a matching recipient filter.
+
+### Implementation network-userinfo
+
+[Validate multiplayer names and userinfo](#scope-network-userinfo)
+
+- **JK2MP, JK3MP** · partial · `network.userinfo.mp.owner1` · `src/game/Game_local.cpp:idGameLocal::SetUserInfo`. Native game userinfo installation feeds player UserInfoChanged before presentation. Raven name stripping and configurable validation rules need separate review.
