@@ -109,6 +109,9 @@ class ReviewTests(unittest.TestCase):
             for result in blocks.inspect_targets(reg, index)["test"]:
                 self.assertEqual(result["status"], "unchanged")
             self.assertEqual(query.call_args.args[0][0]["operation"], "block-list")
+            anchors = query.call_args.args[0][0]["anchors"]
+            self.assertEqual([a["kind"] for a in anchors], ["Function", "If"])
+            self.assertEqual(anchors[1]["fingerprint"], branch["fingerprint"])
 
     def test_inline_impact_is_scoped_to_the_including_variant(self):
         for key, variant in (("presentation.cvar-reactions.mp.inline", "jk3mp"),
