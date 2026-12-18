@@ -96,6 +96,8 @@ change. New worktrees need their own database and service identity.
 
 Use clangd-resolverator `18dd5cc` or later for context-dependent block queries. Restart the named service when upgrading the resolver. A fragment such as `Speeder.inl` relies on declarations in `Mount.cpp`. If standalone block lookup fails, the resolver asks clangd to confirm a unique direct quoted include from a compiled source. It expands the fragment in that translation unit in memory, projects coordinates back to the fragment and restores the original buffer. Ambiguous parents and unconfirmed includes do not qualify. Run fresh diagnostics against the including source.
 
+For large functions use clangd-resolverator `2f880ad` or later. The sourcemap groups all requested branch anchors for the same function and selection width into one `block-list` query. The resolver considers both the recorded line and matching fingerprints elsewhere in the function. This preserves moved and duplicate candidates for reconciliation while avoiding dependency analysis on thousands of unrelated branches. A full enumeration is still available by omitting the anchors.
+
 After refreshing the [sourcemap inventory](jkx-sourcemap.md#reproduction), check the inline bindings with the warm service.
 
 ```powershell
