@@ -1752,33 +1752,40 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 [Damage or destroy an emplaced gun](#scope-weapon-emplaced-damage)
 
 - **JK2SP** · partial · `weapon.emplaced-damage.sp.owner1` · `src/game/jkx/vehicle/Emplaced.cpp:jkxEmplaced::Damage`. Damage suppresses fire from the seated team. Killed disables damage and forces player exit before stock destruction. Retail delayed blow timing unverified.
-- **JK2MP, JK3SP, JK3MP** · blocked. jkxEmplaced::Spawn rejects multiplayer and non-Outcast worlds (7c0f2a830). No other verified emplacement owner for this variant.
+- **JK3MP** · missing. jkxEmplaced::Spawn (7c0f2a830) posts removal outside Outcast SP, before installing a gunner or weapon. No separate JK3MP emplacement takes over damage.
+- **JK3SP** · missing. jkxEmplaced::Spawn (7c0f2a830) posts removal outside Outcast SP, before installing a gunner or weapon. No separate JK3SP emplacement takes over damage.
+- **JK2MP** · missing. jkxEmplaced::Spawn (7c0f2a830) posts removal outside Outcast SP, before installing a gunner or weapon. No separate JK2MP emplacement takes over damage.
 
 ### Implementation weapon-emplaced-fire
 
 [Fire a stationary gun](#scope-weapon-emplaced-fire)
 
 - **JK2SP** · partial · `weapon.emplaced-fire.sp.owner1` · `src/game/jkx/vehicle/WeaponEmplaced.cpp:jkxWeaponEmplaced::Fire`. RunPostPhysics gates driver input and cadence, then Fire checks ammo, active gun and barrel joint before launching. Alternate-fire equivalence unverified.
-- **JK2MP, JK3SP, JK3MP** · blocked. jkxEmplaced::Spawn rejects multiplayer and non-Outcast worlds (7c0f2a830). No other verified emplacement owner for this variant.
+- **JK3MP** · missing. jkxEmplaced::Spawn (7c0f2a830) posts removal outside Outcast SP, before installing a gunner or weapon. No separate JK3MP emplacement takes over fire.
+- **JK3SP** · missing. jkxEmplaced::Spawn (7c0f2a830) posts removal outside Outcast SP, before installing a gunner or weapon. No separate JK3SP emplacement takes over fire.
+- **JK2MP** · missing. jkxEmplaced::Spawn (7c0f2a830) posts removal outside Outcast SP, before installing a gunner or weapon. No separate JK2MP emplacement takes over fire.
 
 ### Implementation weapon-eweb-damage
 
 [Respond to E-Web pain and destruction](#scope-weapon-eweb-damage)
 
-- **JK3SP, JK3MP** · blocked. An active E-Web platform with user and gun ownership is untraced. Outcast-only jkxEmplaced and portable sentries cannot stand in for it.
+- **JK3MP** · missing. ItemUse_UseEWeb installs an owner and updates the deployable through EWebThink. The JKX stationary mount rejects this variant at spawn and the portable sentry has no E-Web gunner. No damage callback is reachable.
+- **JK3SP** · missing. Academy g_emplaced.cpp positions the user at the chair through EWebPositionUser. The JKX stationary mount rejects this variant at spawn and the portable sentry has no E-Web gunner. No damage callback is reachable.
 
 ### Implementation weapon-eweb-fire
 
 [Aim and fire a deployed E-Web](#scope-weapon-eweb-fire)
 
-- **JK3SP, JK3MP** · blocked. An active E-Web platform with user and gun ownership is untraced. Outcast-only jkxEmplaced and portable sentries cannot stand in for it.
+- **JK3MP** · missing. ItemUse_UseEWeb installs an owner and updates the deployable through EWebThink. The JKX stationary mount rejects this variant at spawn and the portable sentry has no E-Web gunner. No fire callback is reachable.
+- **JK3SP** · missing. Academy g_emplaced.cpp positions the user at the chair through EWebPositionUser. The JKX stationary mount rejects this variant at spawn and the portable sentry has no E-Web gunner. No fire callback is reachable.
 
 ### Implementation weapon-explosive-destruction
 
 [Detonate damaged explosives](#scope-weapon-explosive-destruction)
 
 - **JK2SP, JK3SP** · partial · `weapon.explosive-destruction.sp.owner1` · `src/game/jkx/weapon/ThermalProjectile.cpp:jkxThermalProjectile::Killed`. Converted SP thermals have health 15. Killed sends a lethal hit to Explode. Retail attacker attribution and warning timing unconfirmed.
-- **JK2MP, JK3MP** · blocked. WP_ExplosiveDie wraps laserTrapExplode but has no verified retail callback assignment. MP thermals disable damage on Launch. Placed pack deaths have their own active mapping.
+- **JK3MP** · inactive. WP_ExplosiveDie has only its definition in the pinned MP game sources. There is no invocation or callback assignment. The SP call sites and live MP trap detonation callbacks do not establish this wrapper as an active decision.
+- **JK2MP** · inactive. WP_ExplosiveDie has only its definition in the pinned MP game sources. There is no invocation or callback assignment. The SP call sites and live MP trap detonation callbacks do not establish this wrapper as an active decision.
 
 ### Implementation weapon-fire-definitions
 
@@ -1805,7 +1812,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Dispatch immediate server fire events](#scope-weapon-immediate-fire)
 
-- **JK3MP** · blocked. PM_Weapon dispatches G_CheapWeaponFire for occupied vehicle NPCs. WriteCampaignVehicles excludes MP, so the pilot weapon gate has no confirmed active caller.
+- **JK3MP** · missing. The server PM_Weapon branch for a piloted CLASS_VEHICLE calls G_CheapWeaponFire instead of waiting for a predicted fire event. The MP campaign mount veto eliminates that command producer.
 
 ### Implementation weapon-item-definitions
 
@@ -1826,14 +1833,14 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 [Select a clear ballistic arc](#scope-weapon-lob-solution)
 
 - **JK2SP, JK3SP** · partial · `weapon.lob-solution.sp.owner1` · `src/game/jkx/weapon/WeaponFire.cpp:AimThermalAtEnemy`. FinishProjectile sends live NPC thermals to AimThermalAtEnemy to search launch speeds with obstruction tests. Full fallback order and blocker criteria remain unverified.
-- **JK3MP** · blocked. NPC_AI_GalakMech is the active codemp WP_LobFire consumer. No MP Galak Mech shooter was established. The SP idAI thermal aim path cannot qualify that branch.
+- **JK3MP** · missing. NPC_AI_GalakMech requests WP_LobFire to validate the ballistic path. The arena has no active server Galak shooter and the SP throw trace is not reachable by that actor.
 
 ### Implementation weapon-missile-speed
 
 [Choose missile speed for target leading](#scope-weapon-missile-speed)
 
 - **JK3SP** · missing. Low-health Boba leads eligible enemy shots using missile speed by weapon and fire mode. BobaFett tactical selection and NPC_Weapon launch do not perform that pre-fire speed lookup.
-- **JK3MP** · blocked. NPC_AI_Jedi uses the speed table for Boba aim leading. No corresponding MP Boba NPC dispatch is established. Player bots use an independent aiming rule.
+- **JK3MP** · missing. NPC_AI_Jedi calls the constant 500 speed helper before leading its shot. No server NPC shooter enters that decision. The MP bot aim path serves player commands.
 
 Additional variants reviewed against `2909bd671`
 
@@ -1927,14 +1934,15 @@ Additional variants reviewed against `2909bd671`
 [Release a held thermal as a dropped projectile](#scope-weapon-thermal-drop)
 
 - **JK2SP, JK3SP** · missing. Retail TossClientItems can drop a primed thermal. ProcessTrigger fires on release, CancelTrigger clears the latch, and no death-triggered low-speed throw was found.
-- **JK2MP, JK3MP** · blocked. Retail WP_DropThermal wraps normal primary fire, with no MP call site found in game sources. TossClientWeapon grants a pickup, not an active throw. Do not infer the SP death behavior.
+- **JK3MP** · inactive. WP_DropThermal has only its definition in the pinned MP game sources. There is no invocation or callback assignment. The SP call sites and live MP trap detonation callbacks do not establish this wrapper as an active decision.
+- **JK2MP** · inactive. WP_DropThermal has only its definition in the pinned MP game sources. There is no invocation or callback assignment. The SP call sites and live MP trap detonation callbacks do not establish this wrapper as an active decision.
 
 ### Implementation weapon-turret-missile
 
 [Launch turret and turbo laser bolts](#scope-weapon-turret-missile)
 
 - **JK2MP, JK3MP** · partial · `weapon.turret-missile.mp.owner1` · `src/game/jkx/ai/PortableSentry.cpp:jkxPortableSentry::Fire`. ThinkMP calls Fire for sentry bolts credited to the deployer. Missile ignore rules and any independent turbolaser path remain unverified.
-- **JK3SP** · blocked. CeilingTurret rejects Academy at spawn. Portable sentry bolts do not supply the g_turret.cpp turbolaser launch path.
+- **JK3SP** · missing. The Academy turbo-laser missile originates in g_turret.cpp. The campaign ceiling turret rejects Academy at spawn, before configuring the muzzle or launch timer.
 
 Additional variants reviewed against `2909bd671`
 
@@ -1944,7 +1952,7 @@ Additional variants reviewed against `2909bd671`
 
 [Apply Wampa weapon timing](#scope-weapon-wampa-timing)
 
-- **JK3SP** · blocked. NPC and Force code recognize the Wampa class, but no active Wampa attack controller or PM_WeaponWampa timing path was traced.
+- **JK3SP** · missing. PM_Weapon dispatches by CLASS_WAMPA. The JKX humanoid melee handler has no Wampa attack clock and the actor conversion supplies no Wampa weapon dispatch.
 
 ## Open outcome review at d4b7b7584
 
