@@ -437,3 +437,109 @@ Trace game rules and client protocol consumers independently. Native snapshot de
 - excluded · JK2SP × 9, JK3SP × 12 · `Svcmd_Difficulty_f`, `Svcmd_Knockdown_f`, `Svcmd_SetSaberAll_f`. Administrative diagnostics, skill, scripted test and cheat commands bypass ordinary mission progression and earned abilities.
 - unresolved · JK3MP × 1 · `StandardSetBodyAnim`. StandardSetBodyAnim has a body animation implementation in g_cmds but no proven command-table entry or direct caller.
 - new `systems.server-commands` · JK2MP × 2, JK2SP × 3, JK3MP × 3, JK3SP × 2 · `ClientForString`, `ConsoleCommand`, `svcmdcmp`. ConsoleCommand handles server-side command dispatch and server client lookup separately from player movement and user commands.
+
+## Retail-first scope review
+
+### Scope network-address-filter
+
+**Apply server IP admission filters** · `network.address-filter`
+
+Native connection handling needs a separate comparison for persisted masks and filter direction.
+
+- **JK2SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
+- **JK2MP** · applies · AddIP - Parse address filters and update the server ban list before admitting packets. `game/g_svcmds.c:AddIP`, `game/g_svcmds.c:G_FilterPacket`, `game/g_svcmds.c:G_ProcessIPBans`, `game/g_svcmds.c:StringToFilter`, `game/g_svcmds.c:Svcmd_AddIP_f`, `game/g_svcmds.c:Svcmd_RemoveIP_f`, `game/g_svcmds.c:UpdateIPBans`
+- **JK3SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
+- **JK3MP** · applies · AddIP - Parse address filters and update the server ban list before admitting packets. `game/g_svcmds.c:AddIP`, `game/g_svcmds.c:G_FilterPacket`, `game/g_svcmds.c:G_ProcessIPBans`, `game/g_svcmds.c:StringToFilter`, `game/g_svcmds.c:Svcmd_AddIP_f`, `game/g_svcmds.c:Svcmd_ListIP_f`, `game/g_svcmds.c:Svcmd_RemoveIP_f`, `game/g_svcmds.c:UpdateIPBans`
+
+Discovery evidence in [retail first netplay](jkx-network-source-inventory.md#retail-first-netplay).
+
+### Scope network-campaign-snapshots
+
+**Reset campaign snapshot interpolation** · `network.campaign-snapshots`
+
+SP presentation resets local entity histories without replaying multiplayer input.
+
+- **JK2SP** · applies · CG_ReadNextSnapshot - CG_ProcessSnapshots consumes campaign frame states and resets interpolation on restart. `cgame/cg_snapshot.cpp:CG_ReadNextSnapshot`, `cgame/cg_snapshot.cpp:CG_ResetEntity`, `cgame/cg_snapshot.cpp:CG_RestartLevel`, `cgame/cg_snapshot.cpp:CG_SetEntityNextState`, `cgame/cg_snapshot.cpp:CG_SetInitialSnapshot`, `cgame/cg_snapshot.cpp:CG_SetNextSnap`
+- **JK2MP** · excluded · multiplayer uses a separate command and inventory path from SP.
+- **JK3SP** · applies · CG_ReadNextSnapshot - CG_ProcessSnapshots consumes campaign frame states and resets interpolation on restart. `cgame/cg_snapshot.cpp:CG_ReadNextSnapshot`, `cgame/cg_snapshot.cpp:CG_ResetEntity`, `cgame/cg_snapshot.cpp:CG_RestartLevel`, `cgame/cg_snapshot.cpp:CG_SetEntityNextState`, `cgame/cg_snapshot.cpp:CG_SetInitialSnapshot`, `cgame/cg_snapshot.cpp:CG_SetNextSnap`
+- **JK3MP** · excluded · multiplayer uses a separate command and inventory path from SP.
+
+Discovery evidence in [retail first netplay](jkx-network-source-inventory.md#retail-first-netplay).
+
+### Scope network-client-admission
+
+**Admit a connecting multiplayer client** · `network.client-admission`
+
+Native client lifecycle precedes SpawnToPoint. Password and address restrictions need distinct comparison.
+
+- **JK2SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
+- **JK2MP** · applies · ClientConnect - Validate a new client or bot before allocating play state, including Academy address comparison. `game/g_client.c:ClientConnect`
+- **JK3SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
+- **JK3MP** · applies · ClientConnect - Validate a new client or bot before allocating play state, including Academy address comparison. `game/g_client.c:ClientConnect`, `game/g_client.c:CompareIPs`
+
+Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
+
+### Scope network-scaled-health
+
+**Compress entity health for display** · `network.scaled-health`
+
+SiegeBrush replication is one consumer. A display scale cannot be inferred from damage calculation.
+
+- **JK2SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
+- **JK2MP** · uncertain · check whether server callers compress entity health for display under the same conditions.
+- **JK3SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
+- **JK3MP** · applies · G_ScaleNetHealth updates entity display health from damage and spawn paths. `game/g_utils.c:G_ScaleNetHealth`
+
+Discovery evidence in [retail first lifecycle](jkx-systems-source-inventory.md#retail-first-lifecycle).
+
+### Scope network-scoreboard-rows
+
+**Encode scoreboard rows for clients** · `network.scoreboard-rows`
+
+Classic HUD consumes scores. The server chooses wire rows and visible fields before drawing.
+
+- **JK2SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
+- **JK2MP** · applies · DeathmatchScoreboardMessage - Encode the scoreboard rows for clients requesting current standings. `game/g_cmds.c:DeathmatchScoreboardMessage`
+- **JK3SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
+- **JK3MP** · applies · DeathmatchScoreboardMessage - Encode the scoreboard rows for clients requesting current standings. `game/g_cmds.c:DeathmatchScoreboardMessage`
+
+Discovery evidence in [retail first netplay](jkx-network-source-inventory.md#retail-first-netplay).
+
+### Scope network-skeletal-trace
+
+**Refine client traces against posed bodies** · `network.skeletal-trace`
+
+Q4 native traces need separate scrutiny for model refinement in targeting and camera obstruction.
+
+- **JK2SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
+- **JK2MP** · uncertain · check whether server callers refine client traces against posed bodies under the same conditions.
+- **JK3SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
+- **JK3MP** · applies · CG_G2Trace - Ghoul2 refinement in crosshair scans and third-person occlusion checks supplements the client collision trace. `cgame/cg_predict.c:CG_G2Trace`
+
+Discovery evidence in [retail first netplay](jkx-network-source-inventory.md#retail-first-netplay).
+
+### Scope network-team-command
+
+**Send a server command to one team** · `network.team-command`
+
+Native team chat is only one possible consumer. This filter applies to arbitrary team commands.
+
+- **JK2SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
+- **JK2MP** · applies · G_TeamCommand - Team filter selects the recipients of a server command before transport. `game/g_utils.c:G_TeamCommand`
+- **JK3SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
+- **JK3MP** · applies · G_TeamCommand - Team filter selects the recipients of a server command before transport. `game/g_utils.c:G_TeamCommand`
+
+Discovery evidence in [retail first lifecycle](jkx-systems-source-inventory.md#retail-first-lifecycle).
+
+### Scope network-userinfo
+
+**Validate multiplayer names and userinfo** · `network.userinfo`
+
+PlayerDefinition chooses a player class after admission. Name cleanup and configurable validation precede publication.
+
+- **JK2SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
+- **JK2MP** · applies · ClientCleanName processes network names, independent of the later OpenJK validation mask. `game/g_client.c:ClientCleanName`
+- **JK3SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
+- **JK3MP** · applies · ClientCleanName and configurable OpenJK G_ValidateUserinfo run before publication. `game/g_client.c:ClientCleanName`, `game/g_client.c:G_ValidateUserinfo`, `game/g_client.c:Svcmd_ToggleUserinfoValidation_f`
+
+Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).

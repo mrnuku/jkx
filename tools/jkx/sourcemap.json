@@ -11815,6 +11815,690 @@
           "cgame/cg_weapons.cpp:CG_ToggleATSTWeapon"
         ]
       }
+    },
+    "bots.detonation": {
+      "target": "bots.detonation",
+      "reference": "jkx-bots-source-inventory.md#scope-bots-detonation",
+      "definitions": {
+        "jk2mp": [
+          "game/ai_main.c:BotCheckDetPacks"
+        ],
+        "jk3mp": [
+          "game/ai_main.c:BotCheckDetPacks"
+        ]
+      }
+    },
+    "bots.library-lifetime": {
+      "target": "bots.library-lifetime",
+      "reference": "jkx-bots-source-inventory.md#scope-bots-library-lifetime",
+      "definitions": {
+        "jk2mp": [
+          "botlib/be_aas_bspq3.cpp:AAS_DumpBSPData",
+          "botlib/be_aas_bspq3.cpp:AAS_FreeBSPEntities",
+          "botlib/be_aas_entity.cpp:AAS_EntityInfo",
+          "botlib/be_aas_entity.cpp:AAS_InvalidateEntities",
+          "botlib/be_aas_file.cpp:AAS_DumpAASData",
+          "botlib/be_aas_main.cpp:AAS_Error",
+          "botlib/be_aas_main.cpp:AAS_Setup",
+          "botlib/be_aas_main.cpp:AAS_Shutdown",
+          "botlib/be_aas_route.cpp:AAS_FreeAllClusterAreaCache",
+          "botlib/be_aas_route.cpp:AAS_FreeAllPortalCache",
+          "botlib/be_aas_route.cpp:AAS_FreeOldestCache",
+          "botlib/be_aas_route.cpp:AAS_FreeRoutingCache",
+          "botlib/be_aas_route.cpp:AAS_FreeRoutingCaches",
+          "botlib/be_aas_routealt.cpp:AAS_ShutdownAlternativeRouting",
+          "botlib/be_aas_sample.cpp:AAS_FreeAASLinkHeap",
+          "botlib/be_aas_sample.cpp:AAS_FreeAASLinkedEntities",
+          "botlib/be_interface.cpp:BotLibSetup",
+          "botlib/be_interface.cpp:Export_BotLibSetup",
+          "botlib/be_interface.cpp:Export_BotLibShutdown",
+          "botlib/be_interface.cpp:Export_BotLibVarGet",
+          "botlib/be_interface.cpp:Export_BotLibVarSet",
+          "botlib/be_interface.cpp:GetBotLibAPI",
+          "botlib/be_interface.cpp:Init_AAS_Export",
+          "botlib/be_interface.cpp:Init_AI_Export",
+          "botlib/be_interface.cpp:Init_EA_Export",
+          "botlib/be_interface.cpp:Sys_MilliSeconds",
+          "botlib/be_interface.cpp:ValidClientNumber",
+          "botlib/be_interface.cpp:ValidEntityNumber",
+          "botlib/l_libvar.cpp:LibVar",
+          "botlib/l_libvar.cpp:LibVarAlloc",
+          "botlib/l_libvar.cpp:LibVarChanged",
+          "botlib/l_libvar.cpp:LibVarDeAlloc",
+          "botlib/l_libvar.cpp:LibVarDeAllocAll",
+          "botlib/l_libvar.cpp:LibVarGet",
+          "botlib/l_libvar.cpp:LibVarGetString",
+          "botlib/l_libvar.cpp:LibVarGetValue",
+          "botlib/l_libvar.cpp:LibVarSet",
+          "botlib/l_libvar.cpp:LibVarSetNotModified",
+          "botlib/l_libvar.cpp:LibVarString",
+          "botlib/l_libvar.cpp:LibVarStringValue",
+          "botlib/l_libvar.cpp:LibVarValue",
+          "game/ai_util.c:B_Alloc",
+          "game/ai_util.c:B_CleanupAlloc",
+          "game/ai_util.c:B_Free",
+          "game/ai_util.c:B_InitAlloc"
+        ],
+        "jk3mp": [
+          "botlib/be_aas_bspq3.cpp:AAS_DumpBSPData",
+          "botlib/be_aas_bspq3.cpp:AAS_FreeBSPEntities",
+          "botlib/be_aas_entity.cpp:AAS_EntityInfo",
+          "botlib/be_aas_entity.cpp:AAS_InvalidateEntities",
+          "botlib/be_aas_file.cpp:AAS_DumpAASData",
+          "botlib/be_aas_main.cpp:AAS_Error",
+          "botlib/be_aas_main.cpp:AAS_Setup",
+          "botlib/be_aas_main.cpp:AAS_Shutdown",
+          "botlib/be_aas_route.cpp:AAS_FreeAllClusterAreaCache",
+          "botlib/be_aas_route.cpp:AAS_FreeAllPortalCache",
+          "botlib/be_aas_route.cpp:AAS_FreeOldestCache",
+          "botlib/be_aas_route.cpp:AAS_FreeRoutingCache",
+          "botlib/be_aas_route.cpp:AAS_FreeRoutingCaches",
+          "botlib/be_aas_routealt.cpp:AAS_ShutdownAlternativeRouting",
+          "botlib/be_aas_sample.cpp:AAS_FreeAASLinkHeap",
+          "botlib/be_aas_sample.cpp:AAS_FreeAASLinkedEntities",
+          "botlib/be_interface.cpp:BotLibSetup",
+          "botlib/be_interface.cpp:Export_BotLibSetup",
+          "botlib/be_interface.cpp:Export_BotLibShutdown",
+          "botlib/be_interface.cpp:Export_BotLibVarGet",
+          "botlib/be_interface.cpp:Export_BotLibVarSet",
+          "botlib/be_interface.cpp:GetBotLibAPI",
+          "botlib/be_interface.cpp:Init_AAS_Export",
+          "botlib/be_interface.cpp:Init_AI_Export",
+          "botlib/be_interface.cpp:Init_EA_Export",
+          "botlib/be_interface.cpp:Sys_MilliSeconds",
+          "botlib/be_interface.cpp:ValidClientNumber",
+          "botlib/be_interface.cpp:ValidEntityNumber",
+          "botlib/l_libvar.cpp:LibVar",
+          "botlib/l_libvar.cpp:LibVarAlloc",
+          "botlib/l_libvar.cpp:LibVarChanged",
+          "botlib/l_libvar.cpp:LibVarDeAlloc",
+          "botlib/l_libvar.cpp:LibVarDeAllocAll",
+          "botlib/l_libvar.cpp:LibVarGet",
+          "botlib/l_libvar.cpp:LibVarGetString",
+          "botlib/l_libvar.cpp:LibVarGetValue",
+          "botlib/l_libvar.cpp:LibVarSet",
+          "botlib/l_libvar.cpp:LibVarSetNotModified",
+          "botlib/l_libvar.cpp:LibVarString",
+          "botlib/l_libvar.cpp:LibVarStringValue",
+          "botlib/l_libvar.cpp:LibVarValue",
+          "game/ai_util.c:B_Alloc",
+          "game/ai_util.c:B_CleanupAlloc",
+          "game/ai_util.c:B_Free",
+          "game/ai_util.c:B_InitAlloc"
+        ]
+      }
+    },
+    "bots.mass-removal": {
+      "target": "bots.mass-removal",
+      "reference": "jkx-bots-source-inventory.md#scope-bots-mass-removal",
+      "definitions": {
+        "jk3mp": [
+          "game/g_main.c:G_KickAllBots"
+        ]
+      }
+    },
+    "bots.melee-approach": {
+      "target": "bots.melee-approach",
+      "reference": "jkx-bots-source-inventory.md#scope-bots-melee-approach",
+      "definitions": {
+        "jk2mp": [
+          "game/ai_main.c:MeleeCombatHandling"
+        ],
+        "jk3mp": [
+          "game/ai_main.c:MeleeCombatHandling"
+        ]
+      }
+    },
+    "bots.rmg-trail": {
+      "target": "bots.rmg-trail",
+      "reference": "jkx-bots-source-inventory.md#scope-bots-rmg-trail",
+      "definitions": {
+        "jk3mp": [
+          "game/ai_wpnav.c:BeginAutoPathRoutine",
+          "game/ai_wpnav.c:CreateNewWP",
+          "game/ai_wpnav.c:CreateNewWP_InsertUnder",
+          "game/ai_wpnav.c:DoorBlockingSection",
+          "game/ai_wpnav.c:FlagObjects",
+          "game/ai_wpnav.c:G_BackwardAttachment",
+          "game/ai_wpnav.c:G_NearestNodeToPoint",
+          "game/ai_wpnav.c:G_NodeClearFlags",
+          "game/ai_wpnav.c:G_NodeClearForNext",
+          "game/ai_wpnav.c:G_NodeMatchingXY",
+          "game/ai_wpnav.c:G_NodeMatchingXY_BA",
+          "game/ai_wpnav.c:G_RMGPathing",
+          "game/ai_wpnav.c:G_RecursiveConnection",
+          "game/ai_wpnav.c:OpposingEnds",
+          "game/ai_wpnav.c:RemoveWP",
+          "game/ai_wpnav.c:RepairPaths"
+        ]
+      }
+    },
+    "bots.team-squad": {
+      "target": "bots.team-squad",
+      "reference": "jkx-bots-source-inventory.md#scope-bots-team-squad",
+      "definitions": {
+        "jk2mp": [
+          "game/ai_main.c:BotDoTeamplayAI",
+          "game/ai_main.c:BotScanForLeader",
+          "game/ai_main.c:CommanderBotAI",
+          "game/ai_main.c:CommanderBotTeamplayAI"
+        ],
+        "jk3mp": [
+          "game/ai_main.c:BotDoTeamplayAI",
+          "game/ai_main.c:BotScanForLeader",
+          "game/ai_main.c:CommanderBotAI",
+          "game/ai_main.c:CommanderBotTeamplayAI"
+        ]
+      }
+    },
+    "bots.trap-placement": {
+      "target": "bots.trap-placement",
+      "reference": "jkx-bots-source-inventory.md#scope-bots-trap-placement",
+      "definitions": {
+        "jk2mp": [
+          "game/ai_main.c:BotSurfaceNear"
+        ],
+        "jk3mp": [
+          "game/ai_main.c:BotSurfaceNear"
+        ]
+      }
+    },
+    "modes.chat": {
+      "target": "modes.chat",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-chat",
+      "definitions": {
+        "jk2mp": [
+          "game/g_cmds.c:Cmd_GameCommand_f",
+          "game/g_cmds.c:Cmd_Say_f",
+          "game/g_cmds.c:Cmd_Tell_f",
+          "game/g_cmds.c:G_Say",
+          "game/g_cmds.c:G_SayTo"
+        ],
+        "jk3mp": [
+          "game/g_cmds.c:Cmd_GameCommand_f",
+          "game/g_cmds.c:Cmd_SayTeam_f",
+          "game/g_cmds.c:Cmd_Say_f",
+          "game/g_cmds.c:Cmd_Tell_f",
+          "game/g_cmds.c:G_Say",
+          "game/g_cmds.c:G_SayTo",
+          "game/g_svcmds.c:Svcmd_Say_f"
+        ]
+      }
+    },
+    "modes.dispenser-transfer": {
+      "target": "modes.dispenser-transfer",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-dispenser-transfer",
+      "definitions": {
+        "jk3mp": [
+          "game/g_utils.c:G_CanUseDispOn",
+          "game/g_utils.c:G_UseDispenserOn"
+        ]
+      }
+    },
+    "modes.intermission-camera": {
+      "target": "modes.intermission-camera",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-intermission-camera",
+      "definitions": {
+        "jk2mp": [
+          "game/g_main.c:FindIntermissionPoint"
+        ],
+        "jk3mp": [
+          "game/g_main.c:FindIntermissionPoint"
+        ]
+      }
+    },
+    "modes.map-rotation": {
+      "target": "modes.map-rotation",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-map-rotation",
+      "definitions": {
+        "jk2mp": [
+          "game/g_bot.c:G_DoesMapSupportGametype",
+          "game/g_bot.c:G_GetArenaInfoByMap",
+          "game/g_bot.c:G_GetMapTypeBits",
+          "game/g_bot.c:G_LoadArenas",
+          "game/g_bot.c:G_LoadArenasFromFile",
+          "game/g_bot.c:G_RefreshNextMap"
+        ],
+        "jk3mp": [
+          "game/bg_misc.c:BG_GetGametypeForString",
+          "game/g_bot.c:G_DoesMapSupportGametype",
+          "game/g_bot.c:G_GetArenaInfoByMap",
+          "game/g_bot.c:G_GetMapTypeBits",
+          "game/g_bot.c:G_LoadArenas",
+          "game/g_bot.c:G_LoadArenasFromFile",
+          "game/g_bot.c:G_RefreshNextMap"
+        ]
+      }
+    },
+    "modes.master-saber": {
+      "target": "modes.master-saber",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-master-saber",
+      "definitions": {
+        "jk2mp": [
+          "game/g_client.c:JMSaberThink",
+          "game/g_client.c:JMSaberTouch",
+          "game/g_client.c:SP_info_jedimaster_start"
+        ],
+        "jk3mp": [
+          "game/g_client.c:JMSaberThink",
+          "game/g_client.c:JMSaberTouch",
+          "game/g_client.c:SP_info_jedimaster_start",
+          "game/g_client.c:SelectRandomDeathmatchSpawnPoint"
+        ]
+      }
+    },
+    "modes.match-identity": {
+      "target": "modes.match-identity",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-match-identity",
+      "definitions": {
+        "jk3mp": [
+          "game/g_main.c:G_CacheGametype",
+          "game/g_main.c:G_CacheMapname"
+        ]
+      }
+    },
+    "modes.match-vote": {
+      "target": "modes.match-vote",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-match-vote",
+      "definitions": {
+        "jk2mp": [
+          "game/g_cmds.c:Cmd_CallVote_f",
+          "game/g_cmds.c:Cmd_Vote_f"
+        ],
+        "jk3mp": [
+          "game/g_cmds.c:Cmd_CallVote_f",
+          "game/g_cmds.c:Cmd_Vote_f",
+          "game/g_cmds.c:G_VoteCapturelimit",
+          "game/g_cmds.c:G_VoteFraglimit",
+          "game/g_cmds.c:G_VoteTimelimit",
+          "game/g_cmds.c:G_VoteWarmup",
+          "game/g_cmds.c:Svcmd_ToggleAllowVote_f"
+        ]
+      }
+    },
+    "modes.objective-award": {
+      "target": "modes.objective-award",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-objective-award",
+      "definitions": {
+        "jk2mp": [
+          "game/g_saga.c:AddSagaWinningTeamPoints"
+        ],
+        "jk3mp": [
+          "game/g_saga.c:AddSiegeWinningTeamPoints"
+        ]
+      }
+    },
+    "modes.objective-notice": {
+      "target": "modes.objective-notice",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-objective-notice",
+      "definitions": {
+        "jk2mp": [
+          "game/g_saga.c:BroadcastObjectiveCompletion"
+        ],
+        "jk3mp": [
+          "game/g_saga.c:BroadcastObjectiveCompletion"
+        ]
+      }
+    },
+    "modes.saga-notice": {
+      "target": "modes.saga-notice",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-saga-notice",
+      "definitions": {
+        "jk2mp": [
+          "game/g_saga.c:SagaBroadcast_OBJECTIVECOMPLETE",
+          "game/g_saga.c:SagaBroadcast_ROUNDOVER"
+        ]
+      }
+    },
+    "modes.saga-round": {
+      "target": "modes.saga-round",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-saga-round",
+      "definitions": {
+        "jk2mp": [
+          "game/g_saga.c:InitSagaMode",
+          "game/g_saga.c:SP_info_saga_objective",
+          "game/g_saga.c:SagaObjectiveCompleted",
+          "game/g_saga.c:SagaRoundComplete",
+          "game/g_saga.c:StripTabs",
+          "game/g_saga.c:UseSagaTarget",
+          "game/g_saga.c:sagaTriggerUse"
+        ]
+      }
+    },
+    "modes.siege-carry": {
+      "target": "modes.siege-carry",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-siege-carry",
+      "definitions": {
+        "jk3mp": [
+          "game/g_saga.c:SP_misc_siege_item",
+          "game/g_saga.c:SiegeItemRemoveOwner",
+          "game/g_saga.c:SiegeItemThink",
+          "game/g_saga.c:SiegeItemTouch",
+          "game/g_saga.c:SiegeItemUse"
+        ]
+      }
+    },
+    "modes.siege-definitions": {
+      "target": "modes.siege-definitions",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-siege-definitions",
+      "definitions": {
+        "jk3mp": [
+          "game/bg_saga.c:BG_PrecacheSabersForSiegeTeam",
+          "game/bg_saga.c:BG_SiegeFindTeamForTheme",
+          "game/bg_saga.c:BG_SiegeFindThemeForTeam",
+          "game/bg_saga.c:BG_SiegeGetPairedValue",
+          "game/bg_saga.c:BG_SiegeLoadClasses",
+          "game/bg_saga.c:BG_SiegeLoadTeams",
+          "game/bg_saga.c:BG_SiegeParseClassFile",
+          "game/bg_saga.c:BG_SiegeParseTeamFile",
+          "game/bg_saga.c:BG_SiegeSetTeamTheme",
+          "game/bg_saga.c:BG_SiegeStripTabs",
+          "game/bg_saga.c:BG_SiegeTranslateForcePowers",
+          "game/bg_saga.c:BG_SiegeTranslateGenericTable"
+        ]
+      }
+    },
+    "modes.siege-item-damage": {
+      "target": "modes.siege-item-damage",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-siege-item-damage",
+      "definitions": {
+        "jk3mp": [
+          "game/g_saga.c:SiegeItemDie",
+          "game/g_saga.c:SiegeItemPain"
+        ]
+      }
+    },
+    "modes.siege-item-return": {
+      "target": "modes.siege-item-return",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-siege-item-return",
+      "definitions": {
+        "jk3mp": [
+          "game/g_saga.c:SiegeItemRespawnEffect",
+          "game/g_saga.c:SiegeItemRespawnOnOriginalSpot"
+        ]
+      }
+    },
+    "modes.siege-repair": {
+      "target": "modes.siege-repair",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-siege-repair",
+      "definitions": {
+        "jk3mp": [
+          "game/g_utils.c:TryHeal"
+        ]
+      }
+    },
+    "modes.siege-round-spawn": {
+      "target": "modes.siege-round-spawn",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-siege-round-spawn",
+      "definitions": {
+        "jk3mp": [
+          "game/g_saga.c:SiegeRespawn"
+        ]
+      }
+    },
+    "modes.siege-switch": {
+      "target": "modes.siege-switch",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-siege-switch",
+      "definitions": {
+        "jk3mp": [
+          "game/g_saga.c:SiegeClearSwitchData",
+          "game/g_saga.c:SiegeDoTeamAssign",
+          "game/g_saga.c:SiegeTeamSwitch"
+        ]
+      }
+    },
+    "modes.siege-undo": {
+      "target": "modes.siege-undo",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-siege-undo",
+      "definitions": {
+        "jk3mp": [
+          "game/g_saga.c:SP_info_siege_decomplete",
+          "game/g_saga.c:decompTriggerUse"
+        ]
+      }
+    },
+    "modes.spectator-follow": {
+      "target": "modes.spectator-follow",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-spectator-follow",
+      "definitions": {
+        "jk2mp": [
+          "game/g_active.c:SpectatorClientEndFrame",
+          "game/g_cmds.c:Cmd_FollowCycle_f",
+          "game/g_cmds.c:Cmd_Follow_f"
+        ],
+        "jk3mp": [
+          "game/g_active.c:SpectatorClientEndFrame",
+          "game/g_cmds.c:Cmd_FollowCycle_f",
+          "game/g_cmds.c:Cmd_FollowNext_f",
+          "game/g_cmds.c:Cmd_FollowPrev_f",
+          "game/g_cmds.c:Cmd_Follow_f"
+        ]
+      }
+    },
+    "modes.suicide": {
+      "target": "modes.suicide",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-suicide",
+      "definitions": {
+        "jk2mp": [
+          "game/g_cmds.c:Cmd_Kill_f"
+        ],
+        "jk3mp": [
+          "game/g_cmds.c:Cmd_Kill_f",
+          "game/g_cmds.c:G_Kill"
+        ]
+      }
+    },
+    "modes.team-change": {
+      "target": "modes.team-change",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-team-change",
+      "definitions": {
+        "jk2mp": [
+          "game/g_cmds.c:BroadcastTeamChange",
+          "game/g_cmds.c:Cmd_Team_f",
+          "game/g_svcmds.c:Svcmd_ForceTeam_f"
+        ],
+        "jk3mp": [
+          "game/g_cmds.c:BroadcastTeamChange",
+          "game/g_cmds.c:Cmd_Team_f",
+          "game/g_svcmds.c:Svcmd_ForceTeam_f"
+        ]
+      }
+    },
+    "modes.team-leader": {
+      "target": "modes.team-leader",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-team-leader",
+      "definitions": {
+        "jk2mp": [
+          "game/g_client.c:TeamLeader",
+          "game/g_main.c:CheckTeamLeader",
+          "game/g_main.c:PrintTeam",
+          "game/g_main.c:SetLeader"
+        ],
+        "jk3mp": [
+          "game/g_client.c:TeamLeader",
+          "game/g_main.c:CheckTeamLeader",
+          "game/g_main.c:PrintTeam",
+          "game/g_main.c:SetLeader"
+        ]
+      }
+    },
+    "modes.team-spawn": {
+      "target": "modes.team-spawn",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-team-spawn",
+      "definitions": {
+        "jk2mp": [
+          "game/g_client.c:SP_info_player_imperial",
+          "game/g_client.c:SP_info_player_rebel",
+          "game/g_team.c:SelectSagaSpawnPoint"
+        ],
+        "jk3mp": [
+          "game/g_client.c:SP_info_player_start_blue",
+          "game/g_client.c:SP_info_player_start_red"
+        ]
+      }
+    },
+    "modes.team-task": {
+      "target": "modes.team-task",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-team-task",
+      "definitions": {
+        "jk2mp": [
+          "game/g_cmds.c:Cmd_TeamTask_f"
+        ]
+      }
+    },
+    "modes.voice-command": {
+      "target": "modes.voice-command",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-voice-command",
+      "definitions": {
+        "jk2mp": [
+          "game/g_cmds.c:Cmd_VoiceTaunt_f",
+          "game/g_cmds.c:Cmd_VoiceTell_f",
+          "game/g_cmds.c:Cmd_Voice_f",
+          "game/g_cmds.c:G_Voice",
+          "game/g_cmds.c:G_VoiceTo"
+        ],
+        "jk3mp": [
+          "game/g_cmds.c:Cmd_VoiceCommand_f"
+        ]
+      }
+    },
+    "modes.vote-kick": {
+      "target": "modes.vote-kick",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-vote-kick",
+      "definitions": {
+        "jk3mp": [
+          "game/g_cmds.c:G_VoteClientkick",
+          "game/g_cmds.c:G_VoteKick"
+        ]
+      }
+    },
+    "modes.vote-map": {
+      "target": "modes.vote-map",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-vote-map",
+      "definitions": {
+        "jk3mp": [
+          "game/g_cmds.c:G_VoteGametype",
+          "game/g_cmds.c:G_VoteMap",
+          "game/g_cmds.c:G_VoteMapRestart",
+          "game/g_cmds.c:G_VoteNextmap"
+        ]
+      }
+    },
+    "network.address-filter": {
+      "target": "network.address-filter",
+      "reference": "jkx-network-source-inventory.md#scope-network-address-filter",
+      "definitions": {
+        "jk2mp": [
+          "game/g_svcmds.c:AddIP",
+          "game/g_svcmds.c:G_FilterPacket",
+          "game/g_svcmds.c:G_ProcessIPBans",
+          "game/g_svcmds.c:StringToFilter",
+          "game/g_svcmds.c:Svcmd_AddIP_f",
+          "game/g_svcmds.c:Svcmd_RemoveIP_f",
+          "game/g_svcmds.c:UpdateIPBans"
+        ],
+        "jk3mp": [
+          "game/g_svcmds.c:AddIP",
+          "game/g_svcmds.c:G_FilterPacket",
+          "game/g_svcmds.c:G_ProcessIPBans",
+          "game/g_svcmds.c:StringToFilter",
+          "game/g_svcmds.c:Svcmd_AddIP_f",
+          "game/g_svcmds.c:Svcmd_ListIP_f",
+          "game/g_svcmds.c:Svcmd_RemoveIP_f",
+          "game/g_svcmds.c:UpdateIPBans"
+        ]
+      }
+    },
+    "network.campaign-snapshots": {
+      "target": "network.campaign-snapshots",
+      "reference": "jkx-network-source-inventory.md#scope-network-campaign-snapshots",
+      "definitions": {
+        "jk2sp": [
+          "cgame/cg_snapshot.cpp:CG_ReadNextSnapshot",
+          "cgame/cg_snapshot.cpp:CG_ResetEntity",
+          "cgame/cg_snapshot.cpp:CG_RestartLevel",
+          "cgame/cg_snapshot.cpp:CG_SetEntityNextState",
+          "cgame/cg_snapshot.cpp:CG_SetInitialSnapshot",
+          "cgame/cg_snapshot.cpp:CG_SetNextSnap"
+        ],
+        "jk3sp": [
+          "cgame/cg_snapshot.cpp:CG_ReadNextSnapshot",
+          "cgame/cg_snapshot.cpp:CG_ResetEntity",
+          "cgame/cg_snapshot.cpp:CG_RestartLevel",
+          "cgame/cg_snapshot.cpp:CG_SetEntityNextState",
+          "cgame/cg_snapshot.cpp:CG_SetInitialSnapshot",
+          "cgame/cg_snapshot.cpp:CG_SetNextSnap"
+        ]
+      }
+    },
+    "network.client-admission": {
+      "target": "network.client-admission",
+      "reference": "jkx-network-source-inventory.md#scope-network-client-admission",
+      "definitions": {
+        "jk2mp": [
+          "game/g_client.c:ClientConnect"
+        ],
+        "jk3mp": [
+          "game/g_client.c:ClientConnect",
+          "game/g_client.c:CompareIPs"
+        ]
+      }
+    },
+    "network.scaled-health": {
+      "target": "network.scaled-health",
+      "reference": "jkx-network-source-inventory.md#scope-network-scaled-health",
+      "definitions": {
+        "jk3mp": [
+          "game/g_utils.c:G_ScaleNetHealth"
+        ]
+      }
+    },
+    "network.scoreboard-rows": {
+      "target": "network.scoreboard-rows",
+      "reference": "jkx-network-source-inventory.md#scope-network-scoreboard-rows",
+      "definitions": {
+        "jk2mp": [
+          "game/g_cmds.c:DeathmatchScoreboardMessage"
+        ],
+        "jk3mp": [
+          "game/g_cmds.c:DeathmatchScoreboardMessage"
+        ]
+      }
+    },
+    "network.skeletal-trace": {
+      "target": "network.skeletal-trace",
+      "reference": "jkx-network-source-inventory.md#scope-network-skeletal-trace",
+      "definitions": {
+        "jk3mp": [
+          "cgame/cg_predict.c:CG_G2Trace"
+        ]
+      }
+    },
+    "network.team-command": {
+      "target": "network.team-command",
+      "reference": "jkx-network-source-inventory.md#scope-network-team-command",
+      "definitions": {
+        "jk2mp": [
+          "game/g_utils.c:G_TeamCommand"
+        ],
+        "jk3mp": [
+          "game/g_utils.c:G_TeamCommand"
+        ]
+      }
+    },
+    "network.userinfo": {
+      "target": "network.userinfo",
+      "reference": "jkx-network-source-inventory.md#scope-network-userinfo",
+      "definitions": {
+        "jk2mp": [
+          "game/g_client.c:ClientCleanName"
+        ],
+        "jk3mp": [
+          "game/g_client.c:ClientCleanName",
+          "game/g_client.c:G_ValidateUserinfo",
+          "game/g_client.c:Svcmd_ToggleUserinfoValidation_f"
+        ]
+      }
     }
   },
   "reverseDiscovery": [
@@ -35791,51 +36475,6 @@
       ]
     },
     {
-      "disposition": "new",
-      "reason": "Select the receiving clients and transmit the completed team objective. Compare Saga and Siege payloads independently of winning points.",
-      "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
-      "definitions": [
-        "jk2mp/game/g_saga.c:BroadcastObjectiveCompletion",
-        "jk3mp/game/g_saga.c:BroadcastObjectiveCompletion"
-      ],
-      "proposal": "modes.objective-notice"
-    },
-    {
-      "disposition": "new",
-      "reason": "Load the map .saga file only for GT_SAGA and advance the corresponding team objective chain to the winning condition.",
-      "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
-      "definitions": [
-        "jk2mp/game/g_saga.c:InitSagaMode",
-        "jk2mp/game/g_saga.c:SP_info_saga_objective",
-        "jk2mp/game/g_saga.c:SagaObjectiveCompleted",
-        "jk2mp/game/g_saga.c:SagaRoundComplete",
-        "jk2mp/game/g_saga.c:StripTabs",
-        "jk2mp/game/g_saga.c:UseSagaTarget",
-        "jk2mp/game/g_saga.c:sagaTriggerUse"
-      ],
-      "proposal": "modes.saga-round"
-    },
-    {
-      "disposition": "new",
-      "reason": "Notify the team and client of objective and round completion through the Saga message path.",
-      "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
-      "definitions": [
-        "jk2mp/game/g_saga.c:SagaBroadcast_OBJECTIVECOMPLETE",
-        "jk2mp/game/g_saga.c:SagaBroadcast_ROUNDOVER"
-      ],
-      "proposal": "modes.saga-notice"
-    },
-    {
-      "disposition": "new",
-      "reason": "Credit eligible members of the winning side independently of round activation.",
-      "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
-      "definitions": [
-        "jk2mp/game/g_saga.c:AddSagaWinningTeamPoints",
-        "jk3mp/game/g_saga.c:AddSiegeWinningTeamPoints"
-      ],
-      "proposal": "modes.objective-award"
-    },
-    {
       "disposition": "supporting",
       "reason": "Track team objective completion and route final target use into the active Siege round.",
       "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
@@ -35864,36 +36503,6 @@
     },
     {
       "disposition": "new",
-      "reason": "Reverse an already completed objective when the authored decomplete trigger fires.",
-      "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
-      "definitions": [
-        "jk3mp/game/g_saga.c:SP_info_siege_decomplete",
-        "jk3mp/game/g_saga.c:decompTriggerUse"
-      ],
-      "proposal": "modes.siege-undo"
-    },
-    {
-      "disposition": "new",
-      "reason": "Carry side-switch state into the next round and clear it after assignment.",
-      "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
-      "definitions": [
-        "jk3mp/game/g_saga.c:SiegeClearSwitchData",
-        "jk3mp/game/g_saga.c:SiegeDoTeamAssign",
-        "jk3mp/game/g_saga.c:SiegeTeamSwitch"
-      ],
-      "proposal": "modes.siege-switch"
-    },
-    {
-      "disposition": "new",
-      "reason": "At round start, switch to siegeDesiredTeam when it differs from sessionTeam and call ClientSpawn otherwise.",
-      "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
-      "definitions": [
-        "jk3mp/game/g_saga.c:SiegeRespawn"
-      ],
-      "proposal": "modes.siege-round-spawn"
-    },
-    {
-      "disposition": "new",
       "reason": "Expose or withdraw an authored objective radar marker on activation.",
       "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
       "definitions": [
@@ -35911,39 +36520,6 @@
         "jk3mp/game/g_saga.c:SiegeBroadcast_ROUNDOVER"
       ],
       "parent": "modes.siege-round"
-    },
-    {
-      "disposition": "new",
-      "reason": "Bind a mission item to an eligible carrier and manage its use and release separately from objective counters.",
-      "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
-      "definitions": [
-        "jk3mp/game/g_saga.c:SP_misc_siege_item",
-        "jk3mp/game/g_saga.c:SiegeItemRemoveOwner",
-        "jk3mp/game/g_saga.c:SiegeItemThink",
-        "jk3mp/game/g_saga.c:SiegeItemTouch",
-        "jk3mp/game/g_saga.c:SiegeItemUse"
-      ],
-      "proposal": "modes.siege-carry"
-    },
-    {
-      "disposition": "new",
-      "reason": "Reset the objective item at its authored point and emit respawn feedback.",
-      "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
-      "definitions": [
-        "jk3mp/game/g_saga.c:SiegeItemRespawnEffect",
-        "jk3mp/game/g_saga.c:SiegeItemRespawnOnOriginalSpot"
-      ],
-      "proposal": "modes.siege-item-return"
-    },
-    {
-      "disposition": "new",
-      "reason": "Respond to damage or destruction of the carried or loose objective object independently of a brush target.",
-      "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
-      "definitions": [
-        "jk3mp/game/g_saga.c:SiegeItemDie",
-        "jk3mp/game/g_saga.c:SiegeItemPain"
-      ],
-      "proposal": "modes.siege-item-damage"
     },
     {
       "disposition": "excluded",
@@ -42785,18 +43361,6 @@
       "parent": "systems.server-cvar-change"
     },
     {
-      "disposition": "new",
-      "reason": "AAS_Shutdown releases cached BSP entities. This is level cleanup rather than trail selection.",
-      "evidence": "jkx-bots-source-inventory.md#retail-first-botlib",
-      "definitions": [
-        "jk2mp/botlib/be_aas_bspq3.cpp:AAS_DumpBSPData",
-        "jk2mp/botlib/be_aas_bspq3.cpp:AAS_FreeBSPEntities",
-        "jk3mp/botlib/be_aas_bspq3.cpp:AAS_DumpBSPData",
-        "jk3mp/botlib/be_aas_bspq3.cpp:AAS_FreeBSPEntities"
-      ],
-      "proposal": "bots.library-lifetime"
-    },
-    {
       "disposition": "excluded",
       "reason": "Q3 botlib BSP epair, leaf and collision access serves the AAS map import. Neither game calls BotLibLoadMap to populate this database for StandardBotAI.",
       "evidence": "jkx-bots-source-inventory.md#retail-first-botlib",
@@ -42950,18 +43514,6 @@
       ]
     },
     {
-      "disposition": "new",
-      "reason": "AAS_Setup invalidates reserved entity slots and BotEntityInfo wraps their exported query. The query alone does not prove a live tactical consumer.",
-      "evidence": "jkx-bots-source-inventory.md#retail-first-botlib",
-      "definitions": [
-        "jk2mp/botlib/be_aas_entity.cpp:AAS_EntityInfo",
-        "jk2mp/botlib/be_aas_entity.cpp:AAS_InvalidateEntities",
-        "jk3mp/botlib/be_aas_entity.cpp:AAS_EntityInfo",
-        "jk3mp/botlib/be_aas_entity.cpp:AAS_InvalidateEntities"
-      ],
-      "proposal": "bots.library-lifetime"
-    },
-    {
       "disposition": "excluded",
       "reason": "Updating and enumerating Q3 AAS entity links depends on BotLibUpdateEntity. No active MP game invocation supplies this table to Raven navigation.",
       "evidence": "jkx-bots-source-inventory.md#retail-first-botlib",
@@ -42995,16 +43547,6 @@
       ]
     },
     {
-      "disposition": "new",
-      "reason": "AAS_Shutdown releases the optional navigation file lumps.",
-      "evidence": "jkx-bots-source-inventory.md#retail-first-botlib",
-      "definitions": [
-        "jk2mp/botlib/be_aas_file.cpp:AAS_DumpAASData",
-        "jk3mp/botlib/be_aas_file.cpp:AAS_DumpAASData"
-      ],
-      "proposal": "bots.library-lifetime"
-    },
-    {
       "disposition": "excluded",
       "reason": "Endian conversion and lump I/O serve Q3 AAS file import and export. The selected MP game code loads waypoint trails instead.",
       "evidence": "jkx-bots-source-inventory.md#retail-first-botlib",
@@ -43024,20 +43566,6 @@
         "jk3mp/botlib/be_aas_file.cpp:AAS_WriteAASFile",
         "jk3mp/botlib/be_aas_file.cpp:AAS_WriteAASLump"
       ]
-    },
-    {
-      "disposition": "new",
-      "reason": "Export_BotLibSetup initializes botlib slot capacity and shutdown releases the allocated world. This is lifetime infrastructure only.",
-      "evidence": "jkx-bots-source-inventory.md#retail-first-botlib",
-      "definitions": [
-        "jk2mp/botlib/be_aas_main.cpp:AAS_Error",
-        "jk2mp/botlib/be_aas_main.cpp:AAS_Setup",
-        "jk2mp/botlib/be_aas_main.cpp:AAS_Shutdown",
-        "jk3mp/botlib/be_aas_main.cpp:AAS_Error",
-        "jk3mp/botlib/be_aas_main.cpp:AAS_Setup",
-        "jk3mp/botlib/be_aas_main.cpp:AAS_Shutdown"
-      ],
-      "proposal": "bots.library-lifetime"
     },
     {
       "disposition": "excluded",
@@ -43250,24 +43778,6 @@
       ]
     },
     {
-      "disposition": "new",
-      "reason": "Routing cache disposal supports AAS_Shutdown even when no goal lookup occurs.",
-      "evidence": "jkx-bots-source-inventory.md#retail-first-botlib",
-      "definitions": [
-        "jk2mp/botlib/be_aas_route.cpp:AAS_FreeAllClusterAreaCache",
-        "jk2mp/botlib/be_aas_route.cpp:AAS_FreeAllPortalCache",
-        "jk2mp/botlib/be_aas_route.cpp:AAS_FreeOldestCache",
-        "jk2mp/botlib/be_aas_route.cpp:AAS_FreeRoutingCache",
-        "jk2mp/botlib/be_aas_route.cpp:AAS_FreeRoutingCaches",
-        "jk3mp/botlib/be_aas_route.cpp:AAS_FreeAllClusterAreaCache",
-        "jk3mp/botlib/be_aas_route.cpp:AAS_FreeAllPortalCache",
-        "jk3mp/botlib/be_aas_route.cpp:AAS_FreeOldestCache",
-        "jk3mp/botlib/be_aas_route.cpp:AAS_FreeRoutingCache",
-        "jk3mp/botlib/be_aas_route.cpp:AAS_FreeRoutingCaches"
-      ],
-      "proposal": "bots.library-lifetime"
-    },
-    {
       "disposition": "excluded",
       "reason": "Q3 portal routing uses area costs, reversed edges and optional cache files. The MP game dispatch contains no AAS route requests and does not run BotLibLoadMap.",
       "evidence": "jkx-bots-source-inventory.md#retail-first-botlib",
@@ -43367,16 +43877,6 @@
       ]
     },
     {
-      "disposition": "new",
-      "reason": "AAS_Shutdown disposes alternate-route working memory.",
-      "evidence": "jkx-bots-source-inventory.md#retail-first-botlib",
-      "definitions": [
-        "jk2mp/botlib/be_aas_routealt.cpp:AAS_ShutdownAlternativeRouting",
-        "jk3mp/botlib/be_aas_routealt.cpp:AAS_ShutdownAlternativeRouting"
-      ],
-      "proposal": "bots.library-lifetime"
-    },
-    {
       "disposition": "excluded",
       "reason": "Alternative routing floods AAS clusters for detours. Neither MP game requests AAS_AlternativeRouteGoals from its waypoint search.",
       "evidence": "jkx-bots-source-inventory.md#retail-first-botlib",
@@ -43388,18 +43888,6 @@
         "jk3mp/botlib/be_aas_routealt.cpp:AAS_AlternativeRouteGoals",
         "jk3mp/botlib/be_aas_routealt.cpp:AAS_InitAlternativeRouting"
       ]
-    },
-    {
-      "disposition": "new",
-      "reason": "The AAS shutdown path releases entity link storage before clearing the world.",
-      "evidence": "jkx-bots-source-inventory.md#retail-first-botlib",
-      "definitions": [
-        "jk2mp/botlib/be_aas_sample.cpp:AAS_FreeAASLinkHeap",
-        "jk2mp/botlib/be_aas_sample.cpp:AAS_FreeAASLinkedEntities",
-        "jk3mp/botlib/be_aas_sample.cpp:AAS_FreeAASLinkHeap",
-        "jk3mp/botlib/be_aas_sample.cpp:AAS_FreeAASLinkedEntities"
-      ],
-      "proposal": "bots.library-lifetime"
     },
     {
       "disposition": "excluded",
@@ -44105,38 +44593,6 @@
       ]
     },
     {
-      "disposition": "new",
-      "reason": "GetBotLibAPI binds the export tables and the game initializes and closes botlib around command generation. Table registration alone does not qualify every API.",
-      "evidence": "jkx-bots-source-inventory.md#retail-first-botlib",
-      "definitions": [
-        "jk2mp/botlib/be_interface.cpp:BotLibSetup",
-        "jk2mp/botlib/be_interface.cpp:Export_BotLibSetup",
-        "jk2mp/botlib/be_interface.cpp:Export_BotLibShutdown",
-        "jk2mp/botlib/be_interface.cpp:Export_BotLibVarGet",
-        "jk2mp/botlib/be_interface.cpp:Export_BotLibVarSet",
-        "jk2mp/botlib/be_interface.cpp:GetBotLibAPI",
-        "jk2mp/botlib/be_interface.cpp:Init_AAS_Export",
-        "jk2mp/botlib/be_interface.cpp:Init_AI_Export",
-        "jk2mp/botlib/be_interface.cpp:Init_EA_Export",
-        "jk2mp/botlib/be_interface.cpp:Sys_MilliSeconds",
-        "jk2mp/botlib/be_interface.cpp:ValidClientNumber",
-        "jk2mp/botlib/be_interface.cpp:ValidEntityNumber",
-        "jk3mp/botlib/be_interface.cpp:BotLibSetup",
-        "jk3mp/botlib/be_interface.cpp:Export_BotLibSetup",
-        "jk3mp/botlib/be_interface.cpp:Export_BotLibShutdown",
-        "jk3mp/botlib/be_interface.cpp:Export_BotLibVarGet",
-        "jk3mp/botlib/be_interface.cpp:Export_BotLibVarSet",
-        "jk3mp/botlib/be_interface.cpp:GetBotLibAPI",
-        "jk3mp/botlib/be_interface.cpp:Init_AAS_Export",
-        "jk3mp/botlib/be_interface.cpp:Init_AI_Export",
-        "jk3mp/botlib/be_interface.cpp:Init_EA_Export",
-        "jk3mp/botlib/be_interface.cpp:Sys_MilliSeconds",
-        "jk3mp/botlib/be_interface.cpp:ValidClientNumber",
-        "jk3mp/botlib/be_interface.cpp:ValidEntityNumber"
-      ],
-      "proposal": "bots.library-lifetime"
-    },
-    {
       "disposition": "excluded",
       "reason": "CRC utilities process bytes for library checksums, independent of waypoint acceptance and bot decisions.",
       "evidence": "jkx-bots-source-inventory.md#retail-first-botlib",
@@ -44152,40 +44608,6 @@
         "jk3mp/botlib/l_crc.cpp:CRC_ProcessString",
         "jk3mp/botlib/l_crc.cpp:CRC_Value"
       ]
-    },
-    {
-      "disposition": "new",
-      "reason": "LibVar supplies library initialization settings including maxclients and maxentities. Its name lookup and storage carry no combat choices.",
-      "evidence": "jkx-bots-source-inventory.md#retail-first-botlib",
-      "definitions": [
-        "jk2mp/botlib/l_libvar.cpp:LibVar",
-        "jk2mp/botlib/l_libvar.cpp:LibVarAlloc",
-        "jk2mp/botlib/l_libvar.cpp:LibVarChanged",
-        "jk2mp/botlib/l_libvar.cpp:LibVarDeAlloc",
-        "jk2mp/botlib/l_libvar.cpp:LibVarDeAllocAll",
-        "jk2mp/botlib/l_libvar.cpp:LibVarGet",
-        "jk2mp/botlib/l_libvar.cpp:LibVarGetString",
-        "jk2mp/botlib/l_libvar.cpp:LibVarGetValue",
-        "jk2mp/botlib/l_libvar.cpp:LibVarSet",
-        "jk2mp/botlib/l_libvar.cpp:LibVarSetNotModified",
-        "jk2mp/botlib/l_libvar.cpp:LibVarString",
-        "jk2mp/botlib/l_libvar.cpp:LibVarStringValue",
-        "jk2mp/botlib/l_libvar.cpp:LibVarValue",
-        "jk3mp/botlib/l_libvar.cpp:LibVar",
-        "jk3mp/botlib/l_libvar.cpp:LibVarAlloc",
-        "jk3mp/botlib/l_libvar.cpp:LibVarChanged",
-        "jk3mp/botlib/l_libvar.cpp:LibVarDeAlloc",
-        "jk3mp/botlib/l_libvar.cpp:LibVarDeAllocAll",
-        "jk3mp/botlib/l_libvar.cpp:LibVarGet",
-        "jk3mp/botlib/l_libvar.cpp:LibVarGetString",
-        "jk3mp/botlib/l_libvar.cpp:LibVarGetValue",
-        "jk3mp/botlib/l_libvar.cpp:LibVarSet",
-        "jk3mp/botlib/l_libvar.cpp:LibVarSetNotModified",
-        "jk3mp/botlib/l_libvar.cpp:LibVarString",
-        "jk3mp/botlib/l_libvar.cpp:LibVarStringValue",
-        "jk3mp/botlib/l_libvar.cpp:LibVarValue"
-      ],
-      "proposal": "bots.library-lifetime"
     },
     {
       "disposition": "excluded",
@@ -44586,26 +45008,6 @@
       "parent": "bots.frame"
     },
     {
-      "disposition": "new",
-      "reason": "StandardBotAI checks ownership of an existing detpack and the proximity of the enemy and self before ordering remote detonation.",
-      "evidence": "jkx-bots-source-inventory.md#retail-first-botlib",
-      "definitions": [
-        "jk2mp/game/ai_main.c:BotCheckDetPacks",
-        "jk3mp/game/ai_main.c:BotCheckDetPacks"
-      ],
-      "proposal": "bots.detonation"
-    },
-    {
-      "disposition": "new",
-      "reason": "StandardBotAI probes 64 units forward for a planting surface before choosing a trip mine or detpack.",
-      "evidence": "jkx-bots-source-inventory.md#retail-first-botlib",
-      "definitions": [
-        "jk2mp/game/ai_main.c:BotSurfaceNear",
-        "jk3mp/game/ai_main.c:BotSurfaceNear"
-      ],
-      "proposal": "bots.trap-placement"
-    },
-    {
       "disposition": "supporting",
       "reason": "Academy bot_pvstype on RMG uses a 5000-unit cap instead of the usual InPVS query for enemy and waypoint searches.",
       "evidence": "jkx-bots-source-inventory.md#retail-first-botlib",
@@ -44689,16 +45091,6 @@
       "parent": "bots.duel"
     },
     {
-      "disposition": "new",
-      "reason": "A close-range attack checks support at the enemy, bot and intervening midpoint before committing to movement.",
-      "evidence": "jkx-bots-source-inventory.md#retail-first-botlib",
-      "definitions": [
-        "jk2mp/game/ai_main.c:MeleeCombatHandling",
-        "jk3mp/game/ai_main.c:MeleeCombatHandling"
-      ],
-      "proposal": "bots.melee-approach"
-    },
-    {
       "disposition": "supporting",
       "reason": "The friendly-fire veto clears uncharged input but holds existing charges to avoid firing on button release.",
       "evidence": "jkx-bots-source-inventory.md#retail-first-botlib",
@@ -44756,22 +45148,6 @@
       "definitions": [
         "jk3mp/game/ai_main.c:Bot_SetForcedMovement"
       ]
-    },
-    {
-      "disposition": "new",
-      "reason": "StandardBotAI elects or follows a squad leader. The commander picks teammate support and a forced regroup clears leadership. Separate from CTF destinations.",
-      "evidence": "jkx-bots-source-inventory.md#retail-first-botlib",
-      "definitions": [
-        "jk2mp/game/ai_main.c:BotDoTeamplayAI",
-        "jk2mp/game/ai_main.c:BotScanForLeader",
-        "jk2mp/game/ai_main.c:CommanderBotAI",
-        "jk2mp/game/ai_main.c:CommanderBotTeamplayAI",
-        "jk3mp/game/ai_main.c:BotDoTeamplayAI",
-        "jk3mp/game/ai_main.c:BotScanForLeader",
-        "jk3mp/game/ai_main.c:CommanderBotAI",
-        "jk3mp/game/ai_main.c:CommanderBotTeamplayAI"
-      ],
-      "proposal": "bots.team-squad"
     },
     {
       "disposition": "supporting",
@@ -44847,22 +45223,6 @@
       "parent": "bots.roster"
     },
     {
-      "disposition": "new",
-      "reason": "G_InitGame and shutdown bracket bot and waypoint allocation with bulk cleanup. These allocation helpers do not select a personality.",
-      "evidence": "jkx-bots-source-inventory.md#retail-first-botlib",
-      "definitions": [
-        "jk2mp/game/ai_util.c:B_Alloc",
-        "jk2mp/game/ai_util.c:B_CleanupAlloc",
-        "jk2mp/game/ai_util.c:B_Free",
-        "jk2mp/game/ai_util.c:B_InitAlloc",
-        "jk3mp/game/ai_util.c:B_Alloc",
-        "jk3mp/game/ai_util.c:B_CleanupAlloc",
-        "jk3mp/game/ai_util.c:B_Free",
-        "jk3mp/game/ai_util.c:B_InitAlloc"
-      ],
-      "proposal": "bots.library-lifetime"
-    },
-    {
       "disposition": "excluded",
       "reason": "Waypoint rendering, diagnostic traces and ASCII node dumps visualize editor or RMG state without supplying a route.",
       "evidence": "jkx-bots-source-inventory.md#retail-first-botlib",
@@ -44875,24 +45235,6 @@
         "jk3mp/game/ai_wpnav.c:G_TestLine",
         "jk3mp/game/ai_wpnav.c:GetFlagStr"
       ]
-    },
-    {
-      "disposition": "new",
-      "reason": "LoadPath_ThisLevel can construct a generated-map trail using node matching, recursive connection and reverse attachment. Distinct from loading authored .wnt data.",
-      "evidence": "jkx-bots-source-inventory.md#retail-first-botlib",
-      "definitions": [
-        "jk3mp/game/ai_wpnav.c:BeginAutoPathRoutine",
-        "jk3mp/game/ai_wpnav.c:CreateNewWP_InsertUnder",
-        "jk3mp/game/ai_wpnav.c:G_BackwardAttachment",
-        "jk3mp/game/ai_wpnav.c:G_NearestNodeToPoint",
-        "jk3mp/game/ai_wpnav.c:G_NodeClearFlags",
-        "jk3mp/game/ai_wpnav.c:G_NodeClearForNext",
-        "jk3mp/game/ai_wpnav.c:G_NodeMatchingXY",
-        "jk3mp/game/ai_wpnav.c:G_NodeMatchingXY_BA",
-        "jk3mp/game/ai_wpnav.c:G_RMGPathing",
-        "jk3mp/game/ai_wpnav.c:G_RecursiveConnection"
-      ],
-      "proposal": "bots.rmg-trail"
     },
     {
       "disposition": "supporting",
@@ -44917,20 +45259,6 @@
         "jk3mp/game/ai_wpnav.c:LoadPath_ThisLevel"
       ],
       "parent": "bots.route-load"
-    },
-    {
-      "disposition": "new",
-      "reason": "RMG initialization creates and prunes points, flags map objects and marks broken or door-obstructed sections during repair.",
-      "evidence": "jkx-bots-source-inventory.md#retail-first-botlib",
-      "definitions": [
-        "jk3mp/game/ai_wpnav.c:CreateNewWP",
-        "jk3mp/game/ai_wpnav.c:DoorBlockingSection",
-        "jk3mp/game/ai_wpnav.c:FlagObjects",
-        "jk3mp/game/ai_wpnav.c:OpposingEnds",
-        "jk3mp/game/ai_wpnav.c:RemoveWP",
-        "jk3mp/game/ai_wpnav.c:RepairPaths"
-      ],
-      "proposal": "bots.rmg-trail"
     },
     {
       "disposition": "excluded",
@@ -44986,26 +45314,6 @@
         "jk3mp/game/g_bot.c:AddBotToSpawnQueue"
       ],
       "parent": "bots.delayed-entry"
-    },
-    {
-      "disposition": "new",
-      "reason": "Parse arena mode eligibility and choose a compatible next map for rotation or a vote.",
-      "evidence": "jkx-bots-source-inventory.md#retail-first-botlib",
-      "definitions": [
-        "jk2mp/game/g_bot.c:G_DoesMapSupportGametype",
-        "jk2mp/game/g_bot.c:G_GetArenaInfoByMap",
-        "jk2mp/game/g_bot.c:G_GetMapTypeBits",
-        "jk2mp/game/g_bot.c:G_LoadArenas",
-        "jk2mp/game/g_bot.c:G_LoadArenasFromFile",
-        "jk2mp/game/g_bot.c:G_RefreshNextMap",
-        "jk3mp/game/g_bot.c:G_DoesMapSupportGametype",
-        "jk3mp/game/g_bot.c:G_GetArenaInfoByMap",
-        "jk3mp/game/g_bot.c:G_GetMapTypeBits",
-        "jk3mp/game/g_bot.c:G_LoadArenas",
-        "jk3mp/game/g_bot.c:G_LoadArenasFromFile",
-        "jk3mp/game/g_bot.c:G_RefreshNextMap"
-      ],
-      "proposal": "modes.map-rotation"
     },
     {
       "disposition": "supporting",
@@ -45086,15 +45394,6 @@
       "parent": "modes.team-status"
     },
     {
-      "disposition": "new",
-      "reason": "Outcast ClientSpawn resolves the Saga faction start appropriate to the team.",
-      "evidence": "jkx-modes-source-inventory.md#retail-first-netplay",
-      "definitions": [
-        "jk2mp/game/g_team.c:SelectSagaSpawnPoint"
-      ],
-      "proposal": "modes.team-spawn"
-    },
-    {
       "disposition": "supporting",
       "reason": "Initialize team flag state, register CTF starts, handle dropped flag cleanup and route team-item touches. Formatting and gesture helpers only support those transitions.",
       "evidence": "jkx-modes-source-inventory.md#retail-first-netplay",
@@ -45124,15 +45423,6 @@
         "jk3mp/game/g_team.c:Team_InitGame"
       ],
       "parent": "modes.ctf"
-    },
-    {
-      "disposition": "new",
-      "reason": "Ghoul2 refinement in crosshair scans and third-person occlusion checks supplements the client collision trace.",
-      "evidence": "jkx-network-source-inventory.md#retail-first-netplay",
-      "definitions": [
-        "jk3mp/cgame/cg_predict.c:CG_G2Trace"
-      ],
-      "proposal": "network.skeletal-trace"
     },
     {
       "disposition": "supporting",
@@ -45248,18 +45538,6 @@
       "parent": "bots.join"
     },
     {
-      "disposition": "new",
-      "reason": "Validate a requested team switch and broadcast the resulting team or spectator transition.",
-      "evidence": "jkx-network-source-inventory.md#retail-first-netplay",
-      "definitions": [
-        "jk2mp/game/g_cmds.c:BroadcastTeamChange",
-        "jk2mp/game/g_cmds.c:Cmd_Team_f",
-        "jk3mp/game/g_cmds.c:BroadcastTeamChange",
-        "jk3mp/game/g_cmds.c:Cmd_Team_f"
-      ],
-      "proposal": "modes.team-change"
-    },
-    {
       "disposition": "supporting",
       "reason": "Route the team ballot and leadership proposal through team-only election checks.",
       "evidence": "jkx-network-source-inventory.md#retail-first-netplay",
@@ -45274,59 +45552,6 @@
     },
     {
       "disposition": "new",
-      "reason": "Resolve a valid client slot or matching name before queuing a kick vote.",
-      "evidence": "jkx-network-source-inventory.md#retail-first-netplay",
-      "definitions": [
-        "jk3mp/game/g_cmds.c:G_VoteClientkick",
-        "jk3mp/game/g_cmds.c:G_VoteKick"
-      ],
-      "proposal": "modes.vote-kick"
-    },
-    {
-      "disposition": "new",
-      "reason": "Validate arena and mode requests or prepare nextmap and restart commands before voting.",
-      "evidence": "jkx-network-source-inventory.md#retail-first-netplay",
-      "definitions": [
-        "jk3mp/game/g_cmds.c:G_VoteGametype",
-        "jk3mp/game/g_cmds.c:G_VoteMap",
-        "jk3mp/game/g_cmds.c:G_VoteMapRestart",
-        "jk3mp/game/g_cmds.c:G_VoteNextmap"
-      ],
-      "proposal": "modes.vote-map"
-    },
-    {
-      "disposition": "new",
-      "reason": "Check permitted vote commands, ballot eligibility and rule-limit changes separately from team votes.",
-      "evidence": "jkx-network-source-inventory.md#retail-first-netplay",
-      "definitions": [
-        "jk2mp/game/g_cmds.c:Cmd_CallVote_f",
-        "jk2mp/game/g_cmds.c:Cmd_Vote_f",
-        "jk3mp/game/g_cmds.c:Cmd_CallVote_f",
-        "jk3mp/game/g_cmds.c:Cmd_Vote_f",
-        "jk3mp/game/g_cmds.c:G_VoteCapturelimit",
-        "jk3mp/game/g_cmds.c:G_VoteFraglimit",
-        "jk3mp/game/g_cmds.c:G_VoteTimelimit",
-        "jk3mp/game/g_cmds.c:G_VoteWarmup",
-        "jk3mp/game/g_cmds.c:Svcmd_ToggleAllowVote_f"
-      ],
-      "proposal": "modes.match-vote"
-    },
-    {
-      "disposition": "new",
-      "reason": "Select or cycle valid follow targets with explicit direction and spectator state.",
-      "evidence": "jkx-network-source-inventory.md#retail-first-netplay",
-      "definitions": [
-        "jk2mp/game/g_cmds.c:Cmd_FollowCycle_f",
-        "jk2mp/game/g_cmds.c:Cmd_Follow_f",
-        "jk3mp/game/g_cmds.c:Cmd_FollowCycle_f",
-        "jk3mp/game/g_cmds.c:Cmd_FollowNext_f",
-        "jk3mp/game/g_cmds.c:Cmd_FollowPrev_f",
-        "jk3mp/game/g_cmds.c:Cmd_Follow_f"
-      ],
-      "proposal": "modes.spectator-follow"
-    },
-    {
-      "disposition": "new",
       "reason": "Reinitialize a spectator build immediately or notify an active player about delayed configuration changes.",
       "evidence": "jkx-network-source-inventory.md#retail-first-netplay",
       "definitions": [
@@ -45334,50 +45559,6 @@
         "jk3mp/game/g_cmds.c:Cmd_ForceChanged_f"
       ],
       "proposal": "force.mp-validation"
-    },
-    {
-      "disposition": "new",
-      "reason": "Apply match and spectator restrictions before resolving an intentional self-kill.",
-      "evidence": "jkx-network-source-inventory.md#retail-first-netplay",
-      "definitions": [
-        "jk2mp/game/g_cmds.c:Cmd_Kill_f",
-        "jk3mp/game/g_cmds.c:Cmd_Kill_f",
-        "jk3mp/game/g_cmds.c:G_Kill"
-      ],
-      "proposal": "modes.suicide"
-    },
-    {
-      "disposition": "new",
-      "reason": "Route Outcast team, tell or taunt cues and Academy team voice events separately from text chat.",
-      "evidence": "jkx-network-source-inventory.md#retail-first-netplay",
-      "definitions": [
-        "jk2mp/game/g_cmds.c:Cmd_VoiceTaunt_f",
-        "jk2mp/game/g_cmds.c:Cmd_VoiceTell_f",
-        "jk2mp/game/g_cmds.c:Cmd_Voice_f",
-        "jk2mp/game/g_cmds.c:G_Voice",
-        "jk2mp/game/g_cmds.c:G_VoiceTo",
-        "jk3mp/game/g_cmds.c:Cmd_VoiceCommand_f"
-      ],
-      "proposal": "modes.voice-command"
-    },
-    {
-      "disposition": "new",
-      "reason": "Route text or fixed command messages to all players, allies or an addressed client.",
-      "evidence": "jkx-network-source-inventory.md#retail-first-netplay",
-      "definitions": [
-        "jk2mp/game/g_cmds.c:Cmd_GameCommand_f",
-        "jk2mp/game/g_cmds.c:Cmd_Say_f",
-        "jk2mp/game/g_cmds.c:Cmd_Tell_f",
-        "jk2mp/game/g_cmds.c:G_Say",
-        "jk2mp/game/g_cmds.c:G_SayTo",
-        "jk3mp/game/g_cmds.c:Cmd_GameCommand_f",
-        "jk3mp/game/g_cmds.c:Cmd_SayTeam_f",
-        "jk3mp/game/g_cmds.c:Cmd_Say_f",
-        "jk3mp/game/g_cmds.c:Cmd_Tell_f",
-        "jk3mp/game/g_cmds.c:G_Say",
-        "jk3mp/game/g_cmds.c:G_SayTo"
-      ],
-      "proposal": "modes.chat"
     },
     {
       "disposition": "excluded",
@@ -45389,25 +45570,6 @@
         "jk3mp/game/g_cmds.c:Cmd_MapList_f",
         "jk3mp/game/g_cmds.c:Cmd_Where_f"
       ]
-    },
-    {
-      "disposition": "new",
-      "reason": "Store the Outcast team task in userinfo and notify the client-info consumer.",
-      "evidence": "jkx-network-source-inventory.md#retail-first-netplay",
-      "definitions": [
-        "jk2mp/game/g_cmds.c:Cmd_TeamTask_f"
-      ],
-      "proposal": "modes.team-task"
-    },
-    {
-      "disposition": "new",
-      "reason": "Encode the scoreboard rows for clients requesting current standings.",
-      "evidence": "jkx-network-source-inventory.md#retail-first-netplay",
-      "definitions": [
-        "jk2mp/game/g_cmds.c:DeathmatchScoreboardMessage",
-        "jk3mp/game/g_cmds.c:DeathmatchScoreboardMessage"
-      ],
-      "proposal": "network.scoreboard-rows"
     },
     {
       "disposition": "supporting",
@@ -45456,29 +45618,6 @@
       "proposal": "saber.grapple"
     },
     {
-      "disposition": "new",
-      "reason": "Parse address filters and update the server ban list before admitting packets.",
-      "evidence": "jkx-network-source-inventory.md#retail-first-netplay",
-      "definitions": [
-        "jk2mp/game/g_svcmds.c:AddIP",
-        "jk2mp/game/g_svcmds.c:G_FilterPacket",
-        "jk2mp/game/g_svcmds.c:G_ProcessIPBans",
-        "jk2mp/game/g_svcmds.c:StringToFilter",
-        "jk2mp/game/g_svcmds.c:Svcmd_AddIP_f",
-        "jk2mp/game/g_svcmds.c:Svcmd_RemoveIP_f",
-        "jk2mp/game/g_svcmds.c:UpdateIPBans",
-        "jk3mp/game/g_svcmds.c:AddIP",
-        "jk3mp/game/g_svcmds.c:G_FilterPacket",
-        "jk3mp/game/g_svcmds.c:G_ProcessIPBans",
-        "jk3mp/game/g_svcmds.c:StringToFilter",
-        "jk3mp/game/g_svcmds.c:Svcmd_AddIP_f",
-        "jk3mp/game/g_svcmds.c:Svcmd_ListIP_f",
-        "jk3mp/game/g_svcmds.c:Svcmd_RemoveIP_f",
-        "jk3mp/game/g_svcmds.c:UpdateIPBans"
-      ],
-      "proposal": "network.address-filter"
-    },
-    {
       "disposition": "excluded",
       "reason": "Administrative entity listing independent of simulation.",
       "evidence": "jkx-network-source-inventory.md#retail-first-netplay",
@@ -45486,25 +45625,6 @@
         "jk2mp/game/g_svcmds.c:Svcmd_EntityList_f",
         "jk3mp/game/g_svcmds.c:Svcmd_EntityList_f"
       ]
-    },
-    {
-      "disposition": "new",
-      "reason": "Resolve a client for an administrative team change before SetTeam.",
-      "evidence": "jkx-network-source-inventory.md#retail-first-netplay",
-      "definitions": [
-        "jk2mp/game/g_svcmds.c:Svcmd_ForceTeam_f",
-        "jk3mp/game/g_svcmds.c:Svcmd_ForceTeam_f"
-      ],
-      "proposal": "modes.team-change"
-    },
-    {
-      "disposition": "new",
-      "reason": "Server console chat enters the broadcast path independently of player identity.",
-      "evidence": "jkx-network-source-inventory.md#retail-first-netplay",
-      "definitions": [
-        "jk3mp/game/g_svcmds.c:Svcmd_Say_f"
-      ],
-      "proposal": "modes.chat"
     },
     {
       "disposition": "supporting",
@@ -45537,26 +45657,6 @@
         "jk3sp/cgame/cg_predict.cpp:CG_TouchItem"
       ],
       "proposal": "weapon.pickup-touch"
-    },
-    {
-      "disposition": "new",
-      "reason": "CG_ProcessSnapshots consumes campaign frame states and resets interpolation on restart. This is separate from MP command replay.",
-      "evidence": "jkx-network-source-inventory.md#retail-first-netplay",
-      "definitions": [
-        "jk2sp/cgame/cg_snapshot.cpp:CG_ReadNextSnapshot",
-        "jk2sp/cgame/cg_snapshot.cpp:CG_ResetEntity",
-        "jk2sp/cgame/cg_snapshot.cpp:CG_RestartLevel",
-        "jk2sp/cgame/cg_snapshot.cpp:CG_SetEntityNextState",
-        "jk2sp/cgame/cg_snapshot.cpp:CG_SetInitialSnapshot",
-        "jk2sp/cgame/cg_snapshot.cpp:CG_SetNextSnap",
-        "jk3sp/cgame/cg_snapshot.cpp:CG_ReadNextSnapshot",
-        "jk3sp/cgame/cg_snapshot.cpp:CG_ResetEntity",
-        "jk3sp/cgame/cg_snapshot.cpp:CG_RestartLevel",
-        "jk3sp/cgame/cg_snapshot.cpp:CG_SetEntityNextState",
-        "jk3sp/cgame/cg_snapshot.cpp:CG_SetInitialSnapshot",
-        "jk3sp/cgame/cg_snapshot.cpp:CG_SetNextSnap"
-      ],
-      "proposal": "network.campaign-snapshots"
     },
     {
       "disposition": "new",
@@ -48221,15 +48321,6 @@
       "parent": "network.command-replay"
     },
     {
-      "disposition": "new",
-      "reason": "Convert an arena mode string for game-type caching and vote validation.",
-      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
-      "definitions": [
-        "jk3mp/game/bg_misc.c:BG_GetGametypeForString"
-      ],
-      "proposal": "modes.map-rotation"
-    },
-    {
       "disposition": "supporting",
       "reason": "BG_G2PlayerAngles adds a timed angular reaction to received pain feedback.",
       "evidence": "jkx-player-source-inventory.md#retail-first-motion",
@@ -48647,39 +48738,6 @@
       "parent": "presentation.hit-feedback"
     },
     {
-      "disposition": "new",
-      "reason": "ClientEndFrame copies the followed player state or leaves follow mode if the subject is no longer valid.",
-      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
-      "definitions": [
-        "jk2mp/game/g_active.c:SpectatorClientEndFrame",
-        "jk3mp/game/g_active.c:SpectatorClientEndFrame"
-      ],
-      "proposal": "modes.spectator-follow"
-    },
-    {
-      "disposition": "new",
-      "reason": "Sanitize player names and in Academy apply configurable validation before publishing user information.",
-      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
-      "definitions": [
-        "jk2mp/game/g_client.c:ClientCleanName",
-        "jk3mp/game/g_client.c:ClientCleanName",
-        "jk3mp/game/g_client.c:G_ValidateUserinfo",
-        "jk3mp/game/g_client.c:Svcmd_ToggleUserinfoValidation_f"
-      ],
-      "proposal": "network.userinfo"
-    },
-    {
-      "disposition": "new",
-      "reason": "Validate a new client or bot before allocating play state, including Academy address comparison.",
-      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
-      "definitions": [
-        "jk2mp/game/g_client.c:ClientConnect",
-        "jk3mp/game/g_client.c:ClientConnect",
-        "jk3mp/game/g_client.c:CompareIPs"
-      ],
-      "proposal": "network.client-admission"
-    },
-    {
       "disposition": "excluded",
       "reason": "Debug file logging is independent of client connection policy.",
       "evidence": "jkx-player-source-inventory.md#retail-first-motion",
@@ -48687,20 +48745,6 @@
         "jk2mp/game/g_client.c:G_DebugWrite",
         "jk3mp/game/g_client.c:G_DebugWrite"
       ]
-    },
-    {
-      "disposition": "new",
-      "reason": "Install the neutral saber pickup and maintain its touch and respawn behavior.",
-      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
-      "definitions": [
-        "jk2mp/game/g_client.c:JMSaberThink",
-        "jk2mp/game/g_client.c:JMSaberTouch",
-        "jk2mp/game/g_client.c:SP_info_jedimaster_start",
-        "jk3mp/game/g_client.c:JMSaberThink",
-        "jk3mp/game/g_client.c:JMSaberTouch",
-        "jk3mp/game/g_client.c:SP_info_jedimaster_start"
-      ],
-      "proposal": "modes.master-saber"
     },
     {
       "disposition": "supporting",
@@ -48712,18 +48756,6 @@
         "jk3mp/game/g_client.c:SP_info_player_duel2"
       ],
       "parent": "modes.duel-start"
-    },
-    {
-      "disposition": "new",
-      "reason": "Register faction and team starts for subsequent spawn selection.",
-      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
-      "definitions": [
-        "jk2mp/game/g_client.c:SP_info_player_imperial",
-        "jk2mp/game/g_client.c:SP_info_player_rebel",
-        "jk3mp/game/g_client.c:SP_info_player_start_blue",
-        "jk3mp/game/g_client.c:SP_info_player_start_red"
-      ],
-      "proposal": "modes.team-spawn"
     },
     {
       "disposition": "supporting",
@@ -48745,25 +48777,6 @@
         "jk2mp/game/g_client.c:SelectNearestDeathmatchSpawnPoint",
         "jk3mp/game/g_client.c:SelectNearestDeathmatchSpawnPoint"
       ]
-    },
-    {
-      "disposition": "new",
-      "reason": "SetTeam searches current team leadership before transferring leader status.",
-      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
-      "definitions": [
-        "jk2mp/game/g_client.c:TeamLeader",
-        "jk3mp/game/g_client.c:TeamLeader"
-      ],
-      "proposal": "modes.team-leader"
-    },
-    {
-      "disposition": "new",
-      "reason": "Academy G_InitGame selects a random spawn for a missing Jedi Master saber. Ordinary player starts use the furthest selector.",
-      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
-      "definitions": [
-        "jk3mp/game/g_client.c:SelectRandomDeathmatchSpawnPoint"
-      ],
-      "proposal": "modes.master-saber"
     },
     {
       "disposition": "excluded",
@@ -49210,26 +49223,6 @@
       "proposal": "saber.start-transition"
     },
     {
-      "disposition": "new",
-      "reason": "Parse class files, team themes, Force selections and equipment tables before validating a client class.",
-      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
-      "definitions": [
-        "jk3mp/game/bg_saga.c:BG_PrecacheSabersForSiegeTeam",
-        "jk3mp/game/bg_saga.c:BG_SiegeFindTeamForTheme",
-        "jk3mp/game/bg_saga.c:BG_SiegeFindThemeForTeam",
-        "jk3mp/game/bg_saga.c:BG_SiegeGetPairedValue",
-        "jk3mp/game/bg_saga.c:BG_SiegeLoadClasses",
-        "jk3mp/game/bg_saga.c:BG_SiegeLoadTeams",
-        "jk3mp/game/bg_saga.c:BG_SiegeParseClassFile",
-        "jk3mp/game/bg_saga.c:BG_SiegeParseTeamFile",
-        "jk3mp/game/bg_saga.c:BG_SiegeSetTeamTheme",
-        "jk3mp/game/bg_saga.c:BG_SiegeStripTabs",
-        "jk3mp/game/bg_saga.c:BG_SiegeTranslateForcePowers",
-        "jk3mp/game/bg_saga.c:BG_SiegeTranslateGenericTable"
-      ],
-      "proposal": "modes.siege-definitions"
-    },
-    {
       "disposition": "supporting",
       "reason": "Choose patrol or pursuit, acquire a firing opportunity and request walker weapons through AT-ST behavior.",
       "evidence": "jkx-vehicle-source-inventory.md#retail-first-motion",
@@ -49507,20 +49500,6 @@
       "parent": "vehicle.boarding"
     },
     {
-      "disposition": "new",
-      "reason": "Team changes reassign leadership and tell teammates who leads. Membership and scoring alone do not decide succession.",
-      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
-      "definitions": [
-        "jk2mp/game/g_main.c:CheckTeamLeader",
-        "jk2mp/game/g_main.c:PrintTeam",
-        "jk2mp/game/g_main.c:SetLeader",
-        "jk3mp/game/g_main.c:CheckTeamLeader",
-        "jk3mp/game/g_main.c:PrintTeam",
-        "jk3mp/game/g_main.c:SetLeader"
-      ],
-      "proposal": "modes.team-leader"
-    },
-    {
       "disposition": "supporting",
       "reason": "Tournament intermission moves the loser to spectator before the next challenger takes a slot.",
       "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
@@ -49595,35 +49574,6 @@
       "proposal": "npc.navigation-bootstrap"
     },
     {
-      "disposition": "new",
-      "reason": "Resolve level and gametype strings for match consumers before mode-specific checks.",
-      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
-      "definitions": [
-        "jk3mp/game/g_main.c:G_CacheGametype",
-        "jk3mp/game/g_main.c:G_CacheMapname"
-      ],
-      "proposal": "modes.match-identity"
-    },
-    {
-      "disposition": "new",
-      "reason": "Server issues kick commands for bot slots as a group rather than choosing an individual replacement.",
-      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
-      "definitions": [
-        "jk3mp/game/g_main.c:G_KickAllBots"
-      ],
-      "proposal": "bots.mass-removal"
-    },
-    {
-      "disposition": "new",
-      "reason": "Choose intermission origin, fallback spawn and target-facing view before applying the player pose.",
-      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
-      "definitions": [
-        "jk2mp/game/g_main.c:FindIntermissionPoint",
-        "jk3mp/game/g_main.c:FindIntermissionPoint"
-      ],
-      "proposal": "modes.intermission-camera"
-    },
-    {
       "disposition": "supporting",
       "reason": "Campaign guilt deadline resolves delayed player death independently of the original friendly damage.",
       "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
@@ -49668,34 +49618,6 @@
       "definitions": [
         "jk3mp/game/g_utils.c:G_PlayerHasCustomSkeleton"
       ]
-    },
-    {
-      "disposition": "new",
-      "reason": "Check recipient eligibility and grant health or ammunition on dispenser use.",
-      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
-      "definitions": [
-        "jk3mp/game/g_utils.c:G_CanUseDispOn",
-        "jk3mp/game/g_utils.c:G_UseDispenserOn"
-      ],
-      "proposal": "modes.dispenser-transfer"
-    },
-    {
-      "disposition": "new",
-      "reason": "Siege use checks which damaged targets the acting class can repair before restoring health.",
-      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
-      "definitions": [
-        "jk3mp/game/g_utils.c:TryHeal"
-      ],
-      "proposal": "modes.siege-repair"
-    },
-    {
-      "disposition": "new",
-      "reason": "Scale high health totals for replicated display independently of authoritative damage.",
-      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
-      "definitions": [
-        "jk3mp/game/g_utils.c:G_ScaleNetHealth"
-      ],
-      "proposal": "network.scaled-health"
     },
     {
       "disposition": "new",
@@ -49796,16 +49718,6 @@
         "jk3mp/game/g_utils.c:G_ScreenShake"
       ],
       "proposal": "presentation.camera-shake"
-    },
-    {
-      "disposition": "new",
-      "reason": "Team filter selects the recipients of a server command before transport.",
-      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
-      "definitions": [
-        "jk2mp/game/g_utils.c:G_TeamCommand",
-        "jk3mp/game/g_utils.c:G_TeamCommand"
-      ],
-      "proposal": "network.team-command"
     },
     {
       "disposition": "new",
@@ -1035511,6 +1035423,2716 @@
             "behavior": "pending"
           },
           "excluded": "multiplayer uses a separate command and inventory path from SP."
+        }
+      }
+    },
+    {
+      "id": "bots.detonation",
+      "area": "bots",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Time remote charge detonations"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-detonation",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign NPCs run actor AI outside multiplayer bot slots."
+        },
+        "jk2mp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-detonation",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/ai_main.c:BotCheckDetPacks"
+          ],
+          "notes": "BotCheckDetPacks - StandardBotAI checks ownership of an existing detpack and the proximity of the enemy and self before ordering remote detonation.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-detonation",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign NPCs run actor AI outside multiplayer bot slots."
+        },
+        "jk3mp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-detonation",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/ai_main.c:BotCheckDetPacks"
+          ],
+          "notes": "BotCheckDetPacks - StandardBotAI checks ownership of an existing detpack and the proximity of the enemy and self before ordering remote detonation.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "bots.library-lifetime",
+      "area": "bots",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Initialize and release bot library state"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-library-lifetime",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign NPCs run actor AI outside multiplayer bot slots."
+        },
+        "jk2mp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-library-lifetime",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "botlib/be_aas_bspq3.cpp:AAS_DumpBSPData",
+            "botlib/be_aas_bspq3.cpp:AAS_FreeBSPEntities",
+            "botlib/be_aas_entity.cpp:AAS_EntityInfo",
+            "botlib/be_aas_entity.cpp:AAS_InvalidateEntities",
+            "botlib/be_aas_file.cpp:AAS_DumpAASData",
+            "botlib/be_aas_main.cpp:AAS_Error",
+            "botlib/be_aas_main.cpp:AAS_Setup",
+            "botlib/be_aas_main.cpp:AAS_Shutdown",
+            "botlib/be_aas_route.cpp:AAS_FreeAllClusterAreaCache",
+            "botlib/be_aas_route.cpp:AAS_FreeAllPortalCache",
+            "botlib/be_aas_route.cpp:AAS_FreeOldestCache",
+            "botlib/be_aas_route.cpp:AAS_FreeRoutingCache",
+            "botlib/be_aas_route.cpp:AAS_FreeRoutingCaches",
+            "botlib/be_aas_routealt.cpp:AAS_ShutdownAlternativeRouting",
+            "botlib/be_aas_sample.cpp:AAS_FreeAASLinkHeap",
+            "botlib/be_aas_sample.cpp:AAS_FreeAASLinkedEntities",
+            "botlib/be_interface.cpp:BotLibSetup",
+            "botlib/be_interface.cpp:Export_BotLibSetup",
+            "botlib/be_interface.cpp:Export_BotLibShutdown",
+            "botlib/be_interface.cpp:Export_BotLibVarGet",
+            "botlib/be_interface.cpp:Export_BotLibVarSet",
+            "botlib/be_interface.cpp:GetBotLibAPI",
+            "botlib/be_interface.cpp:Init_AAS_Export",
+            "botlib/be_interface.cpp:Init_AI_Export",
+            "botlib/be_interface.cpp:Init_EA_Export",
+            "botlib/be_interface.cpp:Sys_MilliSeconds",
+            "botlib/be_interface.cpp:ValidClientNumber",
+            "botlib/be_interface.cpp:ValidEntityNumber",
+            "botlib/l_libvar.cpp:LibVar",
+            "botlib/l_libvar.cpp:LibVarAlloc",
+            "botlib/l_libvar.cpp:LibVarChanged",
+            "botlib/l_libvar.cpp:LibVarDeAlloc",
+            "botlib/l_libvar.cpp:LibVarDeAllocAll",
+            "botlib/l_libvar.cpp:LibVarGet",
+            "botlib/l_libvar.cpp:LibVarGetString",
+            "botlib/l_libvar.cpp:LibVarGetValue",
+            "botlib/l_libvar.cpp:LibVarSet",
+            "botlib/l_libvar.cpp:LibVarSetNotModified",
+            "botlib/l_libvar.cpp:LibVarString",
+            "botlib/l_libvar.cpp:LibVarStringValue",
+            "botlib/l_libvar.cpp:LibVarValue",
+            "game/ai_util.c:B_Alloc",
+            "game/ai_util.c:B_CleanupAlloc",
+            "game/ai_util.c:B_Free",
+            "game/ai_util.c:B_InitAlloc"
+          ],
+          "notes": "Export_BotLibSetup initializes slot capacity and shutdown releases AAS data. No tactical routing inferred.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-library-lifetime",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign NPCs run actor AI outside multiplayer bot slots."
+        },
+        "jk3mp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-library-lifetime",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "botlib/be_aas_bspq3.cpp:AAS_DumpBSPData",
+            "botlib/be_aas_bspq3.cpp:AAS_FreeBSPEntities",
+            "botlib/be_aas_entity.cpp:AAS_EntityInfo",
+            "botlib/be_aas_entity.cpp:AAS_InvalidateEntities",
+            "botlib/be_aas_file.cpp:AAS_DumpAASData",
+            "botlib/be_aas_main.cpp:AAS_Error",
+            "botlib/be_aas_main.cpp:AAS_Setup",
+            "botlib/be_aas_main.cpp:AAS_Shutdown",
+            "botlib/be_aas_route.cpp:AAS_FreeAllClusterAreaCache",
+            "botlib/be_aas_route.cpp:AAS_FreeAllPortalCache",
+            "botlib/be_aas_route.cpp:AAS_FreeOldestCache",
+            "botlib/be_aas_route.cpp:AAS_FreeRoutingCache",
+            "botlib/be_aas_route.cpp:AAS_FreeRoutingCaches",
+            "botlib/be_aas_routealt.cpp:AAS_ShutdownAlternativeRouting",
+            "botlib/be_aas_sample.cpp:AAS_FreeAASLinkHeap",
+            "botlib/be_aas_sample.cpp:AAS_FreeAASLinkedEntities",
+            "botlib/be_interface.cpp:BotLibSetup",
+            "botlib/be_interface.cpp:Export_BotLibSetup",
+            "botlib/be_interface.cpp:Export_BotLibShutdown",
+            "botlib/be_interface.cpp:Export_BotLibVarGet",
+            "botlib/be_interface.cpp:Export_BotLibVarSet",
+            "botlib/be_interface.cpp:GetBotLibAPI",
+            "botlib/be_interface.cpp:Init_AAS_Export",
+            "botlib/be_interface.cpp:Init_AI_Export",
+            "botlib/be_interface.cpp:Init_EA_Export",
+            "botlib/be_interface.cpp:Sys_MilliSeconds",
+            "botlib/be_interface.cpp:ValidClientNumber",
+            "botlib/be_interface.cpp:ValidEntityNumber",
+            "botlib/l_libvar.cpp:LibVar",
+            "botlib/l_libvar.cpp:LibVarAlloc",
+            "botlib/l_libvar.cpp:LibVarChanged",
+            "botlib/l_libvar.cpp:LibVarDeAlloc",
+            "botlib/l_libvar.cpp:LibVarDeAllocAll",
+            "botlib/l_libvar.cpp:LibVarGet",
+            "botlib/l_libvar.cpp:LibVarGetString",
+            "botlib/l_libvar.cpp:LibVarGetValue",
+            "botlib/l_libvar.cpp:LibVarSet",
+            "botlib/l_libvar.cpp:LibVarSetNotModified",
+            "botlib/l_libvar.cpp:LibVarString",
+            "botlib/l_libvar.cpp:LibVarStringValue",
+            "botlib/l_libvar.cpp:LibVarValue",
+            "game/ai_util.c:B_Alloc",
+            "game/ai_util.c:B_CleanupAlloc",
+            "game/ai_util.c:B_Free",
+            "game/ai_util.c:B_InitAlloc"
+          ],
+          "notes": "Export_BotLibSetup installs tables and initializes AAS capacity even though StandardBotAI navigates waypoint trails.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "bots.mass-removal",
+      "area": "bots",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Remove bots on a successful Siege vote"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-mass-removal",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign NPCs run actor AI outside multiplayer bot slots."
+        },
+        "jk2mp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-mass-removal",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "CheckVote targets Siege specifically while Outcast has Saga."
+        },
+        "jk3sp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-mass-removal",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign NPCs run actor AI outside multiplayer bot slots."
+        },
+        "jk3mp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-mass-removal",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_main.c:G_KickAllBots"
+          ],
+          "notes": "G_KickAllBots - Server issues kick commands for bot slots as a group instead of choosing an individual replacement.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "bots.melee-approach",
+      "area": "bots",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Check footing for close melee"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-melee-approach",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign NPCs run actor AI outside multiplayer bot slots."
+        },
+        "jk2mp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-melee-approach",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/ai_main.c:MeleeCombatHandling"
+          ],
+          "notes": "MeleeCombatHandling - A close-range attack checks support at the enemy, bot and intervening midpoint before committing to movement.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-melee-approach",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign NPCs run actor AI outside multiplayer bot slots."
+        },
+        "jk3mp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-melee-approach",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/ai_main.c:MeleeCombatHandling"
+          ],
+          "notes": "MeleeCombatHandling - A close-range attack checks support at the enemy, bot and intervening midpoint before committing to movement.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "bots.rmg-trail",
+      "area": "bots",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Generate procedural bot trails"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-rmg-trail",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign NPCs run actor AI outside multiplayer bot slots."
+        },
+        "jk2mp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-rmg-trail",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "check whether server callers generate procedural bot trails under the same conditions.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-rmg-trail",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign NPCs run actor AI outside multiplayer bot slots."
+        },
+        "jk3mp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-rmg-trail",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/ai_wpnav.c:BeginAutoPathRoutine",
+            "game/ai_wpnav.c:CreateNewWP",
+            "game/ai_wpnav.c:CreateNewWP_InsertUnder",
+            "game/ai_wpnav.c:DoorBlockingSection",
+            "game/ai_wpnav.c:FlagObjects",
+            "game/ai_wpnav.c:G_BackwardAttachment",
+            "game/ai_wpnav.c:G_NearestNodeToPoint",
+            "game/ai_wpnav.c:G_NodeClearFlags",
+            "game/ai_wpnav.c:G_NodeClearForNext",
+            "game/ai_wpnav.c:G_NodeMatchingXY",
+            "game/ai_wpnav.c:G_NodeMatchingXY_BA",
+            "game/ai_wpnav.c:G_RMGPathing",
+            "game/ai_wpnav.c:G_RecursiveConnection",
+            "game/ai_wpnav.c:OpposingEnds",
+            "game/ai_wpnav.c:RemoveWP",
+            "game/ai_wpnav.c:RepairPaths"
+          ],
+          "notes": "BeginAutoPathRoutine - LoadPath_ThisLevel can construct a generated-map trail using node matching, recursive connection and reverse attachment.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "bots.team-squad",
+      "area": "bots",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Coordinate team leaders and followers"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-team-squad",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign NPCs run actor AI outside multiplayer bot slots."
+        },
+        "jk2mp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-team-squad",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/ai_main.c:BotDoTeamplayAI",
+            "game/ai_main.c:BotScanForLeader",
+            "game/ai_main.c:CommanderBotAI",
+            "game/ai_main.c:CommanderBotTeamplayAI"
+          ],
+          "notes": "BotDoTeamplayAI - StandardBotAI elects or follows a squad leader.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-team-squad",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign NPCs run actor AI outside multiplayer bot slots."
+        },
+        "jk3mp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-team-squad",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/ai_main.c:BotDoTeamplayAI",
+            "game/ai_main.c:BotScanForLeader",
+            "game/ai_main.c:CommanderBotAI",
+            "game/ai_main.c:CommanderBotTeamplayAI"
+          ],
+          "notes": "BotDoTeamplayAI - StandardBotAI elects or follows a squad leader.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "bots.trap-placement",
+      "area": "bots",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Check a surface before planting a trap"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-trap-placement",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign NPCs run actor AI outside multiplayer bot slots."
+        },
+        "jk2mp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-trap-placement",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/ai_main.c:BotSurfaceNear"
+          ],
+          "notes": "BotSurfaceNear - StandardBotAI probes 64 units forward for a planting surface before choosing a trip mine or detpack.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-trap-placement",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign NPCs run actor AI outside multiplayer bot slots."
+        },
+        "jk3mp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-trap-placement",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/ai_main.c:BotSurfaceNear"
+          ],
+          "notes": "BotSurfaceNear - StandardBotAI probes 64 units forward for a planting surface before choosing a trip mine or detpack.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "modes.chat",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Route chat to eligible recipients"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-chat",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-chat",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_cmds.c:Cmd_GameCommand_f",
+            "game/g_cmds.c:Cmd_Say_f",
+            "game/g_cmds.c:Cmd_Tell_f",
+            "game/g_cmds.c:G_Say",
+            "game/g_cmds.c:G_SayTo"
+          ],
+          "notes": "Cmd_GameCommand_f - Route text or fixed command messages to all players, allies or an addressed client.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-chat",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-chat",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_cmds.c:Cmd_GameCommand_f",
+            "game/g_cmds.c:Cmd_SayTeam_f",
+            "game/g_cmds.c:Cmd_Say_f",
+            "game/g_cmds.c:Cmd_Tell_f",
+            "game/g_cmds.c:G_Say",
+            "game/g_cmds.c:G_SayTo",
+            "game/g_svcmds.c:Svcmd_Say_f"
+          ],
+          "notes": "Cmd_GameCommand_f - Route text or fixed command messages to all players, allies or an addressed client.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "modes.dispenser-transfer",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Choose a dispenser recipient and grant supplies"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-dispenser-transfer",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-dispenser-transfer",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "the Outcast holdable table does not supply the Academy health or ammo dispenser."
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-dispenser-transfer",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-dispenser-transfer",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_utils.c:G_CanUseDispOn",
+            "game/g_utils.c:G_UseDispenserOn"
+          ],
+          "notes": "G_CanUseDispOn - Check recipient eligibility and grant health or ammunition on dispenser use.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "modes.intermission-camera",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Choose the intermission camera and facing"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-intermission-camera",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-intermission-camera",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_main.c:FindIntermissionPoint"
+          ],
+          "notes": "FindIntermissionPoint - Choose intermission origin, fallback spawn and target-facing view before applying the player pose.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-intermission-camera",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-intermission-camera",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_main.c:FindIntermissionPoint"
+          ],
+          "notes": "FindIntermissionPoint - Choose intermission origin, fallback spawn and target-facing view before applying the player pose.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "modes.map-rotation",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Choose a compatible next map"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-map-rotation",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-map-rotation",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_bot.c:G_DoesMapSupportGametype",
+            "game/g_bot.c:G_GetArenaInfoByMap",
+            "game/g_bot.c:G_GetMapTypeBits",
+            "game/g_bot.c:G_LoadArenas",
+            "game/g_bot.c:G_LoadArenasFromFile",
+            "game/g_bot.c:G_RefreshNextMap"
+          ],
+          "notes": "G_DoesMapSupportGametype - Parse arena mode eligibility and choose a compatible next map for rotation or a vote.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-map-rotation",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-map-rotation",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_misc.c:BG_GetGametypeForString",
+            "game/g_bot.c:G_DoesMapSupportGametype",
+            "game/g_bot.c:G_GetArenaInfoByMap",
+            "game/g_bot.c:G_GetMapTypeBits",
+            "game/g_bot.c:G_LoadArenas",
+            "game/g_bot.c:G_LoadArenasFromFile",
+            "game/g_bot.c:G_RefreshNextMap"
+          ],
+          "notes": "BG_GetGametypeForString - Convert an arena mode string for game-type caching and vote validation.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "modes.master-saber",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Spawn and recover the master saber"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-master-saber",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-master-saber",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_client.c:JMSaberThink",
+            "game/g_client.c:JMSaberTouch",
+            "game/g_client.c:SP_info_jedimaster_start"
+          ],
+          "notes": "JMSaberThink - Install the neutral saber pickup and maintain its touch and respawn behavior.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-master-saber",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-master-saber",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_client.c:JMSaberThink",
+            "game/g_client.c:JMSaberTouch",
+            "game/g_client.c:SP_info_jedimaster_start",
+            "game/g_client.c:SelectRandomDeathmatchSpawnPoint"
+          ],
+          "notes": "JMSaberThink - Install the neutral saber pickup and maintain its touch and respawn behavior.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "modes.match-identity",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Cache level and game type identity"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-match-identity",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-match-identity",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "check whether server callers cache level and game type identity under the same conditions.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-match-identity",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-match-identity",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_main.c:G_CacheGametype",
+            "game/g_main.c:G_CacheMapname"
+          ],
+          "notes": "G_CacheGametype - Resolve level and gametype strings for match consumers before mode-specific checks.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "modes.match-vote",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Accept a global vote and count ballots"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-match-vote",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-match-vote",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_cmds.c:Cmd_CallVote_f",
+            "game/g_cmds.c:Cmd_Vote_f"
+          ],
+          "notes": "Cmd_CallVote_f - Check permitted vote commands, ballot eligibility and rule-limit changes separately from team votes.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-match-vote",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-match-vote",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_cmds.c:Cmd_CallVote_f",
+            "game/g_cmds.c:Cmd_Vote_f",
+            "game/g_cmds.c:G_VoteCapturelimit",
+            "game/g_cmds.c:G_VoteFraglimit",
+            "game/g_cmds.c:G_VoteTimelimit",
+            "game/g_cmds.c:G_VoteWarmup",
+            "game/g_cmds.c:Svcmd_ToggleAllowVote_f"
+          ],
+          "notes": "Cmd_CallVote_f - Check permitted vote commands, ballot eligibility and rule-limit changes separately from team votes.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "modes.objective-award",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Award points to the winning objective team"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-objective-award",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-objective-award",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_saga.c:AddSagaWinningTeamPoints"
+          ],
+          "notes": "AddSagaWinningTeamPoints - Credit eligible members of the winning side independently of round activation.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-objective-award",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-objective-award",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_saga.c:AddSiegeWinningTeamPoints"
+          ],
+          "notes": "AddSiegeWinningTeamPoints - Credit eligible members of the winning side independently of round activation.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "modes.objective-notice",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Notify clients of completed objectives"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-objective-notice",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-objective-notice",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_saga.c:BroadcastObjectiveCompletion"
+          ],
+          "notes": "BroadcastObjectiveCompletion - Select the receiving clients and transmit the completed team objective.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-objective-notice",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-objective-notice",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_saga.c:BroadcastObjectiveCompletion"
+          ],
+          "notes": "BroadcastObjectiveCompletion - Select the receiving clients and transmit the completed team objective.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "modes.saga-notice",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Broadcast Saga objective and round results"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-saga-notice",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-saga-notice",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_saga.c:SagaBroadcast_OBJECTIVECOMPLETE",
+            "game/g_saga.c:SagaBroadcast_ROUNDOVER"
+          ],
+          "notes": "SagaBroadcast_OBJECTIVECOMPLETE - Notify the team and client of objective and round completion through the Saga message path.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-saga-notice",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-saga-notice",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy uses the Siege message contract under modes.objective-notice."
+        }
+      }
+    },
+    {
+      "id": "modes.saga-round",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Run Outcast Saga objectives and rounds"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-saga-round",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-saga-round",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_saga.c:InitSagaMode",
+            "game/g_saga.c:SP_info_saga_objective",
+            "game/g_saga.c:SagaObjectiveCompleted",
+            "game/g_saga.c:SagaRoundComplete",
+            "game/g_saga.c:StripTabs",
+            "game/g_saga.c:UseSagaTarget",
+            "game/g_saga.c:sagaTriggerUse"
+          ],
+          "notes": "InitSagaMode - Load the map .saga file only for GT_SAGA and advance the corresponding team objective chain to the winning condition.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-saga-round",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-saga-round",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy runs the separate Siege state machine."
+        }
+      }
+    },
+    {
+      "id": "modes.siege-carry",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Transfer a carried Siege item"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-siege-carry",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-siege-carry",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast Saga uses its own objective graph without Academy Siege classes and carried items."
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-siege-carry",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-siege-carry",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_saga.c:SP_misc_siege_item",
+            "game/g_saga.c:SiegeItemRemoveOwner",
+            "game/g_saga.c:SiegeItemThink",
+            "game/g_saga.c:SiegeItemTouch",
+            "game/g_saga.c:SiegeItemUse"
+          ],
+          "notes": "SP_misc_siege_item - Bind a mission item to an eligible carrier and manage its use and release separately from objective counters.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "modes.siege-definitions",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Load Siege teams and class equipment"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-siege-definitions",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-siege-definitions",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast Saga uses its own objective graph without Academy Siege classes and carried items."
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-siege-definitions",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-siege-definitions",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_saga.c:BG_PrecacheSabersForSiegeTeam",
+            "game/bg_saga.c:BG_SiegeFindTeamForTheme",
+            "game/bg_saga.c:BG_SiegeFindThemeForTeam",
+            "game/bg_saga.c:BG_SiegeGetPairedValue",
+            "game/bg_saga.c:BG_SiegeLoadClasses",
+            "game/bg_saga.c:BG_SiegeLoadTeams",
+            "game/bg_saga.c:BG_SiegeParseClassFile",
+            "game/bg_saga.c:BG_SiegeParseTeamFile",
+            "game/bg_saga.c:BG_SiegeSetTeamTheme",
+            "game/bg_saga.c:BG_SiegeStripTabs",
+            "game/bg_saga.c:BG_SiegeTranslateForcePowers",
+            "game/bg_saga.c:BG_SiegeTranslateGenericTable"
+          ],
+          "notes": "BG_PrecacheSabersForSiegeTeam - Parse class files, team themes, Force selections and equipment tables before validating a client class.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "modes.siege-item-damage",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Resolve Siege item pain and death"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-siege-item-damage",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-siege-item-damage",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast Saga uses its own objective graph without Academy Siege classes and carried items."
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-siege-item-damage",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-siege-item-damage",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_saga.c:SiegeItemDie",
+            "game/g_saga.c:SiegeItemPain"
+          ],
+          "notes": "SiegeItemDie - Respond to damage or destruction of the carried or loose objective object independently of a brush target.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "modes.siege-item-return",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Return a Siege item to its origin"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-siege-item-return",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-siege-item-return",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast Saga uses its own objective graph without Academy Siege classes and carried items."
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-siege-item-return",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-siege-item-return",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_saga.c:SiegeItemRespawnEffect",
+            "game/g_saga.c:SiegeItemRespawnOnOriginalSpot"
+          ],
+          "notes": "SiegeItemRespawnEffect - Reset the objective item at its authored point and emit respawn feedback.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "modes.siege-repair",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Repair eligible Siege targets"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-siege-repair",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-siege-repair",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast Saga uses its own objective graph without Academy Siege classes and carried items."
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-siege-repair",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-siege-repair",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_utils.c:TryHeal"
+          ],
+          "notes": "TryHeal - Siege use checks which damaged targets the acting class can repair before restoring health.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "modes.siege-round-spawn",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Release queued Siege reinforcements"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-siege-round-spawn",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-siege-round-spawn",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast Saga uses its own objective graph without Academy Siege classes and carried items."
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-siege-round-spawn",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-siege-round-spawn",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_saga.c:SiegeRespawn"
+          ],
+          "notes": "SiegeRespawn - At round start, switch to siegeDesiredTeam when it differs from sessionTeam and call ClientSpawn otherwise.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "modes.siege-switch",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Transfer teams between Siege rounds"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-siege-switch",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-siege-switch",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast Saga uses its own objective graph without Academy Siege classes and carried items."
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-siege-switch",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-siege-switch",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_saga.c:SiegeClearSwitchData",
+            "game/g_saga.c:SiegeDoTeamAssign",
+            "game/g_saga.c:SiegeTeamSwitch"
+          ],
+          "notes": "SiegeClearSwitchData - Carry side-switch state into the next round and clear it after assignment.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "modes.siege-undo",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Revoke Siege objective completion"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-siege-undo",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-siege-undo",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast Saga uses its own objective graph without Academy Siege classes and carried items."
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-siege-undo",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-siege-undo",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_saga.c:SP_info_siege_decomplete",
+            "game/g_saga.c:decompTriggerUse"
+          ],
+          "notes": "SP_info_siege_decomplete - Reverse an already completed objective when the authored decomplete trigger fires.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "modes.spectator-follow",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Enter and cycle spectator follow"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-spectator-follow",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-spectator-follow",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.c:SpectatorClientEndFrame",
+            "game/g_cmds.c:Cmd_FollowCycle_f",
+            "game/g_cmds.c:Cmd_Follow_f"
+          ],
+          "notes": "SpectatorClientEndFrame - ClientEndFrame copies the followed player state or leaves follow mode if the subject is no longer valid.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-spectator-follow",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-spectator-follow",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.c:SpectatorClientEndFrame",
+            "game/g_cmds.c:Cmd_FollowCycle_f",
+            "game/g_cmds.c:Cmd_FollowNext_f",
+            "game/g_cmds.c:Cmd_FollowPrev_f",
+            "game/g_cmds.c:Cmd_Follow_f"
+          ],
+          "notes": "SpectatorClientEndFrame - ClientEndFrame copies the followed player state or leaves follow mode if the subject is no longer valid.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "modes.suicide",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Admit a multiplayer suicide request"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-suicide",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-suicide",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_cmds.c:Cmd_Kill_f"
+          ],
+          "notes": "Cmd_Kill_f - Apply match and spectator restrictions before resolving an intentional self-kill.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-suicide",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-suicide",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_cmds.c:Cmd_Kill_f",
+            "game/g_cmds.c:G_Kill"
+          ],
+          "notes": "Cmd_Kill_f delegates directly to G_Kill for suicide eligibility and execution.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "modes.team-change",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Request or force a team change"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-team-change",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-team-change",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_cmds.c:BroadcastTeamChange",
+            "game/g_cmds.c:Cmd_Team_f",
+            "game/g_svcmds.c:Svcmd_ForceTeam_f"
+          ],
+          "notes": "BroadcastTeamChange - Validate a requested team switch and broadcast the resulting team or spectator transition.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-team-change",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-team-change",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_cmds.c:BroadcastTeamChange",
+            "game/g_cmds.c:Cmd_Team_f",
+            "game/g_svcmds.c:Svcmd_ForceTeam_f"
+          ],
+          "notes": "BroadcastTeamChange - Validate a requested team switch and broadcast the resulting team or spectator transition.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "modes.team-leader",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Select and replace a team leader"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-team-leader",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-team-leader",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_client.c:TeamLeader",
+            "game/g_main.c:CheckTeamLeader",
+            "game/g_main.c:PrintTeam",
+            "game/g_main.c:SetLeader"
+          ],
+          "notes": "TeamLeader - SetTeam searches current team leadership before transferring leader status.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-team-leader",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-team-leader",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_client.c:TeamLeader",
+            "game/g_main.c:CheckTeamLeader",
+            "game/g_main.c:PrintTeam",
+            "game/g_main.c:SetLeader"
+          ],
+          "notes": "TeamLeader - SetTeam searches current team leadership before transferring leader status.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "modes.team-spawn",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Select authored team and Saga starts"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-team-spawn",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-team-spawn",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_client.c:SP_info_player_imperial",
+            "game/g_client.c:SP_info_player_rebel",
+            "game/g_team.c:SelectSagaSpawnPoint"
+          ],
+          "notes": "SP_info_player_imperial - Register faction and team starts for subsequent spawn selection.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-team-spawn",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-team-spawn",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_client.c:SP_info_player_start_blue",
+            "game/g_client.c:SP_info_player_start_red"
+          ],
+          "notes": "SP_info_player_start_blue - Register faction and team starts for subsequent spawn selection.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "modes.team-task",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Publish Outcast team task changes"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-team-task",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-team-task",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_cmds.c:Cmd_TeamTask_f"
+          ],
+          "notes": "Cmd_TeamTask_f - Store the Outcast team task in userinfo and notify the client-info consumer.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-team-task",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-team-task",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Cmd_TeamTask_f is compiled out and the command table entry is commented out."
+        }
+      }
+    },
+    {
+      "id": "modes.voice-command",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Route voice commands and taunts"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-voice-command",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-voice-command",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_cmds.c:Cmd_VoiceTaunt_f",
+            "game/g_cmds.c:Cmd_VoiceTell_f",
+            "game/g_cmds.c:Cmd_Voice_f",
+            "game/g_cmds.c:G_Voice",
+            "game/g_cmds.c:G_VoiceTo"
+          ],
+          "notes": "Cmd_VoiceTaunt_f - Route Outcast team, tell or taunt cues and Academy team voice events separately from text chat.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-voice-command",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-voice-command",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_cmds.c:Cmd_VoiceCommand_f"
+          ],
+          "notes": "Cmd_VoiceCommand_f - Route Outcast team, tell or taunt cues and Academy team voice events separately from text chat.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "modes.vote-kick",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Resolve a kick vote target"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-vote-kick",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-vote-kick",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_cmds.c:Cmd_CallVote_f"
+          ],
+          "notes": "Cmd_CallVote_f accepts kick and clientkick inline.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-vote-kick",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-vote-kick",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_cmds.c:G_VoteClientkick",
+            "game/g_cmds.c:G_VoteKick"
+          ],
+          "notes": "G_VoteClientkick - Resolve a valid client slot or matching name before queuing a kick vote.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "modes.vote-map",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Validate map and game type votes"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-vote-map",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-vote-map",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_cmds.c:Cmd_CallVote_f"
+          ],
+          "notes": "Cmd_CallVote_f validates nextmap and preserves rotation across map changes.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-vote-map",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign scripts and objectives do not use team match rules."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-vote-map",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_cmds.c:G_VoteGametype",
+            "game/g_cmds.c:G_VoteMap",
+            "game/g_cmds.c:G_VoteMapRestart",
+            "game/g_cmds.c:G_VoteNextmap"
+          ],
+          "notes": "G_VoteGametype - Validate arena and mode requests or prepare nextmap and restart commands before voting.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "network.address-filter",
+      "area": "network",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Apply server IP admission filters"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-address-filter",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign players use a local state lifecycle outside server client admission and replication."
+        },
+        "jk2mp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-address-filter",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_svcmds.c:AddIP",
+            "game/g_svcmds.c:G_FilterPacket",
+            "game/g_svcmds.c:G_ProcessIPBans",
+            "game/g_svcmds.c:StringToFilter",
+            "game/g_svcmds.c:Svcmd_AddIP_f",
+            "game/g_svcmds.c:Svcmd_RemoveIP_f",
+            "game/g_svcmds.c:UpdateIPBans"
+          ],
+          "notes": "AddIP - Parse address filters and update the server ban list before admitting packets.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-address-filter",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign players use a local state lifecycle outside server client admission and replication."
+        },
+        "jk3mp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-address-filter",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_svcmds.c:AddIP",
+            "game/g_svcmds.c:G_FilterPacket",
+            "game/g_svcmds.c:G_ProcessIPBans",
+            "game/g_svcmds.c:StringToFilter",
+            "game/g_svcmds.c:Svcmd_AddIP_f",
+            "game/g_svcmds.c:Svcmd_ListIP_f",
+            "game/g_svcmds.c:Svcmd_RemoveIP_f",
+            "game/g_svcmds.c:UpdateIPBans"
+          ],
+          "notes": "AddIP - Parse address filters and update the server ban list before admitting packets.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "network.campaign-snapshots",
+      "area": "network",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Reset campaign snapshot interpolation"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-campaign-snapshots",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_snapshot.cpp:CG_ReadNextSnapshot",
+            "cgame/cg_snapshot.cpp:CG_ResetEntity",
+            "cgame/cg_snapshot.cpp:CG_RestartLevel",
+            "cgame/cg_snapshot.cpp:CG_SetEntityNextState",
+            "cgame/cg_snapshot.cpp:CG_SetInitialSnapshot",
+            "cgame/cg_snapshot.cpp:CG_SetNextSnap"
+          ],
+          "notes": "CG_ReadNextSnapshot - CG_ProcessSnapshots consumes campaign frame states and resets interpolation on restart.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-campaign-snapshots",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "multiplayer uses a separate command and inventory path from SP."
+        },
+        "jk3sp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-campaign-snapshots",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_snapshot.cpp:CG_ReadNextSnapshot",
+            "cgame/cg_snapshot.cpp:CG_ResetEntity",
+            "cgame/cg_snapshot.cpp:CG_RestartLevel",
+            "cgame/cg_snapshot.cpp:CG_SetEntityNextState",
+            "cgame/cg_snapshot.cpp:CG_SetInitialSnapshot",
+            "cgame/cg_snapshot.cpp:CG_SetNextSnap"
+          ],
+          "notes": "CG_ReadNextSnapshot - CG_ProcessSnapshots consumes campaign frame states and resets interpolation on restart.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-campaign-snapshots",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "multiplayer uses a separate command and inventory path from SP."
+        }
+      }
+    },
+    {
+      "id": "network.client-admission",
+      "area": "network",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Admit a connecting multiplayer client"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-client-admission",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign players use a local state lifecycle outside server client admission and replication."
+        },
+        "jk2mp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-client-admission",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_client.c:ClientConnect"
+          ],
+          "notes": "ClientConnect - Validate a new client or bot before allocating play state, including Academy address comparison.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-client-admission",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign players use a local state lifecycle outside server client admission and replication."
+        },
+        "jk3mp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-client-admission",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_client.c:ClientConnect",
+            "game/g_client.c:CompareIPs"
+          ],
+          "notes": "ClientConnect - Validate a new client or bot before allocating play state, including Academy address comparison.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "network.scaled-health",
+      "area": "network",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Compress entity health for display"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-scaled-health",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign players use a local state lifecycle outside server client admission and replication."
+        },
+        "jk2mp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-scaled-health",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "check whether server callers compress entity health for display under the same conditions.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-scaled-health",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign players use a local state lifecycle outside server client admission and replication."
+        },
+        "jk3mp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-scaled-health",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_utils.c:G_ScaleNetHealth"
+          ],
+          "notes": "G_ScaleNetHealth updates entity display health from damage and spawn paths.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "network.scoreboard-rows",
+      "area": "network",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Encode scoreboard rows for clients"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-scoreboard-rows",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign players use a local state lifecycle outside server client admission and replication."
+        },
+        "jk2mp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-scoreboard-rows",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_cmds.c:DeathmatchScoreboardMessage"
+          ],
+          "notes": "DeathmatchScoreboardMessage - Encode the scoreboard rows for clients requesting current standings.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-scoreboard-rows",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign players use a local state lifecycle outside server client admission and replication."
+        },
+        "jk3mp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-scoreboard-rows",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_cmds.c:DeathmatchScoreboardMessage"
+          ],
+          "notes": "DeathmatchScoreboardMessage - Encode the scoreboard rows for clients requesting current standings.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "network.skeletal-trace",
+      "area": "network",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Refine client traces against posed bodies"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-skeletal-trace",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign players use a local state lifecycle outside server client admission and replication."
+        },
+        "jk2mp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-skeletal-trace",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "check whether server callers refine client traces against posed bodies under the same conditions.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-skeletal-trace",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign players use a local state lifecycle outside server client admission and replication."
+        },
+        "jk3mp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-skeletal-trace",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_predict.c:CG_G2Trace"
+          ],
+          "notes": "CG_G2Trace - Ghoul2 refinement in crosshair scans and third-person occlusion checks supplements the client collision trace.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "network.team-command",
+      "area": "network",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Send a server command to one team"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-team-command",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign players use a local state lifecycle outside server client admission and replication."
+        },
+        "jk2mp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-team-command",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_utils.c:G_TeamCommand"
+          ],
+          "notes": "G_TeamCommand - Team filter selects the recipients of a server command before transport.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-team-command",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign players use a local state lifecycle outside server client admission and replication."
+        },
+        "jk3mp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-team-command",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_utils.c:G_TeamCommand"
+          ],
+          "notes": "G_TeamCommand - Team filter selects the recipients of a server command before transport.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "network.userinfo",
+      "area": "network",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Validate multiplayer names and userinfo"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-userinfo",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign players use a local state lifecycle outside server client admission and replication."
+        },
+        "jk2mp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-userinfo",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_client.c:ClientCleanName"
+          ],
+          "notes": "ClientCleanName processes network names, independent of the later OpenJK validation mask.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-userinfo",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign players use a local state lifecycle outside server client admission and replication."
+        },
+        "jk3mp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-userinfo",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_client.c:ClientCleanName",
+            "game/g_client.c:G_ValidateUserinfo",
+            "game/g_client.c:Svcmd_ToggleUserinfoValidation_f"
+          ],
+          "notes": "ClientCleanName and configurable OpenJK G_ValidateUserinfo run before publication.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
         }
       }
     }
