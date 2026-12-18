@@ -54,6 +54,50 @@
         "reason": "SP deaths and target_score change persistent actor score independently of MP ranking.",
         "evidence": "jkx-systems-source-inventory.md#local-frame-and-collision-discovery",
         "proposal": "combat.campaign-score"
+      },
+      "game/g_client.cpp:SetClientViewAngle": {
+        "disposition": "native",
+        "reason": "Rebase view input against current command angles before applying the spawn facing.",
+        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
+        "owner": "src/game/Player.cpp:idPlayer::SetViewAngles"
+      },
+      "game/g_client.cpp:ClientDisconnect": {
+        "disposition": "native",
+        "reason": "Full map teardown unlinks and releases the local client with its entity slot.",
+        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
+        "owner": "src/game/Game_local.cpp:idGameLocal::MapClear"
+      },
+      "game/g_client.cpp:ClientBegin": {
+        "disposition": "unresolved",
+        "reason": "Fresh entity initialization and full-save restoration split across SpawnPlayer and InitFromSaveGame. Compare callback ordering before mapping both paths.",
+        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery"
+      },
+      "game/g_client.cpp:SelectSpawnPoint": {
+        "disposition": "new",
+        "reason": "Named entry and nearest-start retry precede placement. The default SP selector takes the first start.",
+        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
+        "proposal": "systems.campaign-start"
+      },
+      "game/g_client.cpp:SpotWouldTelefrag": {
+        "disposition": "new",
+        "reason": "Candidate rejection by occupancy precedes spawn. KillBox handles overlap after selection.",
+        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
+        "proposal": "systems.campaign-start"
+      },
+      "game/g_client.cpp:SP_info_player_deathmatch": {
+        "disposition": "unresolved",
+        "reason": "Trace baton versus saber precaching and teleporter setup separately, including Academy broken saber assets.",
+        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery"
+      },
+      "game/g_session.cpp:G_InitSessionData": {
+        "disposition": "unresolved",
+        "reason": "TEAM_FREE initialization also writes campaign session data. Verify which transition initializes the equivalent fields.",
+        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery"
+      },
+      "game/g_session.cpp:G_ReadSessionData": {
+        "disposition": "unresolved",
+        "reason": "Review saved objectives and session team across campaign transitions separately from multiplayer session restore.",
+        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery"
       }
     },
     "jk2mp": {
@@ -86,6 +130,60 @@
         "reason": "JKX selects the profile before native slot allocation and checks that the bot actually started.",
         "evidence": "jkx-bots-source-inventory.md#native-population-discovery",
         "parent": "bots.roster"
+      },
+      "game/g_client.c:SetClientViewAngle": {
+        "disposition": "native",
+        "reason": "Rebase view input against current command angles before applying the spawn facing.",
+        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
+        "owner": "src/game/Player.cpp:idPlayer::SetViewAngles"
+      },
+      "game/g_session.c:G_ReadSessionData": {
+        "disposition": "supporting",
+        "reason": "Decode session fields on reconnect. Check team and spectator state in the session owner.",
+        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
+        "parent": "modes.session"
+      },
+      "game/g_session.c:G_InitSessionData": {
+        "disposition": "supporting",
+        "reason": "Autojoin and spectator initialization supply the first session record.",
+        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
+        "parent": "modes.session"
+      },
+      "game/g_client.c:SelectInitialSpawnPoint": {
+        "disposition": "new",
+        "reason": "Local first spawn checks the initial flag and occupancy before the ordinary distance fallback.",
+        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
+        "proposal": "modes.initial-start"
+      },
+      "game/g_client.c:SelectSpectatorSpawnPoint": {
+        "disposition": "new",
+        "reason": "Retail uses intermission facing and origin. Q4 chooses a random start for spectators.",
+        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
+        "proposal": "modes.spectator-start"
+      },
+      "game/g_client.c:SP_info_player_start": {
+        "disposition": "new",
+        "reason": "Check start aliases and bot versus human restrictions outside the Academy arena path.",
+        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
+        "proposal": "modes.outcast-ffa-starts"
+      },
+      "game/g_client.c:SP_info_player_deathmatch": {
+        "disposition": "new",
+        "reason": "Check start aliases and bot versus human restrictions outside the Academy arena path.",
+        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
+        "proposal": "modes.outcast-ffa-starts"
+      },
+      "game/g_client.c:SelectSpawnPoint": {
+        "disposition": "new",
+        "reason": "Compare the avoid point and candidate cap with Q4 last-killer preference and unrestricted spawn pool.",
+        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
+        "proposal": "modes.outcast-ffa-starts"
+      },
+      "game/g_client.c:SelectRandomFurthestSpawnPoint": {
+        "disposition": "new",
+        "reason": "Compare the avoid point and candidate cap with Q4 last-killer preference and unrestricted spawn pool.",
+        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
+        "proposal": "modes.outcast-ffa-starts"
       }
     },
     "jk3sp": {
@@ -141,6 +239,50 @@
         "reason": "SP deaths and target_score change persistent actor score independently of MP ranking.",
         "evidence": "jkx-systems-source-inventory.md#local-frame-and-collision-discovery",
         "proposal": "combat.campaign-score"
+      },
+      "game/g_client.cpp:SetClientViewAngle": {
+        "disposition": "native",
+        "reason": "Rebase view input against current command angles before applying the spawn facing.",
+        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
+        "owner": "src/game/Player.cpp:idPlayer::SetViewAngles"
+      },
+      "game/g_client.cpp:ClientDisconnect": {
+        "disposition": "native",
+        "reason": "Full map teardown unlinks and releases the local client with its entity slot.",
+        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
+        "owner": "src/game/Game_local.cpp:idGameLocal::MapClear"
+      },
+      "game/g_client.cpp:ClientBegin": {
+        "disposition": "unresolved",
+        "reason": "Fresh entity initialization and full-save restoration split across SpawnPlayer and InitFromSaveGame. Compare callback ordering before mapping both paths.",
+        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery"
+      },
+      "game/g_client.cpp:SelectSpawnPoint": {
+        "disposition": "new",
+        "reason": "Named entry and nearest-start retry precede placement. The default SP selector takes the first start.",
+        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
+        "proposal": "systems.campaign-start"
+      },
+      "game/g_client.cpp:SpotWouldTelefrag": {
+        "disposition": "new",
+        "reason": "Candidate rejection by occupancy precedes spawn. KillBox handles overlap after selection.",
+        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
+        "proposal": "systems.campaign-start"
+      },
+      "game/g_client.cpp:SP_info_player_deathmatch": {
+        "disposition": "unresolved",
+        "reason": "Trace baton versus saber precaching and teleporter setup separately, including Academy broken saber assets.",
+        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery"
+      },
+      "game/g_session.cpp:G_InitSessionData": {
+        "disposition": "unresolved",
+        "reason": "TEAM_FREE initialization also writes campaign session data. Verify which transition initializes the equivalent fields.",
+        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery"
+      },
+      "game/g_session.cpp:G_ReadSessionData": {
+        "disposition": "unresolved",
+        "reason": "Review saved objectives and session team across campaign transitions separately from multiplayer session restore.",
+        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery"
       }
     },
     "jk3mp": {
@@ -197,6 +339,48 @@
         "reason": "Count active bot slots independently of team and population policy.",
         "evidence": "jkx-bots-source-inventory.md#native-population-discovery",
         "owner": "src/game/bots/Bot.cpp:rvBotManager::NumBots"
+      },
+      "game/g_client.c:SetClientViewAngle": {
+        "disposition": "native",
+        "reason": "Rebase view input against current command angles before applying the spawn facing.",
+        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
+        "owner": "src/game/Player.cpp:idPlayer::SetViewAngles"
+      },
+      "game/g_session.c:G_ReadSessionData": {
+        "disposition": "supporting",
+        "reason": "Decode session fields on reconnect. Check team and spectator state in the session owner.",
+        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
+        "parent": "modes.session"
+      },
+      "game/g_client.c:SelectInitialSpawnPoint": {
+        "disposition": "new",
+        "reason": "Local first spawn checks the initial flag and occupancy before the ordinary distance fallback.",
+        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
+        "proposal": "modes.initial-start"
+      },
+      "game/g_client.c:SelectSpectatorSpawnPoint": {
+        "disposition": "new",
+        "reason": "Retail uses intermission facing and origin. Q4 chooses a random start for spectators.",
+        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
+        "proposal": "modes.spectator-start"
+      },
+      "game/g_client.c:SP_info_player_start": {
+        "disposition": "supporting",
+        "reason": "The Academy exporter and arena collector handle start aliases and player eligibility.",
+        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
+        "parent": "modes.academy-ffa-starts"
+      },
+      "game/g_client.c:SP_info_player_deathmatch": {
+        "disposition": "supporting",
+        "reason": "The Academy exporter and arena collector handle start aliases and player eligibility.",
+        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
+        "parent": "modes.academy-ffa-starts"
+      },
+      "game/g_client.c:SelectSpawnPoint": {
+        "disposition": "supporting",
+        "reason": "Forward avoid point, team and bot eligibility to the furthest-start selector.",
+        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
+        "parent": "modes.academy-ffa-starts"
       }
     }
   },

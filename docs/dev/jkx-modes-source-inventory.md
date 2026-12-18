@@ -1,5 +1,15 @@
 # Match rules
 
+## Spawn and session discovery
+
+All four `g_client` implementations rebase `SetClientViewAngle` on current command angles. Resolverator confirms that `SpawnToPoint` reaches [SetViewAngles](../../src/game/Player.cpp "idPlayer::SetViewAngles") and `UpdateDeltaViewAngles`. The Q4 owner stores degree offsets. Raven subtracts short angles. The reviewed operation is keeping facing stable on the next command. This does not cover scripted view restrictions.
+
+Both campaigns initialize a fresh entity or reuse a restored client in `ClientBegin`. Compare callback timing across `SpawnPlayer` and `InitFromSaveGame` before assigning the entire function. Full shutdown calls [MapClear](../../src/game/Game_local.cpp "idGameLocal::MapClear") with client removal enabled, replacing SP disconnect cleanup. Local map restart preserves clients. SP session writes start at TEAM_FREE and include objectives. MP session initialization and reads instead support `modes.session`, including spectator state. The distinction matters when following the four `G_ReadSessionData` implementations.
+
+Both SP selectors prefer a named spawn target and otherwise retry the random choice when it matches the nearest spot. Occupancy can exclude candidates. The default SP [SelectSpawnPoint](../../src/game/Game_local.cpp "idGameLocal::SelectSpawnPoint") returns the first start. Later overlap handling cannot establish equivalent candidate rejection. Trace any conversion or transition overrides under `systems.campaign-start`. Start entity registration also precaches the baton or saber, with additional Academy hilt dependencies.
+
+Both MP titles alias ordinary starts to deathmatch starts and read bot and human restrictions. Academy exports those restrictions in [WriteCollisionMap](../../src/tools/q3converter/Q3Map.cpp "WriteCollisionMap") and filters both classes in [Duel.inl](../../src/game/jkx/jk3mp/Duel.inl). Check Outcast separately. Q4's ordinary pool collects deathmatch points and can prefer distance from the last killer. Academy alone caps the sorted pool at 128 here. Neither this ranking nor telefrag filtering establishes the local first-spawn flag preference. Spectators take a random Q4 point where Raven requests intermission coordinates. The proposed entries await comparison through the actual spawn callers. No live match credit.
+
 ClientSpawn also exists in SP. Team membership, scoring and match termination require MP game rules. Q4 owns session lifecycle. See the individual findings below for rotation, team scoring and respawn coverage.
 
 ## Four-way source candidates
