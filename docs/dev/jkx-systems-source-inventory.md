@@ -335,3 +335,18 @@ Recording activation counts precedes the menu statistics and is distinct from we
 - **JK3MP** · excluded · Academy MP UI Force allocation points are not mission-use counters.
 
 JKX caller evidence in `reverseDiscovery` under `systems.force-use-stats` covers `jk3sp`.
+
+## Retail-first discovery
+
+### Retail first bridges
+
+Compare game and UI imports at the policy boundary. JK2MP passes the requested shader name directly. JK3MP resolves a cvar inside the wrapper. The other bridge entries below cover the transport layer only. Server, UI and bot callers retain their own scope.
+
+- new `presentation.shader-cvar` · JK3MP × 1 · `trap_R_RegisterShaderNoMip`. A leading star in Academy MP resolves a shader name from a nonempty cvar before falling back to the original name. Preserve that selection separately from the registration ABI.
+- excluded · JK3MP × 6 · `UISyscall_AddCommand`, `UISyscall_G2API_CollisionDetect`, `UISyscall_RemoveCommand`. Adapt the UI import signatures for file access, commands, scene batches and skeletal collision. The menu calling the import selects what to display.
+- excluded · JK2MP × 95, JK3MP × 130, JK3SP × 19 · `trap_AnyLanguage_ReadCharFromString`, `trap_Key_GetCatcher`, `trap_VerifyCDKey`. Forward UI renderer, input, sound and service requests through the engine interface. Menu choices and event timing remain with their callers.
+- excluded · JK2MP × 2, JK3MP × 5 · `PASSFLOAT`, `UI_Error`, `dllEntry`. UI module entry, import table translation, float marshalling and diagnostic printing belong to the legacy engine interface.
+- excluded · JK3MP × 2 · `SVSyscall_EntityContact`, `SVSyscall_Trace`. Translate a caller-selected capsule flag to the corresponding capsule or box engine service. Shape selection remains with the trace requester.
+- excluded · JK2MP × 128, JK3MP × 130 · `trap_AAS_AlternativeRouteGoals`, `trap_BotLibTest`, `trap_EA_View`. Marshal botlib, route query and elementary action arguments across the game module boundary. Navigation goals and actual bot choices are separate callers.
+- excluded · JK2MP × 67, JK3MP × 169 · `trap_AreasConnected`, `trap_ICARUS_IsInitialized`, `trap_UnifyWhiteSpaces`. Game import wrappers forward server operations across the Raven module boundary. Preserve caller-side gameplay and server validation separately.
+- excluded · JK2MP × 2, JK3MP × 7 · `G_Error`, `SVSyscall_FS_Read`, `dllEntry`. Adapt engine function tables, logging, float packing and file access for the game ABI. These adapters do not choose game state.
