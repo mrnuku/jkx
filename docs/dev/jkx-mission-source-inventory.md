@@ -1377,7 +1377,7 @@ FindActorTarget resolves aliases independently of display text.
 
 - **JK2SP** · applies · Q3_Interface.cpp Q3_SetFullName. Set the display name independently of targetname or script lookup. `game/Q3_Interface.cpp:Q3_SetFullName`
 - **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
-- **JK3SP** · uncertain · compare display metadata against Academy profile loading and SET routing.
+- **JK3SP** · excluded · CQuake3GameInterface::Set lacks SET_FULLNAME. NPC profile or spawn metadata is independent of the runtime Q3_SetFullName operation in Outcast and Academy MP.
 - **JK3MP** · applies · g_ICARUScb.c Q3_SetFullName. Set the display name independently of targetname or script lookup. `game/g_ICARUScb.c:Q3_SetFullName`
 
 Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
@@ -1973,7 +1973,7 @@ Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#reta
 
 Event_TestFloatVar does not establish objective-specific callbacks.
 
-- **JK2SP** · uncertain · check jk2sp script or game callbacks for PrisonerObjCheck.
+- **JK2SP** · excluded · Q3_SetVar writes declared script values without the Academy PrisonerObjCheck hook for ui_prisonerobj_currtotal or maxtotal. A prisoner spawner does not update those counters.
 - **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
 - **JK3SP** · applies · Q3_Interface.cpp PrisonerObjCheck. Update the prisoner objective counter on a matching script variable change. `game/Q3_Interface.cpp:CQuake3GameInterface::PrisonerObjCheck`
 - **JK3MP** · excluded · multiplayer round state does not use this campaign progression decision.
@@ -1999,10 +1999,10 @@ Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#reta
 
 Q3Icarus expression handling is distinct from conditional branch evaluation.
 
-- **JK2SP** · uncertain · check jk2sp script or game callbacks for Random.
+- **JK2SP** · applies · Interface_Init assigns Q_flrand to I_Random (85f5846). The task manager draws ID_RANDOM operands and caches a randomized wait deadline. `game/Q3_Interface.cpp:Interface_Init`, `icarus/TaskManager.cpp:CTaskManager::Wait`
 - **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
 - **JK3SP** · applies · Q3_Interface.cpp Random. Draw script-requested random values from the gameplay generator. `game/Q3_Interface.cpp:CQuake3GameInterface::Random`
-- **JK3MP** · uncertain · inspect the server script bridge for the Random decision.
+- **JK3MP** · applies · The server ICARUS bridge assigns Q_flrand to I_Random. TaskManager handles numeric draws and timed waits in the server interpreter. `icarus/Q3_Interface.cpp:Interface_Init`, `icarus/TaskManager.cpp:CTaskManager::GetFloat`, `icarus/TaskManager.cpp:CTaskManager::Wait`
 
 Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
 
@@ -2038,9 +2038,9 @@ Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#reta
 
 Campaign ROFF transforms and events do not prove a multiplayer callback.
 
-- **JK2SP** · uncertain · additional scope. Related source SP track cues under mission.roff, separate from the MP server callback.
+- **JK2SP** · excluded · Outcast G_Roff calls G_RoffNotetrackCallback for effect and sound cues under mission.roff.events. This row concerns the separate MP server callback.
 - **JK2MP** · applies · G_ROFF_NotetrackCallback interprets server track events separately from playback. `game/g_utils.c:G_ROFF_NotetrackCallback`
-- **JK3SP** · uncertain · additional scope. Related source SP track cues under mission.roff, separate from the MP server callback.
+- **JK3SP** · excluded · Academy G_Roff also dispatches USE and loop cues through the campaign callback under mission.roff.events. The MP callback is a separate owner.
 - **JK3MP** · applies · G_ROFF_NotetrackCallback interprets server track events separately from playback. `game/g_utils.c:G_ROFF_NotetrackCallback`
 
 Discovery evidence in [retail first lifecycle](jkx-systems-source-inventory.md#retail-first-lifecycle).
@@ -2103,9 +2103,9 @@ Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#reta
 
 Event_SetActor campaign aggression has separate scope and explicit MP exclusion.
 
-- **JK2SP** · uncertain · additional scope. See mission.actor-stats via Q3_SetAggression.
+- **JK2SP** · excluded · SP Q3_SetAggression is already covered by mission.actor-stats.aggression. There is no separate server-side ICARUS aggression callback in SP.
 - **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
-- **JK3SP** · uncertain · additional scope. See mission.actor-stats via Q3_SetAggression.
+- **JK3SP** · excluded · SP Q3_SetAggression is already covered by mission.actor-stats.aggression. There is no separate server-side ICARUS aggression callback in SP.
 - **JK3MP** · applies · g_ICARUScb.c Q3_SetAggression. Server script setter overrides combat aggression in NPC stats. `game/g_ICARUScb.c:Q3_SetAggression`
 
 Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
@@ -2116,9 +2116,9 @@ Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#reta
 
 Event_FloatVar belongs to campaign scripting, outside the server game bridge.
 
-- **JK2SP** · uncertain · additional scope. See mission.variables via Q3_DeclareVariable.
+- **JK2SP** · excluded · Q3_SetVar and Q3_GetFloat access the campaign register in mission.variables. There is no additional server-to-game callback boundary.
 - **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
-- **JK3SP** · uncertain · additional scope. See mission.variables via Q3_DeclareVariable.
+- **JK3SP** · excluded · CQuake3GameInterface::SetVar and GetFloat use the campaign variable store in mission.variables. The separate multiplayer register bridge is absent.
 - **JK3MP** · applies · g_ICARUScb.c Q3_GetFloat. Propagate typed ICARUS values through the server register and game callback path. `game/g_ICARUScb.c:Q3_GameSideCheckStringCounterIncrement`, `game/g_ICARUScb.c:Q3_GetFloat`, `game/g_ICARUScb.c:Q3_GetString`, `game/g_ICARUScb.c:Q3_GetVector`, `icarus/Q3_Interface.cpp:Q3_CheckStringCounterIncrement`, `icarus/Q3_Interface.cpp:Q3_GetFloat`, `icarus/Q3_Interface.cpp:Q3_GetString`, `icarus/Q3_Interface.cpp:Q3_GetVector`, `icarus/Q3_Interface.cpp:Q3_SetVar`, `icarus/Q3_Registers.cpp:Q3_DeclareVariable`, `icarus/Q3_Registers.cpp:Q3_FreeVariable`, `icarus/Q3_Registers.cpp:Q3_GetFloatVariable`, `icarus/Q3_Registers.cpp:Q3_GetStringVariable`, `icarus/Q3_Registers.cpp:Q3_GetVectorVariable`, `icarus/Q3_Registers.cpp:Q3_InitVariables`, `icarus/Q3_Registers.cpp:Q3_SetFloatVariable`, `icarus/Q3_Registers.cpp:Q3_SetStringVariable`, `icarus/Q3_Registers.cpp:Q3_SetVectorVariable`, `icarus/Q3_Registers.cpp:Q3_VariableDeclared`, `icarus/TaskManager.cpp:CTaskManager::Check`, `icarus/TaskManager.cpp:CTaskManager::DeclareVariable`, `icarus/TaskManager.cpp:CTaskManager::FreeVariable`, `icarus/TaskManager.cpp:CTaskManager::Get`, `icarus/TaskManager.cpp:CTaskManager::GetFloat`, `icarus/TaskManager.cpp:CTaskManager::GetVector`
 
 Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
@@ -2144,7 +2144,7 @@ CombatSquad handles eligibility before tactical membership refresh.
 
 - **JK2SP** · applies · Q3_Interface.cpp Q3_SetNoGroups. Apply the Outcast SCF_NO_GROUPS flag without inferring the Academy Hazard troop controller. `game/Q3_Interface.cpp:Q3_SetNoGroups`
 - **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
-- **JK3SP** · uncertain · additional scope. Related source Q3_SetNoGroups via npc.specialist-troop. Membership recomputation is a distinct consequence.
+- **JK3SP** · applies · CQuake3GameInterface::Set routes SET_NO_GROUPS through Q3_SetNoGroups. Flag mutation is distinct from later NPC_IsTrooper dispatch. `game/Q3_Interface.cpp:CQuake3GameInterface::Set`
 - **JK3MP** · excluded · server callback warns that Q3_SetNoGroups is unsupported.
 
 Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
