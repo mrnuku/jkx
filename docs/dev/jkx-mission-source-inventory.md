@@ -2547,6 +2547,11 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 - **JK3SP** · partial · `mission.random.sp.owner1` · `src/game/script/Script_Thread.cpp:idThread::Event_Random`. FormatCondition and random waits use inherited sys.random, which scales gameLocal.random.RandomFloat by the requested range. General random operand coverage is narrower.
 
+Additional variants reviewed against `2909bd671`
+
+- **JK2SP** · partial · `mission.random.sp.owner2` · `src/game/script/Script_Thread.cpp:idThread::Event_Random`. The ICARUS writer lowers random waits and conditions to inherited sys.random scaling. Arbitrary operands at every task argument remain unverified.
+- **JK3MP** · blocked. The campaign runner rejects multiplayer. No Academy server ICARUS random operand evaluator is bound to the task stream.
+
 ### Implementation mission-render-flags
 
 [Set actor visibility and lighting policy](#scope-mission-render-flags)
@@ -2619,6 +2624,10 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 [Change script permission to join groups](#scope-mission-squad-permission)
 
 - **JK2SP** · partial · `mission.squad-permission.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor`. FormatActorSet stores no_groups on the NPC. Full propagation into existing squad membership during a live order remains unconfirmed.
+
+Additional variants reviewed against `2909bd671`
+
+- **JK3SP** · partial · `mission.squad-permission.sp.owner2` · `src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor`. FormatActorSet accepts SET_NO_GROUPS and Event_SetActor writes no_groups for TrooperThinkJK3. Immediate removal from an active squad under an existing order is unconfirmed.
 
 ### Implementation mission-subtitle-policy
 

@@ -1368,6 +1368,10 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 - **JK3MP** · partial · `player.animation-events.mp.owner1` · `src/tools/q3converter/Q3Academy.cpp:PlayerSteps`. player_academy_mp inherits player_jaden. PlayerSteps (4d59dcc09) converts humanoid walk and run AEV_FOOTSTEP events to one-based frame commands. Other model event types are not parsed here.
 
+Additional variants reviewed against `2909bd671`
+
+- **JK3SP** · partial · `player.animation-events.sp.owner1` · `src/tools/q3converter/Q3Academy.cpp:PlayerSteps`. PlayerSteps reads humanoid animevents.cfg AEV_FOOTSTEP for walk and run clips and emits one-based frame commands. Other authored event kinds are outside that path.
+
 ### Implementation player-animation-library
 
 [Resolve model clips and durations](#scope-player-animation-library)
@@ -1405,6 +1409,10 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 - **JK3SP** · partial · `player.cartwheel-input.sp.owner1` · `src/game/jkx/jk3sp/Movement.h:TryingCartwheelJK3`. SelectSpecial checks TryingCartwheelJK3 with jump rank, right movement, attack and jump timing. Other input consumers and aerial restrictions remain unverified.
 
+Additional variants reviewed against `2909bd671`
+
+- **JK3MP** · missing. TryingCartwheelJK3 is gated to Academy SP. The MP attack path lacks the lateral equipment-gated cartwheel request in PM_SaberAttackForMovement.
+
 ### Implementation player-drag-target
 
 [Select and release a draggable body](#scope-player-drag-target)
@@ -1418,6 +1426,10 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 - **JK2SP** · partial · `player.flight-dispatch.sp.owner2` · `src/game/jkx/ai/ImperialProbe.cpp:jkxImperialProbe::Spawn`. Imperial Probe Spawn selects MOVETYPE_FLY for JK2SP. This covers a flying actor through native movement. G_PilotXWing cheat dispatch and all PM_SetSpecialMoveValues cases are not reproduced here.
 - **JK3SP** · partial · `player.flight-dispatch.sp.owner1` · `src/game/jkx/vehicle/Mount.cpp:jkxMount::ProcessMoveCommandsJK3`. RunPrePhysics dispatches ProcessMoveCommandsJK3. A speeder uses HoverSupport while grounded mounts resume normal movement. This does not cover fighters or all NPC flight modes.
 - **JK3MP** · blocked. BeginMove operates on MP players. Non-player vehicle hover and fighter dispatch depend on unported MP vehicles.
+
+Additional variants reviewed against `2909bd671`
+
+- **JK2MP** · partial · `player.flight-dispatch.mp.owner1` · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::BeginMove`. BeginMove clears stale Grip lift and suppresses input with spectator movement while lifted. This is a reduced substitute for the PM_FLOAT flight branch.
 
 ### Implementation player-hazard-loop
 
@@ -1445,6 +1457,10 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 - **JK3MP** · partial · `player.movement-trace.mp.owner1` · `src/game/physics/Physics_Player.cpp:idPhysics_Player::SlideMove`. BeginMove hands movement to Q4 player physics. SlideMove traces the player hull and clips contacts. Compare special pass entities and server mask exceptions separately.
 
+Additional variants reviewed against `2909bd671`
+
+- **JK2MP** · partial · `player.movement-trace.mp.owner2` · `src/game/Player.cpp:idPlayer::Move`. Move keeps the inherited 9453fe45b dead, spectator and live clip masks through player physics. No separate JK2MP bot-clip extension is selected.
+
 ### Implementation player-mp-flip-pose
 
 [Classify airborne flip phases](#scope-player-mp-flip-pose)
@@ -1468,6 +1484,10 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 [Set the campaign posture hull](#scope-player-pose-bounds)
 
 - **JK2SP, JK3SP** · partial · `player.pose-bounds.sp.owner1` · `src/game/Player.cpp:idPlayer::SetClipModel`. SetClipModel uses 16-unit half width and MovementHullHeight outside spectator mode. Compare special actor bounds before treating this as all PM_SetBounds cases.
+
+Additional variants reviewed against `2909bd671`
+
+- **JK2MP, JK3MP** · partial · `player.pose-bounds.mp.owner1` · `src/game/physics/Physics_Player.cpp:idPhysics_Player::CheckDuck`. CheckDuck controls crouching and standing clearance. UsesJediMovementBounds excludes MP, so the player hull uses SDK heights rather than the retail fixed dimensions.
 
 ### Implementation player-roll-command
 
@@ -1495,6 +1515,10 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 - **JK2SP, JK3SP** · partial · `player.walk-classification.sp.owner1` · `src/game/jkx/gamesys/PlayerAnimation.inl:idPlayer::UpdateAnimState`. UpdateAnimState recognizes Academy SP BOTH_WALK prefixes and a narrower BOTH_WALK1 fallback for other players, feeding the running saber torso choice. Other weapon and walk variants remain.
 - **JK3MP** · partial · `player.walk-classification.mp.owner2` · `src/game/jkx/gamesys/PlayerAnimation.inl:idPlayer::UpdateAnimState`. UpdateAnimState recognizes Academy SP BOTH_WALK prefixes and a narrower BOTH_WALK1 fallback for other players, feeding the running saber torso choice. Other weapon and walk variants remain.
+
+Additional variants reviewed against `2909bd671`
+
+- **JK2MP** · implemented · `player.walk-classification.mp.owner1` · `src/game/jkx/gamesys/PlayerAnimation.inl:idPlayer::UpdateAnimState`. For a network saber player the ready torso follows BOTH_WALK1 instead of selecting the style stance. Academy SP alone broadens this test to walk prefixes.
 
 ### Implementation player-wall-interruption
 
