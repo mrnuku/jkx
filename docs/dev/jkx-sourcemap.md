@@ -95,38 +95,38 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 
 ## JKX reverse discovery
 
-Of 2,313 indexed functions under `src/game/jkx/`, 680 have an owner or block link. Reverse triage covers 1,563 functions, including 1,562 without those links. 71 have neither. A function can contain several decisions. These figures describe traceability only.
+Of 2,313 indexed functions under `src/game/jkx/`, 680 have an owner or block link. Reverse triage covers 1,634 functions, including 1,633 without those links. 0 have neither. A function can contain several decisions. These figures describe traceability only.
 
 | Variant | Linked | JKX decisions | Supporting | Mixed | Pending | Registered IDs | Proposed IDs |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| JK2SP | 442 | 537 | 315 | 90 | 0 | 141 | 51 |
+| JK2SP | 442 | 561 | 342 | 94 | 0 | 148 | 54 |
 | JK2MP | 221 | 241 | 118 | 13 | 0 | 62 | 16 |
-| JK3SP | 448 | 726 | 323 | 87 | 0 | 158 | 76 |
+| JK3SP | 448 | 750 | 354 | 92 | 0 | 165 | 78 |
 | JK3MP | 262 | 286 | 125 | 17 | 0 | 74 | 20 |
 
 Run `--discover-jkx` for the local function inventory, Git line attribution and caller leads. Only explicit review records identify JKX policy. Links, file locations and lexical calls do not establish ownership or behavior. Unlisted variants remain unassessed by this pass.
 
-Across titles, 1015 functions supply JKX decisions, 432 support them, 106 involve mixed policy and 10 need further investigation. Pending entries without a known variant appear only in the overall count. Linked functions can also have reverse findings.
+Across titles, 1044 functions supply JKX decisions, 466 support them, 113 involve mixed policy and 11 need further investigation. Pending entries without a known variant appear only in the overall count. Linked functions can also have reverse findings.
 
-JKX decisions touch 206 registered responsibilities and 97 proposals outside the scored register. Each row counts distinct JKX decision functions. Proposal names use the subsystem prefix in the first column.
+JKX decisions touch 213 registered responsibilities and 100 proposals outside the scored register. Each row counts distinct JKX decision functions. Proposal names use the subsystem prefix in the first column.
 
 | Subsystem | JK2SP | JK2MP | JK3SP | JK3MP | Pending proposals |
 |---|---:|---:|---:|---:|---|
 | player | 19 | 15 | 33 | 15 | `kick-flip-contact`, `saber-gait`, `saber-speed` |
 | combat | 14 | 0 | 14 | 0 | — |
-| world | 22 | 4 | 5 | 4 | `beam-train`, `maglock`, `turret-disruption`, `turret-splash`, `weapon-toss` |
-| presentation | 22 | 16 | 27 | 16 | `actor-wind`, `blast-wind`, `boss-frame`, `charge-light`, `classic-dispatch`, `emplaced-health`, `inventory-command`, `muzzle-charge`, `objective-notice`, `selection-portrait`, `selector-timing`, `shield-impact`, `tier-statistics`, `vehicle-gauges`, `weapon-discharge` |
+| world | 26 | 4 | 5 | 4 | `beam-train`, `maglock`, `turret-disruption`, `turret-splash`, `weapon-toss` |
+| presentation | 22 | 16 | 28 | 16 | `actor-wind`, `blast-wind`, `boss-frame`, `charge-light`, `classic-dispatch`, `emplaced-health`, `inventory-command`, `muzzle-charge`, `objective-notice`, `selection-portrait`, `selector-timing`, `shield-impact`, `tier-statistics`, `vehicle-gauges`, `weapon-discharge` |
 | systems | 4 | 4 | 6 | 4 | `actor-title`, `campaign-boundary`, `force-use-stats`, `map-title`, `variant-dispatch` |
 | npc | 110 | 2 | 162 | 2 | `boba-flame`, `boba-knockdown`, `boba-survival`, `footstep-alert`, `hazard-throw`, `howler-contact`, `howler-pain`, `howler-sonic`, `howler-voice`, `jet-cycle`, `jet-jump`, `mouse-death`, `mouse-motor`, `mouse-remote`, `opponent-memory`, `portable-deploy`, `probe-chatter`, `probe-route-height`, `probe-spawn`, `saber-flight-alert`, `saboteur-cloak`, `scout-arrival`, `seeker-acquisition`, `seeker-fire`, `specialist-reaction`, `troop-flank` |
 | jedi | 66 | 0 | 85 | 0 | `destroyer`, `kyle-grab`, `power-arbitration`, `power-choice`, `pursuit-speech`, `scepter-contact`, `special-phase`, `support-jump`, `victory` |
 | saber | 151 | 51 | 173 | 61 | `attack-motion`, `dual-attack`, `flight-gesture`, `hilt-swat`, `kata`, `lock-loss-voice`, `mp-loadout`, `pain-voice`, `style-persistence` |
 | weapon | 62 | 64 | 75 | 70 | `academy-melee`, `mp-holdable-grant`, `npc-charge`, `pull-disarm` |
 | force | 35 | 26 | 60 | 36 | `hold-immunity`, `selector-cycle`, `team-power-scaling` |
-| mission | 30 | 0 | 40 | 0 | `academy-force-ranks`, `alignment-summary`, `camera-destruction`, `named-kill`, `named-removal`, `runner-switch`, `score-crossfade`, `score-exit`, `score-start`, `score-threat`, `summary-speaker` |
+| mission | 45 | 0 | 54 | 0 | `academy-force-ranks`, `alignment-summary`, `camera-destruction`, `crystal-property`, `location`, `loop-sound`, `named-kill`, `named-removal`, `runner-switch`, `score-crossfade`, `score-exit`, `score-start`, `score-threat`, `summary-speaker` |
 | network | 0 | 29 | 0 | 30 | — |
 | modes | 0 | 2 | 0 | 14 | `siege-brush-damage`, `siege-pain-trigger` |
 | bots | 0 | 28 | 0 | 34 | `camp-hold`, `team-aid` |
-| vehicle | 2 | 0 | 46 | 0 | `pilot-traffic`, `strafe-ram`, `weapon-recharge` |
+| vehicle | 7 | 0 | 55 | 0 | `pilot-traffic`, `strafe-ram`, `weapon-recharge` |
 
 ## Subsystems
 
