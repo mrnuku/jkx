@@ -10,9 +10,9 @@ Pending means the responsibility register is incomplete. Only approved scope unl
 
 | Variant | Cited | Cross-linked¹ | Reviewed / eligible | Assigned | Unassigned | Implementation | Verified / implemented | Verified / scope | Change | 60% score |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| JK2SP | 1,607 | 496 | 536 / 3,504 | 561 | 2,943 | Pending | Pending | Pending | — | Pending |
+| JK2SP | 1,607 | 496 | 541 / 3,504 | 561 | 2,943 | Pending | Pending | Pending | — | Pending |
 | JK2MP | 838 | 264 | 410 / 3,382 | 375 | 3,007 | Pending | Pending | Pending | — | Pending |
-| JK3SP | 1,602 | — | 566 / 4,675 | 602 | 4,073 | Pending | Pending | Pending | — | Pending |
+| JK3SP | 1,602 | — | 571 / 4,675 | 602 | 4,073 | Pending | Pending | Pending | — | Pending |
 | JK3MP | 1,557 | — | 618 / 6,006 | 618 | 5,388 | Pending | Pending | Pending | — | Pending |
 
 ¹ Cross-linked counts distinct Outcast definitions listed with JKX functions in numbered SP rows or MP decision, partial and native mappings. This includes adjacent responsibilities and partial ports. Each definition counts once even when several reports cite it. Academy lacks this structured pairing import. Cited includes name candidates. Assigned counts distinct source definitions attached to registered responsibilities, including unresolved candidates. Reviewed counts semantic dispositions imported from the JK2MP crosswalk plus explicit definition reviews, counted once. Other prose findings await indexing. An unassigned definition may already have working code.
@@ -25,9 +25,9 @@ Discovery counts eligible retail definitions with a reviewed mapping, a supporti
 
 | Variant | Eligible | Mapped | Supporting | Native | Excluded | New | Unresolved | Discovery |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| JK2SP | 3,504 | 536 | 138 | 33 | 10 | 56 | 2,731 | 20.5% |
+| JK2SP | 3,504 | 541 | 138 | 33 | 10 | 56 | 2,726 | 20.6% |
 | JK2MP | 3,382 | 375 | 97 | 48 | 26 | 63 | 2,773 | 16.1% |
-| JK3SP | 4,675 | 566 | 152 | 32 | 12 | 74 | 3,839 | 16.3% |
+| JK3SP | 4,675 | 571 | 152 | 32 | 12 | 74 | 3,834 | 16.4% |
 | JK3MP | 6,006 | 618 | 141 | 45 | 16 | 88 | 5,098 | 13.7% |
 
 ### Registered progress by subsystem
@@ -36,7 +36,7 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 
 | Subsystem | JK2SP | JK2MP | JK3SP | JK3MP |
 |---|---:|---:|---:|---:|
-| Player | 55.6% · 87.9% · 0.0% | 43.8% · 55.6% · 0.0% | 40.4% · 66.7% · 0.0% | 32.8% · 50.0% · 0.0% |
+| Player | 56.4% · 87.9% · 0.0% | 43.8% · 55.6% · 0.0% | 41.0% · 66.7% · 0.0% | 32.8% · 50.0% · 0.0% |
 | Combat | 31.0% · 66.7% · 0.0% | 32.1% · 11.1% · 0.0% | 30.4% · 33.3% · 0.0% | 27.9% · 22.2% · 0.0% |
 | World | 18.9% · 68.8% · 0.0% | 21.9% · 9.1% · 0.0% | 17.1% · 26.5% · 0.0% | 17.1% · 20.8% · 0.0% |
 | Presentation | 12.5% · 65.0% · 0.0% | 14.1% · 18.2% · 0.0% | 11.5% · 45.0% · 0.0% | 11.1% · 8.8% · 0.0% |
@@ -46,12 +46,12 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 | Saber | 92.3% · 77.0% · 0.0% | 84.8% · 50.8% · 0.0% | 21.8% · 46.0% · 0.0% | 15.0% · 8.8% · 0.0% |
 | Weapon | 27.6% · 83.3% · 0.0% | 50.8% · 71.7% · 0.0% | 26.3% · 75.0% · 0.0% | 40.2% · 50.0% · 0.0% |
 | Force | N/A · 43.5% · 0.0% | 69.4% · 30.0% · 0.0% | N/A · 46.4% · 0.0% | 64.2% · 18.8% · 0.0% |
-| Mission | 8.6% · 79.6% · 0.0% | N/A · 0.0% · N/A | 11.5% · 69.0% · 0.0% | 4.7% · 0.0% · N/A |
+| Mission | 9.0% · 79.6% · 0.0% | N/A · 0.0% · N/A | 12.0% · 69.0% · 0.0% | 4.7% · 0.0% · N/A |
 | Network | 16.4% · N/A · N/A | 22.5% · 72.7% · 0.0% | 16.2% · N/A · N/A | 21.4% · 33.3% · 0.0% |
 | Modes | 40.0% · N/A · N/A | 51.2% · 23.1% · 0.0% | 40.0% · N/A · N/A | 55.0% · 30.8% · 0.0% |
 | Bots | N/A · N/A · N/A | 7.4% · 33.3% · 0.0% | N/A · N/A · N/A | 7.7% · 20.7% · 0.0% |
 | Vehicle | 10.0% · 50.0% · 0.0% | N/A · N/A · N/A | 10.5% · 75.0% · 0.0% | 9.0% · 0.0% · N/A |
-| All | 20.5% · 75.8% · 0.0% | 16.1% · 42.4% · 0.0% | 16.3% · 54.7% · 0.0% | 13.7% · 18.8% · 0.0% |
+| All | 20.6% · 75.8% · 0.0% | 16.1% · 42.4% · 0.0% | 16.4% · 54.7% · 0.0% | 13.7% · 18.8% · 0.0% |
 
 ## Subsystems
 
@@ -59,7 +59,7 @@ Each cell shows raw citations · reviewed / eligible definitions by primary sour
 
 | Subsystem | Responsibilities | JK2SP | JK2MP | JK3SP | JK3MP |
 |---|---:|---:|---:|---:|---:|
-| [Player](jkx-player-source-inventory.md) | 33 | 161 · 94/243 · 28/32 | 82 · 58/203 · 20/34 | 154 · 94/361 · 25.13/37 | 89 · 71/341 · 18/34 |
+| [Player](jkx-player-source-inventory.md) | 33 | 161 · 96/243 · 28/32 | 82 · 58/203 · 20/34 | 154 · 96/361 · 25.13/37 | 89 · 71/341 · 18/34 |
 | [Combat](jkx-combat-source-inventory.md) | 7 | 25 · 13/42 · 5.5/8 | 14 · 9/28 · 0.5/8 | 25 · 14/46 · 2.5/8 | 17 · 12/43 · 1.5/8 |
 | [World](jkx-world-source-inventory.md) | 22 | 138 · 35/291 · 21.33/29 | 124 · 22/160 · 2/20 | 144 · 38/340 · 10/32 | 131 · 30/280 · 5/22 |
 | [Presentation](jkx-presentation-source-inventory.md) | 30 | 271 · 53/818 · 12/19 | 232 · 71/687 · 5.5/30 | 271 · 54/897 · 8.5/19 | 234 · 63/875 · 1.83/31 |
@@ -69,7 +69,7 @@ Each cell shows raw citations · reviewed / eligible definitions by primary sour
 | [Saber](jkx-saber-source-inventory.md) | 58 | 65 · 60/65 · 47.5/62 | 23 · 39/46 · 30.5/60 | 86 · 67/307 · 29.5/64 | 51 · 49/326 · 6.5/69 |
 | [Weapon](jkx-weapon-source-inventory.md) | 38 | 94 · 45/174 · 30/36 | 76 · 59/120 · 33/46 | 90 · 48/194 · 33/44 | 77 · 64/164 · 24/48 |
 | [Force](jkx-force-source-inventory.md) | 23 | 0 · N/A · 8/20 | 22 · 44/62 · 7/27 | 0 · N/A · 11.67/25 | 21 · 43/67 · 5.33/29 |
-| [Mission](jkx-mission-source-inventory.md) | 42 | 66 · 53/800 · 37.83/47 | 0 · N/A · 0/2 | 61 · 51/581 · 37.78/58 | 56 · 21/767 · 0/23 |
+| [Mission](jkx-mission-source-inventory.md) | 42 | 66 · 56/800 · 37.83/47 | 0 · N/A · 0/2 | 61 · 54/581 · 37.78/58 | 56 · 21/767 · 0/23 |
 | [Network](jkx-network-source-inventory.md) | 11 | 34 · 3/67 · — | 28 · 12/71 · 8/11 | 35 · 4/80 · — | 28 · 15/112 · 5/16 |
 | [Modes](jkx-modes-source-inventory.md) | 17 | 5 · 2/5 · — | 6 · 8/41 · 3/14 | 5 · 2/5 · — | 6 · 10/40 · 7/25 |
 | [Bots](jkx-bots-source-inventory.md) | 23 | 0 · N/A · — | 181 · 77/904 · 9/27 | 0 · N/A · — | 175 · 54/915 · 6/29 |
@@ -87,11 +87,11 @@ Each row counts distinct retail definitions paired with JKX in that report. A fu
 | [Combat](jkx-combat-source-inventory.md) | 5 | 5 | 0 | 5 |
 | [Force](jkx-force-source-inventory.md) | 30 | 30 | 0 | 30 |
 | [Jedi](jkx-jedi-source-inventory.md) | 57 | 57 | 0 | 57 |
-| [Mission](jkx-mission-source-inventory.md) | 65 | 62 | 3 | 58 |
+| [Mission](jkx-mission-source-inventory.md) | 65 | 62 | 3 | 60 |
 | [Npc](jkx-npc-source-inventory.md) | 84 | 84 | 0 | 83 |
-| [Player](jkx-player-source-inventory.md) | 13 | 13 | 0 | 12 |
+| [Player](jkx-player-source-inventory.md) | 13 | 13 | 0 | 13 |
 | [Presentation](jkx-presentation-source-inventory.md) | 28 | 26 | 2 | 26 |
-| [Saber](jkx-saber-source-inventory.md) | 226 | 226 | 0 | 213 |
+| [Saber](jkx-saber-source-inventory.md) | 226 | 226 | 0 | 215 |
 | [Systems](jkx-systems-source-inventory.md) | 17 | 16 | 1 | 16 |
 | [Weapon](jkx-weapon-source-inventory.md) | 49 | 48 | 1 | 48 |
 | [World](jkx-world-source-inventory.md) | 22 | 22 | 0 | 22 |
