@@ -3398,3 +3398,98 @@ These definitions already had candidate assignments. The findings below confirm 
 - mapped `saber.damage-fx` · JK2SP × 1, JK3SP × 1 · `WP_SaberDamageEffects`. WP_SaberDamageForTrace invokes the collision effect path. G_PlayEffect uses collision position and normal, with Academy also checking g_saberNoEffects and nonzero effect. Other damage accumulation inside this function remains separate.
 - mapped `saber.profile-parse` · JK3MP × 1 · `WP_SaberParseParms`. WP_SetSaber, NPC_ParseParms and BG_PrecacheSabersForSiegeTeam consume saber parsing. Defaults precede the requested-name lookup and fallback. The registered retail relationship is unresolved.
 - mapped `saber.damage-fx` · JK3SP × 1 · `WP_SabersDamageTrace`. CG_Player and ClientEvents reach WP_SabersDamageTrace. It suppresses effects on demand, skips exhausted blades and clears transient suppression after dispatching individual blade traces. This does not assign all contact policy to damage feedback.
+
+### Retail first equipment
+
+Separate weapon eligibility, attack arbitration and the effects of a confirmed hit. A shared animator or projectile owner supplies only part of those decisions.
+
+- new `player.network-pose` · JK2MP × 2, JK3MP × 3 · `G_G2ClientSpineAngles`, `G_G2NPCAngles`, `G_G2PlayerAngles`, `UpdateClientRenderinfo`. Render and server pose updates derive spine, neck and model axes from player or NPC state before attaching equipment.
+- supporting `saber.lock-pose` · JK3MP × 1 · `G_SaberLockAnim`. Identify the active lock frame family including legacy lock animations.
+- supporting `saber.knockaway` · JK3MP × 1 · `G_KnockawayForParry`. Translate the original parry direction to the corresponding knockaway.
+- excluded · JK2SP × 1, JK3MP × 2, JK3SP × 1 · `G_DebugBoxLines`, `WPDEBUG_SaberColor`. Diagnostic saber color and guard bounds drawing do not choose hits.
+- excluded · JK3MP × 1 · `SaberGotHit`. The assigned touch callback validates owner state and returns without dealing damage.
+- new `saber.dead-hilt` · JK2MP × 3, JK3MP × 3 · `DeadSaberThink`, `MakeDeadSaber`, `SaberBounceSound`. Retire a discarded hilt after its corpse-like trajectory and align its resting pitch on contact.
+- supporting `saber.guard-clip` · JK2MP × 1, JK3MP × 2 · `SaberUpdateSelf`, `SetSaberBoxSize`. Keep the linked saber volume owned by a valid player and update its extent from current blade state.
+- supporting `saber.intercept` · JK3MP × 6 · `G_BuildSaberFaces`, `G_SabCol_PointRelativeToPlane`, `G_SaberFaceCollisionCheck`. G_SaberCollide tests blade faces and CheckSaberDamage consumes interpolated traces for opposed contacts.
+- new `saber.kick-contact` · JK3MP × 5 · `G_CanBeEnemy`, `G_KickSomeMofos`, `G_TossTheMofo`. Validate the victim and trace kick contact before applying damage, toss and knockdown during WP_SaberPositionUpdate.
+- new `saber.grapple` · JK3MP × 2 · `G_GrabSomeMofos`, `G_PrettyCloseIGuess`. Check hand proximity and animation progress before binding a grapple opponent.
+- supporting `player.look` · JK3MP × 1 · `G_CheckLookTarget`. G_G2NPCAngles updates the NPC look target including mounted look-around choices.
+- supporting `saber.attack-window` · JK3MP × 3 · `G_ClientIdleInWorld`, `G_GetAnimPoint`, `G_SaberInBackAttack`. CheckSaberDamage examines idle input, attack class and animation progress for damage eligibility.
+- supporting `saber.contact` · JK3MP × 1 · `G_G2TraceCollide`. Refine candidate body contact against Ghoul2 surfaces in CheckSaberDamage.
+- supporting `saber.parry` · JK3MP × 1 · `G_GetParryForBlock`. Convert an incoming block direction to the actual parry move.
+- supporting `saber.missile-deflection` · JK2MP × 1, JK3MP × 1 · `RandFloat`. G_DeflectMissile and G_ReflectMissile use spread samples when redirecting projectiles.
+- new `saber.activation` · JK3MP × 2, JK3SP × 1 · `WP_ActivateSaber`, `WP_DeactivateSaber`. Change the active blade state and play activation cues under Jedi tactics or forced deactivation.
+- supporting `saber.mount` · JK3MP × 2, JK3SP × 1 · `WP_SaberAddG2Model`, `WP_SaberRemoveG2Model`, `WP_SetSaberEntModelSkin`. Update weapon model attachment or skin separately from blade traces.
+- supporting `saber.accumulate` · JK2SP × 1, JK3MP × 2, JK3SP × 1 · `WP_SaberApplyDamage`, `WP_SaberClearDamage`, `WP_SaberClearDamageForEntNum`. Initialize and clear the hit set and apply accepted victims after tracing. Parry can invalidate a previously pending hit.
+- excluded · JK3MP × 2 · `WP_SaberBladeLength`, `WP_SaberLength`. WP_SaberLength aggregates blade lengths but its active caller remains unlocated. Do not equate this pair with runtime reach selection.
+- supporting `saber.clash` · JK3MP × 2, JK3SP × 3 · `WP_SaberBlockEffect`, `WP_SaberBlockSound`, `WP_SaberBounceSound`, `WP_SaberDoClash`. Present confirmed blade contacts through clash or block effects and selected sound.
+- supporting `saber.damage-fx` · JK3MP × 1, JK3SP × 1 · `WP_SaberDoHit`, `WP_SaberHitSound`. Emit hit effects or impact audio following a confirmed contact.
+- new `saber.splash` · JK3MP × 1, JK3SP × 1 · `WP_SaberRadiusDamage`. Apply optional blade-specific radius damage and knockback to nearby eligible actors in addition to the direct victim.
+- new `saber.throw-knockdown` · JK3MP × 1 · `saberCheckKnockdown_Thrown`. Compare defense and throw levels for a possible thrown-hilt knockdown.
+- supporting `saber.disarm` · JK3MP × 2 · `saberCheckKnockdown_Smashed`, `saberKnockDown`. Release the weapon on qualifying impact and switch to the downed hilt state.
+- supporting `saber.recall` · JK3MP × 1 · `saberReactivate`. DownedSaberThink restores the saber when pickup or automatic return is allowed.
+- excluded · JK3MP × 1 · `PM_CheckPullAttack`. Academy MP explicitly disables the pull attack inside the helper and returns LS_NONE even though PM_WeaponLightsaber calls it.
+- new `saber.pull-attack` · JK3SP × 1 · `G_TryingPullAttack`. Gate the special Force pull attack and coordinate the puller and target commands during its approach.
+- new `saber.backflip-attack` · JK3MP × 1 · `PM_SaberBackflipAttackMove`. Select a backward acrobatic attack in movement processing rather than an ordinary backward cut.
+- supporting `saber.strong-leap` · JK3SP × 1 · `G_TryingJumpForwardAttack`. Check the forward jumping attack request before directional attack selection.
+- supporting `saber.lunge` · JK3SP × 1 · `G_TryingLungeAttack`. Gate a lunge from the current input and movement state.
+- new `saber.dual-mirror` · JK3MP × 2, JK3SP × 1 · `G_CheckEnemyPresence`, `PM_CanDoDualDoubleAttacks`, `PM_CheckEnemyPresence`. Check hilt permission and nearby opposing targets before substituting a dual directional attack.
+- supporting `force.drain` · JK3SP × 6 · `FP_ForceDrainableEnt`, `ForceDrainGrabStart`, `WP_CheckForceDraineeStopMe`. Handle grab initiation, eligible victims, held drain damage and interruption through WP_ForcePowerRun.
+- supporting `force.heal` · JK3SP × 2 · `FP_ForceHealInterval`, `WP_StartForceHealEffects`. Choose the heal tick interval and start the presentation on power activation.
+- new `force.lightning-pose` · JK3SP × 2 · `ForceLightningAnim`, `ForceLightningCheck2Handed`. Resolve the casting animation and two-handed eligibility on activation and sustained use.
+- supporting `saber.lock-pose` · JK3MP × 1, JK3SP × 2 · `BG_CheckIncrementLockAnim`, `G_CheckIncrementLockAnim`, `G_SaberLockAnim`. Choose which direction to step a paired lock frame in PM_SaberLocked.
+- new `saber.special-cost` · JK3MP × 2, JK3SP × 3 · `BG_EnoughForcePowerForMove`, `G_DrainPowerForSpecialMove`, `PM_SaberPowerCheck`. Check available power and calculate the charge for a special saber move before execution.
+- new `saber.cinematic-control` · JK3SP × 1 · `G_InCinematicSaberAnim`. Check cinematic saber poses during animation arbitration and blade contact, including when both actors are playing cinematic moves.
+- new `player.cartwheel-input` · JK3SP × 1 · `G_TryingCartwheel`. PM_CheckJump and attack selection share the cartwheel input predicate.
+- unresolved · JK3SP × 1 · `G_TryingJumpAttack`. No active G_TryingJumpAttack consumer confirmed. G_TryingJumpForwardAttack is a distinct predicate.
+- new `saber.special-input` · JK3SP × 1 · `G_TryingSpecial`. PM_WeaponLightsaber distinguishes special attack input from ordinary attack or throw.
+- supporting `force.counter` · JK3SP × 1 · `ShouldPlayerResistForceThrow`. Determine whether the player should resist the current throw.
+- supporting `force.absorb` · JK3SP × 1 · `WP_AbsorbConversion`. Convert an incoming power effect through the active Absorb rank.
+- supporting `force.lifecycle` · JK3SP × 2 · `WP_CheckForcedPowers`, `WP_DebounceForceDeactivateTime`. Reassert forced powers and control early deactivation timing during updates.
+- supporting `force.throw` · JK2SP × 1, JK3SP × 3 · `WP_ForceForceThrow`, `WP_ForceThrowable`, `WP_KnockdownTurret`. ForceThrow evaluates eligible entities and turret toppling. Forced throw temporarily supplies ability access.
+- new `saber.scripted-drop` · JK3SP × 1 · `WP_SetSaberOrigin`. The Q3 script setter rejects invalid saber entities and saber droids, launches a held hilt if needed, moves its trajectory base, drops it and clears NPC attack to prevent instant recall.
+- new `saber.move-data-fix` · JK3MP × 1 · `BG_FixSaberMoveData`. OpenJK synchronizes a legacy move data correction via CS_LEGACY_FIXES on initialization and config changes. Separate release behavior from this optional fix.
+- new `saber.active-hilt` · JK3MP × 1 · `BG_MySaber`. Resolve equipped hilt details for shared player speed and animation checks.
+- new `saber.roll-stab` · JK3MP × 1 · `PM_CanDoRollStab`. PM_WeaponLightsaber checks a rolling attack transition and equipment restrictions before interrupting the roll.
+- new `saber.kick-selection` · JK3MP × 2 · `PM_CheckAltKickAttack`, `PM_KickMoveForConditions`. PM_Weapon and saber input select a legal kick from the active movement and target conditions.
+- new `saber.stab-down` · JK3MP × 1 · `PM_CheckStabDown`. PM_SaberAttackForMovement checks for a valid target below the player.
+- supporting `saber.kata` · JK3MP × 2 · `PM_InSecondaryStyle`, `PM_SaberMoveOkayForKata`. PM_CanDoKata rejects incompatible move state or a secondary style before requesting a special.
+- supporting `saber.chain-limit` · JK3MP × 1 · `PM_SaberAttackChainAngle`. PM_SaberKataDone compares the next cut direction to the prior one before continuing a chain.
+- new `saber.paired-jump` · JK3MP × 2 · `PM_SaberDualJumpAttackMove`, `PM_SaberJumpAttackMove2`. Select dual or staff aerial strikes from equipment, direction and attack input.
+- supporting `saber.lock-release` · JK3MP × 1 · `PM_SaberLockResultAnim`. PM_SaberLockBreak selects the paired win or loss result animation.
+- supporting `saber.mp-ground-distance` · JK3MP × 1 · `PM_WalkableGroundDistance`. PM_CheckJump checks the distance to walkable support before an airborne move.
+- new `saber.profile-effects` · JK3MP × 8, JK3SP × 8 · `Saber_ParseBladeEffect`, `Saber_ParseHitOtherEffect`, `Saber_ParseHitPersonEffect2`. Resolve blade, block, character hit and world hit effect overrides for both groups.
+- new `saber.profile-poses` · JK3MP × 8, JK3SP × 8 · `Saber_ParseBowAnim`, `Saber_ParseMeditateAnim`, `Saber_ParseTauntAnim`. Resolve ready, draw, putaway and gesture animation overrides from the hilt keyword table.
+- new `saber.profile-damage` · JK3MP × 8, JK3SP × 8 · `Saber_ParseDamageScale`, `Saber_ParseNoDismemberment`, `Saber_ParseTransitionDamage2`. Configure direct damage, dismemberment, knockback and transition contact rules for blade groups.
+- supporting `saber.profile-parse` · JK3MP × 4, JK3SP × 4 · `Saber_ParseCustomSkin`, `Saber_ParseName`, `Saber_ParseSaberModel`, `Saber_ParseSaberType`. Resolve the named hilt type, model and skin during profile load.
+- new `saber.trail-state` · JK3MP × 4 · `BG_BLADE_ActivateTrail`, `BG_BLADE_DeactivateTrail`, `BG_SI_ActivateTrail`, `BG_SI_DeactivateTrail`. Activate or stop per-blade trail histories separately from blade ignition.
+- new `saber.blade-length` · JK3MP × 5 · `BG_SI_Length`, `BG_SI_SetDesiredLength`, `BG_SI_SetLengthGradual`. Set current and desired blade length and advance it gradually for visual extension or retraction.
+- new `saber.activation` · JK3MP × 5, JK3SP × 1 · `BG_SI_Activate`, `BG_SI_BladeActivate`, `WP_SaberCanTurnOffSomeBlades`. Query or change active blade state, including restrictions on manual shutdown.
+- new `saber.transition-damage` · JK3MP × 2, JK3SP × 2 · `WP_SaberBladeDoTransitionDamage`, `WP_SaberBladeUseSecondBladeStyle`. Select the applicable blade group when deciding whether transitions can inflict damage.
+- supporting `saber.mp-loadout` · JK3MP × 3 · `WP_IsSaberTwoHanded`, `WP_SaberGetHiltInfo`, `WP_SaberValidForPlayerInMP`. Filter player hilt options by MP availability and two-handed classification.
+- new `saber.configuration-command` · JK3MP × 2, JK3SP × 3 · `WP_RemoveSaber`, `WP_SaberSetColor`, `WP_SetSaber`. Change or remove an equipped saber or its color after resolving the requested definition.
+- supporting `saber.profile-parse` · JK3MP × 14, JK3SP × 9 · `BG_ParseLiteral`, `TranslateSaberColor`, `WP_SaberSetupKeywordHash`. Load saber files, translate symbolic values, cache keyword lookup and handle default or allocated profile data for later hilt resolution.
+- new `saber.menu-preview` · JK3MP × 2 · `UI_IsSaberTwoHanded`, `UI_SaberValidForPlayerInMP`. Check multiplayer hilt eligibility and two-handed constraints on the UI selection path.
+- new `saber.menu-preview` · JK3MP × 15, JK3SP × 19 · `TranslateSaberColor`, `UI_SaberDrawBlade`, `UI_SaberTypeForSaber`. Parse menu-facing hilt geometry and colors, attach to the preview actor and draw eligible blades. The preview does not commit equipment.
+- supporting `saber.move-power` · JK3MP × 1 · `G_SaberAttackPower`. Derive saber attack strength for the active animation independently of the damage window.
+- new `saber.fall-sound` · JK3SP × 1 · `WP_SaberFallSound`. Dropped saber contacts trigger the configured hilt sound from g_items or wp_saber.
+- new `saber.swing-sound` · JK3SP × 1 · `WP_SaberSwingSound`. Movement dispatch selects the swing speed cue for the active attack even without a hit.
+- new `saber.wall-sound` · JK3SP × 1 · `WP_SaberBounceOnWallSound`. Play the configured wall bounce sound for a hilt collision separately from hit effects.
+- new `saber.profile-sounds` · JK3MP × 25, JK3SP × 28 · `Saber_ParseBlock2Sound1`, `Saber_ParseFallSound3`, `Saber_ParseSwingSound3`. Configure hilt and secondary blade group contact sound choices independently of generic defaults.
+- new `saber.profile-marks` · JK3MP × 6, JK3SP × 6 · `Saber_ParseG2MarksShader`, `Saber_ParseG2WeaponMarkShader2`, `Saber_ParseNoWallMarks2`. Read impact mark shader selections and wall mark suppression for each blade group.
+- new `saber.profile-visibility` · JK3MP × 8, JK3SP × 8 · `Saber_ParseNoBlade`, `Saber_ParseNoDLight`, `Saber_ParseNoIdleEffect2`. Set blade, dynamic light, idle effect and clash flare suppression for each blade group.
+- new `saber.profile-trail` · JK3MP × 2, JK3SP × 2 · `Saber_ParseTrailStyle`, `Saber_ParseTrailStyle2`. Select the trail style for each blade group.
+- new `saber.profile-restrictions` · JK3MP × 12, JK3SP × 12 · `Saber_ParseNoBackAttack`, `Saber_ParseNoRollStab`, `Saber_ParseNoWallRuns`. Read hilt prohibitions on attacks, kicks and traversal. Parsing a limit alone does not establish that the consuming action consults it.
+- new `saber.profile-speed` · JK3MP × 2, JK3SP × 2 · `Saber_ParseAnimSpeedScale`, `Saber_ParseMoveSpeedScale`. Resolve equipped hilt movement and animation speed multipliers.
+- new `saber.profile-attacks` · JK3MP × 7, JK3SP × 7 · `Saber_ParseJumpAtkBackMove`, `Saber_ParseJumpAtkRightMove`, `Saber_ParseLungeAtkMove`. Select authored jump, kata and lunge attack substitutions before command-specific legality checks.
+- new `saber.profile-splash` · JK3MP × 6, JK3SP × 6 · `Saber_ParseSplashDamage`, `Saber_ParseSplashKnockback2`, `Saber_ParseSplashRadius2`. Parse radius, knockback and damage for secondary and primary splash effects.
+- new `saber.profile-throw` · JK3MP × 4, JK3SP × 4 · `Saber_ParseBounceOnWalls`, `Saber_ParseReturnDamage`, `Saber_ParseSingleBladeThrowable`, `Saber_ParseThrowable`. Set single-blade throw permission, return damage and wall bounce policy.
+- new `saber.profile-lock` · JK3MP × 2, JK3SP × 2 · `Saber_ParseLockBonus`, `Saber_ParseLockable`. Set lock eligibility and contest bonus from the profile.
+- new `saber.profile-chain` · JK3MP × 1, JK3SP × 1 · `Saber_ParseMaxChain`. Set the authored maximum attack chain independently of the style and angle chain rule.
+- new `saber.profile-guard` · JK3MP × 9, JK3SP × 9 · `Saber_ParseAlwaysBlock`, `Saber_ParseBreakParryBonus2`, `Saber_ParseParryBonus`. Configure blocking, parry and disarm outcomes separately for supported blade groups.
+- new `saber.profile-blades` · JK3MP × 23, JK3SP × 23 · `Saber_ParseBladeStyle2Start`, `Saber_ParseSaberLength3`, `Saber_ParseSaberRadius7`. Resolve blade count, group boundary, per-blade colors, lengths and radii.
+- new `saber.profile-style` · JK3MP × 4, JK3SP × 4 · `Saber_ParseSaberStyle`, `Saber_ParseSaberStyleForbidden`, `Saber_ParseSaberStyleLearned`, `Saber_ParseSingleBladeStyle`. Read taught, forbidden and single-blade styles before active style selection.
+- new `saber.profile-break` · JK3MP × 2, JK3SP × 2 · `Saber_ParseBrokenSaber1`, `Saber_ParseBrokenSaber2`. Read hilt replacement names for the break path.
+- new `saber.profile-toggle` · JK3MP × 3, JK3SP × 3 · `Saber_ParseNoManualDeactivate`, `Saber_ParseNoManualDeactivate2`, `Saber_ParseOnInWater`. Set manual switch-off and submerged operation restrictions for the equipped blade groups.
+- new `saber.profile-equipment` · JK3MP × 4, JK3SP × 4 · `Saber_ParseBoltToWrist`, `Saber_ParseForceRestrict`, `Saber_ParseNotInMP`, `Saber_ParseTwoHanded`. Read wrist attachment, multiplayer availability, Force restrictions and two-handed requirements before equipment selection.
+- new `saber.broken-knockdown` · JK3MP × 1 · `saberCheckKnockdown_BrokenParry`. Compare the defender and attack after a broken parry before requesting knockdown.
