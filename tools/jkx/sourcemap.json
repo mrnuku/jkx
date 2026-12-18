@@ -1044261,14 +1044261,31 @@
         "jk3mp": {
           "reference": "jkx-presentation-source-inventory.md#review-presentation-cvar-reactions",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "direct",
+              "bindings": {
+                "cgame/cg_cvar.c:CG_UpdateCvars": [
+                  "src/game/jkx/jk3mp/Character.inl:jkxMultiplayerPlayer::SetupGameModelJK3MP"
+                ]
+              },
+              "notes": "CG_UpdateCvars → SetupGameModelJK3MP",
+              "evidence": "jkx-presentation-source-inventory.md#review-presentation-cvar-reactions"
+            },
+            "callTree": {
+              "result": "different",
+              "notes": "Raven cg_main.c explicitly checks cg_forceModel and disables teamoverlay. OpenJK cg_cvar.c dispatches modified-cvar callbacks. UserInfoChanged refreshes validated Academy player models without the full callback table.",
+              "evidence": "jkx-presentation-source-inventory.md#review-presentation-cvar-reactions"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "CG_UpdateCvars invokes registered callbacks after modification count changes. UserInfoChanged reaches SetupGameModelJK3MP to apply validated model and team skin changes. General modified-cvar callback coverage remains unverified (571fe5c9d).",
+              "evidence": "jkx-presentation-source-inventory.md#review-presentation-cvar-reactions"
+            }
           },
           "source": [
             "cgame/cg_cvar.c:CG_UpdateCvars"
           ],
-          "notes": "CG_UpdateCvars invokes registered callbacks after modification count changes. UserInfoChanged reaches SetupGameModelJK3MP to apply validated model and team skin changes. General modified-cvar callback coverage remains unverified (571fe5c9d). The primary owner lacks a confirmed clangd block.",
+          "notes": "CG_UpdateCvars invokes registered callbacks after modification count changes. UserInfoChanged reaches SetupGameModelJK3MP to apply validated model and team skin changes. General modified-cvar callback coverage remains unverified (571fe5c9d).",
           "classification": "specialized",
           "status": {
             "rule": "partial"
@@ -1044276,7 +1044293,706 @@
           "owner": "src/game/jkx/jk3mp/Character.inl:jkxMultiplayerPlayer::SetupGameModelJK3MP",
           "decisionOwner": "JKX"
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "presentation",
+          "responsibility": "cvar-reactions",
+          "id": "presentation.cvar-reactions.mp.inline",
+          "mode": "mp",
+          "label": "JK3MP · Refresh client presentation after setting changes",
+          "relationship": "specialized",
+          "jk3": [
+            {
+              "symbol": "cgame/cg_cvar.c:CG_UpdateCvars"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/jk3mp/Character.inl:jkxMultiplayerPlayer::SetupGameModelJK3MP",
+              "descriptor": {
+                "file": "src/game/jkx/jk3mp/Character.inl",
+                "function": "jkxMultiplayerPlayer::SetupGameModelJK3MP",
+                "usr": "c:@S@jkxMultiplayerPlayer@F@SetupGameModelJK3MP#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 35,
+                "column": 1,
+                "endLine": 98,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "2307dd2fd8913d77f1d41b2924062b4494479ac5aeb03308e4cabed573d29157",
+                "structure": "87d27d90d147cdbf24aa4dcfabef9f42f309323ea9e3d5a3c38c28f5890f2374",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "GameVariant",
+                    "usr": "c:@S@idGameLocal@F@GameVariant#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JK3MP",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetEntityDefName",
+                    "usr": "c:@S@idEntity@F@GetEntityDefName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Icmpn",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "identity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rosterBot",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Icmp",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "identity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetUserInfo",
+                    "usr": "c:@S@idPlayer@F@GetUserInfo#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ModelDef",
+                    "usr": "c:@S@idAnimator@F@ModelDef#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetAnimator",
+                    "usr": "c:@S@idAnimatedEntity@F@GetAnimator#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "info",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rosterBot",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "current",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rosterBot",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idStr",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "identity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "PlayerBodyJK3MP",
+                    "usr": "c:Player.cpp@F@PlayerBodyJK3MP#*1C#&S0_#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "info",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "skin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gameType",
+                    "usr": "c:@S@idGameLocal@FI@gameType"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAME_TDM",
+                    "usr": "c:@EA@gameType_t@GAME_TDM"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gameType",
+                    "usr": "c:@S@idGameLocal@FI@gameType"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAME_CTF",
+                    "usr": "c:@EA@gameType_t@GAME_CTF"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TEAM_MARINE",
+                    "usr": "c:@EA@team_t@TEAM_MARINE"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "skin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TEAM_STROGG",
+                    "usr": "c:@EA@team_t@TEAM_STROGG"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "skin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FindEntityDefDict",
+                    "usr": "c:@S@idGameLocal@F@FindEntityDefDict#*1C#b#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator const char *",
+                    "usr": "c:@S@idGameLocal@F@FindEntityDefDict#*1C#b#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "body",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "definition",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idStr",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "definition",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "skin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "StripTrailing",
+                    "usr": "c:@S@idStr@F@StripTrailing#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "name",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+=",
+                    "usr": "c:@S@idStr@F@operator+=#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "name",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+=",
+                    "usr": "c:@S@idStr@F@operator+=#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "name",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "skin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+=",
+                    "usr": "c:@S@idStr@F@operator+=#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "name",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Icmp",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idDecl@F@GetName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "current",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator const char *",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "name",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FindEntityDefDict",
+                    "usr": "c:@S@idGameLocal@F@FindEntityDefDict#*1C#b#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c_str",
+                    "usr": "c:@S@idStr@F@c_str#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "body",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FindType",
+                    "usr": "c:@S@idDeclManager@F@FindType#$@EA@declType_t#*1C#b#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "declManager",
+                    "usr": "c:@declManager"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "DECL_MODELDEF",
+                    "usr": "c:@EA@declType_t@DECL_MODELDEF"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator const char *",
+                    "usr": "c:@S@idDeclManager@F@FindType#$@EA@declType_t#*1C#b#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "name",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "voice",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "next",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ModelHandle",
+                    "usr": "c:@S@idDeclModelDef@F@ModelHandle#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "next",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "NumJoints",
+                    "usr": "c:@S@idDeclModelDef@F@NumJoints#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "current",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "NumJoints",
+                    "usr": "c:@S@idDeclModelDef@F@NumJoints#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "next",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Warning",
+                    "usr": "c:@S@idGameLocal@F@Warning#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c_str",
+                    "usr": "c:@S@idStr@F@c_str#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "name",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "joint",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "NumJoints",
+                    "usr": "c:@S@idDeclModelDef@F@NumJoints#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "current",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "joint",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "JointParents",
+                    "usr": "c:@S@idDeclModelDef@F@JointParents#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "current",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "joint",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "JointParents",
+                    "usr": "c:@S@idDeclModelDef@F@JointParents#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "next",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "joint",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Icmp",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetJointName",
+                    "usr": "c:@S@idDeclModelDef@F@GetJointName#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "current",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "joint",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetJointName",
+                    "usr": "c:@S@idDeclModelDef@F@GetJointName#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "next",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "joint",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Warning",
+                    "usr": "c:@S@idGameLocal@F@Warning#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c_str",
+                    "usr": "c:@S@idStr@F@c_str#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "name",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "joint",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Set",
+                    "usr": "c:@S@idDict@F@Set#*1C#S0_#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator const char *",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "name",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetModel",
+                    "usr": "c:@S@idAnimatedEntity@F@SetModel#*1C#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator const char *",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "name",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cue",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "MatchPrefix",
+                    "usr": "c:@S@idDict@F@MatchPrefix#*1C#*1$@S@idKeyValue#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "voice",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cue",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Set",
+                    "usr": "c:@S@idDict@F@Set#*1C#S0_#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator const char *",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetKey",
+                    "usr": "c:@S@idKeyValue@F@GetKey#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cue",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator const char *",
+                    "usr": "c:@S@idKeyValue@F@GetKey#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetValue",
+                    "usr": "c:@S@idKeyValue@F@GetValue#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cue",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idCVar@F@GetBool#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "d_predictionLog",
+                    "usr": "c:Player.cpp@d_predictionLog"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idDecl@F@GetName#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ModelDef",
+                    "usr": "c:@S@idAnimator@F@ModelDef#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetAnimator",
+                    "usr": "c:@S@idAnimatedEntity@F@GetAnimator#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "NumJoints",
+                    "usr": "c:@S@idDeclModelDef@F@NumJoints#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "next",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "presentation.deferred-models",
@@ -1050510,14 +1051226,32 @@
         "jk3sp": {
           "reference": "jkx-presentation-source-inventory.md#review-presentation-moving-loops",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "split",
+              "bindings": {
+                "game/g_active.cpp:G_CheckMovingLoopingSounds": [
+                  "src/game/jkx/jk3sp/ai/RocketTrooper.inl:jkxStormtrooper::FlyStartJK3",
+                  "src/game/jkx/jk3sp/ai/RocketTrooper.inl:jkxStormtrooper::FlyStopJK3"
+                ]
+              },
+              "notes": "G_CheckMovingLoopingSounds → FlyStartJK3, FlyStopJK3",
+              "evidence": "jkx-presentation-source-inventory.md#review-presentation-moving-loops"
+            },
+            "callTree": {
+              "result": "different",
+              "notes": "The flight pair starts and stops the body loop on state changes. Raven polls movement and class, including other actors. The OpenJK default arm adds no such actor to JKX.",
+              "evidence": "jkx-presentation-source-inventory.md#review-presentation-moving-loops"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "g_active dispatches class loops from movement commands and flight. FlyStartJK3 starts the body jet loop and FlyStopJK3 releases flight sound with the movement state. This covers rocket flight, not the full retail class and velocity switch.",
+              "evidence": "jkx-presentation-source-inventory.md#review-presentation-moving-loops"
+            }
           },
           "source": [
             "game/g_active.cpp:G_CheckMovingLoopingSounds"
           ],
-          "notes": "g_active dispatches class loops from movement commands and flight. FlyStartJK3 starts the body jet loop and FlyStopJK3 releases flight sound with the movement state. This covers rocket flight, not the full retail class and velocity switch. The primary owner lacks a confirmed clangd block.",
+          "notes": "g_active dispatches class loops from movement commands and flight. FlyStartJK3 starts the body jet loop and FlyStopJK3 releases flight sound with the movement state. This covers rocket flight, not the full retail class and velocity switch.",
           "classification": "specialized",
           "status": {
             "rule": "partial"
@@ -1050737,6 +1051471,515 @@
           "jk2": [
             {
               "symbol": "game/g_active.cpp:G_CheckMovingLoopingSounds"
+            }
+          ]
+        },
+        {
+          "subsystem": "presentation",
+          "responsibility": "moving-loops",
+          "id": "presentation.moving-loops.sp.inline",
+          "mode": "sp",
+          "label": "JK3SP · Start and clear class-specific movement sounds",
+          "relationship": "specialized",
+          "jk3": [
+            {
+              "symbol": "game/g_active.cpp:G_CheckMovingLoopingSounds"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/jk3sp/ai/RocketTrooper.inl:jkxStormtrooper::FlyStartJK3",
+              "descriptor": {
+                "file": "src/game/jkx/jk3sp/ai/RocketTrooper.inl",
+                "function": "jkxStormtrooper::FlyStartJK3",
+                "usr": "c:@S@jkxStormtrooper@F@FlyStartJK3#I#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 48,
+                "column": 1,
+                "endLine": 73,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "c9c5b72dea305ee51c125474e9e16d1932b5602a7dffc1b029db3c29a04c7019",
+                "structure": "9aa7307734f4afd09c6cd779944e3a16544ffe773fb42c570038f79596ba79dc",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "moveType",
+                    "usr": "c:@S@idMoveState@FI@moveType"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "move",
+                    "usr": "c:@S@idAI@FI@move"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MOVETYPE_FLY",
+                    "usr": "c:@EA@moveType_t@MOVETYPE_FLY"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": "c:@S@idAI@FI@physicsObj"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetOrigin",
+                    "usr": "c:@S@idPhysics_Actor@F@GetOrigin#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "physicsObj",
+                    "usr": "c:@S@idAI@FI@physicsObj"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "trace_s",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "TraceBounds",
+                    "usr": "c:@S@idGameLocal@F@TraceBounds#*1$@S@idEntity#&$@S@trace_s#&1$@S@idVec3#S4_#&1$@S@idBounds#I#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "trace",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "origin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+",
+                    "usr": "c:@S@idVec3@F@operator+#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "origin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBounds",
+                    "usr": "c:@S@idPhysics_Actor@F@GetBounds#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "physicsObj",
+                    "usr": "c:@S@idAI@FI@physicsObj"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fraction",
+                    "usr": "c:@S@trace_s@FI@fraction"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "trace",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duration",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duration",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetMoveType",
+                    "usr": "c:@S@idAI@F@SetMoveType#$@EA@moveType_t#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MOVETYPE_FLY",
+                    "usr": "c:@EA@moveType_t@MOVETYPE_FLY"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "UseFlyMove",
+                    "usr": "c:@S@idPhysics_Monster@F@UseFlyMove#b#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "physicsObj",
+                    "usr": "c:@S@idAI@FI@physicsObj"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "StartSound",
+                    "usr": "c:@S@idEntity@F@StartSound#*1C#I#I#b#*I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SND_CHANNEL_ITEM",
+                    "usr": "c:@EA@gameSoundChannel_t@SND_CHANNEL_ITEM"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "StartSound",
+                    "usr": "c:@S@idEntity@F@StartSound#*1C#I#I#b#*I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SND_CHANNEL_BODY",
+                    "usr": "c:@EA@gameSoundChannel_t@SND_CHANNEL_BODY"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": "c:@S@idAI@FI@physicsObj"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetLinearVelocity",
+                    "usr": "c:@S@idPhysics_Monster@F@GetLinearVelocity#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "physicsObj",
+                    "usr": "c:@S@idAI@FI@physicsObj"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "z",
+                    "usr": "c:@S@idVec3@FI@z"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "velocity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "DecisionDelay",
+                    "usr": "c:@S@jkxNPC@F@DecisionDelay#I#I#S"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetLinearVelocity",
+                    "usr": "c:@S@idPhysics_Monster@F@SetLinearVelocity#&1$@S@idVec3#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "physicsObj",
+                    "usr": "c:@S@idAI@FI@physicsObj"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "velocity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "DebugActions",
+                    "usr": "c:@S@idAI@F@DebugActions#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "z",
+                    "usr": "c:@S@idVec3@FI@z"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "origin",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/jk3sp/ai/RocketTrooper.inl:jkxStormtrooper::FlyStopJK3",
+              "descriptor": {
+                "file": "src/game/jkx/jk3sp/ai/RocketTrooper.inl",
+                "function": "jkxStormtrooper::FlyStopJK3",
+                "usr": "c:@S@jkxStormtrooper@F@FlyStopJK3#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 75,
+                "column": 1,
+                "endLine": 91,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "f01762279c954aaa3014185d96a6aea3a5b111fd81b5130e21026947efc057ef",
+                "structure": "f476eefabe8aa075a77e9374bfa3f31914d40e35663f172375f6a868aa86d70b",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "Delete",
+                    "usr": "c:@S@idDict@F@Delete#*1C#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Delete",
+                    "usr": "c:@S@idDict@F@Delete#*1C#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Delete",
+                    "usr": "c:@S@idDict@F@Delete#*1C#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Delete",
+                    "usr": "c:@S@idDict@F@Delete#*1C#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Delete",
+                    "usr": "c:@S@idDict@F@Delete#*1C#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "StopSound",
+                    "usr": "c:@S@idEntity@F@StopSound#I#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SND_CHANNEL_BODY",
+                    "usr": "c:@EA@gameSoundChannel_t@SND_CHANNEL_BODY"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsHidden",
+                    "usr": "c:@S@idEntity@F@IsHidden#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "CinematicOwnsBehavior",
+                    "usr": "c:@S@jkxNPC@F@CinematicOwnsBehavior#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "StartSound",
+                    "usr": "c:@S@idEntity@F@StartSound#*1C#I#I#b#*I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SND_CHANNEL_ITEM",
+                    "usr": "c:@EA@gameSoundChannel_t@SND_CHANNEL_ITEM"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "DecisionDelay",
+                    "usr": "c:@S@jkxNPC@F@DecisionDelay#I#I#S"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "DecisionDelay",
+                    "usr": "c:@S@jkxNPC@F@DecisionDelay#I#I#S"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "moveType",
+                    "usr": "c:@S@idMoveState@FI@moveType"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "move",
+                    "usr": "c:@S@idAI@FI@move"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MOVETYPE_FLY",
+                    "usr": "c:@EA@moveType_t@MOVETYPE_FLY"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "UseFlyMove",
+                    "usr": "c:@S@idPhysics_Monster@F@UseFlyMove#b#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "physicsObj",
+                    "usr": "c:@S@idAI@FI@physicsObj"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetMoveType",
+                    "usr": "c:@S@idAI@F@SetMoveType#$@EA@moveType_t#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MOVETYPE_ANIM",
+                    "usr": "c:@EA@moveType_t@MOVETYPE_ANIM"
+                  }
+                ]
+              }
             }
           ]
         }
@@ -1166434,14 +1167677,31 @@
         "jk3sp": {
           "reference": "jkx-vehicle-source-inventory.md#review-vehicle-mp-impact",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "direct",
+              "bindings": {
+                "game/g_active.cpp:DoImpact": [
+                  "src/game/jkx/jk3sp/vehicle/Speeder.inl:jkxMount::Collide"
+                ]
+              },
+              "notes": "DoImpact → Collide",
+              "evidence": "jkx-vehicle-source-inventory.md#review-vehicle-mp-impact"
+            },
+            "callTree": {
+              "result": "different",
+              "notes": "The occupied speeder collision callback gates damage by closing speed, incidence and debounce. The broader paired mass and exemption cases in DoImpact remain partial.",
+              "evidence": "jkx-vehicle-source-inventory.md#review-vehicle-mp-impact"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "DoImpact in g_active.cpp checks both vehicle identities and profile mass before vehicle damage. Collide evaluates closing speed, incidence, toughness, turbo and debounce for speeders. It does not cover every DoImpact paired vehicle mass and exemption branch.",
+              "evidence": "jkx-vehicle-source-inventory.md#review-vehicle-mp-impact"
+            }
           },
           "source": [
             "game/g_active.cpp:DoImpact"
           ],
-          "notes": "DoImpact in g_active.cpp checks both vehicle identities and profile mass before vehicle damage. Collide evaluates closing speed, incidence, toughness, turbo and debounce for speeders. It does not cover every DoImpact paired vehicle mass and exemption branch. The primary owner lacks a confirmed clangd block.",
+          "notes": "DoImpact in g_active.cpp checks both vehicle identities and profile mass before vehicle damage. Collide evaluates closing speed, incidence, toughness, turbo and debounce for speeders. It does not cover every DoImpact paired vehicle mass and exemption branch.",
           "classification": "exclusive",
           "status": {
             "rule": "partial"
@@ -1166465,7 +1167725,1221 @@
             "rule": "blocked"
           }
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "vehicle",
+          "responsibility": "mp-impact",
+          "id": "vehicle.mp-impact.sp.inline",
+          "mode": "sp",
+          "label": "JK3SP · Resolve vehicle impact severity and exemptions",
+          "relationship": "exclusive",
+          "jk3": [
+            {
+              "symbol": "game/g_active.cpp:DoImpact"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/jk3sp/vehicle/Speeder.inl:jkxMount::Collide",
+              "descriptor": {
+                "file": "src/game/jkx/jk3sp/vehicle/Speeder.inl",
+                "function": "jkxMount::Collide",
+                "usr": "c:@S@jkxMount@F@Collide#&1$@S@trace_s#&1$@S@idVec3#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 163,
+                "column": 1,
+                "endLine": 240,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "1ac62033d0fc1ab579c7bd2969509b25d62dc34f1d7e55078d66d821d017bbbf",
+                "structure": "0e25c01549379eb223530265796a362afe9af83730fe648a51c21853731f3cc8",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNum",
+                    "usr": "c:@S@contactInfo_t@FI@entityNum"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c",
+                    "usr": "c:@S@trace_s@FI@c"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "collision",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entities",
+                    "usr": "c:@S@idGameLocal@FI@entities"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNum",
+                    "usr": "c:@S@contactInfo_t@FI@entityNum"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c",
+                    "usr": "c:@S@trace_s@FI@c"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "collision",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@jkxMount"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FindKey",
+                    "usr": "c:@S@idDict@F@FindKey#*1C#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNum",
+                    "usr": "c:@S@contactInfo_t@FI@entityNum"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c",
+                    "usr": "c:@S@trace_s@FI@c"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "collision",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "HasDrivers",
+                    "usr": "c:@S@rvVehicle@F@HasDrivers#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "uncontrolled",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Icmp",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@S@idVec3@F@operator*#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "approachVelocity",
+                    "usr": "c:@S@jkxMount@FI@approachVelocity"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "normal",
+                    "usr": "c:@S@contactInfo_t@FI@normal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c",
+                    "usr": "c:@S@trace_s@FI@c"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "collision",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Length",
+                    "usr": "c:@S@idVec3@F@Length#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "approachVelocity",
+                    "usr": "c:@S@jkxMount@FI@approachVelocity"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "vehSpeed",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetFloat",
+                    "usr": "c:@S@idDict@F@GetFloat#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "closing",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "magnitude",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetDriver",
+                    "usr": "c:@S@rvVehiclePosition@F@GetDriver#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPosition",
+                    "usr": "c:@S@rvVehicle@F@GetPosition#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "pilot",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "pilot",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@idPlayer"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "turboTime",
+                    "usr": "c:@S@jkxMount@FI@turboTime"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "closing",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "vehSpeed",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetFloat",
+                    "usr": "c:@S@idDict@F@GetFloat#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "uncontrolled",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SpeederImpact",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "magnitude",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hitPercent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "z",
+                    "usr": "c:@S@idVec3@FI@z"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "normal",
+                    "usr": "c:@S@contactInfo_t@FI@normal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c",
+                    "usr": "c:@S@trace_s@FI@c"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "collision",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "toughness",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "turbo",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "uncontrolled",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hitPercent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "vehSpeed",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetLocalPlayer",
+                    "usr": "c:@S@idGameLocal@F@GetLocalPlayer#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hitPercent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "vehSpeed",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "RandomInt",
+                    "usr": "c:@S@idRandom@F@RandomInt#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "random",
+                    "usr": "c:@S@idGameLocal@FI@random"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hitPercent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "turbo",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "local",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsInVehicle",
+                    "usr": "c:@S@idActor@F@IsInVehicle#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "local",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Length",
+                    "usr": "c:@S@idVec3@F@Length#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator-",
+                    "usr": "c:@S@idVec3@F@operator-#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetOrigin",
+                    "usr": "c:@S@idPhysics@F@GetOrigin#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "local",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetOrigin",
+                    "usr": "c:@S@idPhysics_Actor@F@GetOrigin#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "physicsObj",
+                    "usr": "c:@S@rvVehicleAnimated@FI@physicsObj"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "turbo",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "RandomInt",
+                    "usr": "c:@S@idRandom@F@RandomInt#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "random",
+                    "usr": "c:@S@idGameLocal@FI@random"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hitPercent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "damage",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "damage",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetBool",
+                    "usr": "c:@S@idDict@F@SetBool#*1C#b#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "damage",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "uncontrolled",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hitPercent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "z",
+                    "usr": "c:@S@idVec3@FI@z"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "normal",
+                    "usr": "c:@S@contactInfo_t@FI@normal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c",
+                    "usr": "c:@S@trace_s@FI@c"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "collision",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "z",
+                    "usr": "c:@S@idVec3@FI@z"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "approachVelocity",
+                    "usr": "c:@S@jkxMount@FI@approachVelocity"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Damage",
+                    "usr": "c:@S@jkxMount@F@Damage#*$@S@idEntity#S0_#&1$@S@idVec3#*1C#f#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "world",
+                    "usr": "c:@S@idGameLocal@FI@world"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "world",
+                    "usr": "c:@S@idGameLocal@FI@world"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "normal",
+                    "usr": "c:@S@contactInfo_t@FI@normal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c",
+                    "usr": "c:@S@trace_s@FI@c"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "collision",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "damage",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "INVALID_JOINT",
+                    "usr": "c:@E@jointHandle_t@INVALID_JOINT"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "impactDie",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "CancelEvents",
+                    "usr": "c:@S@idClass@F@CancelEvents#*1$@S@idEventDef#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "EV_MountDeathUpdate",
+                    "usr": "c:Mount.cpp@EV_MountDeathUpdate"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PostEventMS",
+                    "usr": "c:@S@idClass@F@PostEventMS#*1$@S@idEventDef#I#$@S@idEventArg#S2_#S2_#S2_#S2_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "EV_MountDeathUpdate",
+                    "usr": "c:Mount.cpp@EV_MountDeathUpdate"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idEventArg",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "world",
+                    "usr": "c:@S@idGameLocal@FI@world"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idEventArg",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "world",
+                    "usr": "c:@S@idGameLocal@FI@world"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idEventArg",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "damage",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idEventArg",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "normal",
+                    "usr": "c:@S@contactInfo_t@FI@normal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c",
+                    "usr": "c:@S@trace_s@FI@c"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "collision",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idEventArg",
+                    "usr": "c:@E@jointHandle_t@INVALID_JOINT"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "INVALID_JOINT",
+                    "usr": "c:@E@jointHandle_t@INVALID_JOINT"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "vehSpeed",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hitPercent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "damage",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entities",
+                    "usr": "c:@S@idGameLocal@FI@entities"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNum",
+                    "usr": "c:@S@contactInfo_t@FI@entityNum"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c",
+                    "usr": "c:@S@trace_s@FI@c"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "collision",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "frames",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hit",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hit",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@jkxMount"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hit",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Icmp",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hit",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetSpawnId",
+                    "usr": "c:@S@idGameLocal@F@GetSpawnId#*1$@S@idEntity#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hit",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hit",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator-",
+                    "usr": "c:@S@idVec3@F@operator-#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetOrigin",
+                    "usr": "c:@S@idPhysics@F@GetOrigin#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "victim",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetOrigin",
+                    "usr": "c:@S@idPhysics_Actor@F@GetOrigin#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "physicsObj",
+                    "usr": "c:@S@rvVehicleAnimated@FI@physicsObj"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Normalize",
+                    "usr": "c:@S@idVec3@F@Normalize#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "toward",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Cross",
+                    "usr": "c:@S@idVec3@F@Cross#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ToForward",
+                    "usr": "c:@S@idAngles@F@ToForward#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "viewAngles",
+                    "usr": "c:@S@rvVehicleAnimated@FI@viewAngles"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "victim",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Fabs",
+                    "usr": "c:@S@idMath"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@S@idVec3@F@operator*#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "toward",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "side",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetSpawnId",
+                    "usr": "c:@S@idGameLocal@F@GetSpawnId#*1$@S@idEntity#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hit",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetLinearVelocity",
+                    "usr": "c:@S@idPhysics@F@SetLinearVelocity#&1$@S@idVec3#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "victim",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+",
+                    "usr": "c:@S@idVec3@F@operator+#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetLinearVelocity",
+                    "usr": "c:@S@idPhysics@F@GetLinearVelocity#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "victim",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@S@idVec3@F@operator*#f#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "side",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "frames",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hit",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Collide",
+                    "usr": "c:@S@rvVehicle@F@Collide#&1$@S@trace_s#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "collision",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "velocity",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "vehicle.mp-walker-boxes",
@@ -1176563,14 +1179037,32 @@
         "jk3sp": {
           "reference": "jkx-vehicle-source-inventory.md#review-vehicle-strafe-ram",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "split",
+              "bindings": {
+                "game/SpeederNPC.cpp:VEH_StartStrafeRam@1": [
+                  "src/game/jkx/jk3sp/vehicle/Speeder.inl:jkxMount::StrafeRam",
+                  "src/game/jkx/jk3sp/vehicle/Speeder.inl:jkxMount::StartStrafeRam"
+                ]
+              },
+              "notes": "VEH_StartStrafeRam@1 → StrafeRam, StartStrafeRam",
+              "evidence": "jkx-vehicle-source-inventory.md#review-vehicle-strafe-ram"
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "The tap deadline and signed side select StartStrafeRam, which rechecks occupancy, speed, profile and active ram before writing eight signed frames. Raven SpeederNPC.c and OpenJK SpeederNPC.cpp agree on the start decision.",
+              "evidence": "jkx-vehicle-source-inventory.md#review-vehicle-strafe-ram"
+            },
+            "behavior": {
+              "result": "matched",
+              "notes": "Test approach speed and start the requested directional ram. Speeder movement records the signed strafe start and on release within 300 ms above speed 400 requests StartStrafeRam on that side. Active rams and flying suppress the tap.",
+              "evidence": "jkx-vehicle-source-inventory.md#review-vehicle-strafe-ram"
+            }
           },
           "source": [
             "game/SpeederNPC.cpp:VEH_StartStrafeRam@1"
           ],
-          "notes": "Test approach speed and start the requested directional ram. Speeder movement records the signed strafe start and on release within 300 ms above speed 400 requests StartStrafeRam on that side. Active rams and flying suppress the tap. The primary owner lacks a confirmed clangd block.",
+          "notes": "Test approach speed and start the requested directional ram. Speeder movement records the signed strafe start and on release within 300 ms above speed 400 requests StartStrafeRam on that side. Active rams and flying suppress the tap.",
           "classification": "exclusive",
           "status": {
             "rule": "implemented"
@@ -1176590,7 +1179082,523 @@
           },
           "excluded": "SpeederNPC.c retains a VEH_StartStrafeRam stub returning qfalse with no game caller."
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "vehicle",
+          "responsibility": "strafe-ram",
+          "id": "vehicle.strafe-ram.sp.inline",
+          "mode": "sp",
+          "label": "JK3SP · Turn a brief lateral input into a speeder ram",
+          "relationship": "exclusive",
+          "jk3": [
+            {
+              "symbol": "game/SpeederNPC.cpp:VEH_StartStrafeRam@1"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/jk3sp/vehicle/Speeder.inl:jkxMount::StrafeRam",
+              "descriptor": {
+                "file": "src/game/jkx/jk3sp/vehicle/Speeder.inl",
+                "function": "jkxMount::StrafeRam",
+                "usr": "c:@S@jkxMount@F@StrafeRam#I#b#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 137,
+                "column": 1,
+                "endLine": 161,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "8fe91411a97e1de8ec1c42f450f9308c09ac79f5de7bd0f7c491f49640d5b910",
+                "structure": "c8e4bb068aa81e878f860e9d501f04439408247206dbc36a543c6b4b677e0ca2",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "flying",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rightMove",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "start",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rightMove",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rightMove",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "start",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Delete",
+                    "usr": "c:@S@idDict@F@Delete#*1C#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "CanStrafeRam",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Abs",
+                    "usr": "c:@S@idMath"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "start",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Length",
+                    "usr": "c:@S@idVec3@F@Length#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetLinearVelocity",
+                    "usr": "c:@S@idPhysics_Monster@F@GetLinearVelocity#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "physicsObj",
+                    "usr": "c:@S@rvVehicleAnimated@FI@physicsObj"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "StartStrafeRam",
+                    "usr": "c:@S@jkxMount@F@StartStrafeRam#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "start",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "frames",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "frames",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Abs",
+                    "usr": "c:@S@idMath"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "frames",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "roll",
+                    "usr": "c:@S@idAngles@FI@roll"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "viewAngles",
+                    "usr": "c:@S@rvVehicleAnimated@FI@viewAngles"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "sign",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "left",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@S@idMat3@F@operator=#&&$@S@idMat3#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "viewAxis",
+                    "usr": "c:@S@idActor@FI@viewAxis"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ToMat3",
+                    "usr": "c:@S@idAngles@F@ToMat3#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "viewAngles",
+                    "usr": "c:@S@rvVehicleAnimated@FI@viewAngles"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetLinearVelocity",
+                    "usr": "c:@S@idPhysics_Monster@F@SetLinearVelocity#&1$@S@idVec3#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "physicsObj",
+                    "usr": "c:@S@rvVehicleAnimated@FI@physicsObj"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetVector",
+                    "usr": "c:@S@idDict@F@GetVector#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/jk3sp/vehicle/Speeder.inl:jkxMount::StartStrafeRam",
+              "descriptor": {
+                "file": "src/game/jkx/jk3sp/vehicle/Speeder.inl",
+                "function": "jkxMount::StartStrafeRam",
+                "usr": "c:@S@jkxMount@F@StartStrafeRam#b#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 118,
+                "column": 1,
+                "endLine": 135,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "63996a39360710beaa2b291c966902ecb98b5796bb874b50b1cd6d8a4c3f1151",
+                "structure": "41fee135915c5edcb68128d38afbf0c8115280cb3ec6f1f1b3e28ea7c1e9fb5d",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": "c:@S@rvVehicleAnimated@FI@physicsObj"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetLinearVelocity",
+                    "usr": "c:@S@idPhysics_Monster@F@GetLinearVelocity#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "physicsObj",
+                    "usr": "c:@S@rvVehicleAnimated@FI@physicsObj"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Length",
+                    "usr": "c:@S@idVec3@F@Length#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "velocity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "HasDrivers",
+                    "usr": "c:@S@rvVehicle@F@HasDrivers#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "CanStrafeRam",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "magnitude",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Icmp",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetVector",
+                    "usr": "c:@S@idDict@F@SetVector#*1C#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+",
+                    "usr": "c:@S@idVec3@F@operator+#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "velocity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@S@idVec3@F@operator*#f#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@S@idMat3@F@operator[]#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "viewAxis",
+                    "usr": "c:@S@idActor@FI@viewAxis"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "right",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "magnitude",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "magnitude",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "right",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Delete",
+                    "usr": "c:@S@idDict@F@Delete#*1C#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "RandomInt",
+                    "usr": "c:@S@idRandom@F@RandomInt#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "random",
+                    "usr": "c:@S@idGameLocal@FI@random"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "VehicleShiftSound",
+                    "usr": "c:Mount.cpp@F@VehicleShiftSound#&$@S@jkxMount#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "right",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "magnitude",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "vehicle.weapon-recharge",
@@ -1191441,14 +1194449,31 @@
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#review-saber-attack-motion",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "direct",
+              "bindings": {
+                "game/g_active.cpp:G_CheckClampUcmd": [
+                  "src/game/jkx/jk3sp/weapon/Saber.inl:jkxWeaponSaber::AdjustAttackJK3"
+                ]
+              },
+              "notes": "G_CheckClampUcmd → AdjustAttackJK3",
+              "evidence": "jkx-saber-source-inventory.md#review-saber-attack-motion"
+            },
+            "callTree": {
+              "result": "different",
+              "notes": "Campaign input reaches AdjustAttackJK3 for eligible held sabers and defers paired or locked control. G_CheckClampUcmd covers additional windows. OpenJK changes the impossible Raven grapple lower bound from 10500 to 1050 ms under an upper bound of 1150 ms. That fix is outside this mapped attack subset.",
+              "evidence": "jkx-saber-source-inventory.md#review-saber-attack-motion"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "G_CheckClampUcmd adjusts commands during staff jumps, dual sequences and style-specific leg animations. Campaign input filtering calls AdjustAttackJK3 only on JK3SP. Matching special torso motion clamps commands and sets a timed jump. Coverage of the complete G_CheckClampUcmd move windows remains incomplete.",
+              "evidence": "jkx-saber-source-inventory.md#review-saber-attack-motion"
+            }
           },
           "source": [
             "game/g_active.cpp:G_CheckClampUcmd"
           ],
-          "notes": "G_CheckClampUcmd adjusts commands during staff jumps, dual sequences and style-specific leg animations. Campaign input filtering calls AdjustAttackJK3 only on JK3SP. Matching special torso motion clamps commands and sets a timed jump. Coverage of the complete G_CheckClampUcmd move windows remains incomplete. The primary owner lacks a confirmed clangd block.",
+          "notes": "G_CheckClampUcmd adjusts commands during staff jumps, dual sequences and style-specific leg animations. Campaign input filtering calls AdjustAttackJK3 only on JK3SP. Matching special torso motion clamps commands and sets a timed jump. Coverage of the complete G_CheckClampUcmd move windows remains incomplete.",
           "classification": "specialized",
           "status": {
             "rule": "partial"
@@ -1191484,7 +1194509,761 @@
             "game/bg_pmove.c:PM_MoveForKata"
           ]
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "saber",
+          "responsibility": "attack-motion",
+          "id": "saber.attack-motion.sp.inline",
+          "mode": "sp",
+          "label": "JK3SP · Constrain movement during Academy staff, dual and kata windows",
+          "relationship": "specialized",
+          "jk3": [
+            {
+              "symbol": "game/g_active.cpp:G_CheckClampUcmd"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/jk3sp/weapon/Saber.inl:jkxWeaponSaber::AdjustAttackJK3",
+              "descriptor": {
+                "file": "src/game/jkx/jk3sp/weapon/Saber.inl",
+                "function": "jkxWeaponSaber::AdjustAttackJK3",
+                "usr": "c:@S@jkxWeaponSaber@F@AdjustAttackJK3#&$@S@idPlayer#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 275,
+                "column": 1,
+                "endLine": 322,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "7722f996fc4c38bb0a104031e8611acc06fd12a0edb559dc87cba960079e194c",
+                "structure": "0e1660282f83cdc51d062bd74978c1f6332d20ae4b8ab2ef685cc80978c4f5d6",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "inCinematic",
+                    "usr": "c:@S@idGameLocal@FI@inCinematic"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetCamera",
+                    "usr": "c:@S@idGameLocal@F@GetCamera#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "flight",
+                    "usr": "c:@S@jkxWeaponSaber@FI@flight"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "FLIGHT_HELD",
+                    "usr": "c:@S@jkxWeaponSaber@E@flight_t@FLIGHT_HELD"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Paired",
+                    "usr": "c:@S@jkxSaberMoveController@F@Paired#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "saberMoves",
+                    "usr": "c:@S@jkxWeaponSaber@FI@saberMoves"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "handMountReady",
+                    "usr": "c:@S@jkxWeaponSaber@FI@handMountReady"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "disabled",
+                    "usr": "c:@S@rvWeapon@S@weaponFlags_s@FI@disabled"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "wfl",
+                    "usr": "c:@S@rvWeapon@FI@wfl"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsHidden",
+                    "usr": "c:@S@rvWeapon@F@IsHidden#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "usercmd",
+                    "usr": "c:@S@idPlayer@FI@usercmd"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "HasGroundContacts",
+                    "usr": "c:@S@idPhysics@F@HasGroundContacts#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "physics",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Current",
+                    "usr": "c:@S@jkxSaberMoveController@F@Current#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "saberMoves",
+                    "usr": "c:@S@jkxWeaponSaber@FI@saberMoves"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_READY",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "moveStyle",
+                    "usr": "c:@S@jkxWeaponSaber@FI@moveStyle"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "moveStyle",
+                    "usr": "c:@S@jkxWeaponSaber@FI@moveStyle"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "buttons",
+                    "usr": "c:@S@usercmd_t@FI@buttons"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cmd",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BUTTON_ATTACK",
+                    "usr": "c:UsercmdGen.h@BUTTON_ATTACK"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "buttons",
+                    "usr": "c:@S@usercmd_t@FI@buttons"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cmd",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BUTTON_ZOOM",
+                    "usr": "c:UsercmdGen.h@BUTTON_ZOOM"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "forwardmove",
+                    "usr": "c:@S@usercmd_t@FI@forwardmove"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cmd",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "rightmove",
+                    "usr": "c:@S@usercmd_t@FI@rightmove"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cmd",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idCVar@F@GetBool#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "pm_thirdPerson",
+                    "usr": "c:@pm_thirdPerson"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "PlayerSaberOpticsActive",
+                    "usr": "c:WeaponSaber.cpp@F@PlayerSaberOpticsActive#&$@S@idPlayer#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "grounded",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "upmove",
+                    "usr": "c:@S@usercmd_t@FI@upmove"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cmd",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "jumpAttackFrame",
+                    "usr": "c:@S@jkxWeaponSaber@FI@jumpAttackFrame"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "framenum",
+                    "usr": "c:@S@idGameLocal@FI@framenum"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "upmove",
+                    "usr": "c:@S@usercmd_t@FI@upmove"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cmd",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Committed",
+                    "usr": "c:@S@jkxSaberMoveController@F@Committed#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "saberMoves",
+                    "usr": "c:@S@jkxWeaponSaber@FI@saberMoves"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Phase",
+                    "usr": "c:@S@jkxSaberMoveController@F@Phase#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "saberMoves",
+                    "usr": "c:@S@jkxWeaponSaber@FI@saberMoves"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "PHASE_SPECIAL",
+                    "usr": "c:@S@jkxSaberMoveController"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AnimNum",
+                    "usr": "c:@S@idAnimBlend@F@AnimNum#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "CurrentAnim",
+                    "usr": "c:@S@idAnimator@F@CurrentAnim#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetAnimator",
+                    "usr": "c:@S@idAnimatedEntity@F@GetAnimator#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ANIMCHANNEL_TORSO",
+                    "usr": "c:Anim.h@ANIMCHANNEL_TORSO"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "actorAttack",
+                    "usr": "c:@S@jkxWeaponSaber@FI@actorAttack"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "StartTime",
+                    "usr": "c:@S@jkxSaberMoveController@F@StartTime#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "saberMoves",
+                    "usr": "c:@S@jkxWeaponSaber@FI@saberMoves"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "EndTime",
+                    "usr": "c:@S@jkxSaberMoveController@F@EndTime#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "saberMoves",
+                    "usr": "c:@S@jkxWeaponSaber@FI@saberMoves"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AttackMotionJK3",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Current",
+                    "usr": "c:@S@jkxSaberMoveController@F@Current#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "saberMoves",
+                    "usr": "c:@S@jkxWeaponSaber@FI@saberMoves"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "elapsed",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "remaining",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "forward",
+                    "usr": "c:@N@jkx@S@saberMotionJK3_t@FI@forward"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "motion",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "forwardmove",
+                    "usr": "c:@S@usercmd_t@FI@forwardmove"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cmd",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "forward",
+                    "usr": "c:@N@jkx@S@saberMotionJK3_t@FI@forward"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "motion",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "rightmove",
+                    "usr": "c:@S@usercmd_t@FI@rightmove"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cmd",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "upmove",
+                    "usr": "c:@S@usercmd_t@FI@upmove"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cmd",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "grounded",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "jump",
+                    "usr": "c:@N@jkx@S@saberMotionJK3_t@FI@jump"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "motion",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetLinearVelocity",
+                    "usr": "c:@S@idPhysics@F@GetLinearVelocity#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "physics",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "z",
+                    "usr": "c:@S@idVec3@FI@z"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "velocity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetLinearVelocity",
+                    "usr": "c:@S@idPhysics@F@SetLinearVelocity#&1$@S@idVec3#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "physics",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "velocity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetFloat",
+                    "usr": "c:@S@idDict@F@SetFloat#*1C#f#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@S@idVec3@F@operator*#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetOrigin",
+                    "usr": "c:@S@idPhysics@F@GetOrigin#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "physics",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator-",
+                    "usr": "c:@S@idVec3@F@operator-#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetGravityNormal",
+                    "usr": "c:@S@idPhysics@F@GetGravityNormal#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "physics",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetBool",
+                    "usr": "c:@S@idDict@F@SetBool#*1C#b#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "StartSoundShader",
+                    "usr": "c:@S@idEntity@F@StartSoundShader#*1$@S@idSoundShader#I#I#b#*I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FindSound",
+                    "usr": "c:@S@idDeclManager@F@FindSound#*1C#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "declManager",
+                    "usr": "c:@declManager"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SND_CHANNEL_BODY",
+                    "usr": "c:@EA@gameSoundChannel_t@SND_CHANNEL_BODY"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetCVarBool",
+                    "usr": "c:@S@idCVarSystem@F@GetCVarBool#*1C#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cvarSystem",
+                    "usr": "c:@cvarSystem"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Current",
+                    "usr": "c:@S@jkxSaberMoveController@F@Current#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "saberMoves",
+                    "usr": "c:@S@jkxWeaponSaber@FI@saberMoves"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "elapsed",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "remaining",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "z",
+                    "usr": "c:@S@idVec3@FI@z"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "velocity",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "saber.flight-gesture",
