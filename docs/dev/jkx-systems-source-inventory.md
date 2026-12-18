@@ -384,3 +384,45 @@ Follow `Item_Parse`, `Menu_HandleKey`, `Item_RunScript` and `Item_Paint` through
 - new `presentation.menu-groups` · JK2MP × 13, JK3MP × 22, JK3SP × 20 · `ItemParse_group`, `Script_SetBackground`, `UI_SetItemVisible`. Resolve named item and group changes to enabled state, colors, text, backgrounds and placement.
 - new `presentation.menu-layout` · JK2MP × 16, JK3MP × 18, JK3SP × 16 · `ItemParse_rect`, `Item_ValidateTypeData`, `ToWindowCoords`. Build item rectangles relative to their containing menu and normalize typed fields before placement.
 - new `presentation.menu-paint` · JK2MP × 30, JK3MP × 30, JK3SP × 29 · `GradientBar_Paint`, `Item_Paint`, `Window_Paint`. Interpret background, border, decoration, color and style attributes when compositing visible windows and items.
+
+### Retail first frontend
+
+The campaign build contains `JK2_MODE` branches in the shared UI source. Trace the load selection and confirmation callbacks separately from archive decoding. Academy mission choices feed the existing `mission.selection` owner. OpenJK server filters and setup validators are source leads pending baseline review. Existing Q4 connection menus remain in place.
+
+- excluded · JK2MP × 2, JK3MP × 3, JK3SP × 1 · `UI_GetTeamColor`, `UI_GetValue`, `UI_UpdateSaberColor`. These callback bodies are empty or constant stubs in the indexed builds. Check actual cvar updates and rendering independently.
+- excluded · JK2MP × 8, JK3MP × 6, JK3SP × 5 · `Com_Error`, `UI_Report`, `vmMain`. Legacy module dispatch, version reporting, diagnostics and string access are infrastructure. Console handlers and menu state remain separate.
+- excluded · JK2MP × 6, JK3MP × 8, JK3SP × 8 · `AssetCache`, `UI_Cache_f`, `_UI_Shutdown`. Allocate, cache and release menu resources. Track species choice and menu activation at their consumers.
+- excluded · JK2MP × 13, JK3MP × 10, JK3SP × 8 · `GetCRDelineatedString`, `UI_DrawTopBottom`, `_UI_DrawTopBottom`. Primitive drawing, bounds, clamping and text extraction underlie the page-specific handlers.
+- new `presentation.menu-text` · JK2MP × 10, JK3MP × 9, JK3SP × 4 · `MenuFontToHandle`, `Text_Paint_Limit`, `UI_GetStripEdString`. Resolve localized strings, font metrics and cursor or clipping behavior for labels and numeric displays.
+- new `presentation.menu-paint` · JK2MP × 1, JK3MP × 2 · `UI_DrawCenteredPic`, `UI_RegisterShaderNoMip`. Resolve and place menu images through display callbacks.
+- new `presentation.menu-preview` · JK3MP × 1, JK3SP × 3 · `UI_G2SetAnim`, `UI_ParseAnimFileSet`, `UI_ParseAnimationFile`. Apply animation definitions to the UI model rather than the live player.
+- new `presentation.menu-focus` · JK2MP × 3, JK3MP × 3, JK3SP × 3 · `UI_DrawKeyBindStatus`, `UI_MouseEvent`, `_UI_MouseEvent`. Route keys and cursor input to the active UI and display binding capture status.
+- new `presentation.menu-lifecycle` · JK2MP × 10, JK3MP × 11, JK3SP × 16 · `GI_Init`, `UI_MainMenu`, `_UI_SetActiveMenu`. Choose active menus and restore menu context on entry, refresh or return to play.
+- new `presentation.menu-actions` · JK2MP × 4, JK3MP × 4, JK3SP × 4 · `UI_ConsoleCommand`, `UI_DeferMenuScript`, `UI_OwnerDrawHandleKey`, `UI_RunMenuScript`. Dispatch console and script actions and owner-drawn key input. Branch-level loadout and campaign consumers need separate comparisons.
+- new `presentation.menu-override` · JK2MP × 3, JK3MP × 3, JK3SP × 3 · `UI_OwnerDraw`, `UI_OwnerDrawVisible`, `UI_OwnerDrawWidth`. Select visible owner-drawn fields and compute their dimensions before painting.
+- new `presentation.menu-list` · JK2MP × 5, JK3MP × 5, JK3SP × 4 · `UI_FeederCount`, `UI_FeederItemText`, `UI_GetIndexFromSelection`. Map list item indices to count, text, image and selection callbacks.
+- new `presentation.menu-cinematic` · JK2MP × 9, JK3MP × 9, JK3SP × 1 · `UI_DrawCinematic`, `UI_DrawPreviewCinematic`, `UI_StopCinematic`. Register and advance selected movie and preview playback and stop the previous handle.
+- new `presentation.ui-settings` · JK2MP × 6, JK3MP × 6, JK3SP × 8 · `UI_CheckVid1Data`, `UI_ResetDefaults`, `UI_UpdateVideoSetup`. Synchronize staged UI variables with engine settings and defaults. Native Q4 settings remain a comparison target.
+- new `presentation.screenshot-format` · JK3MP × 3, JK3SP × 3 · `UI_GetScreenshotFormatForString`, `UI_GetScreenshotFormatString`, `UI_UpdateScreenshot`. Translate the selected screenshot format between option label and capture setting.
+- new `presentation.connection-progress` · JK2MP × 4, JK3MP × 4, JK3SP × 5 · `UI_DisplayDownloadInfo`, `UI_KeyConnect`, `UI_UpdateConnectionString`. Report loading, transfer size and remaining time and accept connection screen input.
+- new `presentation.server-refresh` · JK2MP × 5, JK3MP × 5 · `UI_DoServerRefresh`, `UI_StartServerRefresh`, `UI_UpdatePendingPings`. Schedule refresh and pending ping processing until completion or cancellation.
+- new `presentation.server-filter` · JK2MP × 10, JK3MP × 14 · `GetNetSourceString`, `UI_NetFilter_HandleKey`, `UI_SourceForLAN`. Build the displayed server subset from the selected source, filter, validity checks and sort order.
+- new `presentation.server-status` · JK2MP × 5, JK3MP × 5 · `UI_BuildFindPlayerList`, `UI_DrawServerMOTD`, `UI_SortServerStatusInfo`. Fetch and present server status, player search results and server messages.
+- new `presentation.server-join` · JK3MP × 2 · `UI_CheckPassword`, `UI_JoinServer`. Collect server details and authorize the menu connection request.
+- new `presentation.save-list` · JK3MP × 1, JK3SP × 5 · `CreateNextSaveName`, `UI_AdjustSaveGameListBox`, `UI_SortSaveGames`. Maintain save naming and the selected entry while rebuilding and sorting the save list.
+- new `presentation.demo-list` · JK2MP × 2, JK3MP × 3 · `InitLoadDemoContext`, `UI_LoadDemos`, `UI_LoadDemosInDirectory`, `UI_StartDemoLoop`. Enumerate recordings and select the demo playback context.
+- new `presentation.mod-selection` · JK2MP × 1, JK3MP × 2, JK3SP × 1 · `UI_FilterDir`, `UI_LoadMods`. Expose installed mod choices in the game menu.
+- new `presentation.arena-list` · JK2MP × 15, JK3MP × 14 · `MapList_Parse`, `UI_EnglishMapName`, `UI_SetNextMap`. Load arena metadata and filter, select or preview maps by supported game type.
+- new `presentation.bot-list` · JK2MP × 11, JK3MP × 13 · `UI_AIFromName`, `UI_GetBotInfoByNumber`, `UpdateBotButtons`. Resolve bot names and roster entries for the selected slot and difficulty before adding participants.
+- new `presentation.match-setup` · JK2MP × 14, JK3MP × 17 · `GameType_Parse`, `UI_DrawTierGameType`, `UI_StartSkirmish`. Update mode-dependent options and limits while assembling a local match.
+- new `presentation.postgame-record` · JK2MP × 6, JK3MP × 1 · `UI_CalcPostGameStats`, `UI_LoadBestScores`, `UI_ShowPostGame`. Calculate and display saved arena performance and tier progress at match end.
+- new `presentation.team-selection` · JK2MP × 23, JK3MP × 23 · `UI_BuildPlayerList`, `UI_DrawSelectedPlayer`, `UI_TeamName_HandleKey`. Resolve teams, opponents, logos and selected player slots for setup and team commands.
+- new `presentation.quick-chat` · JK3MP × 7 · `UI_Chat_Attack_HandleKey`, `UI_Chat_Reply_HandleKey`, `UI_Chat_Tactical_HandleKey`. Dispatch the highlighted tactical chat category and command to the selected recipient.
+- new `presentation.crosshair-choice` · JK2MP × 2, JK3MP × 2, JK3SP × 2 · `UI_Crosshair_HandleKey`, `UI_DrawCrosshair`. Cycle and preview the user-selected reticle.
+- new `presentation.auto-switch` · JK2MP × 2, JK3MP × 2 · `UI_AutoSwitch_HandleKey`, `UI_DrawAutoSwitch`. Cycle the weapon auto-switch preference and present its current value.
+- new `presentation.character-choice` · JK2MP × 9, JK3MP × 13, JK3SP × 10 · `IsImageFile`, `UI_ParseColorData`, `bIsImageFile`. Build eligible model and skin choices and synchronize appearance, effect color and voice-related settings.
+- new `presentation.hilt-choice` · JK3MP × 6, JK3SP × 7 · `UI_GetSaberCvars`, `UI_UpdateFightingStyle`, `UI_UpdateSaberType`. Refresh allowed hilts and fighting styles when the configured saber type or equipment changes.
+- new `presentation.siege-class` · JK3MP × 11 · `UI_FindCurrentSiegeTeamClass`, `UI_SiegeClassNum`, `UI_UpdateSiegeStatusIcons`. Resolve class and team choices and refresh displayed equipment or objective indicators on selection.
+- new `presentation.force-presets` · JK2MP × 4, JK3MP × 8 · `UI_AllForceDisabled`, `UI_LoadForceConfig_List`, `UpdateForceStatus`. Load selectable Force configurations and align mastery, side and restrictions with server settings.
+- supporting `mission.selection` · JK3SP × 35 · `UI_AddThrowWeaponSelection`, `UI_HighLightWeaponSelection`, `UI_WeaponsSelectionsComplete`. Campaign selection stages Force investment, weapon slots, mandatory choices and confirmation separately from actual inventory use.
+- supporting `presentation.datapad` · JK3SP × 1 · `UI_DataPadMenu`. Open the campaign datapad through the UI command bridge.
