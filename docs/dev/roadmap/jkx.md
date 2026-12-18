@@ -113,6 +113,19 @@ JKX owns 57 of the implemented or partial decisions, native Q4 owns 23 and two a
 
 The pass added 60 mappings. LLVM 23.1.7 resolverator traced the [walker attack call](../jkx-npc-source-inventory.md#implementation-npc-walker-pursuit) to `Walker.inl` but returned no block for `ATSTAttack`. Both walker behavior reviews therefore remain pending alongside 10 implementation findings and 64 dependencies. The other 100 behavior reviews record 70 partial matches and 30 omissions. Structure, call tree and runtime evidence remain independent. No gameplay or runtime verification changed.
 
+#### Final twelve source assignments, 2026-12-18
+
+The implementation review against `bfbc90e79` covers the 12 source matches from the last 34 scope assignments. The earlier 176 outcomes remain unchanged. The [dashboard](../jkx-sourcemap.md#registered-progress-by-subsystem) records nine partial decisions and three blocked by dependencies. None earned implementation or runtime verification credit.
+
+| Variant | Partial | Blocked |
+|---|---|---|
+| JK2SP | [Route reopening](../jkx-npc-source-inventory.md#scope-npc-route-clearance), [missile reflection](../jkx-saber-source-inventory.md#scope-saber-missile-deflection), [cue timing](../jkx-mission-source-inventory.md#reverse-mission-score-exit), [crossfade](../jkx-mission-source-inventory.md#reverse-mission-score-crossfade) | None |
+| JK2MP | [Humanoid rig selection](../jkx-player-source-inventory.md#scope-player-humanoid-binding) | None |
+| JK3SP | Missile reflection, cue timing and crossfade | [Fighter landing hull](../jkx-vehicle-source-inventory.md#scope-vehicle-oriented-hull) needs fighter conversion |
+| JK3MP | Humanoid rig selection | No traced [NPC route producer](../jkx-npc-source-inventory.md#scope-npc-route-clearance) or active [jetpack movement state](../jkx-player-source-inventory.md#scope-player-jetpack-pose) |
+
+Q4 owns Outcast route reopening. JKX owns the eight remaining partial decisions. Seven new mappings cover shared and variant-specific code. Eight assignments have structure, call tree and behavior evidence. For Academy MP, clangd resolves the model setup call to `Character.inl` but does not expose the validation body as a trackable block. The mapping covers dispatch only. The three axes remain pending for this outcome and the three blocked assignments.
+
 For JKX-first proposals retain the complete original `reverseDiscovery` evidence. Record the original ID in `reverseConsolidation` with its sorted decision definitions, four-variant crosswalk reference and canonical responsibility. Use `extension` only for additions with no retail decision to score. Link narrower adaptations to the existing decision they implement. Recheck the target when the definition set changes. A consolidated proposal retains its original name for traceability. The dashboard resolves it before counting pending proposals and registered decisions.
 
 Compare the observable decision with existing outcomes before adding weight. Preserve each original proposal in the register's `consolidation` index with its final target, crosswalk heading and original source definitions. A supporting definition may join an existing decision without changing that decision's reviewed blocks. Every original definition must remain connected to its target. Preserve variant differences and source evidence in the owning crosswalk.

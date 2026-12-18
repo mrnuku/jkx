@@ -3232,6 +3232,8 @@ Discovery evidence in [client rig discovery](jkx-combat-source-inventory.md#clie
 
 Deflection and targeted reflection have different velocity selection rules.
 
+The `saber.missile-deflection.sp.impact` block follows the lightsaber branch of `G_MissileImpact` into `G_ReflectMissile`. Raven Outcast (`85f5846`) uses successive defense rolls. Academy (`d71d53e8`) excludes gas bombs and increases a nonzero block chance by twice the active Speed rank. OpenJK (`260c59c2`) retains that distinction. In JKX the direct bolt branch of `idProjectile::Collide` passes the Outcast weapon and difficulty decision to player or AI guard handling. This comparison concerns redirection eligibility only. It adds no credit for defensive move selection.
+
 - **JK2SP** · applies · G_MissileImpact calls G_ReflectMissile. After choosing a return direction the latter preserves the original shooter and transfers eligible projectiles to the reflector. Guard selection remains under saber.bolt-guard. `game/g_missile.cpp:G_ReflectMissile`
   - JKX `bfbc90e79` · partial · Collide uses ReflectedBoltDirection after player or Jedi guards for rank-based head aim, shooter fallback and move scatter (10b284b1d). ResolveFlightMissiles applies 0.8 scatter and handles splash separately. RedirectSaberBolt preserves speed and the first shooter in lastEnemy, transfers projectile and clip ownership and Collide filters redirected accuracy (afd122d62). Ownerless bolts simply reverse, and the ForceThrow rocket homing cancellation path is not covered. `saber.missile-deflection.sp.decision`
 - **JK2MP** · applies · Deflection redirects velocity and changes owner under weapon-specific exceptions. Flight reflection is only one possible caller. `game/g_missile.c:G_DeflectMissile`
