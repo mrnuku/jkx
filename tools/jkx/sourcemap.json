@@ -1009991,13 +1009991,16 @@
           "reconciliation": {
             "structure": {
               "result": "split",
-              "notes": "Aim selection and owner transfer split between the held controller, the flight resolver and the projectile.",
+              "notes": "Aim selection and owner transfer split between the held controller, the flight resolver and the projectile. The direct bolt branch of Collide determines which impacts reach that path.",
               "evidence": "jkx-saber-source-inventory.md#scope-saber-missile-deflection",
               "bindings": {
                 "game/g_missile.cpp:G_ReflectMissile": [
                   "src/game/Projectile.cpp:idProjectile::RedirectSaberBolt",
                   "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::ReflectedBoltDirection",
                   "src/game/jkx/weapon/SaberMoveController.cpp:ResolveFlightMissiles"
+                ],
+                "game/g_missile.cpp:G_MissileImpact": [
+                  "src/game/Projectile.cpp:idProjectile::Collide@2"
                 ]
               }
             },
@@ -1010013,7 +1010016,8 @@
             }
           },
           "source": [
-            "game/g_missile.cpp:G_ReflectMissile"
+            "game/g_missile.cpp:G_ReflectMissile",
+            "game/g_missile.cpp:G_MissileImpact"
           ],
           "notes": "G_MissileImpact calls G_ReflectMissile. After choosing a return direction the latter preserves the original shooter and transfers eligible projectiles to the reflector. Guard selection remains under saber.bolt-guard. Collide uses ReflectedBoltDirection after player or Jedi guards for rank-based head aim, shooter fallback and move scatter (10b284b1d). ResolveFlightMissiles applies 0.8 scatter and handles splash separately. RedirectSaberBolt preserves speed and the first shooter in lastEnemy, transfers projectile and clip ownership and Collide filters redirected accuracy (afd122d62). Ownerless bolts simply reverse, and the ForceThrow rocket homing cancellation path is not covered.",
           "classification": "common",
@@ -1010023,7 +1010027,8 @@
           "owner": "src/game/Projectile.cpp:idProjectile::RedirectSaberBolt",
           "decisionOwner": "JKX",
           "reviewed": [
-            "game/g_missile.cpp:G_ReflectMissile"
+            "game/g_missile.cpp:G_ReflectMissile",
+            "game/g_missile.cpp:G_MissileImpact"
           ]
         },
         "jk2mp": {
@@ -1010047,13 +1010052,16 @@
           "reconciliation": {
             "structure": {
               "result": "split",
-              "notes": "Aim selection and owner transfer split between the held controller, the flight resolver and the projectile.",
+              "notes": "Aim selection and owner transfer split between the held controller, the flight resolver and the projectile. The direct bolt branch of Collide determines which impacts reach that path.",
               "evidence": "jkx-saber-source-inventory.md#scope-saber-missile-deflection",
               "bindings": {
                 "game/g_missile.cpp:G_ReflectMissile": [
                   "src/game/Projectile.cpp:idProjectile::RedirectSaberBolt",
                   "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::ReflectedBoltDirection",
                   "src/game/jkx/weapon/SaberMoveController.cpp:ResolveFlightMissiles"
+                ],
+                "game/g_missile.cpp:G_MissileImpact": [
+                  "src/game/Projectile.cpp:idProjectile::Collide@2"
                 ]
               }
             },
@@ -1010069,7 +1010077,8 @@
             }
           },
           "source": [
-            "game/g_missile.cpp:G_ReflectMissile"
+            "game/g_missile.cpp:G_ReflectMissile",
+            "game/g_missile.cpp:G_MissileImpact"
           ],
           "notes": "G_MissileImpact calls G_ReflectMissile. After choosing a return direction the latter preserves the original shooter and transfers eligible projectiles to the reflector. Guard selection remains under saber.bolt-guard. DeflectBolt and TrySaberBoltParry share held aim, while ResolveFlightMissiles applies flight scatter. RedirectSaberBolt keeps speed and the first shooter while transferring damage credit and clip ownership. Sabers use separate flight state. The held branch uses Outcast defense rolls without Speed. Academy G_MissileImpact forbids WP_NOGHRI_STICK, while Collide defaults unclassified nonsplash AI contacts to reflectable with no explicit gas check.",
           "classification": "specialized",
@@ -1010079,7 +1010088,8 @@
           "owner": "src/game/Projectile.cpp:idProjectile::RedirectSaberBolt",
           "decisionOwner": "JKX",
           "reviewed": [
-            "game/g_missile.cpp:G_ReflectMissile"
+            "game/g_missile.cpp:G_ReflectMissile",
+            "game/g_missile.cpp:G_MissileImpact"
           ]
         },
         "jk3mp": {
@@ -1012043,6 +1012053,505 @@
           "jk3": [
             {
               "symbol": "game/g_missile.cpp:G_ReflectMissile"
+            }
+          ]
+        },
+        {
+          "subsystem": "saber",
+          "responsibility": "missile-deflection",
+          "id": "saber.missile-deflection.sp.impact",
+          "mode": "sp",
+          "label": "Admit a saber redirection before assigning velocity and ownership",
+          "relationship": "specialized",
+          "jkx": [
+            {
+              "symbol": "src/game/Projectile.cpp:idProjectile::Collide@2",
+              "descriptor": {
+                "file": "src/game/Projectile.cpp",
+                "function": "idProjectile::Collide",
+                "usr": "c:@S@idProjectile@F@Collide#&1$@S@trace_s#&1$@S@idVec3#&b#",
+                "kind": "If",
+                "context": [
+                  "CXXMethod",
+                  "Compound"
+                ],
+                "line": 1118,
+                "column": 2,
+                "endLine": 1154,
+                "endColumn": 3,
+                "provisional": false,
+                "fingerprint": "466f6532a403b5d56d85ee3c6b41a120260e457f4cc2d4fd6851cb75cd579e50",
+                "structure": "857e1f67825e0cf637d05bb9f16ee6e553bcdcc01c9e2c9b4b7b9861d54b4e6f",
+                "before": "e9fbabefdbcd7d4a4f91c1c939178fedec009ac0d86f1ec19d2779e7bcb086b5",
+                "after": "61e4cec5488907d6f9862bf2fecb26a649c587c5391bbb181a558fae0e6e7061",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "isClient",
+                    "usr": "c:@S@idGameLocal@FI@isClient"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "canDamage",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@jkxBoltProjectile"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "LengthSqr",
+                    "usr": "c:@S@idVec3@F@LengthSqr#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "velocity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetClipModel",
+                    "usr": "c:@S@rvPhysics_Particle@F@GetClipModel#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "physicsObj",
+                    "usr": "c:@S@idProjectile@FI@physicsObj"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "clipModel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "speedSquared",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "speedSquared",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "INFINITY",
+                    "usr": "c:@S@idMath"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MISS",
+                    "usr": "c:@S@idAI"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SaberMissileWeapon",
+                    "usr": "c:@N@jk2"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "weapon",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "WP_NONE",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "playerSaberGuard",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "CanReflectMissile",
+                    "usr": "c:@N@jk2"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "weapon",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInteger",
+                    "usr": "c:@S@idCVar@F@GetInteger#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "g_skill",
+                    "usr": "c:@g_skill"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "validFlight",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "blockable",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@idAI"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "saberContact",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "TrySaberBoltParry",
+                    "usr": "c:@S@idAI@F@TrySaberBoltParry#*$@S@idEntity#&1$@S@trace_s#&1$@S@idVec3#&S5_#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetOwner",
+                    "usr": "c:@S@idProjectile@F@GetOwner#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "collision",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dir",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "outgoing",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "canReflect",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "validFlight",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "blockable",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "playerSaberGuard",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "saberContact",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "DeflectBolt",
+                    "usr": "c:@S@jkxWeaponSaber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetOwner",
+                    "usr": "c:@S@idProjectile@F@GetOwner#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "collision",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dir",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "outgoing",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "canReflect",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "saberContact",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "IMPACT",
+                    "usr": "c:@S@idAI"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "saberContact",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MISS",
+                    "usr": "c:@S@idAI"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "contents",
+                    "usr": "c:@S@contactInfo_t@FI@contents"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c",
+                    "usr": "c:@S@trace_s@FI@c"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "collision",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "HELD_GUARD_CONTENTS",
+                    "usr": "c:@S@jkxSaberMoveController"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "playerSaberGuard",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Fizzle",
+                    "usr": "c:@S@idProjectile@F@Fizzle#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "saberContact",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "REFLECT",
+                    "usr": "c:@S@idAI"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "RedirectSaberBolt",
+                    "usr": "c:@S@idProjectile@F@RedirectSaberBolt#&$@S@idActor#&1$@S@idVec3#S2_#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+",
+                    "usr": "c:@S@idVec3@F@operator+#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "endpos",
+                    "usr": "c:@S@trace_s@FI@endpos"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "collision",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@S@idVec3@F@operator*#f#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "outgoing",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "outgoing",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Sqrt",
+                    "usr": "c:@S@idMath"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "speedSquared",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetCVarBool",
+                    "usr": "c:@S@idCVarSystem@F@GetCVarBool#*1C#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cvarSystem",
+                    "usr": "c:@cvarSystem"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Length",
+                    "usr": "c:@S@idVec3@F@Length#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetLinearVelocity",
+                    "usr": "c:@S@rvPhysics_Particle@F@GetLinearVelocity#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "physicsObj",
+                    "usr": "c:@S@idProjectile@FI@physicsObj"
+                  }
+                ]
+              }
+            }
+          ],
+          "jk2": [
+            {
+              "symbol": "game/g_missile.cpp:G_MissileImpact",
+              "first": "if ( other->contents & CONTENTS_LIGHTSABER )",
+              "last": "G_ReflectMissile( other, ent, diff);"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/g_missile.cpp:G_MissileImpact",
+              "first": "if ( other->contents & CONTENTS_LIGHTSABER )",
+              "last": "G_ReflectMissile( other, ent, diff);"
             }
           ]
         }

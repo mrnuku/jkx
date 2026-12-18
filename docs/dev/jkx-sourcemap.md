@@ -348,11 +348,11 @@ One plan per applicable responsibility. Confirmed requires a matching observed p
 
 ## Semantic blocks
 
-1473 explicit mappings · 1342 whole function · 131 partial function · 189 common · 646 specialized.
+1474 explicit mappings · 1342 whole function · 132 partial function · 189 common · 647 specialized.
 
 9,884 indexed symbols · 110,844 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-1832 unchanged | 269 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+1833 unchanged | 269 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 
