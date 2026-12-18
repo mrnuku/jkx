@@ -211,27 +211,67 @@ bool jkxHowler::EnemyDown( ) const {
 }
 
 bool jkxHowler::TryJump( const idVec3 &offset ) {
-	if ( gameLocal.time < spawnArgs.GetInt( "jumpNextCheckTime" ) || !enemy.ent->GetPhysics( )->HasGroundContacts( ) ) {
+	if ( gameLocal.time < spawnArgs.GetInt( "jumpNextCheckTime" ) ) {
 		return false;
 	}
 	spawnArgs.SetInt( "jumpNextCheckTime", gameLocal.time + Draw( 1000, 3000 ) );
-	if ( offset.ToVec2( ).LengthSqr( ) > 400 * 400 || offset.z < -256 ) {
+	const idPhysics *target = enemy.ent->GetPhysics( );
+	if ( !target->HasGroundContacts( ) || offset.ToVec2( ).LengthSqr( ) > 400 * 400 || offset.z < -256 ||
+		 ( offset.z == 0 && offset.ToVec2( ).LengthSqr( ) <= 128 * 128 ) ) {
 		return false;
 	}
-	const int	 anim  = animator.GetAnim( "jump" );
-	const idVec3 start = physicsObj.GetOrigin( );
-	const idVec3 goal  = enemy.ent->GetPhysics( )->GetOrigin( );
-	const float	 speed = idMath::ClampFloat( 30, 500, offset.Length( ) );
-	for ( float trial = speed; anim && trial <= 500; trial += 50 ) {
-		idVec3 aim;
-		if ( PredictTrajectory( start, goal, trial, physicsObj.GetGravity( ), physicsObj.GetClipModel( ),
-								physicsObj.GetClipMask( ), 256, this, enemy.ent, 0, aim ) &&
-			 aim.z > 0 ) {
-			StopMove( MOVE_STATUS_DONE );
-			TurnToward( goal );
-			animator.PlayAnim( ANIMCHANNEL_ALL, anim, gameLocal.time, 0 );
-			physicsObj.SetLinearVelocity( aim * trial );
-			return true;
+	const int anim = animator.GetAnim( "jump" );
+	if ( !anim ) {
+		return false;
+	}
+
+	// Academy NPC_TryJump rotates through eight landing spots to avoid landing on the enemy.
+	static const int sides[ 8 ][ 2 ] = { { 1, 0 },	{ 1, 1 },	{ 0, 1 },  { -1, 1 },
+										 { -1, 0 }, { -1, -1 }, { 0, -1 }, { 1, -1 } };
+	const float		 radius			 = 1.5f * ( physicsObj.GetBounds( )[ 1 ].x + target->GetBounds( )[ 1 ].x );
+	const idVec3	 start			 = physicsObj.GetOrigin( );
+	const float		 gravity		 = physicsObj.GetGravity( ).z;
+	int				 side			 = spawnArgs.GetInt( "jumpSide" );
+	for ( int i = 0; i < 8; ++i ) {
+		side = ( side + 1 ) & 7;
+		const idVec3 probe =
+			target->GetOrigin( ) + idVec3( sides[ side ][ 0 ] * radius, sides[ side ][ 1 ] * radius, 0 );
+		trace_t floor;
+		gameLocal.TraceBounds( this, floor, probe + idVec3( 0, 0, physicsObj.GetMaxStepHeight( ) ),
+							   probe - idVec3( 0, 0, 32 ), physicsObj.GetBounds( ), physicsObj.GetClipMask( ), this );
+		if ( floor.fraction <= 0 || floor.fraction >= 1 || floor.c.normal.z < 0.7f ||
+			 floor.c.entityNum == enemy.ent->entityNumber ) {
+			continue;
+		}
+		const idVec3 goal	  = floor.endpos + idVec3( 0, 0, CM_CLIP_EPSILON );
+		const idVec3 delta	  = goal - start;
+		const float	 distance = delta.Length( );
+		if ( distance < 1 ) {
+			continue;
+		}
+		// NPC_Jump limits travel speed before compensating for gravity. Limiting the
+		// resulting launch speed instead can reject even a clear, level chase jump.
+		for ( float speed = idMath::ClampFloat( 30, 500, distance );; speed = Min( 500.0f, speed + 50 ) ) {
+			const float travelTime = distance / speed;
+			idVec3		velocity   = delta / travelTime;
+			velocity.z -= 0.5f * gravity * travelTime;
+			if ( velocity.z > 0 &&
+				 TestTrajectory( start, goal, velocity.z, gravity, travelTime, start.z + 256,
+								 physicsObj.GetClipModel( ), physicsObj.GetClipMask( ), this, NULL, 0 ) ) {
+				spawnArgs.SetInt( "jumpSide", side );
+				StopMove( MOVE_STATUS_DONE );
+				TurnToward( goal );
+				animator.PlayAnim( ANIMCHANNEL_ALL, anim, gameLocal.time, 0 );
+				physicsObj.SetLinearVelocity( velocity );
+				if ( DebugActions( ) ) {
+					gameLocal.Printf( "HOWLER_JUMP actor=%s start=(%s) goal=(%s) velocity=(%s)\n", GetName( ),
+									  start.ToString( ), goal.ToString( ), velocity.ToString( ) );
+				}
+				return true;
+			}
+			if ( speed >= 500 ) {
+				break;
+			}
 		}
 	}
 	return false;
@@ -253,7 +293,9 @@ void jkxHowler::ApplyScriptMoveSpeed( idVec3 &delta ) const {
 	idVec3 direction = move.seekPos - physicsObj.GetOrigin( );
 	direction.z		 = 0;
 	direction.Normalize( );
-	const bool walk = spawnArgs.GetInt( "walking" ) > gameLocal.time;
+	const bool walk = gameLocal.time >= spawnArgs.GetInt( "flee" ) &&
+					  ( !enemy.ent || gameLocal.time < spawnArgs.GetInt( "retreating" ) ||
+						gameLocal.time < spawnArgs.GetInt( "walking" ) );
 	delta = direction * ( spawnArgs.GetFloat( walk ? "walk_speed" : "run_speed" ) * MS2SEC( gameLocal.msec ) );
 }
 
@@ -296,7 +338,7 @@ stateResult_t jkxHowler::State_Howler( const stateParms_t &parms ) {
 		if ( distance < 300 && move.moveCommand != MOVE_OUT_OF_RANGE && !MoveOutOfRange( enemy.ent, 300, 128 ) ) {
 			spawnArgs.SetInt( "aggression", spawnArgs.GetInt( "aggression" ) + 3 );
 		}
-		Gait( move.fl.moving ? "walk" : "idle" );
+		Gait( move.fl.moving ? ( now < spawnArgs.GetInt( "flee" ) ? "run" : "walk" ) : "idle" );
 		return SRESULT_WAIT;
 	}
 	// Raven's NPC_BSHowler_Default distinguishes a failed escape from a respite.
@@ -326,16 +368,39 @@ stateResult_t jkxHowler::State_Howler( const stateParms_t &parms ) {
 			Gait( "idle" );
 			return SRESULT_WAIT;
 		}
-		if ( now >= spawnArgs.GetInt( "walking" ) && now >= spawnArgs.GetInt( "running" ) ) {
-			if ( !spawnArgs.GetBool( "berserk" ) && Draw( 0, 2 ) ) {
+		const bool berserk	  = spawnArgs.GetBool( "berserk" );
+		const int  current	  = animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( );
+		const bool wasWalking = move.fl.moving && current == animator.GetAnim( "walk" );
+		const bool wasRunning = move.fl.moving && current == animator.GetAnim( "run" );
+		if ( !berserk && now >= spawnArgs.GetInt( "walking" ) && now >= spawnArgs.GetInt( "running" ) ) {
+			// NPC_BSHowler_Default uses the previous movement command. Only a
+			// stationary start rolls the initial gait again.
+			if ( wasWalking || wasRunning ) {
+				if ( !Draw( 0, wasWalking ? 5 : 8 ) && offset.LengthSqr( ) >= 128 * 128 ) {
+					spawnArgs.SetInt( "standing", now + Draw( 2000, 6000 ) );
+					StopMove( MOVE_STATUS_DONE );
+					Gait( "idle" );
+					return SRESULT_WAIT;
+				}
+				if ( wasWalking ) {
+					spawnArgs.SetInt( "running", now + Draw( 4000, 20000 ) );
+				} else {
+					spawnArgs.SetInt( "walking", now + Draw( 3000, 10000 ) );
+				}
+			} else if ( Draw( 0, 2 ) ) {
 				spawnArgs.SetInt( "walking", now + Draw( 4000, 8000 ) );
 			} else {
 				spawnArgs.SetInt( "running", now + Draw( 2500, 5000 ) );
 			}
 		}
-		if ( ( move.fl.blocked || ( !visible && !Draw( 0, spawnArgs.GetBool( "berserk" ) ? 3 : 10 ) ) ||
-			   !MoveToEnemy( ) ) &&
-			 TryJump( offset ) ) {
+		const bool randomJump = !Draw( 0, visible ? 30 : berserk ? 3 : 10 );
+		if ( ( randomJump || move.fl.blocked ) && TryJump( offset ) ) {
+			return SRESULT_WAIT;
+		}
+		if ( !MoveToEnemy( ) ) {
+			if ( randomJump || !TryJump( offset ) ) {
+				Gait( "idle" );
+			}
 			return SRESULT_WAIT;
 		}
 		Gait( now < spawnArgs.GetInt( "walking" ) ? "walk" : "run" );
@@ -368,6 +433,7 @@ bool jkxHowler::Pain( idEntity *inflictor, idEntity *attacker, int damage, const
 	} else if ( Draw( 0, spawnArgs.GetInt( "health" ) ) > health ) {
 		spawnArgs.SetInt( "retreating", now + Draw( 1000, 5000 ) );
 	} else {
+		spawnArgs.SetInt( "walking", 0 );
 		spawnArgs.SetInt( "running", now + animator.AnimLength( pain ) + Draw( 3000, 6000 ) );
 		spawnArgs.SetInt( "retreating", 0 );
 	}
