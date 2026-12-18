@@ -29,6 +29,7 @@ def classify(sm, register, index, records, mapped, reviewed):
             if not ids and state == "N":
                 item.update(disposition="native", **index.native[key])
             rows[key] = item
+        sm.require(isinstance(rules.get(variant, {}), dict), f"Invalid discovery rules for {variant}")
         seen = set()
         for symbol, rule in rules.get(variant, {}).items():
             key = sm.resolve(index, root + symbol)
@@ -36,6 +37,8 @@ def classify(sm, register, index, records, mapped, reviewed):
             sm.require(key in rows and key not in seen and not rows[key]["assigned"]
                        and rows[key]["disposition"] == "unresolved", f"Conflicting discovery rule {label}")
             seen.add(key)
+            sm.require(isinstance(rule, dict) and isinstance(rule.get("disposition"), str),
+                       f"Invalid discovery rule {label}")
             kind = rule["disposition"]
             extra = {"supporting": {"parent"}, "native": {"owner"}, "new": {"proposal"}, "excluded": set()}
             sm.require(kind in extra and rule.keys() == extra[kind] | {"disposition", "reason", "evidence"}
@@ -60,6 +63,44 @@ def counts(rows):
     totals["total"] = sum(totals.values())
     totals["resolved"] = totals["total"] - totals["new"] - totals["unresolved"]
     return dict(totals)
+
+
+def summary(sm, register, rows):
+    """Keep definition discovery and individual gameplay outcomes on separate denominators."""
+    lines = ["## Responsibility discovery", "",
+             "Discovery counts eligible retail definitions with a reviewed mapping, a supporting role, "
+             "a verified native owner or a justified exclusion. New proposals and unresolved definitions "
+             "stay in scope. Assigned but unreviewed sources remain unresolved. Each definition counts once.", "",
+             "| Variant | Eligible | Mapped | Supporting | Native | Excluded | New | Unresolved | Discovery |",
+             "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    for v, items in rows.items():
+        c = Counter(counts(items.values()))
+        cells = " | ".join(f"{c[k]:,}" for k in ("total", *DISPOSITIONS))
+        lines.append(f"| {v.upper()} | {cells} | {sm.ratio(c['resolved'], c['total'])} |")
+    lines.extend(["", "### Registered progress by subsystem", "",
+                  "Cells show **discovery · implementation · runtime verification**. Discovery uses the primary "
+                  "source file's subsystem. Implementation counts completed individual outcomes divided by applicable "
+                  "registered outcomes. Verification counts baseline passes divided by implemented outcomes. "
+                  "N/A means the denominator is zero. These provisional figures do not unlock the weighted milestone.", "",
+                  "| Subsystem | JK2SP | JK2MP | JK3SP | JK3MP |", "|---|---:|---:|---:|---:|"])
+    outcomes = defaultdict(Counter)
+    for parent in register["responsibilities"]:
+        for variant, row in parent["variants"].items():
+            for key, state in row.get("status", {}).items():
+                for area in ("All", parent["area"]):
+                    c = outcomes[variant, area]
+                    c["total"] += 1
+                    c["implemented"] += state == "implemented"
+                    c["passed"] += row.get("gameplay", {}).get(key) == "passed"
+    for area in [*sm.AREAS, "All"]:
+        cells = []
+        for v in sm.ROOTS:
+            c = counts(r for r in rows[v].values() if area == "All" or r["area"] == area)
+            o = outcomes[v, area]
+            cells.append(" · ".join((sm.ratio(c["resolved"], c["total"]), sm.ratio(o["implemented"], o["total"]),
+                                     sm.ratio(o["passed"], o["implemented"]))))
+        lines.append(f"| {area.title()} | " + " | ".join(cells) + " |")
+    return lines
 
 
 def export(sm, register, rows, pairs, calls=None):
@@ -99,3 +140,32 @@ def export(sm, register, rows, pairs, calls=None):
     queue.sort(key=lambda g: (not g["proposed"], -g["variants"], not g["related"]))
     return dict(retail=register["retail"], summary={v: counts(items.values()) for v, items in rows.items()},
                 definitions=definitions, queue=queue)
+
+
+def review_queue(sm, inventory):
+    """Render source links only for the pending members in each file's primary subsystem."""
+    definitions = inventory["definitions"]
+    sections = defaultdict(list)
+    for group in inventory["queue"]:
+        cells = defaultdict(lambda: defaultdict(list))
+        proposals = set()
+        for key in group["pending"]:
+            row = definitions[key]
+            label = row["symbol"].split(":", 1)[1].replace("|", "&#124;")
+            cells[row["area"]][row["variant"]].append(f'[`{label}`](../../{row["file"]}#L{row["line"]})')
+            if "proposal" in row:
+                proposals.add(row["proposal"])
+        leads = [f"Proposed `{p}`" for p in sorted(proposals)] + [f"`{p}`" for p in group["related"]]
+        for area, variants in cells.items():
+            links = [", ".join(variants[v]) or "—" for v in sm.ROOTS]
+            sections[area].append("| " + " | ".join([group["unit"], *links, ", ".join(leads) or "—"]) + " |")
+    lines = ["# Pending responsibility discovery", "",
+             "Only pending definitions appear here. A dash may mean already reviewed or absent. "
+             "Compare callers before sharing decisions. See discovery.json for candidate callers and all dispositions.",
+             "", " · ".join(f"[{a.title()}](#{a})" for a in sm.AREAS if a in sections)]
+    for area in sm.AREAS:
+        if area in sections:
+            lines.extend(["", f"## {area.title()}", "",
+                          "| File stem | JK2SP | JK2MP | JK3SP | JK3MP | Review leads |",
+                          "|---|---|---|---|---|---|", *sections[area]])
+    return "\n".join(lines) + "\n"

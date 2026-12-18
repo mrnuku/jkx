@@ -47,6 +47,18 @@ class DashboardTest(unittest.TestCase):
         self.assertEqual(compact.split("## Subsystems")[0], detailed.split("## Subsystems")[0])
         self.assertIn(".tmp/sourcemap/", compact)
 
+    def test_discovery_implementation_and_verification_have_independent_denominators(self):
+        self.row["status"]["b"] = "implemented"
+        self.row.update(revision=self.data["baseline"], gameplay={"a": "passed", "b": "recorded"},
+                        evidence="jkx-sp-sourcemap.md")
+        report = self.report()
+        self.assertIn("| JK2SP | 2 | 1 | 0 | 0 | 0 | 0 | 1 | 50.0% |", report)
+        self.assertIn("| Player | 50.0% · 100.0% · 50.0% | 50.0% · 50.0% · 0.0%", report)
+        self.assertIn("| Vehicle | N/A · N/A · N/A |", report)
+        for game in ("Academy", "Outcast"):
+            for mode in ("SP", "MP"):
+                self.assertIn(f"## {game} {mode} outcome audit", report)
+
     def approve(self):
         self.row["reviewed"] = self.row["source"].copy()
         audit = {}
@@ -75,6 +87,10 @@ class DashboardTest(unittest.TestCase):
         self.assertEqual(report["queue"][0]["related"], ["player.jump"])
         self.assertEqual(report["definitions"]["jk2sp/jump:New"]["assigned"], [])
         self.assertEqual(report["queue"][1]["variants"], 4)
+        queue = sourcemap.discovery.review_queue(sourcemap, report)
+        self.assertIn("Proposed `player.wall`", queue)
+        self.assertIn("[`New`](../../references/OpenJK/codeJK2/jump#L1)", queue)
+        self.assertNotIn("Helper", queue)
         self.assertEqual(scores[variant]["player"]["total"], 3)
         self.approve()
         with self.assertRaisesRegex(ValueError, "unresolved"):
@@ -107,6 +123,20 @@ class DashboardTest(unittest.TestCase):
         del review["structure"]["bindings"]["jump:Check"]
         with self.assertRaisesRegex(ValueError, "Incomplete"):
             self.evaluate()
+
+    def test_discovery_keeps_overloads_and_ambiguous_calls_separate(self):
+        prefix = sourcemap.ROOTS["jk3sp"] + "game/test.cpp"
+        keys = [(prefix, line, "Move") for line in (10, 20)]
+        caller = (prefix, 30, "Think")
+        index = sourcemap.DefinitionIndex()
+        index[prefix + ":Move"] = keys
+        rows = {"jk3sp": {key: ("player", "U") for key in [*keys, caller]}}
+        found = sourcemap.discovery.classify(sourcemap, self.data, index, rows,
+                                             {"jk3sp": {caller: ["player.jump"]}}, {"jk3sp": {caller}})
+        export = sourcemap.discovery.export(sourcemap, self.data, found, {}, {caller: {"Move"}})
+        self.assertEqual(export["queue"][0]["pending"],
+                         ["jk3sp/game/test.cpp:Move@1", "jk3sp/game/test.cpp:Move@2"])
+        self.assertEqual(export["queue"][0]["related"], [])
 
     def test_require_every_axis_and_evidence(self):
         for value in (None, {}, {"structure": "pending"}, dict.fromkeys(sourcemap.AXES, "done"),

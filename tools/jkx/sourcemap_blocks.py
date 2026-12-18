@@ -308,10 +308,10 @@ def summary(register):
     locations = candidates["locations"]
     axes = {(i["variant"], i["id"], a) for i in report["affected"] for a in i["axes"]}
     lines = ["## Semantic blocks", "",
-             f'{len(report["results"])} explicit mappings Â· {controls["whole function"]} whole function Â· '
-             f'{controls["partial function"]} partial function Â· {controls["common"]} common Â· '
+             f'{len(report["results"])} explicit mappings · {controls["whole function"]} whole function · '
+             f'{controls["partial function"]} partial function · {controls["common"]} common · '
              f'{controls["specialized"]} specialized.', "",
-             f'{len(locations):,} indexed symbols Â· {sum(len(x["blocks"]) for x in locations.values()):,} '
+             f'{len(locations):,} indexed symbols · {sum(len(x["blocks"]) for x in locations.values()):,} '
              'syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.',
              "", " | ".join(f"{counts[s]} {s}" for s in ("unchanged", "relocated", "modified", "extracted",
                                                           "ambiguous", "missing", "unavailable")),
@@ -325,6 +325,6 @@ def summary(register):
     lines += ["", "Each row counts responsibilities once. An explicit range can cover only part of one decision. "
               "Candidates include owner-only suggestions. No candidate changes implementation or review scores.", ""]
     for item in report["affected"]:
-        lines.append(f'- {item["variant"]} {item["id"]} Â· pending {", ".join(item["axes"])} '
-                     f'via {" â†’ ".join(item["chain"])} Â· runtime requalification required')
+        lines.append(f'- {item["variant"]} {item["id"]} · pending {", ".join(item["axes"])} '
+                     f'via {" → ".join(item["chain"])} · runtime requalification required')
     return lines + [""]
