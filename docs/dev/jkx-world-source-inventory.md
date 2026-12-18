@@ -2176,7 +2176,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Maintain the asteroid field population](#scope-world-asteroid-field)
 
-- **JK3MP** · blocked. The arena importer does not admit trigger_asteroid_field. Verify population with the deferred ship encounter and its projectile model dependencies.
+- **JK3MP** · missing. codemp g_spawn registers trigger_asteroid_field. ReadAcademyScenery permits trigger_once, trigger_multiple and trigger_hurt, without a field controller or a per-field population count. The MP server cannot select replacements against an authored cap.
 
 ### Implementation world-beacon
 
@@ -2233,8 +2233,8 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Forward damage from auxiliary hit volumes](#scope-world-damage-box)
 
-- **JK2MP** · blocked. ATST_ManageDamageBoxes attaches living walker head and leg proxies in g_active. WriteCampaignVehicles excludes MP arenas, so there is no usingATST driver for independent linked boxes or their absorb callbacks.
-- **JK3MP** · blocked. The codemp damage-box definitions in g_misc.c are inside #if 0. g_active.c comments out the AT-ST box update in favor of server Ghoul2. No live proxy branch to compare.
+- **JK2MP** · missing. The Outcast #mm cheat in g_cmds calls G_PlayerBecomeATST. g_active then calls ATST_ManageDamageBoxes on a live driver. WriteCampaignVehicles from dec19491f excludes MP, and there is no corresponding MP driver command or three linked damage proxies.
+- **JK3MP** · inactive. In archive d71d53e8 codemp/game/g_active.c:2734 and OpenJK the only ATST_ManageDamageBoxes call is inside a block comment because server-side Ghoul2 handles hits. CreateNewDamageBox is called only inside that unused manager. The active Outcast MP branch does not carry over.
 
 ### Implementation world-delay
 
@@ -2262,7 +2262,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 [Handle an obstructed door](#scope-world-door-obstruction)
 
 - **JK2SP, JK3SP** · partial · `world.door-obstruction.sp.owner1` · `src/game/Mover.cpp:idDoor::Event_TeamBlocked`. Q4 handles disposable blockers before reversal and exempts crushers. Key-preservation exceptions and crush policy need comparison on each converted door path.
-- **JK2MP** · blocked. ReadMultiplayerArena does not emit this receiver. Outcast arenas skip both the jk2-runners import and the Academy scenery branch (Q3Convert.cpp, world export). idDoor::Event_TeamBlocked is available in Q4.
+- **JK2MP** · missing. idEntity::RunPhysics can send EV_TeamBlocked and EV_PartBlocked to idDoor. The Outcast arena conversion lacks the func_door receiver with authored crush and reversal options, so its obstruction cannot dispatch either event.
 - **JK3MP** · partial · `world.door-obstruction.mp.owner2` · `src/game/Mover.cpp:idDoor::Event_TeamBlocked`. Q4 handles disposable blockers before reversal and exempts crushers. Key-preservation exceptions and crush policy need comparison on each converted door path.
 
 ### Implementation world-door-passability
@@ -2270,14 +2270,14 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 [Classify traversable doors](#scope-world-door-passability)
 
 - **JK2SP, JK3SP** · implemented · `world.door-passability.sp.owner1` · `src/game/jkx/sp/Door.h:EntIsUnlockedDoor`. Roll clearance resolves the mover master, filters active named triggers and rejects locked, no-touch, use-only or Force-only doors. Academy permits the trigger_once path. See a4146a08c.
-- **JK3MP** · blocked. The unlocked-door predicate in codemp g_nav checks master state and targeting triggers before waiving a blocker. JKX EntIsUnlockedDoor is used by SP rolls. MP routes have no equivalent NPC blocker consumer, and native door AAS closure alone cannot decide trigger eligibility.
+- **JK3MP** · missing. codemp g_nav inspects a door blocker and follows its master. The EntIsUnlockedDoor helper belongs to campaign callers. MP IsRouteLift from 27cd66d3c checks two marked lift stops and swept bounds, without querying whether a named door has an active unlock trigger.
 
 ### Implementation world-door-touch
 
 [Filter touches before opening a door](#scope-world-door-touch)
 
 - **JK2SP, JK3SP** · partial · `world.door-touch.sp.owner1` · `src/game/Mover.cpp:idDoor::Event_Touch`. Enabled door triggers reject locked, no-touch and opening states before use. Verify activator and team filters separately from locked-sound contact.
-- **JK2MP** · blocked. ReadMultiplayerArena does not emit this receiver. Outcast arenas skip both the jk2-runners import and the Academy scenery branch (Q3Convert.cpp, world export). idDoor::Event_Touch is available in Q4.
+- **JK2MP** · missing. idDoor::Event_Touch is a possible native receiver only after spawning a door and its trigger. Outcast MP does not run jk2-runners or ReadAcademyScenery. Its arena writer supplies neither touch region nor the source door eligibility fields.
 - **JK3MP** · partial · `world.door-touch.mp.owner2` · `src/game/Mover.cpp:idDoor::Event_Touch`. Enabled door triggers reject locked, no-touch and opening states before use. Verify activator and team filters separately from locked-sound contact.
 
 ### Implementation world-door-trigger
@@ -2285,7 +2285,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 [Build a door touch region for the linked master](#scope-world-door-trigger)
 
 - **JK2SP, JK3SP** · partial · `world.door-trigger.sp.owner1` · `src/game/Mover.cpp:idDoor::Event_SpawnDoorTrigger`. The native door examines its activation chain and constructs a touch region. Resolve retail padding and owner selection separately for explicit and implicit triggers.
-- **JK2MP** · blocked. ReadMultiplayerArena does not emit this receiver. Outcast arenas skip both the jk2-runners import and the Academy scenery branch (Q3Convert.cpp, world export). idDoor::Event_SpawnDoorTrigger is available in Q4.
+- **JK2MP** · missing. idDoor schedules Event_SpawnDoorTrigger from Spawn. No Outcast MP func_door leaves or linked master are emitted to construct a trigger from their combined brush bounds. The Academy door import does not run for Outcast.
 - **JK3MP** · partial · `world.door-trigger.mp.owner2` · `src/game/Mover.cpp:idDoor::Event_SpawnDoorTrigger`. The native door examines its activation chain and constructs a touch region. Resolve retail padding and owner selection separately for explicit and implicit triggers.
 
 ### Implementation world-dynamic-light
@@ -2304,11 +2304,11 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Admit and position an E-Web operator](#scope-world-eweb-use)
 
-- **JK3SP** · blocked. JKX handles fixed emplacement control. Verify portable E-Web placement and the user attachment before crediting this distinct mount path.
+- **JK3SP** · missing. JKX supplies fixed jkxEmplaced seats and an E-Web icon. Academy scenery has no emplaced_eweb spawner, and the MP inventory does not create an EWeb_Create owner pair. Neither path positions a deployable E-Web operator behind the cannon.
 
 Additional variants reviewed against `2909bd671`
 
-- **JK3MP** · blocked. There is no deployed E-Web entity or holdable in the MP player path to supply a mounting bolt. The fixed jkxEmplaced vehicle seat cannot supply EWebPositionUser operator traces.
+- **JK3MP** · missing. JKX supplies fixed jkxEmplaced seats and an E-Web icon. Academy scenery has no emplaced_eweb spawner, and the MP inventory does not create an EWeb_Create owner pair. Neither path positions a deployable E-Web operator behind the cannon.
 
 ### Implementation world-faller
 
@@ -2358,7 +2358,8 @@ Additional variants reviewed against `2909bd671`
 
 [Release and respawn world Holocrons](#scope-world-holocron)
 
-- **JK2MP, JK3MP** · blocked. The Holocron ruleset and its held-power lifecycle are unavailable. Ordinary pickup respawn cannot verify release of a held holocron.
+- **JK3MP** · missing. Both retail g_spawn tables register misc_holocron. The ExportArenaItems table contains Force Boon and ordinary equipment, without misc_holocron. A cached holocron sound has no player possession, release or respawn callback.
+- **JK2MP** · missing. Both retail g_spawn tables register misc_holocron. The ExportArenaItems table contains Force Boon and ordinary equipment, without misc_holocron. A cached holocron sound has no player possession, release or respawn callback.
 
 ### Implementation world-hull-clearance
 
@@ -2373,14 +2374,14 @@ Additional variants reviewed against `2909bd671`
 [Gate repeated damage from a hurt volume](#scope-world-hurt-trigger)
 
 - **JK2SP, JK3SP** · partial · `world.hurt-trigger.sp.owner1` · `src/game/Trigger.cpp:idTrigger_Hurt::Event_Touch`. Q4 checks the next damage time. JKX adds inactive, damageable and dead-victim checks for coolant and falling hazards. Other trigger flags remain unverified.
-- **JK2MP** · blocked. ReadMultiplayerArena does not emit this receiver. Outcast arenas skip both the jk2-runners import and the Academy scenery branch (Q3Convert.cpp, world export). No trigger_hurt enters the native damage callback.
+- **JK2MP** · missing. The map writer selects trigger_hurt only for a prepared runner with triggerHurtDamage. Outcast arenas supply no such runner. Native trigger hurt activation therefore has no source brush, enable state or repeated damage interval.
 - **JK3MP** · partial · `world.hurt-trigger.mp.owner2` · `src/game/Trigger.cpp:idTrigger_Hurt::Event_Touch`. Q4 supplies touch and damage debounce. JKX returns after StartFallingToDeath before advancing nextTime so another player can also fall. Check reset and toggling for other damage volumes.
 
 ### Implementation world-hyperspace
 
 [Start ship hyperspace transit](#scope-world-hyperspace)
 
-- **JK3MP** · blocked. Hyperspace transit requires the deferred MP vehicle path and ship destination bindings.
+- **JK3MP** · missing. Academy MP g_spawn binds trigger_hyperspace, but the JKX Academy brush selector admits no such trigger. WriteCampaignVehicles also excludes MP, leaving no ship occupant or server transit state.
 
 ### Implementation world-ion-cannon
 
@@ -2462,7 +2463,7 @@ Additional variants reviewed against `2909bd671`
 [Carry pushed entities or roll back the mover team](#scope-world-mover-push)
 
 - **JK2SP, JK3SP** · implemented · `world.mover-push.sp.owner1` · `src/game/Entity.cpp:idEntity::RunPhysics`. Parametric movement performs ClipPush. The team physics loop restores pushed positions on obstruction before notifying the blocker, preserving rollback through native Q4 execution.
-- **JK2MP** · blocked. ReadMultiplayerArena does not emit this receiver. Outcast arenas skip both the jk2-runners import and the Academy scenery branch (Q3Convert.cpp, world export). idEntity::RunPhysics is available in Q4.
+- **JK2MP** · missing. RunPhysics dispatches blockage and restores a native team after failed physics. The Outcast arena parser exports trails and pickups without binding func_door, func_plat or func_train as movers. Those source brushes cannot carry or roll back an actor through that solver.
 - **JK3MP** · implemented · `world.mover-push.mp.owner2` · `src/game/Entity.cpp:idEntity::RunPhysics`. Parametric movement performs ClipPush. The team physics loop restores pushed positions on obstruction before notifying the blocker, preserving rollback through native Q4 execution.
 
 ### Implementation world-mover-start
@@ -2470,16 +2471,16 @@ Additional variants reviewed against `2909bd671`
 [Begin a delayed mover trajectory](#scope-world-mover-start)
 
 - **JK2SP** · partial · `world.mover-start.sp.owner1` · `src/game/jkx/entity/MovingBeamTarget.cpp:jkxMovingBeamTarget::BeginLeg`. Event_Start and Event_Activate begin a beam train leg. BeamOrigin applies linear or eased travel from legStart. This is immediate, without the path_corner wait callback or flag 2048 visibility restoration.
-- **JK2MP** · blocked. ReadMultiplayerArena does not emit this receiver. Outcast arenas skip both the jk2-runners import and the Academy scenery branch (Q3Convert.cpp, world export). SetMoverState can launch linear motion.
-- **JK3SP** · blocked. ReadAcademyScenery does not import func_train paths and jkxMovingBeamTarget rejects Academy. No delayed departure callback can restart the authored train trajectory.
-- **JK3MP** · blocked. ReadAcademyScenery admits MP func_plat but lacks func_train. No waiting path_corner departure can restart the train sound and linear-stop trajectory.
+- **JK2MP** · missing. Think_BeginMoving is scheduled when Reached_Train reaches a path_corner with wait. Neither ordinary MP arenas nor Academy scenery assemble train corners. The MP delay key on doors and platforms in Q3Map.cpp does not restart a staged train trajectory.
+- **JK3SP** · missing. Think_BeginMoving is scheduled when Reached_Train reaches a path_corner with wait. Neither ordinary MP arenas nor Academy scenery assemble train corners. The MP delay key on doors and platforms in Q3Map.cpp does not restart a staged train trajectory.
+- **JK3MP** · missing. Think_BeginMoving is scheduled when Reached_Train reaches a path_corner with wait. Neither ordinary MP arenas nor Academy scenery assemble train corners. The MP delay key on doors and platforms in Q3Map.cpp does not restart a staged train trajectory.
 
 ### Implementation world-mover-team-sync
 
 [Synchronize linked mover trajectories](#scope-world-mover-team-sync)
 
 - **JK2SP, JK3SP** · partial · `world.mover-team-sync.sp.owner1` · `src/game/Mover.cpp:idMover_Binary::MatchActivateTeam`. Q4 walks the activation chain and applies the same mover state and time to its members. Check initial trajectory setup on nonbinary movers.
-- **JK2MP** · blocked. ReadMultiplayerArena does not emit this receiver. Outcast arenas skip both the jk2-runners import and the Academy scenery branch (Q3Convert.cpp, world export). idMover_Binary::MatchActivateTeam is available in Q4.
+- **JK2MP** · missing. Mover team matching needs spawned binary members and a master before applying the initial state. The Outcast MP arena path emits no linked binary mover definitions, leaving no team for native state propagation.
 - **JK3MP** · partial · `world.mover-team-sync.mp.owner2` · `src/game/Mover.cpp:idMover_Binary::MatchActivateTeam`. Q4 walks the activation chain and applies the same mover state and time to its members. Check initial trajectory setup on nonbinary movers.
 
 ### Implementation world-mover-teams
@@ -2487,7 +2488,7 @@ Additional variants reviewed against `2909bd671`
 [Assign mover masters and team chains](#scope-world-mover-teams)
 
 - **JK2SP, JK3SP** · partial · `world.mover-teams.sp.owner1` · `src/game/Mover.cpp:idMover_Binary::JoinActivateTeam`. Native binary movers join a master activation chain. Confirm authored team membership survives conversion outside the binary mover path.
-- **JK2MP** · blocked. ReadMultiplayerArena does not emit this receiver. Outcast arenas skip both the jk2-runners import and the Academy scenery branch (Q3Convert.cpp, world export). idMover_Binary::JoinActivateTeam is available in Q4.
+- **JK2MP** · missing. G_FindTeams consumes the mover team key before initial synchronization. The Outcast world export skips campaign runners and does not translate brush team keys into native mover grouping. Arena team metadata describes match support instead.
 - **JK3MP** · partial · `world.mover-teams.mp.owner2` · `src/game/Mover.cpp:idMover_Binary::JoinActivateTeam`. Native binary movers join a master activation chain. Confirm authored team membership survives conversion outside the binary mover path.
 
 ### Implementation world-nav-markers
@@ -2567,7 +2568,8 @@ Additional variants reviewed against `2909bd671`
 
 [Spawn additional entities during random map generation](#scope-world-random-map-spawn)
 
-- **JK3SP, JK3MP** · blocked. Random-map generation is outside the static BSP import path. Live late entity strings require an RMG producer.
+- **JK3MP** · missing. Raven exports a dedicated RMG callback that parses another entity string and immediately spawns it. JKX loads a fixed converted entity set. There is no random mission generator feeding additional spawn strings to the Q4 game module.
+- **JK3SP** · missing. Raven exports a dedicated RMG callback that parses another entity string and immediately spawns it. JKX loads a fixed converted entity set. There is no random mission generator feeding additional spawn strings to the Q4 game module.
 
 ### Implementation world-random-target
 
@@ -2618,7 +2620,8 @@ Additional variants reviewed against `2909bd671`
 
 [Redirect ships at a flight boundary](#scope-world-ship-boundary)
 
-- **JK3SP, JK3MP** · blocked. Ship boundary recovery depends on the deferred fighter controls. Ordinary on-foot bounds cannot exercise the turn request.
+- **JK3MP** · missing. codemp registers trigger_shipboundary for active flight enforcement. Academy arena conversion has no boundary target or traveltime binding and WriteCampaignVehicles rejects MP before a fighter can receive a turn deadline.
+- **JK3SP** · inactive. Academy archive code/game/g_trigger.cpp:1400 and OpenJK leave touchF_shipboundary_touch commented out. The registered spawner validates target and traveltime and links the volume, but no other caller invokes its ship redirect decision.
 
 ### Implementation world-skeletal-model
 
@@ -2635,21 +2638,21 @@ Additional variants reviewed against `2909bd671`
 Additional variants reviewed against `2909bd671`
 
 - **JK2SP** · partial · `world.skeletal-turret.sp.owner1` · `src/game/jkx/ai/CeilingTurret.cpp:jkxCeilingTurret::ApplyBarrelPitch`. Spawn resolves Bone_body and a muzzle joint. Think applies interpolated pitch through SetJointAxis, rotates the base for yaw and obtains the muzzle transform for Fire. The exact pose update and bolt timing versus turret_aim remain unverified.
-- **JK3SP** · blocked. jkxCeilingTurret::Spawn removes non-Outcast instances and ReadAcademyScenery has no misc_turret binding. The pitch bone, twin turbo muzzles and TurboLaser_SetBoneAnim path require an Academy turret owner.
+- **JK3SP** · missing. SP_misc_turret requires a spawned animated cannon with pitch and firing bone updates. ReadAcademyScenery omits that class. CeilingTurret::Spawn rejects GAME_JK3, so its existing aiming path cannot own Academy turbo-laser joints.
 
 ### Implementation world-speaker
 
 [Start or toggle an authored speaker](#scope-world-speaker)
 
 - **JK2SP** · partial · `world.speaker.sp.owner1` · `src/game/Sound.cpp:idSound::Event_Trigger`. Q4 handles normal speaker playback. JKX adds the campaign activator emitter and cinematic loop policy. Verify target_speaker coverage outside the bound campaign sound sets.
-- **JK2MP** · blocked. ReadMultiplayerArena does not emit this receiver. Outcast arenas skip both the jk2-runners import and the Academy scenery branch (Q3Convert.cpp, world export). The activator override rejects multiplayer.
+- **JK2MP** · missing. The converter reads named target_speaker runners and map-specific soundsets for campaign export. Outcast arenas bypass that pass and emit no speaker entity for a target activation to start or toggle.
 - **JK3SP, JK3MP** · missing. ReadAcademyScenery admits fx_runner but drops target_speaker. Neither a native speaker binding nor a script callback preserves its named activation, looping and activator playback.
 
 ### Implementation world-spectator-door
 
 [Handle spectator contact with door triggers](#scope-world-spectator-door)
 
-- **JK2MP** · blocked. ReadMultiplayerArena does not emit this receiver. Outcast arenas skip both the jk2-runners import and the Academy scenery branch (Q3Convert.cpp, world export). idDoor::Event_SpectatorTouch is available in Q4.
+- **JK2MP** · missing. EV_SpectatorTouch has an idDoor handler, but no Outcast MP source door is emitted to schedule Event_SpawnDoorTrigger. Spectator movement through plain brush geometry cannot invoke Touch_DoorTriggerSpectator.
 - **JK3MP** · partial · `world.spectator-door.mp.owner1` · `src/game/Mover.cpp:idDoor::Event_SpectatorTouch`. The spectator event moves a spectator across a closed door with a one-second debounce. Verify converted door availability and destination clearance for each arena.
 
 ### Implementation world-spotlight
@@ -2670,7 +2673,7 @@ Additional variants reviewed against `2909bd671`
 [Toggle a static brush on activation](#scope-world-static-use)
 
 - **JK2SP** · partial · `world.static-use.sp.owner1` · `src/game/Misc.cpp:idStaticEntity::Event_Activate`. PrepareCampaignRunners accepts the scripted endframe subset. The shader_frames branch of Event_Activate advances frames and can fire named targets (e04f804c6). It rejects the generic SWITCH_SHADER flag and use-script combination.
-- **JK2MP** · blocked. ReadMultiplayerArena does not emit this receiver. Outcast arenas skip both the jk2-runners import and the Academy scenery branch (Q3Convert.cpp, world export). The native Event_Activate path needs a mutable brush.
+- **JK2MP** · missing. Outcast SP_func_static in CODE-mp/game/g_mover.c calls InitMover, installing Use_BinaryMover and Reached_BinaryMover. Generated static render geometry lacks that linked use/reach pair and no MP source-class import installs it.
 - **JK3SP, JK3MP** · missing. ReadAcademyScenery handles script-addressable func_static as a mover. That binding does not implement the shader switch and target dispatch on ordinary func_static use.
 
 ### Implementation world-station-damage
@@ -2689,7 +2692,8 @@ Additional variants reviewed against `2909bd671`
 
 [Transform and populate nested BSP entities](#scope-world-submap)
 
-- **JK3SP, JK3MP** · blocked. Nested procedural BSP entity population needs a submap provider. The static source map import does not exercise transformed submap dispatch.
+- **JK3MP** · missing. SP_misc_bsp spawns a nested entity set with transformed coordinates and aliases. The converter reads the selected scene BSP without recursively instantiating nested worldspawn and child spawn variables. Static placed models do not transfer child entity identities.
+- **JK3SP** · missing. SP_misc_bsp spawns a nested entity set with transformed coordinates and aliases. The converter reads the selected scene BSP without recursively instantiating nested worldspawn and child spawn variables. Static placed models do not transfer child entity identities.
 
 ### Implementation world-target-give
 
@@ -2750,13 +2754,14 @@ Additional variants reviewed against `2909bd671`
 
 [Redirect a moving object through a teleport](#scope-world-teleport-mover)
 
-- **JK2SP, JK3SP** · blocked. Retail trigger_teleport dispatches non-player movers to TeleportMover. The native converter does not emit that trigger path, so no mover receives its snap or relative velocity redirection.
+- **JK3SP** · missing. trigger_teleporter_touch redirects a non-client through TeleportMover, preserving delta length and applying absolute or relative angles. idPlayerStart::Event_TeleportEntity receives no Raven mover trigger link or snap setting in the campaign map writer.
+- **JK2SP** · missing. trigger_teleporter_touch redirects a non-client through TeleportMover, preserving delta length and applying absolute or relative angles. idPlayerStart::Event_TeleportEntity receives no Raven mover trigger link or snap setting in the campaign map writer.
 
 ### Implementation world-tie-bomb
 
 [Drop bombs and resolve bomber hits](#scope-world-tie-bomb)
 
-- **JK3SP** · blocked. The bomber attack requires a flyover actor and payload, outside the current ground vehicle set.
+- **JK3SP** · missing. Academy g_breakable assigns thinkF_TieBomberThink and invokes TieFighterUse for attacks. The JKX scenery path does not install bomber think/use callbacks or create a falling TouchTieBomb projectile. Ordinary breakable splash has no flyover timing.
 
 ### Implementation world-toggle-wall
 
@@ -2770,7 +2775,7 @@ Additional variants reviewed against `2909bd671`
 [Advance a train through path corners](#scope-world-train-route)
 
 - **JK2SP** · partial · `world.train-route.sp.owner1` · `src/game/jkx/entity/MovingBeamTarget.cpp:jkxMovingBeamTarget::BeginLeg`. ReadKejimBeamTrain and ReadSecurityAimPath bind selected corners. BeginLeg advances, dispatches departure targets and computes duration, including configured loops. General brush trains and their damage-triggered stops remain unsupported.
-- **JK2MP** · blocked. ReadMultiplayerArena does not emit this receiver. Outcast arenas skip both the jk2-runners import and the Academy scenery branch (Q3Convert.cpp, world export). Kejim binds selected moving beam targets along a train path.
+- **JK2MP** · missing. The Outcast g_spawn table registers func_train and path_corner. The normal MP export lacks both train and corner bindings. The Kejim beam special case in campaign preparation cannot construct an arena route.
 - **JK3SP, JK3MP** · missing. ReadAcademyScenery does not build func_train/path_corner chains. The Outcast beam target rejects this variant, and scripted func_mover playback supplies no automatic corner traversal.
 
 ### Implementation world-trigger-always
@@ -2784,7 +2789,7 @@ Additional variants reviewed against `2909bd671`
 [Rearm, clear or retire an activated trigger](#scope-world-trigger-rearm)
 
 - **JK2SP, JK3SP** · partial · `world.trigger-rearm.sp.owner1` · `src/game/Trigger.cpp:idTrigger_Multi::Event_Touch`. The native trigger filters repeated contact and schedules activation. Check manual use, clear-on-exit and cooldown ordering in the retail trigger subclasses.
-- **JK2MP** · blocked. ReadMultiplayerArena does not emit this receiver. Outcast arenas skip both the jk2-runners import and the Academy scenery branch (Q3Convert.cpp, world export). idTrigger_Multi::Event_Touch is available in Q4.
+- **JK2MP** · missing. idTrigger_Multi supports EV_Activate and EV_TriggerAction. The Outcast arena export supplies no trigger_multiple runner carrying target links, one-shot or wait values, leaving no manual activation or rearm event for that brush.
 - **JK3MP** · partial · `world.trigger-rearm.mp.owner2` · `src/game/Trigger.cpp:idTrigger_Multi::Event_Touch`. The native trigger filters repeated contact and schedules activation. Check manual use, clear-on-exit and cooldown ordering in the retail trigger subclasses.
 
 ### Implementation world-trigger-timer
@@ -2811,14 +2816,14 @@ Additional variants reviewed against `2909bd671`
 [Route damage to usable brush callbacks](#scope-world-usable-damage)
 
 - **JK2SP, JK3SP, JK3MP** · missing. Q3Map emits damage health and paintarget in the breakable branch. Converted func_usable activation and visibility bindings do not install the pain or lethal use callbacks.
-- **JK2MP** · blocked. ReadMultiplayerArena does not emit this receiver. Outcast arenas skip both the jk2-runners import and the Academy scenery branch (Q3Convert.cpp, world export). No func_usable pain or death receiver reaches the server.
+- **JK2MP** · missing. The Outcast arena import skips the campaign func_usable runner. jkxSiegeBrush can activate pain and death targets in Academy Siege only. No ordinary Outcast MP usable brush receives damage callbacks.
 
 ### Implementation world-usable-obstacle
 
 [Classify a removable usable obstruction](#scope-world-usable-obstacle)
 
 - **JK2SP, JK3SP** · partial · `world.usable-obstacle.sp.owner1` · `src/game/jkx/entity/ToggleFloor.cpp:jkxToggleFloor::SetBlocked`. Converted toggle floors install and remove a native route obstacle on hide and show. This handles dynamic obstruction but does not classify all removable usables before route selection.
-- **JK3MP** · blocked. codemp g_nav tests named func_usable blockers for shader animation and ALWAYS_ON before treating them as removable. No matching MP NPC blocker query is wired to the converted brushes. Bot route flags do not encode that decision.
+- **JK3MP** · missing. codemp g_nav tests named func_usable blockers lacking EF_SHADER_ANIM and spawnflag 8. JKX MP IsRouteLift evaluates binary travel and WAITFORFUNC markers. SiegeBrush activation never asks navigation to classify a usable as removable.
 
 ### Implementation world-usable-visibility
 
@@ -2831,7 +2836,8 @@ Additional variants reviewed against `2909bd671`
 
 [Apply vacuum exposure on entering space](#scope-world-vacuum)
 
-- **JK3SP, JK3MP** · blocked. Vacuum exposure needs a trigger_space binding and an actor exposure timer. No space encounter is qualified in the current vehicle scope.
+- **JK3MP** · missing. codemp g_spawn registers trigger_space. The Academy MP brush selector has no space volume and the MP player frame has no corresponding exposure timer. Timed death in a falling hurt volume is a different hazard.
+- **JK3SP** · inactive. In archive code/game/g_trigger.cpp:1343 and OpenJK SP_trigger_space links a trigger but leaves touchF_space_touch commented out. No second registration or caller supplies the exposure test. The active MP space trigger is a separate path.
 
 ### Implementation world-visibility-trigger
 
@@ -2865,11 +2871,17 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 ### Review world-jump-pad
 
-- **JK2SP, JK3SP, JK2MP, JK3MP** · Apply the pad launch under the variant touch rules · blocked. No converted trigger_push connects touch to an authored launch velocity. Native push physics cannot qualify the missing source trigger. [Prior evidence](#push-and-teleport-volumes)
+- **JK3MP** · missing. rvJumpPad::Event_FindTargets can derive a launch vector and Think evaluates the native force field. Neither campaign runner preparation, Academy brush selection nor ExportArenaItems emits a jump pad or force field with the trigger_push target. No Raven touch can reach the native launch. [Prior evidence](#push-and-teleport-volumes)
+- **JK2MP** · missing. rvJumpPad::Event_FindTargets can derive a launch vector and Think evaluates the native force field. Neither campaign runner preparation, Academy brush selection nor ExportArenaItems emits a jump pad or force field with the trigger_push target. No Raven touch can reach the native launch. [Prior evidence](#push-and-teleport-volumes)
+- **JK3SP** · missing. rvJumpPad::Event_FindTargets can derive a launch vector and Think evaluates the native force field. Neither campaign runner preparation, Academy brush selection nor ExportArenaItems emits a jump pad or force field with the trigger_push target. No Raven touch can reach the native launch. [Prior evidence](#push-and-teleport-volumes)
+- **JK2SP** · missing. rvJumpPad::Event_FindTargets can derive a launch vector and Think evaluates the native force field. Neither campaign runner preparation, Academy brush selection nor ExportArenaItems emits a jump pad or force field with the trigger_push target. No Raven touch can reach the native launch. [Prior evidence](#push-and-teleport-volumes)
 
 ### Review world-teleporter
 
-- **JK2SP, JK3SP, JK2MP, JK3MP** · Filter touches and transfer eligible actors · blocked. No imported trigger_teleport supplies eligibility flags and destination to the native teleport call. Direct script relocation cannot qualify touch. [Prior evidence](#push-and-teleport-volumes)
+- **JK3MP** · missing. idPlayerStart::Event_Teleport is registered for EV_Activate. The native map writer emits player starts but supplies no trigger_teleport source or activation link delivering its toucher to that event. A spawn point alone never applies Raven teleporter touch eligibility. [Prior evidence](#push-and-teleport-volumes)
+- **JK2MP** · missing. idPlayerStart::Event_Teleport is registered for EV_Activate. The native map writer emits player starts but supplies no trigger_teleport source or activation link delivering its toucher to that event. A spawn point alone never applies Raven teleporter touch eligibility. [Prior evidence](#push-and-teleport-volumes)
+- **JK3SP** · missing. idPlayerStart::Event_Teleport is registered for EV_Activate. The native map writer emits player starts but supplies no trigger_teleport source or activation link delivering its toucher to that event. A spawn point alone never applies Raven teleporter touch eligibility. [Prior evidence](#push-and-teleport-volumes)
+- **JK2SP** · missing. idPlayerStart::Event_Teleport is registered for EV_Activate. The native map writer emits player starts but supplies no trigger_teleport source or activation link delivering its toucher to that event. A spawn point alone never applies Raven teleporter touch eligibility. [Prior evidence](#push-and-teleport-volumes)
 
 ### Review world-door-unlock
 
@@ -2880,22 +2892,23 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 - **JK2SP, JK3SP** · Advance dropped pickups through bounce and no-drop removal · partial · `src/game/Item.cpp:idItem::Think` · `world.dropped-item-motion.sp.review1`. NPC death spawns dropped items. Think runs native physics and updates the trigger on TH_PHYSICS without a retail NODROP-before-bounce test. [Prior evidence](#scope-world-dropped-item-motion)
 - **JK2MP** · Advance dropped pickups through bounce and no-drop removal · partial · `src/game/Item.cpp:idMoveableItem::Think` · `world.dropped-item-motion.mp.review2`. The def_toss items use idMoveableItem and native physics after launch. No NODROP removal precedes collision response. [Prior evidence](#scope-world-dropped-item-motion)
-- **JK3MP** · Advance dropped pickups through bounce and no-drop removal · blocked. The Academy player lacks def_toss entries. No released weapon from that path reaches the moveable pickup simulation. General death drop bindings remain unverified. [Prior evidence](#scope-world-dropped-item-motion)
+- **JK3MP** · missing. Killed can call DropWeapon, but it returns before spawn without def_dropItem. Neither converted nor tracked JKX weapon definitions supply that key. The 0bc06fe40 pull-disarm path also returns before DropItem because player_academy_mp inherits player_jaden without def_toss slots. Static arena pickups do not start a dropped trajectory. [Prior evidence](#scope-world-dropped-item-motion)
 
 ### Review world-fighter-flyby
 
-- **JK2SP, JK3SP** · Bank a scripted fighter and evaluate flyby fire · blocked. No imported breakable fighter schedules TieFighterThink. Cinematic shuttle transforms do not implement autonomous flybys. [Prior evidence](#scope-world-fighter-flyby)
+- **JK3SP** · missing. Academy comments out the old g_breakable think assignment but g_main still runs TieFighterThink for ET_MOVER with the test/mikeg/tie_fighter.md3 model. Neither Academy scenery import nor the JKX mover frame dispatches that model-specific attack. [Prior evidence](#scope-world-fighter-flyby)
+- **JK2SP** · missing. Outcast 85f5846 assigns thinkF_TieFighterThink in g_breakable and invokes TieFighterThink from the mover frame. The JKX campaign breakable import has no corresponding model test or recurring flyby action. Drawing the MD3 does not schedule fire. [Prior evidence](#scope-world-fighter-flyby)
 
 ### Review world-goodie-unlock
 
 - **JK2SP** · Consume a goodie key to unlock a mover · implemented · `src/game/Mover.cpp:idDoor::Event_Activate` · `world.goodie-unlock.sp.review1`. The Kejim supply conversion supplies supply_inventory_name. Event_Activate requires a player and closed mover, fails without the key and removes the matching inventory item once before opening. [Prior evidence](#scope-world-goodie-unlock)
-- **JK3SP** · Consume a goodie key to unlock a mover · blocked. The shared supply branch accepts an Academy campaign, but the converter keys supply links to Kejim donors. An Academy key and recipient pair is unestablished. [Prior evidence](#scope-world-goodie-unlock)
+- **JK3SP** · missing. Misc.cpp gates the security_key inventory branch on GAME_JK2. The datapad goodie_key entry reads display state only. The shared door and navigation checks have no Academy goodie count test or decrement. [Prior evidence](#scope-world-goodie-unlock)
 
 ### Review world-item-launch
 
 - **JK2SP, JK3SP** · Launch dropped items relative to actor facing · partial · `src/game/ai/AI.cpp:idAI::Killed` · `world.item-launch.sp.review1`. Killed spawns def_drops at the bounds center and sets angular velocity. It omits the directed yaw and upward launch of Drop_Item. [Prior evidence](#scope-world-item-launch)
 - **JK2MP** · Launch dropped items relative to actor facing · partial · `src/game/Player.cpp:idPlayer::DropItem` · `world.item-launch.mp.review2`. TossClientWeapon passes the pull velocity to DropItem. The native fallback uses random direction rather than the retail yaw offset. [Prior evidence](#scope-world-item-launch)
-- **JK3MP** · Launch dropped items relative to actor facing · blocked. The Academy player definition lacks the slot pickup declarations required before TossClientWeapon can invoke DropItem. Ordinary death launches need a separate active binding. [Prior evidence](#scope-world-item-launch)
+- **JK3MP** · missing. The default DropItem velocity is random and DropWeapon would only pass view-relative velocity for a living player with def_dropItem. No JKX weapon declares it. ApplyThrow requires def_toss slots available on player_outcast_mp only and aims toward the pulling player rather than the Raven item angle. [Prior evidence](#scope-world-item-launch)
 
 ### Review world-npc-relocation
 
@@ -2912,7 +2925,7 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 ### Review world-rail-schedule
 
-- **JK3SP** · Schedule rail traffic and gate passing sounds · blocked. No Academy rail registration or Rail_Update caller drives passing-sound deadlines. Generic looping mover sounds have no such schedule. [Prior evidence](#scope-world-rail-schedule)
+- **JK3SP** · missing. g_main schedules Rail_Update separately from normal mover physics. ReadAcademyScenery admits doors and scripted static movers, with no imported rail membership, passing-sound state or frame scheduler to call Active. [Prior evidence](#scope-world-rail-schedule)
 
 ### Review world-shader-remap
 
@@ -2935,23 +2948,28 @@ These findings trace the remaining open outcomes to active callers or missing de
 ### Review world-beam-train
 
 - **JK2SP** · Advance a moving target through authored train corners and departure actions · partial · `src/game/jkx/entity/MovingBeamTarget.cpp:jkxMovingBeamTarget::BeginLeg` · `world.beam-train.sp.review1`. BeginLeg fires the departure target and checks for removal before scheduling the next corner. The converter limits paths to Kejim beam trains. [Prior evidence](#reverse-world-beam-train)
-- **JK2MP, JK3SP, JK3MP** · Advance a moving target through authored train corners and departure actions · blocked. Only the Kejim beam-train importer supplies train_count and train_fire entries. No corresponding authored path chain reaches BeginLeg here. [Prior evidence](#reverse-world-beam-train)
+- **JK3MP** · missing. Reached_Train depends on Think_SetupTrainTargets chaining path_corner entities. The Kejim beam-specific func_train conversion is inside jk2-runners. Academy scenery and the ordinary MP arena path supply no train chain. Generic doors and lifts cannot consume successive corner targets. [Prior evidence](#reverse-world-beam-train)
+- **JK3SP** · missing. Reached_Train depends on Think_SetupTrainTargets chaining path_corner entities. The Kejim beam-specific func_train conversion is inside jk2-runners. Academy scenery and the ordinary MP arena path supply no train chain. Generic doors and lifts cannot consume successive corner targets. [Prior evidence](#reverse-world-beam-train)
+- **JK2MP** · missing. Reached_Train depends on Think_SetupTrainTargets chaining path_corner entities. The Kejim beam-specific func_train conversion is inside jk2-runners. Academy scenery and the ordinary MP arena path supply no train chain. Generic doors and lifts cannot consume successive corner targets. [Prior evidence](#reverse-world-beam-train)
 
 ### Review world-maglock
 
 - **JK2SP** · Bind a destructible magnetic lock and release its receiver on last lock loss · implemented · `src/game/jkx/entity/Maglock.cpp:jkxMaglock::Event_Link` · `world.maglock.sp.review1`. Event_Link (109b9bf38) traces to a door, resolves its master or trigger and increments lockCount. Killed disables further damage and releases the receiver only at zero. [Prior evidence](#reverse-world-maglock)
-- **JK3SP, JK3MP** · Bind a destructible magnetic lock and release its receiver on last lock loss · blocked. The Kejim path binds a door receiver. No corresponding converted Academy receiver and maglock linkage was established for this variant. [Prior evidence](#reverse-world-maglock)
+- **JK3MP** · missing. 109b9bf38 provides jkxMaglock::Event_Link and Killed for emitted misc_maglock entities. The source-class import is confined to jk2-runners. Academy ReadAcademyScenery omits misc_maglock, so the saber resolver has no authored Academy receiver to unlock. [Prior evidence](#reverse-world-maglock)
+- **JK3SP** · missing. 109b9bf38 provides jkxMaglock::Event_Link and Killed for emitted misc_maglock entities. The source-class import is confined to jk2-runners. Academy ReadAcademyScenery omits misc_maglock, so the saber resolver has no authored Academy receiver to unlock. [Prior evidence](#reverse-world-maglock)
 
 ### Review world-turret-disruption
 
 - **JK2SP** · Interrupt turret fire after electrical damage · implemented · `src/game/jkx/ai/CeilingTurret.cpp:jkxCeilingTurret::Damage` · `world.turret-disruption.sp.review1`. CeilingTurret damage (5b239f0d8) applies sixfold DEMP damage and delays nextFireCheck by 800 ms plus a random interval below 500 ms on surviving pain. [Prior evidence](#reverse-world-turret-disruption)
-- **JK3SP, JK3MP** · Interrupt turret fire after electrical damage · blocked. The ceiling turret importer requires kejimTurretMap. No Academy map turret pain binding was established. Portable sentry damage is a separate path. [Prior evidence](#reverse-world-turret-disruption)
+- **JK3MP** · missing. jkxCeilingTurret::Spawn rejects multiplayer and actors outside GAME_JK2 before its Damage path can receive electrical hits. No Academy misc_turret mapping supplies TurretPain. A deployed portable sentry has separate ownership and damage rules. [Prior evidence](#reverse-world-turret-disruption)
+- **JK3SP** · missing. jkxCeilingTurret::Spawn rejects multiplayer and actors outside GAME_JK2 before its Damage path can receive electrical hits. No Academy misc_turret mapping supplies TurretPain. A deployed portable sentry has separate ownership and damage rules. [Prior evidence](#reverse-world-turret-disruption)
 
 ### Review world-turret-splash
 
 - **JK2SP** · Attribute turret destruction splash and select its excluded victim · implemented · `src/game/jkx/ai/CeilingTurret.cpp:jkxCeilingTurret::ExplosionDamage` · `world.turret-splash.sp.review1`. Killed invokes ExplosionDamage (5b239f0d8) with configured splashDamage and splashRadius. It rejects zero values and excludes the attacker before damage and visibility checks. [Prior evidence](#reverse-world-turret-splash)
 - **JK2MP** · Attribute turret destruction splash and select its excluded victim · implemented · `src/game/jkx/ai/PortableSentry.cpp:jkxPortableSentry::RemoveMP` · `world.turret-splash.mp.review2`. Portable sentry Killed calls RemoveMP(true) once on the server. It credits the owner, excludes the device and resolves pas_explode_mp for 30 damage over 256 units (2157a3b5f). [Prior evidence](#reverse-world-turret-splash)
-- **JK3SP, JK3MP** · Attribute turret destruction splash and select its excluded victim · blocked. The Kejim map turret dependency is absent here. A portable sentry blast cannot qualify the authored turret receiver and attacker exemption. [Prior evidence](#reverse-world-turret-splash)
+- **JK3MP** · missing. CeilingTurret::ExplosionDamage reads authored splashDamage and splashRadius, but its spawn gate excludes Academy and MP. PortableSentry instead uses its owner and def_damage in RadiusDamage. No imported Academy misc_turret can deliver the turret death policy. [Prior evidence](#reverse-world-turret-splash)
+- **JK3SP** · missing. CeilingTurret::ExplosionDamage reads authored splashDamage and splashRadius, but its spawn gate excludes Academy and MP. PortableSentry instead uses its owner and def_damage in RadiusDamage. No imported Academy misc_turret can deliver the turret death policy. [Prior evidence](#reverse-world-turret-splash)
 
 ### Review world-weapon-toss
 
