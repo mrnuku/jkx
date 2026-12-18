@@ -7,12 +7,24 @@ jkx/saber/blade_gradient
     noShadows
     twoSided
     {
+        if parm6 == 0
         blend add
         clamp
         map _quadratic
         // The fixture halo falloff runs along S. The beam is wide along T.
         rotate 0.25
         colored
+    }
+    // Vertex tint supplies the blade colour. The stage scale can exceed
+    // white in a floating-point scene without clipping the core tint.
+    {
+        if parm6 > 0
+        blend add
+        clamp
+        map _quadratic
+        rotate 0.25
+        vertexColor
+        rgb parm6
     }
 }
 jkx/saber/blade_halo

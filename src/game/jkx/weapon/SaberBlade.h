@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../OutcastRandom.h"
+#include "WeaponPresentation.h"
 
 namespace jkx {
 
@@ -416,8 +417,16 @@ inline void ClearSaberLight( qhandle_t &handle ) {
 	}
 }
 
+// CG_DoSaber varies the hot core and glow independently. Sample smooth bands
+// in simulation time so repeated views agree and drawing never consumes combat RNG.
+struct saberPulse_t {
+	float core;
+	float glow;
+	float energy;
+};
+
 inline void PresentSaberLight( qhandle_t &handle, const idVec3 &base, const idVec3 &tip, float extension,
-							   const idVec3 &tint, int viewID = 0 ) {
+							   const idVec3 &tint, const saberPulse_t &pulse, int viewID = 0 ) {
 	const float		  amount = idMath::ClampFloat( 0.0f, 1.0f, extension );
 	const idMaterial *shader = declManager->FindMaterial( "lights/saber", false );
 	if ( g_perfTest_weaponNoFX.GetBool( ) || amount <= 0.0f || ( tip - base ).LengthSqr( ) < 0.0001f ||
@@ -426,7 +435,7 @@ inline void PresentSaberLight( qhandle_t &handle, const idVec3 &base, const idVe
 		return;
 	}
 	const float	  radius = 32.0f + 368.0f * amount;
-	const idVec3  rgb	 = tint * ( 0.65f * amount );
+	const idVec3  rgb	 = tint * ( 0.65f * amount * ( 1.0f + 0.04f * pulse.energy ) );
 	renderLight_t light	 = { };
 	light.origin		 = ( base + tip ) * 0.5f;
 	light.axis			 = mat3_identity;
@@ -467,11 +476,13 @@ inline void ClearSaberBlade( qhandle_t ( &handles )[ SABER_BLADE_PARTS ] ) {
 
 inline void PresentSaberBlade( qhandle_t ( &bladeHandles )[ SABER_BLADE_PARTS ], int entityNumber, int viewID,
 							   const idVec3 &base, const idVec3 &tip, const idVec3 &tint, const idMaterial *gradient,
-							   const renderView_t *view, float radiusScale = 1.0f ) {
-	const idVec3 white( 1.0f, 1.0f, 1.0f );
-	const idVec3 core	  = white + ( tint - white ) * SABER_CORE_TINT;
-	const float	 widths[] = { 7.0f, 4.0f, 2.2f };
-	const idVec3 colors[] = { tint * 0.18f, tint * 0.65f, core };
+							   const renderView_t *view, const saberPulse_t &pulse, float radiusScale ) {
+	const bool	 bloom = jkxWeaponPresentation::UseHDRBloom( );
+	const idVec3 edge( tint.x * tint.x, tint.y * tint.y, tint.z * tint.z );
+	const float	 widths[] = { ( bloom ? 10.0f : 12.0f ) * pulse.glow, 3.2f * pulse.glow,
+							  ( bloom ? 1.55f : 1.85f ) * pulse.core };
+	const idVec3 colors[] = { edge * ( ( bloom ? 0.12f : 0.17f ) * ( 1.0f + 0.15f * pulse.energy ) ), edge * 0.85f,
+							  idVec3( 1.0f, 1.0f, 1.0f ) };
 	for ( int i = 0; i < 3; ++i ) {
 		renderEntity_t beam			 = { };
 		beam.allowSurfaceInViewID	 = viewID;
@@ -485,13 +496,16 @@ inline void PresentSaberBlade( qhandle_t ( &bladeHandles )[ SABER_BLADE_PARTS ],
 		beam.noSelfShadow			 = true;
 		beam.bounds					 = idBounds( vec3_origin );
 		beam.bounds.AddPoint( tip - base );
-		beam.bounds.ExpandSelf( 4.0f * radiusScale );
+		beam.bounds.ExpandSelf( 0.5f * widths[ i ] * radiusScale );
 		for ( int component = 0; component < 3; ++component ) {
 			beam.shaderParms[ component ]						  = colors[ i ][ component ];
 			beam.shaderParms[ SHADERPARM_BEAM_END_X + component ] = tip[ component ];
 		}
 		beam.shaderParms[ SHADERPARM_ALPHA ]	  = 1.0f;
 		beam.shaderParms[ SHADERPARM_BEAM_WIDTH ] = widths[ i ] * radiusScale;
+		if ( bloom ) {
+			beam.shaderParms[ SHADERPARM_BRIGHTNESS ] = i == 2 ? 2.6f : i == 1 ? 2.1f : 1.0f;
+		}
 		if ( bladeHandles[ i ] == -1 ) {
 			bladeHandles[ i ] = gameRenderWorld->AddEntityDef( &beam );
 		} else {

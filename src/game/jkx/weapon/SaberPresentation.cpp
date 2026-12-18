@@ -2,6 +2,22 @@
 #include "SaberPresentation.h"
 #include "SaberSweep.h"
 
+namespace jkx {
+
+static saberPulse_t SaberPulse( int entityNumber, float extension ) {
+	const float time  = MS2SEC( gameLocal.time );
+	const float phase = entityNumber * 2.37f;
+	const float core  = 0.62f * idMath::Sin( time * 32.7f + phase ) + 0.38f * idMath::Sin( time * 59.3f - phase );
+	const float glow  = 0.57f * idMath::Sin( time * 24.1f - phase ) + 0.43f * idMath::Sin( time * 46.7f + phase );
+	// The widening during ignition follows the extended blade, never a wall-clipped tip.
+	const float length	   = idMath::ClampFloat( 0.0f, 1.0f, extension ) * SABER_BLADE_LENGTH;
+	const float radiusMult = 1.0f + 2.0f * ( 1.0f - length / SABER_BLADE_LENGTH ) / Max( 4.0f, length );
+	return { radiusMult * ( 1.0f + 0.095f * core ), radiusMult * ( 1.0f + 0.045f * glow ),
+			 0.36f * core + 0.24f * glow };
+}
+
+} // namespace jkx
+
 static idCVar saberHaloSize( "saberHaloSize", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_FLOAT,
 							 "scale the saber's optical halo: 0 off, 1 default", 0.0f, 2.5f );
 
@@ -65,8 +81,9 @@ void jkxSaberPresentation::Present( idActor &actor, const idVec3 &base, const id
 		Clear( );
 		return;
 	}
+	const jkx::saberPulse_t pulse = jkx::SaberPulse( actor.entityNumber, extension );
 	jkx::PresentSaberBlade( bladeHandles, actor.entityNumber, viewID, base, tip, tint, gradient, showTip ? view : NULL,
-							radiusScale );
+							pulse, radiusScale );
 	bound			 = false;
 	localBase		 = base;
 	localTip		 = tip;
@@ -93,7 +110,7 @@ void jkxSaberPresentation::Present( idActor &actor, const idVec3 &base, const id
 		ClearBladeHalo( );
 		ClearBladeStreak( );
 	}
-	jkx::PresentSaberLight( bladeLightHandle, base, tip, extension, tint, viewID );
+	jkx::PresentSaberLight( bladeLightHandle, base, tip, extension, tint, pulse, viewID );
 }
 
 // Keep the clipped segment relative to its simulation socket. A render
@@ -114,12 +131,13 @@ void jkxSaberPresentation::UpdateBoundBlade( idActor &actor, const renderEntity_
 	const idVec3	  base	   = hilt.origin + localBase * hilt.axis;
 	const idVec3	  tip	   = hilt.origin + localTip * hilt.axis;
 	const idMaterial *gradient = declManager->FindMaterial( "jkx/saber/blade_gradient", false );
+	const jkx::saberPulse_t pulse	 = jkx::SaberPulse( actor.entityNumber, bladeExtension );
 	jkx::PresentSaberBlade( bladeHandles, actor.entityNumber, 0, base, tip, bladeTint, gradient, freeTip ? &view : NULL,
-							bladeRadiusScale );
+							pulse, bladeRadiusScale );
 	if ( drawExtras ) {
 		PresentBladeHalo( base, tip, bladeTint, view, false, actor, 0 );
 		PresentBladeStreak( base, tip, bladeTint, view, false, actor, 0 );
-		jkx::PresentSaberLight( bladeLightHandle, base, tip, bladeExtension, bladeTint );
+		jkx::PresentSaberLight( bladeLightHandle, base, tip, bladeExtension, bladeTint, pulse );
 	}
 }
 
@@ -203,9 +221,9 @@ void jkxSaberPresentation::PresentBladeHalo( const idVec3 &base, const idVec3 &t
 	}
 	const float extension = idMath::ClampFloat( 0.0f, 1.0f, blade.Length( ) / jkx::SABER_BLADE_LENGTH );
 	const float intensity =
-		extension * ( 0.09f + 0.20f * motion ) *
+		extension * ( 0.065f + 0.15f * motion ) * ( jkxWeaponPresentation::UseHDRBloom( ) ? 0.5f : 1.0f ) *
 		( firstPerson ? 0.60f * idMath::ClampFloat( 0.0f, 1.0f, ( viewDepth - 8.0f ) / 28.0f ) : 1.0f );
-	const float	   spread				 = ( 10.0f + 22.0f * extension ) * scale;
+	const float	   spread				 = ( 14.0f + 36.0f * extension ) * scale;
 	const idVec3   color				 = tint * intensity;
 	renderEntity_t halo					 = { };
 	halo.entityNum						 = actor.entityNumber;
