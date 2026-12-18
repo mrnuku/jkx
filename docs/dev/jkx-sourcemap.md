@@ -365,6 +365,17 @@ One plan per applicable responsibility. Confirmed requires a matching observed p
 
 Each row counts responsibilities once. An explicit range can cover only part of one decision. Candidates include owner-only suggestions. No candidate changes implementation or review scores.
 
+### Unmapped review
+
+The three columns partition the unmapped total above. Pending means at least one axis still needs review. Reviewed rows with any blocked outcome count once under blocked. Neither category of completed review gives implementation credit.
+
+| Variant | Reviewed missing | Reviewed blocked | Pending |
+|---|---:|---:|---:|
+| jk2mp | 26 | 2 | 168 |
+| jk2sp | 12 | 0 | 224 |
+| jk3mp | 132 | 2 | 506 |
+| jk3sp | 36 | 0 | 340 |
+
 
 ## Source reconciliation
 
@@ -377,9 +388,9 @@ Schema 4 tracks three independent reviews per variant. Counts below are pending 
 | JK3SP | 928 | 924 | 330 | 928 | 220 |
 | JK3MP | 959 | 958 | 467 | 960 | 231 |
 
-Use `python tools/jkx/sourcemap.py --audit` for the queue keyed by variant and responsibility. Each axis starts as `pending`. Replace only reviewed axes with an object containing `result`, `notes` and an `evidence` report heading (file.md#anchor). For excluded rows confirm the exclusion with result `excluded`. Reopen a review by resetting that axis to `pending`.
+Use `python tools/jkx/sourcemap.py --audit` for the queue keyed by variant and responsibility. Each axis starts as `pending`. Replace only reviewed axes with an object containing `result`, `notes` and an `evidence` report heading (file.md#anchor). For excluded rows confirm the exclusion with result `excluded`. Reopen a review by resetting that axis to `pending`. For an ownerless blocked outcome, use `blocked` only on axes with an evidenced dependency preventing comparison. Identify the dependency and the unavailable decision in the notes. Leave uninvestigated axes pending.
 
-- **Structure** adds `bindings` mapping every source symbol to an array of resolved JKX or SDK symbols. Use direct, split, merged, mixed, native or missing. An empty array records a missing path.
+- **Structure** adds `bindings` mapping every source symbol to an array of resolved JKX or SDK symbols. Use direct, split, merged, mixed, native or missing. Empty arrays on a blocked structure record unavailable bindings without asserting absence.
 - **Call tree** records matched, adapted, different or missing. Compare ordered calls, title dispatch, early returns and state changes against the release and clean OpenJK.
 - **Behavior** records matched, partial, different or missing. Account for each outcome and distinguish source conclusions from live evidence. Update the existing outcome fields separately.
 

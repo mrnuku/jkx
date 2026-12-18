@@ -278,6 +278,31 @@ class DashboardTest(unittest.TestCase):
                          ["jk3sp/game/test.cpp:Move@1", "jk3sp/game/test.cpp:Move@2"])
         self.assertEqual(export["queue"][0]["related"], [])
 
+    def test_unmapped_review_requires_evidence_and_preserves_blockers(self):
+        row = self.row
+        del row["owner"]
+        row["status"] = {"a": "missing", "b": "blocked"}
+        entry = dict(result="blocked", notes="No vehicle spawner for the fighter jump.",
+                     evidence="jkx-sourcemap.md#source-reconciliation")
+        review = row["reconciliation"]
+        review["structure"] = dict(entry, bindings={name: [] for name in row["source"]})
+        review["callTree"] = entry
+        self.assertEqual(sourcemap.blocks.unmapped_review(row), "pending")
+        review["behavior"] = entry
+        sourcemap.reconciliation(row, {}, "jump")
+        self.assertEqual(sourcemap.blocks.unmapped_review(row), "blocked")
+        with patch.dict(row, owner="src/player:Jump"), self.assertRaises(ValueError):
+            sourcemap.reconciliation(row, {}, "jump")
+        with patch.dict(review["structure"]["bindings"], {"jump:Check": ["src/player:Jump"]}), self.assertRaises(ValueError):
+            sourcemap.reconciliation(row, {}, "jump")
+        row["status"]["b"] = "missing"
+        with self.assertRaises(ValueError):
+            sourcemap.reconciliation(row, {}, "jump")
+        for axis in review.values():
+            axis["result"] = "missing"
+        sourcemap.reconciliation(row, {}, "jump")
+        self.assertEqual(sourcemap.blocks.unmapped_review(row), "missing")
+
     def test_require_every_axis_and_evidence(self):
         for value in (None, {}, {"structure": "pending"}, dict.fromkeys(sourcemap.AXES, "done"),
                       dict.fromkeys(sourcemap.AXES, {"result": "excluded"})):
