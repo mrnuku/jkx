@@ -15055,6 +15055,4915 @@
       "responsibility": "vehicle.mp-impact",
       "caller": "Physics collision callback on jkxMount",
       "decision": "Evaluate world impact from pre-step momentum and closing speed with a 200 ms debounce to avoid repeated wall damage."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/ArsenalPickup.cpp:jkxArsenalPickup::Pickup",
+          "commit": "1544a58551ef",
+          "digest": "9b796c732e4ee7ebc2a3fb16e7fe29f11dcfb4b93cef44fd35c30e1d122e8413"
+        }
+      ],
+      "responsibility": "weapon.pickup",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "idItem::Event_Touch/Trigger",
+      "decision": "Gate Raven pickup_target activation on successful native idItem pickup."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/ArsenalPickup.cpp:jkxArsenalPickup::Spawn",
+          "commit": "1544a58551ef",
+          "digest": "98cf76ec999681b8163517558f3baa9f833e3b51fafba247a0a733eb905f3139"
+        },
+        {
+          "target": "src/game/jkx/weapon/ArsenalPickupPolicy.h:ArsenalPickupExcluded",
+          "commit": "654019771da0",
+          "digest": "7b5856c8e260e29f6f40b549b49c823976f5581cf915e2a6e8114beb9d22e1f6"
+        }
+      ],
+      "responsibility": "weapon.pickup",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "jkxArsenalPickup::Spawn",
+      "decision": "Filter campaign items by bits 8–10 of spawnflags after clamping difficulty. Exclude multiplayer."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/ArsenalPickupPolicy.h:ArsenalPickupPolicy",
+          "commit": "a24c49f245a3",
+          "digest": "e4a02b8f04c0be080d9c4414018e3e245adf9a91b0938cd6257bd97d09f7aa8c"
+        },
+        {
+          "target": "src/game/jkx/weapon/ArsenalPickupPolicy.h:PlanArsenalPickup",
+          "commit": "654019771da0",
+          "digest": "f70aa1af27aa15a743131d381cb7ee5fd157a0426b5b9dd95147b66293b29426"
+        }
+      ],
+      "responsibility": "weapon.pickup",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "GiveToPlayer/SetWeaponReserve",
+      "decision": "Map slot to Raven ammo pool and cap quantities, refusing invalid counts and unsupported ammo-only slots."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/Blaster.h:BlasterDirection",
+          "commit": "5b59a981b2f7",
+          "digest": "8c01fef9a49e0f0b1fff218e950a715a0a2fd85d73d5bd3cc98b628937a36a8c"
+        }
+      ],
+      "responsibility": "weapon.blaster",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "AttackRanged/LaunchProjectiles",
+      "decision": "Draw independent pitch and yaw offsets within blaster spread for NPC and player fire."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/Blaster.h:ExplodesOnSaberGuard",
+          "commit": "6b2b26ad661b",
+          "digest": "1a84d632968fa1f322466748af36e8580b8fccb66519d6283bc8d7b9f969383e"
+        },
+        {
+          "target": "src/game/jkx/weapon/Blaster.h:SaberMissileWeapon",
+          "commit": "1ee0d9c67005",
+          "digest": "01c3113c342776bd041fab2169704fee5849715c9491da484b0c357d60853715"
+        }
+      ],
+      "responsibility": "saber.missile-deflection",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "Launch/Collide",
+      "decision": "Recover missile kind from damage declarations and distinguish explosive guard contacts from deflectable bolts."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/Blaster.h:IsBlasterBolt",
+          "commit": "5b59a981b2f7",
+          "digest": "fc185a6d9071d4d3481d198ace068dba4e1be633dc754a0db23e9cb0580057b0"
+        },
+        {
+          "target": "src/game/jkx/weapon/Blaster.h:IsBryarBolt",
+          "commit": "4b960a6be863",
+          "digest": "6a34a85da213ab610403ac216eac097700a34b4f4256cbfbbe107141ee5090c9"
+        },
+        {
+          "target": "src/game/jkx/weapon/Blaster.h:UsesBlasterImpact",
+          "commit": "4b960a6be863",
+          "digest": "e4ab9b4403ffeec9f158d66aac9e65c4b674dc4a6abf638da38f49c5ac0e6ad3"
+        }
+      ],
+      "responsibility": "presentation.bolt-flight",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "RestartBlasterTrail/Present",
+      "decision": "Classify Bryar and E11 for shared flight and hit presentation."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::FlightAlerts",
+          "commit": "80996878590b",
+          "digest": "ac08cf12e1892839985c24d85787ba7aa66360899969018c38b341073a37607a"
+        },
+        {
+          "target": "src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::Think",
+          "commit": "80996878590b",
+          "digest": "cda0a1866c8fc092cf95968a72d53c630d150d9a1a2eab0f69327901e902d7d6"
+        }
+      ],
+      "responsibility": "npc.alert-pool",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "jkxBoltProjectile::Think",
+      "decision": "Emit 512-unit sight alerts in flight, with separate sampling for nearby nonsplash bolts."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::Hide",
+          "commit": "1544a58551ef",
+          "digest": "3ee9c556eb48257fc2d8c8b383bcda66743e346cc7cd30711281bf0e217f865d"
+        },
+        {
+          "target": "src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::presentation_t::Clear",
+          "commit": "4a0a30f50d76",
+          "digest": "caf1c8ca1f641862576256ddd24fe05a834f96cb5a0bfb2775438c4531bd6da4"
+        },
+        {
+          "target": "src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::~jkxBoltProjectile",
+          "commit": "1544a58551ef",
+          "digest": "36f849195c5550535535e6f947d15a19179442c4b882fc3bc396f0dc7aa40023"
+        }
+      ],
+      "responsibility": "presentation.bolt-flight",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "jkxBoltProjectile::Hide/destructor",
+      "decision": "Release custom projectile presentation handles when the bolt disappears."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::LocateBlasterImpact",
+          "commit": "5b59a981b2f7",
+          "digest": "c0e4cf2c99ca95059aef66d314d679cb70e8906177b6d78c57d78af4a6d971e8"
+        }
+      ],
+      "responsibility": "combat.hit-region",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "jkxBoltProjectile::Collide",
+      "decision": "Require a rendered humanoid, cranium joint and valid collision joint before refining blast location."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/DeployedCharge.cpp:jkxDeployedCharge::ActiveDeployment",
+          "commit": "1544a58551ef",
+          "digest": "bcb3c32310e421724d4055505248923f72d6fe7bdbb6037ce72d760ac03bbbf6"
+        }
+      ],
+      "responsibility": "weapon.detpack",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "HasDetPacks/DetonateDetPacks",
+      "decision": "Count only visible launched or stuck deployments for remote detonation."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/DeployedCharge.cpp:jkxDeployedCharge::ClearBeam",
+          "commit": "1544a58551ef",
+          "digest": "f016381c41b045eabddfa56b219676040b29052f2ea4e5e2de0ce40b0fed8dc4"
+        },
+        {
+          "target": "src/game/jkx/weapon/DeployedCharge.cpp:jkxDeployedCharge::Hide",
+          "commit": "1544a58551ef",
+          "digest": "255eb79440f4f074502013e169ebd1d0064b955fa65b5a4ede1ed05c7cfdfd98"
+        },
+        {
+          "target": "src/game/jkx/weapon/DeployedCharge.cpp:jkxDeployedCharge::Present",
+          "commit": "1544a58551ef",
+          "digest": "570f065bb6ae7a98f5f54afc2f6662c2e573328d78be9257a1f161c2fac3da59"
+        },
+        {
+          "target": "src/game/jkx/weapon/DeployedCharge.cpp:jkxDeployedCharge::~jkxDeployedCharge",
+          "commit": "1544a58551ef",
+          "digest": "2e1fbfd45882ee1e388cd1d4ede757c1dd97b4e00d781ded65076ab8e63c6ad9"
+        }
+      ],
+      "responsibility": "weapon.mine",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "jkxDeployedCharge::Present/Hide",
+      "decision": "Guard beam rendering by validity and active charge. Clear render handles on hide and destruction."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/DeployedCharge.cpp:jkxDeployedCharge::GetPhysicsToVisualTransform",
+          "commit": "1544a58551ef",
+          "digest": "03267121a4b88debea990899f7fe7fc48c90ce6403a329e5923198c511a6522a"
+        }
+      ],
+      "responsibility": "weapon.stuck-support",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "mixed",
+      "caller": "jkxDeployedCharge::GetPhysicsToVisualTransform",
+      "decision": "Keep attached deploy type 1 aligned with the mount, otherwise use idProjectile transform."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/DeployedCharge.cpp:jkxDeployedCharge::ReadFromSnapshot",
+          "commit": "299bd5453d94",
+          "digest": "064a6c417315a4f60f848cd84ac0ea26e3ea3839821b100800955498edcae1dc"
+        },
+        {
+          "target": "src/game/jkx/weapon/DeployedCharge.cpp:jkxDeployedCharge::WriteToSnapshot",
+          "commit": "299bd5453d94",
+          "digest": "e85c985eb6dc733b8f9a3ded933c7314d4ace7cae933992548d0993fff0dce6c"
+        }
+      ],
+      "responsibility": "network.snapshot",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "mixed",
+      "caller": "jkxDeployedCharge::ReadFromSnapshot/WriteToSnapshot",
+      "decision": "Extend Q4 projectile snapshots with a conditional mounted pose, preventing stuck charges drifting after replication."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/DeployedCharge.cpp:jkxDeployedCharge::Restore",
+          "commit": "1544a58551ef",
+          "digest": "0f16304752fb2a0f3e2db923994d3ee7c48165572e5ee1c18a28a6a545567c25"
+        },
+        {
+          "target": "src/game/jkx/weapon/DeployedCharge.cpp:jkxDeployedCharge::Save",
+          "commit": "1544a58551ef",
+          "digest": "8194b7214a7f8864dbb4d5e6fd4ce46bce40bbfbc45e58da1a0c4fcd46a1d87f"
+        }
+      ],
+      "responsibility": "weapon.mine",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "jkxDeployedCharge::Save/Restore",
+      "decision": "Retain arm deadline across native projectile save and restore."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/DeployedCharge.cpp:jkxDeployedCharge::TraceMount",
+          "commit": "299bd5453d94",
+          "digest": "79726f604cc8ec3dceacba4ad4ee5a55f56b7fe006122bcb6b5c98a5bf46fbae"
+        }
+      ],
+      "responsibility": "network.snapshot",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "ReadFromSnapshot",
+      "decision": "Report spawn ID, arm deadline and world mount basis for debugging replication."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/ForceGrip.h:GripJoint",
+          "commit": "190b4a23ca03",
+          "digest": "0ebd2250fcc74106cbc90ff7982babc18eb10a57ada1990e58c36485ab7b18fd"
+        },
+        {
+          "target": "src/game/jkx/weapon/ForceGrip.h:TurnGrippedNPC",
+          "commit": "2c29234971f7",
+          "digest": "2c04aa44498dc01d9a64724c505dc983f2f4804227314034c6489b1b92979f76"
+        }
+      ],
+      "responsibility": "force.grip",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "StartGripHold/UpdateGripHold",
+      "decision": "Resolve grip attachment through native actor joints and turn the held NPC toward the caster."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/ForceGrip.h:GripVictimPose",
+          "commit": "ffdf5072bf98",
+          "digest": "bf59903d6fd394aa85692aef8299276e3d18cc4be5c26d1413de65e8e0c61991"
+        }
+      ],
+      "responsibility": "force.grip",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "UpdateGripHold",
+      "decision": "Choose BOTH_CHOKE1 for unarmed victims and BOTH_CHOKE3 otherwise."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/ForceGrip.h:RecoverPlayerGripPose",
+          "commit": "c85e4555373c",
+          "digest": "1cc91b1e1f5fd79c2b9a0c44ae34c46a52e04de1f750cdc2cc67ffdb1e4d7445"
+        },
+        {
+          "target": "src/game/jkx/weapon/ForceGrip.h:ReleaseGripHold",
+          "commit": "190b4a23ca03",
+          "digest": "7855afd89b2744e20397ed70d888a3f1f102c760886d14cba7b627ebe084fd06"
+        }
+      ],
+      "responsibility": "force.grip",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "UpdateAnimState/ReleaseGripHold",
+      "decision": "Limit release speed to 500 above rank one, end held pose and restore player animation subject to recovery, cinematic and script ownership."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/ForceLightning.h:BlockLightningJK3",
+          "commit": "5a73b003b2aa",
+          "digest": "3bf692b35587c4c3f81c18b640ecbf16b924e6f683ac6ba848921c72577cfae5"
+        }
+      ],
+      "responsibility": "force.lightning",
+      "variants": [
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "ForceLightningDamage",
+      "decision": "Evaluate JK3 saber defense for Jedi or player before applying lightning damage."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/ForceLightning.h:LightningHand",
+          "commit": "e164b694bd35",
+          "digest": "49b7a1a347a523203c833955acf00d2111cdd8b1ba9f8e3b456164c1a5ab85c8"
+        },
+        {
+          "target": "src/game/jkx/weapon/ForcePresentation.h:ClearForceArc",
+          "commit": "de26ec26cd4d",
+          "digest": "7288127f83a96b97c52c164eb79000289d1e58edc092955a21b1ed679faf7686"
+        },
+        {
+          "target": "src/game/jkx/weapon/ForcePresentation.h:PresentForceArc",
+          "commit": "de26ec26cd4d",
+          "digest": "17411e8a5a711066f937d4f94507992b9b2b23079a657b5cfce329b883843eb7"
+        },
+        {
+          "target": "src/game/jkx/weapon/ForcePresentation.h:PresentPlayerArc",
+          "commit": "1d370b52f9eb",
+          "digest": "869ac83a69348126dcbe3b54a5d968ddebdb4b2064fd9371b014f0985f7d299d"
+        }
+      ],
+      "responsibility": "force.lightning",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "PresentPlayerArc/PresentForceArc",
+      "decision": "Resolve casting hand, update active arc and remove expired rendering independently of hit resolution."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/ForcePresentation.h:ClearForceGlows",
+          "commit": "6df3a4798841",
+          "digest": "4ba9b172c092b4819a01eb5629680d589f156c1f807f7f612e835c7446935da5"
+        },
+        {
+          "target": "src/game/jkx/weapon/ForcePresentation.h:DrawForceGlow",
+          "commit": "6df3a4798841",
+          "digest": "c0f580af7c75f4dd04a361b11219af2b3c6a444bda4efb9e8ecb402af495d440"
+        },
+        {
+          "target": "src/game/jkx/weapon/ForcePresentation.h:FirstPersonForceView",
+          "commit": "6df3a4798841",
+          "digest": "420440783cbe8cd0a141f633499a2bbf36bbda356cb152f8876b87cdb8349998"
+        },
+        {
+          "target": "src/game/jkx/weapon/ForcePresentation.h:ForceHandOrigin",
+          "commit": "6df3a4798841",
+          "digest": "f4ee58f307f50af217a82f22699e0b5ee7cdaeb53592225a2f45347c5606d814"
+        }
+      ],
+      "responsibility": "force.cast-glow",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "DrawForceGlow/ClearForceGlows",
+      "decision": "Resolve first-person versus world hand coordinates for the cast cue, releasing unused handles."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/ForcePresentation.h:PlayForceCue",
+          "commit": "28023321c200",
+          "digest": "4f41bf9b321fb4580a98686dd69f51f62e89835de7e910bdb475bc63549e692d"
+        }
+      ],
+      "responsibility": "force.lifecycle",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "StartMove/TryFootwork/TryAttack",
+      "decision": "Reject duplicate-frame sound playback and look up Force cues in converted assets."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/ForcePresentation.h:PresentSight",
+          "commit": "358aeedae32e",
+          "digest": "d8baff379d0d70b693ef5f0a4bbe73d9da934bbce9dc797e57dd8f9f6adce15f"
+        }
+      ],
+      "responsibility": "force.seeing",
+      "variants": [
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "PresentSight",
+      "decision": "Apply Academy Sight presentation during its active interval."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/ForceSpeed.h:ForceMovementRate",
+          "commit": "e956f14363f8",
+          "digest": "b7b7dbd91342b39460c0b49d3593de41bc1c613905cab70a7835f190415c864c"
+        },
+        {
+          "target": "src/game/jkx/weapon/ForceSpeed.h:ForceSpeedScale",
+          "commit": "e956f14363f8",
+          "digest": "89cb65bf0cee5a503cb0bb8ddef7a198baa9ec1a9b50a7ca9880eef7738ea801"
+        },
+        {
+          "target": "src/game/jkx/weapon/ForceSpeed.h:PlayerForceTimeScale",
+          "commit": "2d81aaaa99fb",
+          "digest": "f98a237283ed0a81f5fe1c414e547744fa0ac3053e1c11e71217165c05ce39ca"
+        }
+      ],
+      "responsibility": "force.speed",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "ForceSpeed/RegenerateForce/FaceChaseGoal",
+      "decision": "Convert capped Speed rank to time scale and compensate active NPC movement relative to local player time."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/HitLocation.h:HitWeight",
+          "commit": "06b698e497f1",
+          "digest": "2b460759906405ffb0eb5e6eb97d8b67af1f82c43a81398d3f2b465c8bf1c516"
+        },
+        {
+          "target": "src/game/jkx/weapon/HitLocation.h:HumanoidHitWeight",
+          "commit": "f125c1dad417",
+          "digest": "a7d8d086f96f8084c27442dfa19c122435b40c6d17d4485a63a9db5a54a719cd"
+        },
+        {
+          "target": "src/game/jkx/weapon/HitLocation.h:NearHitMarker",
+          "commit": "f125c1dad417",
+          "digest": "ef225346101e41396afcda7882b0a9c31cb636af4541012e75adff3bc27877c5"
+        }
+      ],
+      "responsibility": "combat.hit-region",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "RecordLocationDamage/SaberDamageForTrace",
+      "decision": "Resolve humanoid marker proximity and regional damage weights including limb counters."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/JK2CombatPolicy.h:AimReflectedBolt",
+          "commit": "10b284b1dc0a",
+          "digest": "a36d15106409545c20efeb2f3fc9de56681e6bcd9fe92baf4297250e75de45c4"
+        },
+        {
+          "target": "src/game/jkx/weapon/JK2CombatPolicy.h:ReflectSaberBolt",
+          "commit": "a2baa16b4385",
+          "digest": "4cb331f620929da03ab6b274905dfab8f6ae5d657488827639b94a2b37b172f6"
+        }
+      ],
+      "responsibility": "saber.bolt-guard",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "ReflectedBoltDirection/TrySaberBoltParry",
+      "decision": "Separate defense-ranked reflection chance from chance to aim the reflected shot."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/JK2CombatPolicy.h:CanReflectMissile",
+          "commit": "1ee0d9c67005",
+          "digest": "7365daa2b2d4c455f7bb26c29ba31cf9e7f76b78ef351f56841f5471b979ba04"
+        }
+      ],
+      "responsibility": "saber.missile-deflection",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "Collide",
+      "decision": "Restrict DEMP2 and flechette reflection to easy difficulty."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/JK2CombatPolicy.h:GripCarrySpeed",
+          "commit": "190b4a23ca03",
+          "digest": "36aa058cf6563ebb7fe77a4405c63cf22a53a49c51d1f30178edddfeddfbebfd"
+        },
+        {
+          "target": "src/game/jkx/weapon/JK2CombatPolicy.h:GripDamage",
+          "commit": "d10fc8edb615",
+          "digest": "1bacabbeb1bf1c0701096fbcff0058cc81e42f59dc511ffa3674ef311e888203"
+        },
+        {
+          "target": "src/game/jkx/weapon/JK2CombatPolicy.h:GripFirstDelay",
+          "commit": "d10fc8edb615",
+          "digest": "593341013bc8e9952b5062d34affbab71f28c182c88be330d81848521c044593"
+        },
+        {
+          "target": "src/game/jkx/weapon/JK2CombatPolicy.h:GripTickDelay",
+          "commit": "d10fc8edb615",
+          "digest": "63b7af3e383a27429e4daac17401431fa2f69cc241f070c3d5ec1e943c234cd1"
+        }
+      ],
+      "responsibility": "force.grip",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "UpdateForcePower/UpdateJK2ForceGrip",
+      "decision": "Select carry rate, first delay and damage by rank. Random repeat cadence distinguishes player victims."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/JK2CombatPolicy.h:JediCanDodge",
+          "commit": "383cbeee58ba",
+          "digest": "55c29ab7dee22d48d7827bafa92281a7a43bc4b6c3e1f31119a5b4b37df4de8c"
+        }
+      ],
+      "responsibility": "jedi.dodge",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "SaberBlockAt",
+      "decision": "Permit crewman or lieutenant junior grade and higher for dodge consideration."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/JK2CombatPolicy.h:JediDirection",
+          "commit": "a9908b320cdf",
+          "digest": "45850773525257ad29b92cb3c8c0b965f911c1e8f86dffac45ff6f776edce0cc"
+        },
+        {
+          "target": "src/game/jkx/weapon/JK2CombatPolicy.h:JediThrowDirection",
+          "commit": "157e4f882bbe",
+          "digest": "69a7be6497f7260f41156f4901f0ae5e04cfd780fee0acd262dfc23428d79610"
+        }
+      ],
+      "responsibility": "jedi.distance",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "decision",
+      "caller": "TryFootwork",
+      "decision": "Compare gap and aggression for advance or retreat, separately matching thrown saber distance."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/JK2CombatPolicy.h:RangedAttackDebounce",
+          "commit": "59ba1e25dbc2",
+          "digest": "a5981ec7ebaa90cfaf37d09f5b8fcbafe7807d4c2f65e0fea1ed777eb73e1f51"
+        }
+      ],
+      "responsibility": "weapon.npc-fire",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "AttackRanged",
+      "decision": "Scale ranged attack debounce by difficulty, weapon and alternate mode."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/JK2CombatPolicy.h:SaberFlightSpeed",
+          "commit": "53373febd9d0",
+          "digest": "0784540013b597cc12ae2b82890f7a902146bc2a6f8954811dbeb20e45d863cd"
+        }
+      ],
+      "responsibility": "saber.throw-target",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "UpdateThrownSaber/RunThrownSaber",
+      "decision": "Select constant return speed or outbound homing speed by target, distance and throw rank."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/LooseSaber.cpp:CopyHiltState",
+          "commit": "2818fa897571",
+          "digest": "744caef06dad3e452514beed91c556a667e21e3f5b0c1c4770f7c37363199fbd"
+        },
+        {
+          "target": "src/game/jkx/weapon/LooseSaber.cpp:jkxLooseSaber::Release",
+          "commit": "2818fa897571",
+          "digest": "fb2d3a6a4b9d476d032c1e960234777bfce7150d90d0ab6cda9472085ce4f7b3"
+        },
+        {
+          "target": "src/game/jkx/weapon/LooseSaber.cpp:jkxLooseSaber::Spawn",
+          "commit": "2818fa897571",
+          "digest": "83cafba4877a5f7aaabb924f620018518884207ea4acacf729d1c49eb6bedcd6"
+        }
+      ],
+      "responsibility": "saber.disarm",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "ReleaseLooseHilt/OnDeath",
+      "decision": "Transfer flight keys to a nonblocking loose hilt thinker on relinquishing the weapon."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/LooseSaber.cpp:TraceHiltCheckpoint",
+          "commit": "573ecf2af5f6",
+          "digest": "217f68516a420d1da9042deb73c9bd8584b1da8de236858f9d899919534f05f9"
+        },
+        {
+          "target": "src/game/jkx/weapon/LooseSaber.cpp:jkxLooseSaber::Restore",
+          "commit": "2818fa897571",
+          "digest": "4c60c41c473a82e99c63bee52cf20d2d43347e5cfa7ddc8666868d0e273e7cc6"
+        },
+        {
+          "target": "src/game/jkx/weapon/LooseSaber.cpp:jkxLooseSaber::Save",
+          "commit": "2818fa897571",
+          "digest": "95e3e2ed8b4d175427da764528a4eb3453d619aa93444b449b50aadf6639bada"
+        }
+      ],
+      "responsibility": "saber.disarm",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "jkxLooseSaber::Save/Restore",
+      "decision": "Preserve wielder reference and emit optional checkpoints without relaunching the hilt."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/LooseSaber.cpp:jkxLooseSaber::Finish",
+          "commit": "2818fa897571",
+          "digest": "842dca3293d806e5c3fb9bcd9f9b65020cfc6b3459f404c8366f4abcc230b891"
+        },
+        {
+          "target": "src/game/jkx/weapon/LooseSaber.cpp:jkxLooseSaber::Take",
+          "commit": "2818fa897571",
+          "digest": "ace2dfef387f4a1c0fcde1dceb294206af3f2c234ef45fb77d6491d17fbfef4d"
+        }
+      ],
+      "responsibility": "saber.recall",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "jkxWeaponSaber::Spawn/Take",
+      "decision": "Reclaim loose hilt by spawn ID and clear owner flight bookkeeping on finish."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/LooseSaber.cpp:jkxLooseSaber::PositionModel",
+          "commit": "2818fa897571",
+          "digest": "0b087e33625c52037dda478311b2af153090dd763b69a55b1eb616ac511adce3"
+        },
+        {
+          "target": "src/game/jkx/weapon/LooseSaber.cpp:jkxLooseSaber::Think",
+          "commit": "2818fa897571",
+          "digest": "ce29003fcc4899c17837b77afa30732ec85108514e6fa35a18d0007a42cc172f"
+        }
+      ],
+      "responsibility": "saber.disarm",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "jkxLooseSaber::Think",
+      "decision": "Stop on owner loss, otherwise advance loose hilt and present model using current spin."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/PlayerSaber.inl:idPlayer::StartSaberAttackPose",
+          "commit": "ce55996c641b",
+          "digest": "87df3eb54bb01bcadfb1fba93e2b108ed47a14bacfc3cbfb5205cf69bb7c1102"
+        },
+        {
+          "target": "src/game/jkx/weapon/PlayerSaber.inl:idPlayer::StopSaberAttackPose",
+          "commit": "ce55996c641b",
+          "digest": "70ebed931fbe38e8bd63894b70ab4acc883426fab1dbdf6b9a59e80d4e1f0c33"
+        }
+      ],
+      "responsibility": "saber.playback",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "StaffKnockdown/ReactToSaberWound",
+      "decision": "Establish and release player saber attack pose around temporary full-body reactions."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/PlayerSaber.inl:idPlayer::TrySaberGuard",
+          "commit": "ce55996c641b",
+          "digest": "3a7f7cedc8d465e06ae978aab5bfa9356def24c25c53e1ad3cd1b31fd84b7895"
+        },
+        {
+          "target": "src/game/jkx/weapon/PlayerSaber.inl:idPlayer::TrySaberMeleeParry",
+          "commit": "ce55996c641b",
+          "digest": "46098bd85e8126ebc6da681d26a6ec7ef8803a92521367e2fd92965518cfbda8"
+        }
+      ],
+      "responsibility": "saber.parry",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "TryBladeParry/DeflectBolt",
+      "decision": "Request directional guard with Academy debounce and sustained-power exclusions."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberBlade.h:BounceReturningHilt",
+          "commit": "2818fa897571",
+          "digest": "72a48e7bd43c0357e1bcaac521faaa73b37520be9b8a71ab5da4542e14bf0e5d"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberBlade.h:ReturningHiltDistance",
+          "commit": "2818fa897571",
+          "digest": "a080818c7cf5e8e0a67d98c7d6f62fa774faed7b7c045e5264ed1b28a0db32aa"
+        }
+      ],
+      "responsibility": "saber.return",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "UpdateThrownSaber/RunThrownSaber",
+      "decision": "Cap inward travel to hand distance and consume finite obstruction retries."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberBlade.h:ClearSaberBlade",
+          "commit": "991deebed6c5",
+          "digest": "69c92d24fd6a2c219e364a71c613cb2ec1bb089bcb2cad8d15e8dca25666437f"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberBlade.h:ClearSaberLight",
+          "commit": "e4b731e635b4",
+          "digest": "f99bc081b012b4126497c14685a5c0c68b970400cc764cc01d34d60f10c366f5"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberBlade.h:PresentSaberBlade",
+          "commit": "991deebed6c5",
+          "digest": "50616b3a6eeba23af7927e3d75f48a1b364edfcac77a6c7c40346f99d1c21cbf"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberBlade.h:PresentSaberLight",
+          "commit": "e4b731e635b4",
+          "digest": "2db07e37c6c183fa4d915009f439112366b74625b5c3eefd39f2b1f7c331f9c2"
+        }
+      ],
+      "responsibility": "saber.blade",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "PresentSaberBlade/PresentSaberLight",
+      "decision": "Allocate and retire rendered blade and light independently from damage samples."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberBlade.h:ClearSaberLaunch",
+          "commit": "2818fa897571",
+          "digest": "0308a8d519d8b0fc40cb6b6aecfc2d01de63a360179cb1a0b63703483ceb39ff"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberBlade.h:SaberThrowHand",
+          "commit": "2818fa897571",
+          "digest": "5f583ec582a4600df8836bfa9063da720296258a4d2bdb5289a0b064bd9add8e"
+        }
+      ],
+      "responsibility": "saber.throw",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "LaunchSaber/LoseHeldSaber",
+      "decision": "Resolve throw hand and clear launch bookkeeping for next flight."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberBlade.h:FlyingHiltAngles",
+          "commit": "c198898c4716",
+          "digest": "db9d30e77f5ec49722c5ee8cd37fc4517601dc2b8373d3491ad5f0303d4484b0"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberBlade.h:HiltSpinSpeed",
+          "commit": "2818fa897571",
+          "digest": "2ccc62b3639953f241913a7dea5bddebce9da5e0c7421029fdb00733531a7e4e"
+        }
+      ],
+      "responsibility": "saber.throw",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "PresentThrownHilt/DropHilt",
+      "decision": "Spin outgoing hilt from launch yaw and age, orient returning hilt against flight direction."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberBlade.h:HasActiveSaber",
+          "commit": "93927ebe3fb0",
+          "digest": "239b7e42a8a66f011ed450462c3c673dcefa37f05752a0a205261000d1cb2b56"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberBlade.h:HasEquippedSaber",
+          "commit": "9c3619b8ca05",
+          "digest": "8738411c95d7d840cb1f8166fa5f5e6704e02d0ced637b09ef63c15944b04022"
+        }
+      ],
+      "responsibility": "saber.input",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "TrySurrender/CheckEnemyStealth",
+      "decision": "Separate equipped weapon identity from current blade ignition."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberBlade.h:InitDisarmAngles",
+          "commit": "e79f71eaaf94",
+          "digest": "124b96563b0b65cf1fd27ecd4cceee1a383390fd67e6b106c185287858095c68"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberBlade.h:LooseHiltAngles",
+          "commit": "2818fa897571",
+          "digest": "8dd5d18def48f4445d19610300c994597b8fcdfdf71fe9ecec2b0655645ee264"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberBlade.h:SetLooseHiltSpin",
+          "commit": "2818fa897571",
+          "digest": "1cc2354f64e709d06f2d536a19e1977aa6a6227ec0862fcae726a46658cc6002"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberBlade.h:StepDroppedHilt",
+          "commit": "2818fa897571",
+          "digest": "5c907fe3aa64214b9396990b278b9c449d3db2d3ce945758c7fdf8df1af4a54e"
+        }
+      ],
+      "responsibility": "saber.disarm-velocity",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "DropThrownHilt/DropHilt/LooseSaber::Think",
+      "decision": "Initialize dropped hilt rotation, randomize spin at bounce and step loose hilt against native collision."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberBlade.h:OutcastActorOrigin",
+          "commit": "bb5b7b5a8667",
+          "digest": "1f79d4038ec7e31fbc999909e3e17fa369014fcc79dbe0a9f01829d52715a6a6"
+        }
+      ],
+      "responsibility": "saber.bolt-guard",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "SaberStartMissileBlockCheck/TrySaberBoltParry",
+      "decision": "Convert native hull bottom to retail actor origin for defensive tests."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberBlade.h:PlayHiltSound",
+          "commit": "2818fa897571",
+          "digest": "5c10b7ad52036605d62101d9ea6293893c448154dae6792261b5327e7f15951b"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberBlade.h:SaberHumSample",
+          "commit": "76fb4195c0d6",
+          "digest": "5f6f55993bb5c4be86a19236dfa5d6166e90882254e5cc27bb2029171cc113f7"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberBlade.h:StopFlightSound",
+          "commit": "aa06de4610cc",
+          "digest": "0f25ce2876cd52c2960ba4199648543def2a1813585f04fdc0ddd9d5c2a8d6fd"
+        }
+      ],
+      "responsibility": "saber.hum",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "PlayHiltSound/StopFlightSound",
+      "decision": "Resolve hum sample and control sounds on independent hilt flight."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberBlade.h:SaberFlightModel",
+          "commit": "28023321c200",
+          "digest": "ae6172bcd0e6bc8b24a898d47800f5e7869d22313d4ae076e56d25fc8f4b4c99"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberBlade.h:SaberHiltDefinition",
+          "commit": "96f5e7820e27",
+          "digest": "97004c9f1fa350220342c553749573cf15974513810f0b1bbd5f5ed0cb899012"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberBlade.h:SaberHiltSocket",
+          "commit": "e79f71eaaf94",
+          "digest": "35574759d0cb758aec7e8d05efcca2f6d1b454e74672d0e3599b17fdfc2aa5f6"
+        }
+      ],
+      "responsibility": "saber.mount",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "PositionModel/PresentThrownHilt",
+      "decision": "Resolve hilt declaration, flight mesh and attachment from equipped actor."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberBlade.h:SaberWristObstructed",
+          "commit": "04fe296bcb74",
+          "digest": "3d01ae6db1e28efd7032b0d60dd0a0dd78e3530d0f0385e5114fe04b9a1e8dcd"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberBlade.h:TraceHeldBlade",
+          "commit": "04fe296bcb74",
+          "digest": "3a36a9d023990d7d612394bac195c0f7be2bf23d7d27bf591db7956422a025a4"
+        }
+      ],
+      "responsibility": "saber.blade-history",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "UpdateSecondBlade/ReadBlade",
+      "decision": "Suppress effective blade length when the wrist-to-base path is blocked."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberBlade.h:TraceSaberCatch",
+          "commit": "2818fa897571",
+          "digest": "be5dba48758b026989b6c3734c072b0c57ee911a0fc2fba7d84f07fd4594b9d9"
+        }
+      ],
+      "responsibility": "saber.catch",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "UpdateThrownSaber/RunThrownSaber",
+      "decision": "Trace hand approach to test catch clearance."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberBodyTrace.h:ContactDistance@1",
+          "commit": "40d3f0638782",
+          "digest": "27ba917445ce0d42b7634e3b46348b4f4b18e99573a33d6527b18a1330f993d9"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberBodyTrace.h:ContactDistance@2",
+          "commit": "5956626495c7",
+          "digest": "7d9a53556ba8277a3feb22b677bb6527c76546c26ce0fe0f3cf19f2d3be030ce"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberBodyTrace.h:Outside",
+          "commit": "d84f4d54d5fc",
+          "digest": "4535b81e74f71e8f0a06fb6dffdb182ccb4bfb8ebd874e33bd0730630e4dd8a5"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberBodyTrace.h:Set",
+          "commit": "bb36bd476328",
+          "digest": "782a468d7713e2cb0f11a895c593cde6becc4b4e30733f92f3a1edd725562687"
+        }
+      ],
+      "responsibility": "saber.depth",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "SaberDamageForTrace/saberTracePose_t::Trace",
+      "decision": "Compare contact distances along the swept segment and bound per-body intervals."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberBodyTrace.h:SaberBodyIntervals",
+          "commit": "6b376dd8676d",
+          "digest": "0d075567c1f75e9c9c14f79ab88a22c5801f48b3c55361601055123367534871"
+        }
+      ],
+      "responsibility": "saber.depth",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "TraceSaberBody",
+      "decision": "Build ordered body penetration intervals before damage."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberBodyTrace.h:SaberClashForSweep",
+          "commit": "9e72ce1bd1ae",
+          "digest": "2d4d5e9f1c5531007750de3cc21351236d684d1879cd34e41a7d5a77d48af1a1"
+        }
+      ],
+      "responsibility": "saber.clash",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "ResolveContacts",
+      "decision": "Order participants by attacker index to avoid counting reciprocal clashes twice."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberEquipment.h:BindSabersJK3",
+          "commit": "1fa18b8b24a5",
+          "digest": "a479b034741eb2ddd129d3d7367e7751aef90d255e11b0d93165d8013234bda4"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberEquipment.h:SaberDefinition",
+          "commit": "1fa18b8b24a5",
+          "digest": "a3bfbdd686945610e93cabfb3ea1a2060ef4abfc0c46c76b1fecaf20decfaccf"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberEquipment.h:ValidHilt",
+          "commit": "1fa18b8b24a5",
+          "digest": "37c10e7c7cf0aa6a5645504f4c71e53750a49308003e8b45436b83361647413d"
+        }
+      ],
+      "responsibility": "saber.profile-parse",
+      "variants": [
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "BindPlayerSabers/SetSaber",
+      "decision": "Validate hilt names and equipment combinations before binding Academy profile restrictions into actor state."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberEquipment.h:SaberStyleBits",
+          "commit": "edc7b8d5cb92",
+          "digest": "94235102efb800fa999336960111e5f9c407e642956cdb68043c13b787e5a614"
+        }
+      ],
+      "responsibility": "network.snapshot",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "WriteHeldMove/ReadHeldMove",
+      "decision": "Use three style bits for Academy styles and two for Outcast."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberLock.h:AdvanceLockFrame",
+          "commit": "169aa95712c7",
+          "digest": "a46f41701e438a3a32e798172c55482209e606e2de0149d11585909871b1a1a8"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberLock.h:LockStep",
+          "commit": "9659d1343c95",
+          "digest": "38cdcb31657f0cbc423978abadc0247a1718239a53cafdad39f1455fb4b12f86"
+        }
+      ],
+      "responsibility": "saber.lock-pressure",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "PredictLockBreak/UpdateSaberLock",
+      "decision": "Reject negative strength, reverse progression for CCW and BF2 and detect crossing a terminal frame."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberLock.h:ClashPower",
+          "commit": "7390ad3862e0",
+          "digest": "88b989dcceb4934f4eb80f2ece4e3e5683d3e6e72540acf551e61cba12924c55"
+        }
+      ],
+      "responsibility": "saber.move-power",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "ResolveContacts",
+      "decision": "Downgrade power-three specials against a master defender."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberLock.h:GuardLockEligible",
+          "commit": "4a387e2f00e2",
+          "digest": "f806602c94c13c2f3abd1dc3e4e5cc5919b131f012572bfdb156a49d19eec459"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberLock.h:LockForCut",
+          "commit": "9659d1343c95",
+          "digest": "877cab8f1cfd04bd1780db57a584b6c561ece4196f26f4ef326638983a368e58"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberLock.h:LockLeadCut",
+          "commit": "198c85c14ad7",
+          "digest": "3b81b66a67de67c6452ca96e856d02544b712d6c508b3ba58ba680e65fae9282"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:LockCutForPose",
+          "commit": "2818fa897571",
+          "digest": "7e2c2649fc33bf32a148b69e7238ceaddb95c3e3c291c617368a5ebeffa69328"
+        }
+      ],
+      "responsibility": "saber.lock-entry",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "ResolveContacts",
+      "decision": "Check active guard and random eligibility, prioritize lead cuts and derive lock direction from attack poses."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberLock.h:LockClip",
+          "commit": "9659d1343c95",
+          "digest": "79d5653a966f18d3743207cf556a8466704685059ea2ba3d0794c6e664b6a647"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberLock.h:LockPair",
+          "commit": "9659d1343c95",
+          "digest": "cef8ea69e4859700838965b2e3ba0fba776f1c640364832c87959582975b85d8"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::HeldLockClip",
+          "commit": "a0022ba57621",
+          "digest": "f50e547113dafdc51babd07dea48177322880bb388ef8b89e60a613817921915"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::PlayingLock",
+          "commit": "a0022ba57621",
+          "digest": "569611954d98ce4ac6f4d5e973ea745dfdd27b53b652eb86512da7d8eda8a920"
+        }
+      ],
+      "responsibility": "saber.lock-pose",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "BeginSaberLock/PredictLockPose/ShowFrame",
+      "decision": "Pair opposing lock clips and verify torso animation against the active Academy override or default pose."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberLock.h:LockFinisher",
+          "commit": "4a4a25a63362",
+          "digest": "38215933e10305592cedb2977d21942a5e7d92df08dd7e8097a966c532b1c5b3"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:idPlayer::Event_SaberHandFinisher",
+          "commit": "2818fa897571",
+          "digest": "690dc60209735b6d0a772470b40d8e1d4c1fc0c8a9e1caa6b1526ec117122d12"
+        }
+      ],
+      "responsibility": "saber.lock-release",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "UpdateSaberLock/EV_SaberHandFinisher",
+      "decision": "Gate finishing blow by pose, offense draw and health. Delayed severing requires living victim and valid victor."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberLock.h:LockRelease",
+          "commit": "b1fc70b6ab99",
+          "digest": "f0a95dde7bcc7a645fb573db00c65f2e87b293c3e6d9360f9f025b0546c4e6ef"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:LockReleaseDuration",
+          "commit": "7c761f2fe21b",
+          "digest": "e021dfa01272c8fe9fd3df06eef45fe8f18b44be15c262c56a94eb7aa14e5e23"
+        }
+      ],
+      "responsibility": "saber.lock-release",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "BreakSaberLock/PlayLockRelease/PredictLockPose",
+      "decision": "Select paired response from win or draw and derive playback deadline from native clip rate."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:AdjustSaberDamage",
+          "commit": "0097ad313e32",
+          "digest": "d4b31fb537a7d0e245175e4e56a4569c45e191b25876ef73dfca78b89c0c2f45"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:SaberTimeSlowed",
+          "commit": "2f3a44132139",
+          "digest": "ba3d569680cb2b30d6e40c33cf94b5f6e9025f43c17a155ea1a8835a30d1b6cc"
+        }
+      ],
+      "responsibility": "saber.accumulate",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "SubmitThrow/SubmitBlade",
+      "decision": "Apply realistic-combat damage override and consult actual game time scale before accumulating sweep damage."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:ApplyReflectionSpread",
+          "commit": "c575af5f4783",
+          "digest": "22df8c895d38b8c7ddbe0fb750e2eda46361e378e2733420a9815cf2327a1376"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::ReflectedBoltDirection",
+          "commit": "10b284b1dc0a",
+          "digest": "e833dc55ae6c855aa6dc7c277f45130341912b24b9e71e167b45359118205c2a"
+        }
+      ],
+      "responsibility": "saber.missile-deflection",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "DeflectBolt/ResolveFlightMissiles",
+      "decision": "Aim toward shooter or scatter reflected direction with Academy-specific perturbation policy."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:Bind",
+          "commit": "bb36bd476328",
+          "digest": "a5b54b96b0f61fcd6d91333f5e2e263401f9830643fd8770d6747c2a3cdfae75"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:Trace",
+          "commit": "bb36bd476328",
+          "digest": "e937fd3a8a842a756dc2ad7c009a7b1aab0bff369c96f4c5153b56865fc9da3f"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:~saberTracePose_t",
+          "commit": "bb36bd476328",
+          "digest": "fbcc38ccd13062af25bf6b1e76113388c0812963e48ad8e68a770ef21369e43f"
+        }
+      ],
+      "responsibility": "saber.depth",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "SaberDamageForTrace",
+      "decision": "Bind temporary trace poses, query intervals and release temporary pose data on scope exit."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:BladeGuardBounds",
+          "commit": "fb587ebb5395",
+          "digest": "a555af55ec1e63411454136e476a72e6d325820bab4b9765de3623c62c788907"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:CollectHeldGuards",
+          "commit": "2818fa897571",
+          "digest": "cb22310163cea1b7a1c3a3b00643367139c1ff190e0ddddd855eab11343fa81f"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:GuardHit",
+          "commit": "fb587ebb5395",
+          "digest": "620fba9aa1c5a3c49e31c986ba89b44d7c79efbc3f603563ea8bf5d14a5f927b"
+        }
+      ],
+      "responsibility": "saber.intercept",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "TraceSaberDamage/SaberDamageForTrace",
+      "decision": "Adapt WP_SaberDamageTrace. Collect eligible held guards and test blade overlap against bounds expanded by defensive move."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:CompareWielders",
+          "commit": "6b376dd8676d",
+          "digest": "823ccb4986edd7da3700e308b528899c53a4581d032b101066b556f19d949d1c"
+        }
+      ],
+      "responsibility": "saber.contact",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "ResolveContacts",
+      "decision": "Order samples by wielder and blade for stable processing."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:FindHiltShove",
+          "commit": "05f66dab02ae",
+          "digest": "5540decd0fb365f7e5ca838bbe9f67e8449fd3f19fd18b35fa30642f1e5a6c14"
+        }
+      ],
+      "responsibility": "saber.hilt-impact",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "ResolveContacts",
+      "decision": "Test old hilt reach against nearby victims independently of edge damage."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:FirstBodyContact",
+          "commit": "4a15a0b3313f",
+          "digest": "dcf593ddf6049bfd52979a7f1dd07af985d1e5cb9b28001ad9cad5a35c2e4d06"
+        }
+      ],
+      "responsibility": "saber.depth",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "PrepareDuelDamage/PredictAttackBounce",
+      "decision": "Find earliest victim contact for body versus guard precedence."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:HeldController",
+          "commit": "9659d1343c95",
+          "digest": "451e144fa08b36adf633bc705596f92e33447b347bae9e472d3c6768a602c2dc"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::IsPaired",
+          "commit": "1ed6b277bf69",
+          "digest": "2b72be6f8741324db26e43d62f108fd4b82bbe5481fedd382a472aa9e949a1ec"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.h:Paired",
+          "commit": "9659d1343c95",
+          "digest": "66e6d307dc90c8b4930ee57a10f6882da5d249a7b2d9631cc846e451a82fe9bf"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.h:PairedWith",
+          "commit": "9d45aea12693",
+          "digest": "6977b47898c92ff2eb50e9784a33d4c9be3c714fe58d39b37a279dfa5b790f55"
+        }
+      ],
+      "responsibility": "saber.lock-entry",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "TryFootwork/AttackDecide/ResistJediThrow",
+      "decision": "Resolve active weapon or Jedi controller and distinguish any pairing from the specific opposing participant."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:LockBodyFraction",
+          "commit": "f59ccc0ec476",
+          "digest": "d1696e437c99995c2136b958b4595155ff97dd78a3535067348bffa5a30c0108"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:StandingTop",
+          "commit": "2818fa897571",
+          "digest": "9f5d4001c39e8671f38d4995f872f00847fc072de5ceddef7fba70e4e58e83f7"
+        }
+      ],
+      "responsibility": "saber.lock-entry",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "AlignLock/BeginSaberLock",
+      "decision": "Compute standing hull clearance and clip approach for lock alignment."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:LockFamilyJK3",
+          "commit": "a0022ba57621",
+          "digest": "7a339dcd2bfa4455b422f13c89e9e57d4ad7ddea2050797d1f054b0661270d3d"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:LockStyleJK3",
+          "commit": "a0022ba57621",
+          "digest": "d8ae656b5f75a2fa84f205b600f55d1bd1d04e09fad358c41fff447a56eb0de9"
+        }
+      ],
+      "responsibility": "saber.lock-pose",
+      "variants": [
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "BeginSaberLock",
+      "decision": "Select Academy lock family from single, dual or staff equipment."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:PlayLockExertion",
+          "commit": "00081a2cf2bf",
+          "digest": "e9652a2313f1693e38126330a85f8a282ca8bff714cb8ed4508e487e6946cb89"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:PlayLockLossVoice",
+          "commit": "f9d994c4ee48",
+          "digest": "da8b90a5e0ad5a510ad9a14b7dd6dc75f13d03afc282aecd5e270b13735b11db"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:PlayLockReaction",
+          "commit": "00081a2cf2bf",
+          "digest": "8b122f5aecad71b5443aaf088e3f335713d194beffe232c427f9b11f383b2152"
+        }
+      ],
+      "responsibility": "saber.lock-release",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "UpdateSaberLock/BreakSaberLock",
+      "decision": "Request exertion, loss voice and reaction animation according to lock state."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:RejectLock",
+          "commit": "f3ed81e40277",
+          "digest": "6a51c224c6e0dca70b0bd4ec7b5c4ad6fac62f4d11db21996e590e6c1b5bc09f"
+        }
+      ],
+      "responsibility": "saber.lock-entry",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "BeginSaberLock/ResolveContacts",
+      "decision": "Optional battle-log diagnostics for rejected locks, independent of eligibility."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:SaberAllies",
+          "commit": "e4b5b144c022",
+          "digest": "04ce608937df213a87f672a6e64c47e08a1ac3cf7e8500136564015f7466ee06"
+        }
+      ],
+      "responsibility": "saber.contact",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "CollectHeldGuards/SaberDamageForTrace/BeginSaberLock",
+      "decision": "Distinguish network participants from campaign allies when filtering contacts."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:SaberSweepDirection",
+          "commit": "44dcef6a4328",
+          "digest": "9498b81bb8d63f8277b3b5a33b44fd2b01ef32f6957b34c24e24f863beedb085"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:SampleMovingBlade",
+          "commit": "44dcef6a4328",
+          "digest": "d5fce6b15567d066dbc05536c49ffbd307893389f6aeb76cbce3711095a54a49"
+        }
+      ],
+      "responsibility": "saber.blade-history",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "TraceSaberDamage",
+      "decision": "Interpolate normalized sweep angles between samples instead of treating tip travel as a straight chord."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:SaberTraceRadius",
+          "commit": "d53bc16658b7",
+          "digest": "357b522abc9f8a0103c78fd650f4457ff93bcfba7f77d42685c2c77579d3d30c"
+        }
+      ],
+      "responsibility": "saber.contact",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "SaberDamageForTrace",
+      "decision": "Select trace radius by player, ally and NPC identity."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:jkx::MeleeParryClip",
+          "commit": "7f8a545eb5cc",
+          "digest": "cdeec727127357e6807df462b36a02a1f9b391c19dd3a85f169bf43b55727499"
+        }
+      ],
+      "responsibility": "saber.parry",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "TrySaberMeleeParry/DecideGuards",
+      "decision": "Map incoming melee contact to parry clip relative to defender sight pose."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:jkx::ThrownAimPoint",
+          "commit": "cdf3dc3bf458",
+          "digest": "e30efad838efaaf3f5e7533d50c0224edc9c5299a7bab42dfc6fa08f571a8be6"
+        }
+      ],
+      "responsibility": "saber.throw-target",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "ThrownSaberAim/LaunchSaber/ThrowTarget",
+      "decision": "Use hand for close aim and sight origin at or beyond 100 units when posed."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::AllowForceThrow",
+          "commit": "f632ac1e1863",
+          "digest": "d36920c3131765e3444ab41b5f313684840d48b546ad7e8022f106c2c432b608"
+        }
+      ],
+      "responsibility": "force.throw",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "ForceThrow",
+      "decision": "Reject pulls or weak pushes during paired saber actions, allow rank-three push to interrupt."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::BeginKyleGrab",
+          "commit": "105c97c93596",
+          "digest": "98c636fca1ff2031c38c8c352e0e61a3c97c6430c4a9c11376b6f1dc179464ab"
+        }
+      ],
+      "responsibility": "jedi.attack",
+      "variants": [
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "InSpecialMoveJK3",
+      "decision": "Establish paired attacker and victim control for Kyle grab instead of ordinary saber lock."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Bounce",
+          "commit": "4dee173ce3b1",
+          "digest": "2ebb2931a6f379818f79ac148710c9b8d74cb2d6834ab20912810cb5dbf86106"
+        }
+      ],
+      "responsibility": "saber.bounce",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "DecideGuards/ResolveContacts",
+      "decision": "Select recoil by current attack start quadrant."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Clip",
+          "commit": "4dee173ce3b1",
+          "digest": "7ea6a203a9b9f406c56991caec87f587c61113209f02c41231e9cbb4a305f878"
+        }
+      ],
+      "responsibility": "saber.playback",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "StartMove/HasProtectedPainPose",
+      "decision": "Resolve style-specific animation including dual and staff substitutions."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Committed",
+          "commit": "3439b1eda2e1",
+          "digest": "bccf537e474ff445c69ad6e931ec31f433091bc3fce75b4de465403135c90e99"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@2",
+          "commit": "4dee173ce3b1",
+          "digest": "4bf51bb8836b47693150c9f25a202f21e27602400117db4a1e7f4f18bb7ce98f"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Special",
+          "commit": "4dee173ce3b1",
+          "digest": "ec0d8b534632fd2680ddf3f2c2397bf30fcd7b9f5a086344bea640866e43c327"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.h:EndTime",
+          "commit": "3439b1eda2e1",
+          "digest": "bd47137147921fa6f045fc4f81634fd2f9ad8677464241ad56f12725f4132bb5"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.h:StartTime",
+          "commit": "3439b1eda2e1",
+          "digest": "7dd66359da4b84bed60d1ed930f155d639eeacf8c60692cae884764668fdd9b9"
+        }
+      ],
+      "responsibility": "saber.phase",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "CanMove/JumpWithClearance/StartSpecial",
+      "decision": "Use current move deadlines and clip identity to determine commitment and special phase."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Defense",
+          "commit": "4dee173ce3b1",
+          "digest": "707a2ceab65a96b0c88b5fbc2e58c05c09935a27c0b7232f23d0e50b1c25ccb4"
+        }
+      ],
+      "responsibility": "saber.guard-clip",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "SaberBlockAt/DecideGuards",
+      "decision": "Select guard animation range for broken, reflected or ordinary parry."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Discontinuity",
+          "commit": "9659d1343c95",
+          "digest": "eacbefbc2ed60acfa651fcda2c8fb95c8f8606eb0bfb6142cb5c8a5d0c4130b5"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::ResetBladeSample",
+          "commit": "acb7e7b9b6e4",
+          "digest": "87959fe03478b3f3611e1a225c5303b22531528cf71adea79b8e7356ab68a1d6"
+        }
+      ],
+      "responsibility": "saber.blade-history",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "Teleport/Event_SetWorldOrigin/Event_SetOrigin",
+      "decision": "Invalidate blade samples across discontinuous actor transforms."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::IgnoreRearBolt",
+          "commit": "8d1407a5d5fd",
+          "digest": "10fddb43d3daca37a37847855b577948809f32f4fddbbdecb8501f921a8449eb"
+        }
+      ],
+      "responsibility": "saber.bolt-guard",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "GetTraceClipModels",
+      "decision": "Suppress rear projectile guard collision for qualifying saber wielders using facing threshold."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::InKnockaway",
+          "commit": "02bb498f6987",
+          "digest": "bbecaa5e6fb18ee1c456dd2227bc6db92e42cd819ef439303c20082b5c5cca0c"
+        }
+      ],
+      "responsibility": "saber.knockaway",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "ConsumeSaberEvents",
+      "decision": "Inspect active wielder move before applying knockaway event consequences."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::PlaySwingSound",
+          "commit": "a6ee35dc03e8",
+          "digest": "c5382f26b4be231e2f597976a3dc756da6f7cbf93d42fb292d916ec92b418c9a"
+        }
+      ],
+      "responsibility": "saber.playback",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "jkxSaberMoveController::Play",
+      "decision": "Play swing audio for the selected attack."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::ProbeVictims",
+          "commit": "44dcef6a4328",
+          "digest": "9faa73015b1f31bc92161d3840644bc3e5dba482965a6c956112b5dbb2e75aa7"
+        }
+      ],
+      "responsibility": "saber.contact",
+      "variants": [],
+      "kind": "unresolved",
+      "caller": "Cmd_TestHitMaterials_f",
+      "decision": "Diagnostic probe only. No ordinary combat consumer established."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::PushSaberLock",
+          "commit": "01ea591e93e3",
+          "digest": "4a1f89785f3dce5a6cedd94c1cb0436e872cddeb9a385a5e3fb1cd447d487f1b"
+        }
+      ],
+      "responsibility": "saber.lock-pressure",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "ApplyImpulseCommand",
+      "decision": "Validate active multiplayer lock frame, deadline and Force rank before adding pressure."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::ReadLock",
+          "commit": "bd5b569d145e",
+          "digest": "f5265f61e9c45ea3a14323b9063ebaff4180a32cb0ba59eb456efe30a03425df"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::WriteLock",
+          "commit": "bd5b569d145e",
+          "digest": "dd47fec27decae9b8ec32e337d33cb49169076c8ea90495966e0e7a888a12203"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.h:RestoreMove",
+          "commit": "e4b5b144c022",
+          "digest": "1364b2ae6aee6a21d3b75004ee2420e161bdf208e6730cec97976546c5ab1e5d"
+        }
+      ],
+      "responsibility": "network.snapshot",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "WriteHeldMove/ReadHeldMove",
+      "decision": "Serialize paired pose, partner and lock timing and restore received move, chain and deadlines."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Reflect",
+          "commit": "c74b8bd3fa44",
+          "digest": "819b2aac08c1fd163dee020f13fab856e846eebff4343c78bcfb4b8cf6df8068"
+        }
+      ],
+      "responsibility": "saber.guard-clip",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "TrySaberBoltParry/DeflectBolt",
+      "decision": "Choose lower or upper missile reflection clip by vertical displacement and side."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::ReplayGuard",
+          "commit": "fb587ebb5395",
+          "digest": "f9055648e5c6de0d53d0b09632a442dc7433c359cb24ca3ce49ec24b43b46d58"
+        }
+      ],
+      "responsibility": "saber.intercept",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "ReplayBladeContact",
+      "decision": "Re-evaluate crossing and guard bounds for replayed blade without creating another authoritative hit."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Reset",
+          "commit": "3439b1eda2e1",
+          "digest": "80e45714758f7c51ca127a44ee7c77f1c98a4a8220025ab11e60c1d4ab4432ed"
+        }
+      ],
+      "responsibility": "saber.playback",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "jkxJedi/WeaponSaber::StopSwing",
+      "decision": "Restore ready move and clear both deadlines on cancellation."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Restore",
+          "commit": "9659d1343c95",
+          "digest": "c8e302f2b67d97448214d012911f68a9fcd330f9488a9fe2645e45c1c028da5f"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Save",
+          "commit": "9659d1343c95",
+          "digest": "b026c3cb0c4cb58ddcafd80e7971643dc6353424b082d6d06e5ef076627751c4"
+        }
+      ],
+      "responsibility": "saber.playback",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "jkxJedi::Save/Restore/jkxWeaponSaber::Save/Restore",
+      "decision": "Persist saber controller state and deadlines independently of entity presentation."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::RestoreLockPose",
+          "commit": "90e7df4a88a2",
+          "digest": "f414e3c6713404a5d82a55f80f8cb0f75187c72e7dfb78a61fd90b4b8baff15b"
+        }
+      ],
+      "responsibility": "saber.lock-pose",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "BindRestoredModels/Restore",
+      "decision": "Restore held frame only while current animation agrees with saved paired pose."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Start",
+          "commit": "4dee173ce3b1",
+          "digest": "5daf306a96400673be31f0e9e9b14b4a7b3256178f5dd1d6b196a7b63f85a23a"
+        }
+      ],
+      "responsibility": "saber.transition",
+      "variants": [],
+      "kind": "unresolved",
+      "caller": "jkxSaberMoveController::Start",
+      "decision": "No verified runtime call to the start-quadrant wrapper. AttackMoveForQuad is consumed directly."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.h:Play",
+          "commit": "3439b1eda2e1",
+          "digest": "c0c4f294137ede92d1adf55f2504557601ef50f89e87032952f0a47e691a2d79"
+        }
+      ],
+      "responsibility": "saber.playback",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "jkxJedi::StartMove/jkxWeaponSaber::StartMove",
+      "decision": "Adapt PM_SetSaberMove. Only commit move after eligibility, clip and native channel binding succeed."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::SubmitThrow",
+          "commit": "2818fa897571",
+          "digest": "c186437105e1c721b000bb7102f07cd7355b0ceb311b4fa80a427b8b701acf73"
+        }
+      ],
+      "responsibility": "saber.contact",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "PresentThrownHilt/PresentThrownBlade",
+      "decision": "Submit current-frame flying blade contacts only on campaign authority."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::TracePose",
+          "commit": "4dee173ce3b1",
+          "digest": "f7cdf7f8237cd787fc9b999041788be3ffb9d44d8a259fec15d6ba0860ce3f71"
+        }
+      ],
+      "responsibility": "saber.blade-history",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "UpdateBlade/PresentBlade",
+      "decision": "Optional new-frame animation and sample trace for duel diagnostics."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::UsesAcademyReturns",
+          "commit": "058a284f196c",
+          "digest": "9b714e1262cb5a4922dcb55d49b02988b184bbd16ebac9788c7d98f8864aa6a4"
+        }
+      ],
+      "responsibility": "saber.return",
+      "variants": [
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "MayStart/SubmitThrow/ApplyReflectionSpread",
+      "decision": "Select Academy SP action policy from actor title and runtime mode."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.h:Blocking",
+          "commit": "3439b1eda2e1",
+          "digest": "71c0a9cc9d026fa5fdf321d3babad00e883229db6024e9ffa5dee720b08bd628"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.h:Current",
+          "commit": "3439b1eda2e1",
+          "digest": "984c458ff842bdbf07c30bfa94f1d5d7141f604bd913cff07db2a902ee26e901"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.h:LockWeaponUntil",
+          "commit": "f98fe6e4f5a7",
+          "digest": "44699c364719a88a9c43bc6e127c06de771a88a942187a755aa3a6179558d5cc"
+        }
+      ],
+      "responsibility": "saber.playback",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "CheckDecreaseSaberAnimLevel/BeginMove/WeaponBusy",
+      "decision": "Read active guard, move identity and maximum of release and post-lock deadlines."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.h:ChainCount",
+          "commit": "e4b5b144c022",
+          "digest": "5cb14297b252032c96a44d8e693ea229829561a9a9977d2805c8188eb96f1c0c"
+        }
+      ],
+      "responsibility": "network.snapshot",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "WriteHeldMove/AdvanceRemoteWindup",
+      "decision": "Carry swing count through remote windup and held move replication."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveController.h:FlyingHiltMask",
+          "commit": "32480346909c",
+          "digest": "24f18940c10bf1c302abe733c0fd033f8a6bbbc1f3734197bda8bdd2ff6a893a"
+        }
+      ],
+      "responsibility": "saber.intercept",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "UpdateThrownSaber/RunThrownSaber",
+      "decision": "Include held guard contents in flight mask only when blade is lit."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveData.h:AttackAgainstGuard",
+          "commit": "058a284f196c",
+          "digest": "a6df85ffd7f26a3023565efcc81748ac8e16197e29c8b2815e858798967136e1"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberMoveData.h:AttackingAtClash",
+          "commit": "058a284f196c",
+          "digest": "db9cfbea85bf57f6e3753ae73e4c412e63bcf7858cc2419db5acdbe970ee38d9"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberMoveData.h:DefendingAtClash",
+          "commit": "56d3e9038de6",
+          "digest": "0d758474f2a0444c66f88859504fa8cd4e7653ca0f4dbd311cedce9bbc063ae5"
+        }
+      ],
+      "responsibility": "saber.parry",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "DecideGuards/ResolveContacts",
+      "decision": "Classify incoming cuts by power and Academy special status before allowing guard interaction."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveData.h:BrokenGuardDisarm",
+          "commit": "058a284f196c",
+          "digest": "739690544bad7d65c408b9cf9928850d3cff7683dd818967885b9bd4fb1f0cfc"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberMoveData.h:CanDisarmOnParry",
+          "commit": "167da4fb77da",
+          "digest": "311677954f29a0ffc361120110718c96a8bfdf229a348c47770f27e6a669a30b"
+        }
+      ],
+      "responsibility": "saber.disarm",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "ResolveContacts",
+      "decision": "Gate broken-guard disarm on low defense plus NPC attack or realistic-combat setting."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveData.h:CanDeflectCut",
+          "commit": "9019548bfc1e",
+          "digest": "f017c65c23ce387433328d02ed7ab21ec3bb60434cd49a1ef6dcd39756961b03"
+        }
+      ],
+      "responsibility": "saber.deflect",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "ResolveContacts",
+      "decision": "Require eligible attack-versus-guard pairing for deflected cut."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveData.h:CanStartJumpAttack",
+          "commit": "058a284f196c",
+          "digest": "070fd2eed74f04f938555454c268ed16f927682b7261f6ca8ad13aa657c17ed3"
+        }
+      ],
+      "responsibility": "saber.strong-leap",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "MayStart/AdvanceSaberAttack",
+      "decision": "Limit jump attack conversion to eligible move or transition within first 500 ms."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveData.h:FrontalSaberCut",
+          "commit": "3b7c77b584f4",
+          "digest": "003da0418abe5ff6ec71ac1011d1228de9b6354047b7560f524ab99b8c62a9ef"
+        }
+      ],
+      "responsibility": "saber.direction",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "AttackForEnemyPos/AimedPlayerCut",
+      "decision": "Use lateral projection thresholds to choose cardinal or diagonal frontal attacks."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveData.h:GuardSkillDraw",
+          "commit": "3951fb0bd96c",
+          "digest": "a16c209bd79c4ee527b1c8c5c67b98469174656ffd318116000981cf1aef59d6"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberMoveData.h:WeakGuardBreak",
+          "commit": "6ea4bb17de69",
+          "digest": "4dadf954fe589ca3b25c296e23505905bfee2bf44459e03289d752dd65abd9d1"
+        }
+      ],
+      "responsibility": "saber.broken-response",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "ResolveContacts",
+      "decision": "Use skill-scaled draw and narrow dot-product interval for weak guard break and follow-up."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveData.h:PlayerCanRoll",
+          "commit": "859b5ad0560b",
+          "digest": "8277ca26b0e3c9dc9bef62647ac7f2f303ecc08208104d2aa67db771f54fbff5"
+        }
+      ],
+      "responsibility": "player.roll",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "TryRoll",
+      "decision": "Check attacking and starting move eligibility before granting roll."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberMoveData.h:SpecialDamageWindow",
+          "commit": "0c1d1277946c",
+          "digest": "969f16af1cdde2b06fe0b7fa008a9e7c14dfea06ed1218eec51251c241674a19"
+        }
+      ],
+      "responsibility": "saber.attack-window",
+      "variants": [],
+      "kind": "unresolved",
+      "caller": "SpecialDamageWindow",
+      "decision": "No production caller of aggregate special damage window. Direct flip checks reviewed separately."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberOffense.h:Begin",
+          "commit": "83de1684abd7",
+          "digest": "2482035c90fb8749749cb8eb333261189bff3477d69a19685ca50298ac51f17d"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberOffense.h:Cancel",
+          "commit": "83de1684abd7",
+          "digest": "14ca164d13bd43dab820fa675ca9483e017f12a214b66ec41295925cb0f509f9"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberOffense.h:IsActive",
+          "commit": "f5fb2abac5d9",
+          "digest": "b3f0f1596a9fefc689f7b181d6b91ffc4e1f9d4b6b43c7219fe3132bc3cfad2d"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberSweep.h:SaberOffenseSupported",
+          "commit": "83de1684abd7",
+          "digest": "f5679a6706aea69bcbe42151733af4449d7216aa3cb113c6899d0f2de4775214"
+        }
+      ],
+      "responsibility": "saber.contact",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "StartSpecial/AdvanceSaberAttack",
+      "decision": "Gate swing lifetime by rank and duration and support early cancellation."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberOffense.h:BreaksOrdinaryGuard",
+          "commit": "0baaa8ad809b",
+          "digest": "95c75329f0cb0cf1e38670b957ff462cf972cce6e52785b21812306cc8bddfc8"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberOffense.h:MasterSaberDefender",
+          "commit": "7390ad3862e0",
+          "digest": "6dbc0cb592fce8a96d8e219107482f2c7329ffca2147364f6c55f6ad47fae918"
+        }
+      ],
+      "responsibility": "saber.broken-state",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "TrySaberMeleeParry/DecideGuards/UpdateSaberLock",
+      "decision": "Inspect current attack animation and master defender classification before overriding ordinary guard."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberOffense.h:FlipOverMove",
+          "commit": "32162ce168c5",
+          "digest": "29e8df77067a9fcfefb8d16e7659bbc6f18f260debc0595cf2db27862fa5e0ea"
+        }
+      ],
+      "responsibility": "saber.flip",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "ChooseFlipAttack/FlipOverAttack",
+      "decision": "Use a two-way random choice between flip stab and slash."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberOffense.h:Restore",
+          "commit": "83de1684abd7",
+          "digest": "e2ab8b83729d44e37d51a9f88a605cf7d1a9deba6cb98d3a98cd96bd6e5fe773"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberOffense.h:Save",
+          "commit": "83de1684abd7",
+          "digest": "6115a00890b2c03d2976ac2f016832c09ac7c56cbf4b48cb3dcf419fbb42a971"
+        }
+      ],
+      "responsibility": "saber.contact",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "jkxWeaponSaber::Save/Restore",
+      "decision": "Persist offense window independently from animation playback."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberOffense.h:SaberContactTolerance",
+          "commit": "0baaa8ad809b",
+          "digest": "2cf34f83c62f412e8a9373d77ec1597801da3ba3548922a8ff95030abccbba10"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberOffense.h:TryBladeParry",
+          "commit": "0baaa8ad809b",
+          "digest": "7bddadc8bb1697638b12ff7d076ab29080c9ae1567f9c3e9015eb30354b94adf"
+        }
+      ],
+      "responsibility": "saber.parry",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "TrySaberMeleeParry/InterceptsMelee/ResolveContacts",
+      "decision": "Scale contact tolerance by clamped difficulty and dispatch player or Jedi melee parry."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberOffense.h:SaberInSpecialAttack",
+          "commit": "7c4f9f20d29d",
+          "digest": "344a22308e063aee1ff5f162daa341235c6a7d18a4afe52713ba91674c374093"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberOffense.h:SpinFlipOrRollPose",
+          "commit": "d5b623e7b8b7",
+          "digest": "244e824fa95b22f6732506a380023bf736b993edfe2c42181e9a1f5c251385d5"
+        }
+      ],
+      "responsibility": "saber.special-pose",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "HasProtectedPainPose/TryRoll/ResistPoseUsesBothChannels",
+      "decision": "Identify protected special and acrobatic poses from active clip names."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberPresentation.cpp:ClearBladeClash",
+          "commit": "1fde7d760389",
+          "digest": "4ceb587027d99d231bd0efee868531f48335e60823e01d5cecb23e9c74c89e62"
+        }
+      ],
+      "responsibility": "saber.clash",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "Restore/ClearEffects",
+      "decision": "Invalidate previous clash timestamp when rebuilding transient effects."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberPresentation.cpp:TraceSaberView",
+          "commit": "9d1e7a9913ff",
+          "digest": "1ee82b5e46da0140c6cbd632ba0a10b2d5336bc9b32afc4aa5d0313c553322bc"
+        }
+      ],
+      "responsibility": "saber.clash",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "DrawBladeClash",
+      "decision": "Emit optional network view diagnostics for local clash presentation."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberPresentation.cpp:jkxSaberPresentation::Clear",
+          "commit": "e4b731e635b4",
+          "digest": "fea14d0e285a261dcc04381be1cc2d389c5fe32e153946dfc9f24169af402d05"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberPresentation.cpp:jkxSaberPresentation::ClearBladeHalo",
+          "commit": "e4b731e635b4",
+          "digest": "6699fbd1e560d749d7e4cb8fa8f3782980a47c306530cafef44e3c7bff62e8d3"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberPresentation.cpp:jkxSaberPresentation::ClearBladeLight",
+          "commit": "e4b731e635b4",
+          "digest": "3884ffe0ef702f9367137278428d5d9f070952254fd8ee5b0f70766fe2f985f0"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberPresentation.cpp:jkxSaberPresentation::ClearBladeStreak",
+          "commit": "e4b731e635b4",
+          "digest": "a9a1e3b4baa44ee3ab6da0042abf8fa71797b3a723d69c59c473b1a21958d5c2"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberPresentation.cpp:jkxSaberPresentation::ClearTrail",
+          "commit": "e4b731e635b4",
+          "digest": "27c76c8c898f32e9a37dae586121620b5f2342a12ef4673b6f00d39503555dcf"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberPresentation.cpp:jkxSaberPresentation::~jkxSaberPresentation",
+          "commit": "e4b731e635b4",
+          "digest": "f3bced3913f51d42237d7379b3e8a4baf1b8ff8cda5fd74101fb14091c8f7062"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberPresentation.h:jkxSaberPresentation@1",
+          "commit": "e4b731e635b4",
+          "digest": "57b4a1c39d59397d19dfd175daf3878ec4b9cda9cbb7b9f8ae64a7921824516b"
+        }
+      ],
+      "responsibility": "saber.blade",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "jkxSaberPresentation::Clear/destructor",
+      "decision": "Own and release independent halo, light, streak and trail handles."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberPresentation.cpp:jkxSaberPresentation::PresentBladeHalo",
+          "commit": "e4b731e635b4",
+          "digest": "475b1b36f149f8e7d47d09b739a61b440cbe6ca17bc2c13f28fe1182880fccf9"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberPresentation.cpp:jkxSaberPresentation::PresentBladeStreak",
+          "commit": "e4b731e635b4",
+          "digest": "4ec78b156f938fde6b8ec06be8c943c849e82b3cf99cc0251a4547a8eeb73a10"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberPresentation.cpp:jkxSaberPresentation::PresentTrail",
+          "commit": "e4b731e635b4",
+          "digest": "aae13807cb006aa7fc1c5b73142d167cec61efb714f1c34a93b1e46ce91d6c95"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberPresentation.h:BladeHandle",
+          "commit": "e4b731e635b4",
+          "digest": "8cae41cb0d41a0cb99cbb915a7589bc6f25dd494f058eb8e3038e322f68bc1bd"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberPresentation.h:IsVisible",
+          "commit": "e4b731e635b4",
+          "digest": "3a4299d77da0efcfcf4bee6813721ccb0155a5ab133bda3740ab9749a743c80c"
+        }
+      ],
+      "responsibility": "saber.blade",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "PresentBlade",
+      "decision": "Maintain per-blade trail and halo display using visibility and indexed render handles."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberPresentation.h:jkxSaberPresentation@2",
+          "commit": "e4b731e635b4",
+          "digest": "bf02c4b23c3e9626311df5618b8eba1302212dd6187bf8b5c4e7fde077e5a769"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberPresentation.h:operator=",
+          "commit": "e4b731e635b4",
+          "digest": "9f583f167a35210d5aab9723cb6dca5a658760d932314ceec3b84f1189e2ac81"
+        }
+      ],
+      "responsibility": "saber.blade",
+      "variants": [],
+      "kind": "unresolved",
+      "caller": "jkxSaberPresentation",
+      "decision": "Deleted copy operations enforce render handle ownership and have no runtime caller."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberSweep.h:FlipDamageWindow",
+          "commit": "c62283f900f6",
+          "digest": "3a6358a16b702a1ba865eda952a5e13c350656916ded72c01d1ae1a8a5e3f51b"
+        }
+      ],
+      "responsibility": "saber.flip",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "PowerLevelForSaberAnim",
+      "decision": "Require 300 ms elapsed and more than 300 ms remaining for flip strike power."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberSweep.h:SaberBladeLengthAt",
+          "commit": "217d27a1736f",
+          "digest": "11103b795a82ed36c304eee9078a84d18c5d2b6c88eeea75d225be69068d8548"
+        }
+      ],
+      "responsibility": "saber.blade",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "CurrentBladeLength/SetBladeTravel",
+      "decision": "Compute extending or retracting blade length at current sample time."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberSweep.h:SaberClampFraction",
+          "commit": "0baaa8ad809b",
+          "digest": "eb862540cf84bb542448564667cf28844152e42178f84192144497c6c154764f"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberSweep.h:SaberClosestPoints",
+          "commit": "0baaa8ad809b",
+          "digest": "946833f4f257bdf8edb559dd06f77a2ee547602c44c0a49280dd0f0dc59dd39a"
+        }
+      ],
+      "responsibility": "saber.contact",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "ReplayGuard",
+      "decision": "Clamp segment fractions and find closest points for blade contact."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberSweep.h:SaberDamageScale",
+          "commit": "5e6d3c2e5c75",
+          "digest": "f09176363f95ff71f5d33c61d7bf5d62d0b10bdbc51e5ca53de64d13b590edaf"
+        }
+      ],
+      "responsibility": "saber.accumulate",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "ApplySaberDamage",
+      "decision": "Convert requested damage to native multiplier while preserving intended rounding."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberSweep.h:SaberQuadrantName",
+          "commit": "e68979490e7f",
+          "digest": "8f871c7412b3ea37ff4f7eb0087f67d31de632a5ac9101544b12816743fd93ca"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberSweep.h:SaberStrikeEnd",
+          "commit": "e68979490e7f",
+          "digest": "dd1205eecff88aaa6266d739ccf6528dfc46184fd30d3c491992dd92d312f663"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberSweep.h:TraceSaberSweep",
+          "commit": "83de1684abd7",
+          "digest": "e48d0ea9ad2fa9b2960938dc1401d5ff03a37090ee02e4a1e547e6684d81f7a2"
+        }
+      ],
+      "responsibility": "saber.contact",
+      "variants": [],
+      "kind": "unresolved",
+      "caller": "SaberSweep.h",
+      "decision": "No active gameplay callers found for quadrant naming, opposite endpoint or generic sweep template."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberSweep.h:SaberStyleDamageDef",
+          "commit": "a5bcd9ac0786",
+          "digest": "6784a532f0f2c0c65a0144973a591b68ea13a41f44e397a1f4d06c5d545d6a44"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberSweep.h:SaberStyleIndex",
+          "commit": "a5bcd9ac0786",
+          "digest": "5e7df5542a6f17f8190fddd6106b23d208ffc3f75f7af820f321d9bb8c68a7e8"
+        }
+      ],
+      "responsibility": "saber.move-power",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "ApplySaberDamage/RecordPlayerOpponent",
+      "decision": "Choose one of three damage declarations with first style fallback."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/SaberSweep.h:SeparatedTriangles",
+          "commit": "56d3e9038de6",
+          "digest": "3e3bea422298a3edc7867e2828e40f1443e04da5ffc6df2e3c6995a31960f8bf"
+        },
+        {
+          "target": "src/game/jkx/weapon/SaberSweep.h:SweepTrianglesMeet",
+          "commit": "56d3e9038de6",
+          "digest": "d9dcfa83effad0b4ed3e54fb859f58a0ae1748c87c74217e1d38d4314161c8e7"
+        }
+      ],
+      "responsibility": "saber.contact",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "HeldGuardsMeet",
+      "decision": "Check swept triangle separation before admitting moving blade contact."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/ThermalProjectile.cpp:jkxThermalProjectile::Collide",
+          "commit": "b2ea4eeb6c4c",
+          "digest": "c291982b9cd4adf0bbbc996bf76522828f3f3ad09a6846db42ed811539e8f60f"
+        },
+        {
+          "target": "src/game/jkx/weapon/ThermalProjectile.cpp:jkxThermalProjectile::Killed",
+          "commit": "b2ea4eeb6c4c",
+          "digest": "086d5e7cd2f7a2ee94878f3491690c3d6c610e50e0ce7827aa7a138964bd903d"
+        }
+      ],
+      "responsibility": "weapon.thermal",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "mixed",
+      "caller": "jkxThermalProjectile::Collide/Killed",
+      "decision": "Let native projectile collision resolve impact first. Mark primary launched solid bounces except teleporters, explode on death."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/TripMine.cpp:jkxTripMine::Event_Mount",
+          "commit": "1544a58551ef",
+          "digest": "f28bb1cb159f026cc1995dd4757a218e95fe24ac710f33eda55665e79da70b5e"
+        },
+        {
+          "target": "src/game/jkx/weapon/TripMine.cpp:jkxTripMine::Spawn",
+          "commit": "1544a58551ef",
+          "digest": "dab52c965866b026f2b981c96b7989dbd4790731343da261a1bc7ec17c41dd4a"
+        },
+        {
+          "target": "src/game/jkx/weapon/TripMine.cpp:jkxTripMine::jkxTripMine",
+          "commit": "1544a58551ef",
+          "digest": "0b202dd0f4790db8fbb4d016d551aa7cc27d0ef722bbd71a309b919cc1df1534"
+        }
+      ],
+      "responsibility": "weapon.mine",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "jkxTripMine::Spawn/EV_PostSpawn",
+      "decision": "Schedule authored tripmine mount only in title campaigns. Initial health 15 and damage disabled until mounted."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/TripMine.cpp:jkxTripMine::Event_Toggle",
+          "commit": "1544a58551ef",
+          "digest": "154be49fa1ae00641012627b8bf395c3aa7566958c53e304a6ab9ee9da4df3db"
+        },
+        {
+          "target": "src/game/jkx/weapon/TripMine.cpp:jkxTripMine::SetArmed",
+          "commit": "1544a58551ef",
+          "digest": "cb0d9daaacac9eda894288b1ddd0c2ea30b5d785d5662b465b1b152860baa896"
+        },
+        {
+          "target": "src/game/jkx/weapon/TripMine.cpp:jkxTripMine::Think",
+          "commit": "1544a58551ef",
+          "digest": "74515e389087c2e88265ba942ebc6989d4eb025da84ac289f63565ad3165b880"
+        }
+      ],
+      "responsibility": "weapon.mine",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "jkxTripMine::Event_Toggle/Think",
+      "decision": "Toggle mounted beam and sound, testing obstructions only when armed and next trace is due."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/TripMine.cpp:jkxTripMine::Detonate",
+          "commit": "1544a58551ef",
+          "digest": "765b5a20a40c9b96447ad1e14c7022548042743ae30e846807c632b873822c82"
+        },
+        {
+          "target": "src/game/jkx/weapon/TripMine.cpp:jkxTripMine::Killed",
+          "commit": "1544a58551ef",
+          "digest": "13b7babd099fd23a3f5452869fe6b02c78db2180854669867c33ebd2df63c44e"
+        }
+      ],
+      "responsibility": "weapon.mine",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "jkxTripMine::Think/Killed",
+      "decision": "Detonate once by dropping mounted state and disarming before explosion, distinguishing player destruction."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/TripMine.cpp:jkxTripMine::Restore",
+          "commit": "1544a58551ef",
+          "digest": "f602e0ad24d816a2d26da58118797ecdb7f2cf3803377de1481061a179f6d2d9"
+        },
+        {
+          "target": "src/game/jkx/weapon/TripMine.cpp:jkxTripMine::Save",
+          "commit": "1544a58551ef",
+          "digest": "950c15b47e8da8127d2e8608b4d51d9f938e7a9042d6f46ed80830ae4883ad05"
+        }
+      ],
+      "responsibility": "weapon.mine",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "jkxTripMine::Save/Restore",
+      "decision": "Persist beam origin, mount, armed status and next trace through native saves."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/Weapon.cpp:jkxWeapon::FireProfile",
+          "commit": "53e84cda1440",
+          "digest": "b5078293be3aa308e5119cae83815f272e699431c3ae2ba04681d68a789b60a7"
+        },
+        {
+          "target": "src/game/jkx/weapon/Weapon.cpp:jkxWeapon::ProcessTrigger",
+          "commit": "a762914277b5",
+          "digest": "33246e4cb36295eee4b5b9d923d33e3d5c0dab50b0fbe7b9bd78b8cc5c1acda6"
+        }
+      ],
+      "responsibility": "weapon.trigger",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "jkxWeapon::State_Idle",
+      "decision": "Check attack input and cooldown before costing primary or alternate shot from class profile."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/Weapon.cpp:jkxWeapon::PlayShot",
+          "commit": "5d31eb15bd45",
+          "digest": "39c5a024f149a4401024f7cdbbb0df2f3b86eb710b35e4dd04c684c9f4cbf815"
+        }
+      ],
+      "responsibility": "weapon.trigger",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "FireShot/PresentRemoteShot",
+      "decision": "Select alternate or ordinary fire animation and mark shot playback."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/Weapon.cpp:jkxWeapon::PresentRemoteShot",
+          "commit": "5d31eb15bd45",
+          "digest": "e7416797d4685bb1648ab1fb6a6c8fbec65d1b58a0fd08a0b157dea98f98d423"
+        },
+        {
+          "target": "src/game/jkx/weapon/Weapon.cpp:jkxWeapon::ReceiveShot",
+          "commit": "5d31eb15bd45",
+          "digest": "5ec93792acf6b71b2e4b7d0e2c1048680401da741fe304719a881fde40c6948f"
+        },
+        {
+          "target": "src/game/jkx/weapon/Weapon.h:AlternateShot",
+          "commit": "5d31eb15bd45",
+          "digest": "a4c98d92c49badbc3ffcf2e7be343475995f532b74cca1ea2d5ac285eb8af8db"
+        },
+        {
+          "target": "src/game/jkx/weapon/Weapon.h:ReplicatesShot",
+          "commit": "5d31eb15bd45",
+          "digest": "579dac5de757e4f015e24cbcbb4078cacd070f9c94dfbfe3a0ccaed36ce6ea64"
+        },
+        {
+          "target": "src/game/jkx/weapon/Weapon.h:ShotCooldown",
+          "commit": "d82d7f191634",
+          "digest": "7fe7d3ea097f04c57d972984f18b1f862b493c5c4ee3ea331760fe9c8fd093fe"
+        }
+      ],
+      "responsibility": "network.snapshot",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "WriteToSnapshot/ReadFromSnapshot/State_Idle",
+      "decision": "Replicate shot channel for slots 8–11 and deduplicate remote cues by deadline, preserving alternate mode."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/Weapon.cpp:jkxWeapon::Restore",
+          "commit": "a762914277b5",
+          "digest": "3f389f23d7cb46e67b614c9a5a2f88755e6989ad870dcee4755a87fce2cf4195"
+        },
+        {
+          "target": "src/game/jkx/weapon/Weapon.cpp:jkxWeapon::Save",
+          "commit": "a762914277b5",
+          "digest": "9713e6f1e5de0638d382c57d74236264137b9fa8f495a84f382a77059324c0c4"
+        }
+      ],
+      "responsibility": "weapon.trigger",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "jkxWeapon::Save/Restore",
+      "decision": "Persist next attack and active shot animation for campaign weapons."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/Weapon.cpp:jkxWeapon::Spawn",
+          "commit": "a762914277b5",
+          "digest": "58d9a26b6113ac01533617897f2ef1ddd9799c77de8c69baeabdf19098d70676"
+        },
+        {
+          "target": "src/game/jkx/weapon/Weapon.cpp:jkxWeapon::State_Lower",
+          "commit": "a762914277b5",
+          "digest": "e1431d8c2acb8da535f9d65f4b8bdf054518e640833dbef2cb10ebf46e617033"
+        },
+        {
+          "target": "src/game/jkx/weapon/Weapon.cpp:jkxWeapon::State_Raise",
+          "commit": "a762914277b5",
+          "digest": "fa5791a56d549371dacf50f31c03260db615b3a44c632e2939e8a293fd500f8f"
+        }
+      ],
+      "responsibility": "weapon.switch",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "mixed",
+      "caller": "jkxWeapon::Spawn/State_Raise/State_Lower",
+      "decision": "Enter native weapon states on spawn and coordinate raise and lower status with clip completion."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/Weapon.h:CancelTrigger",
+          "commit": "a762914277b5",
+          "digest": "0f177f584164fb5af51b4d4e02c78bfaed9377b464f655a81d71f7f038361679"
+        }
+      ],
+      "responsibility": "weapon.trigger",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "jkxWeapon::State_Idle",
+      "decision": "Empty cancellation hook delegates charge-specific cleanup to concrete weapons."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/Weapon.h:NetworkChargeStart",
+          "commit": "b85cb8499804",
+          "digest": "e7f85d29b799596c3f787bb9eefc0e5c7e744f79a30abfbd5b5e91cc84516734"
+        },
+        {
+          "target": "src/game/jkx/weapon/Weapon.h:ReconcileCharge",
+          "commit": "b85cb8499804",
+          "digest": "c170d612526b7bf95b9c6d203f8d6a401c9b1a6fe1bb42c501364cd33a17f95b"
+        }
+      ],
+      "responsibility": "network.command-replay",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "jkxMultiplayerPlayer::ReadFromSnapshot",
+      "decision": "Expose charge start, reject corrections older than active local charge and allow authoritative cancellation."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponBaton.cpp:jkxWeaponBaton::Restore",
+          "commit": "3f5cc1fa929b",
+          "digest": "3f82ef814c88325ecc00bfd618c498a0bc465ee67785142fb48f7a6f21ee3db2"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponBaton.cpp:jkxWeaponBaton::Save",
+          "commit": "3f5cc1fa929b",
+          "digest": "93f6b0d7bd2193b6a815d271a0de9b811ef27e48237e6815ebef5ccd14357076"
+        }
+      ],
+      "responsibility": "weapon.baton",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "jkxWeaponBaton::Save/Restore",
+      "decision": "Restore swing deadline and shot animation flag independently of weapon switching."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponBaton.cpp:jkxWeaponBaton::Spawn",
+          "commit": "3f5cc1fa929b",
+          "digest": "1953a51799e00e9bbc7ffb04b0967baa797ff15840d291d9354f7b91d9ec8efe"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponBaton.cpp:jkxWeaponBaton::State_Idle",
+          "commit": "3f5cc1fa929b",
+          "digest": "f6e3e0801a53580174aa2f2f8037c88793237692fe5f0af6d5df20211d1205ee"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponBaton.cpp:jkxWeaponBaton::State_Lower",
+          "commit": "3f5cc1fa929b",
+          "digest": "0769b586f4794d90b5d82ee5f6f0f330b75e3102dfe22b31631aeb08c497a138"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponBaton.cpp:jkxWeaponBaton::State_Raise",
+          "commit": "3f5cc1fa929b",
+          "digest": "97acf27fcf9e8d59c99978240a44de94a8e72eb821930421d9a24d12520e8b9c"
+        }
+      ],
+      "responsibility": "weapon.baton",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "jkxWeaponBaton::Spawn/Idle/Lower/Raise",
+      "decision": "Manage ready cycle, strike deadline and baton sounds across weapon switches."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponBowcaster.cpp:jkxWeaponBowcaster::CancelTrigger",
+          "commit": "1544a58551ef",
+          "digest": "f19fead7723f2c104c332fc61977efc9251c31141a016a268ad6c4bcb3d5db14"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponBowcaster.cpp:jkxWeaponBowcaster::CleanupWeapon",
+          "commit": "1544a58551ef",
+          "digest": "f31aa7f511cfca26bdcb8834b03e5e1daa25700e9db58ced5df804da608b3a1a"
+        }
+      ],
+      "responsibility": "weapon.bowcaster",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "jkxWeaponBowcaster::CleanupWeapon/CancelTrigger",
+      "decision": "Stop item sound and retire active charge on cleanup."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponBowcaster.cpp:jkxWeaponBowcaster::OnLaunchProjectile",
+          "commit": "1544a58551ef",
+          "digest": "89bfc6d23c24a3c22c0e5984c1f7b4cf8cd1196602c8d06091daec4aa79ab011"
+        }
+      ],
+      "responsibility": "weapon.bowcaster",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "jkxWeaponBowcaster::OnLaunchProjectile",
+      "decision": "Delegate projectile setup to shared owner then optionally trace bowcaster fire."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponBowcaster.cpp:jkxWeaponBowcaster::Restore",
+          "commit": "622462bf866b",
+          "digest": "64b80e0d0074aba7c7420ae288b484db0321101e7ab012dc7cb9d4cade66fa4b"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponBowcaster.cpp:jkxWeaponBowcaster::Save",
+          "commit": "1544a58551ef",
+          "digest": "4e3c7d9ccde329170825048c8e4ccbedc4777ae7314a740c4d5cbdaf73b0fc89"
+        }
+      ],
+      "responsibility": "weapon.bowcaster",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "jkxWeaponBowcaster::Save/Restore",
+      "decision": "Resume only an active saved charge."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponBowcaster.h:ChargeStart",
+          "commit": "1544a58551ef",
+          "digest": "c0aded77f1ee03be7dfa8af6b5517a3ec92ea9965c4113dd1cb74a48aea21ba7"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponBryar.h:ChargeStart",
+          "commit": "1544a58551ef",
+          "digest": "c0aded77f1ee03be7dfa8af6b5517a3ec92ea9965c4113dd1cb74a48aea21ba7"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponDEMP2.h:ChargeStart",
+          "commit": "1544a58551ef",
+          "digest": "c0aded77f1ee03be7dfa8af6b5517a3ec92ea9965c4113dd1cb74a48aea21ba7"
+        }
+      ],
+      "responsibility": "weapon.charge",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "jkxMultiplayerPlayer/CombatBotAI",
+      "decision": "Read Bowcaster, Bryar and DEMP2 charge time for network or bot action requests."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponBryar.cpp:jkxWeaponBryar::CancelCharge",
+          "commit": "a215e830c06a",
+          "digest": "3daeeb8975c571b7c6a70da6c7cd737f745656e6ab3ab5ae5469e48f69c10776"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponBryar.cpp:jkxWeaponBryar::CleanupWeapon",
+          "commit": "a215e830c06a",
+          "digest": "31643580b4cbf68314064075fd3d5ff9888d448bb81f8c232609c0cd6bbd576d"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponBryar.cpp:jkxWeaponBryar::State_Lower",
+          "commit": "a215e830c06a",
+          "digest": "896fac78ef14d027eb1aa30c2ff7f939948979792b25d23d2831d99374d716c8"
+        }
+      ],
+      "responsibility": "weapon.bryar",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "jkxWeaponBryar::CleanupWeapon/State_Lower/State_Idle",
+      "decision": "Cancel pending pistol charge and sound before holstering."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponBryar.cpp:jkxWeaponBryar::Restore",
+          "commit": "a215e830c06a",
+          "digest": "ad62f0f69736d5df9f596d5d1886635c17e53d81ffbe3232556861adbae8035d"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponBryar.cpp:jkxWeaponBryar::Save",
+          "commit": "a215e830c06a",
+          "digest": "cadc05e6af7151b11b0fa1a27a7ad96b1f8be39ba2ee994c2d1c315246eeacb2"
+        }
+      ],
+      "responsibility": "weapon.bryar",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "jkxWeaponBryar::Save/Restore",
+      "decision": "Restore pistol cooldown and outstanding charge state."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponBryar.cpp:jkxWeaponBryar::Spawn",
+          "commit": "a215e830c06a",
+          "digest": "0de845c1a31acd8586ff8b7512520163ea9ede95ef847c39f1d02483882668e7"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponBryar.cpp:jkxWeaponBryar::State_Raise",
+          "commit": "a215e830c06a",
+          "digest": "454e14fb29bcf64c544360885df329fb5fd27107e266c0e02d2cd4363ff33016"
+        }
+      ],
+      "responsibility": "weapon.bryar",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "jkxWeaponBryar::Spawn/State_Raise",
+      "decision": "Set low ammo threshold to 15 and start raising animation before idle."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponBryar.h:ReconcileCharge",
+          "commit": "b85cb8499804",
+          "digest": "5a43aa40fedb62bc67990f321fa7f5d807af81fcf43cdfd3536069fde8be57ac"
+        }
+      ],
+      "responsibility": "network.command-replay",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "jkxMultiplayerPlayer::ReadFromSnapshot",
+      "decision": "Reconcile active Bryar charge only for commands no earlier than local start."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponDEMP2.cpp:jkxWeaponDEMP2::CancelTrigger",
+          "commit": "1544a58551ef",
+          "digest": "52506dbf4210f3f7b69202645373cc2290e9a18478f1416d3a60c791f2dc628a"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponDEMP2.cpp:jkxWeaponDEMP2::FireProfile",
+          "commit": "1544a58551ef",
+          "digest": "59e1e0ac894ffa9f85529b4aabbcb998997f2f7f7d6a86aabee465a8788ab488"
+        }
+      ],
+      "responsibility": "weapon.demp",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "jkxWeaponDEMP2::ProcessTrigger/CancelTrigger",
+      "decision": "Select DEMP2 profile for alternate charge and stop weapon audio on cancellation."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponDEMP2.cpp:jkxWeaponDEMP2::OnLaunchProjectile",
+          "commit": "1544a58551ef",
+          "digest": "4f14f0293152e7f1ac1b7e839fd08640d8910847d9843eed82c738cd3f386d7e"
+        }
+      ],
+      "responsibility": "weapon.demp",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "jkxWeaponDEMP2::OnLaunchProjectile",
+      "decision": "Add optional launch trace after shared projectile setup."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponDEMP2.cpp:jkxWeaponDEMP2::Restore",
+          "commit": "622462bf866b",
+          "digest": "fc9b7025a6ce10bf98f315fd9168e507bfc0a8b2792617fa3eb37934baed52a6"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponDEMP2.cpp:jkxWeaponDEMP2::Save",
+          "commit": "1544a58551ef",
+          "digest": "71379b35e20b15cbcfd343f89c499b53e77a6f1dd9cadbd0360672d80b10a48e"
+        }
+      ],
+      "responsibility": "weapon.demp",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "jkxWeaponDEMP2::Save/Restore",
+      "decision": "Clamp restored DEMP2 charge start between inactive sentinel and game time."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponDetPack.cpp:jkxWeaponDetPack::PresentRemoteShot",
+          "commit": "5d31eb15bd45",
+          "digest": "a7cd27bb5b76c83ef3cbed1a1f56d05865340586f323b89e18fe2aab9831688b"
+        }
+      ],
+      "responsibility": "weapon.detpack",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "jkxWeapon::State_Idle",
+      "decision": "Distinguish replicated detonation cue from primary placement playback."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponDetPack.cpp:jkxWeaponDetPack::Restore",
+          "commit": "1544a58551ef",
+          "digest": "80f92197b63e698c7c2c23b346809af0d208e132280f2c2bfec3ac6b97f75bed"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponDetPack.cpp:jkxWeaponDetPack::Save",
+          "commit": "1544a58551ef",
+          "digest": "9456ad7f24716f9271a47b0f5692c7a9bfd6ecb4b2769eda2541c2720bf8a510"
+        }
+      ],
+      "responsibility": "weapon.detpack",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "jkxWeaponDetPack::Save/Restore",
+      "decision": "Preserve remote-control animation flag."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponDisruptor.cpp:jkxWeaponDisruptor::CancelTrigger",
+          "commit": "1544a58551ef",
+          "digest": "aaef8977e94df16e3aaaf89a6943a5529e59db9550a95f48878377ef8944e8f0"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponDisruptor.cpp:jkxWeaponDisruptor::FireProfile",
+          "commit": "1544a58551ef",
+          "digest": "3b144922353c7d33708929cea44df56eec50a8c92990cbff85c5125999f5b10f"
+        }
+      ],
+      "responsibility": "weapon.disruptor",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "jkxWeaponDisruptor::ProcessTrigger/CancelTrigger",
+      "decision": "Use disruptor primary or alternate profile and cancel charging audio with trigger reset."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponDisruptor.cpp:jkxWeaponDisruptor::Restore",
+          "commit": "622462bf866b",
+          "digest": "f8961a6c3b6d2f745ea177d1b5e95df016af27b8757034709f2c23d11c6fdd7e"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponDisruptor.cpp:jkxWeaponDisruptor::Save",
+          "commit": "1544a58551ef",
+          "digest": "fe9760afb2c40182d440d13cb6e6d2cfd5ce8486ddc39140e0e841d6c33bee59"
+        }
+      ],
+      "responsibility": "weapon.disruptor",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "jkxWeaponDisruptor::Save/Restore",
+      "decision": "Bound restored scoped shot charge start by current clock."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponE11.cpp:jkxWeaponE11::ProcessTrigger",
+          "commit": "5b59a981b2f7",
+          "digest": "1a9d8de65e70427d1aaf8396e09ecb2206df2ce0d9bb6d2bac61f825074ed024"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponE11.cpp:jkxWeaponE11::Spawn",
+          "commit": "5b59a981b2f7",
+          "digest": "6b4e8dcc4dbc3aa08433187ec5d73344f749c6c3384d97937fc8b5a44aed2a5a"
+        }
+      ],
+      "responsibility": "weapon.blaster",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "jkxWeaponE11::State_Idle/Spawn",
+      "decision": "Carry frame overshoot into automatic firing interval and request a replacement after a 500 ms dry-fire delay."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponFire.cpp:UsesJediReserves",
+          "commit": "819bcbb43551",
+          "digest": "c97638b4f35acf3823495bfaf88daca4a3a38e762b6da78e7e06793a086b1c65"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponFire.cpp:rvWeapon::ReserveKey",
+          "commit": "ce55996c641b",
+          "digest": "808508a140954ba2c3ef0b03df459d2613679b1e164828bb449f7c0863116d9d"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponFire.cpp:rvWeapon::UsesMetalBoltAmmo",
+          "commit": "ce55996c641b",
+          "digest": "8e3d5e52eda5ce4877d6e63da6e5c477019edee31128483d2d314654837e8b4a"
+        }
+      ],
+      "responsibility": "weapon.depletion",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "ReserveKey/LaunchProjectiles/DrawAmmo",
+      "decision": "Map declared pools and metal bolts to JK reserves only on recognized title variants."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::AttackName",
+          "commit": "2a50242f31a6",
+          "digest": "131998fb377c376c46ee38323e93ffee798284314fdc40412d613db71a69817b"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::FromAttack",
+          "commit": "e4b731e635b4",
+          "digest": "6a262a8c500bdf68763a1da9d9fb65693cccf7c74575488a41d752f68be6ec6b"
+        }
+      ],
+      "responsibility": "weapon.npc-fire",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "Attack/UsesAlternateFire/TouchDroppedWeapons",
+      "decision": "Translate attack names to weapon identifiers and back for AI attacks and recovered drops."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::Definition",
+          "commit": "e4b731e635b4",
+          "digest": "9047f3a158793e121ecc6c6df49f054768466f0704fad847f659ea3edb68f275"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::DefinitionName",
+          "commit": "f9408c8f3710",
+          "digest": "5eef083cdac11d624aea89965a9b320271131cf9f2ba5dfedadfbceea3e2e113"
+        }
+      ],
+      "responsibility": "weapon.npc-fire",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "AttackRanged/EnsureWeaponAttachment",
+      "decision": "Resolve native weapon declaration by semantic identity including Academy specialist weapons."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::Equipped",
+          "commit": "59ba1e25dbc2",
+          "digest": "070b1adbbc979ae1d73ee392c9c32844406b4d8616f81d9150d2d038f0b665d3"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::FromDefinition",
+          "commit": "e4b731e635b4",
+          "digest": "14c85248a9cba1576757cda1149c6c1fd6d3f735022ee98ccf440309c4acebad"
+        }
+      ],
+      "responsibility": "weapon.switch",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "RateNewEnemy/RecoverableWeapon/CycleWeaponJK3",
+      "decision": "Derive equipped identity from player slots or NPC definition before choosing actions."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::Charges",
+          "commit": "99dfe99c9695",
+          "digest": "5db44a4d72fd31bd8fc3a1862c76bae91cc17059bc2a30adf56b3738f70f24a8"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::FromClass",
+          "commit": "e4b731e635b4",
+          "digest": "3cec90ec27f84d43f42c6e3a318bec530567ea443d11983de79110ec40be6316"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::HoldCharge",
+          "commit": "b4158f4634a8",
+          "digest": "08b29cb0ed73a1c4b34dd8724f39ccfeadab82fde2cb4169b2ef075b91524827"
+        }
+      ],
+      "responsibility": "weapon.trigger",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "FireShot/ProcessTrigger/State_Idle",
+      "decision": "Resolve charging modes by weapon class and delegate continued MP charge permission to player command state."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::ShotShaderParms",
+          "commit": "e4b731e635b4",
+          "digest": "69d145b8fe3c7405a247fbf53846f7b4a9b308078107f833a81782dd0c9de896"
+        }
+      ],
+      "responsibility": "weapon.muzzle",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "AttackRanged/AttackWithAmmoCost",
+      "decision": "Supply shot diversity and shader parameters to native weapon presentation."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponFlechette.cpp:jkxWeaponFlechette::OnLaunchProjectile",
+          "commit": "1544a58551ef",
+          "digest": "d47d2922b4c6720ee1567a9ffdaa7ca483468ad3e2a3533f0d633be8fba87b2f"
+        }
+      ],
+      "responsibility": "weapon.flechette",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "jkxWeaponFlechette::OnLaunchProjectile",
+      "decision": "Log optional flechette diagnostic after shared launch."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponIdentity.h:CampaignWeapon",
+          "commit": "99dfe99c9695",
+          "digest": "29b3275c05f6aa946172e6634e6c1a314a70c64622543bd9af4cef7d74d712f0"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponIdentity.h:GiveWeaponName",
+          "commit": "8837e8339706",
+          "digest": "81ce03bf948f847b625512fcab3c85ca9c0218a91dc8752af93d2677c212eeb3"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponIdentity.h:WeaponFromRetail",
+          "commit": "99dfe99c9695",
+          "digest": "2d8624924e7e69d26ca0401cb855ab6d876983b411d853217a481c0adcfeafea"
+        }
+      ],
+      "responsibility": "weapon.switch",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "Confirm/Store/GiveJK2Category/CycleWeaponJK3",
+      "decision": "Reconcile campaign slots and grant names with title-specific numeric weapon IDs, including Academy pistol."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponMelee.cpp:jkxWeaponMelee::Melee",
+          "commit": "618939910396",
+          "digest": "79a1a475ba63b810eb4926c80d536d8cae2055657d4f6a588001903fbe5ea2e5"
+        }
+      ],
+      "responsibility": "weapon.academy-melee",
+      "variants": [
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "jkxWeaponMelee::State_Idle/Attack",
+      "decision": "Trace player hits at 32 units and NPC hits at 64 through shared melee execution."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponMelee.cpp:jkxWeaponMelee::Restore",
+          "commit": "618939910396",
+          "digest": "597274e255289d888dedfbaa10d41136c0e2a499eb4a73c0ca41c89456a0b0f7"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponMelee.cpp:jkxWeaponMelee::Save",
+          "commit": "618939910396",
+          "digest": "3878fb1f6d495f46cb1d6f790825ba99f2ebef0d0c55f77ba341a50898b303de"
+        }
+      ],
+      "responsibility": "weapon.academy-melee",
+      "variants": [
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "jkxWeaponMelee::Save/Restore",
+      "decision": "Retain campaign melee cooldown between saves."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponMelee.cpp:jkxWeaponMelee::Spawn",
+          "commit": "618939910396",
+          "digest": "44b67216de3f47f5e9bde64c45d4765a8cb49f7b6a5e108c53296e3b22caf26c"
+        }
+      ],
+      "responsibility": "weapon.academy-mp-punch",
+      "variants": [
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "jkxWeaponMelee::Spawn",
+      "decision": "Reset punch sequence and enter idle on spawn."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponPresentation.cpp:jkxWeaponPresentation::Clear",
+          "commit": "e4b731e635b4",
+          "digest": "dd6c3924c6a3fe45081557e06bcddb76f677b4f1bd21235c4d53ea8b54d17407"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponPresentation.cpp:jkxWeaponPresentation::UpdateMuzzle",
+          "commit": "e4b731e635b4",
+          "digest": "a2af034da378969f45d2bd90c95ae8188545711b2160b78064fb2d8bbe51b778"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponPresentation.cpp:jkxWeaponPresentation::~jkxWeaponPresentation",
+          "commit": "e4b731e635b4",
+          "digest": "5eaf9f8b075f4a0e8ad5653c5d4bda46de2ea18a9f3e77e9076a4b526b536cc3"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponPresentation.h:jkxWeaponPresentation@1",
+          "commit": "e4b731e635b4",
+          "digest": "e4575fed008262f52991ddc3c018f2d03031dac71af68a0ec22dc9e005a731be"
+        }
+      ],
+      "responsibility": "weapon.muzzle",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "UpdateWeaponPresentation/Think/~jkxWeaponPresentation",
+      "decision": "Retire expired muzzle light and clear all owned handles on destruction."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponPresentation.cpp:jkxWeaponPresentation::ClearChargeLight",
+          "commit": "e4b731e635b4",
+          "digest": "2d98d305836628a3076142039275434d72e099d44ca0b2d1e5f797ebac7f6faf"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponPresentation.cpp:jkxWeaponPresentation::ClearChargePresentation",
+          "commit": "e4b731e635b4",
+          "digest": "7daf690202f71514c2a7aef58bfc44997e2d37f7fd27d43594f705b7a0eb0e70"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponPresentation.cpp:jkxWeaponPresentation::MoveDrawnCharge",
+          "commit": "4b960a6be863",
+          "digest": "67450663c2db8174c4dc6e332a6647b6589249708339186eabc25e534dfd6b86"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponPresentation.h:HasCharge",
+          "commit": "e4b731e635b4",
+          "digest": "6d096150b16b5fc53ad8ec79076cd96e5138a51a342a0daa250eb5dc761c555b"
+        }
+      ],
+      "responsibility": "presentation.bolt-flight",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "UpdateDrawnCharge/CancelWeaponCharge",
+      "decision": "Track active sprite and light separately and update charge position for matching render view."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponPresentation.cpp:jkxWeaponPresentation::LightId",
+          "commit": "e4b731e635b4",
+          "digest": "b084745d0f45b3b93f7b324c35a15aa2edaaee986124d6e456513619e49f2ccd"
+        }
+      ],
+      "responsibility": "weapon.muzzle",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "GetFirstPersonShadowSuppressLightId",
+      "decision": "Prefer charge light to muzzle light when choosing first-person shadow suppression ID."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponPresentation.h:jkxWeaponPresentation@2",
+          "commit": "e4b731e635b4",
+          "digest": "52e65fab021603b0ed405b2977b04374d8ea68e595abe3ecd803f62613b7d6b7"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponPresentation.h:operator=",
+          "commit": "e4b731e635b4",
+          "digest": "66417dca12b132c1d021ff9b17ae9553553442adaa3fee27014ddc01a5769b25"
+        }
+      ],
+      "responsibility": "weapon.muzzle",
+      "variants": [],
+      "kind": "unresolved",
+      "caller": "jkxWeaponPresentation",
+      "decision": "Copy operations are deleted. No executable caller or retail copy behavior."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponRocket.cpp:jkxWeaponRocket::CancelTrigger",
+          "commit": "24bac7ff03d5",
+          "digest": "a235ff1fe6aa8765b45f0fb141d79eab6d6ee0f1d0e1a1d3fef700c93ef6b60f"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponRocket.cpp:jkxWeaponRocket::ClearLock",
+          "commit": "1544a58551ef",
+          "digest": "446c9329abec6ad07eedc4f4d75b1aff4d86279bf9e5d0675d0cb761dacd3d65"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponRocket.cpp:jkxWeaponRocket::FireProfile",
+          "commit": "1544a58551ef",
+          "digest": "533e72283d87d2c97e990e2ca81918df64d257eeaaeda0d96383d218a4ce8368"
+        }
+      ],
+      "responsibility": "weapon.rocket",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "ProcessTrigger/UpdateLock/UpdateRocketLockMP",
+      "decision": "Use rocket profile and clear target, dwell and last-seen time on cancellation."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponRocket.cpp:jkxWeaponRocket::IsLockCandidate",
+          "commit": "1544a58551ef",
+          "digest": "fd50af213e1cd636c342dc6997e40a86ad8506d37bc7745ab72c3282fbefb668"
+        }
+      ],
+      "responsibility": "weapon.rocket",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "UpdateLock/UpdateRocketLockMP/OnLaunchProjectile",
+      "decision": "Reject hidden, dead or allied actors. MP additionally requires same instance and nonspectating player."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponRocket.cpp:jkxWeaponRocket::Restore",
+          "commit": "1544a58551ef",
+          "digest": "2ab18d7786a102c8e8be651fd00249fa06cac4f14e4d5fee65462a68e4bf4647"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponRocket.cpp:jkxWeaponRocket::Save",
+          "commit": "1544a58551ef",
+          "digest": "39426be011d7bd583659e8f1c963704597147ad5b0039824069b60ebd1642f94"
+        }
+      ],
+      "responsibility": "weapon.rocket",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "jkxWeaponRocket::Save/Restore",
+      "decision": "Persist target pointer, dwell and last sight time."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponRocket.cpp:jkxWeaponRocket::Think",
+          "commit": "1544a58551ef",
+          "digest": "60b6b132b9e657ff14cfd4c952c04f28643767eb16bba102361467aba0210850"
+        }
+      ],
+      "responsibility": "weapon.rocket",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "jkxWeaponRocket::Think",
+      "decision": "Update SP target lock only on new frames before inherited weapon tick."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponRocket.h:LockTime",
+          "commit": "78e4739de85d",
+          "digest": "9c770b5ad36f7514d2a8346d690af59c77c9b3e70f60f76cab69f8d9ef74a767"
+        }
+      ],
+      "responsibility": "presentation.rocket-lock",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "DrawPlayer/CombatBotAI",
+      "decision": "Expose accumulated dwell only while a lock target exists."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:DownForSaberAttack",
+          "commit": "45c00bdae3d5",
+          "digest": "3902d54632938a4de85e400b1caff5adbbe162a3c5e673f9f1968b6e9c7a27fa"
+        }
+      ],
+      "responsibility": "saber.input",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "AimedPlayerCut/SelectSpecial",
+      "decision": "Inspect opponent leg pose before choosing a grounded strike."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:KeepLookEnemy",
+          "commit": "b7a8ccea6bfa",
+          "digest": "231645035041c314e2a9a72f4463cb1bbb351a6738f361b07cda4a878d105856"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:SaberLookEnemy",
+          "commit": "3b7c77b584f4",
+          "digest": "9dfd86c40d1df4fec164337d11f2fba523e6762713ef7fc63c420ab55e6b04e0"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:ValidLookCorpse",
+          "commit": "d06b6b1eeaaf",
+          "digest": "13012946a0d138dad9e62e27efea8b8bbecd2afc8966391eb424f4e2da8a7ee8"
+        }
+      ],
+      "responsibility": "player.look",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "UpdatePlayerLookEnemy",
+      "decision": "Search 256 units, reject hidden allies or untargetable actors and allow recent or message-bearing corpses."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:PlayerBlocking",
+          "commit": "964b42caf203",
+          "digest": "f44008c2b470febc1c5b35f7e45efe8f70dc1d8598e1ab3403a51348d3e60a56"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::HoldingGuard",
+          "commit": "0e7cc16c9219",
+          "digest": "77455badda84fc8825253953e56c709c864acd3edd19532e1adbab0640c54efe"
+        }
+      ],
+      "responsibility": "saber.parry",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "GuardBolt/SubmitBlade",
+      "decision": "Accept auto-blocking or a still-active manual block window."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:PlayerSaberOpticsActive",
+          "commit": "7f260f8b6786",
+          "digest": "0139339713b0539579d6efad648aa1f585719234c522a5186a9c43498a319e47"
+        }
+      ],
+      "responsibility": "saber.throw",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "AimedPlayerCut/PlayerBlocksSaberLaunch",
+      "decision": "Treat zoom, goggles and binoculars as optics restrictions."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:PlayerThrowForward",
+          "commit": "bb5b7b5a8667",
+          "digest": "912de576fd1883ac4f92acfe8550c0d9bea1c2d4a44d635b2f295ce5ccb8fbbd"
+        }
+      ],
+      "responsibility": "saber.throw-target",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "LaunchSaber/ThrowTarget",
+      "decision": "Apply third-person pitch correction to launch direction."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:SaberTint",
+          "commit": "28023321c200",
+          "digest": "1c1c0e037e2762961dada8bbe6fd1797de111129a1d41dee133103f6356ff2c8"
+        }
+      ],
+      "responsibility": "saber.blade",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "PresentBlade/PresentAdditionalBlades/PresentThrownBlade",
+      "decision": "Resolve named tint consistently across held, additional and flying blades."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:SpendSaberThrowForce",
+          "commit": "33344ab0184e",
+          "digest": "c8eec5dd1a5b13659e2d32cad552d08a7a481b72529d8002bb2af2390da75de0"
+        }
+      ],
+      "responsibility": "saber.throw",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "LaunchSaber/LoseHeldSaber",
+      "decision": "Spend 10 Force at rank three or 20 otherwise and update regeneration delay."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::AdvanceRemoteWindup",
+          "commit": "bcdaaf486444",
+          "digest": "deb333f59630c7aa6dfac03ab91dee012e37b8586041c25fc2f3eb7ecb179b96"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::RemoteStrikeReleasesLegs",
+          "commit": "fb587ebb5395",
+          "digest": "d13a6cbc513d0b0b4e40ca4abefdd2815334f18501c022d38030137879010439"
+        }
+      ],
+      "responsibility": "network.remote-pose",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "ClientPredictionThink/Think",
+      "decision": "Advance remote windup while weapon is held and lit, releasing leg ownership at strike transition."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::BindRestoredModels",
+          "commit": "d4b0dfd52df8",
+          "digest": "754883ed2ce7338145c7c33d1c89bd4455faf3ff8c6e32782ede9d95a6cbd05a"
+        }
+      ],
+      "responsibility": "saber.playback",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "InitFromSaveGame",
+      "decision": "Rebind restored saber models without discarding weapon status or input state."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::CanGuardHeldBlade",
+          "commit": "5e4f5aa36c6e",
+          "digest": "13f6abeb4ef25ad2e932ef6b1107bcd7e71378f5d06c943d0ab2d30a742f94e0"
+        }
+      ],
+      "responsibility": "saber.parry",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "SubmitBlade/BlockLightningJK3",
+      "decision": "Require available held guard outside pain recovery before contact or Academy lightning defense."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::CleanupWeapon",
+          "commit": "2818fa897571",
+          "digest": "d534b0e060f371011c6fd0ba8ffc07a98d72618b2b9e519bdbd712d8aef3b049"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::ClearBlade",
+          "commit": "09f4982c7f46",
+          "digest": "a048a65b8531e159198106184fc17a956c0497079d727b0efc492fc0b91adfe0"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::~jkxWeaponSaber",
+          "commit": "57da200fb17e",
+          "digest": "97874379930e82ae91ccebb455049402cf0f3e9fe64b57ac7abca80105702baf"
+        }
+      ],
+      "responsibility": "saber.blade",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "CleanupWeapon/~jkxWeaponSaber/ClearBlade",
+      "decision": "Retire guard, blade, hum and throw resources with campaign-specific death handling."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::ClearAdditionalBlades",
+          "commit": "b7a44998d859",
+          "digest": "c736a8431af575e36a0cd1bcb3db0946cfeb97a42c09ca9976c916be5d4e532c"
+        }
+      ],
+      "responsibility": "saber.blade",
+      "variants": [
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "PresentAdditionalBlades/ClearBlade",
+      "decision": "Free offhand model and secondary blade handles before reuse."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::ClearFirstPersonHilt",
+          "commit": "e68979490e7f",
+          "digest": "cc418752b6177c56290ff334bc087600f4b5533d3ca7e01f8e731055ada2ac95"
+        }
+      ],
+      "responsibility": "saber.first-person",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "CleanupWeapon/LaunchSaber",
+      "decision": "Free view hilt when switching or launching."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::ClearNetworkGuard",
+          "commit": "cc223e284797",
+          "digest": "741eda8a78022331bd1f90a89fc664cbd6c62ced8484a3cb3c0e1cf630866e12"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::PresentNetworkGuard",
+          "commit": "cc223e284797",
+          "digest": "8d2d2392d3b3e87c4c3a7561bf3722917347d7a7c2b1e6f23f15639859ef4c72"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::QueueNetworkGuard",
+          "commit": "cc223e284797",
+          "digest": "2b4aab29540180eb9919199a0d141af200eb05245d6c5c4b4a6637b207ed6b48"
+        }
+      ],
+      "responsibility": "network.remote-pose",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "ReadFromSnapshot/Think",
+      "decision": "Deduplicate guards by increasing contact time, release only the owned torso pose after playback or interruption."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::CurrentBladeLength",
+          "commit": "62ee35f41545",
+          "digest": "7424578555052d2143d05d7289a74908562654a2b8c579f51dbde8264e7a56d8"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::SetBladeTravel",
+          "commit": "e68979490e7f",
+          "digest": "9398b2f9492b76e3c64b7492720f42a9b5d2742968d702f8387c698026836c8b"
+        }
+      ],
+      "responsibility": "saber.blade",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "PresentThrownBlade/ToggleSaber/SetSaberActive",
+      "decision": "Preserve partial blade travel on reversal rather than restarting at an endpoint."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::EndRiderAttack",
+          "commit": "8649e198cb41",
+          "digest": "5c3e1d48af5dac8d888a3b44355a2d9f13c8e66f11563896f81e62eaa639efeb"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::RiderAttack",
+          "commit": "8649e198cb41",
+          "digest": "4fbec4c42c4017b34f70aa213845bc99a3d4ff96594d708c0f3b09f6ad806337"
+        }
+      ],
+      "responsibility": "vehicle.speeder",
+      "variants": [
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "AttachRiders/RemoveDriver",
+      "decision": "Require living mounted wielder and held hilt for rider attacks. Clear hand-change keys on exit."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::ExtinguishForMeditation",
+          "commit": "1165a31a0d38",
+          "digest": "a723abb51513a361a6a46d8518134f5e05794b788611f3053875273d80da2f13"
+        }
+      ],
+      "responsibility": "force.heal",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "ForceHeal",
+      "decision": "Extinguish an active held blade for meditation."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::InterceptsMelee",
+          "commit": "0baaa8ad809b",
+          "digest": "e12ce3f5be6b8a794009f75ad4746a4409b08fa001b8ad14913ff32600826cb9"
+        }
+      ],
+      "responsibility": "saber.parry",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "TrySaberMeleeParry",
+      "decision": "Require held geometry and trace contact before melee interception."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::InterruptMoveForForceThrow",
+          "commit": "9ddeb59bde05",
+          "digest": "a929aac1635b0973a3a5de6e77fe798003d8d991a466aaa241b237b5a5226571"
+        }
+      ],
+      "responsibility": "force.throw",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "ForceThrow",
+      "decision": "Release guiding pose if airborne, otherwise interrupt eligible held moves."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::KnockAwayThrow",
+          "commit": "2818fa897571",
+          "digest": "39f56d907f4165829dcc0f4a213bda40dff8e5f3f240f9b73302ae10eeb2280e"
+        }
+      ],
+      "responsibility": "saber.disarm",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "ResolveContacts",
+      "decision": "Drop deflected thrown hilt from current flight position and velocity."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::MovementSpeed",
+          "commit": "f10838cc71dd",
+          "digest": "15ffe169da4ad8c57fb1e680f166e6ff73613ff0f1a0669ce5648b81a3738bf4"
+        }
+      ],
+      "responsibility": "player.saber-speed",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "AdjustSpeed",
+      "decision": "Resolve restrictions from current attack, equipment, recovery and Academy rule selection."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::OffenseRank",
+          "commit": "2897e2431f83",
+          "digest": "18bfe02ca472156157d717439f274b7cfe6a189c1d9e6ceaab71f6a02d650429"
+        }
+      ],
+      "responsibility": "saber.input",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "State_Idle/AdvanceSaberAttack",
+      "decision": "Validate owner and multiplayer player identity before using offense rank."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::PlayBladeReaction",
+          "commit": "94fc24a2b7d5",
+          "digest": "a6570890637a828581ba1416cc08a07d6d1d4f6b278c4f7f1ea344468229986a"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::PlayGuard",
+          "commit": "4dee173ce3b1",
+          "digest": "f489dc95a7ff6c7187e1898b6023dbb8e9b2a1f80e3caaba7ea76e8540b8b987"
+        }
+      ],
+      "responsibility": "saber.parry",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "ResolveContacts/TrySaberMeleeParry",
+      "decision": "Convert guard request to controller move and require accepted contact transition before response."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::PlayThrowReaction",
+          "commit": "5e4f5aa36c6e",
+          "digest": "bd3cad13ffbfb8910593efe01a278b31caa8d91b23200fafcfabc723aa831cff"
+        }
+      ],
+      "responsibility": "saber.knockdown",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "ApplyThrowVelocity/StaffKnockdown/PlayParryKnockdown",
+      "decision": "Release conflicting saber pose when reacting to a forced fall."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::PresentFlyingHilt",
+          "commit": "2818fa897571",
+          "digest": "4c6b6659be325e9c8c408ce23026fa57f96ea054f12ec1ff295cbde1e56c80c4"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::PresentThrownBlade",
+          "commit": "28023321c200",
+          "digest": "b167df2f7b1d559eaa4aedcacbad7af9baef6997bbc25ac715e1c950e52710a5"
+        }
+      ],
+      "responsibility": "saber.throw",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "RunThrownSaber/PresentNetworkFlight",
+      "decision": "Position flying hilt and present blade only when lit and model binding succeeds."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::ReadAttackingBlade",
+          "commit": "9c3619b8ca05",
+          "digest": "a6cec59ece208246ad04015cc28d958e57695c189a9cbdd9152a17827f8a1a18"
+        }
+      ],
+      "responsibility": "saber.blade-history",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "ReadIncomingSwing",
+      "decision": "Expose held attack geometry only in eligible swing phase."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::ReadBladeSocket",
+          "commit": "fb587ebb5395",
+          "digest": "a65e4961c25cc329c0703283ada2d2e2b5855f451aa89fc4e25ff991e03a940a"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::TraceBlade",
+          "commit": "e68979490e7f",
+          "digest": "439b2bbaf9b0009ff6215f9f58f10a772f01d0b7f58c6e5e7453b3fba012cd73"
+        }
+      ],
+      "responsibility": "saber.contact",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "PresentBlade/ReadAttackingBlade",
+      "decision": "Trace from world hilt socket only after attachment readiness."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::ReadHeldMove",
+          "commit": "e4b5b144c022",
+          "digest": "62cfe0e71b55ca947208479e7aff614a9bdcc48f165deef669b5dad8f1fa9bf1"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::WriteHeldMove",
+          "commit": "e4b5b144c022",
+          "digest": "2d3a0a96911034636ca19a2ba6a3c989be741a2edbcf832f57f7c62b58007660"
+        }
+      ],
+      "responsibility": "network.snapshot",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "ReadFromSnapshot/WriteToSnapshot",
+      "decision": "Transfer held move, style, chain count and lock data independently of campaign save."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::ReadReplayBlade",
+          "commit": "fb587ebb5395",
+          "digest": "9cf021e4643cc33b8146f27c70f9711078a6cb21f5fd8f12d8aa7000bf2c144a"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::ReplayReleasedCut",
+          "commit": "fb587ebb5395",
+          "digest": "5190b8d8c2d7b81ea5b2a9f8eabd0146ab132680ab10202785f14649313cc700"
+        }
+      ],
+      "responsibility": "network.command-replay",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "ReplayBladeContact",
+      "decision": "Require matching held, extended attack state and style before replaying released cut geometry."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::ReadThrow",
+          "commit": "ad53e09c0088",
+          "digest": "0dbac7eb0c61a62eda4c47ab9717d5158bd353d0258992ffdb6ea91c621a97c1"
+        }
+      ],
+      "responsibility": "saber.contact",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "ReadLitThrow",
+      "decision": "Exclude held and unlit states from thrown blade samples."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::RegisterCommands",
+          "commit": "53e2ec8de03d",
+          "digest": "64a0ca7b2b714be6c613d855d841a5c031545d4c2d6471aeae0c524432256b36"
+        }
+      ],
+      "responsibility": "saber.profile-parse",
+      "variants": [
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "InitConsoleCommands",
+      "decision": "Register Academy saber equipment commands independently of command execution."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::ReleaseGuidingPose",
+          "commit": "11f5c8e97a07",
+          "digest": "04ecba0f3cd9a5c1e3ac103617967234cebca1db569c8b79d4b328c8662bfd31"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::UpdateGuidingPose",
+          "commit": "80e26de1d4c9",
+          "digest": "e52348725e948198e3aa259cbee3f201ff3e59e11b1e05f5bbafd3743c65a89f"
+        }
+      ],
+      "responsibility": "saber.throw",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "Think/LaunchSaber/InterruptMoveForForceThrow",
+      "decision": "End guidance on death, cinematic or return and release only the owned BOTH_SABERPULL pose."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::ReleaseLooseHilt",
+          "commit": "2818fa897571",
+          "digest": "f64544ae279bcccc905da493bcccb6c51643b7d30964505142e55aaa819ce948"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::Spawn",
+          "commit": "2818fa897571",
+          "digest": "d7f515d81002ce0ee42ee6809710cac151899cd18e1f6123a33cde35ae1b14b7"
+        }
+      ],
+      "responsibility": "saber.recall",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "SetWeapon/CleanupWeapon/Spawn",
+      "decision": "Transfer loose flight ownership through relinquishment and re-equip. MP clears throw instead."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::Restore",
+          "commit": "d4b0dfd52df8",
+          "digest": "c5ce6b317832bfafedfc65e7b6489965d8435e7d8c9322384d4cc8dda27c08f8"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::Save",
+          "commit": "d4b0dfd52df8",
+          "digest": "164bd5dbf8cf4702802bd3617038fc47a5deb61312a6834d9545137072c13f49"
+        }
+      ],
+      "responsibility": "saber.throw",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "jkxWeaponSaber::Save/Restore",
+      "decision": "Persist flight phase, input and controller state rather than launching again."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::RestoreEquipped",
+          "commit": "d4b0dfd52df8",
+          "digest": "b64b89704cf01e603014f1ec73679295a771ac720ccd3683bde5512d3eab54af"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::RestorePlayerStyle",
+          "commit": "62ee35f41545",
+          "digest": "9664600b50964aabdf6280f8688819a1f30469767f7601fbd39f4b7f81914ef8"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::SaveEquipped",
+          "commit": "d4b0dfd52df8",
+          "digest": "d59e9e2592cf117ad62bb85573ad2021ba1950dc341403f7be9e2a2945241197"
+        }
+      ],
+      "responsibility": "saber.style-cycle",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "Restore/RestorePersistantInfo/Save",
+      "decision": "Restore style according to effective title and preserve separately equipped saber state."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::RestrictsMovement",
+          "commit": "2e4d86aaa933",
+          "digest": "301cd2f88e2fa9ece49031fb932e84ba30b891af63cc4cb675d2d0b75aa8fda1"
+        }
+      ],
+      "responsibility": "player.academy-traversal",
+      "variants": [
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "CheckJumpJK3/UpdateAcrobatics",
+      "decision": "Enforce equipment movement restrictions only under Academy campaign dispatch."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::StartMove",
+          "commit": "3439b1eda2e1",
+          "digest": "fb784e9923423bcce80639783a49c11ac5320c7700f3e6393b54d069f24dc8da"
+        }
+      ],
+      "responsibility": "saber.playback",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "AdvanceSaberAttack",
+      "decision": "Select stationary or moving channel ownership before delegated move start."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::State_Fire",
+          "commit": "46aaf5ccfe89",
+          "digest": "d1ce311272629863a8382810e56a13778a44bbae216700790ad3624568bb067d"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::State_Idle",
+          "commit": "2897e2431f83",
+          "digest": "f1b29c826313cafba1324c11ebabb17f12184c6a026e72565948bc1246e4fa7d"
+        }
+      ],
+      "responsibility": "saber.input",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "jkxWeaponSaber::State_Idle/State_Fire",
+      "decision": "Adapt PM_WeaponLightsaber. Dispatch saber input according to readiness and attack state, honoring lower requests during fire."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::State_Lower",
+          "commit": "2897e2431f83",
+          "digest": "8c1240e175556dddfe47ad07efd2eafb589eafc6d0330a3328087053a09e15a3"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::State_Raise",
+          "commit": "2897e2431f83",
+          "digest": "9a087106da443730c767a55b6b748b4dda467b73e272126bc36a3ac6beccfef7"
+        }
+      ],
+      "responsibility": "weapon.switch",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "mixed",
+      "caller": "jkxWeaponSaber::State_Raise/State_Lower",
+      "decision": "Transfer native weapon status to idle or holstered and stop swings on lowering."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::StopSwing",
+          "commit": "57da200fb17e",
+          "digest": "68b0d3b4217a8c918befdd29f3d588f740cac48ec15ced6724b770678fa8b66b"
+        }
+      ],
+      "responsibility": "saber.playback",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "CleanupWeapon/PlayerResistsThrow",
+      "decision": "Reset remote windup and attack timing on swing interruption."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::UsingForceInFlight",
+          "commit": "6be5421a8266",
+          "digest": "043d1014f1d2d686884f704ec044b999552ba0a629602d03d25d03fdccb890b9"
+        }
+      ],
+      "responsibility": "force.reserve",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "RegenerateForce",
+      "decision": "Query equipped saber flight before regenerating Force."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.h:HeldMoves",
+          "commit": "9659d1343c95",
+          "digest": "b8b014bc10795c998bc79cb4a3800e21ad42c408ac14efd69afc3026aca34935"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponSaber.h:MoveStyle",
+          "commit": "b9b6668de4ac",
+          "digest": "1de21df80cc402a38c6998f2969dc27714acc09d45dab82d473d160a6bf82ff2"
+        }
+      ],
+      "responsibility": "saber.playback",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "HeldController/ReadFromSnapshot/LockStyleJK3",
+      "decision": "Expose shared move controller and style to lock and network consumers."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponThermal.cpp:jkxWeaponThermal::CancelTrigger",
+          "commit": "1544a58551ef",
+          "digest": "7ded058000acca68d72228af3773923ca92071a278d798b4ae1308a4a0655a21"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponThermal.cpp:jkxWeaponThermal::FireProfile",
+          "commit": "1544a58551ef",
+          "digest": "f913e4fed743d57e818551681f276dab00bda152d35c8868373afd3ba6c8ab21"
+        }
+      ],
+      "responsibility": "weapon.thermal",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "ProcessTrigger/CancelTrigger",
+      "decision": "Select thermal profile and stop active charge audio on cancellation."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponThermal.cpp:jkxWeaponThermal::FireThermalDetonator",
+          "commit": "1544a58551ef",
+          "digest": "d8c281eabbf2cf248b7514900a4a4efdf6ae8ea795cb3dc7a93366f5ce1a93ac"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponThermal.cpp:jkxWeaponThermal::OnLaunchProjectile",
+          "commit": "1544a58551ef",
+          "digest": "c28510f4e953488a4cd7d139bae354187be4fe7892050abd448aad229c050077"
+        }
+      ],
+      "responsibility": "weapon.thermal",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "ProcessTrigger/OnLaunchProjectile",
+      "decision": "Capture hold duration and alternate selection at release and finalize projectile with throw duration."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponThermal.cpp:jkxWeaponThermal::Restore",
+          "commit": "1544a58551ef",
+          "digest": "962d6974bd18bfbfabc56fd984805fe6bf0f76f279676c37a5801c022156fa72"
+        },
+        {
+          "target": "src/game/jkx/weapon/WeaponThermal.cpp:jkxWeaponThermal::Save",
+          "commit": "1544a58551ef",
+          "digest": "fe3224dda3a74cc3775dd7f64038232f4585ad7443472f18d71f9e4700fdffd8"
+        }
+      ],
+      "responsibility": "weapon.thermal",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "jkxWeaponThermal::Save/Restore",
+      "decision": "Persist thermal charge start and alternate mode."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponThermal.h:ChargeAlternate",
+          "commit": "ff4632a530ff",
+          "digest": "43b674d411f7fc5259814aa55ec2b1d8f3cb8859b2879d96ae83ef6efa8fbef2"
+        }
+      ],
+      "responsibility": "weapon.thermal",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "CheckForFriendInLOF",
+      "decision": "Expose current thermal charge mode for bot fire safety."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponTripMine.cpp:jkxWeaponTripMine::FireProfile",
+          "commit": "1544a58551ef",
+          "digest": "902b7d7b2529ef2d93809b4f5057f95ff6f115810fee837ac27dddd17796c9a2"
+        }
+      ],
+      "responsibility": "weapon.mine",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "jkxWeaponTripMine::ProcessTrigger",
+      "decision": "Select primary or alternate tripmine profile."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/weapon/WeaponTripMine.cpp:jkxWeaponTripMine::OnLaunchProjectile",
+          "commit": "1544a58551ef",
+          "digest": "7d40006cd71e4bb5d2ef805e9f71eeac4e4529ea558d642651b33349d056c04a"
+        }
+      ],
+      "responsibility": "weapon.mine",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "jkxWeaponTripMine::OnLaunchProjectile",
+      "decision": "Log optional deployment diagnostic after shared launch."
     }
   ],
   "responsibilities": [
