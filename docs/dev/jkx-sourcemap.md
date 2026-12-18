@@ -28,7 +28,7 @@ Discovery counts eligible retail definitions with a reviewed mapping, a supporti
 | JK2SP | 3,504 | 1,989 | 824 | 35 | 633 | 0 | 23 | 99.3% |
 | JK2MP | 3,382 | 1,360 | 435 | 50 | 1,438 | 0 | 99 | 97.1% |
 | JK3SP | 4,675 | 2,931 | 1,256 | 34 | 427 | 0 | 27 | 99.4% |
-| JK3MP | 6,006 | 2,879 | 1,021 | 48 | 1,987 | 0 | 71 | 98.8% |
+| JK3MP | 6,006 | 2,880 | 1,021 | 48 | 1,987 | 0 | 70 | 98.8% |
 
 ### Consolidated proposals
 
@@ -70,7 +70,7 @@ The first two columns count unexamined definitions. Native and mixed leads come 
 | JK2SP | 0 | 0 | 0 | 23 |
 | JK2MP | 0 | 0 | 0 | 99 |
 | JK3SP | 0 | 0 | 0 | 27 |
-| JK3MP | 0 | 1 | 0 | 70 |
+| JK3MP | 0 | 0 | 0 | 70 |
 
 ### Registered progress by subsystem
 
@@ -78,7 +78,7 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 
 | Subsystem | JK2SP | JK2MP | JK3SP | JK3MP |
 |---|---:|---:|---:|---:|
-| Player | 97.1% · 43.9% · 0.0% | 99.0% · 28.2% · 0.0% | 98.3% · 35.0% · 0.0% | 99.4% · 23.4% · 0.0% |
+| Player | 97.1% · 43.9% · 0.0% | 99.0% · 28.2% · 0.0% | 98.3% · 35.0% · 0.0% | 99.7% · 23.4% · 0.0% |
 | Combat | 100.0% · 25.0% · 0.0% | 96.4% · 4.2% · 0.0% | 100.0% · 12.0% · 0.0% | 97.7% · 8.0% · 0.0% |
 | World | 100.0% · 14.8% · 0.0% | 100.0% · 1.5% · 0.0% | 100.0% · 6.0% · 0.0% | 100.0% · 3.5% · 0.0% |
 | Presentation | 98.7% · 6.2% · 0.0% | 91.4% · 2.6% · 0.0% | 98.8% · 4.0% · 0.0% | 96.0% · 1.2% · 0.0% |

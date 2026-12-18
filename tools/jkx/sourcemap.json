@@ -41980,6 +41980,15 @@
   },
   "retailDiscovery": [
     {
+      "disposition": "mapped",
+      "reason": "MoveOwner and scripted solidity checks in g_ICARUScb.c call SpotWouldTelefrag2 before relocating an actor or restoring contents.",
+      "evidence": "jkx-world-source-inventory.md#scope-world-script-occupancy",
+      "definitions": [
+        "jk3mp/game/g_client.c:SpotWouldTelefrag2"
+      ],
+      "parent": "world.script-occupancy"
+    },
+    {
       "disposition": "excluded",
       "reason": "Adapt the UI import signatures for file access, commands, scene batches and skeletal collision. The menu calling the import selects what to display.",
       "evidence": "jkx-systems-source-inventory.md#retail-first-bridges",
@@ -1018800,7 +1018809,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of Q3_SetInactive before excluding this variant.",
+          "notes": "No direct g_spawn registration for target_activate, target_deactivate. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1018943,7 +1018952,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_misc_model_beacon before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_model_beacon. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1018958,7 +1018967,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_misc_model_beacon before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_model_beacon. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1018992,7 +1019001,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_misc_model_beacon before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_model_beacon. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1019116,7 +1019125,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_misc_model_breakable before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_exploding_crate, misc_model_breakable. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1019278,7 +1019287,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_object_cargo_barrel1 before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_model_cargo_small, object_cargo_barrel1. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1019311,7 +1019320,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_object_cargo_barrel1 before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_model_cargo_small, object_cargo_barrel1. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1019352,7 +1019361,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_target_counter before excluding this variant.",
+          "notes": "No direct g_spawn registration for target_counter. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1019428,7 +1019437,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of CrystalCratePain before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_crystal_crate. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1019462,7 +1019471,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of CrystalCratePain before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_crystal_crate. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1019503,7 +1019512,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of CrystalAmmoSettings before excluding this variant.",
+          "notes": "Trace difficulty defaults in item initialization separately from crystal crate placement.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1019534,7 +1019543,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of CrystalAmmoSettings before excluding this variant.",
+          "notes": "Trace difficulty defaults in item initialization separately from crystal crate placement.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1019559,7 +1019568,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of CreateNewDamageBox before excluding this variant.",
+          "notes": "Check whether campaign hit locations ever forward damage through a separate linked entity.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1019593,7 +1019602,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of CreateNewDamageBox before excluding this variant.",
+          "notes": "Check whether campaign hit locations ever forward damage through a separate linked entity.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1019736,7 +1019745,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_trigger_entdist before excluding this variant.",
+          "notes": "No direct g_spawn registration for trigger_entdist. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1019768,7 +1019777,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_trigger_entdist before excluding this variant.",
+          "notes": "No direct g_spawn registration for trigger_entdist. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1019809,7 +1019818,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of LockDoors before excluding this variant.",
+          "notes": "Check lock application in the mover chain, independent of accepting a key.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1019957,7 +1019966,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of G_EntIsDoor before excluding this variant.",
+          "notes": "Check path probes for a locked-door test before touch activation.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1020183,7 +1020192,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_misc_dlight before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_dlight. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1020214,7 +1020223,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_misc_dlight before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_dlight. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1020239,7 +1020248,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_target_escapetrig before excluding this variant.",
+          "notes": "No direct g_spawn registration for target_escapetrig. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1020254,7 +1020263,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_target_escapetrig before excluding this variant.",
+          "notes": "No direct g_spawn registration for target_escapetrig. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1020269,7 +1020278,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_target_escapetrig before excluding this variant.",
+          "notes": "No direct g_spawn registration for target_escapetrig. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1020311,7 +1020320,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of EWebPositionUser before excluding this variant.",
+          "notes": "No direct g_spawn registration for emplaced_eweb. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1020326,7 +1020335,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of EWebPositionUser before excluding this variant.",
+          "notes": "No direct g_spawn registration for emplaced_eweb. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1020360,7 +1020369,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of EWebPositionUser before excluding this variant.",
+          "notes": "No direct g_spawn registration for emplaced_eweb. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1020385,7 +1020394,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_misc_faller before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_faller. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1020400,7 +1020409,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_misc_faller before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_faller. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1020415,7 +1020424,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_misc_faller before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_faller. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1020477,7 +1020486,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_target_friction_change before excluding this variant.",
+          "notes": "No direct g_spawn registration for target_friction_change. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1020509,7 +1020518,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_target_friction_change before excluding this variant.",
+          "notes": "No direct g_spawn registration for target_friction_change. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1020534,7 +1020543,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_gametype_item before excluding this variant.",
+          "notes": "No direct g_spawn registration for gametype_item. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1020549,7 +1020558,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_gametype_item before excluding this variant.",
+          "notes": "No direct g_spawn registration for gametype_item. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1020564,7 +1020573,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_gametype_item before excluding this variant.",
+          "notes": "No direct g_spawn registration for gametype_item. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1020623,7 +1020632,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of GasBurst before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_gas_tank. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1020656,7 +1020665,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of GasBurst before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_gas_tank. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1020780,7 +1020789,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_target_gravity_change before excluding this variant.",
+          "notes": "No direct g_spawn registration for target_gravity_change. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1020812,7 +1020821,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_target_gravity_change before excluding this variant.",
+          "notes": "No direct g_spawn registration for target_gravity_change. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1021006,7 +1021015,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of G_CheckInSolid before excluding this variant.",
+          "notes": "Inspect teleport placement before kill-box handling for a corrective hull query.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1021148,7 +1021157,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_trigger_hyperspace before excluding this variant.",
+          "notes": "No direct g_spawn registration for trigger_hyperspace. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1021163,7 +1021172,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_trigger_hyperspace before excluding this variant.",
+          "notes": "No direct g_spawn registration for trigger_hyperspace. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1021178,7 +1021187,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_trigger_hyperspace before excluding this variant.",
+          "notes": "No direct g_spawn registration for trigger_hyperspace. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1021239,7 +1021248,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_misc_ion_cannon before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_ion_cannon. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1021273,7 +1021282,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_misc_ion_cannon before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_ion_cannon. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1021411,7 +1021420,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_laser_arm before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_laser_arm. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1021445,7 +1021454,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_laser_arm before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_laser_arm. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1021560,7 +1021569,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of misc_dlight_think before excluding this variant.",
+          "notes": "Trace deferred attachment independently of shader style changes.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1021591,7 +1021600,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of misc_dlight_think before excluding this variant.",
+          "notes": "Trace deferred attachment independently of shader style changes.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1021689,7 +1021698,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of Do_Strike before excluding this variant.",
+          "notes": "No direct g_spawn registration for trigger_lightningstrike. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1021704,7 +1021713,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of Do_Strike before excluding this variant.",
+          "notes": "No direct g_spawn registration for trigger_lightningstrike. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1021719,7 +1021728,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of Do_Strike before excluding this variant.",
+          "notes": "No direct g_spawn registration for trigger_lightningstrike. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1021869,7 +1021878,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_misc_ns_turret before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_ns_turret, misc_turret. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1022003,7 +1022012,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of misc_model_throw_at_target4 before excluding this variant.",
+          "notes": "Check alternate target slots for a scripted launch direction.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1022018,7 +1022027,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of misc_model_throw_at_target4 before excluding this variant.",
+          "notes": "Check alternate target slots for a scripted launch direction.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1022049,7 +1022058,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of misc_model_throw_at_target4 before excluding this variant.",
+          "notes": "Check alternate target slots for a scripted launch direction.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1022091,7 +1022100,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of misc_model_useup before excluding this variant.",
+          "notes": "Check secondary model replacement in the use callback independently of destruction.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1022123,7 +1022132,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of misc_model_useup before excluding this variant.",
+          "notes": "Check secondary model replacement in the use callback independently of destruction.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1022489,7 +1022498,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_waypoint before excluding this variant.",
+          "notes": "No direct g_spawn registration for waypoint, waypoint_navgoal, waypoint_navgoal_1, waypoint_navgoal_2, waypoint_navgoal_4, waypoint_navgoal_8, waypoint_small. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1022658,7 +1022667,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_misc_panel_turret before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_panel_turret. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1022693,7 +1022702,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_misc_panel_turret before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_panel_turret. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1022792,7 +1022801,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_misc_model_bomb_planted before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_model_bomb_planted. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1022807,7 +1022816,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_misc_model_bomb_planted before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_model_bomb_planted. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1022839,7 +1022848,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_misc_model_bomb_planted before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_model_bomb_planted. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1022966,7 +1022975,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of Q3_SetPlayerUsable before excluding this variant.",
+          "notes": "Check whether player use can be disabled while script use remains available.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1023039,7 +1023048,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of pas_use before excluding this variant.",
+          "notes": "Trace manual sentry interaction separately from automatic target acquisition.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1023070,7 +1023079,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of pas_use before excluding this variant.",
+          "notes": "Trace manual sentry interaction separately from automatic target acquisition.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1023185,7 +1023194,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of Rail_LockCenterOfTrack before excluding this variant.",
+          "notes": "Look for center-lane reservations in traffic state before comparing train motion.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1023200,7 +1023209,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of Rail_LockCenterOfTrack before excluding this variant.",
+          "notes": "Look for center-lane reservations in traffic state before comparing train motion.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1023232,7 +1023241,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of Rail_LockCenterOfTrack before excluding this variant.",
+          "notes": "Look for center-lane reservations in traffic state before comparing train motion.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1023257,7 +1023266,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of CRailTrack before excluding this variant.",
+          "notes": "Check for track-cell occupancy before selecting a traffic insertion point.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1023272,7 +1023281,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of CRailTrack before excluding this variant.",
+          "notes": "Check for track-cell occupancy before selecting a traffic insertion point.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1023308,7 +1023317,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of CRailTrack before excluding this variant.",
+          "notes": "Check for track-cell occupancy before selecting a traffic insertion point.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1023333,7 +1023342,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of G_SpawnRMGEntity before excluding this variant.",
+          "notes": "Check whether the level accepts new procedural entity strings after initial population.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1023348,7 +1023357,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of G_SpawnRMGEntity before excluding this variant.",
+          "notes": "Check whether the level accepts new procedural entity strings after initial population.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1023504,7 +1023513,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_misc_replicator_item before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_replicator_item. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1023538,7 +1023547,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_misc_replicator_item before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_replicator_item. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1023732,7 +1023741,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_target_secret before excluding this variant.",
+          "notes": "No direct g_spawn registration for target_secret. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1023764,7 +1023773,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_target_secret before excluding this variant.",
+          "notes": "No direct g_spawn registration for target_secret. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1023849,7 +1023858,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_target_screenshake before excluding this variant.",
+          "notes": "No direct g_spawn registration for target_screenshake. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1023864,7 +1023873,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_target_screenshake before excluding this variant.",
+          "notes": "No direct g_spawn registration for target_screenshake. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1023879,7 +1023888,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_target_screenshake before excluding this variant.",
+          "notes": "No direct g_spawn registration for target_screenshake. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1023921,7 +1023930,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_trigger_shipboundary before excluding this variant.",
+          "notes": "No direct g_spawn registration for trigger_shipboundary. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1023936,7 +1023945,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_trigger_shipboundary before excluding this variant.",
+          "notes": "No direct g_spawn registration for trigger_shipboundary. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1024015,7 +1024024,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_misc_model_ghoul before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_model_ghoul. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1024049,7 +1024058,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_misc_model_ghoul before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_model_ghoul. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1024074,7 +1024083,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of G2Tur_SetBoneAngles before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_turretG2. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1024089,7 +1024098,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of G2Tur_SetBoneAngles before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_turretG2. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1024104,7 +1024113,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of G2Tur_SetBoneAngles before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_turretG2. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1024314,7 +1024323,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_misc_spotlight before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_spotlight. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1024348,7 +1024357,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_misc_spotlight before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_spotlight. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1024373,7 +1024382,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_misc_model_static before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_model_static. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1024388,7 +1024397,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_misc_model_static before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_model_static. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1024538,7 +1024547,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of station_pain before excluding this variant.",
+          "notes": "Trace damage to the recharge station separately from depletion.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1024569,7 +1024578,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of station_pain before excluding this variant.",
+          "notes": "Trace damage to the recharge station separately from depletion.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1024594,7 +1024603,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_target_remove_powerups before excluding this variant.",
+          "notes": "No direct g_spawn registration for target_remove_powerups. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1024626,7 +1024635,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_target_remove_powerups before excluding this variant.",
+          "notes": "No direct g_spawn registration for target_remove_powerups. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1024668,7 +1024677,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_misc_bsp before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_bsp, terrain. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1024683,7 +1024692,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_misc_bsp before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_bsp, terrain. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1024920,7 +1024929,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_target_play_music before excluding this variant.",
+          "notes": "No direct g_spawn registration for target_play_music. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1024996,7 +1025005,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_target_change_parm before excluding this variant.",
+          "notes": "No direct g_spawn registration for target_change_parm. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1025028,7 +1025037,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_target_change_parm before excluding this variant.",
+          "notes": "No direct g_spawn registration for target_change_parm. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1025443,7 +1025452,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of TeleportMover before excluding this variant.",
+          "notes": "Check trajectory redirection outside the player teleport path.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1025474,7 +1025483,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of TeleportMover before excluding this variant.",
+          "notes": "Check trajectory redirection outside the player teleport path.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1025499,7 +1025508,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of TieBomberThink before excluding this variant.",
+          "notes": "Trace flyover weapon release independently of ambient ship spawning.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1025514,7 +1025523,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of TieBomberThink before excluding this variant.",
+          "notes": "Trace flyover weapon release independently of ambient ship spawning.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1025547,7 +1025556,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of TieBomberThink before excluding this variant.",
+          "notes": "Trace flyover weapon release independently of ambient ship spawning.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1025589,7 +1025598,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_func_wall before excluding this variant.",
+          "notes": "No direct g_spawn registration for func_wall. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1025988,7 +1025997,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_misc_trip_mine before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_trip_mine. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1026020,7 +1026029,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_misc_trip_mine before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_trip_mine. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1026045,7 +1026054,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of turretG2_die before excluding this variant.",
+          "notes": "Check if the destroyed skeletal head has a scheduled rebuild callback.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1026060,7 +1026069,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of turretG2_die before excluding this variant.",
+          "notes": "Check if the destroyed skeletal head has a scheduled rebuild callback.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1026075,7 +1026084,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of turretG2_die before excluding this variant.",
+          "notes": "Check if the destroyed skeletal head has a scheduled rebuild callback.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1026211,7 +1026220,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of G_EntIsRemovableUsable before excluding this variant.",
+          "notes": "Check obstacle filtering before route acceptance, independent of physical removal.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1026284,7 +1026293,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of Q3_SetFuncUsableVisible before excluding this variant.",
+          "notes": "Trace script-controlled rendering separately from enabling collision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1026341,7 +1026350,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_trigger_space before excluding this variant.",
+          "notes": "No direct g_spawn registration for trigger_space. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1026356,7 +1026365,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_trigger_space before excluding this variant.",
+          "notes": "No direct g_spawn registration for trigger_space. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1026432,7 +1026441,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_trigger_visible before excluding this variant.",
+          "notes": "No direct g_spawn registration for trigger_visible. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1026464,7 +1026473,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_trigger_visible before excluding this variant.",
+          "notes": "No direct g_spawn registration for trigger_visible. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1026489,7 +1026498,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of G_ClientForShooter before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_weapon_shooter. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1026504,7 +1026513,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of G_ClientForShooter before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_weapon_shooter. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1026587,7 +1026596,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_CreateRain before excluding this variant.",
+          "notes": "No direct g_spawn registration for fx_cloudlayer, fx_puff, fx_rain, fx_snow, fx_spacedust, fx_wind, fx_wind_zone, misc_weather_zone. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1026673,7 +1026682,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_misc_model_welder before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_model_welder. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1026706,7 +1026715,7 @@
           },
           "scopePending": true,
           "source": [],
-          "notes": "Check the spawn table and indirect handlers for an equivalent of SP_misc_model_welder before excluding this variant.",
+          "notes": "No direct g_spawn registration for misc_model_welder. Check alternate handlers before excluding the decision.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
