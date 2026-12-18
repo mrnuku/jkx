@@ -42,6 +42,7 @@ public:
 
 
 protected:
+	void PullActorsJK3( int rank );
 	void ApplyThrowVelocity( idActor &caster, idActor &receiver, bool pull, int rank );
 	void RestoreCharm( );
 	const idRenderModel *sightModel = NULL;
