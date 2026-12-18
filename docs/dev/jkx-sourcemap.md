@@ -375,6 +375,8 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 
 The local `.tmp/sourcemap/sharing.json` queue groups exact clangd ranges and lists each mapping, target number and applicable variants. A common address alone cannot establish shared behavior. Only resolved, non-provisional ranges enter the counts below.
 
+Of 229 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 167 share every mapped decision, 38 mix common and narrower decisions, and 24 have no confirmed four-way decision.
+
 | Mapped variants per distinct range | Ranges | With pending reviews |
 |---|---:|---:|
 | Common | 229 | 0 |
