@@ -78,6 +78,13 @@ class DashboardTest(unittest.TestCase):
             self.assertEqual("reason" in item, variant.endswith("sp"))
         with patch.dict(group, disposition="excluded"), self.assertRaisesRegex(ValueError, "Conflicting"):
             self.evaluate()
+        with patch.dict(group, disposition="mapped", parent="player.jump"):
+            result = sourcemap.discovery.classify(sourcemap, self.data, {}, self.records, mapped, reviewed)
+            item = result["jk2sp"][sourcemap.ROOTS["jk2sp"] + "jump", 1, "Move"]
+            self.assertEqual(item["disposition"], "mapped")
+            self.assertFalse(item["reviewed"])
+        with patch.dict(group, disposition="mapped", parent="player.other"), self.assertRaisesRegex(ValueError, "Unassigned"):
+            self.evaluate()
         self.data["discovery"] = {"jk2sp": {"jump:Move": {}}}
         with self.assertRaisesRegex(ValueError, "duplicate retail"):
             self.evaluate()

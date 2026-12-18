@@ -482,3 +482,9 @@ Trace Saga from `InitSagaMode` through target activation and Siege from team cla
 - new `world.rail-occupancy` · JK3SP × 6 · `CRailTrack::InsertMoverInCells`, `CRailTrack::Update`, `SnapVectorToGrid`. Quantize positions into rail cells, test candidate occupancy and insert movers while advancing track traffic.
 - new `world.rail-lock` · JK3SP × 2 · `Rail_LockCenterOfTrack`, `Rail_UnLockCenterOfTrack`. Reserve or release the central corridor independently of vehicle spawn timing.
 - supporting `world.rail-schedule` · JK3SP × 10 · `Initialize@1`, `SP_rail_mover`, `Setup@3`. Build the track, lane and mover configuration used by Rail_Update and reset it with the level.
+
+### Retail first callers
+
+These definitions already had candidate assignments. The findings below confirm only the source consumer or explain why it remains uncertain. They preserve the original comparison axes, implementation state and gameplay evidence.
+
+- mapped `systems.server-cvar-change` · JK3MP × 1 · `G_UpdateCvars`. G_RunFrame calls G_UpdateCvars. Compare modificationCount after trap update, invoke the callback first, then optionally broadcast trackChange. The registered retail relationship is unresolved.

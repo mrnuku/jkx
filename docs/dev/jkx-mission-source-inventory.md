@@ -1085,3 +1085,12 @@ Automatic exploration versus action selection differs from mission.music forced 
 - **JK3MP** · excluded · Academy MP map music does not run G_DynamicMusicUpdate.
 
 JKX caller evidence in `reverseDiscovery` under `mission.score-threat` covers `jk2sp`, `jk3sp`.
+
+## Retail-first discovery
+
+### Retail first callers
+
+These definitions already had candidate assignments. The findings below confirm only the source consumer or explain why it remains uncertain. They preserve the original comparison axes, implementation state and gameplay evidence.
+
+- mapped `mission.objectives` · JK2SP × 2, JK3SP × 2 · `OBJ_LoadMissionObjectives`, `OBJ_SaveMissionObjectives`. MX02 covers campaign objective state. OBJ_LoadObjectiveData and OBJ_SaveObjectiveData transfer the mission_objectives array in the OBJT chunk. Scope concerns this data only, not whole-save equivalence or failure conversion.
+- mapped `npc.cinematic` · JK3SP × 1 · `Q3_SetFireWeaponNoAnim`. CQuake3GameInterface::Set switches SCF_FIRE_WEAPON_NO_ANIM. NPC_BSCinematic gates direct FireWeapon by NoAnimFireDelay and resets it via NPC_AttackDebounceForWeapon. Only this consumer is in cinematic scope. ShootThink also uses the timing helper.
