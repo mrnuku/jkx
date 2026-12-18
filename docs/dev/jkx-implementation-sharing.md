@@ -11,3 +11,9 @@ This pass follows mapped decisions through the active dispatch. Common execution
 - `combat.shields` shares a bypass gate. Campaigns call SplitShieldDamage, Academy MP calls CheckArmorMP and Outcast MP keeps native absorption. A mode-level mapping of the gate does not imply shared damage arithmetic.
 - `player.ground-ik` uses the enabled campaign rigs and the inherited Outcast MP body. Academy MP disables the terrain legs in its player definition. In `player.stride`, Academy SP handles water and material events while the other three variants delegate to the base actor.
 - Spawn selection returns the campaign start before multiplayer selection. Spectators share a fallback. Academy ranked starts and team filtering use their own eligibility branches.
+
+## Ranged weapons
+
+- The player trigger and projectile handoff share execution. The Academy campaign pistol identity, MP charge accounting and alternate rocket guidance each have a narrower owner. Compare `d4e6f4705`, `ac18a329b` and `75dedcc61`.
+- Stun baton eligibility spans both campaigns and Outcast MP. Academy MP uses melee in that slot. See `53e84cda1` and `e4998693f`.
+- Detpack player rebound is multiplayer-specific. Beam and proximity mine checks share the armed-state gate, with a different Academy MP trigger deadline in `e5ec60178`. A shared launch path does not establish a separate damage or proximity callback.
