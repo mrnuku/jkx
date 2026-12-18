@@ -558,3 +558,7 @@ SiegeTakesPriority changes bot objectives after initial weapon gathering. modes.
 - **JK3MP** · applies · GT_SIEGE allows SiegeTakesPriority in the destination pass even though automatic bot population is suppressed. `game/ai_main.c:SiegeTakesPriority`
 
 Discovery evidence in [objective priority leads](jkx-bots-source-inventory.md#objective-priority-leads).
+
+## Reverse discovery of route and command ownership
+
+In [UsesArenaCommands](../../src/game/jkx/mp/ai/Bot.cpp "jkxBot::UsesArenaCommands"), TDM, CTF and Duel require JK3MP. The adjacent UsesRoutes permits JK2MP route loading. In rvBot::Think the arena command gate precedes CTFTakesPriority, so finding flag points in a loaded route cannot establish Outcast CTF tactics. The JK3MP FlagPoint review applies only to Academy. Check an Outcast carrier and a dropped flag through actual commands before qualifying bots.outcast-ctf. The [reverse register](../../tools/jkx/sourcemap.json) records per-function history and callers, including the shared retreat checks. This is source evidence.

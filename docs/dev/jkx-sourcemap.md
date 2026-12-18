@@ -95,16 +95,18 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 
 ## JKX reverse discovery
 
-Of 2,313 indexed functions under `src/game/jkx/`, 680 have an owner or block link. Reverse review covers 0 functions, including 0 without those links. 1,633 have neither. A function can contain several decisions. These figures describe traceability only.
+Of 2,313 indexed functions under `src/game/jkx/`, 680 have an owner or block link. Reverse review covers 30 functions, including 30 without those links. 1,603 have neither. A function can contain several decisions. These figures describe traceability only.
 
 | Variant | Linked functions | Reverse reviewed functions | Registered decisions | Proposed decisions |
 |---|---:|---:|---:|---:|
 | JK2SP | 442 | 0 | 0 | 0 |
-| JK2MP | 221 | 0 | 0 | 0 |
+| JK2MP | 221 | 14 | 5 | 1 |
 | JK3SP | 448 | 0 | 0 | 0 |
-| JK3MP | 262 | 0 | 0 | 0 |
+| JK3MP | 262 | 30 | 12 | 4 |
 
 Run `--discover-jkx` for the local function inventory, Git line attribution and caller leads. Only explicit review records identify JKX policy. Links, file locations and lexical calls do not establish ownership or behavior. Unlisted variants remain unassessed by this pass.
+
+Pending JKX-first proposals outside the scored register include `bots.camp-hold`, `bots.team-aid`, `modes.siege-brush-damage`, `modes.siege-pain-trigger`.
 
 ## Subsystems
 
