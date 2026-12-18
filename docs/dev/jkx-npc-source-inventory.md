@@ -1945,3 +1945,7 @@ Follow the behavior entry, movement request and actor-specific override. Separat
 - new `npc.facing` · JK2SP × 4, JK3MP × 4, JK3SP × 4 · `NPC_FaceEnemy`, `NPC_FaceEntity`, `NPC_FacePosition`, `NPC_UpdateAngles`. Update heading toward an enemy, entity or position.
 - new `npc.model-overrides` · JK3MP × 2 · `NPC_SetBoneAngles`, `NPC_SetSurfaceOnOff`. Set skeletal angles or switch individual model surfaces on the NPC.
 - new `npc.team-strength` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `SetTeamNumbers`. Count live members and estimate team strength before group decisions.
+
+### Server Wampa and walker scope
+
+Move eight NPC_AI_Wampa.c definitions from npc.server-wampa-combat to the corresponding Wampa attack, contact, pursuit and roar decisions. NPC_BSWampa_Default retains the server enemy selection gate. In NPC_AI_Atst.c, ATST_PlayEffect is under #if 0 and G_ATSTCheckPain comments out component loss. The active branch chooses one of two damage sounds.

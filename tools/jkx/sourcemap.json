@@ -37239,7 +37239,7 @@
     {
       "disposition": "new",
       "reason": "Report loading, transfer size and remaining time and accept connection screen input.",
-      "evidence": "jkx-systems-source-inventory.md#retail-first-frontend",
+      "evidence": "jkx-systems-source-inventory.md#menu-compilation-and-tier-scope",
       "definitions": [
         "jk2mp/ui/ui_main.c:UI_DisplayDownloadInfo",
         "jk2mp/ui/ui_main.c:UI_DrawConnectScreen",
@@ -37250,12 +37250,19 @@
         "jk3mp/ui/ui_main.c:UI_PrintTime",
         "jk3mp/ui/ui_main.c:UI_ReadableSize",
         "jk3sp/ui/ui_connect.cpp:UI_DrawConnect",
-        "jk3sp/ui/ui_connect.cpp:UI_DrawThumbNail",
         "jk3sp/ui/ui_connect.cpp:UI_KeyConnect",
         "jk3sp/ui/ui_connect.cpp:UI_UpdateConnectionMessageString",
         "jk3sp/ui/ui_connect.cpp:UI_UpdateConnectionString"
       ],
       "proposal": "presentation.connection-progress"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "UI_DrawThumbNail is compiled under JK2_MODE only. The shared UI source path does not make it an Academy thumbnail.",
+      "evidence": "jkx-systems-source-inventory.md#menu-compilation-and-tier-scope",
+      "definitions": [
+        "jk3sp/ui/ui_connect.cpp:UI_DrawThumbNail"
+      ]
     },
     {
       "disposition": "new",
@@ -37493,17 +37500,25 @@
     {
       "disposition": "new",
       "reason": "Calculate and display saved arena performance and tier progress at match end.",
-      "evidence": "jkx-systems-source-inventory.md#retail-first-frontend",
+      "evidence": "jkx-systems-source-inventory.md#menu-compilation-and-tier-scope",
       "definitions": [
         "jk2mp/ui/ui_atoms.c:UI_CalcPostGameStats",
         "jk2mp/ui/ui_atoms.c:UI_ClearScores",
         "jk2mp/ui/ui_atoms.c:UI_LoadBestScores",
         "jk2mp/ui/ui_atoms.c:UI_SetBestScores",
-        "jk2mp/ui/ui_main.c:UI_DrawTier",
-        "jk2mp/ui/ui_main.c:UI_ShowPostGame",
-        "jk3mp/ui/ui_main.c:UI_DrawTier"
+        "jk2mp/ui/ui_main.c:UI_ShowPostGame"
       ],
       "proposal": "presentation.postgame-record"
+    },
+    {
+      "disposition": "new",
+      "reason": "UI_DrawTier reads ui_currentTier for arena selection.",
+      "evidence": "jkx-systems-source-inventory.md#menu-compilation-and-tier-scope",
+      "definitions": [
+        "jk2mp/ui/ui_main.c:UI_DrawTier",
+        "jk3mp/ui/ui_main.c:UI_DrawTier"
+      ],
+      "proposal": "presentation.arena-list"
     },
     {
       "disposition": "new",
@@ -51780,11 +51795,18 @@
       "proposal": "npc.walker-pursuit"
     },
     {
+      "disposition": "excluded",
+      "reason": "ATST_PlayEffect is disabled by #if 0. The active pain callback selects a damage sound.",
+      "evidence": "jkx-npc-source-inventory.md#server-wampa-and-walker-scope",
+      "definitions": [
+        "jk3mp/game/NPC_AI_Atst.c:ATST_PlayEffect"
+      ]
+    },
+    {
       "disposition": "new",
       "reason": "Evaluate walker component damage and select the affected pain effect.",
-      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "evidence": "jkx-npc-source-inventory.md#server-wampa-and-walker-scope",
       "definitions": [
-        "jk3mp/game/NPC_AI_Atst.c:ATST_PlayEffect",
         "jk3mp/game/NPC_AI_Atst.c:G_ATSTCheckPain",
         "jk3mp/game/NPC_AI_Atst.c:NPC_ATST_Pain"
       ],
@@ -53425,19 +53447,51 @@
     {
       "disposition": "new",
       "reason": "NPC_RunBehavior forwards the server Wampa to patrol or direct melee. The omitted SP capture chain remains outside this scope.",
-      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "evidence": "jkx-npc-source-inventory.md#server-wampa-and-walker-scope",
       "definitions": [
-        "jk3mp/game/NPC_AI_Wampa.c:NPC_BSWampa_Default",
-        "jk3mp/game/NPC_AI_Wampa.c:NPC_Wampa_Precache",
-        "jk3mp/game/NPC_AI_Wampa.c:Wampa_Attack",
-        "jk3mp/game/NPC_AI_Wampa.c:Wampa_CheckRoar",
-        "jk3mp/game/NPC_AI_Wampa.c:Wampa_Combat",
-        "jk3mp/game/NPC_AI_Wampa.c:Wampa_Idle",
-        "jk3mp/game/NPC_AI_Wampa.c:Wampa_Move",
-        "jk3mp/game/NPC_AI_Wampa.c:Wampa_Patrol",
-        "jk3mp/game/NPC_AI_Wampa.c:Wampa_SetBolts"
+        "jk3mp/game/NPC_AI_Wampa.c:NPC_BSWampa_Default"
       ],
       "proposal": "npc.server-wampa-combat"
+    },
+    {
+      "disposition": "new",
+      "reason": "NPC_spawn calls Wampa_SetBolts and precaches swipehit for Wampa_Slash. Client renderInfo supplies the hand bolts for the 88-unit test.",
+      "evidence": "jkx-npc-source-inventory.md#server-wampa-and-walker-scope",
+      "definitions": [
+        "jk3mp/game/NPC_AI_Wampa.c:NPC_Wampa_Precache",
+        "jk3mp/game/NPC_AI_Wampa.c:Wampa_SetBolts"
+      ],
+      "proposal": "npc.wampa-contact"
+    },
+    {
+      "disposition": "new",
+      "reason": "Wampa_Combat rolls 1 in 10 for the same charge opportunity. Wampa_Attack chooses direct attacks without the hold sequence.",
+      "evidence": "jkx-npc-source-inventory.md#server-wampa-and-walker-scope",
+      "definitions": [
+        "jk3mp/game/NPC_AI_Wampa.c:Wampa_Attack",
+        "jk3mp/game/NPC_AI_Wampa.c:Wampa_Combat"
+      ],
+      "proposal": "npc.wampa-attack"
+    },
+    {
+      "disposition": "new",
+      "reason": "the same gesture cooldown in Wampa_CheckRoar. NPC_BSWampa_Default faces the enemy while rageTime from legsTimer remains active.",
+      "evidence": "jkx-npc-source-inventory.md#server-wampa-and-walker-scope",
+      "definitions": [
+        "jk3mp/game/NPC_AI_Wampa.c:Wampa_CheckRoar"
+      ],
+      "proposal": "npc.wampa-roar"
+    },
+    {
+      "disposition": "new",
+      "reason": "Wampa_Move changes from 180 to 300 above 384 visible units, sets the alternate animation flag and uses MAX_DISTANCE.",
+      "evidence": "jkx-npc-source-inventory.md#server-wampa-and-walker-scope",
+      "definitions": [
+        "jk3mp/game/NPC_AI_Wampa.c:Wampa_Idle",
+        "jk3mp/game/NPC_AI_Wampa.c:Wampa_Move",
+        "jk3mp/game/NPC_AI_Wampa.c:Wampa_Patrol"
+      ],
+      "proposal": "npc.wampa-pursuit"
     },
     {
       "disposition": "supporting",
