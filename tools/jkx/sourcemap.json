@@ -172647,13 +172647,13 @@
             },
             "callTree": {
               "result": "adapted",
-              "notes": "Campaign title dispatch selects DrawJK3, while HandleDatapadInput skips the unsupported tab and updates selection separately.",
-              "evidence": "jkx-presentation-source-inventory.md#presentation-datapad"
+              "notes": "Campaign title dispatch selects DrawJK3, while HandleDatapadInput skips the unsupported tab and updates selection separately. The fourth page is absent by design in 54e09ae3c. Raven d71d53e code/ui/ui_main.cpp and OpenJK 260c59c2 find datapadMovesMenu and bind the selected move animation. jkxDatapad::UpdateDatapadSelection redirects page 2 to Mission and blanks its tab, navigation skips it, and DrawJK3 has no preview. Existing three-page evidence remains valid.",
+              "evidence": "jkx-presentation-source-inventory.md#deferred-academy-moves-page"
             },
             "behavior": {
               "result": "partial",
-              "notes": "Weapon and Force entries use the Academy layout. Moves demonstrations remain blocked.",
-              "evidence": "jkx-presentation-source-inventory.md#presentation-datapad"
+              "notes": "The fourth page is absent by design in 54e09ae3c. Raven d71d53e code/ui/ui_main.cpp and OpenJK 260c59c2 find datapadMovesMenu and bind the selected move animation. jkxDatapad::UpdateDatapadSelection redirects page 2 to Mission and blanks its tab, navigation skips it, and DrawJK3 has no preview. Existing three-page evidence remains valid.",
+              "evidence": "jkx-presentation-source-inventory.md#deferred-academy-moves-page"
             }
           },
           "decisionOwner": "JKX",
@@ -172668,13 +172668,13 @@
             "cgame/cg_main.cpp:CG_DrawDataPadForceSelect"
           ],
           "classification": "specialized",
-          "notes": "Yavin captures cover three pages. Moves awaits dual-saber and staff demonstrations.",
+          "notes": "The fourth page is absent by design in 54e09ae3c. Raven d71d53e code/ui/ui_main.cpp and OpenJK 260c59c2 find datapadMovesMenu and bind the selected move animation. jkxDatapad::UpdateDatapadSelection redirects page 2 to Mission and blanks its tab, navigation skips it, and DrawJK3 has no preview. Existing three-page evidence remains valid.",
           "status": {
             "pages": "implemented",
-            "fourth": "blocked"
+            "fourth": "missing"
           },
           "owner": "src/game/jkx/sp/hud/Datapad.cpp:jkxDatapad::HandleDatapadInput",
-          "reference": "jkx-sp-sourcemap.md#academy-classic-datapad",
+          "reference": "jkx-presentation-source-inventory.md#deferred-academy-moves-page",
           "evidence": "jkx-sp-sourcemap.md#academy-classic-datapad",
           "revision": "20583a745",
           "gameplay": {
@@ -433892,12 +433892,12 @@
             },
             "callTree": {
               "result": "adapted",
-              "notes": "Spawn initializes armor. AdjustHealthByDamage consumes the shield-breaking strike and Think requires clearance before recharge.",
+              "notes": "Spawn initializes armor. AdjustHealthByDamage consumes the shield-breaking strike and Think requires clearance before recharge. The full campaign outcome is separate from the verified shield. Raven 85f5846 and OpenJK codeJK2 NPC_BSGM_Attack switch to beam or lob based on generator damage, range and noLob timing. jkxGalakMech::Think (1ec7b49d0) only restores the shield on clearance and calls jkxNPC::Think. The dedicated attack loop and doom_shields encounter chain are absent.",
               "evidence": "jkx-npc-source-inventory.md#npc-galak"
             },
             "behavior": {
               "result": "partial",
-              "notes": "The depletion hit cannot spill into health. Generator damage can prevent a new shield. Campaign attack sequencing remains blocked.",
+              "notes": "The full campaign outcome is separate from the verified shield. Raven 85f5846 and OpenJK codeJK2 NPC_BSGM_Attack switch to beam or lob based on generator damage, range and noLob timing. jkxGalakMech::Think (1ec7b49d0) only restores the shield on clearance and calls jkxNPC::Think. The dedicated attack loop and doom_shields encounter chain are absent.",
               "evidence": "jkx-npc-source-inventory.md#npc-galak"
             }
           },
@@ -433908,10 +433908,10 @@
             "game/AI_GalakMech.cpp:NPC_BSGM_Attack"
           ],
           "classification": "specialized",
-          "notes": "N24 The staged Pit mech resisted a throw while shielded and took reduced damage after depletion. Full doom_shields behavior remains deferred.",
+          "notes": "The Pit shield trial covers depletion only. The full campaign outcome is separate from the verified shield. Raven 85f5846 and OpenJK codeJK2 NPC_BSGM_Attack switch to beam or lob based on generator damage, range and noLob timing. jkxGalakMech::Think (1ec7b49d0) only restores the shield on clearance and calls jkxNPC::Think. The dedicated attack loop and doom_shields encounter chain are absent.",
           "status": {
             "shield": "implemented",
-            "campaign": "blocked"
+            "campaign": "missing"
           },
           "evidence": "jkx-sp-sourcemap.md#galak-mech-shield-and-saber-contact",
           "revision": "20583a745",
@@ -637172,38 +637172,49 @@
         "jk2mp": {
           "reconciliation": {
             "structure": {
-              "result": "direct",
-              "notes": "Launch and outgoing flight. RunSaberThrow",
+              "result": "mixed",
+              "notes": "Launch and outgoing flight. RunSaberThrow Check binocular activation before throwing. Cancel an incompatible scope on weapon change.",
               "evidence": "jkx-saber-source-inventory.md#saber-throw",
               "bindings": {
                 "game/w_saber.c:saberFirstThrown": [
                   "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::RunSaberThrow"
+                ],
+                "game/g_items.c:ItemUse_Binoculars": [
+                  "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::UseBinoculars",
+                  "src/game/jkx/mp/Holdable.h:CanUseBinoculars",
+                  "src/game/jkx/mp/Holdable.h:BinocularWeaponAllowed"
+                ],
+                "game/bg_pmove.c:PM_Weapon": [
+                  "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ScopeZoom",
+                  "src/game/jkx/mp/Holdable.h:BinocularWeaponAllowed"
                 ]
               }
             },
             "callTree": {
               "result": "adapted",
-              "notes": "RunSaberThrow checks hand and power ownership then launches at 400 units per second. saberFirstThrown is the subsequent think callback.",
-              "evidence": "jkx-saber-source-inventory.md#saber-throw"
+              "notes": "RunSaberThrow checks hand and power ownership then launches at 400 units per second. saberFirstThrown is the subsequent think callback. Raven 85f5846 ItemUse_Binoculars rejects WP_SABER or an unready weapon and PM_Weapon clears zoom for a saber. bg_saber.c checks throw eligibility without another zoom test. JKX 819742df6 enforces the exclusion in UseBinoculars and ScopeZoom via BinocularWeaponAllowed. Disruptor scope resets on other weapons and ReadFromSnapshot discards stale outgoing binoculars. RunSaberThrow requires a ready saber. This is upstream mutual exclusion on ordinary inputs, not an explicit throw veto or network interruption test.",
+              "evidence": "jkx-saber-source-inventory.md#review-saber-throw"
             },
             "behavior": {
               "result": "partial",
-              "notes": "JKX shares the 20-point debit and adds an Academy mask gate. Active optics rejection remains unconfirmed in this path.",
-              "evidence": "jkx-saber-source-inventory.md#saber-throw"
+              "notes": "Raven 85f5846 ItemUse_Binoculars rejects WP_SABER or an unready weapon and PM_Weapon clears zoom for a saber. bg_saber.c checks throw eligibility without another zoom test. JKX 819742df6 enforces the exclusion in UseBinoculars and ScopeZoom via BinocularWeaponAllowed. Disruptor scope resets on other weapons and ReadFromSnapshot discards stale outgoing binoculars. RunSaberThrow requires a ready saber. This is upstream mutual exclusion on ordinary inputs, not an explicit throw veto or network interruption test.",
+              "evidence": "jkx-saber-source-inventory.md#review-saber-throw"
             }
           },
           "decisionOwner": "JKX",
           "source": [
-            "game/w_saber.c:saberFirstThrown"
+            "game/w_saber.c:saberFirstThrown",
+            "game/g_items.c:ItemUse_Binoculars",
+            "game/bg_pmove.c:PM_Weapon"
           ],
           "reviewed": [
             "game/w_saber.c:saberFirstThrown"
           ],
           "classification": "specialized",
-          "notes": "Both peers launched at 8608 ms with 80 energy. Interrupted launches remain open. RunSaberThrow lacks an explicit optics predicate. Outcast BinocularWeaponAllowed disallows a drawn saber and weapon switching clears scope. Establish a reachable overlap before requiring a separate launch rejection.",
+          "notes": "Raven 85f5846 ItemUse_Binoculars rejects WP_SABER or an unready weapon and PM_Weapon clears zoom for a saber. bg_saber.c checks throw eligibility without another zoom test. JKX 819742df6 enforces the exclusion in UseBinoculars and ScopeZoom via BinocularWeaponAllowed. Disruptor scope resets on other weapons and ReadFromSnapshot discards stale outgoing binoculars. RunSaberThrow requires a ready saber. This is upstream mutual exclusion on ordinary inputs, not an explicit throw veto or network interruption test.",
           "status": {
             "launch": "implemented",
-            "optics": "blocked"
+            "optics": "implemented"
           },
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::RunSaberThrow",
           "reference": "jkx-saber-source-inventory.md#review-saber-throw",
@@ -642900,6 +642911,498 @@
                   }
                 ]
               }
+            }
+          ]
+        },
+        {
+          "subsystem": "saber",
+          "responsibility": "throw",
+          "id": "saber.throw.mp.optics",
+          "label": "Check binocular activation before throwing",
+          "mode": "mp",
+          "relationship": "specialized",
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::UseBinoculars",
+              "descriptor": {
+                "file": "src/game/jkx/mp/Player.cpp",
+                "function": "jkxMultiplayerPlayer::UseBinoculars",
+                "usr": "c:@S@jkxMultiplayerPlayer@F@UseBinoculars#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 1871,
+                "column": 1,
+                "endLine": 1885,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "6b6e163e4902d3c1bdc0c07a49b9375652f0f22e4055fd273a2e4ca91fad26bf",
+                "structure": "5c8b998f7e32e87e8d646b5e9e6e66a34e07e8c59303c4447eaf8e2b212f7cc1",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spectating",
+                    "usr": "c:@S@idPlayer@FI@spectating"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsInVehicle",
+                    "usr": "c:@S@idActor@F@IsInVehicle#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "weapon",
+                    "usr": "c:@S@idPlayer@FI@weapon"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsReady",
+                    "usr": "c:@S@rvWeapon@F@IsReady#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "weapon",
+                    "usr": "c:@S@idPlayer@FI@weapon"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetCurrentWeapon",
+                    "usr": "c:@S@idPlayer@F@GetCurrentWeapon#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetIdealWeapon",
+                    "usr": "c:@S@idPlayer@F@GetIdealWeapon#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetNextAttackTime",
+                    "usr": "c:@S@rvWeapon@F@GetNextAttackTime#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "weapon",
+                    "usr": "c:@S@idPlayer@FI@weapon"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "NetworkChargeStart",
+                    "usr": "c:Player.cpp@F@NetworkChargeStart#*1$@S@rvWeapon#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "weapon",
+                    "usr": "c:@S@idPlayer@FI@weapon"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "CanUseBinoculars",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "binoculars",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@binoculars"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ready",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "weapon",
+                    "usr": "c:@S@idPlayer@FI@weapon"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "weapon",
+                    "usr": "c:@S@idPlayer@FI@weapon"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@jkxWeaponSaber"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "active",
+                    "usr": "c:@N@jkx@S@disruptorScope_t@FI@active"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "scope",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@scope"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GameVariant",
+                    "usr": "c:@S@idGameLocal@F@GameVariant#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JK3MP",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "usingBinoculars",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@usingBinoculars"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "usingBinoculars",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@usingBinoculars"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idCVar@F@GetBool#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "d_predictionLog",
+                    "usr": "c:Player.cpp@d_predictionLog"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "isNewFrame",
+                    "usr": "c:@S@idGameLocal@FI@isNewFrame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetCurrentWeapon",
+                    "usr": "c:@S@idPlayer@F@GetCurrentWeapon#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "binoculars",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@binoculars"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "usingBinoculars",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@usingBinoculars"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/mp/Holdable.h:CanUseBinoculars",
+              "descriptor": {
+                "file": "src/game/jkx/mp/Holdable.h",
+                "function": "jkx::CanUseBinoculars",
+                "usr": "c:@N@jkx@F@CanUseBinoculars#b#b#b#b#b#",
+                "kind": "Function",
+                "context": [],
+                "line": 20,
+                "column": 1,
+                "endLine": 22,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "a8cbc8f95b0292be61538f5ba7c9967c2c780a98f4f1ea2e952687db534a68e0",
+                "structure": "05ead7ed2615c8d83d95de52cd86b96a6ad50d1fb93429708c8892837cabb94c",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "carried",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ready",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BinocularWeaponAllowed",
+                    "usr": "c:@N@jkx@F@BinocularWeaponAllowed#b#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "saber",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "academy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "scoped",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/mp/Holdable.h:BinocularWeaponAllowed",
+              "descriptor": {
+                "file": "src/game/jkx/mp/Holdable.h",
+                "function": "jkx::BinocularWeaponAllowed",
+                "usr": "c:@N@jkx@F@BinocularWeaponAllowed#b#b#",
+                "kind": "Function",
+                "context": [],
+                "line": 16,
+                "column": 1,
+                "endLine": 18,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "a6cfc6c912614e9e483bc6648bf321899b29a84539c5cc80911400464dde543d",
+                "structure": "05ead7ed2615c8d83d95de52cd86b96a6ad50d1fb93429708c8892837cabb94c",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "saber",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "academy",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ],
+          "jk2": [
+            {
+              "symbol": "game/g_items.c:ItemUse_Binoculars"
+            }
+          ]
+        },
+        {
+          "subsystem": "saber",
+          "responsibility": "throw",
+          "id": "saber.throw.mp.scope",
+          "label": "Cancel an incompatible scope on weapon change",
+          "mode": "mp",
+          "relationship": "specialized",
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ScopeZoom",
+              "descriptor": {
+                "file": "src/game/jkx/mp/Player.cpp",
+                "function": "jkxMultiplayerPlayer::ScopeZoom",
+                "usr": "c:@S@jkxMultiplayerPlayer@F@ScopeZoom#&1$@S@usercmd_t#b#&$@S@idInterpolate>#f#",
+                "kind": "If",
+                "context": [
+                  "CXXMethod",
+                  "Compound",
+                  "If",
+                  "Compound"
+                ],
+                "line": 773,
+                "column": 3,
+                "endLine": 778,
+                "endColumn": 4,
+                "provisional": false,
+                "fingerprint": "6aae8ca2e2e38582ffbfbfa3fa174e0c0ad65ae0761b1875bd36791286200016",
+                "structure": "0b6753c7ad9dc22e70e9946ce0d0eab09ccd686fbb06d8b0d76464c5a680a1fe",
+                "before": "614424ea84cf5ef122c486e18428db87e19ba746696238afb2006549f37a2be5",
+                "after": "f25e722da492175a907308483df8bb862c5a435c3e0b03085fe108b5ec984054",
+                "guards": [
+                  "57cee4706ee0404d73e281c16d360750419d24edb3c7b715066e6dacbbee8ebf"
+                ],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "GetCurrentWeapon",
+                    "usr": "c:@S@idPlayer@F@GetCurrentWeapon#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetIdealWeapon",
+                    "usr": "c:@S@idPlayer@F@GetIdealWeapon#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "weapon",
+                    "usr": "c:@S@idPlayer@FI@weapon"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BinocularWeaponAllowed",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "weapon",
+                    "usr": "c:@S@idPlayer@FI@weapon"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@jkxWeaponSaber"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GameVariant",
+                    "usr": "c:@S@idGameLocal@F@GameVariant#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JK3MP",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spectating",
+                    "usr": "c:@S@idPlayer@FI@spectating"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsInVehicle",
+                    "usr": "c:@S@idActor@F@IsInVehicle#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "usingBinoculars",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@usingBinoculars"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/mp/Holdable.h:BinocularWeaponAllowed",
+              "descriptor": {
+                "file": "src/game/jkx/mp/Holdable.h",
+                "function": "jkx::BinocularWeaponAllowed",
+                "usr": "c:@N@jkx@F@BinocularWeaponAllowed#b#b#",
+                "kind": "Function",
+                "context": [],
+                "line": 16,
+                "column": 1,
+                "endLine": 18,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "a6cfc6c912614e9e483bc6648bf321899b29a84539c5cc80911400464dde543d",
+                "structure": "05ead7ed2615c8d83d95de52cd86b96a6ad50d1fb93429708c8892837cabb94c",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "saber",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "academy",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ],
+          "jk2": [
+            {
+              "symbol": "game/bg_pmove.c:PM_Weapon"
             }
           ]
         }
