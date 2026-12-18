@@ -37,8 +37,15 @@ static bool SetSaber( idPlayer &actor, const char *first, const char *second ) {
 }
 
 static void InitSabers( idPlayer &actor ) {
-	if ( AcademySaber( &actor ) && !actor.spawnArgs.FindKey( "sab_primary" ) &&
-		 !SetSaber( actor, g_saber.GetString( ), g_saber2.GetString( ) ) ) {
+	if ( !AcademySaber( &actor ) || actor.spawnArgs.FindKey( "sab_primary" ) ) {
+		return;
+	}
+	// G_SetSabersFromCVars accepts both sentinel names for an empty off hand.
+	const char *second = g_saber2.GetString( );
+	if ( !idStr::Icmp( second, "none" ) || !idStr::Icmp( second, "NULL" ) ) {
+		second = "";
+	}
+	if ( !SetSaber( actor, g_saber.GetString( ), second ) ) {
 		actor.spawnArgs.Set( "sab_primary", "" );
 	}
 }

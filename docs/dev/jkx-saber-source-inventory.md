@@ -4277,7 +4277,9 @@ Additional variants reviewed against `2909bd671`
 
 [Apply initial campaign hilt choices](#scope-saber-campaign-hilt-selection)
 
-- **JK3SP** · partial · `saber.campaign-hilt-selection.sp.owner1` · `src/game/jkx/jk3sp/weapon/Saber.inl:InitSabers`. Think invokes InitSabers for an owner without sab_primary and passes both campaign cvars through SetSaber. Item replacement and invalid fallback semantics remain to check.
+2026-12-18 Yavin1b. Before the correction, the archived single_1 and none pair failed validation. The empty primary hilt made the right-hand attachment fail, returning from runner 319 before its first animation. With the same settings, the staged encounter created a cinematic_hand_prop and the same Jaden actor played BOTH_CIN_1 and BOTH_CIN_3 on both channels. The NULL alternative is source-matched. No changes to the player’s archived defaults are required.
+
+- **JK3SP** · partial · `saber.campaign-hilt-selection.sp.owner1` · `src/game/jkx/jk3sp/weapon/Saber.inl:InitSabers`. For an unconfigured owner, InitSabers follows G_SetSabersFromCVars and treats none and NULL as an empty off hand before validating equipment. This keeps the primary hilt available to cinematic Jaden. Item replacement and invalid first-hilt fallback remain to check.
 
 ### Implementation saber-cinematic-control
 
