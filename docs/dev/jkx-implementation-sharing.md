@@ -1,4 +1,4 @@
-# Four-variant implementation sharing
+# Implementation sharing
 
 Source review on 2026-12-18 at `d365e7c18`. The [dashboard](jkx-sourcemap.md#implementation-sharing) counts each decision target separately. The candidate queue groups ranges by current clangd identity and location. A mapping can point to just one branch of a larger function. Review notes in [the register](../../tools/jkx/sourcemap.json) identify the caller or gate and the related Git revisions. The same receipt can support several decisions with different scopes.
 
@@ -31,3 +31,11 @@ This pass follows mapped decisions through the active dispatch. Common execution
 - WeaponImpactEffect returns the native effect in MP before the campaign scorch projection (`ce55996c6`). That leaves the specific MP projection target inactive while native impact feedback remains available.
 - The reticle shares projection and the unmounted shot trace. Team tint, spectators and the Academy skeletal trace comparison have narrower scopes (`3f2461df4`).
 - Converted declarations are reviewed through their consumers. The disruptor and repeater exporters supply both titles, even when the source name refers to JK2 (`b33fa3028`, `6b7e988b7`). This does not imply equivalent firing rules.
+
+## Campaign scripting
+
+The SP overlap review uses live clangd ranges at `bcf6d40f1` on 2026-12-18. Each stage checks both campaign callers against Git history. Scope describes the mapped decision within the applicable variants. No runtime credit changes.
+
+- The script interpreter, event dispatch and task machinery can serve both titles even where a particular generated request comes from one campaign. Yavin-specific progression, ceremony and alignment remain Academy decisions.
+- The security camera removes itself outside Outcast. The camera implementation alone cannot qualify Academy use. The ROFF asset path likewise depends on the clips actually emitted by conversion.
+- The [mission inventory](jkx-mission-source-inventory.md) retains the separate gameplay findings. The register records the relevant gate and revision for each endpoint.

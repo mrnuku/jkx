@@ -355,21 +355,21 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Subsystem | Common | SP | MP | JK2 | JK3 | JK2SP | JK2MP | JK3SP | JK3MP | Other | Inactive | Pending |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Player | 53 | 10 | 9 | 0 | 0 | 0 | 0 | 1 | 0 | 3 | 0 | 75 |
-| Combat | 23 | 4 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 24 |
-| World | 24 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 130 |
-| Presentation | 153 | 5 | 7 | 0 | 0 | 0 | 0 | 3 | 0 | 2 | 1 | 261 |
+| Combat | 23 | 6 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 22 |
+| World | 24 | 4 | 0 | 0 | 0 | 1 | 0 | 6 | 0 | 0 | 0 | 119 |
+| Presentation | 153 | 8 | 7 | 0 | 0 | 0 | 0 | 3 | 0 | 2 | 1 | 258 |
 | Systems | 28 | 4 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 40 |
 | Npc | 4 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 315 |
 | Jedi | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 131 |
 | Saber | 128 | 10 | 11 | 0 | 4 | 1 | 0 | 3 | 1 | 0 | 1 | 194 |
 | Weapon | 154 | 6 | 9 | 0 | 0 | 0 | 1 | 3 | 1 | 4 | 0 | 112 |
 | Force | 2 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 1 | 106 |
-| Mission | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 221 |
+| Mission | 6 | 150 | 0 | 0 | 0 | 4 | 0 | 13 | 0 | 0 | 0 | 54 |
 | Network | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 34 |
 | Modes | 0 | 0 | 2 | 0 | 0 | 0 | 2 | 0 | 3 | 0 | 0 | 83 |
 | Bots | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 89 |
 | Vehicle | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 27 |
-| Total | 575 | 43 | 46 | 0 | 4 | 1 | 3 | 11 | 6 | 9 | 4 | 1842 |
+| Total | 575 | 202 | 46 | 0 | 4 | 6 | 3 | 30 | 6 | 9 | 4 | 1659 |
 
 ### Candidate overlap
 
@@ -380,7 +380,7 @@ Of 229 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 167 
 | Mapped variants per distinct range | Ranges | With pending reviews |
 |---|---:|---:|
 | Common | 229 | 0 |
-| SP | 505 | 505 |
+| SP | 505 | 383 |
 | MP | 259 | 259 |
 | JK2 | 3 | 3 |
 | JK3 | 14 | 14 |
