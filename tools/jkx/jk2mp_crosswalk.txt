@@ -399,7 +399,7 @@ BotResetState P input.Reset Clears command and timer state on spawn. Personality
 BotAILoadMap P route.LoadPathData Reads converted trail entities on the native map.
 OrgVisible U - No verified FFA equivalent assigned.
 WPOrgVisible P route.WPOrgVisible Point and acquisition hull traces continue past owned fields and reject non-owner fields. Team exemptions are outside FFA.
-OrgVisibleBox N route.NearestVisible Native swept bounds and PVS checks select a recovery point.
+OrgVisibleBox P route.TraceWaypoint JKX handles shield ownership around the native sweep. Start-solid rejection needs comparison.
 CheckForFunc P route.CheckForFunc Native mover and binary mover classes stand in for the retail func prefix below the waypoint.
 GetNearestVisibleWP P route.NearestVisible Uses PVS and swept bounds within the appropriate radius. Check moving blockers.
 PassWayCheck P tactics.PassWayCheck Tests the next point's direction and rank above a 64-unit rise. Automatic exclusions are resolved on load.
@@ -539,12 +539,12 @@ PlayerIntroSound U - No verified FFA equivalent assigned.
 G_AddRandomBot P input.SelectProfile Automatic population uses the converted roster.
 G_RemoveRandomBot N mgr.PickBotToRemove Native population manager chooses removal.
 G_CountHumanPlayers U - No verified FFA equivalent assigned.
-G_CountBotPlayers N mgr.NumBots Native slot accounting.
+G_CountBotPlayers P mgr.CheckMinPlayers Counts active bots without Raven's team filter or due spawn queue.
 G_CheckMinimumPlayers N mgr.CheckMinPlayers Native minimum population policy.
 G_CheckBotSpawn U - No verified FFA equivalent assigned.
 AddBotToSpawnQueue U - No verified FFA equivalent assigned.
 G_RemoveQueuedBotBegin U - No verified FFA equivalent assigned.
-G_BotConnect N mgr.AddBot Native server connects the allocated slot.
+G_BotConnect P mgr.AddBot Native slot admission combines with JKX profile selection and immediate spawn.
 G_AddBot P mgr.AddBot Named or automatic profiles. Spawn queue exceptions outstanding.
 Svcmd_AddBot_f P mgr.AddBot Explicit name and skill reach the native manager.
 Svcmd_BotList_f U - No verified FFA equivalent assigned.

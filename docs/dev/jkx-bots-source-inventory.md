@@ -1,5 +1,13 @@
 # Bots and navigation
 
+## Native population discovery
+
+Both MP game trees use `BotAISetup`, `BotAIShutdown` and `NumBots`. The Q4 manager already provided [Init](../../src/game/bots/Bot.cpp "rvBotManager::Init"), [Shutdown](../../src/game/bots/Bot.cpp "rvBotManager::Shutdown") and [NumBots](../../src/game/bots/Bot.cpp "rvBotManager::NumBots") at `9453fe45b`. Game initialization and shutdown own the manager. Map shutdown separately resets routes. Counting active slots replaces the bot-state counter. This accounts for lifetime and counting only. Botlib cvars, tournament restart details and debug editing have no implied parity.
+
+The server's [CheckMinPlayers](../../src/game/bots/Bot.cpp "rvBotManager::CheckMinPlayers") counts connected players and active bots directly. `G_CountBotPlayers` can also filter teams and count due queued spawns. [AddBot](../../src/game/bots/Bot.cpp "rvBotManager::AddBot") chooses a JKX profile and requests a native client slot immediately. Keep both paths attached to population and roster decisions. Outcast delegates removal to Q4's [PickBotToRemove](../../src/game/bots/Bot.cpp "rvBotManager::PickBotToRemove"), which ranks candidates instead of taking the first eligible slot. Academy explicitly bypasses it for `RemovalCandidateJK3`. Neither title receives new gameplay credit.
+
+In both MP references `GetNearestVisibleWP` calls `OrgVisibleBox`. JKX [NearestVisible](../../src/game/jkx/jk2mp/BotRoute.cpp "NearestVisible") checks range and PVS, then [TraceWaypoint](../../src/game/jkx/jk2mp/BotRoute.cpp "TraceWaypoint") interprets Q4 sweeps, including portable shield ownership. This supports `bots.nearest`. Verify start-solid rejection and Academy's random-map point trace separately. The native sweep alone cannot establish those decisions.
+
 ## Current FFA evidence
 
 See the [six dedicated trials and subsequent checks](jkx-mp-sourcemap.md#imperial-labs-ffa-trials-2026-12-13) for outcomes, build differences and open routes. See the [function review](../../tools/jkx/jk2mp_crosswalk.txt) for the current tactical ownership. The original baseline below predates the FFA implementation.
