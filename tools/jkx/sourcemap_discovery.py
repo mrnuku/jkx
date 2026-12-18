@@ -136,7 +136,18 @@ def summary(sm, register, rows, calls=None):
             if items:
                 count = sum(k == e["target"] for k, e in items)
                 total = sum(len(names) for _, e in items for names in e["definitions"].values())
-                lines.append(f"| [{area.title()}]({items[0][1]['reference']}) | {count} | {len(items)-count} | {total} |")
+                name = "NPC" if area == "npc" else area.title()
+                lines.append(f"| [{name}]({items[0][1]['reference']}) | {count} | {len(items)-count} | {total} |")
+        independent = [p for p in register["responsibilities"] if p["id"] in history]
+        lines.extend(["", "Each independent responsibility counts once per variant. Pending scope stays "
+                      "in the implementation denominator until a source or exclusion is established.",
+                      "", "| Variant | Source identified | Excluded | Pending scope |", "|---|---:|---:|---:|"])
+        for variant in sm.ROOTS:
+            scopes = [p["variants"][variant] for p in independent]
+            located = sum(bool(v.get("source")) for v in scopes)
+            excluded = sum("excluded" in v for v in scopes)
+            pending = sum(bool(v.get("scopePending")) for v in scopes)
+            lines.append(f"| {variant.upper()} | {located} | {excluded} | {pending} |")
     lines.extend(["", *review_progress(sm, inventory), "", "### Registered progress by subsystem", "",
                   "Cells show **discovery · implementation · runtime verification**. Discovery uses the primary "
                   "source file's subsystem. Implementation counts completed individual outcomes divided by applicable "
@@ -183,7 +194,8 @@ def review_progress(sm, inventory):
     lines = ["### Pending source review", "",
              "The first two columns count unexamined definitions. Native and mixed leads come from "
              "related definitions or callers. Documented dependencies and proposals stay pending even "
-             f"when a caller changes. The register contains {len(proposals):,} distinct proposal IDs. "
+             f"when a caller changes. The register contains {len(proposals):,} distinct proposal "
+             f"{'ID' if len(proposals) == 1 else 'IDs'}. "
              "Several definitions can support one proposal. No pending entry earns gameplay credit.", "",
              "| Variant | Native or mixed leads | Other leads | Proposal definitions | Documented dependencies |",
              "|---|---:|---:|---:|---:|"]
