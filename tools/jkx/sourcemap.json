@@ -68,6 +68,24 @@
         "proposal": "world.door-touch",
         "reason": "Door activation eligibility precedes binary mover travel and reversal.",
         "evidence": "jkx-world-source-inventory.md#push-and-teleport-volumes"
+      },
+      "game/ai_main.c:OrgVisibleBox": {
+        "disposition": "supporting",
+        "reason": "JKX classifies the sweep and handles portable shields during visible waypoint selection.",
+        "evidence": "jkx-bots-source-inventory.md#native-population-discovery",
+        "parent": "bots.nearest"
+      },
+      "game/g_bot.c:G_CountBotPlayers": {
+        "disposition": "supporting",
+        "reason": "The fill decision counts active slots directly without a separate pending spawn queue.",
+        "evidence": "jkx-bots-source-inventory.md#native-population-discovery",
+        "parent": "bots.join"
+      },
+      "game/g_bot.c:G_BotConnect": {
+        "disposition": "supporting",
+        "reason": "JKX selects the profile before native slot allocation and checks that the bot actually started.",
+        "evidence": "jkx-bots-source-inventory.md#native-population-discovery",
+        "parent": "bots.roster"
       }
     },
     "jk3sp": {
@@ -137,6 +155,48 @@
         "proposal": "world.door-touch",
         "reason": "Door activation eligibility precedes binary mover travel and reversal.",
         "evidence": "jkx-world-source-inventory.md#push-and-teleport-volumes"
+      },
+      "game/ai_main.c:OrgVisibleBox": {
+        "disposition": "supporting",
+        "reason": "JKX classifies the sweep and handles portable shields during visible waypoint selection.",
+        "evidence": "jkx-bots-source-inventory.md#native-population-discovery",
+        "parent": "bots.nearest"
+      },
+      "game/g_bot.c:G_CountBotPlayers": {
+        "disposition": "supporting",
+        "reason": "The fill decision counts active slots directly without a separate pending spawn queue.",
+        "evidence": "jkx-bots-source-inventory.md#native-population-discovery",
+        "parent": "bots.join"
+      },
+      "game/g_bot.c:G_BotConnect": {
+        "disposition": "supporting",
+        "reason": "JKX selects the profile before native slot allocation and checks that the bot actually started.",
+        "evidence": "jkx-bots-source-inventory.md#native-population-discovery",
+        "parent": "bots.roster"
+      },
+      "game/g_bot.c:G_RemoveRandomBot": {
+        "disposition": "supporting",
+        "reason": "Academy selects the first eligible spectator or active fallback through RemovalCandidateJK3.",
+        "evidence": "jkx-bots-source-inventory.md#native-population-discovery",
+        "parent": "bots.join"
+      },
+      "game/ai_main.c:BotAISetup": {
+        "disposition": "native",
+        "reason": "Manager initialization owns bot client reset and shared caches.",
+        "evidence": "jkx-bots-source-inventory.md#native-population-discovery",
+        "owner": "src/game/bots/Bot.cpp:rvBotManager::Init"
+      },
+      "game/ai_main.c:BotAIShutdown": {
+        "disposition": "native",
+        "reason": "Native shutdown releases clients and clears navigation.",
+        "evidence": "jkx-bots-source-inventory.md#native-population-discovery",
+        "owner": "src/game/bots/Bot.cpp:rvBotManager::Shutdown"
+      },
+      "game/ai_main.c:NumBots": {
+        "disposition": "native",
+        "reason": "Count active bot slots independently of team and population policy.",
+        "evidence": "jkx-bots-source-inventory.md#native-population-discovery",
+        "owner": "src/game/bots/Bot.cpp:rvBotManager::NumBots"
       }
     }
   },
