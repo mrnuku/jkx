@@ -188,7 +188,7 @@ The first extraction moves the existing Academy calculation to [ClientAlterSpeed
 
 ### Campaign gait and acceleration
 
-Both SP games use 127/64 run/walk keyboard commands (cl_input.cpp), a 250 base and a half-speed duck cap. PM_AirMove discards PM_CmdScale and uses raw command length with 1.35 reversal. JKX converts Q4 run intent at the speed boundary, keeps the weapon's committed style, and supplies acceleration 12/4 on ground/air to native WalkMove and AirMove. Q4 owns integration, slopes, friction, standing clearance and step collision. JK2MP and JK3MP bg_pmove.c use their own 10/1 defaults. Neither SP setting enters prediction.
+Both SP games use 127/64 run/walk keyboard commands (cl_input.cpp), a 250 base and a half-speed duck cap. PM_AirMove discards PM_CmdScale and uses raw command length with 1.35 reversal. JKX converts Q4 run intent at the speed boundary, keeps the weapon's committed style, and supplies acceleration 12/4 on ground/air to native WalkMove and AirMove. Q4 owns integration, friction, standing clearance and step collision. JKX supplies the SP support and steep-face exceptions described under [player support](#player-support). JK2MP and JK3MP bg_pmove.c use their own 10/1 defaults. Neither SP setting enters prediction.
 
 Pit runtime, isolated profile, ordinary 127 commands sampled every 140 ms after settling on world support. Before the course edge, saber and Bryar runs reached 250, walk 126, crouch 125 and reverse run 187 units/s. Attack held forward yielded 250/212/175 by style. The course turns near x=944, so later X-only readings do not measure free running. Native fixture covers raw air control, reversal, attack order, walking and grounded backpedalling. Air reversal has no live measurement yet.
 
@@ -331,6 +331,8 @@ The [campaign motion review](#shared-sp-acceleration-and-motion) covers the extr
 
 ### Player slide
 
+Academy SP's default g_stepSlideFix preserves the incoming vertical component on steep planes for grounded human players. ClipSlideVelocity retains this exception around native plane projection. Outcast SP, NPCs and multiplayer retain their existing slide paths. See [the support replay](#player-support).
+
 **JK2SP, JK3SP** Raven collects touch entities and clips velocity against successive planes inside PM_SlideMove. Q4 folds the planes into SlideMove and dispatches native contacts. The crease and blocking-plane decisions are analogous. Raven touch ordering and side-impact callbacks are not proven by a successful slide.
 
 **JK2MP, JK3MP** Raven predicts plane clipping and collects touches. Q4 SlideMove applies the MP walkable-plane rules and suppresses campaign object pushing. Test the first and second plane at a corner separately from server touch delivery.
@@ -352,6 +354,10 @@ The [campaign motion review](#shared-sp-acceleration-and-motion) covers the extr
 **JK2MP, JK3MP** MP checks the hull before movement. Q4 changes the top on crouch and sweeps before standing. UsesJediMovementBounds excludes MP from the campaign tuck. Check an airborne crouch under a lip and recovery after clearing it. A native crouch does not establish a roll.
 
 ### Player support
+
+Both Raven releases and OpenJK use a 0.25-unit downward hull trace, a minimum upward normal of 0.7 and a separation speed above 10 with upward speed above 100 (positive during knockback). JKX now uses that trace and kickoff rule for SP players while keeping Q4 contact events. Ordinary jump launch replaces the incoming vertical speed. Grounded Academy players also keep their incoming vertical speed when clipping against a steep face. That restriction is absent from Outcast and does not apply to NPCs. Q4 monster physics already traces down by 0.25 and defaults to 0.7. Its AI launch and forced movement remain separate.
+
+Yavin1b forward replay from (1274.79, -3422.99, 206.46) met retail RBSP plane 1174 at normal Z 0.685994. Before the correction Jaden climbed to 216.55, slid back and eventually drifted to a walkable face. With the correction forward alone remained at the foot. A jump request after 30 fixed ticks carried her across to (1477.24, -3665.72, 287.22). The player independently confirmed the retail obstruction. Under controlled navigation orders Rosh reached the neighboring walkable route's upper goal and Jan climbed partway up the Kejim ramp during the sample. Kyle cleared the same incline. These probes do not qualify all NPC jump decisions.
 
 **JK2SP, JK3SP** PM_GroundTrace delegates loss of support to PM_GroundTraceMissed. Q4 CheckGround sets groundPlane and walking before and after the move. Steep planes can clip velocity without authorizing walking. Verify pose changes on short drops independently of contact.
 
