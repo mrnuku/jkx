@@ -321,10 +321,10 @@ Separate weapon eligibility, attack arbitration and the effects of a confirmed h
 
 Native ragdoll handling and player.drag-target are related. This update decides when to break an existing link.
 
-- **JK2SP** · uncertain · verify body drag reach after selection independently from ordinary Force pull or push.
-- **JK2MP** · uncertain · check whether MP player or NPC handlers release a dragged body outside reach under campaign conditions.
+- **JK2SP** · excluded · Corpse movement from damage or Force impulses has no retained drag target whose distance triggers release.
+- **JK2MP** · excluded · Corpse movement from damage or Force impulses has no retained drag target whose distance triggers release.
 - **JK3SP** · applies · G_BodyDragUpdate - Ragdoll update checks the grab distance and breaks the victim link outside reach. `game/g_main.cpp:G_BodyDragUpdate`
-- **JK3MP** · uncertain · verify actual MP drag input, victim link and ragdoll release distance.
+- **JK3MP** · excluded · ClientThink_real retains a distance check, but TryUse compiles out the ET_BODY acquisition under #if 0. No active drag establishes the index.
 
 Discovery evidence in [retail first lifecycle](jkx-systems-source-inventory.md#retail-first-lifecycle).
 
@@ -400,7 +400,7 @@ Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retai
 jkxMultiplayerPlayer::KnockDown and SP reactions precede player.get-up. Audit initiation predicates separately.
 
 - **JK2SP** · applies · G_CheckKnockdown - Check and apply knockdown before later get-up selection. `game/g_combat.cpp:G_CheckKnockdown`, `game/g_combat.cpp:G_Knockdown`
-- **JK2MP** · uncertain · check whether server callers initiate knockdown on qualifying impact under the same conditions.
+- **JK2MP** · applies · ForceThrow gates entry into HANDEXTEND_KNOCKDOWN by proximity and target state. The independent kick-flip case belongs to player.kick-flip-contact. `game/w_force.c:ForceThrow`
 - **JK3SP** · applies · G_CheckKnockdown - Check and apply knockdown before later get-up selection. `game/g_combat.cpp:G_CheckKnockdown`
 - **JK3MP** · applies · G_Knockdown enters the state whose animation G_InKnockDown recognizes. `game/g_combat.c:G_InKnockDown`, `game/g_combat.c:G_Knockdown`
 
@@ -426,7 +426,7 @@ Discovery evidence in [retail first equipment](jkx-combat-source-inventory.md#re
 Actor wound pose selection differs from the player wound path in combat.pain.
 
 - **JK2SP** · applies · G_PickPainAnim - NPC_ChoosePainAnimation selects wound feedback from the hit region. `game/g_combat.cpp:G_PickPainAnim`
-- **JK2MP** · uncertain · check whether MP player or NPC handlers choose NPC pain animation by hit region under campaign conditions.
+- **JK2MP** · excluded · The server has no campaign NPC pain selector. PM_PainAnim classifies poses and G_GetHitLocation feeds death and dismemberment.
 - **JK3SP** · applies · G_PickPainAnim - NPC_ChoosePainAnimation selects wound feedback from the hit region. `game/g_combat.cpp:G_PickPainAnim`
 - **JK3MP** · excluded · NPC_reactions comments out the G_PickPainAnim branch and selects from generic pain clips.
 
@@ -451,10 +451,10 @@ Discovery evidence in [retail first equipment](jkx-combat-source-inventory.md#re
 
 Q4 articulated physics provides execution. Rig admission and position adjustment precede the handoff.
 
-- **JK2SP** · uncertain · check whether campaign callers switch a body to ragdoll simulation under the same conditions.
-- **JK2MP** · uncertain · check whether MP player or NPC handlers switch a body to ragdoll simulation under campaign conditions.
+- **JK2SP** · excluded · Death uses selected animations and corpse physics. Neither path switches the Ghoul2 skeleton to a simulated ragdoll.
+- **JK2MP** · excluded · Death uses selected animations and corpse physics. Neither path switches the Ghoul2 skeleton to a simulated ragdoll.
 - **JK3SP** · applies · EffectorCollision - Rig eligibility, pose preparation and effector correction determine the transition from animated body to simulation. `game/g_main.cpp:EffectorCollision`, `game/g_main.cpp:G_RagAnimForPositioning`, `game/g_main.cpp:G_RagDoll`, `game/g_main.cpp:G_RagWantsHumanoidsOnly`
-- **JK3MP** · uncertain · check whether MP player or NPC handlers switch a body to ragdoll simulation under campaign conditions.
+- **JK3MP** · excluded · Server combat does not initiate a campaign ragdoll. CG_RagDoll selects client physics under presentation.client-ragdoll.
 
 Discovery evidence in [retail first lifecycle](jkx-systems-source-inventory.md#retail-first-lifecycle).
 
@@ -478,7 +478,7 @@ Discovery evidence in [retail first presentation](jkx-presentation-source-invent
 combat.hit-region locates the wound. Damage scaling and nonlocation exceptions are subsequent decisions.
 
 - **JK2SP** · applies · G_NonLocationSpecificDamage - Choose whether a hit receives location scaling and apply the regional damage modifier after region identification. `game/g_combat.cpp:G_NonLocationSpecificDamage`
-- **JK2MP** · uncertain · check whether server callers scale damage by hit region under the same conditions.
+- **JK2MP** · excluded · G_Damage does not apply the campaign region multiplier. G_GetHitLocation supplies death, dismemberment and disruptor hit handling.
 - **JK3SP** · applies · G_NonLocationSpecificDamage - Choose whether a hit receives location scaling and apply the regional damage modifier after region identification. `game/g_combat.cpp:G_NonLocationSpecificDamage`
 - **JK3MP** · applies · G_LocationBasedDamageModifier - Choose whether a hit receives location scaling and apply the regional damage modifier after region identification. `game/g_combat.c:G_LocationBasedDamageModifier`
 

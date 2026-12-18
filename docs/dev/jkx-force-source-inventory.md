@@ -714,10 +714,10 @@ Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#re
 
 UpdateForcePose owns animation requests. Hand eligibility is separate from target selection in force.lightning.
 
-- **JK2SP** · uncertain · check whether campaign callers choose one or two handed lightning under the same conditions.
-- **JK2MP** · uncertain · check whether MP player or NPC handlers choose one or two handed lightning under campaign conditions.
+- **JK2SP** · excluded · WP_ForcePowerRun maintains BOTH_FORCELIGHTNING_HOLD. It does not select between one- and two-handed casting.
+- **JK2MP** · excluded · The server requests hand extension for lightning. Outcast prediction lacks the equipment-dependent two-handed pose branch.
 - **JK3SP** · applies · ForceLightningAnim - Resolve the casting animation and two-handed eligibility on activation and sustained use. `game/wp_saber.cpp:ForceLightningAnim`, `game/wp_saber.cpp:ForceLightningCheck2Handed`
-- **JK3MP** · uncertain · check whether MP player or NPC handlers choose one or two handed lightning under campaign conditions.
+- **JK3MP** · applies · PM_Weapon selects BOTH_FORCE_2HANDEDLIGHTNING_HOLD or BOTH_FORCELIGHTNING_HOLD during the active lightning phase. `game/bg_pmove.c:PM_Weapon`
 
 Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
 

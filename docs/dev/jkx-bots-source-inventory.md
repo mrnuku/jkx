@@ -738,7 +738,7 @@ Discovery evidence in [retail first botlib](jkx-bots-source-inventory.md#retail-
 BotRoute consumes imported waypoints. RMG path creation is a separate producer.
 
 - **JK2SP** · excluded · campaign NPCs run actor AI outside multiplayer bot slots.
-- **JK2MP** · uncertain · check whether server callers generate procedural bot trails under the same conditions.
+- **JK2MP** · excluded · LoadPath_ThisLevel consumes a stored waypoint file. Outcast does not build an automatic random-map trail from generated landmarks.
 - **JK3SP** · excluded · campaign NPCs run actor AI outside multiplayer bot slots.
 - **JK3MP** · applies · BeginAutoPathRoutine - LoadPath_ThisLevel can construct a generated-map trail using node matching, recursive connection and reverse attachment. `game/ai_wpnav.c:BeginAutoPathRoutine`, `game/ai_wpnav.c:CreateNewWP`, `game/ai_wpnav.c:CreateNewWP_InsertUnder`, `game/ai_wpnav.c:DoorBlockingSection`, `game/ai_wpnav.c:FlagObjects`, `game/ai_wpnav.c:G_BackwardAttachment`, `game/ai_wpnav.c:G_NearestNodeToPoint`, `game/ai_wpnav.c:G_NodeClearFlags`, `game/ai_wpnav.c:G_NodeClearForNext`, `game/ai_wpnav.c:G_NodeMatchingXY`, `game/ai_wpnav.c:G_NodeMatchingXY_BA`, `game/ai_wpnav.c:G_RMGPathing`, `game/ai_wpnav.c:G_RecursiveConnection`, `game/ai_wpnav.c:OpposingEnds`, `game/ai_wpnav.c:RemoveWP`, `game/ai_wpnav.c:RepairPaths`
 
