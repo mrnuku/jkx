@@ -3268,3 +3268,123 @@ Discovery evidence in [equipment utility discovery](jkx-weapon-source-inventory.
 ## Reverse discovery of MP steering and Siege contact
 
 [SteeringSpeed](../../src/game/jkx/jk2mp/SaberThrow.h "SteeringSpeed") receives time and attack input for both titles. Compare Academy saberBackToOwner at 256, 128 and 64 units. The shared return path lacks the approach reductions. [SaberBodyDamageJK3MP](../../src/game/jkx/jk3mp/SaberContact.h "SaberBodyDamageJK3MP") reduces ordinary attacks on saber users without a mode parameter. Check identical nonspecial cuts in FFA and Siege against the Siege exception in CheckSaberDamage. These findings require behavioral qualification.
+
+## JKX reverse scope
+
+### Reverse saber-attack-motion
+
+**Constrain movement during Academy staff, dual and kata windows** · `saber.attack-motion`
+
+AdjustAttackJK3 samples elapsed and remaining animation time to force movement and jump requests. This is downstream of attack selection and independent of saber.attack-window damage timing.
+
+- **JK2SP** · excluded · Outcast SP G_CheckClampUcmd lacks Academy paired and style-special movement windows.
+- **JK2MP** · excluded · Outcast MP command processing lacks the Academy kata and paired move identities.
+Earlier supporting role under `player.commands` in the [command review](jkx-player-source-inventory.md#native-active-client-discovery). Modify player commands and angle ownership for locked poses before movement. Academy has additional class and attack gates.
+- **JK3SP** · applies · G_CheckClampUcmd adjusts commands during staff jumps, dual sequences and style-specific leg animations. `game/g_active.cpp:G_CheckClampUcmd`
+- **JK3MP** · applies · PmoveSingle invokes PM_MoveForKata to constrain commands during the active special. The MP windows require independent comparison. `game/bg_pmove.c:PmoveSingle`, `game/bg_pmove.c:PM_MoveForKata`
+
+JKX caller evidence in `reverseDiscovery` under `saber.attack-motion` covers `jk3sp`.
+
+### Reverse saber-dual-attack
+
+**Replace a normal cut when dual hilts can hit opposite targets** · `saber.dual-attack` → `saber.direction`
+
+DualAttackJK3 consults both hilt restrictions. This is a separate branch within saber.direction whose Academy comparison already names the dual substitutions.
+
+- **JK2SP** · excluded · Outcast SP PM_SetSaberMove has no dual front-back or left-right substitution.
+- **JK2MP** · excluded · Outcast MP movement cuts have no paired-hilt substitution.
+- **JK3SP** · applies · PM_SetSaberMove can replace a pending cut with LS_DUAL_LR or LS_DUAL_FB after checking targets. `game/bg_pmove.cpp:PM_SetSaberMove`
+- **JK3MP** · applies · PM_SaberAttackForMovement chooses the paired attack before playback. The SP replacement helper is not evidence for MP. `game/bg_saber.c:PM_SaberAttackForMovement`
+
+JKX caller evidence in `reverseDiscovery` under `saber.dual-attack` covers `jk3sp`.
+
+### Reverse saber-flight-gesture
+
+**Arbitrate the saber guidance pose against active torso actions** · `saber.flight-gesture`
+
+UpdateGuidingPose reserves the torso during an active Force gesture. saber.stance selects a resting stance and saber.throw starts flight. Guidance can change during an existing throw.
+
+- **JK2SP** · applies · PM_WeaponLightsaber permits guidance after a Force animation falls below 300ms. `game/bg_pmove.cpp:PM_WeaponLightsaber`
+- **JK2MP** · applies · PM_WeaponLightsaber overrides the torso with BOTH_SABERPULL and returns during flight. `game/bg_saber.c:PM_WeaponLightsaber`
+- **JK3SP** · applies · PM_WeaponLightsaber also protects the Force pose until less than 300ms remains. `game/bg_pmove.cpp:PM_WeaponLightsaber`
+- **JK3MP** · applies · PM_WeaponLightsaber allows a dual wielder to continue an offhand attack instead of always forcing the pull pose. `game/bg_saber.c:PM_WeaponLightsaber`
+
+JKX caller evidence in `reverseDiscovery` under `saber.flight-gesture` covers `jk2sp`, `jk3sp`.
+
+### Reverse saber-hilt-swat
+
+**Let eligible campaign defenders slap a thrown hilt away** · `saber.hilt-swat`
+
+SlapsThrownSaber gates named Jedi and shielded Galak in DeflectThrownHilt before the flight response. saber.hilt-impact handles geometry and saber.flight-guard owns competitive defense checks.
+
+- **JK2SP** · applies · WP_SaberImpact checks named defenders and the Galak shield while WP_SaberDamageForTrace handles a blade hit. `game/wp_saber.cpp:WP_SaberImpact`, `game/wp_saber.cpp:WP_SaberDamageForTrace`
+- **JK2MP** · excluded · Outcast MP checks a player block in WP_SaberCanBlock without named defender status.
+- **JK3SP** · applies · WP_SaberImpact uses the boss flag, Boba or a shield. WP_SaberDamageForTrace has a different defender list. JKX still uses the Outcast list. `game/wp_saber.cpp:WP_SaberImpact`, `game/wp_saber.cpp:WP_SaberDamageForTrace`
+- **JK3MP** · excluded · saberCheckKnockdown_Thrown contests defense against throw rank. It does not select campaign defenders by identity.
+
+JKX caller evidence in `reverseDiscovery` under `saber.hilt-swat` covers `jk2sp`, `jk3sp`.
+
+### Reverse saber-kata
+
+**Choose a grounded kata instead of a saber throw** · `saber.kata`
+
+TryingKataAttackJK3 and SpecialAttackJK3 share an input gate with LaunchSaber. Committing a style-specific kata is distinct from merely rejecting throw and from saber.chain-limit ending a sequence.
+
+- **JK2SP** · excluded · Outcast PM_SaberKataDone limits a chain without selecting an Academy kata.
+- **JK2MP** · excluded · Outcast MP lacks simultaneous paired attack and alternate kata activation.
+- **JK3SP** · applies · G_TryingKataAttack and PM_CanDoKata separate throwing from style attacks. SP permits forward input while rejecting retreat. `game/wp_saber.cpp:G_TryingKataAttack`, `game/bg_pmove.cpp:PM_CanDoKata`, `game/bg_pmove.cpp:PM_WeaponLightsaber`
+- **JK3MP** · applies · PM_CanDoKata rejects forward and backward input, airborne and secondary styles. PM_WeaponLightsaber selects the attack. `game/bg_saber.c:PM_CanDoKata`, `game/bg_saber.c:PM_WeaponLightsaber`
+
+JKX caller evidence in `reverseDiscovery` under `saber.kata` covers `jk3sp`.
+
+### Reverse saber-lock-loss-voice
+
+**Allow a defeated NPC to speak a pushed line on lock loss** · `saber.lock-loss-voice`
+
+PlayLockLossVoice reaches PlayLockPushedVoice. The speech deadline reset and fresh 500ms reservation can succeed or fail independently of the lock release pose.
+
+- **JK2SP** · applies · PM_SaberLockBreak clears blockedSpeechDebounceTime before requesting a pushed voice for the losing NPC. `game/bg_pmove.cpp:PM_SaberLockBreak`
+- **JK2MP** · excluded · Outcast MP lock pressure emits predictable pain rather than a defeated NPC speech request.
+- **JK3SP** · applies · PM_SaberLockBreak retains the NPC voice event and 500ms reservation. `game/bg_pmove.cpp:PM_SaberLockBreak`
+- **JK3MP** · excluded · Academy MP supports pushed events elsewhere but PM_SaberLockBreak lacks this losing NPC speech reset.
+
+JKX caller evidence in `reverseDiscovery` under `saber.lock-loss-voice` covers `jk2sp`, `jk3sp`.
+
+### Reverse saber-mp-loadout
+
+**Validate multiplayer hilt pairs and team colors at spawn** · `saber.mp-loadout`
+
+SpawnSabersJK3MP resolves userinfo to 15 hilt IDs, team colors and a legal pair. saber.profile-parse interprets definitions while saber.style-cycle changes active styles later.
+
+- **JK2SP** · excluded · Outcast campaign does not negotiate two hilt slots through client userinfo.
+- **JK2MP** · excluded · Outcast MP has no secondary hilt loadout despite its saber color settings.
+- **JK3SP** · excluded · Campaign WP_SetSaber handles equipment changes without team-color and Siege enforcement.
+- **JK3MP** · applies · ClientUserinfoChanged and ClientSpawn call G_SetSaber, which respects forced Siege loadouts and primary defaults. JKX paired selection alone does not establish Siege enforcement. `game/g_client.c:ClientUserinfoChanged`, `game/g_client.c:ClientSpawn`, `game/g_cmds.c:G_SetSaber`, `game/bg_saberLoad.c:WP_SetSaber`
+
+JKX caller evidence in `reverseDiscovery` under `saber.mp-loadout` covers `jk3mp`.
+
+### Reverse saber-pain-voice
+
+**Debounce saber pain cues independently of pose interruption** · `saber.pain-voice` → `combat.pain`
+
+PlaySaberPainVoice is a client feedback branch of combat.pain. Its separate timer and cue bands are audible during locks as well as damaging contact, without establishing a new damage decision.
+
+- **JK2SP** · applies · PM_SaberLockBreak emits EV_PAIN and CG_EntityEvent checks the sound debounce and health bands. `game/bg_pmove.cpp:PM_SaberLockBreak`, `cgame/cg_event.cpp:CG_EntityEvent`
+- **JK2MP** · applies · PM_SaberLocked generates predictable pain. CG_PainEvent debounces it for 500ms. `game/bg_saber.c:PM_SaberLocked`, `cgame/cg_event.c:CG_PainEvent`
+- **JK3SP** · applies · CG_EntityEvent handles the lock pain event and chooses an available cue without requiring a new pose. `game/bg_pmove.cpp:PM_SaberLockBreak`, `cgame/cg_event.cpp:CG_EntityEvent`
+- **JK3MP** · applies · PM_SaberLocked uses a fixed pain argument and CG_PainEvent applies the client cooldown. `game/bg_saber.c:PM_SaberLocked`, `cgame/cg_event.c:CG_PainEvent`
+
+JKX caller evidence in `reverseDiscovery` under `saber.pain-voice` covers `jk2sp`, `jk3sp`.
+
+### Reverse saber-style-persistence
+
+**Restore the selected saber style after a level change** · `saber.style-persistence`
+
+StorePlayerStyle supplies SaveGame and SavePersistantInfo from the Academy actor or Outcast style cvar. systems.travel handles inventory transport and saber.hilt-reload reparses a definition. MP session storage has a separate lifetime.
+
+- **JK2SP** · applies · Player_RestoreFromPrevLevel decodes saberAnimLevel from the previous campaign state. `game/g_client.cpp:Player_RestoreFromPrevLevel`
+- **JK2MP** · applies · G_WriteClientSessionData and G_ReadSessionData carry sess.saberLevel into the Force state. `game/g_session.c:G_WriteClientSessionData`, `game/g_session.c:G_ReadSessionData`
+- **JK3SP** · applies · Player_RestoreFromPrevLevel restores style alongside the equipped Academy character. `game/g_client.cpp:Player_RestoreFromPrevLevel`
+- **JK3MP** · applies · G_ReadSessionData restores the session level and ClientSpawn constrains it for dual or staff equipment. `game/g_session.c:G_WriteClientSessionData`, `game/g_session.c:G_ReadSessionData`, `game/g_client.c:ClientSpawn`
+
+JKX caller evidence in `reverseDiscovery` under `saber.style-persistence` covers `jk2sp`, `jk3sp`.

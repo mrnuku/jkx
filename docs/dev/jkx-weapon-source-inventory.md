@@ -975,3 +975,57 @@ A change to the supporting entity can destroy a stuck missile without another pr
 - **JK3MP** · applies · A damageable embedded missile can be destroyed by translating or rotating support. Compare a moving door and a stationary wall. `game/g_missile.c:G_RunStuckMissile`
 
 Discovery evidence in [native mover and object discovery](jkx-player-source-inventory.md#native-mover-and-object-discovery).
+
+## JKX reverse scope
+
+### Reverse weapon-academy-melee
+
+**Trace a campaign melee strike at actor-dependent reach** · `weapon.academy-melee`
+
+jkxWeaponMelee::Melee implements shared campaign reach through the Academy action. Save and Restore retain its pending clock. weapon.academy-mp-punch separately covers MP alternating arms and armor.
+
+- **JK2SP** · applies · FireWeapon dispatches WP_MELEE to WP_Melee with player reach 32 and NPC reach 64. The Academy target does not prove Outcast dispatch in JKX. `game/g_weapon.cpp:FireWeapon`, `game/wp_melee.cpp:WP_Melee`
+- **JK2MP** · excluded · Outcast MP stun baton attacks do not dispatch the campaign WP_Melee routine.
+- **JK3SP** · applies · WP_Melee retains 32 and 64 reach, adds world impacts and checks NPCAI_HEAVY_MELEE. FireWeapon also uses it for the Tusken fallback. `game/g_weapon.cpp:FireWeapon`, `game/wp_melee.cpp:WP_Melee`
+- **JK3MP** · excluded · WP_FireMelee checks the animated punch arm and broken limbs, already scoped by weapon.academy-mp-punch.
+
+JKX caller evidence in `reverseDiscovery` under `weapon.academy-melee` covers `jk3sp`.
+
+### Reverse weapon-mp-holdable-grant
+
+**Grant an unowned multiplayer holdable on pickup** · `weapon.mp-holdable-grant`
+
+PickupArenaItem and idItem::GiveToPlayer reach the authoritative medpac, binocular and sentry grants. weapon.pickup maps ammunition and weapon.usability checks later deployment, neither defines duplicate possession.
+
+- **JK2SP** · excluded · Outcast campaign Pickup_Holdable increments inventory counts rather than checking MP possession bits.
+- **JK2MP** · applies · BG_CanItemBeGrabbed rejects duplicate holdable bits and Pickup_Holdable selects and grants the item. `game/bg_misc.c:BG_CanItemBeGrabbed`, `game/g_items.c:Pickup_Holdable`
+- **JK3SP** · excluded · Academy campaign Pickup_Holdable updates a counted inventory and selection rather than the MP mask.
+- **JK3MP** · applies · Academy also checks the item tag bit before updating STAT_HOLDABLE_ITEMS and current selection. JKX possession checks do not prove every selection effect. `game/bg_misc.c:BG_CanItemBeGrabbed`, `game/g_items.c:Pickup_Holdable`
+
+JKX caller evidence in `reverseDiscovery` under `weapon.mp-holdable-grant` covers `jk2mp`, `jk3mp`.
+
+### Reverse weapon-npc-charge
+
+**Cancel interrupted NPC charges and reject stale releases** · `weapon.npc-charge`
+
+CancelWeaponCharge removes the pending native event and presentation. Event_WeaponChargeFire checks attack identity. This is the Q4 scheduling counterpart of NPC weapon state transitions, separate from MP charge accounting.
+
+- **JK2SP** · applies · PM_DoChargedWeapons checks NPC SCF_ALT_FIRE before release and CG_Player consumes charging state. Retail progression is per command rather than a delayed Q4 event. `game/bg_pmove.cpp:PM_DoChargedWeapons`, `game/bg_pmove.cpp:PM_Weapon`, `cgame/cg_players.cpp:CG_Player`
+- **JK2MP** · excluded · Outcast MP bots submit client fire buttons without the independent campaign NPC attack scheduler.
+- **JK3SP** · applies · PM_DoChargedWeapons also tests NPC script flags and CG_Player draws charge presentation from current weapon state. `game/bg_pmove.cpp:PM_DoChargedWeapons`, `game/bg_pmove.cpp:PM_Weapon`, `cgame/cg_players.cpp:CG_Player`
+- **JK3MP** · uncertain · NPC_ApplyScriptFlags and NPC_BSSniper_Attack set up attacks, but a specific NPC release through PM_DoChargedWeapons after interruption remains untraced.
+
+JKX caller evidence in `reverseDiscovery` under `weapon.npc-charge` covers `jk2sp`, `jk3sp`.
+
+### Reverse weapon-pull-disarm
+
+**Remove and launch a carried weapon when Force Pull disarms its owner** · `weapon.pull-disarm`
+
+TossQuantity controls the MP ammunition taken by TossClientWeapon. The ownership loss precedes world pickup and differs from force.throw moving an already loose item or combat.death-drops.
+
+- **JK2SP** · applies · ForceThrow reaches WP_DropWeapon and TossClientItems on a living actor. `game/wp_saber.cpp:ForceThrow`, `game/wp_saber.cpp:WP_DropWeapon`, `game/g_combat.cpp:TossClientItems`
+- **JK2MP** · applies · ForceThrow passes a launch vector to TossClientWeapon, which uses the item quantity and reserves. `game/w_force.c:ForceThrow`, `game/g_combat.c:TossClientWeapon`
+- **JK3SP** · applies · ForceThrow reaches WP_DropWeapon, including the thermal NPC melee fallback and model removal. `game/wp_saber.cpp:ForceThrow`, `game/wp_saber.cpp:WP_DropWeapon`, `game/g_combat.cpp:TossClientItems`
+- **JK3MP** · applies · TossClientWeapon removes ammo and sets the launched count after ForceThrow selects a disarm. `game/w_force.c:ForceThrow`, `game/g_combat.c:TossClientWeapon`
+
+JKX caller evidence in `reverseDiscovery` under `weapon.pull-disarm` covers `jk2mp`, `jk3mp`.

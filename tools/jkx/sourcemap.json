@@ -3258,12 +3258,6 @@
         "reason": "Expire active timed slots using the simulation clock. Individual power effects and the exact expiry boundary need their own checks.",
         "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
       },
-      "game/g_active.cpp:G_CheckClampUcmd": {
-        "disposition": "supporting",
-        "parent": "player.commands",
-        "reason": "Modify player commands and angle ownership for locked poses before movement. Academy has additional class and attack gates.",
-        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
-      },
       "game/g_active.cpp:G_ControlledByPlayer": {
         "disposition": "supporting",
         "parent": "mission.remote-view",
@@ -27149,6 +27143,163 @@
       "definitions": [
         "src/game/jkx/jk3sp/ai/Infantry.h:TroopPointPass",
         "src/game/jkx/jk3sp/ai/Troop.inl:jkxStormtrooper::TroopFlank"
+      ]
+    },
+    "bots.camp-hold": {
+      "target": "bots.camp-hold",
+      "reference": "jkx-bots-source-inventory.md#reverse-bots-camp-hold",
+      "definitions": [
+        "src/game/jkx/jk2mp/BotRoute.cpp:jkxBotRoute::UpdateCamp",
+        "src/game/jkx/jk2mp/ai/BotTactics.h:CampDeadline",
+        "src/game/jkx/jk2mp/ai/BotTactics.h:CampPose",
+        "src/game/jkx/jk2mp/ai/BotTactics.h:CanCampWithWeapon",
+        "src/game/jkx/jk2mp/ai/BotTactics.h:ContinueCamping"
+      ]
+    },
+    "bots.team-aid": {
+      "target": "bots.team-aid",
+      "reference": "jkx-bots-source-inventory.md#reverse-bots-team-aid",
+      "definitions": [
+        "src/game/jkx/jk3mp/ai/BotTeam.h:BotTeamPowerJK3"
+      ]
+    },
+    "force.hold-immunity": {
+      "target": "force.hold-immunity",
+      "reference": "jkx-force-source-inventory.md#reverse-force-hold-immunity",
+      "definitions": [
+        "src/game/jkx/force/Powers.h:CanHoldJK3"
+      ]
+    },
+    "force.selector-cycle": {
+      "target": "force.selector-cycle",
+      "reference": "jkx-force-source-inventory.md#reverse-force-selector-cycle",
+      "definitions": [
+        "src/game/jkx/gamesys/PlayerForce.inl:idPlayer::CycleJK2ForceSelection"
+      ]
+    },
+    "force.team-power-scaling": {
+      "target": "force.team-power-scaling",
+      "reference": "jkx-force-source-inventory.md#reverse-force-team-power-scaling",
+      "definitions": [
+        "src/game/jkx/mp/TeamForce.h:CanUseTeamPower",
+        "src/game/jkx/mp/TeamForce.h:TeamPowerAmount",
+        "src/game/jkx/mp/TeamForce.h:TeamPowerCost",
+        "src/game/jkx/mp/TeamForce.h:TeamPowerRadius"
+      ]
+    },
+    "modes.siege-brush-damage": {
+      "target": "modes.siege-brush-damage",
+      "reference": "jkx-modes-source-inventory.md#reverse-modes-siege-brush-damage",
+      "definitions": [
+        "src/game/jkx/jk3mp/SiegeBrush.cpp:BrushDamageAllowed",
+        "src/game/jkx/jk3mp/SiegeBrush.cpp:jkxSiegeBrush::Damage"
+      ]
+    },
+    "modes.siege-pain-trigger": {
+      "target": "modes.siege-pain-trigger",
+      "reference": "jkx-modes-source-inventory.md#reverse-modes-siege-pain-trigger",
+      "definitions": [
+        "src/game/jkx/jk3mp/SiegeBrush.cpp:jkxSiegeBrush::Pain"
+      ]
+    },
+    "saber.attack-motion": {
+      "target": "saber.attack-motion",
+      "reference": "jkx-saber-source-inventory.md#reverse-saber-attack-motion",
+      "definitions": [
+        "src/game/jkx/jk3sp/weapon/Saber.inl:jkxWeaponSaber::AdjustAttackJK3",
+        "src/game/jkx/jk3sp/weapon/SaberCombat.h:AttackMotionJK3"
+      ]
+    },
+    "saber.dual-attack": {
+      "target": "saber.direction",
+      "reference": "jkx-saber-source-inventory.md#reverse-saber-dual-attack",
+      "definitions": [
+        "src/game/jkx/jk3sp/weapon/Saber.inl:DualAttackJK3",
+        "src/game/jkx/jk3sp/weapon/Saber.inl:SaberFlagJK3"
+      ]
+    },
+    "saber.flight-gesture": {
+      "target": "saber.flight-gesture",
+      "reference": "jkx-saber-source-inventory.md#reverse-saber-flight-gesture",
+      "definitions": [
+        "src/game/jkx/weapon/WeaponSaber.cpp:ForceGestureOwnsTorso"
+      ]
+    },
+    "saber.hilt-swat": {
+      "target": "saber.hilt-swat",
+      "reference": "jkx-saber-source-inventory.md#reverse-saber-hilt-swat",
+      "definitions": [
+        "src/game/jkx/ai/Jedi.cpp:SlapsThrownSaber"
+      ]
+    },
+    "saber.kata": {
+      "target": "saber.kata",
+      "reference": "jkx-saber-source-inventory.md#reverse-saber-kata",
+      "definitions": [
+        "src/game/jkx/jk3sp/weapon/Saber.inl:TryingKataAttackJK3",
+        "src/game/jkx/jk3sp/weapon/SaberCombat.h:CanDoKataJK3",
+        "src/game/jkx/jk3sp/weapon/SaberCombat.h:KataJK3"
+      ]
+    },
+    "saber.lock-loss-voice": {
+      "target": "saber.lock-loss-voice",
+      "reference": "jkx-saber-source-inventory.md#reverse-saber-lock-loss-voice",
+      "definitions": [
+        "src/game/jkx/ai/Jedi.cpp:jkxJedi::PlayLockPushedVoice"
+      ]
+    },
+    "saber.mp-loadout": {
+      "target": "saber.mp-loadout",
+      "reference": "jkx-saber-source-inventory.md#reverse-saber-mp-loadout",
+      "definitions": [
+        "src/game/jkx/jk3mp/SaberLoadout.inl:BindPlayerSabers",
+        "src/game/jkx/jk3mp/SaberLoadout.inl:PlayerHilt",
+        "src/game/jkx/jk3mp/SaberLoadout.inl:SaberColorMP",
+        "src/game/jkx/jk3mp/SaberLoadout.inl:SpawnSabersJK3MP"
+      ]
+    },
+    "saber.pain-voice": {
+      "target": "combat.pain",
+      "reference": "jkx-saber-source-inventory.md#reverse-saber-pain-voice",
+      "definitions": [
+        "src/game/jkx/weapon/SaberMoveController.cpp:PlaySaberPainVoice"
+      ]
+    },
+    "saber.style-persistence": {
+      "target": "saber.style-persistence",
+      "reference": "jkx-saber-source-inventory.md#reverse-saber-style-persistence",
+      "definitions": [
+        "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::StorePlayerStyle"
+      ]
+    },
+    "weapon.academy-melee": {
+      "target": "weapon.academy-melee",
+      "reference": "jkx-weapon-source-inventory.md#reverse-weapon-academy-melee",
+      "definitions": [
+        "src/game/jkx/weapon/WeaponMelee.cpp:jkxWeaponMelee::Melee"
+      ]
+    },
+    "weapon.mp-holdable-grant": {
+      "target": "weapon.mp-holdable-grant",
+      "reference": "jkx-weapon-source-inventory.md#reverse-weapon-mp-holdable-grant",
+      "definitions": [
+        "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::PickupBinoculars",
+        "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::PickupMedPack",
+        "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::PickupSentry"
+      ]
+    },
+    "weapon.npc-charge": {
+      "target": "weapon.npc-charge",
+      "reference": "jkx-weapon-source-inventory.md#reverse-weapon-npc-charge",
+      "definitions": [
+        "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::Event_WeaponChargeFire"
+      ]
+    },
+    "weapon.pull-disarm": {
+      "target": "weapon.pull-disarm",
+      "reference": "jkx-weapon-source-inventory.md#reverse-weapon-pull-disarm",
+      "definitions": [
+        "src/game/jkx/jk2mp/ForcePowers.h:TossQuantity"
       ]
     }
   },
@@ -985016,6 +985167,1382 @@
             "behavior": "pending"
           },
           "excluded": "Server stormtrooper combat points do not use the SP troop leader and TS_ATTACK_FLANK formation."
+        }
+      }
+    },
+    {
+      "id": "bots.camp-hold",
+      "area": "bots",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Hold an occupied camp waypoint until interrupted"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-bots-source-inventory.md#reverse-bots-camp-hold",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast campaign sentries do not enter a client bot waypoint camp."
+        },
+        "jk2mp": {
+          "reference": "jkx-bots-source-inventory.md#reverse-bots-camp-hold",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/ai_main.c:WPTouchRoutine",
+            "game/ai_main.c:StandardBotAI"
+          ],
+          "notes": "WPTouchRoutine sets wpCamping and StandardBotAI faces the previous point during the hold.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/ai_main.c:WPTouchRoutine",
+            "game/ai_main.c:StandardBotAI"
+          ]
+        },
+        "jk3sp": {
+          "reference": "jkx-bots-source-inventory.md#reverse-bots-camp-hold",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy NPC combat points lack bot camper personalities and trail index checks."
+        },
+        "jk3mp": {
+          "reference": "jkx-bots-source-inventory.md#reverse-bots-camp-hold",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/ai_main.c:WPTouchRoutine",
+            "game/ai_main.c:StandardBotAI"
+          ],
+          "notes": "Academy also checks the previous point and weapon at arrival, then updates or abandons the current camp.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/ai_main.c:WPTouchRoutine",
+            "game/ai_main.c:StandardBotAI"
+          ]
+        }
+      }
+    },
+    {
+      "id": "bots.team-aid",
+      "area": "bots",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Choose team healing or Force support for a friendly in the firing line"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-bots-source-inventory.md#reverse-bots-team-aid",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast allies use NPC behavior rather than client bot team commands."
+        },
+        "jk2mp": {
+          "reference": "jkx-bots-source-inventory.md#reverse-bots-team-aid",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/ai_main.c:StandardBotAI",
+            "game/ai_main.c:CheckForFriendInLOF"
+          ],
+          "notes": "StandardBotAI tests low friendly health before low energy. The JKX caller currently gates aid to Academy.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/ai_main.c:StandardBotAI",
+            "game/ai_main.c:CheckForFriendInLOF"
+          ]
+        },
+        "jk3sp": {
+          "reference": "jkx-bots-source-inventory.md#reverse-bots-team-aid",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy companion assistance has no team bot line-of-fire command."
+        },
+        "jk3mp": {
+          "reference": "jkx-bots-source-inventory.md#reverse-bots-team-aid",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/ai_main.c:StandardBotAI",
+            "game/ai_main.c:CheckForFriendInLOF"
+          ],
+          "notes": "StandardBotAI considers a teammate at 50 or less and requires more than the power cost.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/ai_main.c:StandardBotAI",
+            "game/ai_main.c:CheckForFriendInLOF"
+          ]
+        }
+      }
+    },
+    {
+      "id": "force.hold-immunity",
+      "area": "force",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Reject campaign actors immune to Force holds"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-force-source-inventory.md#reverse-force-hold-immunity",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/wp_saber.cpp:ForceGrip"
+          ],
+          "notes": "ForceGrip rejects armored Galak and large actors and branches for droids. Outcast lacks Academy Drain grabs.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/wp_saber.cpp:ForceGrip"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-force-source-inventory.md#reverse-force-hold-immunity",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP ForceGrip uses client target and resistance rules without the campaign class table."
+        },
+        "jk3sp": {
+          "reference": "jkx-force-source-inventory.md#reverse-force-hold-immunity",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/wp_saber.cpp:ForceGrip",
+            "game/wp_saber.cpp:ForceDrain2",
+            "game/wp_saber.cpp:FP_ForceDrainGrippableEnt"
+          ],
+          "notes": "ForceGrip and ForceDrain2 filter armored and monster classes. FP_ForceDrainGrippableEnt further restricts Drain victims.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/wp_saber.cpp:ForceGrip",
+            "game/wp_saber.cpp:ForceDrain2",
+            "game/wp_saber.cpp:FP_ForceDrainGrippableEnt"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-force-source-inventory.md#reverse-force-hold-immunity",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "Academy MP has NPCs but ForceGrip and ForcePowerUsableOn alone do not establish an equivalent class immunity table.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "force.selector-cycle",
+      "area": "force",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Cycle the active Force power in both directions"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-force-source-inventory.md#reverse-force-selector-cycle",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_main.cpp:CG_NextForcePower_f",
+            "cgame/cg_main.cpp:CG_PrevForcePower_f"
+          ],
+          "notes": "CG_NextForcePower_f and its reverse wrap the selectable list and skip unavailable powers.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "cgame/cg_main.cpp:CG_NextForcePower_f",
+            "cgame/cg_main.cpp:CG_PrevForcePower_f"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-force-source-inventory.md#reverse-force-selector-cycle",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_main.c:CG_NextForcePower_f",
+            "cgame/cg_main.c:CG_PrevForcePower_f",
+            "game/bg_misc.c:BG_CycleForce"
+          ],
+          "notes": "Both commands reject follow mode and call BG_CycleForce on snapshot state before copying a known power.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "cgame/cg_main.c:CG_NextForcePower_f",
+            "cgame/cg_main.c:CG_PrevForcePower_f",
+            "game/bg_misc.c:BG_CycleForce"
+          ]
+        },
+        "jk3sp": {
+          "reference": "jkx-force-source-inventory.md#reverse-force-selector-cycle",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_main.cpp:CG_NextForcePower_f",
+            "cgame/cg_main.cpp:CG_PrevForcePower_f"
+          ],
+          "notes": "Academy campaign commands scan the extended list and restore the old index when no alternative qualifies.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "cgame/cg_main.cpp:CG_NextForcePower_f",
+            "cgame/cg_main.cpp:CG_PrevForcePower_f"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-force-source-inventory.md#reverse-force-selector-cycle",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_main.c:CG_NextForcePower_f",
+            "cgame/cg_main.c:CG_PrevForcePower_f",
+            "game/bg_misc.c:BG_CycleForce"
+          ],
+          "notes": "Academy checks spectator state and may route to inventory before BG_CycleForce. JKX requires living Classic multiplayer controls.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "cgame/cg_main.c:CG_NextForcePower_f",
+            "cgame/cg_main.c:CG_PrevForcePower_f",
+            "game/bg_misc.c:BG_CycleForce"
+          ]
+        }
+      }
+    },
+    {
+      "id": "force.team-power-scaling",
+      "area": "force",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Scale team power range and payout by rank and recipients"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-force-source-inventory.md#reverse-force-team-power-scaling",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast campaign personal Heal lacks multiplayer team payout."
+        },
+        "jk2mp": {
+          "reference": "jkx-force-source-inventory.md#reverse-force-team-power-scaling",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/w_force.c:ForceTeamHeal",
+            "game/w_force.c:ForceTeamForceReplenish"
+          ],
+          "notes": "ForceTeamHeal and ForceTeamForceReplenish search 256, 384 or 512 units and split 50, 33 or 25 by recipient count. JKX PerformImpulse currently gates this path to Academy.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/w_force.c:ForceTeamHeal",
+            "game/w_force.c:ForceTeamForceReplenish"
+          ]
+        },
+        "jk3sp": {
+          "reference": "jkx-force-source-inventory.md#reverse-force-team-power-scaling",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy NPC linked healing uses encounter partners rather than a team radius and split."
+        },
+        "jk3mp": {
+          "reference": "jkx-force-source-inventory.md#reverse-force-team-power-scaling",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/w_force.c:ForceTeamHeal",
+            "game/w_force.c:ForceTeamForceReplenish"
+          ],
+          "notes": "Both team functions scale radius by rank and choose awards by eligible count. JKX checks enough energy and the cooldown before target collection.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/w_force.c:ForceTeamHeal",
+            "game/w_force.c:ForceTeamForceReplenish"
+          ]
+        }
+      }
+    },
+    {
+      "id": "modes.siege-brush-damage",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Reject protected or ineligible hits on destructible objectives"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#reverse-modes-siege-brush-damage",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_combat.cpp:G_Damage"
+          ],
+          "notes": "G_Damage checks the saber-only and heavy damage flags on campaign targets.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_combat.cpp:G_Damage"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#reverse-modes-siege-brush-damage",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_combat.c:G_Damage"
+          ],
+          "notes": "G_Damage rejects allied teamnodmg hits unless g_ff_objectives permits them. No Academy class test follows.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_combat.c:G_Damage"
+          ]
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#reverse-modes-siege-brush-damage",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_combat.cpp:G_Damage"
+          ],
+          "notes": "G_Damage retains the campaign heavy-weapon and saber-only filters.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_combat.cpp:G_Damage"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#reverse-modes-siege-brush-damage",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_combat.c:G_Damage"
+          ],
+          "notes": "G_Damage handles teamnodmg and weapon restrictions including non-client ownership. JKX checks player teams and a damage-definition list.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_combat.c:G_Damage"
+          ]
+        }
+      }
+    },
+    {
+      "id": "modes.siege-pain-trigger",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Fire a breakable brush pain target before destruction"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#reverse-modes-siege-pain-trigger",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_breakable.cpp:funcBBrushPain"
+          ],
+          "notes": "funcBBrushPain fires paintarget with the stored activator and invokes the pain behavior.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_breakable.cpp:funcBBrushPain"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#reverse-modes-siege-pain-trigger",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP registers an empty BreakableBrushPain callback. Its destruction target is distinct."
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#reverse-modes-siege-pain-trigger",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_breakable.cpp:funcBBrushPain"
+          ],
+          "notes": "funcBBrushPain checks the pain deadline before activation and BSET_PAIN.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_breakable.cpp:funcBBrushPain"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#reverse-modes-siege-pain-trigger",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_mover.c:funcBBrushPain"
+          ],
+          "notes": "funcBBrushPain prefers the activator and falls back to a client attacker. JKX requires a player attacker.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_mover.c:funcBBrushPain"
+          ]
+        }
+      }
+    },
+    {
+      "id": "saber.attack-motion",
+      "area": "saber",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Constrain movement during Academy staff, dual and kata windows"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-saber-source-inventory.md#reverse-saber-attack-motion",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast SP G_CheckClampUcmd lacks Academy paired and style-special movement windows."
+        },
+        "jk2mp": {
+          "reference": "jkx-saber-source-inventory.md#reverse-saber-attack-motion",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP command processing lacks the Academy kata and paired move identities."
+        },
+        "jk3sp": {
+          "reference": "jkx-saber-source-inventory.md#reverse-saber-attack-motion",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.cpp:G_CheckClampUcmd"
+          ],
+          "notes": "G_CheckClampUcmd adjusts commands during staff jumps, dual sequences and style-specific leg animations.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_active.cpp:G_CheckClampUcmd"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-saber-source-inventory.md#reverse-saber-attack-motion",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.c:PmoveSingle",
+            "game/bg_pmove.c:PM_MoveForKata"
+          ],
+          "notes": "PmoveSingle invokes PM_MoveForKata to constrain commands during the active special. The MP windows require independent comparison.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/bg_pmove.c:PmoveSingle",
+            "game/bg_pmove.c:PM_MoveForKata"
+          ]
+        }
+      }
+    },
+    {
+      "id": "saber.flight-gesture",
+      "area": "saber",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Arbitrate the saber guidance pose against active torso actions"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-saber-source-inventory.md#reverse-saber-flight-gesture",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.cpp:PM_WeaponLightsaber"
+          ],
+          "notes": "PM_WeaponLightsaber permits guidance after a Force animation falls below 300ms.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/bg_pmove.cpp:PM_WeaponLightsaber"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-saber-source-inventory.md#reverse-saber-flight-gesture",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_saber.c:PM_WeaponLightsaber"
+          ],
+          "notes": "PM_WeaponLightsaber overrides the torso with BOTH_SABERPULL and returns during flight.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/bg_saber.c:PM_WeaponLightsaber"
+          ]
+        },
+        "jk3sp": {
+          "reference": "jkx-saber-source-inventory.md#reverse-saber-flight-gesture",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.cpp:PM_WeaponLightsaber"
+          ],
+          "notes": "PM_WeaponLightsaber also protects the Force pose until less than 300ms remains.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/bg_pmove.cpp:PM_WeaponLightsaber"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-saber-source-inventory.md#reverse-saber-flight-gesture",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_saber.c:PM_WeaponLightsaber"
+          ],
+          "notes": "PM_WeaponLightsaber allows a dual wielder to continue an offhand attack instead of always forcing the pull pose.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/bg_saber.c:PM_WeaponLightsaber"
+          ]
+        }
+      }
+    },
+    {
+      "id": "saber.hilt-swat",
+      "area": "saber",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Let eligible campaign defenders slap a thrown hilt away"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-saber-source-inventory.md#reverse-saber-hilt-swat",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/wp_saber.cpp:WP_SaberImpact",
+            "game/wp_saber.cpp:WP_SaberDamageForTrace"
+          ],
+          "notes": "WP_SaberImpact checks named defenders and the Galak shield while WP_SaberDamageForTrace handles a blade hit.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/wp_saber.cpp:WP_SaberImpact",
+            "game/wp_saber.cpp:WP_SaberDamageForTrace"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-saber-source-inventory.md#reverse-saber-hilt-swat",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP checks a player block in WP_SaberCanBlock without named defender status."
+        },
+        "jk3sp": {
+          "reference": "jkx-saber-source-inventory.md#reverse-saber-hilt-swat",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/wp_saber.cpp:WP_SaberImpact",
+            "game/wp_saber.cpp:WP_SaberDamageForTrace"
+          ],
+          "notes": "WP_SaberImpact uses the boss flag, Boba or a shield. WP_SaberDamageForTrace has a different defender list. JKX still uses the Outcast list.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/wp_saber.cpp:WP_SaberImpact",
+            "game/wp_saber.cpp:WP_SaberDamageForTrace"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-saber-source-inventory.md#reverse-saber-hilt-swat",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "saberCheckKnockdown_Thrown contests defense against throw rank. It does not select campaign defenders by identity."
+        }
+      }
+    },
+    {
+      "id": "saber.kata",
+      "area": "saber",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Choose a grounded kata instead of a saber throw"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-saber-source-inventory.md#reverse-saber-kata",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast PM_SaberKataDone limits a chain without selecting an Academy kata."
+        },
+        "jk2mp": {
+          "reference": "jkx-saber-source-inventory.md#reverse-saber-kata",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP lacks simultaneous paired attack and alternate kata activation."
+        },
+        "jk3sp": {
+          "reference": "jkx-saber-source-inventory.md#reverse-saber-kata",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/wp_saber.cpp:G_TryingKataAttack",
+            "game/bg_pmove.cpp:PM_CanDoKata",
+            "game/bg_pmove.cpp:PM_WeaponLightsaber"
+          ],
+          "notes": "G_TryingKataAttack and PM_CanDoKata separate throwing from style attacks. SP permits forward input while rejecting retreat.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/wp_saber.cpp:G_TryingKataAttack",
+            "game/bg_pmove.cpp:PM_CanDoKata",
+            "game/bg_pmove.cpp:PM_WeaponLightsaber"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-saber-source-inventory.md#reverse-saber-kata",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_saber.c:PM_CanDoKata",
+            "game/bg_saber.c:PM_WeaponLightsaber"
+          ],
+          "notes": "PM_CanDoKata rejects forward and backward input, airborne and secondary styles. PM_WeaponLightsaber selects the attack.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/bg_saber.c:PM_CanDoKata",
+            "game/bg_saber.c:PM_WeaponLightsaber"
+          ]
+        }
+      }
+    },
+    {
+      "id": "saber.lock-loss-voice",
+      "area": "saber",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Allow a defeated NPC to speak a pushed line on lock loss"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-saber-source-inventory.md#reverse-saber-lock-loss-voice",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.cpp:PM_SaberLockBreak"
+          ],
+          "notes": "PM_SaberLockBreak clears blockedSpeechDebounceTime before requesting a pushed voice for the losing NPC.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/bg_pmove.cpp:PM_SaberLockBreak"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-saber-source-inventory.md#reverse-saber-lock-loss-voice",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP lock pressure emits predictable pain rather than a defeated NPC speech request."
+        },
+        "jk3sp": {
+          "reference": "jkx-saber-source-inventory.md#reverse-saber-lock-loss-voice",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.cpp:PM_SaberLockBreak"
+          ],
+          "notes": "PM_SaberLockBreak retains the NPC voice event and 500ms reservation.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/bg_pmove.cpp:PM_SaberLockBreak"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-saber-source-inventory.md#reverse-saber-lock-loss-voice",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy MP supports pushed events elsewhere but PM_SaberLockBreak lacks this losing NPC speech reset."
+        }
+      }
+    },
+    {
+      "id": "saber.mp-loadout",
+      "area": "saber",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Validate multiplayer hilt pairs and team colors at spawn"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-saber-source-inventory.md#reverse-saber-mp-loadout",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast campaign does not negotiate two hilt slots through client userinfo."
+        },
+        "jk2mp": {
+          "reference": "jkx-saber-source-inventory.md#reverse-saber-mp-loadout",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP has no secondary hilt loadout despite its saber color settings."
+        },
+        "jk3sp": {
+          "reference": "jkx-saber-source-inventory.md#reverse-saber-mp-loadout",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Campaign WP_SetSaber handles equipment changes without team-color and Siege enforcement."
+        },
+        "jk3mp": {
+          "reference": "jkx-saber-source-inventory.md#reverse-saber-mp-loadout",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_client.c:ClientUserinfoChanged",
+            "game/g_client.c:ClientSpawn",
+            "game/g_cmds.c:G_SetSaber",
+            "game/bg_saberLoad.c:WP_SetSaber"
+          ],
+          "notes": "ClientUserinfoChanged and ClientSpawn call G_SetSaber, which respects forced Siege loadouts and primary defaults. JKX paired selection alone does not establish Siege enforcement.",
+          "classification": "exclusive",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_client.c:ClientUserinfoChanged",
+            "game/g_client.c:ClientSpawn",
+            "game/g_cmds.c:G_SetSaber",
+            "game/bg_saberLoad.c:WP_SetSaber"
+          ]
+        }
+      }
+    },
+    {
+      "id": "saber.style-persistence",
+      "area": "saber",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Restore the selected saber style after a level change"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-saber-source-inventory.md#reverse-saber-style-persistence",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_client.cpp:Player_RestoreFromPrevLevel"
+          ],
+          "notes": "Player_RestoreFromPrevLevel decodes saberAnimLevel from the previous campaign state.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_client.cpp:Player_RestoreFromPrevLevel"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-saber-source-inventory.md#reverse-saber-style-persistence",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_session.c:G_WriteClientSessionData"
+          ],
+          "notes": "G_WriteClientSessionData and G_ReadSessionData carry sess.saberLevel into the Force state.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_session.c:G_WriteClientSessionData"
+          ]
+        },
+        "jk3sp": {
+          "reference": "jkx-saber-source-inventory.md#reverse-saber-style-persistence",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_client.cpp:Player_RestoreFromPrevLevel"
+          ],
+          "notes": "Player_RestoreFromPrevLevel restores style alongside the equipped Academy character.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_client.cpp:Player_RestoreFromPrevLevel"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-saber-source-inventory.md#reverse-saber-style-persistence",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_session.c:G_WriteClientSessionData",
+            "game/g_client.c:ClientSpawn"
+          ],
+          "notes": "G_ReadSessionData restores the session level and ClientSpawn constrains it for dual or staff equipment.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_session.c:G_WriteClientSessionData",
+            "game/g_client.c:ClientSpawn"
+          ]
+        }
+      }
+    },
+    {
+      "id": "weapon.academy-melee",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Trace a campaign melee strike at actor-dependent reach"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#reverse-weapon-academy-melee",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weapon.cpp:FireWeapon",
+            "game/wp_melee.cpp:WP_Melee"
+          ],
+          "notes": "FireWeapon dispatches WP_MELEE to WP_Melee with player reach 32 and NPC reach 64. The Academy target does not prove Outcast dispatch in JKX.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_weapon.cpp:FireWeapon",
+            "game/wp_melee.cpp:WP_Melee"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#reverse-weapon-academy-melee",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP stun baton attacks do not dispatch the campaign WP_Melee routine."
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#reverse-weapon-academy-melee",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weapon.cpp:FireWeapon",
+            "game/wp_melee.cpp:WP_Melee"
+          ],
+          "notes": "WP_Melee retains 32 and 64 reach, adds world impacts and checks NPCAI_HEAVY_MELEE. FireWeapon also uses it for the Tusken fallback.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_weapon.cpp:FireWeapon",
+            "game/wp_melee.cpp:WP_Melee"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#reverse-weapon-academy-melee",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "WP_FireMelee checks the animated punch arm and broken limbs, already scoped by weapon.academy-mp-punch."
+        }
+      }
+    },
+    {
+      "id": "weapon.mp-holdable-grant",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Grant an unowned multiplayer holdable on pickup"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#reverse-weapon-mp-holdable-grant",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast campaign Pickup_Holdable increments inventory counts rather than checking MP possession bits."
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#reverse-weapon-mp-holdable-grant",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_misc.c:BG_CanItemBeGrabbed",
+            "game/g_items.c:Pickup_Holdable"
+          ],
+          "notes": "BG_CanItemBeGrabbed rejects duplicate holdable bits and Pickup_Holdable selects and grants the item.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/bg_misc.c:BG_CanItemBeGrabbed",
+            "game/g_items.c:Pickup_Holdable"
+          ]
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#reverse-weapon-mp-holdable-grant",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy campaign Pickup_Holdable updates a counted inventory and selection rather than the MP mask."
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#reverse-weapon-mp-holdable-grant",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_misc.c:BG_CanItemBeGrabbed",
+            "game/g_items.c:Pickup_Holdable"
+          ],
+          "notes": "Academy also checks the item tag bit before updating STAT_HOLDABLE_ITEMS and current selection. JKX possession checks do not prove every selection effect.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/bg_misc.c:BG_CanItemBeGrabbed",
+            "game/g_items.c:Pickup_Holdable"
+          ]
+        }
+      }
+    },
+    {
+      "id": "weapon.npc-charge",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Cancel interrupted NPC charges and reject stale releases"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#reverse-weapon-npc-charge",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.cpp:PM_DoChargedWeapons",
+            "game/bg_pmove.cpp:PM_Weapon",
+            "cgame/cg_players.cpp:CG_Player"
+          ],
+          "notes": "PM_DoChargedWeapons checks NPC SCF_ALT_FIRE before release and CG_Player consumes charging state. Retail progression is per command rather than a delayed Q4 event.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/bg_pmove.cpp:PM_DoChargedWeapons",
+            "game/bg_pmove.cpp:PM_Weapon",
+            "cgame/cg_players.cpp:CG_Player"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#reverse-weapon-npc-charge",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP bots submit client fire buttons without the independent campaign NPC attack scheduler."
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#reverse-weapon-npc-charge",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.cpp:PM_DoChargedWeapons",
+            "game/bg_pmove.cpp:PM_Weapon",
+            "cgame/cg_players.cpp:CG_Player"
+          ],
+          "notes": "PM_DoChargedWeapons also tests NPC script flags and CG_Player draws charge presentation from current weapon state.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/bg_pmove.cpp:PM_DoChargedWeapons",
+            "game/bg_pmove.cpp:PM_Weapon",
+            "cgame/cg_players.cpp:CG_Player"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#reverse-weapon-npc-charge",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "NPC_ApplyScriptFlags and NPC_BSSniper_Attack set up attacks, but a specific NPC release through PM_DoChargedWeapons after interruption remains untraced.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "weapon.pull-disarm",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Remove and launch a carried weapon when Force Pull disarms its owner"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#reverse-weapon-pull-disarm",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/wp_saber.cpp:ForceThrow",
+            "game/wp_saber.cpp:WP_DropWeapon",
+            "game/g_combat.cpp:TossClientItems"
+          ],
+          "notes": "ForceThrow reaches WP_DropWeapon and TossClientItems on a living actor.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/wp_saber.cpp:ForceThrow",
+            "game/wp_saber.cpp:WP_DropWeapon",
+            "game/g_combat.cpp:TossClientItems"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#reverse-weapon-pull-disarm",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/w_force.c:ForceThrow",
+            "game/g_combat.c:TossClientWeapon"
+          ],
+          "notes": "ForceThrow passes a launch vector to TossClientWeapon, which uses the item quantity and reserves.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/w_force.c:ForceThrow",
+            "game/g_combat.c:TossClientWeapon"
+          ]
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#reverse-weapon-pull-disarm",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/wp_saber.cpp:ForceThrow",
+            "game/wp_saber.cpp:WP_DropWeapon",
+            "game/g_combat.cpp:TossClientItems"
+          ],
+          "notes": "ForceThrow reaches WP_DropWeapon, including the thermal NPC melee fallback and model removal.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/wp_saber.cpp:ForceThrow",
+            "game/wp_saber.cpp:WP_DropWeapon",
+            "game/g_combat.cpp:TossClientItems"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#reverse-weapon-pull-disarm",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/w_force.c:ForceThrow",
+            "game/g_combat.c:TossClientWeapon"
+          ],
+          "notes": "TossClientWeapon removes ammo and sets the launched count after ForceThrow selects a disarm.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/w_force.c:ForceThrow",
+            "game/g_combat.c:TossClientWeapon"
+          ]
         }
       }
     }
