@@ -1009999,18 +1009999,42 @@
         "jk2sp": {
           "reference": "jkx-saber-source-inventory.md#scope-saber-missile-deflection",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "split",
+              "notes": "Aim selection and owner transfer split between the held controller, the flight resolver and the projectile.",
+              "evidence": "jkx-saber-source-inventory.md#scope-saber-missile-deflection",
+              "bindings": {
+                "game/g_missile.cpp:G_ReflectMissile": [
+                  "src/game/Projectile.cpp:idProjectile::RedirectSaberBolt",
+                  "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::ReflectedBoltDirection",
+                  "src/game/jkx/weapon/SaberMoveController.cpp:ResolveFlightMissiles"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Held guard success returns a direction to Collide. ResolveFlightMissiles handles airborne interceptions separately. Both call RedirectSaberBolt to apply ownership and velocity.",
+              "evidence": "jkx-saber-source-inventory.md#scope-saber-missile-deflection"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "Collide uses ReflectedBoltDirection after player or Jedi guards for rank-based head aim, shooter fallback and move scatter (10b284b1d). ResolveFlightMissiles applies 0.8 scatter and handles splash separately. RedirectSaberBolt preserves speed and the first shooter in lastEnemy, transfers projectile and clip ownership and Collide filters redirected accuracy (afd122d62). Ownerless bolts simply reverse, and the ForceThrow rocket homing cancellation path is not covered.",
+              "evidence": "jkx-saber-source-inventory.md#scope-saber-missile-deflection"
+            }
           },
           "source": [
             "game/g_missile.cpp:G_ReflectMissile"
           ],
-          "notes": "G_MissileImpact calls G_ReflectMissile. After choosing a return direction the latter preserves the original shooter and transfers eligible projectiles to the reflector. Guard selection remains under saber.bolt-guard.",
-          "classification": "unresolved",
+          "notes": "G_MissileImpact calls G_ReflectMissile. After choosing a return direction the latter preserves the original shooter and transfers eligible projectiles to the reflector. Guard selection remains under saber.bolt-guard. Collide uses ReflectedBoltDirection after player or Jedi guards for rank-based head aim, shooter fallback and move scatter (10b284b1d). ResolveFlightMissiles applies 0.8 scatter and handles splash separately. RedirectSaberBolt preserves speed and the first shooter in lastEnemy, transfers projectile and clip ownership and Collide filters redirected accuracy (afd122d62). Ownerless bolts simply reverse, and the ForceThrow rocket homing cancellation path is not covered.",
+          "classification": "common",
           "status": {
-            "rule": "open"
-          }
+            "rule": "partial"
+          },
+          "owner": "src/game/Projectile.cpp:idProjectile::RedirectSaberBolt",
+          "decisionOwner": "JKX",
+          "reviewed": [
+            "game/g_missile.cpp:G_ReflectMissile"
+          ]
         },
         "jk2mp": {
           "reference": "jkx-saber-source-inventory.md#scope-saber-missile-deflection",
@@ -1010031,18 +1010055,42 @@
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#scope-saber-missile-deflection",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "split",
+              "notes": "Aim selection and owner transfer split between the held controller, the flight resolver and the projectile.",
+              "evidence": "jkx-saber-source-inventory.md#scope-saber-missile-deflection",
+              "bindings": {
+                "game/g_missile.cpp:G_ReflectMissile": [
+                  "src/game/Projectile.cpp:idProjectile::RedirectSaberBolt",
+                  "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::ReflectedBoltDirection",
+                  "src/game/jkx/weapon/SaberMoveController.cpp:ResolveFlightMissiles"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Held guard success returns a direction to Collide. ResolveFlightMissiles handles airborne interceptions separately. Both call RedirectSaberBolt to apply ownership and velocity.",
+              "evidence": "jkx-saber-source-inventory.md#scope-saber-missile-deflection"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "DeflectBolt and TrySaberBoltParry share held aim, while ResolveFlightMissiles applies flight scatter. RedirectSaberBolt keeps speed and the first shooter while transferring damage credit and clip ownership. Sabers use separate flight state. The held branch uses Outcast defense rolls without Speed. Academy G_MissileImpact forbids WP_NOGHRI_STICK, while Collide defaults unclassified nonsplash AI contacts to reflectable with no explicit gas check.",
+              "evidence": "jkx-saber-source-inventory.md#scope-saber-missile-deflection"
+            }
           },
           "source": [
             "game/g_missile.cpp:G_ReflectMissile"
           ],
-          "notes": "G_MissileImpact calls G_ReflectMissile. After choosing a return direction the latter preserves the original shooter and transfers eligible projectiles to the reflector. Guard selection remains under saber.bolt-guard.",
-          "classification": "unresolved",
+          "notes": "G_MissileImpact calls G_ReflectMissile. After choosing a return direction the latter preserves the original shooter and transfers eligible projectiles to the reflector. Guard selection remains under saber.bolt-guard. DeflectBolt and TrySaberBoltParry share held aim, while ResolveFlightMissiles applies flight scatter. RedirectSaberBolt keeps speed and the first shooter while transferring damage credit and clip ownership. Sabers use separate flight state. The held branch uses Outcast defense rolls without Speed. Academy G_MissileImpact forbids WP_NOGHRI_STICK, while Collide defaults unclassified nonsplash AI contacts to reflectable with no explicit gas check.",
+          "classification": "specialized",
           "status": {
-            "rule": "open"
-          }
+            "rule": "partial"
+          },
+          "owner": "src/game/Projectile.cpp:idProjectile::RedirectSaberBolt",
+          "decisionOwner": "JKX",
+          "reviewed": [
+            "game/g_missile.cpp:G_ReflectMissile"
+          ]
         },
         "jk3mp": {
           "reference": "jkx-saber-source-inventory.md#scope-saber-missile-deflection",
@@ -1010060,7 +1010108,1955 @@
             "rule": "open"
           }
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "saber",
+          "responsibility": "missile-deflection",
+          "id": "saber.missile-deflection.sp.decision",
+          "mode": "sp",
+          "label": "Redirect a deflected missile and transfer ownership where legal",
+          "relationship": "specialized",
+          "jkx": [
+            {
+              "symbol": "src/game/Projectile.cpp:idProjectile::RedirectSaberBolt",
+              "descriptor": {
+                "file": "src/game/Projectile.cpp",
+                "function": "idProjectile::RedirectSaberBolt",
+                "usr": "c:@S@idProjectile@F@RedirectSaberBolt#&$@S@idActor#&1$@S@idVec3#S2_#f#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 2086,
+                "column": 1,
+                "endLine": 2105,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "b1396d1b04436c737acc8eb4a5d3d2077f6a6eca50057d83a2f43e4f6f388a57",
+                "structure": "8c3b8a6659de6561288ab8196d562867c6f9dc9e239e02433f3acd6d6cf77afc",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "ToMat3",
+                    "usr": "c:@S@idVec3@F@ToMat3#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "direction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ToQuat",
+                    "usr": "c:@S@idMat3@F@ToQuat#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "axis",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetEntity",
+                    "usr": "c:@ST>1#T@idEntityPtr@F@GetEntity#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "owner",
+                    "usr": "c:@S@idProjectile@FI@owner"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FindKey",
+                    "usr": "c:@S@idDict@F@FindKey#*1C#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetSpawnId",
+                    "usr": "c:@ST>1#T@idEntityPtr@F@GetSpawnId#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "owner",
+                    "usr": "c:@S@idProjectile@FI@owner"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetOwner",
+                    "usr": "c:@S@idProjectile@F@SetOwner#*$@S@idEntity#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "wielder",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetOwner",
+                    "usr": "c:@S@idClipModel@F@SetOwner#*$@S@idEntity#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetClipModel",
+                    "usr": "c:@S@rvPhysics_Particle@F@GetClipModel#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "physicsObj",
+                    "usr": "c:@S@idProjectile@FI@physicsObj"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "wielder",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@jkxBoltProjectile"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "RestartBlasterTrail",
+                    "usr": "c:@S@jkxBoltProjectile@F@RestartBlasterTrail#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetOrigin",
+                    "usr": "c:@S@rvPhysics_Particle@F@SetOrigin#&1$@S@idVec3#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "physicsObj",
+                    "usr": "c:@S@idProjectile@FI@physicsObj"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "origin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetLinearVelocity",
+                    "usr": "c:@S@rvPhysics_Particle@F@SetLinearVelocity#&1$@S@idVec3#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "physicsObj",
+                    "usr": "c:@S@idProjectile@FI@physicsObj"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@S@idVec3@F@operator*#f#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "direction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "speed",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetAxis",
+                    "usr": "c:@S@rvPhysics_Particle@F@SetAxis#&1$@S@idMat3#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "physicsObj",
+                    "usr": "c:@S@idProjectile@FI@physicsObj"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "axis",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Init",
+                    "usr": "c:@ST>1#T@idInterpolate@F@Init#f#f#&1t0.0#S0_#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "rotation",
+                    "usr": "c:@S@idProjectile@FI@rotation"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "orientation",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "orientation",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "wielder",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@idPlayer"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "wielder",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "wielder",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::ReflectedBoltDirection",
+              "descriptor": {
+                "file": "src/game/jkx/weapon/SaberMoveController.cpp",
+                "function": "jkxSaberMoveController::ReflectedBoltDirection",
+                "usr": "c:@S@jkxSaberMoveController@F@ReflectedBoltDirection#&$@S@idActor#*$@S@idEntity#S2_#&1$@S@idVec3#S4_#S4_#I#b#1",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 1707,
+                "column": 1,
+                "endLine": 1742,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "bb0e1ed9677e533cdff671c5ca213f617702d22b45833fcfab557c4b9bd2513f",
+                "structure": "49cb35fe922c1fc0b40a4bbe542920fa6280d94756622be1487a1c462711285a",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "operator int (*)(int)",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "RandomInteger",
+                    "usr": "c:@N@jk2"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "random",
+                    "usr": "c:@S@idGameLocal@FI@random"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "bound",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AimReflectedBolt",
+                    "usr": "c:@N@jk2"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "draw",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rank",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "seek",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "enemy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "draw",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "search",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "FindEnemyInCone",
+                    "usr": "c:SaberMoveController.cpp@F@FindEnemyInCone#&$@S@idActor#&1$@S@idVec3#*$@S@idEntity#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "wielder",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "forward",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "enemy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "trace",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "seek",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "enemy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator-",
+                    "usr": "c:@S@idVec3@F@operator-#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "incoming",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "aimed",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@idActor"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetEyePosition",
+                    "usr": "c:@S@idActor@F@GetEyePosition#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetOrigin",
+                    "usr": "c:@S@idPhysics@F@GetOrigin#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "x",
+                    "usr": "c:@S@idVec3@FI@x"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "head",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "draw",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "y",
+                    "usr": "c:@S@idVec3@FI@y"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "head",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "draw",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "z",
+                    "usr": "c:@S@idVec3@FI@z"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "head",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "draw",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@S@idVec3@F@operator=#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "direction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator-",
+                    "usr": "c:@S@idVec3@F@operator-#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "head",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "origin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "shooter",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "shooter",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@S@idVec3@F@operator=#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "direction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator-",
+                    "usr": "c:@S@idVec3@F@operator-#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "shooter",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@idActor"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OutcastActorOrigin",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "shooter",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetOrigin",
+                    "usr": "c:@S@idPhysics@F@GetOrigin#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "shooter",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "origin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ApplyReflectionSpread",
+                    "usr": "c:SaberMoveController.cpp@F@ApplyReflectionSpread#&$@S@idActor#$@N@jkx@E@saberMoveName_t#&$@S@idVec3#f#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "wielder",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "current",
+                    "usr": "c:@S@jkxSaberMoveController@FI@current"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "direction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "aimed",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rank",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "aimed",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Normalize",
+                    "usr": "c:@S@idVec3@F@Normalize#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "direction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@S@idVec3@F@operator=#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "direction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator-",
+                    "usr": "c:@S@idVec3@F@operator-#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "incoming",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "trace",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "wielder",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@idPlayer"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "wielder",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rank",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "aimed",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "search",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "enemy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "enemy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ToString",
+                    "usr": "c:@S@idVec3@F@ToString#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "direction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "direction",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/weapon/SaberMoveController.cpp:ResolveFlightMissiles",
+              "descriptor": {
+                "file": "src/game/jkx/weapon/SaberMoveController.cpp",
+                "function": "ResolveFlightMissiles",
+                "usr": "c:SaberMoveController.cpp@F@ResolveFlightMissiles#",
+                "kind": "Function",
+                "context": [],
+                "line": 3509,
+                "column": 1,
+                "endLine": 3612,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "da3a01ebac60f74c563bb5c7189f14c291f664208d3a607cd53080dae7f04197",
+                "structure": "6947ed097f970fdacb1d7b8c2c39247c60c39629268f84b1a87cd1b617d15b58",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "flightPoseFrame",
+                    "usr": "c:SaberMoveController.cpp@aN@flightPoseFrame"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "framenum",
+                    "usr": "c:@S@idGameLocal@FI@framenum"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Num",
+                    "usr": "c:@ST>1#T@idList@F@Num#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "flightPoses",
+                    "usr": "c:SaberMoveController.cpp@aN@flightPoses"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@ST>1#T@idList@F@operator[]#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "flightPoses",
+                    "usr": "c:SaberMoveController.cpp@aN@flightPoses"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetEntity",
+                    "usr": "c:@ST>1#T@idEntityPtr@F@GetEntity#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "owner",
+                    "usr": "c:SaberMoveController.cpp@aN@S@flightPose_t@FI@owner"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "pose",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "HeldController",
+                    "usr": "c:SaberMoveController.cpp@aN@F@HeldController#*$@S@idActor#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "owner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "moves",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "owner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "owner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@jkxJedi"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "owner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Compare",
+                    "usr": "c:@S@idVec3@F@Compare#&1$@S@idVec3#f#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "tip",
+                    "usr": "c:SaberMoveController.cpp@aN@S@flightPose_t@FI@tip"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "pose",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "base",
+                    "usr": "c:SaberMoveController.cpp@aN@S@flightPose_t@FI@base"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "pose",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "j",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Num",
+                    "usr": "c:@ST>1#T@idList@F@Num#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "flightPoses",
+                    "usr": "c:SaberMoveController.cpp@aN@flightPoses"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "j",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@ST>1#T@idList@F@operator[]#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "flightPoses",
+                    "usr": "c:SaberMoveController.cpp@aN@flightPoses"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "j",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetEntity",
+                    "usr": "c:@ST>1#T@idEntityPtr@F@GetEntity#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "owner",
+                    "usr": "c:SaberMoveController.cpp@aN@S@flightPose_t@FI@owner"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "caster",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "caster",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "owner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "caster",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "returning",
+                    "usr": "c:SaberMoveController.cpp@aN@S@flightPose_t@FI@returning"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "DistToLineSeg",
+                    "usr": "c:@S@idVec3@F@DistToLineSeg#&1$@S@idVec3#S0_#&f#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "hilt",
+                    "usr": "c:SaberMoveController.cpp@aN@S@flightPose_t@FI@hilt"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "base",
+                    "usr": "c:SaberMoveController.cpp@aN@S@flightPose_t@FI@base"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "pose",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "tip",
+                    "usr": "c:SaberMoveController.cpp@aN@S@flightPose_t@FI@tip"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "pose",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "fraction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "caster",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@idPlayer"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "weapon",
+                    "usr": "c:@S@idPlayer@FI@weapon"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "caster",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "weapon",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "weapon",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@jkxWeaponSaber"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ReturnSaber",
+                    "usr": "c:@S@jkxWeaponSaber@F@ReturnSaber#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "weapon",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetBool",
+                    "usr": "c:@S@idDict@F@SetBool#*1C#b#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "caster",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "returning",
+                    "usr": "c:SaberMoveController.cpp@aN@S@flightPose_t@FI@returning"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BladeClashEffect",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@S@idVec3@F@operator*#f#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+",
+                    "usr": "c:@S@idVec3@F@operator+#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "hilt",
+                    "usr": "c:SaberMoveController.cpp@aN@S@flightPose_t@FI@hilt"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "pose",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "hilt",
+                    "usr": "c:SaberMoveController.cpp@aN@S@flightPose_t@FI@hilt"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "PlayHiltSound",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "caster",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "hilt",
+                    "usr": "c:SaberMoveController.cpp@aN@S@flightPose_t@FI@hilt"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idCVar@F@GetBool#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "d_saberBattleLog",
+                    "usr": "c:SaberMoveController.cpp@d_saberBattleLog"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "owner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "caster",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Next",
+                    "usr": "c:@ST>1#T@idLinkList@F@Next#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "activeEntities",
+                    "usr": "c:@S@idGameLocal@FI@activeEntities"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Next",
+                    "usr": "c:@ST>1#T@idLinkList@F@Next#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "activeNode",
+                    "usr": "c:@S@idEntity@FI@activeNode"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "candidate",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@idProjectile"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "candidate",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetOwner",
+                    "usr": "c:@S@idProjectile@F@GetOwner#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "missile",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "shooter",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "owner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsMovingMissile",
+                    "usr": "c:@S@idProjectile@F@IsMovingMissile#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "missile",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetOrigin",
+                    "usr": "c:@S@idPhysics@F@GetOrigin#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "missile",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "LengthSqr",
+                    "usr": "c:@S@idVec3@F@LengthSqr#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator-",
+                    "usr": "c:@S@idVec3@F@operator-#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "origin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "hilt",
+                    "usr": "c:SaberMoveController.cpp@aN@S@flightPose_t@FI@hilt"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "pose",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "distance",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Square",
+                    "usr": "c:@FT@>1#TSquare#t0.0#S0_#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "missile",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "distance",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Square",
+                    "usr": "c:@FT@>1#TSquare#t0.0#S0_#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idCVar@F@GetBool#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "d_saberBattleLog",
+                    "usr": "c:SaberMoveController.cpp@d_saberBattleLog"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "owner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "missile",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Sqrt",
+                    "usr": "c:@S@idMath"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "distance",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Explode",
+                    "usr": "c:@S@idProjectile@F@Explode#*1$@S@trace_s#b#*$@S@idEntity#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "missile",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "owner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "DistToLineSeg",
+                    "usr": "c:@S@idVec3@F@DistToLineSeg#&1$@S@idVec3#S0_#&f#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "origin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "base",
+                    "usr": "c:SaberMoveController.cpp@aN@S@flightPose_t@FI@base"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "pose",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "tip",
+                    "usr": "c:SaberMoveController.cpp@aN@S@flightPose_t@FI@tip"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "pose",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "fraction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gap",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetLinearVelocity",
+                    "usr": "c:@S@idPhysics@F@GetLinearVelocity#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "missile",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator-",
+                    "usr": "c:@S@idVec3@F@operator-#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "velocity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "shooter",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "shooter",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@idActor"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OutcastActorOrigin",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "shooter",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetOrigin",
+                    "usr": "c:@S@idPhysics@F@GetOrigin#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "shooter",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@S@idVec3@F@operator=#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "direction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator-",
+                    "usr": "c:@S@idVec3@F@operator-#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "shooterOrigin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "origin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ApplyReflectionSpread",
+                    "usr": "c:SaberMoveController.cpp@F@ApplyReflectionSpread#&$@S@idActor#$@N@jkx@E@saberMoveName_t#&$@S@idVec3#f#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "owner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Current",
+                    "usr": "c:@S@jkxSaberMoveController@F@Current#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "moves",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "direction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Normalize",
+                    "usr": "c:@S@idVec3@F@Normalize#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "direction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetClipModel",
+                    "usr": "c:@S@idPhysics@F@GetClipModel#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "missile",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "RedirectSaberBolt",
+                    "usr": "c:@S@idProjectile@F@RedirectSaberBolt#&$@S@idActor#&1$@S@idVec3#S2_#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "missile",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "owner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "origin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "direction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Length",
+                    "usr": "c:@S@idVec3@F@Length#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "velocity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FindType",
+                    "usr": "c:@S@idDeclManager@F@FindType#$@EA@declType_t#*1C#b#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "declManager",
+                    "usr": "c:@declManager"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "DECL_EFFECT",
+                    "usr": "c:@EA@declType_t@DECL_EFFECT"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "effect",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PlayEffect",
+                    "usr": "c:@S@idGameLocal@F@PlayEffect#*1$@S@idDecl#&1$@S@idVec3#&1$@S@idMat3#b#S2_#b#b#$@EA@effectCategory_t#&1$@S@idVec4#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "effect",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "origin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ToMat3",
+                    "usr": "c:@S@idVec3@F@ToMat3#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "direction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "vec3_origin",
+                    "usr": "c:@vec3_origin"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "EC_IMPACT",
+                    "usr": "c:@EA@effectCategory_t@EC_IMPACT"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "PlayHiltSound",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "owner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "origin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "RandomInt",
+                    "usr": "c:@S@idRandom@F@RandomInt#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "random",
+                    "usr": "c:@S@idGameLocal@FI@random"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idCVar@F@GetBool#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "d_saberBattleLog",
+                    "usr": "c:SaberMoveController.cpp@d_saberBattleLog"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "owner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "missile",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gap",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Length",
+                    "usr": "c:@S@idVec3@F@Length#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "velocity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Length",
+                    "usr": "c:@S@idVec3@F@Length#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetLinearVelocity",
+                    "usr": "c:@S@idPhysics@F@GetLinearVelocity#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "missile",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetNum",
+                    "usr": "c:@ST>1#T@idList@F@SetNum#I#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "flightPoses",
+                    "usr": "c:SaberMoveController.cpp@aN@flightPoses"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "flightPoseFrame",
+                    "usr": "c:SaberMoveController.cpp@aN@flightPoseFrame"
+                  }
+                ]
+              }
+            }
+          ],
+          "jk2": [
+            {
+              "symbol": "game/g_missile.cpp:G_ReflectMissile"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/g_missile.cpp:G_ReflectMissile"
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "saber.mp-toggle",
