@@ -2145,3 +2145,18 @@ Trace the use gate and repeating think independently of particle playback.
 - **JK3MP** · uncertain · Check the spawn table and indirect handlers for an equivalent of SP_misc_model_welder before excluding this variant.
 
 Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
+
+## Retail-first scope review
+
+### Scope world-emplacement-damage
+
+**Resolve mounted gun damage and delayed destruction** · `world.emplacement-damage` → `weapon.emplaced-damage`
+
+Join the gun callbacks in weapon.emplaced-damage. The E-Web pair now belongs to weapon.eweb-damage.
+
+- **JK2SP** · uncertain · See weapon.emplaced-damage for the corresponding fixed gun callbacks.
+- **JK2MP** · uncertain · See weapon.emplaced-damage for the corresponding fixed gun callbacks.
+- **JK3SP** · applies · Process operator-facing gun damage and delayed explosion. `game/g_emplaced.cpp:emplaced_blow`, `game/g_emplaced.cpp:emplaced_gun_die`, `game/g_emplaced.cpp:emplaced_gun_pain`
+- **JK3MP** · uncertain · See weapon.emplaced-damage for the corresponding fixed gun callbacks.
+
+Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
