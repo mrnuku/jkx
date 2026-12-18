@@ -1,0 +1,66 @@
+"""Reverse discovery must not infer ownership or change the scored register."""
+from copy import deepcopy
+from pathlib import Path
+import sys
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "jkx"))
+import sourcemap as sm
+import sourcemap_reverse as reverse
+
+
+class ReverseTest(unittest.TestCase):
+    def setUp(self):
+        self.index = sm.DefinitionIndex()
+        path = "src/game/jkx/player/Jump.cpp"
+        self.symbol = path + ":Jump"
+        for line in (1, 2):
+            key = path, line, "Jump"
+            self.index[self.symbol].append(key)
+            self.index.ends[key] = line
+        self.index.calls[path, 2, "Jump"].add("Jump")
+        self.parent = dict(id="player.jump", variants={"jk2sp": {"owner": self.symbol + "@2"},
+                                                       "jk3mp": {"excluded": "No caller."}})
+        self.data = {"responsibilities": [self.parent]}
+        source = patch.object(sm, "source_lines", return_value=["Jump()", "Jump(int)"])
+        source.start()
+        self.addCleanup(source.stop)
+        row = self.rows()[self.symbol + "@1"]
+        self.review = dict(target=self.symbol + "@1", responsibility="player.jump", commit="a12345678",
+                           variants=["jk2sp"], caller="Move", decision="Check support.", digest=reverse.digest(sm, row))
+        self.data["reverseDiscovery"] = [self.review]
+
+    def rows(self):
+        return reverse.inventory(sm, self.data, self.index)
+
+    def test_overloads_and_variant_isolation(self):
+        original = deepcopy(self.data)
+        rows = self.rows()
+        self.assertEqual(rows[self.symbol + "@2"]["links"], {"jk2sp": ["player.jump"]})
+        self.assertFalse(rows[self.symbol + "@1"]["links"])
+        self.assertFalse(rows[self.symbol + "@1"]["callers"])
+        self.assertEqual(self.data, original)
+        self.review["variants"] = ["jk3mp"]
+        with self.assertRaises(ValueError):
+            self.rows()
+
+    def test_stale_and_duplicate(self):
+        with patch.dict(self.review, digest="old"), self.assertRaisesRegex(ValueError, "Recheck"):
+            self.rows()
+        self.data["reverseDiscovery"].append(self.review)
+        with self.assertRaises(ValueError):
+            self.rows()
+
+    def test_proposal_and_history_remain_leads(self):
+        self.review.update(responsibility="player.new", proposal=True)
+        rows = self.rows()
+        self.assertIn("| JK2SP | 1 | 1 | 0 | 1 |", reverse.summary(sm, rows))
+        self.data["reverseDiscovery"] = []
+        rows = self.rows()
+        for row in rows.values():
+            row["lineCommits"] = {"aaa": 1}
+        reverse.add_leads(rows)
+        first = rows[self.symbol + "@1"]
+        self.assertEqual(first["historyPeers"], [self.symbol + "@2"])
+        self.assertFalse(first["links"] or first["decisions"])
