@@ -202,6 +202,19 @@ class LauncherTest(unittest.TestCase):
                 self.assertNotIn("r_shadowMapPointSize", settings)
                 self.assertNotIn("com_maxfps", settings)
                 self.assertNotIn("r_swapInterval", settings)
+                self.assertNotIn("r_bloom", settings)
+                hdr_args = LAUNCH["WRAPPERS"][f"Start-{name}-4K-Vulkan-HDR.cmd"].split()
+                self.assertEqual(hdr_args, args + ["--hdr-bloom"])
+                hdr = json.loads(subprocess.check_output([
+                    sys.executable, str(LAUNCHER), *hdr_args, "--runtime", str(runtime),
+                    "--q4", str(root), "--validate-only"], text=True))
+                self.assertEqual(hdr["map"], target)
+                argv = hdr["command"]
+                actual = {argv[i + 1]: argv[i + 2] for i, arg in enumerate(argv) if arg == "+set"}
+                self.assertEqual(actual, dict(settings, r_hdrSceneTarget="1", r_hdrToneMap="1",
+                    r_hdrAutoExposure="0", r_hdrExposure="1", r_skipPostProcess="0", r_multiSamples="0",
+                    r_bloom="1", r_bloomMipCount="4", r_bloomSoftKnee="0.18", r_bloomThreshold="1.05",
+                    r_bloomIntensity="0.5", r_bloomRadius="1.55", g_weaponBloom="1"))
 
     def test_wrapper_generation_refuses_existing_files(self):
         scratch = ROOT / ".tmp/jkx"
