@@ -132,6 +132,7 @@ def inspect_targets(register, index):
     from clangd_rslvr.blocks import resolve
     endpoints = [(link["id"], target) for _, link in mappings(register) for target in link["jkx"]]
     tasks = {}
+    anchors = {}
     for _, target in endpoints:
         old = target["descriptor"]
         name, _, ordinal = target["symbol"].partition("@")
@@ -147,11 +148,18 @@ def inspect_targets(register, index):
         key = (target["symbol"], old.get("width"))
         # A whole function needs one dependency walk. Enumerating every nested
         # branch of the campaign importer can exceed the service timeout.
-        # Keep the full search if any mapping needs a nested selection.
+        # Collect every branch sharing a query, even when a whole-body
+        # request appears first. Search both the old lines and moved bodies.
+        anchor = {k: old[k] for k in ("kind", "line", "fingerprint")}
+        if anchor not in anchors.setdefault(key, []):
+            anchors[key].append(anchor)
         if line and old["kind"] in {"Function", "CXXMethod", "CXXDestructor"} and not old["context"]:
             tasks.setdefault(key, dict(operation="block-at", file=file, line=line, column=old["column"]))
         else:
             tasks[key] = dict(operation="block-list", file=file, line=line, width=old.get("width"))
+    for key, task in tasks.items():
+        if task["operation"] == "block-list" and task["line"]:
+            task["anchors"] = anchors[key]
     results = {}
     keys = list(tasks)
     for i in range(0, len(keys), 16):
