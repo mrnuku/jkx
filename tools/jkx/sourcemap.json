@@ -49,12 +49,6 @@
         "evidence": "jkx-systems-source-inventory.md#local-frame-and-collision-discovery",
         "parent": "systems.client-frame"
       },
-      "game/g_combat.cpp:AddScore": {
-        "disposition": "new",
-        "reason": "SP deaths and target_score change persistent actor score independently of MP ranking.",
-        "evidence": "jkx-systems-source-inventory.md#local-frame-and-collision-discovery",
-        "proposal": "combat.campaign-score"
-      },
       "game/g_client.cpp:SetClientViewAngle": {
         "disposition": "native",
         "reason": "Rebase view input against current command angles before applying the spawn facing.",
@@ -1278,48 +1272,6 @@
         "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
         "parent": "mission.runner"
       },
-      "game/g_combat.cpp:G_PickDeathAnim": {
-        "reason": "Resolve death poses from hit, velocity and interrupted animation, independently of generic death playback.",
-        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
-        "disposition": "new",
-        "proposal": "combat.death-pose"
-      },
-      "game/g_combat.cpp:G_CheckSpecialDeathAnim": {
-        "reason": "Resolve death poses from hit, velocity and interrupted animation, independently of generic death playback.",
-        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
-        "disposition": "new",
-        "proposal": "combat.death-pose"
-      },
-      "game/g_combat.cpp:G_CheckLedgeDive": {
-        "reason": "Test the lethal impulse against ledge clearance before selecting a fall.",
-        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
-        "disposition": "new",
-        "proposal": "combat.ledge-dive"
-      },
-      "game/g_combat.cpp:TossClientItems": {
-        "reason": "Choose which held equipment survives a lethal hit under class and mode restrictions.",
-        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
-        "disposition": "new",
-        "proposal": "combat.death-drops"
-      },
-      "game/g_combat.cpp:OnSameTeam": {
-        "reason": "Evaluate actor teams and nonclient damage protection independently of multiplayer teams.",
-        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
-        "disposition": "new",
-        "proposal": "combat.campaign-team"
-      },
-      "game/g_weapon.cpp:LogAccuracyHit": {
-        "reason": "Determine eligible targets or attack types for accuracy accounting separately from impact damage.",
-        "evidence": "jkx-combat-source-inventory.md#weapon-statistics-discovery",
-        "disposition": "new",
-        "proposal": "combat.accuracy"
-      },
-      "game/g_weapon.cpp:W_AccuracyLoggableWeapon": {
-        "reason": "Determine eligible targets or attack types for accuracy accounting separately from impact damage.",
-        "evidence": "jkx-combat-source-inventory.md#weapon-statistics-discovery",
-        "disposition": "new",
-        "proposal": "combat.accuracy"
-      },
       "game/g_client.cpp:respawn": {
         "reason": "Native single-player death controls request session recovery after the respawn delay.",
         "evidence": "jkx-combat-source-inventory.md#client-death-and-team-discovery",
@@ -1520,42 +1472,6 @@
         "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
         "parent": "modes.session"
       },
-      "game/g_client.c:SelectInitialSpawnPoint": {
-        "disposition": "new",
-        "reason": "Local first spawn checks the initial flag and occupancy before the ordinary distance fallback.",
-        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
-        "proposal": "modes.initial-start"
-      },
-      "game/g_client.c:SelectSpectatorSpawnPoint": {
-        "disposition": "new",
-        "reason": "Retail uses intermission facing and origin. Q4 chooses a random start for spectators.",
-        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
-        "proposal": "modes.spectator-start"
-      },
-      "game/g_client.c:SP_info_player_start": {
-        "disposition": "new",
-        "reason": "Check start aliases and bot versus human restrictions outside the Academy arena path.",
-        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
-        "proposal": "modes.outcast-ffa-starts"
-      },
-      "game/g_client.c:SP_info_player_deathmatch": {
-        "disposition": "new",
-        "reason": "Check start aliases and bot versus human restrictions outside the Academy arena path.",
-        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
-        "proposal": "modes.outcast-ffa-starts"
-      },
-      "game/g_client.c:SelectSpawnPoint": {
-        "disposition": "new",
-        "reason": "Compare the avoid point and candidate cap with Q4 last-killer preference and unrestricted spawn pool.",
-        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
-        "proposal": "modes.outcast-ffa-starts"
-      },
-      "game/g_client.c:SelectRandomFurthestSpawnPoint": {
-        "disposition": "new",
-        "reason": "Compare the avoid point and candidate cap with Q4 last-killer preference and unrestricted spawn pool.",
-        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
-        "proposal": "modes.outcast-ffa-starts"
-      },
       "game/ai_main.c:BotScheduleBotThink": {
         "disposition": "supporting",
         "reason": "The zero think interval leaves no per-client phase offset. The native manager services active server slots each frame.",
@@ -1579,18 +1495,6 @@
         "evidence": "jkx-bots-source-inventory.md#server-cadence-and-population-leads",
         "parent": "bots.join"
       },
-      "game/g_bot.c:G_CheckBotSpawn": {
-        "disposition": "new",
-        "reason": "The minimum-player poll precedes timed ClientBegin delivery. Native slot admission covers only immediate joins.",
-        "evidence": "jkx-bots-source-inventory.md#server-cadence-and-population-leads",
-        "proposal": "bots.delayed-entry"
-      },
-      "game/g_bot.c:G_RemoveQueuedBotBegin": {
-        "disposition": "new",
-        "reason": "Disconnect cancels the pending start for that slot. Verify slot reuse separately from live bot reset.",
-        "evidence": "jkx-bots-source-inventory.md#server-cadence-and-population-leads",
-        "proposal": "bots.delayed-entry"
-      },
       "game/ai_main.c:CheckForFunc": {
         "disposition": "supporting",
         "reason": "UpdateMoverWait checks native mover types below wait points in place of a classname prefix.",
@@ -1608,36 +1512,6 @@
         "reason": "Weapon categories drive separation and retreat decisions independently of inventory weights.",
         "evidence": "jkx-bots-source-inventory.md#route-and-threat-leads",
         "parent": "bots.dispatch"
-      },
-      "game/ai_main.c:BotIsAChickenWuss": {
-        "disposition": "new",
-        "reason": "Retreat and hold timing affect both separation and camping. The shared helper omits some variant exceptions.",
-        "evidence": "jkx-bots-source-inventory.md#route-and-threat-leads",
-        "proposal": "bots.retreat"
-      },
-      "game/ai_main.c:BotCTFGuardDuty": {
-        "disposition": "new",
-        "reason": "A defender can camp without the normal retreat condition. CampPose receives no defender role.",
-        "evidence": "jkx-bots-source-inventory.md#objective-priority-leads",
-        "proposal": "bots.guard-camp"
-      },
-      "game/ai_main.c:CTFTakesPriority": {
-        "disposition": "new",
-        "reason": "Native flag state feeds shared JKX routing. Compare Outcast order selection and flag recovery independently of Academy.",
-        "evidence": "jkx-bots-source-inventory.md#objective-priority-leads",
-        "proposal": "bots.outcast-ctf"
-      },
-      "game/ai_main.c:JMTakesPriority": {
-        "disposition": "new",
-        "reason": "Nonmasters route toward the current Master or dropped saber. Requires replicated Master and saber ownership.",
-        "evidence": "jkx-bots-source-inventory.md#objective-priority-leads",
-        "proposal": "bots.master-pursuit"
-      },
-      "game/ai_main.c:SagaTakesPriority": {
-        "disposition": "new",
-        "reason": "Outcast uses its own attack and defense goal flags after early weapon collection.",
-        "evidence": "jkx-bots-source-inventory.md#objective-priority-leads",
-        "proposal": "bots.saga-orders"
       },
       "cgame/cg_draw.c:CG_DrawActive": {
         "disposition": "supporting",
@@ -2161,35 +2035,17 @@
         "disposition": "supporting",
         "parent": "presentation.match-summary"
       },
-      "game/g_main.c:CheckCvars": {
-        "reason": "Password changes update public server requirements. Academy also sanitizes password text.",
-        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
-        "disposition": "new",
-        "proposal": "network.password-advertisement"
-      },
       "game/g_main.c:CheckVote": {
         "reason": "Server poll owns vote expiry, pass or fail and delayed execution. Frozen electorate and kick validation differ.",
         "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
         "disposition": "native",
         "owner": "src/game/MultiplayerGame.cpp:idMultiplayerGame::CheckVote"
       },
-      "game/g_main.c:CheckTeamVote": {
-        "reason": "Per-team deadlines and leader election require a separate electorate from global voting.",
-        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
-        "disposition": "new",
-        "proposal": "modes.team-vote"
-      },
       "game/g_main.c:SortRanks": {
         "reason": "Ranking sorts active scores and orders connecting and spectating clients separately.",
         "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
         "disposition": "supporting",
         "parent": "modes.scoring"
-      },
-      "game/g_main.c:CalculateRanks": {
-        "reason": "Rebuilding ranks also updates follow slots, electorate counts and ties. Native score sorting alone cannot establish those side effects.",
-        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
-        "disposition": "new",
-        "proposal": "modes.rank-refresh"
       },
       "game/g_cmds.c:Cmd_Score_f": {
         "reason": "The scoreboard consumes replicated match rows in place of individual or broadcast score commands.",
@@ -2227,12 +2083,6 @@
         "disposition": "supporting",
         "parent": "modes.exit"
       },
-      "game/g_main.c:MoveClientToIntermission": {
-        "reason": "Relocation, follow release and transient state cleanup are distinct from the timer that advances review.",
-        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
-        "disposition": "new",
-        "proposal": "modes.intermission-pose"
-      },
       "game/g_cmds.c:StopFollowing": {
         "reason": "Return to free flight after following a client. Academy additionally handles vehicle exit.",
         "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
@@ -2244,12 +2094,6 @@
         "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
         "disposition": "supporting",
         "parent": "modes.duel-rotation"
-      },
-      "game/g_cmds.c:Cmd_EngageDuel_f": {
-        "reason": "A traced challenge and acceptance operate inside an eligible ordinary match independently of tournament rotation.",
-        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
-        "disposition": "new",
-        "proposal": "modes.private-duel"
       },
       "game/g_cmds.c:G_ItemUsable": {
         "reason": "Equipment use checks player eligibility and placement. Selector availability does not prove deployment clearance.",
@@ -2274,12 +2118,6 @@
         "evidence": "jkx-modes-source-inventory.md#team-and-flag-discovery",
         "disposition": "supporting",
         "parent": "presentation.match-board"
-      },
-      "game/g_team.c:CheckTeamStatus": {
-        "reason": "A timed teammate location and status update is distinct from scoreboard ranking.",
-        "evidence": "jkx-modes-source-inventory.md#team-and-flag-discovery",
-        "disposition": "new",
-        "proposal": "modes.team-status"
       },
       "game/g_team.c:Team_CaptureFlagSound": {
         "reason": "Native state changes schedule local or spectator flag announcements. Retail team events and repeat gates differ.",
@@ -2453,12 +2291,6 @@
         "reason": "Translate simulated player state for observers. Q4 writes the player payload and JKX appends variant fields.",
         "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
       },
-      "game/g_active.c:G_CheckClientTimeouts": {
-        "disposition": "new",
-        "proposal": "network.stale-commands",
-        "reason": "The timeout-to-spectator switch tests command timestamp age independently of input changes. Verify delayed packets separately from inactivity.",
-        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
-      },
       "game/g_active.c:G_RunClient": {
         "disposition": "supporting",
         "parent": "systems.frame",
@@ -2495,12 +2327,6 @@
         "reason": "Asynchronous human commands enter simulation immediately. Bots and synchronous clients enter through the frame path.",
         "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
       },
-      "game/g_active.c:ClientTimerActions": {
-        "disposition": "new",
-        "proposal": "combat.overmax-decay",
-        "reason": "Reduce excess health and armor once per whole second and retain the millisecond remainder. Test a stalled frame spanning multiple seconds.",
-        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
-      },
       "game/g_active.c:ClientInactivityTimer": {
         "disposition": "native",
         "owner": "src/game/Player.cpp:idPlayer::CheckInactivity",
@@ -2511,18 +2337,6 @@
         "disposition": "supporting",
         "parent": "network.remote-pose",
         "reason": "The extrapolated entity-state path extends movement for observers. Compare the Q4 remote prediction policy under sparse commands.",
-        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
-      },
-      "game/g_active.c:ClientIntermissionThink": {
-        "disposition": "new",
-        "proposal": "modes.intermission-ready",
-        "reason": "Clear speech and firing, then latch ready on the attack or holdable button edge. Entering intermission does not establish exit readiness.",
-        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
-      },
-      "game/g_active.c:G_UpdateClientBroadcasts": {
-        "disposition": "new",
-        "proposal": "network.special-broadcast",
-        "reason": "Jedi Master and Force Sight can require recipients outside normal PVS. Test distance and field of view before treating native snapshot filtering as sufficient.",
         "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
       },
       "game/g_active.c:SpectatorThink": {
@@ -2726,18 +2540,6 @@
         "reason": "Format vector coordinates in rotating diagnostic message buffers.",
         "evidence": "jkx-world-source-inventory.md#world-utility-discovery"
       },
-      "game/g_combat.c:G_PickDeathAnim": {
-        "reason": "Resolve death poses from hit, velocity and interrupted animation, independently of generic death playback.",
-        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
-        "disposition": "new",
-        "proposal": "combat.death-pose"
-      },
-      "game/g_combat.c:TossClientItems": {
-        "reason": "Choose which held equipment survives a lethal hit under class and mode restrictions.",
-        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
-        "disposition": "new",
-        "proposal": "combat.death-drops"
-      },
       "game/g_combat.c:LookAtKiller": {
         "reason": "Native death view chooses the attacker, then inflictor, then current facing for yaw.",
         "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
@@ -2754,12 +2556,6 @@
         "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
         "disposition": "supporting",
         "parent": "combat.detach"
-      },
-      "game/g_weapon.c:LogAccuracyHit": {
-        "reason": "Determine eligible targets or attack types for accuracy accounting separately from impact damage.",
-        "evidence": "jkx-combat-source-inventory.md#weapon-statistics-discovery",
-        "disposition": "new",
-        "proposal": "combat.accuracy"
       },
       "game/g_weapon.c:SnapVectorTowards": {
         "reason": "Bias transmitted impact coordinates toward the incoming side. Native Q4 transport retains its coordinate format.",
@@ -2790,12 +2586,6 @@
         "evidence": "jkx-combat-source-inventory.md#client-death-and-team-discovery",
         "disposition": "native",
         "owner": "src/game/MultiplayerGame.cpp:idMultiplayerGame::AutoJoinTeam"
-      },
-      "game/g_client.c:PickTeam": {
-        "reason": "Resolve equal team sizes using team scores before the final tie default.",
-        "evidence": "jkx-combat-source-inventory.md#client-death-and-team-discovery",
-        "disposition": "new",
-        "proposal": "modes.auto-team"
       },
       "game/g_client.c:SetupGameGhoul2Model": {
         "reason": "Bind the remote player model and its skeleton from the selected identity.",
@@ -2863,12 +2653,6 @@
         "reason": "Local view input accompanies SP frame presentation. Teleport and camera interpolation need separate checks.",
         "evidence": "jkx-systems-source-inventory.md#local-frame-and-collision-discovery",
         "parent": "systems.client-frame"
-      },
-      "game/g_combat.cpp:AddScore": {
-        "disposition": "new",
-        "reason": "SP deaths and target_score change persistent actor score independently of MP ranking.",
-        "evidence": "jkx-systems-source-inventory.md#local-frame-and-collision-discovery",
-        "proposal": "combat.campaign-score"
       },
       "game/g_client.cpp:SetClientViewAngle": {
         "disposition": "native",
@@ -4237,53 +4021,11 @@
         "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
         "parent": "mission.parameters"
       },
-      "game/g_combat.cpp:G_PickDeathAnim": {
-        "reason": "Resolve death poses from hit, velocity and interrupted animation, independently of generic death playback.",
-        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
-        "disposition": "new",
-        "proposal": "combat.death-pose"
-      },
-      "game/g_combat.cpp:G_CheckSpecialDeathAnim": {
-        "reason": "Resolve death poses from hit, velocity and interrupted animation, independently of generic death playback.",
-        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
-        "disposition": "new",
-        "proposal": "combat.death-pose"
-      },
-      "game/g_combat.cpp:G_CheckLedgeDive": {
-        "reason": "Test the lethal impulse against ledge clearance before selecting a fall.",
-        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
-        "disposition": "new",
-        "proposal": "combat.ledge-dive"
-      },
-      "game/g_combat.cpp:TossClientItems": {
-        "reason": "Choose which held equipment survives a lethal hit under class and mode restrictions.",
-        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
-        "disposition": "new",
-        "proposal": "combat.death-drops"
-      },
-      "game/g_combat.cpp:OnSameTeam": {
-        "reason": "Evaluate actor teams and nonclient damage protection independently of multiplayer teams.",
-        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
-        "disposition": "new",
-        "proposal": "combat.campaign-team"
-      },
       "game/g_combat.cpp:G_DoDismemberment": {
         "reason": "Gate severing and resolve the affected segment. Single-player limb execution does not establish a multiplayer equivalent.",
         "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
         "disposition": "supporting",
         "parent": "combat.detach"
-      },
-      "game/g_weapon.cpp:LogAccuracyHit": {
-        "reason": "Determine eligible targets or attack types for accuracy accounting separately from impact damage.",
-        "evidence": "jkx-combat-source-inventory.md#weapon-statistics-discovery",
-        "disposition": "new",
-        "proposal": "combat.accuracy"
-      },
-      "game/g_weapon.cpp:W_AccuracyLoggableWeapon": {
-        "reason": "Determine eligible targets or attack types for accuracy accounting separately from impact damage.",
-        "evidence": "jkx-combat-source-inventory.md#weapon-statistics-discovery",
-        "disposition": "new",
-        "proposal": "combat.accuracy"
       },
       "game/g_client.cpp:respawn": {
         "reason": "Native single-player death controls request session recovery after the respawn delay.",
@@ -4609,18 +4351,6 @@
         "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
         "parent": "modes.session"
       },
-      "game/g_client.c:SelectInitialSpawnPoint": {
-        "disposition": "new",
-        "reason": "Local first spawn checks the initial flag and occupancy before the ordinary distance fallback.",
-        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
-        "proposal": "modes.initial-start"
-      },
-      "game/g_client.c:SelectSpectatorSpawnPoint": {
-        "disposition": "new",
-        "reason": "Retail uses intermission facing and origin. Q4 chooses a random start for spectators.",
-        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
-        "proposal": "modes.spectator-start"
-      },
       "game/g_client.c:SP_info_player_start": {
         "disposition": "supporting",
         "reason": "The Academy exporter and arena collector handle start aliases and player eligibility.",
@@ -4662,18 +4392,6 @@
         "evidence": "jkx-bots-source-inventory.md#server-cadence-and-population-leads",
         "parent": "bots.join"
       },
-      "game/g_bot.c:G_CheckBotSpawn": {
-        "disposition": "new",
-        "reason": "The minimum-player poll precedes timed ClientBegin delivery. Native slot admission covers only immediate joins.",
-        "evidence": "jkx-bots-source-inventory.md#server-cadence-and-population-leads",
-        "proposal": "bots.delayed-entry"
-      },
-      "game/g_bot.c:G_RemoveQueuedBotBegin": {
-        "disposition": "new",
-        "reason": "Disconnect cancels the pending start for that slot. Verify slot reuse separately from live bot reset.",
-        "evidence": "jkx-bots-source-inventory.md#server-cadence-and-population-leads",
-        "proposal": "bots.delayed-entry"
-      },
       "game/ai_main.c:CheckForFunc": {
         "disposition": "supporting",
         "reason": "UpdateMoverWait checks native mover types below wait points in place of a classname prefix.",
@@ -4703,30 +4421,6 @@
         "reason": "Weapon categories drive separation and retreat decisions independently of inventory weights.",
         "evidence": "jkx-bots-source-inventory.md#route-and-threat-leads",
         "parent": "bots.dispatch"
-      },
-      "game/ai_main.c:BotIsAChickenWuss": {
-        "disposition": "new",
-        "reason": "Retreat and hold timing affect both separation and camping. The shared helper omits some variant exceptions.",
-        "evidence": "jkx-bots-source-inventory.md#route-and-threat-leads",
-        "proposal": "bots.retreat"
-      },
-      "game/ai_main.c:BotCTFGuardDuty": {
-        "disposition": "new",
-        "reason": "A defender can camp without the normal retreat condition. CampPose receives no defender role.",
-        "evidence": "jkx-bots-source-inventory.md#objective-priority-leads",
-        "proposal": "bots.guard-camp"
-      },
-      "game/ai_main.c:JMTakesPriority": {
-        "disposition": "new",
-        "reason": "Nonmasters route toward the current Master or dropped saber. Requires replicated Master and saber ownership.",
-        "evidence": "jkx-bots-source-inventory.md#objective-priority-leads",
-        "proposal": "bots.master-pursuit"
-      },
-      "game/ai_main.c:SiegeTakesPriority": {
-        "disposition": "new",
-        "reason": "Academy Siege objective assignment requires team orders and usable routes despite suppressed automatic population.",
-        "evidence": "jkx-bots-source-inventory.md#objective-priority-leads",
-        "proposal": "bots.siege-orders"
       },
       "cgame/cg_draw.c:CG_DrawActive": {
         "disposition": "supporting",
@@ -5416,29 +5110,11 @@
         "disposition": "supporting",
         "parent": "presentation.match-summary"
       },
-      "game/g_main.c:CheckCvars": {
-        "reason": "Password changes update public server requirements. Academy also sanitizes password text.",
-        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
-        "disposition": "new",
-        "proposal": "network.password-advertisement"
-      },
       "game/g_main.c:CheckVote": {
         "reason": "Server poll owns vote expiry, pass or fail and delayed execution. Frozen electorate and kick validation differ.",
         "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
         "disposition": "native",
         "owner": "src/game/MultiplayerGame.cpp:idMultiplayerGame::CheckVote"
-      },
-      "game/g_main.c:CheckTeamVote": {
-        "reason": "Per-team deadlines and leader election require a separate electorate from global voting.",
-        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
-        "disposition": "new",
-        "proposal": "modes.team-vote"
-      },
-      "game/g_main.c:CalculateRanks": {
-        "reason": "Rebuilding ranks also updates follow slots, electorate counts and ties. Native score sorting alone cannot establish those side effects.",
-        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
-        "disposition": "new",
-        "proposal": "modes.rank-refresh"
       },
       "game/g_cmds.c:Cmd_Score_f": {
         "reason": "The scoreboard consumes replicated match rows in place of individual or broadcast score commands.",
@@ -5476,12 +5152,6 @@
         "disposition": "supporting",
         "parent": "modes.exit"
       },
-      "game/g_main.c:MoveClientToIntermission": {
-        "reason": "Relocation, follow release and transient state cleanup are distinct from the timer that advances review.",
-        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
-        "disposition": "new",
-        "proposal": "modes.intermission-pose"
-      },
       "game/g_cmds.c:StopFollowing": {
         "reason": "Return to free flight after following a client. Academy additionally handles vehicle exit.",
         "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
@@ -5512,12 +5182,6 @@
         "disposition": "supporting",
         "parent": "network.vehicle-replay"
       },
-      "game/g_cmds.c:Cmd_EngageDuel_f": {
-        "reason": "A traced challenge and acceptance operate inside an eligible ordinary match independently of tournament rotation.",
-        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
-        "disposition": "new",
-        "proposal": "modes.private-duel"
-      },
       "game/g_team.c:OtherTeam": {
         "reason": "Opposing team selection supports carrier defense and flag scoring.",
         "evidence": "jkx-modes-source-inventory.md#team-and-flag-discovery",
@@ -5529,12 +5193,6 @@
         "evidence": "jkx-modes-source-inventory.md#team-and-flag-discovery",
         "disposition": "supporting",
         "parent": "presentation.match-board"
-      },
-      "game/g_team.c:CheckTeamStatus": {
-        "reason": "A timed teammate location and status update is distinct from scoreboard ranking.",
-        "evidence": "jkx-modes-source-inventory.md#team-and-flag-discovery",
-        "disposition": "new",
-        "proposal": "modes.team-status"
       },
       "game/g_team.c:Team_CaptureFlagSound": {
         "reason": "Native state changes schedule local or spectator flag announcements. Retail team events and repeat gates differ.",
@@ -5602,12 +5260,6 @@
         "reason": "Translate simulated player state for observers. Q4 writes the player payload and JKX appends variant fields.",
         "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
       },
-      "game/g_active.c:G_CheckClientTimeouts": {
-        "disposition": "new",
-        "proposal": "network.stale-commands",
-        "reason": "The timeout-to-spectator switch tests command timestamp age independently of input changes. Verify delayed packets separately from inactivity.",
-        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
-      },
       "game/g_active.c:G_RunClient": {
         "disposition": "supporting",
         "parent": "systems.frame",
@@ -5650,12 +5302,6 @@
         "reason": "Asynchronous human commands enter simulation immediately. Bots and synchronous clients enter through the frame path.",
         "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
       },
-      "game/g_active.c:ClientTimerActions": {
-        "disposition": "new",
-        "proposal": "combat.overmax-decay",
-        "reason": "Reduce excess health and armor once per whole second and retain the millisecond remainder. Test a stalled frame spanning multiple seconds.",
-        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
-      },
       "game/g_active.c:ClientInactivityTimer": {
         "disposition": "native",
         "owner": "src/game/Player.cpp:idPlayer::CheckInactivity",
@@ -5672,18 +5318,6 @@
         "disposition": "supporting",
         "parent": "network.remote-pose",
         "reason": "The extrapolated entity-state path extends movement for observers. Compare the Q4 remote prediction policy under sparse commands.",
-        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
-      },
-      "game/g_active.c:ClientIntermissionThink": {
-        "disposition": "new",
-        "proposal": "modes.intermission-ready",
-        "reason": "Clear speech and firing, then latch ready on the attack or holdable button edge. Entering intermission does not establish exit readiness.",
-        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
-      },
-      "game/g_active.c:G_UpdateClientBroadcasts": {
-        "disposition": "new",
-        "proposal": "network.special-broadcast",
-        "reason": "Jedi Master and Force Sight can require recipients outside normal PVS. Test distance and field of view before treating native snapshot filtering as sufficient.",
         "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
       },
       "game/g_active.c:SpectatorThink": {
@@ -6086,24 +5720,6 @@
         "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
         "parent": "mission.runner"
       },
-      "game/g_combat.c:G_PickDeathAnim": {
-        "reason": "Resolve death poses from hit, velocity and interrupted animation, independently of generic death playback.",
-        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
-        "disposition": "new",
-        "proposal": "combat.death-pose"
-      },
-      "game/g_combat.c:G_CheckSpecialDeathAnim": {
-        "reason": "Resolve death poses from hit, velocity and interrupted animation, independently of generic death playback.",
-        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
-        "disposition": "new",
-        "proposal": "combat.death-pose"
-      },
-      "game/g_combat.c:TossClientItems": {
-        "reason": "Choose which held equipment survives a lethal hit under class and mode restrictions.",
-        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
-        "disposition": "new",
-        "proposal": "combat.death-drops"
-      },
       "game/g_combat.c:LookAtKiller": {
         "reason": "Native death view chooses the attacker, then inflictor, then current facing for yaw.",
         "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
@@ -6120,24 +5736,6 @@
         "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
         "disposition": "supporting",
         "parent": "combat.detach"
-      },
-      "game/g_client.c:G_BreakArm": {
-        "reason": "Apply humanoid arm damage state, pain animation and sound and reset the injury on death.",
-        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
-        "disposition": "new",
-        "proposal": "combat.arm-injury"
-      },
-      "game/g_combat.c:G_HeavyMelee": {
-        "reason": "Apply Siege class heavy melee exceptions to damage and cutting.",
-        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
-        "disposition": "new",
-        "proposal": "combat.siege-heavy-melee"
-      },
-      "game/g_weapon.c:LogAccuracyHit": {
-        "reason": "Determine eligible targets or attack types for accuracy accounting separately from impact damage.",
-        "evidence": "jkx-combat-source-inventory.md#weapon-statistics-discovery",
-        "disposition": "new",
-        "proposal": "combat.accuracy"
       },
       "game/g_weapon.c:SnapVectorTowards": {
         "reason": "Bias transmitted impact coordinates toward the incoming side. Native Q4 transport retains its coordinate format.",
@@ -6163,24 +5761,6 @@
         "disposition": "supporting",
         "parent": "modes.jedi-master"
       },
-      "game/g_client.c:AllForceDisabled": {
-        "reason": "Check the disabled Force mask before assigning Jedi versus mercenary teams.",
-        "evidence": "jkx-combat-source-inventory.md#client-death-and-team-discovery",
-        "disposition": "new",
-        "proposal": "modes.jedi-mercenary"
-      },
-      "game/g_client.c:G_ClearVote": {
-        "reason": "Withdraw a recorded ballot when client eligibility changes.",
-        "evidence": "jkx-combat-source-inventory.md#client-death-and-team-discovery",
-        "disposition": "new",
-        "proposal": "modes.vote-withdrawal"
-      },
-      "game/g_client.c:G_ClearTeamVote": {
-        "reason": "Withdraw a team ballot from its previous team tally.",
-        "evidence": "jkx-combat-source-inventory.md#client-death-and-team-discovery",
-        "disposition": "new",
-        "proposal": "modes.team-vote"
-      },
       "game/g_client.c:ClientRespawn": {
         "reason": "Select normal respawn or mode-specific waiting, including Siege waves and Power Duel losers.",
         "evidence": "jkx-combat-source-inventory.md#client-death-and-team-discovery",
@@ -6199,23 +5779,11 @@
         "disposition": "supporting",
         "parent": "modes.siege-class"
       },
-      "game/g_saga.c:G_SiegeClientExData": {
-        "reason": "Send visibility-filtered teammate health, capacity and ammunition for Siege.",
-        "evidence": "jkx-combat-source-inventory.md#client-death-and-team-discovery",
-        "disposition": "new",
-        "proposal": "network.siege-teammate-stats"
-      },
       "game/g_client.c:TeamCount": {
         "reason": "Native join policy counts active nonspectators by team. Siege desired-team accounting remains distinct.",
         "evidence": "jkx-combat-source-inventory.md#client-death-and-team-discovery",
         "disposition": "native",
         "owner": "src/game/MultiplayerGame.cpp:idMultiplayerGame::AutoJoinTeam"
-      },
-      "game/g_client.c:PickTeam": {
-        "reason": "Resolve equal team sizes using team scores before the final tie default.",
-        "evidence": "jkx-combat-source-inventory.md#client-death-and-team-discovery",
-        "disposition": "new",
-        "proposal": "modes.auto-team"
       },
       "game/g_client.c:G_UpdateClientAnims": {
         "reason": "Drive multiplayer skeletal animation channels and timing for the current player state.",
@@ -6362,12 +5930,6 @@
         "reason": "Repair invalid style selection after considering holstered blades.",
         "evidence": "jkx-weapon-source-inventory.md#equipment-utility-discovery",
         "parent": "saber.style-cycle"
-      },
-      "game/w_force.c:WP_HasForcePowers": {
-        "disposition": "new",
-        "reason": "Ignore rank-one levitation when classifying a Jedi versus a mercenary.",
-        "evidence": "jkx-weapon-source-inventory.md#equipment-utility-discovery",
-        "proposal": "modes.force-team-eligibility"
       },
       "game/w_saber.c:UpdateClientRenderBolts": {
         "disposition": "supporting",
@@ -7260,6 +6822,401 @@
         ],
         "jk3mp": [
           "game/g_missile.c:G_RunStuckMissile"
+        ]
+      }
+    },
+    "bots.delayed-entry": {
+      "target": "bots.delayed-entry",
+      "reference": "jkx-bots-source-inventory.md#scope-bots-delayed-entry",
+      "definitions": {
+        "jk2mp": [
+          "game/g_bot.c:G_CheckBotSpawn",
+          "game/g_bot.c:G_RemoveQueuedBotBegin"
+        ],
+        "jk3mp": [
+          "game/g_bot.c:G_CheckBotSpawn",
+          "game/g_bot.c:G_RemoveQueuedBotBegin"
+        ]
+      }
+    },
+    "bots.guard-camp": {
+      "target": "bots.guard-camp",
+      "reference": "jkx-bots-source-inventory.md#scope-bots-guard-camp",
+      "definitions": {
+        "jk2mp": [
+          "game/ai_main.c:BotCTFGuardDuty"
+        ],
+        "jk3mp": [
+          "game/ai_main.c:BotCTFGuardDuty"
+        ]
+      }
+    },
+    "bots.master-pursuit": {
+      "target": "bots.master-pursuit",
+      "reference": "jkx-bots-source-inventory.md#scope-bots-master-pursuit",
+      "definitions": {
+        "jk2mp": [
+          "game/ai_main.c:JMTakesPriority"
+        ],
+        "jk3mp": [
+          "game/ai_main.c:JMTakesPriority"
+        ]
+      }
+    },
+    "bots.outcast-ctf": {
+      "target": "bots.outcast-ctf",
+      "reference": "jkx-bots-source-inventory.md#scope-bots-outcast-ctf",
+      "definitions": {
+        "jk2mp": [
+          "game/ai_main.c:CTFTakesPriority"
+        ]
+      }
+    },
+    "bots.retreat": {
+      "target": "bots.retreat",
+      "reference": "jkx-bots-source-inventory.md#scope-bots-retreat",
+      "definitions": {
+        "jk2mp": [
+          "game/ai_main.c:BotIsAChickenWuss"
+        ],
+        "jk3mp": [
+          "game/ai_main.c:BotIsAChickenWuss"
+        ]
+      }
+    },
+    "bots.saga-orders": {
+      "target": "bots.saga-orders",
+      "reference": "jkx-bots-source-inventory.md#scope-bots-saga-orders",
+      "definitions": {
+        "jk2mp": [
+          "game/ai_main.c:SagaTakesPriority"
+        ]
+      }
+    },
+    "bots.siege-orders": {
+      "target": "bots.siege-orders",
+      "reference": "jkx-bots-source-inventory.md#scope-bots-siege-orders",
+      "definitions": {
+        "jk3mp": [
+          "game/ai_main.c:SiegeTakesPriority"
+        ]
+      }
+    },
+    "combat.accuracy": {
+      "target": "combat.accuracy",
+      "reference": "jkx-combat-source-inventory.md#scope-combat-accuracy",
+      "definitions": {
+        "jk2sp": [
+          "game/g_weapon.cpp:LogAccuracyHit",
+          "game/g_weapon.cpp:W_AccuracyLoggableWeapon"
+        ],
+        "jk2mp": [
+          "game/g_weapon.c:LogAccuracyHit"
+        ],
+        "jk3sp": [
+          "game/g_weapon.cpp:LogAccuracyHit",
+          "game/g_weapon.cpp:W_AccuracyLoggableWeapon"
+        ],
+        "jk3mp": [
+          "game/g_weapon.c:LogAccuracyHit"
+        ]
+      }
+    },
+    "combat.arm-injury": {
+      "target": "combat.arm-injury",
+      "reference": "jkx-combat-source-inventory.md#scope-combat-arm-injury",
+      "definitions": {
+        "jk3mp": [
+          "game/g_client.c:G_BreakArm"
+        ]
+      }
+    },
+    "combat.campaign-score": {
+      "target": "combat.campaign-score",
+      "reference": "jkx-combat-source-inventory.md#scope-combat-campaign-score",
+      "definitions": {
+        "jk2sp": [
+          "game/g_combat.cpp:AddScore"
+        ],
+        "jk3sp": [
+          "game/g_combat.cpp:AddScore"
+        ]
+      }
+    },
+    "combat.campaign-team": {
+      "target": "combat.campaign-team",
+      "reference": "jkx-combat-source-inventory.md#scope-combat-campaign-team",
+      "definitions": {
+        "jk2sp": [
+          "game/g_combat.cpp:OnSameTeam"
+        ],
+        "jk3sp": [
+          "game/g_combat.cpp:OnSameTeam"
+        ]
+      }
+    },
+    "combat.death-drops": {
+      "target": "combat.death-drops",
+      "reference": "jkx-combat-source-inventory.md#scope-combat-death-drops",
+      "definitions": {
+        "jk2sp": [
+          "game/g_combat.cpp:TossClientItems"
+        ],
+        "jk2mp": [
+          "game/g_combat.c:TossClientItems"
+        ],
+        "jk3sp": [
+          "game/g_combat.cpp:TossClientItems"
+        ],
+        "jk3mp": [
+          "game/g_combat.c:TossClientItems"
+        ]
+      }
+    },
+    "combat.death-pose": {
+      "target": "combat.death-pose",
+      "reference": "jkx-combat-source-inventory.md#scope-combat-death-pose",
+      "definitions": {
+        "jk2sp": [
+          "game/g_combat.cpp:G_PickDeathAnim",
+          "game/g_combat.cpp:G_CheckSpecialDeathAnim"
+        ],
+        "jk2mp": [
+          "game/g_combat.c:G_PickDeathAnim"
+        ],
+        "jk3sp": [
+          "game/g_combat.cpp:G_PickDeathAnim",
+          "game/g_combat.cpp:G_CheckSpecialDeathAnim"
+        ],
+        "jk3mp": [
+          "game/g_combat.c:G_PickDeathAnim",
+          "game/g_combat.c:G_CheckSpecialDeathAnim"
+        ]
+      }
+    },
+    "combat.ledge-dive": {
+      "target": "combat.ledge-dive",
+      "reference": "jkx-combat-source-inventory.md#scope-combat-ledge-dive",
+      "definitions": {
+        "jk2sp": [
+          "game/g_combat.cpp:G_CheckLedgeDive"
+        ],
+        "jk3sp": [
+          "game/g_combat.cpp:G_CheckLedgeDive"
+        ]
+      }
+    },
+    "combat.overmax-decay": {
+      "target": "combat.overmax-decay",
+      "reference": "jkx-combat-source-inventory.md#scope-combat-overmax-decay",
+      "definitions": {
+        "jk2mp": [
+          "game/g_active.c:ClientTimerActions"
+        ],
+        "jk3mp": [
+          "game/g_active.c:ClientTimerActions"
+        ]
+      }
+    },
+    "combat.siege-heavy-melee": {
+      "target": "combat.siege-heavy-melee",
+      "reference": "jkx-combat-source-inventory.md#scope-combat-siege-heavy-melee",
+      "definitions": {
+        "jk3mp": [
+          "game/g_combat.c:G_HeavyMelee"
+        ]
+      }
+    },
+    "modes.auto-team": {
+      "target": "modes.auto-team",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-auto-team",
+      "definitions": {
+        "jk2mp": [
+          "game/g_client.c:PickTeam"
+        ],
+        "jk3mp": [
+          "game/g_client.c:PickTeam"
+        ]
+      }
+    },
+    "modes.force-team-eligibility": {
+      "target": "modes.force-team-eligibility",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-force-team-eligibility",
+      "definitions": {
+        "jk3mp": [
+          "game/w_force.c:WP_HasForcePowers"
+        ]
+      }
+    },
+    "modes.initial-start": {
+      "target": "modes.initial-start",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-initial-start",
+      "definitions": {
+        "jk2mp": [
+          "game/g_client.c:SelectInitialSpawnPoint"
+        ],
+        "jk3mp": [
+          "game/g_client.c:SelectInitialSpawnPoint"
+        ]
+      }
+    },
+    "modes.intermission-pose": {
+      "target": "modes.intermission-pose",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-intermission-pose",
+      "definitions": {
+        "jk2mp": [
+          "game/g_main.c:MoveClientToIntermission"
+        ],
+        "jk3mp": [
+          "game/g_main.c:MoveClientToIntermission"
+        ]
+      }
+    },
+    "modes.intermission-ready": {
+      "target": "modes.intermission-ready",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-intermission-ready",
+      "definitions": {
+        "jk2mp": [
+          "game/g_active.c:ClientIntermissionThink"
+        ],
+        "jk3mp": [
+          "game/g_active.c:ClientIntermissionThink"
+        ]
+      }
+    },
+    "modes.jedi-mercenary": {
+      "target": "modes.jedi-mercenary",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-jedi-mercenary",
+      "definitions": {
+        "jk3mp": [
+          "game/g_client.c:AllForceDisabled"
+        ]
+      }
+    },
+    "modes.outcast-ffa-starts": {
+      "target": "modes.outcast-ffa-starts",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-outcast-ffa-starts",
+      "definitions": {
+        "jk2mp": [
+          "game/g_client.c:SP_info_player_start",
+          "game/g_client.c:SP_info_player_deathmatch",
+          "game/g_client.c:SelectSpawnPoint",
+          "game/g_client.c:SelectRandomFurthestSpawnPoint"
+        ]
+      }
+    },
+    "modes.private-duel": {
+      "target": "modes.private-duel",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-private-duel",
+      "definitions": {
+        "jk2mp": [
+          "game/g_cmds.c:Cmd_EngageDuel_f"
+        ],
+        "jk3mp": [
+          "game/g_cmds.c:Cmd_EngageDuel_f"
+        ]
+      }
+    },
+    "modes.rank-refresh": {
+      "target": "modes.rank-refresh",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-rank-refresh",
+      "definitions": {
+        "jk2mp": [
+          "game/g_main.c:CalculateRanks"
+        ],
+        "jk3mp": [
+          "game/g_main.c:CalculateRanks"
+        ]
+      }
+    },
+    "modes.spectator-start": {
+      "target": "modes.spectator-start",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-spectator-start",
+      "definitions": {
+        "jk2mp": [
+          "game/g_client.c:SelectSpectatorSpawnPoint"
+        ],
+        "jk3mp": [
+          "game/g_client.c:SelectSpectatorSpawnPoint"
+        ]
+      }
+    },
+    "modes.team-status": {
+      "target": "modes.team-status",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-team-status",
+      "definitions": {
+        "jk2mp": [
+          "game/g_team.c:CheckTeamStatus"
+        ],
+        "jk3mp": [
+          "game/g_team.c:CheckTeamStatus"
+        ]
+      }
+    },
+    "modes.team-vote": {
+      "target": "modes.team-vote",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-team-vote",
+      "definitions": {
+        "jk2mp": [
+          "game/g_main.c:CheckTeamVote"
+        ],
+        "jk3mp": [
+          "game/g_main.c:CheckTeamVote",
+          "game/g_client.c:G_ClearTeamVote"
+        ]
+      }
+    },
+    "modes.vote-withdrawal": {
+      "target": "modes.vote-withdrawal",
+      "reference": "jkx-modes-source-inventory.md#scope-modes-vote-withdrawal",
+      "definitions": {
+        "jk3mp": [
+          "game/g_client.c:G_ClearVote"
+        ]
+      }
+    },
+    "network.password-advertisement": {
+      "target": "network.password-advertisement",
+      "reference": "jkx-network-source-inventory.md#scope-network-password-advertisement",
+      "definitions": {
+        "jk2mp": [
+          "game/g_main.c:CheckCvars"
+        ],
+        "jk3mp": [
+          "game/g_main.c:CheckCvars"
+        ]
+      }
+    },
+    "network.siege-teammate-stats": {
+      "target": "network.siege-teammate-stats",
+      "reference": "jkx-network-source-inventory.md#scope-network-siege-teammate-stats",
+      "definitions": {
+        "jk3mp": [
+          "game/g_saga.c:G_SiegeClientExData"
+        ]
+      }
+    },
+    "network.special-broadcast": {
+      "target": "network.special-broadcast",
+      "reference": "jkx-network-source-inventory.md#scope-network-special-broadcast",
+      "definitions": {
+        "jk2mp": [
+          "game/g_active.c:G_UpdateClientBroadcasts"
+        ],
+        "jk3mp": [
+          "game/g_active.c:G_UpdateClientBroadcasts"
+        ]
+      }
+    },
+    "network.stale-commands": {
+      "target": "network.stale-commands",
+      "reference": "jkx-network-source-inventory.md#scope-network-stale-commands",
+      "definitions": {
+        "jk2mp": [
+          "game/g_active.c:G_CheckClientTimeouts"
+        ],
+        "jk3mp": [
+          "game/g_active.c:G_CheckClientTimeouts"
         ]
       }
     }
@@ -958120,6 +958077,2009 @@
             "game/g_missile.c:G_RunStuckMissile"
           ],
           "notes": "A damageable embedded missile can be destroyed by translating or rotating support. Compare a moving door and a stationary wall.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "bots.delayed-entry",
+      "area": "bots",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Start queued bots at their deadlines and cancel disconnected slots"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-delayed-entry",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast campaign NPC spawners never enqueue bot client slots."
+        },
+        "jk2mp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-delayed-entry",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_bot.c:G_CheckBotSpawn",
+            "game/g_bot.c:G_RemoveQueuedBotBegin"
+          ],
+          "notes": "BotAIStartFrame polls G_CheckBotSpawn after allocation. ClientDisconnect removes queued entries.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-delayed-entry",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy campaign companions spawn as NPCs without a multiplayer ClientBegin queue."
+        },
+        "jk3mp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-delayed-entry",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_bot.c:G_CheckBotSpawn",
+            "game/g_bot.c:G_RemoveQueuedBotBegin"
+          ],
+          "notes": "G_CheckBotSpawn also checks pending ClientBegin after minimum-player polling, including manually queued bots.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "bots.guard-camp",
+      "area": "bots",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Permit flag defenders to camp without retreating"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-guard-camp",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast NPC combat points lack competitive flag roles."
+        },
+        "jk2mp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-guard-camp",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/ai_main.c:BotCTFGuardDuty"
+          ],
+          "notes": "BotCTFGuardDuty tests CTF or CTY and CTFSTATE_DEFENDER before the waypoint camp check.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-guard-camp",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy SP sentries do not receive CTFSTATE_DEFENDER orders."
+        },
+        "jk3mp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-guard-camp",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/ai_main.c:BotCTFGuardDuty"
+          ],
+          "notes": "The CTFSTATE_DEFENDER exception in BotCTFGuardDuty still requires a camp flag and eligible camper.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "bots.master-pursuit",
+      "area": "bots",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Chase the Master or the unclaimed saber"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-master-pursuit",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast SP saber pickups have no competitive Master holder."
+        },
+        "jk2mp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-master-pursuit",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/ai_main.c:JMTakesPriority"
+          ],
+          "notes": "Outcast checks JMTakesPriority after Saga orders when no hazard has priority.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-master-pursuit",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy campaign Jedi are NPC classes without GT_JEDIMASTER ownership."
+        },
+        "jk3mp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-master-pursuit",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/ai_main.c:JMTakesPriority"
+          ],
+          "notes": "Academy checks JMTakesPriority after Siege goals and selects the holder or saber destination.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "bots.outcast-ctf",
+      "area": "bots",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Prioritize Outcast flag assignments against combat"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-outcast-ctf",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast SP allies lack competitive flag assignments."
+        },
+        "jk2mp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-outcast-ctf",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/ai_main.c:CTFTakesPriority"
+          ],
+          "notes": "CTFTakesPriority consumes flag locations and role state to redirect the Outcast bot before ordinary objectives.",
+          "classification": "exclusive",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/ai_main.c:CTFTakesPriority"
+          ]
+        },
+        "jk3sp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-outcast-ctf",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy SP follow orders have no flag-carrier role."
+        },
+        "jk3mp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-outcast-ctf",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy CTFTakesPriority and CommanderBotCTFAI are already scoped to bots.academy-ctf."
+        }
+      }
+    },
+    {
+      "id": "bots.retreat",
+      "area": "bots",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Select and hold a retreat destination under threat"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-retreat",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast NPC fleeing does not use a bot waypoint retreat deadline."
+        },
+        "jk2mp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-retreat",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/ai_main.c:BotIsAChickenWuss"
+          ],
+          "notes": "Outcast checks the map veto, Master exception, hold deadline, health and weapon range.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-retreat",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy NPC escape scoring runs outside BotIsAChickenWuss."
+        },
+        "jk3mp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-retreat",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/ai_main.c:BotIsAChickenWuss"
+          ],
+          "notes": "Academy adds the carrier and active Rage vetoes to BotIsAChickenWuss before normal retreat.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "bots.saga-orders",
+      "area": "bots",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Assign Outcast Saga attack and defense goals"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-saga-orders",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast scripted objectives have no GT_SAGA bot orders."
+        },
+        "jk2mp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-saga-orders",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/ai_main.c:SagaTakesPriority"
+          ],
+          "notes": "GT_SAGA permits SagaTakesPriority before Jedi Master and ordinary destination checks.",
+          "classification": "exclusive",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/ai_main.c:SagaTakesPriority"
+          ]
+        },
+        "jk3sp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-saga-orders",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy campaign progression lacks Saga waypoint roles."
+        },
+        "jk3mp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-saga-orders",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy substitutes GT_SIEGE objectives via SiegeTakesPriority."
+        }
+      }
+    },
+    {
+      "id": "bots.siege-orders",
+      "area": "bots",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Assign Academy Siege attack and defense goals"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-siege-orders",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast campaign objectives do not use Siege teams."
+        },
+        "jk2mp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-siege-orders",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast uses GT_SAGA objective flags in SagaTakesPriority."
+        },
+        "jk3sp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-siege-orders",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy campaign mission targets bypass SiegeTakesPriority."
+        },
+        "jk3mp": {
+          "reference": "jkx-bots-source-inventory.md#scope-bots-siege-orders",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/ai_main.c:SiegeTakesPriority"
+          ],
+          "notes": "GT_SIEGE allows SiegeTakesPriority in the destination pass even though automatic bot population is suppressed.",
+          "classification": "exclusive",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/ai_main.c:SiegeTakesPriority"
+          ]
+        }
+      }
+    },
+    {
+      "id": "combat.accuracy",
+      "area": "combat",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Credit eligible hits to weapon accuracy"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-combat-source-inventory.md#scope-combat-accuracy",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weapon.cpp:LogAccuracyHit",
+            "game/g_weapon.cpp:W_AccuracyLoggableWeapon"
+          ],
+          "notes": "Outcast W_AccuracyLoggableWeapon selects weapon and damage types before hit accounting.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-combat-source-inventory.md#scope-combat-accuracy",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weapon.c:LogAccuracyHit"
+          ],
+          "notes": "LogAccuracyHit rejects self, teammate and dead client hits before incrementing shot accuracy.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-combat-source-inventory.md#scope-combat-accuracy",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weapon.cpp:LogAccuracyHit",
+            "game/g_weapon.cpp:W_AccuracyLoggableWeapon"
+          ],
+          "notes": "Academy combines W_AccuracyLoggableWeapon filtering with LogAccuracyHit target checks.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-combat-source-inventory.md#scope-combat-accuracy",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weapon.c:LogAccuracyHit"
+          ],
+          "notes": "Academy LogAccuracyHit checks attacker validity and client allegiance before hit credit.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "combat.arm-injury",
+      "area": "combat",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Break and restore the injured arm of a living combatant"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-combat-source-inventory.md#scope-combat-arm-injury",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast SP pain and severing lack the replicated cumulative arm injury."
+        },
+        "jk2mp": {
+          "reference": "jkx-combat-source-inventory.md#scope-combat-arm-injury",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP dismemberment does not write a persistent brokenLimbs arm state."
+        },
+        "jk3sp": {
+          "reference": "jkx-combat-source-inventory.md#scope-combat-arm-injury",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy SP location damage lacks the codemp arm break and animation state."
+        },
+        "jk3mp": {
+          "reference": "jkx-combat-source-inventory.md#scope-combat-arm-injury",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_client.c:G_BreakArm"
+          ],
+          "notes": "G_Damage with g_armBreakage sums hand and arm damage to 80, checks right before left and clears injury through G_BreakArm on death.",
+          "classification": "exclusive",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_client.c:G_BreakArm"
+          ]
+        }
+      }
+    },
+    {
+      "id": "combat.campaign-score",
+      "area": "combat",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Credit campaign score to the responsible actor"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-combat-source-inventory.md#scope-combat-campaign-score",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_combat.cpp:AddScore"
+          ],
+          "notes": "Outcast g_combat credits kills and subtracts penalties from client score.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-combat-source-inventory.md#scope-combat-campaign-score",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP AddScore feeds modes.scoring and match ranking."
+        },
+        "jk3sp": {
+          "reference": "jkx-combat-source-inventory.md#scope-combat-campaign-score",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_combat.cpp:AddScore"
+          ],
+          "notes": "Academy SP target_score and deaths feed the persistent AddScore path.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-combat-source-inventory.md#scope-combat-campaign-score",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy MP AddScore is already in modes.scoring."
+        }
+      }
+    },
+    {
+      "id": "combat.campaign-team",
+      "area": "combat",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Resolve campaign allies and protected nonclient targets"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-combat-source-inventory.md#scope-combat-campaign-team",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_combat.cpp:OnSameTeam"
+          ],
+          "notes": "Outcast OnSameTeam checks actor allegiance and noDamageTeam before friendly damage.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-combat-source-inventory.md#scope-combat-campaign-team",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP g_team uses match team membership for allied damage."
+        },
+        "jk3sp": {
+          "reference": "jkx-combat-source-inventory.md#scope-combat-campaign-team",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_combat.cpp:OnSameTeam"
+          ],
+          "notes": "Academy SP OnSameTeam also handles the free-team player exception.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-combat-source-inventory.md#scope-combat-campaign-team",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy MP g_team uses mode and session rules rather than campaign noDamageTeam policy."
+        }
+      }
+    },
+    {
+      "id": "combat.death-drops",
+      "area": "combat",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Choose equipment to leave behind on death"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-combat-source-inventory.md#scope-combat-death-drops",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_combat.cpp:TossClientItems"
+          ],
+          "notes": "Outcast SP TossClientItems checks the actor and primed thermal state before dropping equipment.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-combat-source-inventory.md#scope-combat-death-drops",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_combat.c:TossClientItems"
+          ],
+          "notes": "Outcast TossClientItems chooses eligible weapons and powerups during player death.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-combat-source-inventory.md#scope-combat-death-drops",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_combat.cpp:TossClientItems"
+          ],
+          "notes": "Academy SP TossClientItems checks held equipment, with a collectible saber path in OpenJK.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-combat-source-inventory.md#scope-combat-death-drops",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_combat.c:TossClientItems"
+          ],
+          "notes": "Academy TossClientItems checks Siege restrictions before ordinary equipment drops.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "combat.death-pose",
+      "area": "combat",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Choose a death animation from the hit and interrupted action"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-combat-source-inventory.md#scope-combat-death-pose",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_combat.cpp:G_PickDeathAnim",
+            "game/g_combat.cpp:G_CheckSpecialDeathAnim"
+          ],
+          "notes": "Outcast G_CheckSpecialDeathAnim examines active movement before ordinary death choices.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-combat-source-inventory.md#scope-combat-death-pose",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_combat.c:G_PickDeathAnim"
+          ],
+          "notes": "Outcast player_die requests G_PickDeathAnim before checking dismemberment.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-combat-source-inventory.md#scope-combat-death-pose",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_combat.cpp:G_PickDeathAnim",
+            "game/g_combat.cpp:G_CheckSpecialDeathAnim"
+          ],
+          "notes": "Academy adds get-up roll handling in G_CheckSpecialDeathAnim.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-combat-source-inventory.md#scope-combat-death-pose",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_combat.c:G_PickDeathAnim",
+            "game/g_combat.c:G_CheckSpecialDeathAnim"
+          ],
+          "notes": "Academy G_CheckSpecialDeathAnim and G_PickDeathAnim select the death pose before playback.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "combat.ledge-dive",
+      "area": "combat",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Redirect lethal impulses toward a reachable ledge"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-combat-source-inventory.md#scope-combat-ledge-dive",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_combat.cpp:G_CheckLedgeDive"
+          ],
+          "notes": "Outcast death checks 128 units along velocity and saber impulses probe 72 along push direction.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-combat-source-inventory.md#scope-combat-ledge-dive",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP G_PickDeathAnim does not perform the SP ledge dive probes."
+        },
+        "jk3sp": {
+          "reference": "jkx-combat-source-inventory.md#scope-combat-ledge-dive",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_combat.cpp:G_CheckLedgeDive"
+          ],
+          "notes": "Academy SP g_combat and wp_saber call G_CheckLedgeDive with distinct velocity and push probes.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-combat-source-inventory.md#scope-combat-ledge-dive",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy MP special death selection omits the SP forced cliff trajectory checks."
+        }
+      }
+    },
+    {
+      "id": "combat.overmax-decay",
+      "area": "combat",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Reduce excess resources on whole-second ticks"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-combat-source-inventory.md#scope-combat-overmax-decay",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast SP ClientTimerActions records weapon-use seconds without overcharge decay."
+        },
+        "jk2mp": {
+          "reference": "jkx-combat-source-inventory.md#scope-combat-overmax-decay",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.c:ClientTimerActions"
+          ],
+          "notes": "Outcast MP decrements health and armor above maximum each accumulated second.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-combat-source-inventory.md#scope-combat-overmax-decay",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.cpp:ClientTimerActions"
+          ],
+          "notes": "Academy SP wp_saber sets FL_OVERCHARGED_HEALTH and ClientTimerActions decrements health only until the flag clears.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-combat-source-inventory.md#scope-combat-overmax-decay",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.c:ClientTimerActions"
+          ],
+          "notes": "Academy MP compares both health and armor to STAT_MAX_HEALTH on each elapsed second.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "combat.siege-heavy-melee",
+      "area": "combat",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Apply Siege heavy melee damage and cutting exceptions"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-combat-source-inventory.md#scope-combat-siege-heavy-melee",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast SP melee damage has no Siege class gate."
+        },
+        "jk2mp": {
+          "reference": "jkx-combat-source-inventory.md#scope-combat-siege-heavy-melee",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast Saga lacks the Siege class CFL_HEAVYMELEE flag."
+        },
+        "jk3sp": {
+          "reference": "jkx-combat-source-inventory.md#scope-combat-siege-heavy-melee",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy SP actor melee overrides do not read Siege classes."
+        },
+        "jk3mp": {
+          "reference": "jkx-combat-source-inventory.md#scope-combat-siege-heavy-melee",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_combat.c:G_HeavyMelee"
+          ],
+          "notes": "G_HeavyMelee requires GT_SIEGE and a valid class flag for melee damage exceptions and dismemberment eligibility.",
+          "classification": "exclusive",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_combat.c:G_HeavyMelee"
+          ]
+        }
+      }
+    },
+    {
+      "id": "modes.auto-team",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Choose the smaller team and break ties by score"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-auto-team",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast SP PickTeam always returns TEAM_FREE."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-auto-team",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_client.c:PickTeam"
+          ],
+          "notes": "Outcast PickTeam compares TeamCount before blue and red teamScores on automatic admission.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-auto-team",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy campaign NPC allegiance is authored without competitive team totals."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-auto-team",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_client.c:PickTeam"
+          ],
+          "notes": "Academy PickTeam breaks size ties by score with blue as the equal-score default.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "modes.force-team-eligibility",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Classify Force users before assigning a side and loadout"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-force-team-eligibility",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast SP Force ranks do not choose a multiplayer side."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-force-team-eligibility",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP lacks the g_jediVmerc assignment pass."
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-force-team-eligibility",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy SP Levitation progression does not classify the player as a mercenary."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-force-team-eligibility",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/w_force.c:WP_HasForcePowers"
+          ],
+          "notes": "WP_HasForcePowers ignores rank-one Levitation alone when ClientSpawn considers SetTeam or the saber-only loadout.",
+          "classification": "exclusive",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/w_force.c:WP_HasForcePowers"
+          ]
+        }
+      }
+    },
+    {
+      "id": "modes.initial-start",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Prefer the marked first start for a local player"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-initial-start",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast campaign entry follows authored spawn targets without a local-client first-life latch."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-initial-start",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_client.c:SelectInitialSpawnPoint"
+          ],
+          "notes": "Outcast SelectInitialSpawnPoint checks the marked spot, then ClientSpawn retries prohibited participant types.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-initial-start",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy campaign starts use transition targets rather than localClient and initialSpawn."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-initial-start",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_client.c:SelectInitialSpawnPoint"
+          ],
+          "notes": "Academy SelectInitialSpawnPoint passes team and bot eligibility to the fallback outside dedicated Duel and Siege paths.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "modes.intermission-pose",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Move clients to the intermission camera and release follow state"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-intermission-pose",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast SP mission completion uses script and camera ownership rather than match intermission."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-intermission-pose",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_main.c:MoveClientToIntermission"
+          ],
+          "notes": "Outcast BeginIntermission relocates clients and clears transient player effects.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-intermission-pose",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy SP mission transitions do not convert match clients to intermission observers."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-intermission-pose",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_main.c:MoveClientToIntermission"
+          ],
+          "notes": "Academy MoveClientToIntermission leaves follow and resets combat presentation before review.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "modes.intermission-ready",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Latch each client’s request to leave intermission"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-intermission-ready",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast ClientCinematicThink handles scripted cinematics without an intermission electorate."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-intermission-ready",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.c:ClientIntermissionThink"
+          ],
+          "notes": "Outcast latches attack or use-holdable presses until the exit review.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-intermission-ready",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy ClientCinematicThink does not vote for a multiplayer level exit."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-intermission-ready",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.c:ClientIntermissionThink"
+          ],
+          "notes": "Academy keeps readyToExit true after the first qualifying button edge.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "modes.jedi-mercenary",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Disable incompatible Jedi versus mercenary rules"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-jedi-mercenary",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast SP Force availability cannot disable a server match setting."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-jedi-mercenary",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP does not expose the Academy Jedi versus mercenary compatibility switch."
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-jedi-mercenary",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy campaign Force restrictions do not run the competitive mode veto."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-jedi-mercenary",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_client.c:AllForceDisabled"
+          ],
+          "notes": "Academy ClientSpawn disables g_jediVmerc for Holocron, Jedi Master, saber-only or a fully disabled Force mask.",
+          "classification": "exclusive",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_client.c:AllForceDisabled"
+          ]
+        }
+      }
+    },
+    {
+      "id": "modes.outcast-ffa-starts",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Filter and rank ordinary Outcast multiplayer starts"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-outcast-ffa-starts",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast SP SelectSpawnPoint resolves named campaign entry points."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-outcast-ffa-starts",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_client.c:SP_info_player_start",
+            "game/g_client.c:SP_info_player_deathmatch",
+            "game/g_client.c:SelectSpawnPoint",
+            "game/g_client.c:SelectRandomFurthestSpawnPoint"
+          ],
+          "notes": "SelectSpawnPoint calls SelectRandomFurthestSpawnPoint for ordinary starts with FL_NO_BOTS and FL_NO_HUMANS retries in ClientSpawn.",
+          "classification": "exclusive",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_client.c:SP_info_player_start",
+            "game/g_client.c:SP_info_player_deathmatch",
+            "game/g_client.c:SelectSpawnPoint",
+            "game/g_client.c:SelectRandomFurthestSpawnPoint"
+          ]
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-outcast-ffa-starts",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy SP entry does not rank FFA spawns against the previous player origin."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-outcast-ffa-starts",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy team-aware selection and participant filtering are already in modes.academy-ffa-starts."
+        }
+      }
+    },
+    {
+      "id": "modes.private-duel",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Challenge and accept a private duel inside an eligible match"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-private-duel",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast SP saber locks do not initiate private multiplayer duels."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-private-duel",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_cmds.c:Cmd_EngageDuel_f"
+          ],
+          "notes": "Outcast g_active dispatches the duel command to the targeted player challenge path.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-private-duel",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy scripted duel encounters do not use a client challenge handshake."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-private-duel",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_cmds.c:Cmd_EngageDuel_f"
+          ],
+          "notes": "Academy Cmd_EngageDuel_f checks match eligibility before accepting the target’s challenge.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "modes.rank-refresh",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Recompute ranks, ties, default follow targets and electorates"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-rank-refresh",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast SP AddScore has no connected-client rank or voting lists."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-rank-refresh",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_main.c:CalculateRanks"
+          ],
+          "notes": "Outcast CalculateRanks updates follow slots and voting-client counts alongside standings.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-rank-refresh",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy SP progression has no sorted multiplayer roster or follow slots."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-rank-refresh",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_main.c:CalculateRanks"
+          ],
+          "notes": "Academy CalculateRanks reconciles tied standings and participant eligibility across match changes.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "modes.spectator-start",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Place joining spectators at intermission origin and facing"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-spectator-start",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast campaign camera ownership lacks TEAM_SPECTATOR joins."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-spectator-start",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_client.c:SelectSpectatorSpawnPoint"
+          ],
+          "notes": "Outcast SelectSpectatorSpawnPoint resolves intermission position and angles before CTF and Saga branches.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-spectator-start",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy campaign scripted views do not spawn competitive spectators."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-spectator-start",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_client.c:SelectSpectatorSpawnPoint"
+          ],
+          "notes": "Academy SelectSpectatorSpawnPoint precedes Siege and Duel spawn routing.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "modes.team-status",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Refresh teammate locations and send timed team updates"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-team-status",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast SP NPC teams have no client team overlay feed."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-team-status",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_team.c:CheckTeamStatus"
+          ],
+          "notes": "Outcast G_RunFrame polls connected red and blue clients for location and team overlay updates.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-team-status",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy SP companions do not consume multiplayer TeamplayInfoMessage updates."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-team-status",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_team.c:CheckTeamStatus"
+          ],
+          "notes": "Academy CheckTeamStatus updates location indexes or zero before issuing team information.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "modes.team-vote",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Resolve team ballots by team electorate and deadline"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-team-vote",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast campaign squad leaders do not depend on team votes."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-team-vote",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_main.c:CheckTeamVote"
+          ],
+          "notes": "Outcast CheckTeamVote compares team counts, expires ballots and can execute SetLeader.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-team-vote",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy campaign teammates do not elect leaders by client ballot."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-team-vote",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_main.c:CheckTeamVote",
+            "game/g_client.c:G_ClearTeamVote"
+          ],
+          "notes": "Academy CheckTeamVote resolves team majorities and G_ClearTeamVote removes the prior team ballot.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "modes.vote-withdrawal",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Withdraw a departing client’s active global ballot"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-vote-withdrawal",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast SP has no active server ballots to withdraw."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-vote-withdrawal",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast retains EF_VOTED across spawn without a pers.vote tally reversal on disconnect."
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-vote-withdrawal",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy SP has no global vote counter on campaign transitions."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#scope-modes-vote-withdrawal",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_client.c:G_ClearVote"
+          ],
+          "notes": "Academy SetTeam and ClientDisconnect call G_ClearVote to retract a live yes or no vote.",
+          "classification": "exclusive",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_client.c:G_ClearVote"
+          ]
+        }
+      }
+    },
+    {
+      "id": "network.password-advertisement",
+      "area": "network",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Publish password requirements after server settings change"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-password-advertisement",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast local campaign startup does not advertise a multiplayer server."
+        },
+        "jk2mp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-password-advertisement",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_main.c:CheckCvars"
+          ],
+          "notes": "Outcast advertises no requirement for empty or case-insensitive none passwords.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-password-advertisement",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy SP transitions do not refresh a server-browser password indicator."
+        },
+        "jk3mp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-password-advertisement",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_main.c:CheckCvars"
+          ],
+          "notes": "Academy also replaces percent characters with periods before publishing the requirement.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "network.siege-teammate-stats",
+      "area": "network",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Send visible teammate stats to eligible Siege classes"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-siege-teammate-stats",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast SP NPC allegiance is unrelated to Siege stat recipients."
+        },
+        "jk2mp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-siege-teammate-stats",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast Saga and ordinary team overlays lack the Siege stat-viewer class flag."
+        },
+        "jk3sp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-siege-teammate-stats",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy campaign teammates have no Siege class network update."
+        },
+        "jk3mp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-siege-teammate-stats",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_saga.c:G_SiegeClientExData"
+          ],
+          "notes": "Academy Siege class holders receive periodic visible-teammate data through G_SiegeClientExData.",
+          "classification": "exclusive",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_saga.c:G_SiegeClientExData"
+          ]
+        }
+      }
+    },
+    {
+      "id": "network.special-broadcast",
+      "area": "network",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Expand snapshot recipients for the Master and Force Sight"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-special-broadcast",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast campaign visibility has no multiplayer broadcast mask."
+        },
+        "jk2mp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-special-broadcast",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.c:G_UpdateClientBroadcasts"
+          ],
+          "notes": "Outcast updates special broadcast recipients for Jedi Master and active FP_SEE after handling client commands.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-special-broadcast",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy SP Force Sight presentation does not select remote snapshot recipients."
+        },
+        "jk3mp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-special-broadcast",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.c:G_UpdateClientBroadcasts"
+          ],
+          "notes": "Academy checks the subject’s Master state and each observer’s FP_SEE when building recipients.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "network.stale-commands",
+      "area": "network",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Move a client with stale command timestamps to spectators"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-stale-commands",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast SP command processing lacks a server spectator timeout."
+        },
+        "jk2mp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-stale-commands",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.c:G_CheckClientTimeouts"
+          ],
+          "notes": "Outcast G_RunFrame checks g_timeouttospec and exempts existing spectators before SetTeam.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-stale-commands",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy campaign command delays cannot change a client to TEAM_SPECTATOR."
+        },
+        "jk3mp": {
+          "reference": "jkx-network-source-inventory.md#scope-network-stale-commands",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.c:G_CheckClientTimeouts"
+          ],
+          "notes": "Academy forces spectator mode when the command age exceeds the configured seconds converted to milliseconds.",
           "classification": "unresolved",
           "status": {
             "rule": "open"

@@ -166,3 +166,122 @@ The resolver traced [AutoJoinTeam](../../src/game/MultiplayerGame.cpp "idMultipl
 ## Client rig discovery
 
 Outcast SP checks a model whitelist and Academy checks the animation library. Review binding separately from appearance, particularly Academy Hoth2 and Hoth3 torso_g1 and lower_e1 substitutions. [Academy MP model setup](../../src/game/jkx/jk3mp/Character.inl "jkxMultiplayerPlayer::SetupGameModelJK3MP") selects a converted roster by variant. Verify Outcast network appearance and Academy bone channel timing independently. Weapon slot removal and saber model setup support the blade attachment review. Re-reading each named Academy SP hilt is a distinct lifecycle operation. All findings here are source review only.
+
+## Consolidated discovery scope
+
+### Scope combat-accuracy
+
+**Credit eligible hits to weapon accuracy** · `combat.accuracy`
+
+Q4 projectile WeaponHit accounting has its own ownership and impact checks. Raven filters attacks and living enemy targets independently of combat.hit-region or actual damage amount.
+
+- **JK2SP** · applies · Outcast W_AccuracyLoggableWeapon selects weapon and damage types before hit accounting. `game/g_weapon.cpp:LogAccuracyHit`, `game/g_weapon.cpp:W_AccuracyLoggableWeapon`
+- **JK2MP** · applies · LogAccuracyHit rejects self, teammate and dead client hits before incrementing shot accuracy. `game/g_weapon.c:LogAccuracyHit`
+- **JK3SP** · applies · Academy combines W_AccuracyLoggableWeapon filtering with LogAccuracyHit target checks. `game/g_weapon.cpp:LogAccuracyHit`, `game/g_weapon.cpp:W_AccuracyLoggableWeapon`
+- **JK3MP** · applies · Academy LogAccuracyHit checks attacker validity and client allegiance before hit credit. `game/g_weapon.c:LogAccuracyHit`
+
+Discovery evidence in [weapon statistics discovery](jkx-combat-source-inventory.md#weapon-statistics-discovery).
+
+### Scope combat-arm-injury
+
+**Break and restore the injured arm of a living combatant** · `combat.arm-injury`
+
+combat.hit-region locates the hit and combat.detach removes a limb. Academy G_BreakArm instead retains an injury bit consumed by G_UpdateClientAnims and saber transitions.
+
+- **JK2SP** · excluded · Outcast SP pain and severing lack the replicated cumulative arm injury.
+- **JK2MP** · excluded · Outcast MP dismemberment does not write a persistent brokenLimbs arm state.
+- **JK3SP** · excluded · Academy SP location damage lacks the codemp arm break and animation state.
+- **JK3MP** · applies · G_Damage with g_armBreakage sums hand and arm damage to 80, checks right before left and clears injury through G_BreakArm on death. `game/g_client.c:G_BreakArm`
+
+Discovery evidence in [lethal hit discovery](jkx-combat-source-inventory.md#lethal-hit-discovery).
+
+### Scope combat-campaign-score
+
+**Credit campaign score to the responsible actor** · `combat.campaign-score`
+
+SP AddScore writes persistent client points on kills or target_score activation. modes.scoring owns match points and rank changes. Enemy kill counts alone cannot represent negative adjustments.
+
+- **JK2SP** · applies · Outcast g_combat credits kills and subtracts penalties from client score. `game/g_combat.cpp:AddScore`
+- **JK2MP** · excluded · Outcast MP AddScore feeds modes.scoring and match ranking.
+- **JK3SP** · applies · Academy SP target_score and deaths feed the persistent AddScore path. `game/g_combat.cpp:AddScore`
+- **JK3MP** · excluded · Academy MP AddScore is already in modes.scoring.
+
+Discovery evidence in [local frame and collision discovery](jkx-systems-source-inventory.md#local-frame-and-collision-discovery).
+
+### Scope combat-campaign-team
+
+**Resolve campaign allies and protected nonclient targets** · `combat.campaign-team`
+
+SP OnSameTeam gates friendly damage and hit attribution. This precedes combat.shields and differs from session-team membership.
+
+- **JK2SP** · applies · Outcast OnSameTeam checks actor allegiance and noDamageTeam before friendly damage. `game/g_combat.cpp:OnSameTeam`
+- **JK2MP** · excluded · Outcast MP g_team uses match team membership for allied damage.
+- **JK3SP** · applies · Academy SP OnSameTeam also handles the free-team player exception. `game/g_combat.cpp:OnSameTeam`
+- **JK3MP** · excluded · Academy MP g_team uses mode and session rules rather than campaign noDamageTeam policy.
+
+Discovery evidence in [lethal hit discovery](jkx-combat-source-inventory.md#lethal-hit-discovery).
+
+### Scope combat-death-drops
+
+**Choose equipment to leave behind on death** · `combat.death-drops`
+
+Resolverator traces idPlayer::Killed from damage and explicit kills. Its DropWeapon restrictions and JKX Force disarm tossing are separate from Raven death inventory filtering. combat.death ends at lethal dispatch and release.
+
+- **JK2SP** · applies · Outcast SP TossClientItems checks the actor and primed thermal state before dropping equipment. `game/g_combat.cpp:TossClientItems`
+- **JK2MP** · applies · Outcast TossClientItems chooses eligible weapons and powerups during player death. `game/g_combat.c:TossClientItems`
+- **JK3SP** · applies · Academy SP TossClientItems checks held equipment, with a collectible saber path in OpenJK. `game/g_combat.cpp:TossClientItems`
+- **JK3MP** · applies · Academy TossClientItems checks Siege restrictions before ordinary equipment drops. `game/g_combat.c:TossClientItems`
+
+Discovery evidence in [lethal hit discovery](jkx-combat-source-inventory.md#lethal-hit-discovery).
+
+### Scope combat-death-pose
+
+**Choose a death animation from the hit and interrupted action** · `combat.death-pose`
+
+Resolverator locates idAI::Killed and idPlayer::Killed. Authored or random rig-compatible deaths and ragdoll fallback do not settle hit direction and interrupted pose selection. combat.death handles the lethal transition.
+
+- **JK2SP** · applies · Outcast G_CheckSpecialDeathAnim examines active movement before ordinary death choices. `game/g_combat.cpp:G_PickDeathAnim`, `game/g_combat.cpp:G_CheckSpecialDeathAnim`
+- **JK2MP** · applies · Outcast player_die requests G_PickDeathAnim before checking dismemberment. `game/g_combat.c:G_PickDeathAnim`
+- **JK3SP** · applies · Academy adds get-up roll handling in G_CheckSpecialDeathAnim. `game/g_combat.cpp:G_PickDeathAnim`, `game/g_combat.cpp:G_CheckSpecialDeathAnim`
+- **JK3MP** · applies · Academy G_CheckSpecialDeathAnim and G_PickDeathAnim select the death pose before playback. `game/g_combat.c:G_PickDeathAnim`, `game/g_combat.c:G_CheckSpecialDeathAnim`
+
+Discovery evidence in [lethal hit discovery](jkx-combat-source-inventory.md#lethal-hit-discovery).
+
+### Scope combat-ledge-dive
+
+**Redirect lethal impulses toward a reachable ledge** · `combat.ledge-dive`
+
+The SP G_CheckLedgeDive probes for a drop and can redirect motion. This changes displacement independently of the selected death pose or combat.momentum contact test.
+
+- **JK2SP** · applies · Outcast death checks 128 units along velocity and saber impulses probe 72 along push direction. `game/g_combat.cpp:G_CheckLedgeDive`
+- **JK2MP** · excluded · Outcast MP G_PickDeathAnim does not perform the SP ledge dive probes.
+- **JK3SP** · applies · Academy SP g_combat and wp_saber call G_CheckLedgeDive with distinct velocity and push probes. `game/g_combat.cpp:G_CheckLedgeDive`
+- **JK3MP** · excluded · Academy MP special death selection omits the SP forced cliff trajectory checks.
+
+Discovery evidence in [lethal hit discovery](jkx-combat-source-inventory.md#lethal-hit-discovery).
+
+### Scope combat-overmax-decay
+
+**Reduce excess resources on whole-second ticks** · `combat.overmax-decay`
+
+ClientTimerActions retains fractional time across commands. combat.shields splits incoming damage and systems.weapon-use-time counts equipped seconds. Neither determines passive decay.
+
+- **JK2SP** · excluded · Outcast SP ClientTimerActions records weapon-use seconds without overcharge decay.
+- **JK2MP** · applies · Outcast MP decrements health and armor above maximum each accumulated second. `game/g_active.c:ClientTimerActions`
+- **JK3SP** · applies · Academy SP wp_saber sets FL_OVERCHARGED_HEALTH and ClientTimerActions decrements health only until the flag clears. `game/g_active.cpp:ClientTimerActions`
+- **JK3MP** · applies · Academy MP compares both health and armor to STAT_MAX_HEALTH on each elapsed second. `game/g_active.c:ClientTimerActions`
+
+Discovery evidence in [native active client discovery](jkx-player-source-inventory.md#native-active-client-discovery).
+
+### Scope combat-siege-heavy-melee
+
+**Apply Siege heavy melee damage and cutting exceptions** · `combat.siege-heavy-melee`
+
+G_HeavyMelee tests the assigned class at strike and damage resolution. modes.siege-class chooses equipment and combat.detach resolves a cut after eligibility.
+
+- **JK2SP** · excluded · Outcast SP melee damage has no Siege class gate.
+- **JK2MP** · excluded · Outcast Saga lacks the Siege class CFL_HEAVYMELEE flag.
+- **JK3SP** · excluded · Academy SP actor melee overrides do not read Siege classes.
+- **JK3MP** · applies · G_HeavyMelee requires GT_SIEGE and a valid class flag for melee damage exceptions and dismemberment eligibility. `game/g_combat.c:G_HeavyMelee`
+
+Discovery evidence in [lethal hit discovery](jkx-combat-source-inventory.md#lethal-hit-discovery).

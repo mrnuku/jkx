@@ -319,3 +319,57 @@ network.command-phases.mp.1 maps the shared [Move](../../src/game/Player.cpp "id
 **JK2MP, JK3MP** Raven Pmove rejects backwards time, limits backlog to one second and slices commands at pmove_msec or at most 66 ms. It restores upmove to 20 for a held jump between slices. Q4 advances the buffered simulation frames and integrates the native timestep. This is a native scheduling replacement. Compare jump hold and falling-to-death input across a long stalled command. A matching displacement alone cannot establish equal substep or event counts.
 
 network.integrate.mp.1 maps the physics consumer. Raven explicitly splits long commands to limit frame-rate dependence. OpenJK retains the Academy loop. The async frame cursor in network.command-replay owns replay cadence in Q4.
+
+## Consolidated discovery scope
+
+### Scope network-password-advertisement
+
+**Publish password requirements after server settings change** · `network.password-advertisement`
+
+CheckCvars observes g_password modification count and updates g_needpass. ClientConnect authentication and player snapshot reconstruction are independent.
+
+- **JK2SP** · excluded · Outcast local campaign startup does not advertise a multiplayer server.
+- **JK2MP** · applies · Outcast advertises no requirement for empty or case-insensitive none passwords. `game/g_main.c:CheckCvars`
+- **JK3SP** · excluded · Academy SP transitions do not refresh a server-browser password indicator.
+- **JK3MP** · applies · Academy also replaces percent characters with periods before publishing the requirement. `game/g_main.c:CheckCvars`
+
+Discovery evidence in [match lifecycle discovery](jkx-modes-source-inventory.md#match-lifecycle-discovery).
+
+### Scope network-siege-teammate-stats
+
+**Send visible teammate stats to eligible Siege classes** · `network.siege-teammate-stats`
+
+G_RunFrame grants CFL_STATVIEWER a one-second update deadline. G_SiegeClientExData checks team and PVS before sending health, maximum health and current ammunition independently of modes.team-status.
+
+- **JK2SP** · excluded · Outcast SP NPC allegiance is unrelated to Siege stat recipients.
+- **JK2MP** · excluded · Outcast Saga and ordinary team overlays lack the Siege stat-viewer class flag.
+- **JK3SP** · excluded · Academy campaign teammates have no Siege class network update.
+- **JK3MP** · applies · Academy Siege class holders receive periodic visible-teammate data through G_SiegeClientExData. `game/g_saga.c:G_SiegeClientExData`
+
+Discovery evidence in [client death and team discovery](jkx-combat-source-inventory.md#client-death-and-team-discovery).
+
+### Scope network-special-broadcast
+
+**Expand snapshot recipients for the Master and Force Sight** · `network.special-broadcast`
+
+G_UpdateClientBroadcasts selects additional viewers by range and field of view. Native Game_network spectator PVS exemptions and network.snapshot reconstruction address different decisions.
+
+- **JK2SP** · excluded · Outcast campaign visibility has no multiplayer broadcast mask.
+- **JK2MP** · applies · Outcast updates special broadcast recipients for Jedi Master and active FP_SEE after handling client commands. `game/g_active.c:G_UpdateClientBroadcasts`
+- **JK3SP** · excluded · Academy SP Force Sight presentation does not select remote snapshot recipients.
+- **JK3MP** · applies · Academy checks the subject’s Master state and each observer’s FP_SEE when building recipients. `game/g_active.c:G_UpdateClientBroadcasts`
+
+Discovery evidence in [native active client discovery](jkx-player-source-inventory.md#native-active-client-discovery).
+
+### Scope network-stale-commands
+
+**Move a client with stale command timestamps to spectators** · `network.stale-commands`
+
+G_CheckClientTimeouts compares level time against the last command timestamp, independently of unchanged input. network.rejoin concerns predicted state after returning to play.
+
+- **JK2SP** · excluded · Outcast SP command processing lacks a server spectator timeout.
+- **JK2MP** · applies · Outcast G_RunFrame checks g_timeouttospec and exempts existing spectators before SetTeam. `game/g_active.c:G_CheckClientTimeouts`
+- **JK3SP** · excluded · Academy campaign command delays cannot change a client to TEAM_SPECTATOR.
+- **JK3MP** · applies · Academy forces spectator mode when the command age exceeds the configured seconds converted to milliseconds. `game/g_active.c:G_CheckClientTimeouts`
+
+Discovery evidence in [native active client discovery](jkx-player-source-inventory.md#native-active-client-discovery).

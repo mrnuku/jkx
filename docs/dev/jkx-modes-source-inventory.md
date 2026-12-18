@@ -412,3 +412,174 @@ Private challenged duels are distinct from tournament seats. Both retail command
 Both MP references publish flag status through config strings. Resolverator confirmed Pickup, Spawn and ResetFlag reach [SetFlagState](../../src/game/mp/GameState.cpp "rvCTFGameState::SetFlagState"). Q4 replicates the server state. [ResetFlag](../../src/game/Item.cpp "rvItemCTFFlag::ResetFlag") clears possession, removes dropped tokens and restores bases per powerup. Compare a capture with the other flag absent before assuming retail two-flag reset. [GameStateChanged](../../src/game/mp/GameState.cpp "rvCTFGameState::GameStateChanged") compares old and new states and schedules listener-relative announcements. Raven uses global team events including a ten-second repeat gate on take. Exercise a drop and rapid retake with a spectator. Actor-attributed messages, lead changes and periodic team location reports require separate checks.
 
 Outcast's team predicate feeds target filtering. [OnSameTeam](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::OnSameTeam") adds paired combatants in Power Duel. Opposing teams and descriptive team names also feed scoring and reports. Player damage calls [NoteDamage](../../src/game/mp/ClassicRules.cpp "rvClassicRules::NoteDamage") to timestamp an enemy hit on a flag carrier. The inherited rule needs classic flag rules unless Academy CTF enables it explicitly. Verify a protection award on either side of the time limit. No live match credit is implied.
+
+## Consolidated discovery scope
+
+### Scope modes-auto-team
+
+**Choose the smaller team and break ties by score** · `modes.auto-team`
+
+Resolverator traces idMultiplayerGame::AutoJoinTeam to JoinTeam, Spawn and UserInfoChanged. Native player counting does not establish the Raven lower-score tiebreak and final blue choice.
+
+- **JK2SP** · excluded · Outcast SP PickTeam always returns TEAM_FREE.
+- **JK2MP** · applies · Outcast PickTeam compares TeamCount before blue and red teamScores on automatic admission. `game/g_client.c:PickTeam`
+- **JK3SP** · excluded · Academy campaign NPC allegiance is authored without competitive team totals.
+- **JK3MP** · applies · Academy PickTeam breaks size ties by score with blue as the equal-score default. `game/g_client.c:PickTeam`
+
+Discovery evidence in [client death and team discovery](jkx-combat-source-inventory.md#client-death-and-team-discovery).
+
+### Scope modes-force-team-eligibility
+
+**Classify Force users before assigning a side and loadout** · `modes.force-team-eligibility`
+
+WP_HasForcePowers has a visible classification boundary at Levitation rank two. ClientSpawn consumes it to select a side and inventory after the independent server-wide mode veto.
+
+- **JK2SP** · excluded · Outcast SP Force ranks do not choose a multiplayer side.
+- **JK2MP** · excluded · Outcast MP lacks the g_jediVmerc assignment pass.
+- **JK3SP** · excluded · Academy SP Levitation progression does not classify the player as a mercenary.
+- **JK3MP** · applies · WP_HasForcePowers ignores rank-one Levitation alone when ClientSpawn considers SetTeam or the saber-only loadout. `game/w_force.c:WP_HasForcePowers`
+
+Discovery evidence in [equipment utility discovery](jkx-weapon-source-inventory.md#equipment-utility-discovery).
+
+### Scope modes-initial-start
+
+**Prefer the marked first start for a local player** · `modes.initial-start`
+
+ClientSpawn latches initialSpawn before trying a marked origin. modes.start-occupancy covers blocking only. Normal distance selection runs on fallback and later lives.
+
+- **JK2SP** · excluded · Outcast campaign entry follows authored spawn targets without a local-client first-life latch.
+- **JK2MP** · applies · Outcast SelectInitialSpawnPoint checks the marked spot, then ClientSpawn retries prohibited participant types. `game/g_client.c:SelectInitialSpawnPoint`
+- **JK3SP** · excluded · Academy campaign starts use transition targets rather than localClient and initialSpawn.
+- **JK3MP** · applies · Academy SelectInitialSpawnPoint passes team and bot eligibility to the fallback outside dedicated Duel and Siege paths. `game/g_client.c:SelectInitialSpawnPoint`
+
+Discovery evidence in [spawn and session discovery](jkx-modes-source-inventory.md#spawn-and-session-discovery).
+
+### Scope modes-intermission-pose
+
+**Move clients to the intermission camera and release follow state** · `modes.intermission-pose`
+
+MoveClientToIntermission releases follow and clears combat state on entry. modes.exit determines when limits end play. Spectator spawning only reuses the camera.
+
+- **JK2SP** · excluded · Outcast SP mission completion uses script and camera ownership rather than match intermission.
+- **JK2MP** · applies · Outcast BeginIntermission relocates clients and clears transient player effects. `game/g_main.c:MoveClientToIntermission`
+- **JK3SP** · excluded · Academy SP mission transitions do not convert match clients to intermission observers.
+- **JK3MP** · applies · Academy MoveClientToIntermission leaves follow and resets combat presentation before review. `game/g_main.c:MoveClientToIntermission`
+
+Discovery evidence in [match lifecycle discovery](jkx-modes-source-inventory.md#match-lifecycle-discovery).
+
+### Scope modes-intermission-ready
+
+**Latch each client’s request to leave intermission** · `modes.intermission-ready`
+
+ClientIntermissionThink tracks fresh button edges and suppresses firing and speech. CheckIntermissionExit consumes readyToExit separately from entry positioning and score limits.
+
+- **JK2SP** · excluded · Outcast ClientCinematicThink handles scripted cinematics without an intermission electorate.
+- **JK2MP** · applies · Outcast latches attack or use-holdable presses until the exit review. `game/g_active.c:ClientIntermissionThink`
+- **JK3SP** · excluded · Academy ClientCinematicThink does not vote for a multiplayer level exit.
+- **JK3MP** · applies · Academy keeps readyToExit true after the first qualifying button edge. `game/g_active.c:ClientIntermissionThink`
+
+Discovery evidence in [native active client discovery](jkx-player-source-inventory.md#native-active-client-discovery).
+
+### Scope modes-jedi-mercenary
+
+**Disable incompatible Jedi versus mercenary rules** · `modes.jedi-mercenary`
+
+AllForceDisabled checks the server mask alongside game type and saber-only policy. This can switch off g_jediVmerc before any individual team or weapon assignment.
+
+- **JK2SP** · excluded · Outcast SP Force availability cannot disable a server match setting.
+- **JK2MP** · excluded · Outcast MP does not expose the Academy Jedi versus mercenary compatibility switch.
+- **JK3SP** · excluded · Academy campaign Force restrictions do not run the competitive mode veto.
+- **JK3MP** · applies · Academy ClientSpawn disables g_jediVmerc for Holocron, Jedi Master, saber-only or a fully disabled Force mask. `game/g_client.c:AllForceDisabled`
+
+Discovery evidence in [client death and team discovery](jkx-combat-source-inventory.md#client-death-and-team-discovery).
+
+### Scope modes-outcast-ffa-starts
+
+**Filter and rank ordinary Outcast multiplayer starts** · `modes.outcast-ffa-starts`
+
+Outcast retries participant exclusions after selection, then uses distance from the avoid point on ordinary spawns. modes.academy-ffa-starts explicitly excludes this path. Initial and spectator starts have separate precedence.
+
+- **JK2SP** · excluded · Outcast SP SelectSpawnPoint resolves named campaign entry points.
+- **JK2MP** · applies · SelectSpawnPoint calls SelectRandomFurthestSpawnPoint for ordinary starts with FL_NO_BOTS and FL_NO_HUMANS retries in ClientSpawn. `game/g_client.c:SP_info_player_start`, `game/g_client.c:SP_info_player_deathmatch`, `game/g_client.c:SelectSpawnPoint`, `game/g_client.c:SelectRandomFurthestSpawnPoint`
+- **JK3SP** · excluded · Academy SP entry does not rank FFA spawns against the previous player origin.
+- **JK3MP** · excluded · Academy team-aware selection and participant filtering are already in modes.academy-ffa-starts.
+
+Discovery evidence in [spawn and session discovery](jkx-modes-source-inventory.md#spawn-and-session-discovery).
+
+### Scope modes-private-duel
+
+**Challenge and accept a private duel inside an eligible match** · `modes.private-duel`
+
+Cmd_EngageDuel_f traces an opponent and checks an outstanding invitation. modes.duel-start and modes.duel-rotation govern tournaments rather than an in-match challenge.
+
+- **JK2SP** · excluded · Outcast SP saber locks do not initiate private multiplayer duels.
+- **JK2MP** · applies · Outcast g_active dispatches the duel command to the targeted player challenge path. `game/g_cmds.c:Cmd_EngageDuel_f`
+- **JK3SP** · excluded · Academy scripted duel encounters do not use a client challenge handshake.
+- **JK3MP** · applies · Academy Cmd_EngageDuel_f checks match eligibility before accepting the target’s challenge. `game/g_cmds.c:Cmd_EngageDuel_f`
+
+Discovery evidence in [match lifecycle discovery](jkx-modes-source-inventory.md#match-lifecycle-discovery).
+
+### Scope modes-rank-refresh
+
+**Recompute ranks, ties, default follow targets and electorates** · `modes.rank-refresh`
+
+Resolverator traced UpdatePlayerRanks to CommonRun, disconnect and scoreboard consumers. CalculateRanks additionally rebuilds voting and spectator lists after membership or score changes. modes.scoring covers the points awarded.
+
+- **JK2SP** · excluded · Outcast SP AddScore has no connected-client rank or voting lists.
+- **JK2MP** · applies · Outcast CalculateRanks updates follow slots and voting-client counts alongside standings. `game/g_main.c:CalculateRanks`
+- **JK3SP** · excluded · Academy SP progression has no sorted multiplayer roster or follow slots.
+- **JK3MP** · applies · Academy CalculateRanks reconciles tied standings and participant eligibility across match changes. `game/g_main.c:CalculateRanks`
+
+Discovery evidence in [match lifecycle discovery](jkx-modes-source-inventory.md#match-lifecycle-discovery).
+
+### Scope modes-spectator-start
+
+**Place joining spectators at intermission origin and facing** · `modes.spectator-start`
+
+ClientSpawn selects the spectator branch before team, initial and ordinary spawn selection. FindIntermissionPoint supplies the pose without invoking MoveClientToIntermission. Current idGameLocal::SelectSpawnPoint returns a random spot for spectators.
+
+- **JK2SP** · excluded · Outcast campaign camera ownership lacks TEAM_SPECTATOR joins.
+- **JK2MP** · applies · Outcast SelectSpectatorSpawnPoint resolves intermission position and angles before CTF and Saga branches. `game/g_client.c:SelectSpectatorSpawnPoint`
+- **JK3SP** · excluded · Academy campaign scripted views do not spawn competitive spectators.
+- **JK3MP** · applies · Academy SelectSpectatorSpawnPoint precedes Siege and Duel spawn routing. `game/g_client.c:SelectSpectatorSpawnPoint`
+
+Discovery evidence in [spawn and session discovery](jkx-modes-source-inventory.md#spawn-and-session-discovery).
+
+### Scope modes-team-status
+
+**Refresh teammate locations and send timed team updates** · `modes.team-status`
+
+CheckTeamStatus resolves locations and calls TeamplayInfoMessage on TEAM_LOCATION_UPDATE_TIME. This differs from rank sorting and the Siege-only extended stat viewer.
+
+- **JK2SP** · excluded · Outcast SP NPC teams have no client team overlay feed.
+- **JK2MP** · applies · Outcast G_RunFrame polls connected red and blue clients for location and team overlay updates. `game/g_team.c:CheckTeamStatus`
+- **JK3SP** · excluded · Academy SP companions do not consume multiplayer TeamplayInfoMessage updates.
+- **JK3MP** · applies · Academy CheckTeamStatus updates location indexes or zero before issuing team information. `game/g_team.c:CheckTeamStatus`
+
+Discovery evidence in [team and flag discovery](jkx-modes-source-inventory.md#team-and-flag-discovery).
+
+### Scope modes-team-vote
+
+**Resolve team ballots by team electorate and deadline** · `modes.team-vote`
+
+Both G_RunFrame loops check red and blue separately. Native CheckVote handles a global electorate. presentation.vote draws feedback without deciding the result.
+
+- **JK2SP** · excluded · Outcast campaign squad leaders do not depend on team votes.
+- **JK2MP** · applies · Outcast CheckTeamVote compares team counts, expires ballots and can execute SetLeader. `game/g_main.c:CheckTeamVote`
+- **JK3SP** · excluded · Academy campaign teammates do not elect leaders by client ballot.
+- **JK3MP** · applies · Academy CheckTeamVote resolves team majorities and G_ClearTeamVote removes the prior team ballot. `game/g_main.c:CheckTeamVote`, `game/g_client.c:G_ClearTeamVote`
+
+Discovery evidence in [client death and team discovery](jkx-combat-source-inventory.md#client-death-and-team-discovery), [match lifecycle discovery](jkx-modes-source-inventory.md#match-lifecycle-discovery).
+
+### Scope modes-vote-withdrawal
+
+**Withdraw a departing client’s active global ballot** · `modes.vote-withdrawal`
+
+G_ClearVote subtracts the recorded side and updates the configstring. This is separate from changing rank electorate totals or resolving a team vote. Resolverator traced the native global CheckVote loop from Run.
+
+- **JK2SP** · excluded · Outcast SP has no active server ballots to withdraw.
+- **JK2MP** · excluded · Outcast retains EF_VOTED across spawn without a pers.vote tally reversal on disconnect.
+- **JK3SP** · excluded · Academy SP has no global vote counter on campaign transitions.
+- **JK3MP** · applies · Academy SetTeam and ClientDisconnect call G_ClearVote to retract a live yes or no vote. `game/g_client.c:G_ClearVote`
+
+Discovery evidence in [client death and team discovery](jkx-combat-source-inventory.md#client-death-and-team-discovery).
