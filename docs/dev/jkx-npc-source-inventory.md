@@ -3866,6 +3866,11 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 - **JK3SP** · partial · `npc.animation-events.sp.owner1` · `src/tools/q3converter/Q3Academy.cpp:HowlerAnimations`. Howler conversion binds selected sound events by frame. Generic NPC event tables, conflicts and non-sound events remain outside this import.
 
+Additional variants reviewed against `2909bd671`
+
+- **JK2SP** · partial · `npc.animation-events.sp.owner2` · `src/tools/q3converter/Q3Convert.cpp:ReadJK2FootstepFrames`. AppendJK2WalkRunFootsteps reads stormtrooper clank and officer boot cues from animsounds.cfg and emits frame commands. It does not import the full actor sound event table.
+- **JK3MP** · blocked. The campaign spawner rejects multiplayer. Humanoid player step conversion cannot demonstrate BG_ParseAnimationEvtFile playback on a server NPC.
+
 ### Implementation npc-assassin-repel
 
 [Repel actors inside an Assassin shield](#scope-npc-assassin-repel)
@@ -4011,6 +4016,11 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 - **JK3MP** · missing. G_DroidSounds — Arena import has no corresponding mechanical NPC controller to choose mechanical chatter by droid class. Deployable sentry and seeker items use separate entities.
 
+Additional variants reviewed against `2909bd671`
+
+- **JK2SP** · partial · `npc.droid-speech.sp.owner1` · `src/game/jkx/ai/GroundDroid.cpp:jkxGroundDroid::ThinkNPC`. Ground droid patrol can emit snd_chatter on its timed movement branch for Mouse and Gonk. R2 and R5 class-specific cue selection is absent.
+- **JK3SP** · blocked. No Academy ground-droid patrol profile was located feeding the chatter timer. Seeker flight does not establish Mouse, Gonk or astromech speech.
+
 ### Implementation npc-enemy-search
 
 [Find and validate an enemy candidate](#scope-npc-enemy-search)
@@ -4045,6 +4055,10 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 - **JK3MP** · blocked. ReachedGoal and NAV_ClearPathToPoint consult FlyingCreature. Converted combat actors cannot activate through jkxCinematicSpawner in MP. Bot route and sight helpers serve player commands separately.
 
+Additional variants reviewed against `2909bd671`
+
+- **JK2SP, JK3SP** · partial · `npc.flight-classification.sp.owner1` · `src/game/ai/AI.cpp:idAI::WakeUp`. WakeUp selects MOVETYPE_FLY from the flying spawn flag. This supplies flight identity to native movement but does not reevaluate nonpositive custom gravity as FlyingCreature does.
+
 ### Implementation npc-flying-sentry-use
 
 [Activate a flying sentry by use](#scope-npc-flying-sentry-use)
@@ -4058,6 +4072,10 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 - **JK2SP** · partial · `npc.follow-route.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::StartFallbackMove`. Blocked direct movement can fall back to a native route goal. Retail macro navigation, blocker recovery and movement flags remain incompletely matched.
 - **JK3MP** · blocked. NPC_GetMoveDirection requests server NAV_MoveToGoal. Converted combat actors cannot activate through jkxCinematicSpawner in MP. Bot route and sight helpers serve player commands separately.
+
+Additional variants reviewed against `2909bd671`
+
+- **JK3SP** · partial · `npc.follow-route.sp.owner2` · `src/game/jkx/ai/NPC.cpp:jkxNPC::StartFallbackMove`. Blocked direct movement can fall back to a native goal. Macro route flags and blocker recovery do not have a full NPC_MoveToGoal correspondence.
 
 ### Implementation npc-galak-dying
 
@@ -4231,6 +4249,10 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 - **JK3MP** · missing. Vehicle damage and mechanical NPC pain call NPC_SetSurfaceOnOff and NPC_SetBoneAngles. Arena import supplies neither the associated vehicle path nor the mechanical actor damage controller.
 
+Additional variants reviewed against `2909bd671`
+
+- **JK2SP, JK3SP** · blocked. GroundDroid damage has shock and pain handling but no astromech head detachment or R2D2_PartsMove joint overrides. The required R2/R5 actor binding remains unconfirmed.
+
 ### Implementation npc-move-intent
 
 [Convert goal steering to movement intent](#scope-npc-move-intent)
@@ -4259,6 +4281,10 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 - **JK2SP** · partial · `npc.nav-storage.sp.owner1` · `src/game/jkx/ai/Waypoints.cpp:ReadGraph`. The Outcast search path reads WPG2 waypoint data. Binary CNavigator writeback and retail cache validation differ.
 - **JK3SP** · partial · `npc.nav-storage.sp.owner2` · `src/game/ai/AI_Move.cpp:idAI::SetAAS`. Campaign AI selects native navigation data on spawn. AAS supplies baked graph access, without retail CNavigator serialization.
 
+Additional variants reviewed against `2909bd671`
+
+- **JK3MP** · blocked. MP bot waypoints are independent of the NPC navigator. There is no server NPC graph loader or save lifecycle reached by the campaign spawner in MP.
+
 ### Implementation npc-nav-teleport
 
 [Teleport to an authored navigation point](#scope-npc-nav-teleport)
@@ -4271,11 +4297,21 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 - **JK3SP** · partial · `npc.navigation-bootstrap.sp.owner1` · `src/game/jkx/ai/Squad.cpp:jkxNPC::RouteToFreePoint`. EvaluateCombatPoint calls RouteToFreePoint to resolve a free point to a reachable area and test routing on demand. G_ConnectNavs also persists links at graph load.
 
+Additional variants reviewed against `2909bd671`
+
+- **JK2SP** · partial · `npc.navigation-bootstrap.sp.owner2` · `src/game/jkx/ai/Squad.cpp:jkxNPC::RouteToFreePoint`. EvaluateCombatPoint resolves a free point and tests its AAS route on demand. Retail InitGame also connects and persists navigation links.
+- **JK3MP** · blocked. The campaign NPC spawner excludes multiplayer, and loading bot routes does not connect server NPC combat points at G_InitGame.
+
 ### Implementation npc-navigation-jump
 
 [Choose and recover a navigation jump](#scope-npc-navigation-jump)
 
 - **JK3SP** · partial · `src/game/jkx/jk3sp/ai/RocketTrooper.inl:jkxStormtrooper::CheckJetJump`. Rocket movement checks jump permission, ground, chase and cooldown before attempting a jet jump. Generic NPC backup, animation and jump recovery remain wider. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+
+Additional variants reviewed against `2909bd671`
+
+- **JK2SP** · partial · `npc.navigation-jump.sp.owner1` · `src/game/jkx/ai/Jedi.cpp:jkxJedi::TryJumpChase`. Combat and leader pursuit call TryJumpChase for a goal or blocked destination, then Jumping maintains the airborne chase. Full retail landing and retry gates remain unverified.
+- **JK3MP** · blocked. The multiplayer spawner has no server Jedi combat or follower task driving Jedi_TryJump. Bot traversal is a separate command path.
 
 ### Implementation npc-nearest-node
 
@@ -4290,6 +4326,11 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 [Check whether navigation nodes are adjacent or reached](#scope-npc-node-proximity)
 
 - **JK3SP** · partial · `npc.node-proximity.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::SearchNeighbor`. Wander and escape examine adjacent AAS reaches filtered by travel flags. This does not reproduce retail same-region and safe-radius predicates.
+
+Additional variants reviewed against `2909bd671`
+
+- **JK2SP** · partial · `npc.node-proximity.sp.owner2` · `src/game/jkx/ai/NPC.cpp:jkxNPC::SearchNeighbor`. Wander and escape test adjacent AAS reaches filtered by travel flags. This covers proximity in local routing without the complete NAVNEW same-region and safe-radius test.
+- **JK3MP** · blocked. NAVNEW proximity requires a server NPC goal and graph. The SP NPC spawner declines MP and editable bot route nodes do not provide this graph.
 
 ### Implementation npc-pain-voice
 
@@ -4439,6 +4480,10 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 - **JK2SP** · partial · `npc.route-cost.sp.owner1` · `src/game/jkx/ai/Waypoints.cpp:WaypointPathCost`. NearestWaypoint ranks candidates by authored graph cost. Not all path caching and blocked-edge decisions are established.
 - **JK3SP** · partial · `npc.route-cost.sp.owner2` · `src/game/ai/AI_Move.cpp:idAI::PathToGoal`. Movement asks the native area router for a path. Costs and reachabilities are AAS-specific, without complete equivalence to Academy edge penalties.
 
+Additional variants reviewed against `2909bd671`
+
+- **JK3MP** · blocked. The MP bot planner has no ST_Commander squad combat-point route consumer. Server NPC squad activation remains unbound.
+
 ### Implementation npc-route-size
 
 [Match navigation edge clearance to actor size](#scope-npc-route-size)
@@ -4491,11 +4536,19 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 - **JK3MP** · missing. G_ForceSaberOn — Event_SetActor rejects multiplayer. No server actor-script path can switch a server NPC saber on.
 
+Additional variants reviewed against `2909bd671`
+
+- **JK2SP, JK3SP** · partial · `npc.server-saber-toggle.sp.owner1` · `src/game/jkx/ai/Jedi.cpp:jkxJedi::ThinkNPC`. ThinkNPC requests IgniteBlade on a live enemy subject to script, Grip, taunt and water gates. This later tactical check differs from immediate G_SetEnemy activation.
+
 ### Implementation npc-server-wampa-combat
 
 [Retain or replace a Wampa opponent](#scope-npc-server-wampa-combat)
 
 - **JK3MP** · missing. NPC_BSWampa_Default — No Wampa spawner or server Wampa class to retain or replace a Wampa opponent. Howler combat does not implement these attacks or state changes.
+
+Additional variants reviewed against `2909bd671`
+
+- **JK3SP** · missing. No Wampa actor dispatch or NPC_BSWampa_Default infighting and retarget loop was found. Existing Howler behavior does not implement Wampa decisions.
 
 ### Implementation npc-sleep-shuffle
 
@@ -4597,6 +4650,11 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 [Combine local steering and formation movement](#scope-npc-steering)
 
 - **JK3SP** · partial · `src/game/jkx/jk3sp/vehicle/Animal.inl:jkxMount::AnimalDefault`. AnimalDefault combines leader seek, local separation, threat reactions and fallback AAS steering (22410ad55). This covers pack movement, not the full STEER actor context or all specialist forces. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+
+Additional variants reviewed against `2909bd671`
+
+- **JK2SP** · partial · `npc.steering.sp.owner1` · `src/game/ai/AI_Move.cpp:idAI::CheckObstacleAvoidance`. Native AI movement calls CheckObstacleAvoidance on its seek position and redirects around blockers. Retail NPC_GetMoveDirection alternate-route steering and retry choices remain unverified.
+- **JK3MP** · blocked. The campaign NPC movement owner cannot be activated by the MP spawner. Bot obstacle recovery does not supply NPC_GetMoveDirection for server actors.
 
 ### Implementation npc-switch-weapon
 
@@ -4713,6 +4771,11 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 - **JK3SP** · missing. G_CheckControlledTurretEnemy redirects a turret target to its valid operator. SDK AI instead promotes a mounted opponent to the vehicle during enemy maintenance. Emplaced control has no inverse handoff.
 
+Additional variants reviewed against `2909bd671`
+
+- **JK2SP** · implemented · `npc.turret-enemy.sp.owner1` · `src/game/jkx/ai/Jedi.cpp:jkxJedi::ThinkNPC`. Outside script control ThinkNPC clears a depleted portable sentry and selects its living, hostile, targetable owner when permitted, preserving the PAS activator handoff.
+- **JK3MP** · blocked. No server NPC Jedi_Attack dispatch was found for MP sentries. The campaign spawner rejects MP and bot target selection is separate.
+
 ### Implementation npc-tusken-patrol
 
 [Patrol and close distance as a Tusken](#scope-npc-tusken-patrol)
@@ -4739,6 +4802,10 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 - **JK2SP, JK3SP** · partial · `npc.visibility.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::NearestVisibleEnemy`. Enemy scanning combines area visibility and sight checks. Full multi-spot, visibility-rating and FOV helper coverage remains unverified.
 - **JK3MP** · blocked. G_AlertTeam and NPC movement query line of sight. Converted combat actors cannot activate through jkxCinematicSpawner in MP. Bot route and sight helpers serve player commands separately.
 
+Additional variants reviewed against `2909bd671`
+
+- **JK2MP** · partial · `npc.visibility.mp.owner1` · `src/game/jkx/jk2mp/ai/BotCombat.cpp:jkxBotCombat::ScanForEnemies`. The bot tick calls ScanForEnemies for a distance and view or hearing check, with Mind Trick filtering. Native visible aim points differ from the single OrgVisible segment.
+
 ### Implementation npc-walker-component-pain
 
 [Choose a walker pain sound before the NPC pain callback](#scope-npc-walker-component-pain)
@@ -4750,6 +4817,10 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 [Choose AT-ST idle, patrol or pursuit](#scope-npc-walker-pursuit)
 
 - **JK3MP** · missing. ATST_Hunt — Q3Map excludes MP from the walker import. No autonomous server AT-ST controller can choose AT-ST idle, patrol or pursuit.
+
+Additional variants reviewed against `2909bd671`
+
+- **JK2SP, JK3SP** · partial · `src/game/jkx/sp/vehicle/Walker.inl:jkxMount::ATSTAttack`. ATSTAttack follows chaseEnemies beyond 128 units and routes toward the target via walker AAS (fe9822df5). No-target patrol uses a scripted goal rather than the full SCF_LOOK_FOR_ENEMIES branch. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
 
 ### Implementation npc-wampa-attack
 
@@ -4791,6 +4862,10 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 [Detect a player watching an NPC](#scope-npc-watched)
 
 - **JK3MP** · blocked. NPC_SomeoneLookingAtMe — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to detect a player watching an NPC. Arena bots use player commands.
+
+Additional variants reviewed against `2909bd671`
+
+- **JK2SP, JK3SP** · implemented · `npc.watched.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::UnderPlayerCrosshair`. CheckAmbushPlayer and surrender use UnderPlayerCrosshair to test first-hit actor identity from the player shot ray. The 4096-unit trace replaces the cached g_crosshairEntNum predicate.
 
 ### Implementation npc-weapon-range
 
