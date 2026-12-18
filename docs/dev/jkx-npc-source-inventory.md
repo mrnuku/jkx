@@ -4831,6 +4831,8 @@ Additional variants reviewed against `2909bd671`
 
 [Measure view cone, sight range and obstruction](#scope-npc-visibility)
 
+2026-12-18 Yavin1b. The scene step and standalone sight-grid export use the native BSP reader. The staged STG1 grid has 163 × 213 × 23 cells and 2,808 palette entries. This restores directed illumination as input to perception. It does not verify each visibility threshold.
+
 - **JK2SP, JK3SP** · partial · `npc.visibility.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::NearestVisibleEnemy`. Enemy scanning combines area visibility and sight checks. Full multi-spot, visibility-rating and FOV helper coverage remains unverified.
 - **JK3MP** · missing. NPC senses use FOV and LOS. NPC_AI_Jedi also queries NPC_SomeoneLookingAtMe when concealed. MP player PVS replication does not make these AI decisions. JKX rejects MP in jkxCinematicSpawner::Event_Activate before combat_spawn (6521766f1), with no separate server NPC dispatch.
 
