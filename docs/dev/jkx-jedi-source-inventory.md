@@ -1108,3 +1108,26 @@ Killer attribution and the speech deadline govern the post-combat reaction indep
 - **JK3MP** · applies · The server NPC attack path retains its own victory events. `game/NPC_AI_Jedi.c:Jedi_Attack`
 
 JKX caller evidence in `reverseDiscovery` under `jedi.victory` covers `jk2sp`, `jk3sp`.
+
+## Retail-first discovery
+
+### Retail first actors
+
+Follow the behavior entry, movement request and actor-specific override. Separate unreachable functions, including Kothos_PowerRosh, from active linked combat.
+
+- excluded · JK2SP × 1 · `DuelTraceEnabled`. DuelTraceEnabled is local diagnostic instrumentation, outside Raven gameplay.
+- supporting `jedi.evade` · JK3SP × 4 · `Jedi_CheckEvadeSpecialAttacks`, `Jedi_CheckJumpEvasionSafety`, `Jedi_StartBackOff`, `NPC_EvasionSaber`. Select a response to incoming specials, reject unsafe jumps and request defensive separation.
+- new `jedi.kata-choice` · JK3SP × 1 · `Jedi_CheckKataAttack`. Gate kata initiation separately from ordinary attacks.
+- new `jedi.kick-choice` · JK3SP × 1 · `Jedi_DecideKick`. Evaluate a kick opportunity before requesting melee playback.
+- supporting `jedi.special-phase` · JK3SP × 1 · `Jedi_InNoAIAnim`. Recognize animation locks which suspend routine tactics.
+- new `jedi.rage-transition` · JK3SP × 2 · `Jedi_Rage`, `Jedi_RageStop`. Change Jedi combat disposition at rage entry and release.
+- new `jedi.knockdown-resistance` · JK3SP × 1 · `Jedi_StopKnockdown`. Decide whether a Jedi avoids falling after an incoming impulse.
+- excluded · JK3SP × 1 · `Kothos_PowerRosh`. Jedi_InSpecialMove comments out the only Kothos_PowerRosh call. No passive transfer is active.
+- supporting `npc.specialist-kothos` · JK3SP × 5 · `NPC_Rosh_Dark_Precache`, `Rosh_TwinNearBy`, `Twins_DangerDist`. Support the linked healing decisions with twin presence, proximity and Rosh state checks.
+- supporting `jedi.kyle-grab` · JK3SP × 1 · `Kyle_GrabEnemy`. Resolve Boss Kyle's grab request against a nearby victim.
+- supporting `jedi.destroyer` · JK3SP × 1 · `NPC_CultistDestroyer_Precache`. Register the terminal Cultist attack assets.
+- supporting `jedi.scepter-contact` · JK3SP × 1 · `NPC_TavionScepter_Precache`. Start the scepter beam or slam and evaluate the impact phase.
+- new `jedi.scepter-slam` · JK3SP × 2 · `Tavion_ScepterSlam`, `Tavion_StartScepterSlam`. Start the slam and resolve its area attack independently from held beam contact.
+- new `jedi.scepter-beam-start` · JK3SP × 1 · `Tavion_StartScepterBeam`. Prepare the beam warmup before the held contact window opens.
+- new `jedi.sith-recharge` · JK3SP × 2 · `NPC_TavionSithSword_Precache`, `Tavion_SithSwordRecharge`. Prepare Sith sword effects and choose the autonomous recharge window.
+- supporting `npc.jet-jump` · JK3SP × 1 · `RT_CheckJump`. Choose destinations for rocket trooper jet jumps.

@@ -1650,3 +1650,298 @@ These definitions already had candidate assignments. The findings below confirm 
 - mapped `npc.cinematic` · JK3SP × 1 · `NPC_AttackDebounceForWeapon`. CQuake3GameInterface::Set switches SCF_FIRE_WEAPON_NO_ANIM. NPC_BSCinematic gates direct FireWeapon by NoAnimFireDelay and resets it via NPC_AttackDebounceForWeapon. Only this consumer is in cinematic scope. ShootThink also uses the timing helper.
 - unresolved · JK3MP × 1 · `G_ParseAnimFileSet`. Existing animation-library evidence describes BG_ParseAnimationFile forwarding only. In codemp/game/NPC_stats.c both precache calls are under #if 0 and the legsModel call is block-commented. Find an active binding path before counting the wrapper. The registered relationship is unresolved.
 - unresolved · JK3SP × 1 · `G_RememberAlertEvent`. G_RememberAlertEvent rejects duplicate and self events after ranking, writes lastAlertID and registers danger through NAV::RegisterDangerSense. The current alert-pool outcome only ranks the two senses. Resolve downstream memory and routing ownership separately.
+
+### Retail first actors
+
+Follow the behavior entry, movement request and actor-specific override. Separate unreachable functions, including Kothos_PowerRosh, from active linked combat.
+
+- supporting `systems.save` · JK2SP × 4, JK3SP × 4 · `sg_export@1`, `sg_export@2`, `sg_import@1`, `sg_import@2`. The AI header serializes its state through paired game-save callbacks.
+- new `npc.animal-herd` · JK3SP × 2 · `NPC_AnimalUpdateLeader`, `NPC_BSAnimal_Default`. Select a herd leader and dispatch unmounted animal behavior independently of rider input.
+- supporting `npc.specialist-assassin` · JK3SP × 3 · `BubbleShield_IsOn`, `BubbleShield_TurnOff`, `BubbleShield_TurnOn`. Read and transition the assassin bubble state around combat decisions.
+- new `npc.assassin-repel` · JK3SP × 2 · `BubbleShield_PushEnt`, `BubbleShield_PushRadiusEnts`. Repel nearby entities within the active bubble radius separately from deciding to raise it.
+- supporting `vehicle.autonomous` · JK3MP × 3 · `ATST_Attack`, `ATST_Ranged`, `NPC_ATST_Precache`. AT-ST dispatch coordinates patrol, pursuit, ranged fire and required assets.
+- new `npc.walker-pursuit` · JK3MP × 3 · `ATST_Hunt`, `ATST_Idle`, `ATST_Patrol`. Advance on an enemy or handle idle and patrol movement before selecting the walker attack.
+- new `npc.walker-component-pain` · JK3MP × 3 · `ATST_PlayEffect`, `G_ATSTCheckPain`, `NPC_ATST_Pain`. Evaluate walker component damage and select the affected pain effect.
+- supporting `npc.specialist-bounty` · JK3SP × 6 · `Boba_CanSeeEnemy`, `Boba_Respawn`, `Boba_TacticsSelect`. Register bounty assets and select tactics using visibility, flight and return state.
+- new `npc.boba-weapon` · JK3SP × 3 · `Boba_ChangeWeapon`, `Boba_Fire`, `Boba_FireDecide`. Select and fire the hunter's ordinary weapon outside the dedicated flame tick.
+- excluded · JK3SP × 3 · `Boba_DoAmbushWait`, `Boba_Printf@1`, `Boba_Printf@2`. Ambush wait has an empty body and Boba_Printf is diagnostic only.
+- new `npc.boba-pain` · JK3SP × 1 · `Boba_Pain`. Apply Boba-specific pain response before returning to tactical selection.
+- supporting `npc.boba-flame` · JK3SP × 1 · `Boba_StartFlameThrower`. Start the sustained flame attack before repeated damage ticks.
+- new `npc.civilian-default` · JK3SP × 1 · `NPC_BSCivilian_Default`. Resolve the civilian default response independently of armed troop tactics.
+- new `npc.face-order` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `NPC_BSFace`. Turn toward a requested point before releasing behavior ownership.
+- new `npc.hunt-and-kill` · JK2SP × 2, JK3MP × 2, JK3SP × 2 · `NPC_BSHuntAndKill`, `NPC_LostEnemyDecideChase`. Manage pursuit and the transition to waypoint search on losing an enemy.
+- new `npc.stand-guard` · JK2SP × 2, JK3MP × 2, JK3SP × 2 · `NPC_BSIdle`, `NPC_BSStandGuard`. Separate idle and guard scans from active pursuit.
+- new `npc.patrol-order` · JK2SP × 3, JK3MP × 3, JK3SP × 3 · `NPC_BSMove`, `NPC_BSPatrol`, `NPC_BSRun`. Select movement for move, patrol and run behavior states.
+- new `npc.point-shoot` · JK2SP × 2, JK3MP × 2, JK3SP × 2 · `NPC_BSPointShoot`, `NPC_BSShoot`. Hold scripted aim and fire requests until the goal or behavior task completes.
+- new `npc.track-shoot` · JK2SP × 3, JK3MP × 3, JK3SP × 3 · `NPC_BSRunAndShoot`, `NPC_BSStandAndShoot`, `NPC_StandTrackAndShoot`. Track a target while deciding whether to stand or advance under fire.
+- excluded · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `NPC_StandIdle`. StandIdle is empty in all three NPC implementations.
+- excluded · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `Droid_Idle`. Droid_Idle has no executable behavior.
+- supporting `npc.droid-pain` · JK2SP × 2, JK3MP × 2, JK3SP × 2 · `Droid_Pain`, `Droid_Spin`. Route damage and uncontrolled spin behavior through droid reactions.
+- supporting `npc.gonk` · JK2SP × 1, JK3SP × 1 · `NPC_Gonk_Precache`. Register Gonk-specific presentation dependencies before interaction.
+- supporting `npc.droid-patrol` · JK3MP × 1 · `NPC_Gonk_Precache`. NPC_Droid_Gonk initialization precaches droid sounds. This does not establish a battery transfer path.
+- supporting `npc.mouse` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `NPC_Mouse_Precache`. Register mouse droid sound resources during spawn.
+- supporting `npc.droid-patrol` · JK2SP × 5, JK3MP × 5, JK3SP × 5 · `NPC_Protocol_Precache`, `NPC_R5D2_Precache`, `R2D2_TurnAnims`. Support neutral droid presentation and turning during patrol with model-specific assets.
+- new `npc.galak-movement` · JK2SP × 6, JK3MP × 6 · `GM_CheckFireState`, `GM_Move`, `NPC_BSGM_Patrol`. Arbitrate Galak patrol, holding and moving while preparing fire, separately from shield conditions.
+- new `npc.galak-dying` · JK2SP × 2, JK3MP × 2 · `GM_CreateExplosion`, `GM_Dying`. Schedule the staged explosions after lethal damage.
+- new `npc.galak-gloat` · JK2SP × 1, JK3MP × 1 · `GM_StartGloat`. Switch Galak face surfaces for the victory response.
+- new `npc.galak-laser` · JK2SP × 1, JK3MP × 1 · `NPC_GM_StartLaser`. Start laser preparation and delay the beam for the raising animation.
+- supporting `npc.galak` · JK2SP × 1, JK3MP × 1 · `NPC_GalakMech_Precache`. Register mechanical boss assets at spawn.
+- supporting `vehicle.pilot` · JK3SP × 6 · `Pilot_AnyVehiclesRegistered`, `Pilot_Steer_Vehicle`, `Vehicle_Find`. Check the vehicle pool, approach the selected vehicle, steer and clear pilot state on release.
+- excluded · JK3SP × 1 · `Vehicle_Register`. Vehicle_Register has no executable registration body in the indexed tree.
+- excluded · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `Grenadier_CheckFireState`. Grenadier_CheckFireState only returns after read-only tests and supplies no fire decision in these variants.
+- new `npc.grenadier-pursuit` · JK2SP × 3, JK3MP × 3, JK3SP × 3 · `Grenadier_CheckMoveState`, `Grenadier_HoldPosition`, `Grenadier_Move`. Apply chase permissions, retreat or hold position as squad state changes.
+- supporting `npc.specialist-grenadier` · JK2SP × 2, JK3MP × 2, JK3SP × 2 · `Grenadier_ClearTimers`, `NPC_BSGrenadier_Attack`. Evaluate firing safety and use patrol, attack and position orders to act on the decision.
+- supporting `npc.fire-lane` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `Grenadier_EvaluateShot`. Evaluate whether a hit on the enemy or a glass brush is a usable shot.
+- new `npc.grenadier-patrol` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `NPC_BSGrenadier_Patrol`. Scan patrol for an opponent before grenadier combat begins.
+- new `npc.grenadier-reaction` · JK2SP × 2, JK3MP × 2, JK3SP × 2 · `NPC_Grenadier_Pain`, `NPC_Grenadier_PlayConfusionSound`. Select grenadier pain and confusion feedback outside the fire decision.
+- supporting `npc.specialist-troop` · JK3SP × 14 · `AddActor`, `MergeInto`, `Trooper_UpdateTroop`. Maintain formation identities, membership and leader selection through troop update and dispatch.
+- excluded · JK3SP × 1 · `Troop_Initialize`. The indexed Troop_Initialize body is empty. This callback contributes no decision in this variant.
+- new `npc.troop-spacing` · JK3SP × 3 · `FormSpacingFwd`, `TooCloseToTroopMember`, `TroopInFormation`. Test inter-member separation and formation readiness before issuing coordinated orders.
+- new `npc.troop-engage` · JK3SP × 1 · `Update`. Update scans for a target and chooses a formation state from recent visibility and group size. The flank destination is chosen separately.
+- supporting `npc.voice` · JK3SP × 1 · `HT_Speech`. Emit troop movement and combat voice events.
+- new `npc.troop-target` · JK3SP × 8 · `RegisterTarget`, `TargetVisablePosition`, `TrackingTarget`. Track troop target visibility, noise and last-known search state independently of individual sight.
+- new `npc.troop-surround` · JK3SP × 1 · `SufficientCoverNearby`. The cover predicate always returns false. Update therefore chooses TS_ATTACK_SURROUND when this formation test runs, preserving the retail quirk.
+- new `npc.troop-kneel` · JK3SP × 4 · `Trooper_CanHitTarget`, `Trooper_KneelDown`, `Trooper_Kneeling`, `Trooper_StandUp`. Coordinate standing and kneeling firing positions with a target hit test.
+- new `npc.troop-smack` · JK3SP × 2 · `Trooper_SmackAway`, `Trooper_UpdateSmackAway`. Time close-range melee contact from the active troop attack animation.
+- excluded · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `Howler_Idle`. Howler_Idle has no executable work.
+- new `npc.howler-patrol` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `Howler_Patrol`. Run precombat goal movement and check for enemy acquisition outside pursuit.
+- excluded · JK2SP × 1, JK3MP × 1 · `NPC_Howler_Precache`. The indexed NPC_Howler_Precache body is empty. This callback contributes no decision in this variant.
+- supporting `npc.specialist-howler` · JK3SP × 1 · `NPC_Howler_Precache`. Precache Howler presentation in the Academy campaign. Older definitions may have no asset entries.
+- new `npc.probe-idle` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `ImperialProbe_Idle`. Run probe idle behavior with no active pursuit.
+- supporting `npc.probe-drop` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `ImperialProbe_Wait`. Handle the probe drop state during wait and test the ground before completing deployment.
+- supporting `npc.specialist-dispatch` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `NPC_BSImperialProbe_Default`. Dispatch the default probe action according to current state.
+- supporting `npc.probe-spawn` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `NPC_Probe_Precache`. Load probe dependencies before dispatch.
+- new `npc.probe-ranged` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `ImperialProbe_Ranged`. Decide when to fire or pursue under the ranged delay and chase flag.
+- supporting `npc.interrogator` · JK2SP × 7, JK3MP × 7, JK3SP × 7 · `Interrogator_Attack`, `Interrogator_PartsMove`, `NPC_Interrogator_Precache`. Orchestrate approach, height and strafing with independently moving parts and spawn dependencies.
+- new `npc.boba-weapon` · JK3MP × 1 · `Boba_ChangeWeapon`. Select the Academy server hunter's weapon through the Jedi controller.
+- supporting `npc.jet-cycle` · JK3MP × 1 · `Boba_Flying`. Read active flight when updating the server hunter.
+- supporting `npc.boba-flame` · JK3MP × 1 · `Boba_Precache`. Register Boba effects including the server flame attack.
+- supporting `npc.boba-flame` · JK3MP × 1 · `Boba_StartFlameThrower`. Start the server attack timer before Boba_DoFlameThrower applies damage.
+- excluded · JK3MP × 1 · `Boba_StopKnockdown`. No codemp caller invokes Boba_StopKnockdown. The campaign call cannot activate this server definition.
+- excluded · JK3MP × 1 · `Jedi_FindEnemyInCone`. The server tree defines Jedi_FindEnemyInCone but contains no call from the active Jedi decisions.
+- excluded · JK3MP × 1 · `Jedi_PlayDeflectSound`. The server tree defines Jedi_PlayDeflectSound but contains no call from the active Jedi decisions.
+- new `jedi.rage-transition` · JK3MP × 2 · `Jedi_Rage`, `Jedi_RageStop`. Change Jedi combat disposition at rage entry and release.
+- supporting `force.counter` · JK3MP × 1 · `WP_ResistForcePush`. Handle resisted pushes before ordinary displacement.
+- new `npc.mark1-corpse-fire` · JK2SP × 3, JK3SP × 3 · `Mark1Dead_FireBlaster`, `Mark1Dead_FireRocket`, `Mark1_dying`. Drive post-lethal firing during the dying sequence before the terminal destruction event.
+- new `npc.mark1-corpse-fire` · JK3MP × 3 · `Mark1Dead_FireBlaster`, `Mark1Dead_FireRocket`, `Mark1_dying`. CorpsePhysics invokes Mark1_dying with remaining torso time. Its random weapon shots are reachable independently of disabled Mark1_die registration.
+- excluded · JK3MP × 1 · `Mark1_die`. Mark1_die registration is disabled in codemp. The active CorpsePhysics path instead calls Mark1_dying.
+- supporting `npc.specialist-mark1` · JK2SP × 2, JK3MP × 2, JK3SP × 2 · `Mark1_AttackDecision`, `NPC_Mark1_Precache`. Select blaster or rocket attacks and pursue beyond firing range.
+- new `npc.mark1-fire` · JK2SP × 4, JK3MP × 4, JK3SP × 4 · `Mark1_BlasterAttack`, `Mark1_FireBlaster`, `Mark1_FireRocket`, `Mark1_RocketAttack`. Execute selected blaster or rocket attacks independently of disabling weapon components.
+- new `npc.mark1-patrol` · JK2SP × 3, JK3MP × 3, JK3SP × 3 · `Mark1_Hunt`, `Mark1_Idle`, `Mark1_Patrol`. Run Mark I idle or patrol movement and hunt when an enemy is acquired.
+- new `npc.mark1-components` · JK2SP × 2, JK3MP × 2, JK3SP × 2 · `NPC_Mark1_Pain`, `NPC_Mark1_Part_Explode`. Destroy Mark I parts from location-specific damage before subsequent weapon selection.
+- supporting `npc.specialist-mark2` · JK2SP × 2, JK3MP × 2, JK3SP × 2 · `Mark2_AttackDecision`, `NPC_Mark2_Precache`. Handle Mark II locomotion and blaster attack scheduling around the armored state.
+- new `npc.mark2-fire` · JK2SP × 2, JK3MP × 2, JK3SP × 2 · `Mark2_BlasterAttack`, `Mark2_FireBlaster`. Fire the blaster after selecting a Mark II attack.
+- new `npc.mark2-patrol` · JK2SP × 3, JK3MP × 3, JK3SP × 3 · `Mark2_Hunt`, `Mark2_Idle`, `Mark2_Patrol`. Select movement during Mark II patrol, idle or pursuit before deciding whether to expose the weapon.
+- new `npc.mark2-components` · JK2SP × 2, JK3MP × 2, JK3SP × 2 · `NPC_Mark2_Pain`, `NPC_Mark2_Part_Explode`. Evaluate Mark II hit response and detached component effects.
+- supporting `npc.specialist-mine-monster` · JK2SP × 3, JK3MP × 3, JK3SP × 3 · `MineMonster_Attack`, `MineMonster_Combat`, `NPC_MineMonster_Precache`. Follow the mine monster movement and attack sequence through contact testing.
+- new `npc.mine-monster-patrol` · JK2SP × 3, JK3MP × 3, JK3SP × 3 · `MineMonster_Idle`, `MineMonster_Move`, `MineMonster_Patrol`. Idle, patrol or follow the movement goal before striking.
+- new `npc.mine-monster-contact` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `MineMonster_TryDamage`. Resolve eligible victims in the strike window.
+- new `npc.mine-monster-pain` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `NPC_MineMonster_Pain`. Interrupt the mine monster's current activity on qualifying damage.
+- supporting `npc.specialist-mutant` · JK3SP × 2 · `NPC_MutantRancor_Precache`, `Rancor_FireBreathAttack`. Register and execute the mutant-only breath weapon.
+- new `npc.rancor-pain` · JK3MP × 1, JK3SP × 1 · `NPC_Rancor_Pain`. Evaluate damage reaction separately from a Rancor's offensive actions.
+- supporting `npc.specialist-rancor` · JK3MP × 2, JK3SP × 1 · `NPC_Rancor_Precache`, `Rancor_SetBolts`. Resolve model bolts, movement clearance, threat display and attack selection in Rancor combat.
+- new `npc.rancor-attack` · JK3MP × 2, JK3SP × 2 · `Rancor_Attack`, `Rancor_Combat`. Select a combat action and decide whether to approach or strike before the grab and release path.
+- new `npc.rancor-roar` · JK3MP × 1, JK3SP × 1 · `Rancor_CheckRoar`. Gate the roar response independently of contact and capture.
+- new `npc.rancor-pursuit` · JK3MP × 3, JK3SP × 4 · `Rancor_CheckAhead`, `Rancor_Idle`, `Rancor_Move`, `Rancor_Patrol`. Select idle, patrol and pursuit movement independently of held-victim handling.
+- new `npc.rancor-breakable` · JK3SP × 1 · `Rancor_AttackBBrush`. Select an obstructing breakable brush for a Rancor strike.
+- new `npc.rancor-contact` · JK3MP × 4, JK3SP × 4 · `Rancor_Bite`, `Rancor_Crush`, `Rancor_Swing`. Dispatch bite, crush, smash or swing damage during the corresponding animation window.
+- new `npc.rancor-release` · JK3MP × 1, JK3SP × 1 · `Rancor_CheckDropVictim`. Test when a held victim must be dropped, independently of acquiring it.
+- new `npc.remote-pain` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `NPC_Remote_Pain`. React to damage while flying as a remote.
+- supporting `npc.specialist-remote` · JK2SP × 6, JK3MP × 6, JK3SP × 6 · `NPC_Remote_Precache`, `Remote_MaintainHeight`, `Remote_Strafe`. Maintain altitude, strafe and engage with the remote's own attack scheduler.
+- new `npc.remote-patrol` · JK2SP × 3, JK3MP × 3, JK3SP × 3 · `Remote_Hunt`, `Remote_Idle`, `Remote_Patrol`. Choose aerial patrol, idle or pursuit when not firing.
+- new `npc.rocket-fire` · JK3SP × 3 · `RT_FireDecide`, `RT_Flying_Attack`, `RT_Flying_Ranged`. Decide whether to fire during airborne rocket trooper combat.
+- supporting `npc.specialist-rocket` · JK3SP × 5 · `RT_Flying`, `RT_JetPackEffect`, `RT_RunStormtrooperAI`. Switch between flying and stormtrooper dispatch and initialize pack effects.
+- new `npc.rocket-flight-control` · JK3SP × 4 · `RT_Flying_ApplyFriction`, `RT_Flying_Hunt`, `RT_Flying_MaintainHeight`, `RT_Flying_Strafe`. Apply airborne friction, choose combat height and strafe or hunt.
+- supporting `npc.specialist-saber-droid` · JK3SP × 2 · `NPC_BSSaberDroid_Attack`, `NPC_SaberDroid_PickAttack`. Move through patrol and attack states and choose a droid saber swing.
+- new `npc.saber-droid-patrol` · JK3SP × 2 · `NPC_BSSaberDroid_Patrol`, `SaberDroid_Move`. Run mechanical patrol or advance on the action goal apart from swing timing.
+- new `npc.saber-droid-power` · JK3SP × 1 · `SaberDroid_PowerLevelForSaberAnim`. Derive blade power from the active saber droid animation.
+- excluded · JK3SP × 1 · `NPC_SandCreature_Die`. SandCreature_Die has no executable body.
+- new `npc.sand-pain` · JK3SP × 1 · `NPC_SandCreature_Pain`. Respond to injury during sand creature activity.
+- supporting `npc.specialist-sand-creature` · JK3SP × 10 · `SandCreature_Attack`, `SandCreature_Hunt`, `SandCreature_Sleep`. Manage dormancy, movement clearance, attack and movement effects while tracking prey.
+- new `npc.sand-vibration` · JK3SP × 5 · `SandCreature_CheckAlerts`, `SandCreature_EntScore`, `SandCreature_SeekEnt`. Select a vibration source from moving entities and alerts before pursuit.
+- new `npc.sand-emergence` · JK3SP × 1 · `SandCreature_PushEnts`. Push surrounding entities during emergence.
+- new `npc.seeker-pain` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `NPC_Seeker_Pain`. React to incoming damage while controlling the Seeker NPC.
+- supporting `npc.specialist-seeker-ai` · JK2SP × 5, JK3MP × 5, JK3SP × 5 · `NPC_Seeker_Precache`, `Seeker_Hunt`, `Seeker_Strafe`. Route the Seeker between aerial pursuit, strafing and ranged support.
+- supporting `npc.flying-sentry` · JK2SP × 3, JK3MP × 3, JK3SP × 3 · `NPC_BSSentry_Default`, `NPC_Sentry_Precache`, `Sentry_RangedAttack`. Control flying sentry patrol and pursuit, maintain altitude and schedule attack bursts.
+- new `npc.sentry-pursuit` · JK2SP × 5, JK3MP × 5, JK3SP × 5 · `NPC_Sentry_Patrol`, `Sentry_Idle`, `Sentry_Strafe`. Maintain sentry flight, patrol and strafe or pursue an opponent independently of burst timing.
+- new `npc.flying-sentry-use` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `sentry_use`. Process scripted use independently of flying sentry combat.
+- supporting `npc.specialist-sniper` · JK2SP × 9, JK3MP × 9, JK3SP × 8 · `NPC_BSSniper_Attack`, `Sniper_FaceEnemy`, `Sniper_UpdateEnemyPos`. Schedule sniper aim, concealment, firing and relocation from current opponent and shot obstructions.
+- new `npc.sniper-patrol` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `NPC_BSSniper_Patrol`. Search from patrol before selecting combat movement.
+- new `npc.sniper-obstruction` · JK2SP × 2, JK3MP × 2, JK3SP × 2 · `Sniper_CheckFireState`, `Sniper_ResolveBlockedShot`. Resolve a blocked shot and decide whether to fire toward recently seen enemy positions.
+- new `npc.sniper-reaction` · JK2SP × 2, JK3MP × 2, JK3SP × 1 · `NPC_Sniper_Pain`, `NPC_Sniper_PlayConfusionSound`. Respond to pain or confusion outside the normal sniper shot.
+- supporting `npc.specialist-dispatch` · JK2SP × 2, JK3MP × 2, JK3SP × 2 · `NPC_BSST_Default`, `ST_ClearTimers`. Initialize timers and route stormtrooper default behavior.
+- new `npc.spotlight` · JK3SP × 1 · `NPC_CheckEnemiesInSpotlight`. Check for enemies inside the active searchlight.
+- new `npc.trooper-pain` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `NPC_ST_Pain`. Apply stormtrooper-specific reactions to damage distinct from dispatching the pain callback.
+- supporting `npc.voice` · JK2SP × 3, JK3MP × 3, JK3SP × 3 · `NPC_ST_SayMovementSpeech`, `NPC_ST_StoreMovementSpeech`, `ST_Speech`. Queue and emit movement speech under the squad voice rules.
+- new `npc.sleep-shuffle` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `NPC_ST_SleepShuffle`. Respond to an expired sleep shuffle timer before resuming enemy checks.
+- supporting `npc.saboteur-cloak` · JK3SP × 1 · `NPC_Saboteur_Precache`. Register Saboteur presentation resources.
+- new `npc.trooper-aggression` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `ST_AggressionAdjust`. Adjust the stormtrooper aggression score within class limits.
+- new `npc.trooper-pursuit` · JK2SP × 5, JK3MP × 5, JK3SP × 5 · `ST_ApproachEnemy`, `ST_HuntEnemy`, `ST_TrackEnemy`. Choose pursuit, hold or track the enemy with local attack and scouting deadlines independently of scripted advance orders.
+- new `npc.investigation-scan` · JK2SP × 2, JK3MP × 2, JK3SP × 2 · `ST_LookAround`, `ST_OffsetLook`. Sweep facing relative to the investigation goal as the pause interval elapses after accepting a suspicious alert.
+- new `npc.trooper-cover` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `ST_MarkToCover`. Mark an infantry actor under fire, delay its next attack and reduce aggression in response.
+- new `npc.trooper-withdrawal` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `ST_StartFlee`. Start the stormtrooper retreat sequence independently of executing the generic flee order.
+- supporting `npc.transfer` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `ST_TransferTimers`. Preserve movement timers when transferring a squad goal.
+- supporting `npc.specialist-tusken` · JK3SP × 3 · `NPC_BSTusken_Attack`, `NPC_Tusken_Precache`, `Tusken_ClearTimers`. Handle Tusken patrol, positioning and staff hit testing.
+- new `npc.tusken-patrol` · JK3SP × 3 · `NPC_BSTusken_Patrol`, `Tusken_HoldPosition`, `Tusken_Move`. Run Tusken patrol and movement goals independently of selecting staff versus rifle.
+- supporting `weapon.tusken-staff` · JK3SP × 1 · `Tusken_StaffTrace`. Sample the equipped staff around the attack instant and trace its contact.
+- new `npc.tusken-reaction` · JK3SP × 3 · `NPC_Tusken_Pain`, `NPC_Tusken_PlayConfusionSound`, `NPC_Tusken_Taunt`. Select Tusken taunts, confusion and pain feedback independently of staff contact.
+- new `npc.blocker-enemy` · JK2SP × 1, JK3MP × 1 · `AI_CheckEnemyCollision`. Consider the movement blocker for hostility without replacing a locked enemy.
+- supporting `npc.group` · JK2SP × 9, JK3MP × 9, JK3SP × 9 · `AI_DeleteGroupMember`, `AI_GetGroupSize@2`, `AI_ValidateNoEnemyGroupMember`. Refresh group membership, group sight and clear-shot timestamps.
+- new `npc.group-contact` · JK2SP × 2, JK3MP × 2, JK3SP × 2 · `AI_GroupUpdateClearShotTime`, `AI_GroupUpdateEnemyLastSeen`. Record squad clear-shot and last-seen timestamps independently of membership refresh.
+- new `npc.distribute-attack` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `AI_DistributeAttack`. Reconsider a crowded enemy from the number of nearby attackers.
+- new `npc.squad-order` · JK2SP × 2, JK3MP × 2, JK3SP × 2 · `AI_SetClosestBuddy`, `AI_SortGroupByPathCostToEnemy`. Rank squad allies by route cost and select the nearest buddy.
+- new `npc.server-wampa-combat` · JK3MP × 9 · `NPC_BSWampa_Default`, `Wampa_Combat`, `Wampa_SetBolts`. NPC_RunBehavior forwards the server Wampa to patrol or direct melee. The omitted SP capture chain remains outside this scope.
+- supporting `npc.specialist-wampa` · JK3SP × 1 · `NPC_Wampa_Precache`. Evaluate Wampa locomotion and roar before selecting the next attack.
+- new `npc.wampa-attack` · JK3SP × 2 · `Wampa_Attack`, `Wampa_Combat`. Select a combat action and decide whether to approach or strike before the grab and release path.
+- new `npc.wampa-roar` · JK3SP × 1 · `Wampa_CheckRoar`. Gate the roar response independently of contact and capture.
+- new `npc.wampa-pursuit` · JK3SP × 3 · `Wampa_Idle`, `Wampa_Move`, `Wampa_Patrol`. Select idle, patrol and pursuit movement independently of held-victim handling.
+- new `npc.wampa-pain` · JK3MP × 1, JK3SP × 1 · `NPC_Wampa_Pain`. Process pain on the Wampa outside attack contact.
+- new `npc.wampa-grab` · JK3SP × 2 · `Wampa_CheckDropVictim`, `Wampa_TryGrab`. Test acquisition and release of a Wampa victim.
+- new `npc.wampa-contact` · JK3MP × 1, JK3SP × 1 · `Wampa_Slash`. Apply Wampa slash contact during melee.
+- supporting `systems.save` · JK2SP × 4, JK3SP × 4 · `sg_export@1`, `sg_export@2`, `sg_import@1`, `sg_import@2`. Serialize NPC header state across campaign save and restore.
+- new `npc.flight-classification` · JK3MP × 1 · `FlyingCreature`. Treat a client with nonpositive gravity as a flying actor in navigation.
+- excluded · JK2SP × 1, JK3MP × 8, JK3SP × 1 · `G_Cube`, `G_DrawNode`, `TAG_ShowTags`. Developer waypoint overlays and navigation console inspection do not direct autonomous movement.
+- supporting `npc.avoidance` · JK2SP × 14, JK3MP × 14 · `NAV_AvoidCollision`, `NAV_SetBlockedInfo`, `NPC_Blocked`. Classify blocked moves, preserve blocker state and select local bypass or displacement.
+- new `npc.nav-graph` · JK2SP × 4, JK3MP × 5 · `NAV_CalculatePaths`, `NAV_GetStoredWaypoint`, `NAV_StoreWaypoint`. Manage stored waypoint data and calculate graph connectivity.
+- new `npc.direct-route` · JK2SP × 3, JK3MP × 3 · `NAV_CheckAhead`, `NAV_ClearPathToPoint`, `NAV_WaypointsTooFar`. Test the current path or requested direction against collision and movement constraints before committing travel. This is separate from cached edge revalidation.
+- new `npc.nearest-node` · JK2SP × 5, JK3MP × 5 · `NAV_FindClosestWaypointForEnt`, `NAV_FindClosestWaypointForPoint@1`, `NAV_TestBestNode`. Select accessible waypoint candidates from an actor or a point.
+- new `npc.follow-route` · JK2SP × 1, JK3MP × 1 · `NAV_MoveToGoal`. Execute navigation toward the current goal after the goal owner assigns it.
+- supporting `mission.navigation` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `NPC_SetMoveGoal`. Drive movement toward a resolved goal.
+- new `world.nav-markers` · JK2SP × 9, JK3MP × 9, JK3SP × 5 · `SP_waypoint`, `SP_waypoint_navgoal_4`, `waypoint_testDirection`. Configure waypoint radius, direction and goal size from spawn class.
+- supporting `npc.route-clearance` · JK2SP × 3, JK3SP × 9 · `AddFlag`, `GetFlags`, `on_same_floor`. Evaluate actor dimensions and blocking door, breakable, wall and floor conditions on graph edges.
+- new `npc.route-size` · JK3SP × 1 · `NAV::ClassifyEntSize`. Classify actor and edge size when checking graph traversal, apart from transient obstructions.
+- new `npc.nav-graph` · JK2SP × 32, JK3SP × 9 · `CEdge::CEdge@1`, `CNode::Create@1`, `setup_edge`. Construct graph connectivity and expose waypoint and edge metadata to route selection.
+- new `npc.failed-route` · JK2SP × 10 · `CNavigator::AddFailedEdge`, `CNavigator::CheckFailedNodes`, `CNavigator::NodeFailed`. Cache failed nodes and edges and recheck traversal before permitting reuse.
+- new `npc.route-cost` · JK2SP × 23, JK3SP × 16 · `CNavigator::CalculatePath`, `CPriorityQueue::Pop`, `operator <`. Rank route choices and update next steps through the search frontier.
+- new `npc.nearest-node` · JK2SP × 3, JK3SP × 4 · `CNavigator::CollectNearestNodes`, `NAV::GetNearestNode@1`, `NAV::GetNodePosition@2`. Resolve nearby reachable waypoints and projected positions.
+- new `npc.nav-storage` · JK2SP × 8, JK3SP × 6 · `CNavigator::GetChar`, `CNode::Save`, `NAV::LoadFromFile`. Read and persist graph topology and computed path data.
+- excluded · JK2SP × 4, JK3SP × 4 · `CNavigator::ShowEdges`, `NAV::ShowStats`, `stupid_print`. Navigation visualization, statistics and debug printing have no tactical owner.
+- new `npc.direct-route` · JK2SP × 2, JK3SP × 3 · `CNavigator::TestNodeLOS`, `MoveTrace@1`, `STEER::SafeToGoTo`. Check a direct node path, sight trace or steering destination before steering.
+- new `npc.node-proximity` · JK3SP × 10 · `InCircle`, `NAV::InSameRegion@3`, `NAV::OnSamePoint`. Evaluate region, neighboring points and arrival radii around navigation nodes.
+- new `npc.steering` · JK3SP × 17 · `ClearActor`, `STEER::HasBeenBlockedFor`, `SetActor`. Open and close steering requests and combine speed, braking and path-following intent.
+- supporting `npc.route-danger` · JK3SP × 6 · `ClearDangerSpot`, `NAV::RegisterDangerSense`, `SetDangerSpot`. Register perceived danger and compare safe paths to navigation goals.
+- new `npc.nav-regions` · JK3SP × 2 · `GetAirRegion`, `GetIslandRegion`. Resolve flight and ground island regions for navigation.
+- supporting `npc.wander` · JK3SP × 5 · `NAV::ChooseClosestNeighbor`, `NAV::ChooseFarthestNeighbor@2`, `NAV::ChooseRandomNeighbor@2`. Choose a neighboring point by proximity or random selection.
+- new `npc.nav-teleport` · JK3SP × 2 · `NAV::TeleportTo@1`, `NAV::TeleportTo@2`. Move the actor by a navigation teleport request.
+- excluded · JK3SP × 1 · `STEER::Alignment`. STEER alignment is an unimplemented zero return.
+- new `npc.steering` · JK3SP × 5 · `STEER::Blocked@1`, `STEER::FollowLeader`, `STEER::Separation`. Apply steering leader choice, spacing or blocked feedback instead of a scripted actor follow order.
+- new `npc.steering` · JK3SP × 4 · `STEER::Evade`, `STEER::Flee`, `STEER::Persue@1`, `STEER::Persue@2`. Generate pursuit or escape steering relative to a target, independently of collision avoidance.
+- supporting `npc.wander` · JK3SP × 1 · `STEER::Wander`. Produce the wandering steering request.
+- excluded · JK2SP × 18 · `STL_ITERATE@1`, `STL_ITERATE@18`, `STL_ITERATE@9`. The index captured a loop macro inside CNode edge, CNavigator serialization, debug drawing and path selection routines. It is not a separate callable definition.
+- new `npc.route-cost` · JK2SP × 1 · `operator()`. Order queued nodes by m_cost when searching navigation paths.
+- new `npc.route-size` · JK3SP × 1 · `Size`. Classify actor and edge size when checking graph traversal, apart from transient obstructions.
+- new `npc.nav-graph` · JK3SP × 2 · `operator[]@1`, `operator[]@2`. Expose coordinate components of nodes and edge midpoints for spatial lookup.
+- supporting `npc.avoidance` · JK2SP × 8, JK3MP × 8 · `NAVNEW_AvoidCollision`, `NAVNEW_PushBlocker`, `NPC_SetBlocked`. Coordinate blocked pairs and choose avoidance, push or bypass.
+- new `npc.direct-route` · JK2SP × 1, JK3MP × 1, JK3SP × 4 · `NAVNEW_ClearPathBetweenPoints`, `NAV_DirSafe`, `NPC_ClearPathToGoal`. Test the current path or requested direction against collision and movement constraints before committing travel. This is separate from cached edge revalidation.
+- supporting `npc.route-clearance` · JK2SP × 2, JK3MP × 2 · `NAVNEW_TestNodeConnectionBlocked`, `NAV_CheckNodeFailedForEnt`. Check a failed connection or node for a remaining obstruction.
+- new `npc.follow-route` · JK2SP × 1, JK3MP × 1 · `NAVNEW_MoveToGoal`. Execute navigation toward the current goal after the goal owner assigns it.
+- new `world.laser-arm` · JK2SP × 4, JK3SP × 4 · `SP_laser_arm`, `laser_arm_fire`, `laser_arm_start`, `laser_arm_use`. Initialize and fire the activated laser arm.
+- new `world.ion-cannon` · JK2SP × 4, JK3SP × 4 · `SP_misc_ion_cannon`, `ion_cannon_die`, `ion_cannon_think`, `ion_cannon_use`. Toggle ion cannon firing and process destruction.
+- new `world.map-turret` · JK2SP × 7, JK3MP × 9, JK3SP × 10 · `SP_misc_ns_turret`, `turret_base_spawn_top`, `turret_turnoff`. Link base and head, track targets and change turret power or pain state.
+- new `world.panel-turret` · JK2SP × 5, JK3SP × 5 · `SP_misc_panel_turret`, `panel_turret_shoot`, `panel_turret_use`. Activate the panel turret and schedule shots until destruction.
+- new `world.spotlight` · JK2SP × 4, JK3SP × 4 · `SP_misc_spotlight`, `spotlight_link`, `spotlight_think`, `spotlight_use`. Link and toggle a targeting spotlight and update its direction.
+- supporting `npc.portable-target` · JK2SP × 1, JK3SP × 1 · `pas_adjust_enemy`. Update the portable turret's existing opponent.
+- new `world.portable-use` · JK2SP × 1, JK3SP × 1 · `pas_use`. Respond to direct use of a deployed portable sentry.
+- new `world.skeletal-turret` · JK3MP × 13 · `G2Tur_SetBoneAngles`, `turretG2_base_think`, `turretG2_turnoff`. Resolve skeletal turret aim, target acquisition, fire and bone movement.
+- new `world.turret-respawn` · JK3MP × 2 · `turretG2_die`, `turretG2_respawn`. Destroy the skeletal turret and schedule its return.
+- new `npc.corpse-removal` · JK2SP × 5, JK3MP × 5, JK3SP × 6 · `BodyRemovalPadTime`, `G_OkayToRemoveCorpse`, `NPC_RemoveBodyEffect`. Apply dead physics, visibility and delay checks before removing a corpse.
+- supporting `npc.specialist-dispatch` · JK2SP × 15, JK3MP × 16, JK3SP × 21 · `G_CurrentBState`, `NPC_BehaviorSet_Rancor`, `NPC_Think`. Initialize NPC state and route the active behavior to its class-specific entry point. Empty initialization hooks do not establish behavior.
+- excluded · JK2SP × 1, JK3SP × 1 · `NPC_InitAI`. NPC_InitAI only registers tuning and debug cvars. Their gameplay consumers make the actual decisions.
+- supporting `npc.animation-library` · JK2SP × 1, JK3SP × 1 · `NPC_InitAnimTable`. Reset animation entries before loading known animation sets.
+- new `npc.profile-parse` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `NPC_InitGame`. Load NPC parameters and prepare AI and animation tables at game initialization.
+- excluded · JK3MP × 1 · `NPC_InitAI`. The indexed NPC_InitAI body is empty. This callback contributes no decision in this variant.
+- new `npc.droid-speech` · JK3MP × 1 · `G_DroidSounds`. Select mechanical chatter by actor class.
+- excluded · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `NPC_AvoidWallsAndCliffs`. AvoidWallsAndCliffs has no executable body in these trees.
+- supporting `force.trick` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `NPC_BehaviorSet_Charmed`. Dispatch temporarily charmed actors with their changed allegiance.
+- new `npc.attack-hold` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `NPC_CheckAttackHold`. Carry attack input across NPC updates until the hold timer expires.
+- new `mission.attack-callback` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `NPC_CheckAttackScript`. Trigger the attack script slot only on attack input.
+- new `npc.solid-recovery` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `NPC_CheckInSolid`. Recover an actor found inside solid geometry.
+- new `npc.facing` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `NPC_KeepCurrentFacing`. Preserve the current heading when no replacement facing is requested.
+- new `npc.beam-out` · JK2SP × 2, JK3MP × 2, JK3SP × 2 · `BeamOut`, `Disappear`. Schedule disappearance after beam-out and hide the actor on completion.
+- supporting `npc.flee` · JK2SP × 2, JK3MP × 2, JK3SP × 2 · `G_StartFlee`, `NPC_BSFlee`. Enter and execute flight, with Jawa-specific audio.
+- new `npc.flee-voice` · JK3SP × 1 · `NPC_JawaFleeSound`. Emit the Jawa response to flight independently of steering the flee order.
+- supporting `npc.leader` · JK3SP × 6 · `NPC_BSFollowLeader_AttackEnemy`, `NPC_BSFollowLeader_LookAtLeader`, `NPC_BSFollowLeader_UpdateLeader`. Retain the leader while selecting an enemy, aiming or respecting an attack that owns both channels.
+- excluded · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `NPC_BSInvestigate`. The empty investigate behavior entry is distinct from active investigation event handlers.
+- new `npc.sleep-wake` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `NPC_BSSleep`. Determine whether a sleeping actor wakes on a stimulus.
+- supporting `npc.orders` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `NPC_BSWait`. Hold an explicit wait behavior instead of selecting normal movement.
+- supporting `npc.surrender` · JK3SP × 1 · `NPC_CanSurrender`. Apply actor exceptions before permitting surrender.
+- supporting `npc.investigate` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `NPC_CheckInvestigate`. Evaluate a perceived event as an investigation candidate.
+- supporting `npc.reserve` · JK2SP × 5, JK3MP × 5, JK3SP × 6 · `CP_FindCombatPointWaypoints`, `NPC_FindSquadPoint`, `SP_point_combat`. Associate combat points with waypoints, filter candidates, retry and reserve a selected point.
+- supporting `npc.fire-lane` · JK2SP × 6, JK3MP × 6, JK3SP × 6 · `CanShoot`, `NPC_EvaluateShot`, `ShotThroughGlass`. Identify shot obstruction including penetrable glass before accepting fire.
+- new `npc.switch-weapon` · JK2SP × 3, JK3MP × 2, JK3SP × 3 · `ChangeWeapon`, `HaveWeapon`, `NPC_ChangeWeapon`. Check weapon possession and reconfigure firing data on a weapon change.
+- excluded · JK3MP × 1 · `NPC_ChangeWeapon`. The indexed NPC_ChangeWeapon body is empty. This callback contributes no decision in this variant.
+- supporting `npc.aim` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `G_AimSet`. Update NPC aim skill for the active firing decision.
+- new `npc.anger-alert` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `G_AngerAlert`. Announce newly hostile contact to nearby allies.
+- new `npc.attack-delay` · JK2SP × 3, JK3MP × 3, JK3SP × 3 · `G_AttackDelay`, `G_CheckSaberAllyAttackDelay`, `NPC_ApplyWeaponFireDelay`, `NPC_AttackDebounceForWeapon`. Derive next legal firing time from weapon and allied saber combat conditions.
+- supporting `npc.enemy-assignment` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `G_ClearEnemy`. Validate team hostility, select or clear the current enemy.
+- new `npc.team-contact` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `G_TeamEnemy`. Inspect whether a teammate already has a hostile target independently of assigning one.
+- new `npc.enemy-search` · JK2SP × 4, JK3MP × 4, JK3SP × 3 · `NPC_CheckEnemy`, `NPC_CheckPossibleEnemy`, `NPC_PickEnemy`, `ValidEnemy`. Evaluate hostility and select a candidate before committing enemy replacement.
+- new `npc.server-saber-toggle` · JK3MP × 1 · `G_ForceSaberOn`. Resolve explicit saber activation or automatic enemy acquisition through server saber state checks.
+- new `npc.weapon-range` · JK2SP × 3, JK3MP × 3, JK3SP × 3 · `IdealDistance`, `NPC_EnemyTooFar`, `NPC_MaxDistSquaredForWeapon`. Evaluate weapon-specific ideal spacing and maximum enemy distance.
+- new `npc.attack-admission` · JK2SP × 2, JK3MP × 2, JK3SP × 2 · `NPC_CheckCanAttack`, `ShootThink`. Resolve NPC attack eligibility and apply shooting intent.
+- new `npc.defend-ally` · JK2SP × 2, JK3MP × 2, JK3SP × 2 · `NPC_CheckDefend`, `NPC_PickAlly`. Select an ally and evaluate defensive intervention.
+- supporting `npc.weapon-recovery` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `NPC_SetPickUpGoal`. Set the movement goal to the chosen pickup.
+- excluded · JK2SP × 1 · `STL_ITERATE`. The index captured a loop macro inside NPC_FindCombatPoint candidate filtering. It is not a separate callable definition.
+- supporting `npc.goal-test` · JK2SP × 2, JK3MP × 2, JK3SP × 2 · `G_BoundsOverlap`, `ReachedGoal`. Test actor bounds against arrival tolerance.
+- new `npc.goal-stack` · JK2SP × 3, JK3MP × 3, JK3SP × 3 · `NPC_ClearGoal`, `NPC_SetGoal`, `SetGoal`. Set and clear the current NPC goal including prior goal restoration.
+- excluded · JK2SP × 2, JK3MP × 2, JK3SP × 2 · `Debug_NPCPrintf`, `Debug_Printf`. Diagnostic NPC text does not select behavior.
+- new `npc.move-intent` · JK2SP × 7, JK3MP × 7, JK3SP × 5 · `G_UcmdMoveForDir`, `NPC_GetMoveDirection`, `NPC_SlideMoveToGoal`. Derive command direction and facing from route choices including sliding toward a goal.
+- supporting `mission.roff` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `NPC_ApplyRoff`. Apply an active motion track before ordinary locomotion.
+- new `npc.navigation-jump` · JK3SP × 5 · `NPC_CanTryJump`, `NPC_JumpBackingUp`, `NPC_Jumping`. Test autonomous jump readiness, back up as needed and manage airborne pose and audio.
+- new `npc.direct-route` · JK2SP × 1, JK3MP × 1 · `NPC_ClearPathToGoal`. Test the current path or requested direction against collision and movement constraints before committing travel. This is separate from cached edge revalidation.
+- new `npc.ladder` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `NPC_LadderMove`. Select vertical commands while traversing ladders.
+- new `npc.turret-enemy` · JK3SP × 1 · `G_CheckControlledTurretEnemy`. Resolve a controlled turret to the actor responsible for it when evaluating hostility.
+- excluded · JK2SP × 2, JK3MP × 2, JK3SP × 2 · `NPC_CheckAllClear`, `NPC_CheckPlayerAim`. CheckAllClear and CheckPlayerAim are empty in the indexed variants.
+- new `npc.use-response` · JK2SP × 2, JK3MP × 3, JK3SP × 2 · `NPC_Respond`, `NPC_Use`, `NPC_UseResponse`. Decide whether a use request triggers a response and select its speech.
+- new `npc.pain-voice` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `NPC_SetPainEvent`. Suppress the pain event under voice task or impact-death conditions and otherwise report relative health.
+- new `npc.reactive-gaze` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `NPC_TempLookTarget`. Override gaze for a limited response interval rather than choosing an idle point of interest.
+- new `npc.visibility` · JK2SP × 14, JK3MP × 14, JK3SP × 16 · `CanSee`, `G_ClearLineOfSight`, `NPC_GetVFOVPercentage`. Determine line of sight, facing coverage and distance eligibility separately from alert priority.
+- new `npc.danger-response` · JK2SP × 2, JK3MP × 2, JK3SP × 2 · `G_CheckForDanger`, `NPC_CheckForDanger`. Decide when a perceived event requires evasive action.
+- supporting `npc.alert-pool` · JK2SP × 2, JK3MP × 4, JK3SP × 2 · `G_CheckSightEvents`, `G_CheckSoundEvents`, `NPC_CheckAlertEvents`, `RemoveOldestAlert`. Scan alert senses and remove the oldest entry when capacity is reached.
+- supporting `npc.interest-gaze` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `SP_target_interest`. Register a look-interest target.
+- new `npc.confusion-speech` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `NPC_PlayConfusionSound`. Dispatch confusion sounds by NPC class.
+- excluded · JK2SP × 4, JK3MP × 4, JK3SP × 4 · `Cmd_NPC_f`, `NPC_PrintScore`, `Svcmd_NPC_f`. NPC command, scoring dump and manual spawn or kill diagnostics lie outside ordinary actor spawn decisions.
+- new `npc.spawn-flags` · JK2SP × 1, JK3MP × 1, JK3SP × 2 · `G_ClassSetDontFlee`, `NPC_DefaultScriptFlags`. Initialize authored AI script flags and class-specific flee exemptions.
+- new `npc.spawn-effects` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `NPC_SetFX_SpawnStates`. Apply arrival effects to the new NPC at spawn.
+- supporting `mission.spawn` · JK2SP × 3, JK3MP × 5, JK3SP × 2 · `NPC_PrecacheType`, `NPC_SpawnType`, `SP_NPC_spawner`. Initialize a campaign or server spawner, allocate NPC data and bind class-specific spawn behavior.
+- new `npc.touch-response` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `NPC_TouchFunc`. Route actor touches after spawning independently of definition lookup.
+- new `npc.spawn-safety` · JK2SP × 1, JK3MP × 2, JK3SP × 2 · `NPC_SafeSpawn`, `NPC_ShySpawn`, `NPC_SpotWouldTelefrag`. Test occupancy and avoid visible shy spawns before creating the actor.
+- new `npc.start-weapons` · JK2SP × 2, JK3MP × 2, JK3SP × 2 · `NPC_SetWeapons`, `NPC_WeaponsForTeam`. Grant initial weapons based on team and class.
+- excluded · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `NPC_SpawnEffect`. SpawnEffect has no executable body in the indexed versions.
+- supporting `vehicle.profile` · JK3MP × 1 · `NPC_VehiclePrecache`. Precache and activate a configured vehicle spawner.
+- new `vehicle.spawn-activation` · JK3MP × 1, JK3SP × 1 · `NPC_VehicleSpawnUse`. Respond to a use event for an authored vehicle spawner.
+- supporting `jedi.spawn` · JK2SP × 1, JK3MP × 3, JK3SP × 6 · `SP_NPC_Alora`, `SP_NPC_Ragnos`, `SP_NPC_Tavion_New`. Select named Jedi profiles before forwarding to the standard spawner.
+- supporting `mission.spawn` · JK2SP × 17, JK3MP × 20, JK3SP × 25 · `SP_NPC_Bartender`, `SP_NPC_MonMothma`, `SP_NPC_Weequay`. Resolve named civilian, ally and mercenary NPC class aliases into spawner data.
+- supporting `npc.specialist-bounty` · JK3SP × 1 · `SP_NPC_BobaFett`. Prepare the Boba Fett spawn definition and assets.
+- new `npc.cultist-profile` · JK3MP × 5, JK3SP × 5 · `SP_NPC_Cultist`, `SP_NPC_Cultist_Saber`, `SP_NPC_Reborn_New`. Select Cultist and Reborn loadout variants using the authored spawn flags or type override.
+- supporting `jedi.destroyer` · JK3MP × 1, JK3SP × 1 · `SP_NPC_Cultist_Destroyer`. Resolve the melee Cultist Destroyer profile before spawn.
+- supporting `vehicle.autonomous` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `SP_NPC_Droid_ATST`. Bind the autonomous walker type and assets.
+- new `npc.droid-profile` · JK2SP × 11, JK3MP × 11, JK3SP × 13 · `SP_NPC_Droid_Assassin`, `SP_NPC_Droid_Protocol`, `SP_NPC_Droid_Sentry`. Route mechanical NPC class aliases to the selected droid definition and asset registration.
+- supporting `npc.galak` · JK2SP × 1, JK3MP × 1 · `SP_NPC_Galak`. Resolve the Galak profile in Outcast. The Academy placeholder does not establish a spawn path.
+- excluded · JK3SP × 1 · `SP_NPC_Galak`. The indexed SP_NPC_Galak body is empty. This callback contributes no decision in this variant.
+- new `npc.trooper-profile` · JK2SP × 3, JK3MP × 4, JK3SP × 7 · `SP_NPC_HazardTrooper`, `SP_NPC_Snowtrooper`, `SP_NPC_SwampTrooper`. Choose specialized infantry role and loadout from the trooper spawner.
+- new `npc.creature-profile` · JK2SP × 9, JK3MP × 11, JK3SP × 13 · `SP_NPC_MineMonster`, `SP_NPC_Monster_Lizard`, `SP_NPC_Monster_Wampa`. Bind creature spawners to default or variant model and behavior profiles.
+- new `npc.trooper-profile` · JK3MP × 1 · `SP_NPC_Tusken`. SP_NPC_Tusken selects the server sniper or ordinary Tusken by flags without the campaign staff AI.
+- supporting `npc.specialist-tusken` · JK3SP × 1 · `SP_NPC_Tusken`. Resolve the Tusken spawner's equipment variant.
+- excluded · JK3MP × 1 · `WP_SetSaberModel`. The Academy server hook returns 1 without binding the saber. The source FIXME specifically leaves client notification unimplemented.
+- new `npc.animation-events` · JK3SP × 3 · `CG_CheckAnimFrameForEventType`, `G_ParseAnimationEvtFile`, `ParseAnimationEvtBlock`. Parse animation event blocks and test active frame ranges.
+- supporting `npc.animation-library` · JK2SP × 3, JK3MP × 2, JK3SP × 4 · `CG_NPC_Precache`, `NPC_Precache`, `NPC_PrecacheByClassName`. Resolve model-specific animation dependencies during precache.
+- new `npc.profile-parse` · JK2SP × 8, JK3MP × 3, JK3SP × 6 · `G_ParseLiteral`, `TranslateClassName`, `TranslateTeamName`. Translate NPC data tokens to class, rank, team, saber color and movement parameters.
+- new `npc.random-appearance` · JK2SP × 1, JK3MP × 1 · `NPC_BuildRandom`. Select a randomized appearance from eligible model and color choices. Academy uses an empty hook.
+- excluded · JK3SP × 1 · `NPC_BuildRandom`. The indexed NPC_BuildRandom body is empty. This callback contributes no decision in this variant.
+- new `npc.loadout-precache` · JK2SP × 1, JK3MP × 1, JK3SP × 2 · `NPC_Jawa_Precache`, `NPC_PrecacheWeapons`. Register class-specific Jawa and weapon dependencies for spawned NPCs.
+- new `npc.reaction-time` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `NPC_ReactionTime`. Derive the NPC reaction interval from actor configuration.
+- new `npc.bolt-range` · JK2SP × 1, JK3MP × 5, JK3SP × 6 · `CalcEntitySpot`, `NPC_EnemyRangeFromBolt`, `NPC_GetEntsNearBolt`. Resolve entity spots or skeletal attachment transforms and test nearby entities or range.
+- new `npc.enemy-search` · JK2SP × 6, JK3MP × 6, JK3SP × 7 · `G_ValidEnemy`, `NPC_FindNearestEnemy`, `NPC_ValidEnemy`. Validate a candidate and choose between players and nearby enemies before replacing an active opponent.
+- supporting `npc.jet-cycle` · JK3SP × 2 · `JET_FlyStart`, `JET_Flying`. Request jet flight and query whether it is active.
+- supporting `npc.aim` · JK2SP × 3, JK3MP × 3, JK3SP × 3 · `NPC_AimWiggle`, `NPC_UpdateFiringAngles`, `NPC_UpdateShootAngles`. Adjust firing direction and deliberate aim spread.
+- new `npc.attack-admission` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `NPC_CheckCanAttackExt`. Check extended attack eligibility before firing.
+- supporting `force.trick` · JK2SP × 1, JK3MP × 1 · `NPC_CheckCharmed`. Check charm expiration and restore ordinary behavior.
+- new `npc.reactive-gaze` · JK2SP × 2, JK3MP × 2, JK3SP × 2 · `NPC_CheckLookTarget`, `NPC_ClearLookTarget`. Validate or clear an existing look target separately from idle interest point scoring.
+- new `npc.watched` · JK3MP × 1 · `NPC_SomeoneLookingAtMe`. Check whether another actor is looking at this NPC.
+- new `npc.reconsider-player` · JK2SP × 1, JK3SP × 1 · `NPC_CheckPlayerDistance`. Reconsider a closer player than the current enemy. The MP stub always declines.
+- excluded · JK3MP × 1 · `NPC_CheckPlayerDistance`. The server distance helper always returns false and cannot reconsider the player.
+- new `npc.visibility` · JK2SP × 1, JK3MP × 6, JK3SP × 1 · `NPC_ClearLOS`, `NPC_ClearLOS4`, `NPC_TargetVisible`. Resolve line-of-sight variants used by NPC target scans.
+- new `npc.facing` · JK2SP × 4, JK3MP × 4, JK3SP × 4 · `NPC_FaceEnemy`, `NPC_FaceEntity`, `NPC_FacePosition`, `NPC_UpdateAngles`. Update heading toward an enemy, entity or position.
+- new `npc.model-overrides` · JK3MP × 2 · `NPC_SetBoneAngles`, `NPC_SetSurfaceOnOff`. Set skeletal angles or switch individual model surfaces on the NPC.
+- new `npc.team-strength` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `SetTeamNumbers`. Count live members and estimate team strength before group decisions.
