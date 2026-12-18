@@ -772,3 +772,46 @@ Additional variants reviewed against `2909bd671`
 
 - **JK2SP, JK3SP** · partial · `systems.timer-expiry.sp.owner1` · `src/game/jkx/ai/JediTactics.h:JediTimerActive`. JediWalkButton and the combat loop read actor deadlines. A zero value is inactive and equality still holds. This covers ordinary TIMER_Done but does not establish TIMER_Done2 removal or its missing-key rule.
 - **JK3MP** · blocked. NPC_AI_Jedi uses TIMER_Start for duck and strafe deadlines. The JKX MP spawner returns before combat_spawn is read, so this server NPC restart path cannot run through campaign Jedi timers.
+
+## Open outcome review at d4b7b7584
+
+These findings trace the remaining open outcomes to active callers or missing dependencies. Each block identifies the primary owner for comparison. Source findings do not establish runtime verification.
+
+### Review systems-save
+
+- **JK2SP, JK3SP** · Preserve all pending script tasks · partial · `src/game/Game_local.cpp:idGameLocal::SaveGame` · `systems.save.sp.1`. SaveGame preserves the object graph. idThread saves waitingForThread and waitingFor, and ScriptRunner persists runner data. This supports resuming waits but leaves nested task cancellation and joins unqualified. [Prior evidence](#systems-save)
+
+### Review systems-spawn-shield
+
+- **JK2MP** · Apply start or mode exceptions to the ordinary grant · partial · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::SpawnToPoint` · `systems.spawn-shield.mp.1`. SpawnToPoint restricts the quarter grant to arenaLoadout. Outcast ClientSpawn writes STAT_ARMOR from max health without that DM restriction. The explicit prediction arsenal remains separate. [Prior evidence](#academy-starting-shields)
+
+### Review systems-campaign-start
+
+- **JK2SP, JK3SP** · Choose a campaign entry and reject occupied candidates · partial · `src/game/Game_local.cpp:idGameLocal::SelectSpawnPoint` · `systems.campaign-start.sp.review1`. The SP selector takes the first start. The MP telefrag test does not provide named campaign entry and occupied-start retry. [Prior evidence](#scope-systems-campaign-start)
+
+### Review systems-client-end-frame
+
+- **JK2SP, JK3SP** · Order client effects and feedback before publishing health · partial · `src/game/Player.cpp:idPlayer::Think` · `systems.client-end-frame.sp.review1`. Think updates air and HUD on the player tick and Damage handles immediate feedback separately. No final post-world pass enforces the retail health and feedback order. [Prior evidence](#scope-systems-client-end-frame)
+- **JK2MP, JK3MP** · Order client effects and feedback before publishing health · partial · `src/game/Player.cpp:idPlayer::Think` · `systems.client-end-frame.mp.review2`. Think branches for spectators and updates air on the server. Snapshot publication and damage feedback are separate from that tick so final health ordering differs. [Prior evidence](#scope-systems-client-end-frame)
+
+### Review systems-server-cvar-change
+
+- **JK2MP, JK3MP** · Dispatch server setting changes and announce tracked values · partial · `src/game/Game_local.cpp:idGameLocal::SetServerInfo` · `systems.server-cvar-change.mp.review1`. SetServerInfo distributes changed settings. The native server dictionary does not perform the tracked-cvar announcements and shader remapping of G_UpdateCvars. [Prior evidence](#scope-systems-server-cvar-change)
+
+### Review systems-trajectory-sampling
+
+- **JK2SP, JK3SP** · Evaluate trajectory position and velocity at a requested time · partial · `src/game/Mover.cpp:idMover::BeginMove` · `systems.trajectory-sampling.sp.review1`. BeginMove programs native parametric movement. Evaluate samples bounded interpolation and extrapolation at endTimeMSec. This covers mover position, leaving arbitrary-time derivatives and gravity consumers outside this mapping. [Prior evidence](#scope-systems-trajectory-sampling)
+- **JK2MP, JK3MP** · Evaluate trajectory position and velocity at a requested time · partial · `src/game/Mover.cpp:idMover::BeginMove` · `systems.trajectory-sampling.mp.review2`. BeginMove programs native parametric movement. Evaluate samples bounded interpolation and extrapolation at endTimeMSec. This covers mover position, leaving arbitrary-time derivatives and gravity consumers outside this mapping. [Prior evidence](#scope-systems-trajectory-sampling)
+
+### Review systems-weapon-damage-stats
+
+- **JK2SP, JK3SP** · Credit damage and kills to mission weapon statistics · missing. Damage and kill processing do not accumulate a campaign weapon score from inflictor or damage type plus a kill bonus. Multiplayer awards cannot supply it. [Prior evidence](#scope-systems-weapon-damage-stats)
+
+### Review systems-weapon-use-time
+
+- **JK2SP, JK3SP** · Accrue equipped seconds in mission weapon statistics · missing. Think runs player timers without accumulating equipped seconds by weapon into mission statistics. Current weapon selection alone cannot recover this duration. [Prior evidence](#scope-systems-weapon-use-time)
+
+### Review systems-force-use-stats
+
+- **JK2SP** · Count campaign uses by Force power · partial · `src/game/jkx/weapon/WeaponSaber.cpp:SpendSaberThrowForce` · `systems.force-use-stats.sp.review1`. SpendSaberThrowForce increments forceUsed_saber_throw at launch. RecordPower rejects an Outcast campaign so ordinary powers lack the corresponding counter. [Prior evidence](#reverse-systems-force-use-stats)
+- **JK3SP** · Count campaign uses by Force power · partial · `src/game/jkx/jk3sp/script/Campaign.cpp:jkxCampaign::RecordPower` · `systems.force-use-stats.sp.review2`. RecordPower (2f656ea6c) counts local Academy casts from PlayerForce, Throw, Powers and ForceJump for the victory report. Saber throw counts separately and the per-site calls do not establish all activation paths. [Prior evidence](#reverse-systems-force-use-stats)
