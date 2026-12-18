@@ -4538,7 +4538,8 @@ Additional variants reviewed against `2909bd671`
 
 [Configure pickup auto-switch preference](#scope-presentation-auto-switch)
 
-- **JK2MP, JK3MP** · blocked. Q4 exposes ui_autoSwitch values 0–2 in src/ui/UserInterfaceRetained.cpp and idPlayer::AutoSwitchOnPickup consumes them. Menu cycling and labels belong to the unindexed engine control, separate from pickup policy.
+- **JK2MP** · partial · `presentation.auto-switch.mp.native`. The retained settings/game.rui action set.ui_autoSwitch reaches DispatchApplicationActions, validating and writing mode 0, 1 or 2 (fce16a706). This configures native choices, without proving that MP arena grants apply them or that Raven labels agree.
+- **JK3MP** · partial · `presentation.auto-switch.mp.native`. The retained settings/game.rui action set.ui_autoSwitch reaches DispatchApplicationActions, validating and writing mode 0, 1 or 2 (fce16a706). This configures native choices, without proving that MP arena grants apply them or that Raven labels agree.
 
 Additional variants reviewed against `2909bd671`
 
@@ -4747,11 +4748,11 @@ Additional variants reviewed against `2909bd671`
 [Select the crosshair graphic](#scope-presentation-crosshair-choice)
 
 - **JK2MP, JK3MP** · partial · `presentation.crosshair-choice.mp.owner1` · `src/game/MultiplayerGame.cpp:idMultiplayerGame::HandleRetainedMenuCommand`. PublishRetainedSettings lists crosshair materials. The crosshair command validates the index, uses zero for weapon defaults and updates g_crosshairCustomFile for the selected art. Classic rendering may substitute title art.
-- **JK3SP** · blocked. Session_menu.cpp MainMenuFindCrosshair wraps stock material keys and MainMenuPublishCrosshair sets the preview and g_crosshairCustomFile (5db388656). This SP picker is outside the indexed game module.
+- **JK3SP** · partial · `presentation.crosshair-choice.sp.native`. HandleRetainedGameRequest selects a material from the stock dictionary. MainMenuPublishCrosshair updates crossImage and g_crosshairCustomFile (5db388656). This handles menu selection and preview, without proof of a matching Classic reticle or Raven indices.
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2SP** · blocked. Session_menu.cpp MainMenuFindCrosshair wraps stock material keys and MainMenuPublishCrosshair sets the preview and g_crosshairCustomFile (5db388656). This SP picker is outside the indexed game module.
+- **JK2SP** · partial · `presentation.crosshair-choice.sp.native`. HandleRetainedGameRequest selects a material from the stock dictionary. MainMenuPublishCrosshair updates crossImage and g_crosshairCustomFile (5db388656). This handles menu selection and preview, without proof of a matching Classic reticle or Raven indices.
 
 ### Implementation presentation-demo-list
 
@@ -4783,7 +4784,8 @@ Additional variants reviewed against `2909bd671`
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2SP, JK3SP** · blocked. StartMenu and HandleGuiCommands in idGameLocal return NULL in SP. Session_menu.cpp delivers pointer and key events to guiActive or a retained card. That engine input ownership is outside the game index.
+- **JK2SP** · partial · `presentation.display-input.sp.native`. Session_menu.cpp MenuEvent routes input to active menus including guiActive->HandleEvent. This is native event delivery, without the retail display-capture and owner-draw mapping.
+- **JK3SP** · partial · `presentation.display-input.sp.native`. Session_menu.cpp MenuEvent routes input to active menus including guiActive->HandleEvent. This is native event delivery, without the retail display-capture and owner-draw mapping.
 
 ### Implementation presentation-disruptor-beam
 
@@ -5225,17 +5227,19 @@ Additional variants reviewed against `2909bd671`
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2SP** · blocked. idSessionLocal::DispatchCommand and HandleMainMenuCommands consume SP GUI requests outside the game index. The Academy mission page dispatcher does not own the Outcast menu.
+- **JK2SP** · partial · `presentation.menu-actions.sp.native`. MenuEvent routes the returned GUI command to DispatchCommand and HandleMainMenuCommands. This is an engine action adapter, without Raven Item_RunScript syntax or complete keyboard mapping.
 
 ### Implementation presentation-menu-bind
 
 [Capture and update input bindings](#scope-presentation-menu-bind)
 
-- **JK2MP, JK3SP, JK3MP** · blocked. Session_menu.cpp controlsBind and controlsResetKeyboard update idKeyInput and refresh GUI binding names. Conflict and default policy are engine-side outside the gameplay index.
+- **JK2MP** · partial · `presentation.menu-bind.mp.native`. Session_menu.cpp HandleRetainedControlsRequest arms a focused binding row or requests defaults. RetainedControlsKey then calls idKeyInput::UnbindBinding and BindForMenu and refreshes binding names. Native conflict and default policy need an engine-index review.
+- **JK3SP** · partial · `presentation.menu-bind.sp.native`. Session_menu.cpp HandleRetainedControlsRequest arms a focused binding row or requests defaults. RetainedControlsKey then calls idKeyInput::UnbindBinding and BindForMenu and refreshes binding names. Native conflict and default policy need an engine-index review.
+- **JK3MP** · partial · `presentation.menu-bind.mp.native`. Session_menu.cpp HandleRetainedControlsRequest arms a focused binding row or requests defaults. RetainedControlsKey then calls idKeyInput::UnbindBinding and BindForMenu and refreshes binding names. Native conflict and default policy need an engine-index review.
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2SP** · blocked. Session_menu.cpp controlsBind and controlsResetKeyboard update idKeyInput and refresh GUI binding names. Conflict and default policy are engine-side outside the gameplay index.
+- **JK2SP** · partial · `presentation.menu-bind.sp.native`. Session_menu.cpp HandleRetainedControlsRequest arms a focused binding row or requests defaults. RetainedControlsKey then calls idKeyInput::UnbindBinding and BindForMenu and refreshes binding names. Native conflict and default policy need an engine-index review.
 
 ### Implementation presentation-menu-cinematic
 
@@ -5263,22 +5267,23 @@ Additional variants reviewed against `2909bd671`
 [Limit and commit editable menu fields](#scope-presentation-menu-edit)
 
 - **JK2MP, JK3MP** · partial · `presentation.menu-edit.mp.owner1` · `src/game/MultiplayerGame.cpp:idMultiplayerGame::DisableMenu`. Stock menu close conditionally commits gui_ui_name and gui_ui_clan. Retained controls write directly and skip this copy. PublishRetainedSettings bounds displayed text. General edit limits and IME behavior remain engine-side.
-- **JK3SP** · blocked. The SP campaign page handles action buttons. Editable fields run through ui/retained/Interaction.cpp editing buffers and focus transitions outside the gameplay index.
+- **JK3SP** · partial · `presentation.menu-edit.sp.native`. Retained text fields use byte-bounded edit buffers, validated input and selection replacement (e79fa3e73). Raven separates visible-character limits from the actual field capacity, a distinction not proven by this adapter.
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2SP** · blocked. Interaction.cpp routes text input to editing buffers and enforces byte bounds. The control editing owner is outside the indexed SP game hooks.
+- **JK2SP** · partial · `presentation.menu-edit.sp.native`. Retained text fields use byte-bounded edit buffers, validated input and selection replacement (e79fa3e73). Raven separates visible-character limits from the actual field capacity, a distinction not proven by this adapter.
 
 ### Implementation presentation-menu-focus
 
 [Transfer menu focus and pointer capture](#scope-presentation-menu-focus)
 
-- **JK2MP, JK3MP** · blocked. ui/retained/Interaction.cpp Input, ResolvePendingFocus and CancelGesture own control focus and pointer capture. The game receives commands after dispatch, so the control owner is outside the gameplay index.
+- **JK2MP** · partial · `presentation.menu-focus.mp.native`. Runtime.cpp sends fresh bounds to Interaction::SetBounds. ResolvePendingFocus then chooses focus and CancelGesture releases input capture (e79fa3e73). Retail leave-focus callbacks require additional binding evidence.
+- **JK3MP** · partial · `presentation.menu-focus.mp.native`. Runtime.cpp sends fresh bounds to Interaction::SetBounds. ResolvePendingFocus then chooses focus and CancelGesture releases input capture (e79fa3e73). Retail leave-focus callbacks require additional binding evidence.
 - **JK3SP** · partial · `presentation.menu-focus.sp.owner1` · `src/game/jkx/jk3sp/script/Campaign.cpp:UpdatePointer`. HandleInput updates the campaign cursor and hit-tests the active page. General key binding and drag capture are separate.
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2SP** · blocked. Retained Runtime.cpp supplies focus bounds and calls Interaction::Input. ResolvePendingFocus and CancelGesture own focus changes outside the game index.
+- **JK2SP** · partial · `presentation.menu-focus.sp.native`. Runtime.cpp sends fresh bounds to Interaction::SetBounds. ResolvePendingFocus then chooses focus and CancelGesture releases input capture (e79fa3e73). Retail leave-focus callbacks require additional binding evidence.
 
 ### Implementation presentation-menu-groups
 
@@ -5294,12 +5299,13 @@ Additional variants reviewed against `2909bd671`
 
 [Position typed menu controls](#scope-presentation-menu-layout)
 
-- **JK2MP, JK3MP** · blocked. ui/retained/Runtime.cpp uses Rml boxes and bounds passed into Interaction::SetBounds. Parent and child control positioning is an engine UI decision outside the gameplay index.
+- **JK2MP** · partial · `presentation.menu-layout.mp.native`. UpdateInteraction derives projected rectangles from Rml elements and supplies fresh layout to SetBounds before focus resolution. The engine adapter does not directly interpret Raven rectcvar and offset fields.
+- **JK3MP** · partial · `presentation.menu-layout.mp.native`. UpdateInteraction derives projected rectangles from Rml elements and supplies fresh layout to SetBounds before focus resolution. The engine adapter does not directly interpret Raven rectcvar and offset fields.
 - **JK3SP** · partial · `presentation.menu-layout.sp.owner1` · `src/game/jkx/jk3sp/script/Campaign.cpp:MenuQuad`. Campaign::Draw routes selected menu graphics through a scaled 640 by 480 rectangle transform. Generic typed item parsing remains separate.
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2SP** · blocked. Runtime.cpp calculates retained layout and sends rectangles to Interaction::SetBounds. SP does not dispatch these menus to the game-side Academy selection view.
+- **JK2SP** · partial · `presentation.menu-layout.sp.native`. UpdateInteraction derives projected rectangles from Rml elements and supplies fresh layout to SetBounds before focus resolution. The engine adapter does not directly interpret Raven rectcvar and offset fields.
 
 ### Implementation presentation-menu-lifecycle
 
@@ -5310,7 +5316,7 @@ Additional variants reviewed against `2909bd671`
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2SP** · blocked. idGameLocal::StartMenu explicitly returns NULL in SP. idSessionLocal::StartMenu controls native menu activation and replacement outside the gameplay index.
+- **JK2SP** · partial · `presentation.menu-lifecycle.sp.native`. idGameLocal::StartMenu returns NULL for SP, so idSessionLocal opens and exits the actual main-menu context. Raven menu-set loading and exact stack cleanup are separate.
 
 ### Implementation presentation-menu-list
 
@@ -5321,7 +5327,7 @@ Additional variants reviewed against `2909bd671`
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2SP** · blocked. The native session builds feeder-like lists including BuildRetainedSaveList and selection callbacks. Generic row feeding needs engine UI scope, independent of the Academy mission list.
+- **JK2SP** · partial · `presentation.menu-list.sp.native`. The load page populates visible rows from the save directory and handles selected row requests. This is a concrete native list feeder, without general retail feeder ID dispatch.
 
 ### Implementation presentation-menu-model-choice
 
@@ -5333,11 +5339,13 @@ Additional variants reviewed against `2909bd671`
 
 [Cycle discrete menu options](#scope-presentation-menu-option)
 
-- **JK2MP, JK3SP, JK3MP** · blocked. Interaction::ChoiceKey and OpenChoicePopup in ui/retained/Interaction.cpp own selection over enabled options. The game receives the resulting index and cannot establish inverse or wrapping semantics.
+- **JK2MP** · partial · `presentation.menu-option.mp.native`. Interaction::Input directs horizontal keys to ChoiceKey. Eligible options wrap modulo their count and a missing current value selects first or last (e79fa3e73). This is an engine control owner. Inverted yes/no mapping requires a separate binding check.
+- **JK3SP** · partial · `presentation.menu-option.sp.native`. Interaction::Input directs horizontal keys to ChoiceKey. Eligible options wrap modulo their count and a missing current value selects first or last (e79fa3e73). This is an engine control owner. Inverted yes/no mapping requires a separate binding check.
+- **JK3MP** · partial · `presentation.menu-option.mp.native`. Interaction::Input directs horizontal keys to ChoiceKey. Eligible options wrap modulo their count and a missing current value selects first or last (e79fa3e73). This is an engine control owner. Inverted yes/no mapping requires a separate binding check.
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2SP** · blocked. Interaction::ChoiceKey and OpenChoicePopup in ui/retained/Interaction.cpp own selection over enabled options. The game receives the resulting index and cannot establish inverse or wrapping semantics.
+- **JK2SP** · partial · `presentation.menu-option.sp.native`. Interaction::Input directs horizontal keys to ChoiceKey. Eligible options wrap modulo their count and a missing current value selects first or last (e79fa3e73). This is an engine control owner. Inverted yes/no mapping requires a separate binding check.
 
 ### Implementation presentation-menu-override
 
@@ -5387,27 +5395,30 @@ Additional variants reviewed against `2909bd671`
 [Apply menu command and cvar writes](#scope-presentation-menu-script-state)
 
 - **JK2MP, JK3MP** · partial · `presentation.menu-script-state.mp.owner1` · `src/game/MultiplayerGame.cpp:idMultiplayerGame::HandleRetainedMenuCommand`. The retained command dispatcher applies validated appearance, color and crosshair choices through cvars and routes buy and vote actions. It does not interpret arbitrary retail command scripts.
-- **JK3SP** · blocked. Session_menu.cpp commits game options including g_crosshairCustomFile and previews. General cvar command execution belongs to the engine GUI, separate from the campaign selection state.
+- **JK3SP** · partial · `presentation.menu-script-state.sp.native`. DispatchApplicationActions validates typed player-setting proposals, writes corresponding cvars and checks readback. DispatchCommand routes GUI commands through named handlers, without arbitrary Raven script execution.
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2SP** · blocked. Session_menu.cpp commits game options including g_crosshairCustomFile and previews. General cvar command execution belongs to the engine GUI, separate from the campaign selection state.
+- **JK2SP** · partial · `presentation.menu-script-state.sp.native`. DispatchApplicationActions validates typed player-setting proposals, writes corresponding cvars and checks readback. DispatchCommand routes GUI commands through named handlers, without arbitrary Raven script execution.
 
 ### Implementation presentation-menu-slider
 
 [Map slider input to a bounded value](#scope-presentation-menu-slider)
 
-- **JK2MP, JK3SP, JK3MP** · blocked. ui/retained/Interaction.cpp Input routes directional controls to SliderKey and tracks pointer fractions and drag previews. Slider bounds and quantization belong to this unindexed engine UI layer.
+- **JK2MP** · partial · `presentation.menu-slider.mp.native`. Input routes directional keys to SliderKey. Home and End select bounds and arrow and page inputs propose the next tick (e79fa3e73). Raven thumb and page step timing have not been compared.
+- **JK3SP** · partial · `presentation.menu-slider.sp.native`. Input routes directional keys to SliderKey. Home and End select bounds and arrow and page inputs propose the next tick (e79fa3e73). Raven thumb and page step timing have not been compared.
+- **JK3MP** · partial · `presentation.menu-slider.mp.native`. Input routes directional keys to SliderKey. Home and End select bounds and arrow and page inputs propose the next tick (e79fa3e73). Raven thumb and page step timing have not been compared.
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2SP** · blocked. ui/retained/Interaction.cpp Input routes directional controls to SliderKey and tracks pointer fractions and drag previews. Slider bounds and quantization belong to this unindexed engine UI layer.
+- **JK2SP** · partial · `presentation.menu-slider.sp.native`. Input routes directional keys to SliderKey. Home and End select bounds and arrow and page inputs propose the next tick (e79fa3e73). Raven thumb and page step timing have not been compared.
 
 ### Implementation presentation-menu-sound
 
 [Control menu speech and loops](#scope-presentation-menu-sound)
 
-- **JK2MP, JK3MP** · blocked. Interaction::Cue and TakeCues in ui/retained/Interaction.cpp enqueue control feedback. Menu voice channels and looping playback require the engine audio consumer outside the gameplay index.
+- **JK2MP** · partial · `presentation.menu-sound.mp.native`. Retained input drains PlayCues after dispatch. An activation takes priority over a focus change and the current sound world plays the selected shader. This covers focus sound only, without authored menu loops or Raven voice suppression.
+- **JK3MP** · partial · `presentation.menu-sound.mp.native`. Retained input drains PlayCues after dispatch. An activation takes priority over a focus change and the current sound world plays the selected shader. This covers focus sound only, without authored menu loops or Raven voice suppression.
 - **JK3SP** · partial · `presentation.menu-sound.sp.owner1` · `src/game/jkx/jk3sp/script/Campaign.cpp:jkxCampaign::HandleInput`. Accepting a mission plays the selected voice on the radio channel. Rejection, focus and looping menu cues remain separate.
 
 Additional variants reviewed against `2909bd671`
