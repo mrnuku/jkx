@@ -900,3 +900,146 @@ These definitions already had candidate assignments. The findings below confirm 
 - unresolved · JK2SP × 1, JK3SP × 1 · `PM_BrokenParryForAttack`. M021 groups both break helpers. WP_SaberDamageTrace maps the attacking startQuad to LS_V1 variants here. The registered broken-response outcome only covers a defending quadrant mapped to LS_H1. Separate attacker recoil or identify its owning outcome.
 - unresolved · JK2SP × 1 · `PM_SaberInDeflect`. The Outcast PM_SaberInDeflect predicate includes LS_D1_B_ but AI_Jedi.cpp only declares it and comments out the test. No active caller identified. Academy PM_SaberCanInterruptMove cannot establish Outcast reachability.
 - unresolved · JK3SP × 1 · `PM_SaberStartTransAnim`. M011 references PM_SaberStartTransAnim, but PM_SetAnimFinal uses this helper to multiply playback speed by override, equipped hilt and style factors. The registered chain-link outcome chooses an intermediate move. Identify the playback-rate owner separately.
+
+### Retail first motion
+
+Trace command restrictions and mounted control separately from native movement execution. Actor, rider and vehicle ownership require independent comparison.
+
+- excluded · JK2MP × 27 · `AddFloat`, `sin`, `vsprintf`. bg_lib supplies VM fallback libc, numeric and formatting primitives. Porting the QVM runtime is outside the native game module.
+- excluded · JK2MP × 6, JK3MP × 6 · `BG_Alloc`, `BG_StringAlloc`, `BG_TempFree`. BG arena and scratch allocator methods back bot and configuration parsing. Heap layout is outside gameplay scope.
+- supporting `player.network-appearance` · JK3MP × 2 · `BG_FileExists`, `BG_ModelCache`. Probe and precache candidate Ghoul2 models before player registration or Siege equipment setup.
+- supporting `world.emplacement` · JK3MP × 1, JK3SP × 1 · `BG_EmplacedView`. Constrain mounted yaw to the authored arc and report excess turn to the caller.
+- new `weapon.item-definitions` · JK2MP × 5, JK2SP × 3, JK3MP × 6, JK3SP × 3 · `BG_FindItem`, `BG_FindItemForWeapon`, `FindItemForWeapon`. Resolve table rows by name, pickup type or weapon tag for grants and inventory checks.
+- supporting `force.eligibility` · JK2MP × 1, JK3MP × 1 · `BG_CanUseFPNow`. BG_CanUseFPNow filters state and match restrictions before Force activation.
+- new `force.mp-validation` · JK2MP × 1 · `BG_LegalizedForcePowers`. Enforce rank budget, team alignment and disabled powers on an incoming MP build string independently of the menu.
+- supporting `force.eligibility` · JK2MP × 1, JK3MP × 1 · `BG_HasYsalamiri`. The Ysalamiri predicate suppresses powers and feeds client feedback.
+- supporting `force.selector-cycle` · JK2MP × 1, JK3MP × 1 · `BG_ProperForceIndex`. BG_CycleForce and CG_DrawForceSelect translate sorted and internal power positions.
+- supporting `presentation.mp-holdables` · JK3MP × 1 · `BG_IsItemSelectable`. BG_CycleInven and the selector use this filter before accepting a holdable.
+- supporting `player.network-appearance` · JK3MP × 1 · `BG_IsValidCharacterModel`. BG_ValidateSkinForTeam and CG_RegisterClientModelname check eligible player models.
+- supporting `network.command-replay` · JK2MP × 1, JK3MP × 1 · `BG_PlayerTouchesItem`. G_TouchTriggers and CG_TouchItem share the pickup overlap test.
+- new `modes.map-rotation` · JK3MP × 1 · `BG_GetGametypeForString`. Convert an arena mode string for game-type caching and vote validation.
+- supporting `combat.pain` · JK2MP × 1 · `BG_AddPainTwitch`. BG_G2PlayerAngles adds a timed angular reaction to received pain feedback.
+- new `player.network-pose` · JK2MP × 2, JK3MP × 4 · `BG_G2ClientNeckAngles`, `BG_G2ClientSpineAngles`, `BG_G2PlayerAngles`, `BG_SwingAngles`. Render and server pose updates derive spine, neck and model axes from player or NPC state before attaching equipment.
+- supporting `player.network-animation` · JK3MP × 1 · `BG_FixWeaponAttackAnim`. Select the weapon-dependent attack clip for remote skeletal playback.
+- supporting `combat.death-pose` · JK2MP × 1, JK2SP × 1, JK3MP × 2, JK3SP × 1 · `BG_InDeathAnim`, `BG_InSpecialDeathAnim`, `PM_InSpecialDeathAnim`. Distinguish ordinary or exceptional death clips from live locomotion.
+- supporting `saber.lock-pose` · JK3MP × 2, JK3SP × 2 · `BG_InSaberLock`, `BG_InSaberLockOld`, `PM_InSaberLock`, `PM_InSaberLockOld`. Identify the active lock frame family including legacy lock animations.
+- supporting `saber.lock-release` · JK3MP × 3, JK3SP × 4 · `BG_SaberLockBreakAnim`, `PM_SaberLockBreakAnim`, `PM_SuperBreakWinAnim`. Classify win, loss and break animations before leaving paired combat.
+- supporting `saber.broken-response` · JK3MP × 2 · `BG_BrokenParryForAttack`, `BG_BrokenParryForParry`. Select the broken response to an attack or parry using its movement quadrant.
+- supporting `saber.knockaway` · JK3MP × 1 · `BG_KnockawayForParry`. Translate the original parry direction to the corresponding knockaway.
+- supporting `player.get-up` · JK2SP × 1, JK3MP × 3, JK3SP × 6 · `BG_InKnockDown`, `PM_GetupAnimNoMove`, `PM_KnockDownAnim`. Separate grounded knockdown, ordinary recovery and optional rolling or Force-assisted get-up eligibility.
+- new `player.mp-flip-pose` · JK2MP × 2, JK3MP × 4 · `BG_DirectFlippingAnim`, `BG_FlipPart`, `BG_FlippingAnim`, `BG_InBackFlip`. Identify airborne flip clips and the phase of a flip during command arbitration.
+- supporting `player.academy-traversal` · JK3SP × 4 · `PM_CheckGrabWall`, `PM_InBackFlip`, `PM_InButterfly`, `PM_InReboundRelease`. PM_CheckJump and movement processing classify wall holds, releases, vertical runs and flips before applying traversal adjustments.
+- supporting `player.mp-taunt` · JK3MP × 1, JK3SP × 1 · `BG_FullBodyTauntAnim`. Recognize full-body gestures when arbitration checks animation ownership.
+- supporting `saber.kata` · JK3MP × 2, JK3SP × 5 · `BG_InKataAnim`, `PM_CheckStaffKata`, `PM_SaberMoveOkayForKata`. Filter existing kata state and supported stance before entering staff or dual special attacks.
+- supporting `saber.phase` · JK2MP × 2, JK3MP × 6, JK3SP × 2 · `BG_InExtraDefenseSaberMove`, `BG_SaberInSpecialAttack`, `PM_SaberInAttackPure`. Classify active attack, defense, return and transition phases for saber command arbitration.
+- new `saber.stab-down` · JK3MP × 1, JK3SP × 3 · `BG_StabDownAnim`, `PM_CheckStabDown`, `PM_GoingToAttackDown`, `PM_StabDownAnim`. Test a downed target and recognize the resulting downward finisher independently of ordinary directional cuts.
+- new `saber.kick-selection` · JK3MP × 1, JK3SP × 10 · `BG_KickMove`, `PM_CheckAltKickAttack`, `PM_TryAirKick`. Check eligible opponents and choose grounded, airborne or multi-target kicks before contact timing.
+- new `saber.ready-pose` · JK2MP × 1, JK3MP × 2, JK3SP × 1 · `BG_InSaberStandAnim`, `BG_SaberStanceAnim`, `PM_ReadyPoseForSaberAnimLevel`. Resolve the saber-ready animation from current stance or style.
+- supporting `player.roll` · JK2SP × 1, JK3MP × 4, JK3SP × 3 · `BG_InRoll2`, `G_StartRoll`, `PM_RollingAnim`. Identify or start the roll pose for a roll request.
+- supporting `player.slope-poses` · JK2SP × 3, JK3MP × 2, JK3SP × 3 · `BG_InSlopeAnim`, `PM_AnglesForSlope`, `PM_InSlopeAnim`, `PM_ResetAnkleAngles`. Classify slope poses and adjust or reset leg alignment to a support plane.
+- new `player.walk-classification` · JK3MP × 1 · `PM_WalkingAnim`. Identify walking poses for multiplayer movement and animation decisions.
+- supporting `saber.deflect` · JK3MP × 1 · `PM_SaberDeflectionForQuad`. Choose the deflected move from the incoming quadrant.
+- excluded · JK2MP × 1, JK3MP × 1, JK3SP × 1 · `BG_ExternThisSoICanRecompileInDebug`, `PM_DebugLegsAnim`. Debug-only animation diagnostics or recompilation stub, independent of movement execution.
+- new `player.animation-timescale` · JK2SP × 1, JK3SP × 1 · `PM_GetTimeScaleMod`. Derive animation playback time scaling before applying a campaign animation.
+- supporting `saber.special-pose` · JK2MP × 2, JK3MP × 2, JK3SP × 3 · `PM_ForceJumpingAnim`, `PM_JumpingAnim`, `PM_SpinningAnim`. Test animated jump, spin or Force ownership separately from the active saber move.
+- supporting `player.duck` · JK3MP × 1 · `BG_CrouchAnim`. Classify a crouched animation for posture checks.
+- new `player.animation-events` · JK3MP × 3 · `BG_ParseAnimationEvtFile`, `CheckAnimFrameForEventType`, `ParseAnimationEvtBlock`. Parse model event timing and retain the intended event of each type per frame.
+- new `player.animation-library` · JK2MP × 2, JK2SP × 4, JK3MP × 9, JK3SP × 5 · `BG_AnimLength`, `BG_ParseAnimationFile`, `PM_ValidateAnimRange`. Resolve animation library availability, frame spans and timing for the current model.
+- supporting `player.channel-holds` · JK2MP × 1, JK2SP × 1, JK3MP × 5, JK3SP × 1 · `BG_SetAnimFinal`, `BG_StartLegsAnim`, `PM_StartLegsAnim`. Assign or complete independent legs and torso timers before accepting replacement animation.
+- new `player.limb-ik` · JK3MP × 1, JK3SP × 1 · `BG_IK_MoveArm`, `BG_IK_MoveLimb`. Drive the constrained limb toward its target using the active rig.
+- new `vehicle.walker-pose` · JK3MP × 1 · `BG_G2ATSTAngles`. Resolve walker rig orientation for client and server pose construction.
+- new `player.network-pose` · JK3MP × 1 · `BG_UpdateLookAngles`. Blend the head look direction consumed by BG_G2PlayerAngles.
+- supporting `saber.attack-motion` · JK3MP × 2, JK3SP × 2 · `PM_AdjustAnglesForDualJumpAttack`, `PM_AdjustAnglesForSpinProtect`, `PM_CmdForSaberMoves`. Translate active saber specials into constrained movement or facing for the current animation phase.
+- supporting `player.mp-taunt` · JK3MP × 1 · `PM_Animate`. Handle gesture input during movement with mounted and hand-state restrictions.
+- supporting `network.command-replay` · JK3MP × 1 · `PM_BGEntForNum`. Map shared pmove entity references to server or predicted entity storage.
+- supporting `player.network-animation` · JK3MP × 1 · `PM_CanSetWeaponAnims`. PM_Weapon checks animation ownership before overwriting weapon channels.
+- new `vehicle.flight-control` · JK2SP × 1, JK3MP × 5, JK3SP × 4 · `PM_FlyVehicleMove`, `PM_SetVehicleAngles`, `PM_pitch_roll_for_slope`. Sample hover support, orient the vehicle and enforce controlled turns during vehicle pmove.
+- new `vehicle.rider-weapon` · JK3MP × 3, JK3SP × 3 · `PM_CheckInVehicleSaberAttackAnim`, `PM_VehicleWeapon`, `PM_WeaponOkOnVehicle`. Choose an allowed rider weapon or fallback and manage its mounted animation.
+- new `vehicle.mounted-aim` · JK3MP × 1 · `BG_VehTraceFromCamPos`. Trace from the chase camera and compensate for mounted muzzle or target motion before firing.
+- supporting `weapon.rocket` · JK3MP × 1 · `PM_RocketLock`. Update acquisition and lock timing during the charged shot.
+- supporting `player.force-jump` · JK2SP × 1, JK3MP × 1, JK3SP × 5 · `G_GroundDistance`, `PM_PredictJumpSafe`, `PM_SetJumped`. Check elevation and launch restrictions and preserve the takeoff reference for later movement.
+- new `player.flight-dispatch` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `PM_SetSpecialMoveValues`. Set the movement solver mode from actor flight state. Academy also distinguishes vehicle hover and fighter flight and exempts actual MP players.
+- new `player.use-repeat` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `PM_Use`. Debounce held use requests before emitting another use event.
+- new `vehicle.hyperspace` · JK3MP × 2 · `PM_VehFaceHyperspacePoint@1`, `PM_VehFaceHyperspacePoint@2`. Constrain ship facing to the hyperspace target before the transfer.
+- new `vehicle.mounted-aim` · JK3MP × 1 · `PM_VehicleViewAngles`. Apply pilot view constraints when translating a rider command to vehicle control.
+- supporting `player.swim` · JK2SP × 1, JK3SP × 1 · `PM_SetWaterHeight`. Sample water height relative to the actor to determine immersion.
+- supporting `player.collision-impact` · JK3MP × 1 · `Client_CheckImpactBBrush`. PM_ClientImpact checks a destructible brush before allowing impact movement to continue.
+- supporting `player.idle-variation` · JK3MP × 2 · `G_ActionButtonPressed`, `G_StandingAnim`. G_CheckClientIdle examines movement buttons and eligible idle stances before playing idle variations.
+- new `weapon.immediate-fire` · JK3MP × 1 · `G_CheapWeaponFire`. PM_Weapon forwards a fire event to immediate server weapon execution where the ordinary event path is bypassed.
+- new `player.hazard-loop` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `G_SetClientSound`. Assign or clear the damaging-liquid sound loop separately from periodic health loss.
+- supporting `network.special-broadcast` · JK2MP × 2 · `G_UpdateForceSightBroadcasts`, `G_UpdateJediMasterBroadcasts`. G_UpdateClientBroadcasts adds special spectator visibility for the Jedi Master or Force Sight.
+- excluded · JK3MP × 1 · `G_VehicleAttachDroidUnit`. The direct g_active droid attachment call is commented out. The function alone cannot establish this rider path.
+- supporting `presentation.hit-feedback` · JK2MP × 2, JK2SP × 1, JK3MP × 2, JK3SP × 1 · `P_DamageFeedback`, `P_SetTwitchInfo`. ClientEndFrame packages received damage direction, intensity or twitch for player feedback.
+- new `combat.environment` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `P_WorldEffects`. Client frame processing applies recurring drowning or damaging-liquid exposure independently of impact damage.
+- new `player.movement-trace` · JK3MP × 1 · `SV_PMTrace`. Provide the authoritative trace hook used by player movement.
+- new `modes.spectator-follow` · JK2MP × 1, JK3MP × 1 · `SpectatorClientEndFrame`. ClientEndFrame copies the followed player state or leaves follow mode if the subject is no longer valid.
+- new `combat.corpse-queue` · JK2MP × 3, JK3MP × 4 · `BodySink`, `CopyToBodyQue`, `InitBodyQue`, `MaintainBodyQueue`. Initialize and recycle MP corpse slots during respawn or team transition, with timed sinking and removal.
+- new `network.userinfo` · JK2MP × 1, JK3MP × 3 · `ClientCleanName`, `G_ValidateUserinfo`, `Svcmd_ToggleUserinfoValidation_f`. Sanitize player names and in Academy apply configurable validation before publishing user information.
+- new `network.client-admission` · JK2MP × 1, JK3MP × 2 · `ClientConnect`, `CompareIPs`. Validate a new client or bot before allocating play state, including Academy address comparison.
+- excluded · JK2MP × 1, JK3MP × 1 · `G_DebugWrite`. Debug file logging is independent of client connection policy.
+- new `modes.master-saber` · JK2MP × 3, JK3MP × 3 · `JMSaberThink`, `JMSaberTouch`, `SP_info_jedimaster_start`. Install the neutral saber pickup and maintain its touch and respawn behavior.
+- supporting `modes.duel-start` · JK3MP × 3 · `SP_info_player_duel`, `SP_info_player_duel1`, `SP_info_player_duel2`. Register duel and role-specific player start markers for arena selection.
+- new `modes.team-spawn` · JK2MP × 2, JK3MP × 2 · `SP_info_player_imperial`, `SP_info_player_rebel`, `SP_info_player_start_blue`, `SP_info_player_start_red`. Register faction and team starts for subsequent spawn selection.
+- supporting `modes.intermission-pose` · JK2MP × 1, JK3MP × 3 · `SP_info_player_intermission`, `SP_info_player_intermission_blue`, `SP_info_player_intermission_red`. Supply shared or team-specific intermission camera markers.
+- excluded · JK2MP × 1, JK3MP × 1 · `SelectNearestDeathmatchSpawnPoint`. SelectSpawnPoint returns SelectRandomFurthestSpawnPoint before the commented proximity reroll code.
+- supporting `modes.start-occupancy` · JK3MP × 1 · `SpotWouldTelefrag2`. Check overlap before MoveOwner or scripted solidity changes make the destination solid.
+- new `modes.team-leader` · JK2MP × 1, JK3MP × 1 · `TeamLeader`. SetTeam searches current team leadership before transferring leader status.
+- new `modes.master-saber` · JK3MP × 1 · `SelectRandomDeathmatchSpawnPoint`. Academy G_InitGame selects a random spawn for a missing Jedi Master saber. Ordinary player starts use the furthest selector.
+- excluded · JK2MP × 1 · `SelectRandomDeathmatchSpawnPoint`. Outcast SelectSpawnPoint returns the furthest selector. The older random reroll is commented out.
+- new `weapon.pickup-touch` · JK2SP × 2, JK3SP × 2 · `BG_CanItemBeGrabbed`, `BG_PlayerTouchesItem`. Gate client-side pickup through distance and item eligibility before reporting the predicted event.
+- supporting `systems.save` · JK2SP × 6, JK3SP × 4 · `sg_export`, `sg_import`, `sg_import@2`. Paired campaign save import and export methods serialize animation, player or vehicle data. Member encoding is not a new game decision.
+- supporting `player.local-events` · JK2SP × 1, JK3SP × 1 · `AddEventToPlayerstate`. Append an event to the cyclic player-state queue for client consumption.
+- unresolved · JK2SP × 1, JK3SP × 1 · `CurrentPlayerstateEvent`. The accessor reads the last ring entry, but no indexed live caller establishes which event consumes it.
+- supporting `player.academy-traversal` · JK3SP × 3 · `G_ForceWallJumpStrength`, `PM_AdjustAnglesForLongJump`, `PM_AdjustAnglesForWallRunUpFlipAlt`. Supply rebound strength and constrain facing through wall exits and long leaps.
+- supporting `player.get-up` · JK2SP × 1, JK3SP × 2 · `G_MinGetUpTime`, `PM_AdjustAnglesForKnockdown`. Keep the player facing within recovery constraints until the applicable get-up window.
+- new `saber.kick-selection` · JK3SP × 1 · `PM_AdjustAnglesForBFKick`. G_CheckClampUcmd fixes orientation during the selected back-front kick.
+- new `saber.grapple` · JK3SP × 3 · `G_GrabClient`, `PM_AdjustAnglesForGrapple`, `PM_TryGrab`. Check and align a valid victim for the close-range grapple command.
+- new `player.monster-capture` · JK3SP × 1 · `PM_AdjustAnglesForHeldByMonster`. G_HeldByMonster constrains victim orientation while another actor owns movement.
+- new `saber.stab-down` · JK3SP × 1 · `PM_AdjustAnglesForStabDown`. Apply the dedicated facing adjustment during the grounded finisher.
+- new `saber.pull-attack` · JK3SP × 3 · `G_PullAttack`, `PM_AdjustAnglesToPuller`, `PM_CheckPullAttack`. Gate the special Force pull attack and coordinate the puller and target commands during its approach.
+- supporting `player.view-input` · JK3SP × 1 · `PM_LockAngles`. G_CheckClampUcmd preserves authored facing when control of view angles is restricted.
+- unresolved · JK2SP × 1, JK3SP × 1 · `PM_ScaleUcmd`. Vehicle pitch-rate scaling exists in PM_ScaleUcmd, but an active command consumer is unconfirmed.
+- new `player.turn-pose` · JK2SP × 3, JK3SP × 3 · `PM_GetTurnAnim`, `PM_StandingAnim`, `PM_TurnAnimForLegsAnim`. CG_PlayerAnimation and torso processing classify standing clips and choose matching directional turn animations.
+- new `player.wind-pose` · JK3SP × 1 · `TorsoAgainstWindTest`. PM_TorsoAnimation can substitute an environmental wind reaction when the player is free to pose.
+- new `saber.backflip-attack` · JK3SP × 2 · `PM_CheckBackflipAttackMove`, `PM_SaberBackflipAttackMove`. Select a backward acrobatic attack in movement processing rather than an ordinary backward cut.
+- supporting `saber.flip` · JK3SP × 1 · `PM_CheckFlipOverAttackMove`. PM_SaberAttackForMovement and aim-dependent targeting check the flip-over attack.
+- supporting `saber.strong-leap` · JK3SP × 1 · `PM_CheckJumpForwardAttackMove`. Check the forward jumping attack request before directional attack selection.
+- supporting `saber.lunge` · JK3SP × 1 · `PM_CheckLungeAttackMove`. Gate a lunge from the current input and movement state.
+- new `saber.parry-counter` · JK3SP × 1 · `PM_CheckPlayerAttackFromParry`. PM_SaberAttackForMovement checks the current parry for a counterattack opportunity.
+- new `saber.dual-mirror` · JK3SP × 1 · `PM_CanDoDualDoubleAttacks`. Check hilt permission and nearby opposing targets before substituting a dual directional attack.
+- new `saber.guard-eligibility` · JK3SP × 2 · `PM_CheckClearSaberBlock`, `PM_SaberBlocking`. Clear obsolete block state and determine whether the current saber action permits defense.
+- new `saber.inverted-attack` · JK3SP × 1 · `PM_CheckUpsideDownAttack`. PM_WeaponLightsaber can replace a ready attack with a hanging inverted special after checking style and geometry.
+- supporting `player.touchdown` · JK2SP × 1, JK3SP × 1 · `PM_CrashLandDamage`. PM_CrashLand converts the landing severity to damage and suppresses duplicate pain feedback.
+- new `weapon.sp-charge` · JK2SP × 1, JK3SP × 1 · `PM_DoChargingAmmoUsage`. PM_Weapon deducts campaign ammunition as the charged shot crosses weapon-specific thresholds.
+- new `weapon.droid-melee` · JK2SP × 1, JK3SP × 1 · `PM_DroidMelee`. Distinguish droid melee classes when applying weapon delay and melee modifiers.
+- supporting `force.button` · JK2SP × 1 · `PM_ForcePower`. Latch the Force use button and issue an event on its initial press.
+- excluded · JK2SP × 1 · `PM_Inventory`. Empty inventory placeholder in player movement. Item use dispatches through campaign commands.
+- supporting `npc.specialist-saber-droid` · JK3SP × 1 · `PM_SaberDroidWeapon`. Process saber droid weapon delays and reactions separately from ordinary Jedi attacks.
+- supporting `saber.throw` · JK3SP × 1 · `PM_SaberThrowable`. PM_WeaponLightsaber checks hilt throw eligibility before interpreting alternate attack.
+- new `player.pose-bounds` · JK2SP × 1, JK3SP × 1 · `PM_SetBounds`. Pmove sets the applicable player hull before posture handling.
+- new `player.walk-classification` · JK2SP × 1, JK3SP × 1 · `PM_WalkingAnim`. PM_TorsoAnimation recognizes walking cycles when selecting the upper body pose.
+- new `weapon.wampa-timing` · JK3SP × 1 · `PM_WeaponWampa`. PM_Weapon dispatches Wampa-specific weapon timing.
+- new `presentation.attack-camera` · JK3SP × 2 · `G_CamCircleForLegsAnim`, `G_CamPullBackForLegsAnim`. G_CheckClampUcmd adjusts camera orbit or pullback according to active leg animation.
+- supporting `player.roll` · JK3SP × 1 · `G_CheckRollSafety`. Verify path safety before allowing a rolling get-up or continuing a forced roll.
+- new `saber.kick-contact` · JK3SP × 1 · `G_KickTrace`. Trace the current kick against a victim before choosing damage or a thrown death reaction.
+- supporting `npc.match-player-weapon` · JK2SP × 1, JK3SP × 1 · `G_MatchPlayerWeapon`. NPC_Begin or Academy class setup matches the player weapon with a fallback for unsupported choices.
+- supporting `combat.death-pose` · JK3SP × 1 · `G_ThrownDeathAnimForDeathAnim`. G_KickTrace translates an ordinary death animation to a thrown variant.
+- new `player.campaign-userinfo` · JK2SP × 3, JK3SP × 3 · `ClientCleanName`, `ClientConnect`, `ClientUserinfoChanged`. Campaign connection initializes name and userinfo. Academy model changes reuse userinfo processing without a new connection.
+- excluded · JK2SP × 3, JK3SP × 1 · `ForceClientSkin`, `G_ActivatePersonalShield`, `G_NextTestAxes`, `G_PilotXWing`. Test-axis selection and legacy skin, shield and cheat pilot helpers do not establish standard campaign character initialization.
+- new `player.campaign-model-swap` · JK3SP × 2 · `G_AddWeaponModels`, `G_RemovePlayerModel`. G_ChangePlayerModel detaches the old representation and refreshes the selected weapon models.
+- supporting `player.humanoid-binding` · JK3SP × 2 · `G_BoneOrientationsForClass`, `G_ClassHasBadBones`. Neck and spine calculations consult class-specific skeletal conventions and unsupported bones.
+- new `npc.animal-player-readiness` · JK3SP × 1 · `G_PlayerSpawned`. AI_Animal checks active team state and the initial enter-time delay before assuming the player is available.
+- new `saber.campaign-hilt-selection` · JK3SP × 1 · `G_SetSabersFromCVars`. G_InitPlayerFromCvars and Pickup_Saber resolve the selected Academy hilt names into equipment.
+- supporting `systems.travel` · JK2SP × 1, JK3SP × 1 · `Player_CacheFromPrevLevel`. ClearRegisteredItems precaches character equipment retained from the previous mission.
+- supporting `systems.campaign-start` · JK2SP × 2, JK3SP × 2 · `SelectNearestDeathmatchSpawnPoint`, `SelectRandomDeathmatchSpawnPoint`. SelectSpawnPoint checks proximity and occupancy before choosing an available campaign start.
+- new `world.script-occupancy` · JK2SP × 1, JK3SP × 1 · `SpotWouldTelefrag2`. MoveOwner and Q3_SetSolid check a requested occupied position before making the entity solid.
+- new `player.monster-capture` · JK3MP × 1 · `BG_AttachToRancor`. G_HeldByMonster and CG_Player attach the victim to the animated Rancor.
+- supporting `combat.detach` · JK3MP × 1 · `BG_GetRootSurfNameWithVariant`. G_Dismember locates an active surface variant for limb removal.
+- new `presentation.siege-portrait` · JK3MP × 2 · `BG_GetUIPortrait`, `BG_GetUIPortraitFile`. Resolve class portrait resources for the Siege interface.
+- supporting `modes.siege-class` · JK3MP × 5 · `BG_GetClassOnBaseClass`, `BG_SiegeCountBaseClass`, `BG_SiegeFindClassIndexByName`. Look up a class by name, base class or index and test team legality.
+- new `player.mp-wall-traversal` · JK3MP × 7 · `BG_ForceWallJumpStrength`, `PM_AdjustAngleForWallJump`, `PM_GrabWallForJump`. Pmove tests wall contact and updates direction during runs, holds and rebounds. This is separate from adding height to a held jump.
+- new `player.roll-command` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `BG_CmdForRoll`, `PM_CmdForRoll`. Translate an active roll animation into movement commands for its direction, after roll admission.
+- new `npc.attack-roll` · JK3SP × 1 · `PM_NPCCheckAttackRoll`. Decide whether an NPC may initiate a roll during its attack.
+- new `saber.start-transition` · JK2MP × 1, JK3MP × 1 · `BG_SaberStartTransAnim`. Adjust playback speed for saber starts and transitions before playback and frame-sensitive checks.
+- new `modes.siege-definitions` · JK3MP × 12 · `BG_PrecacheSabersForSiegeTeam`, `BG_SiegeParseClassFile`, `BG_SiegeTranslateGenericTable`. Parse class files, team themes, Force selections and equipment tables before validating a client class.
+- new `player.water-events` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `PM_WaterEvents`. Emit entry, exit, submersion or resurfacing events on a water level change.

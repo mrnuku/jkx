@@ -43697,6 +43697,1980 @@
         "jk3sp/game/wp_emplaced_gun.cpp:WP_EmplacedFire"
       ],
       "proposal": "weapon.emplaced-fire"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "bg_lib supplies VM fallback libc, numeric and formatting primitives. Porting the QVM runtime is outside the native game module.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/bg_lib.c:AddFloat",
+        "jk2mp/game/bg_lib.c:AddInt",
+        "jk2mp/game/bg_lib.c:AddString",
+        "jk2mp/game/bg_lib.c:_atof",
+        "jk2mp/game/bg_lib.c:_atoi",
+        "jk2mp/game/bg_lib.c:acos",
+        "jk2mp/game/bg_lib.c:atan2",
+        "jk2mp/game/bg_lib.c:atof",
+        "jk2mp/game/bg_lib.c:cos",
+        "jk2mp/game/bg_lib.c:floor",
+        "jk2mp/game/bg_lib.c:med3",
+        "jk2mp/game/bg_lib.c:memmove",
+        "jk2mp/game/bg_lib.c:qsort",
+        "jk2mp/game/bg_lib.c:sin",
+        "jk2mp/game/bg_lib.c:srand",
+        "jk2mp/game/bg_lib.c:sscanf",
+        "jk2mp/game/bg_lib.c:strcat",
+        "jk2mp/game/bg_lib.c:strchr",
+        "jk2mp/game/bg_lib.c:strcmp",
+        "jk2mp/game/bg_lib.c:strcpy",
+        "jk2mp/game/bg_lib.c:strlen",
+        "jk2mp/game/bg_lib.c:strncpy",
+        "jk2mp/game/bg_lib.c:swapfunc",
+        "jk2mp/game/bg_lib.c:tan",
+        "jk2mp/game/bg_lib.c:tolower",
+        "jk2mp/game/bg_lib.c:toupper",
+        "jk2mp/game/bg_lib.c:vsprintf"
+      ]
+    },
+    {
+      "disposition": "excluded",
+      "reason": "BG arena and scratch allocator methods back bot and configuration parsing. Heap layout is outside gameplay scope.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/bg_misc.c:BG_Alloc",
+        "jk2mp/game/bg_misc.c:BG_AllocUnaligned",
+        "jk2mp/game/bg_misc.c:BG_OutOfMemory",
+        "jk2mp/game/bg_misc.c:BG_StringAlloc",
+        "jk2mp/game/bg_misc.c:BG_TempAlloc",
+        "jk2mp/game/bg_misc.c:BG_TempFree",
+        "jk3mp/game/bg_misc.c:BG_Alloc",
+        "jk3mp/game/bg_misc.c:BG_AllocUnaligned",
+        "jk3mp/game/bg_misc.c:BG_OutOfMemory",
+        "jk3mp/game/bg_misc.c:BG_StringAlloc",
+        "jk3mp/game/bg_misc.c:BG_TempAlloc",
+        "jk3mp/game/bg_misc.c:BG_TempFree"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Probe and precache candidate Ghoul2 models before player registration or Siege equipment setup.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_misc.c:BG_FileExists",
+        "jk3mp/game/bg_misc.c:BG_ModelCache"
+      ],
+      "parent": "player.network-appearance"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Constrain mounted yaw to the authored arc and report excess turn to the caller.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_misc.c:BG_EmplacedView",
+        "jk3sp/game/bg_misc.cpp:BG_EmplacedView"
+      ],
+      "parent": "world.emplacement"
+    },
+    {
+      "disposition": "new",
+      "reason": "Resolve table rows by name, pickup type or weapon tag for grants and inventory checks.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/bg_misc.c:BG_FindItem",
+        "jk2mp/game/bg_misc.c:BG_FindItemForHoldable",
+        "jk2mp/game/bg_misc.c:BG_FindItemForPowerup",
+        "jk2mp/game/bg_misc.c:BG_FindItemForWeapon",
+        "jk2mp/game/bg_misc.c:BG_GetItemIndexByTag",
+        "jk2sp/game/bg_misc.cpp:FindItem",
+        "jk2sp/game/bg_misc.cpp:FindItemForInventory",
+        "jk2sp/game/bg_misc.cpp:FindItemForWeapon",
+        "jk3mp/game/bg_misc.c:BG_FindItem",
+        "jk3mp/game/bg_misc.c:BG_FindItemForAmmo",
+        "jk3mp/game/bg_misc.c:BG_FindItemForHoldable",
+        "jk3mp/game/bg_misc.c:BG_FindItemForPowerup",
+        "jk3mp/game/bg_misc.c:BG_FindItemForWeapon",
+        "jk3mp/game/bg_misc.c:BG_GetItemIndexByTag",
+        "jk3sp/game/bg_misc.cpp:FindItem",
+        "jk3sp/game/bg_misc.cpp:FindItemForInventory",
+        "jk3sp/game/bg_misc.cpp:FindItemForWeapon"
+      ],
+      "proposal": "weapon.item-definitions"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "BG_CanUseFPNow filters state and match restrictions before Force activation.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/bg_misc.c:BG_CanUseFPNow",
+        "jk3mp/game/bg_misc.c:BG_CanUseFPNow"
+      ],
+      "parent": "force.eligibility"
+    },
+    {
+      "disposition": "new",
+      "reason": "Enforce rank budget, team alignment and disabled powers on an incoming MP build string independently of the menu.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/bg_misc.c:BG_LegalizedForcePowers"
+      ],
+      "proposal": "force.mp-validation"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "The Ysalamiri predicate suppresses powers and feeds client feedback.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/bg_misc.c:BG_HasYsalamiri",
+        "jk3mp/game/bg_misc.c:BG_HasYsalamiri"
+      ],
+      "parent": "force.eligibility"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "BG_CycleForce and CG_DrawForceSelect translate sorted and internal power positions.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/bg_misc.c:BG_ProperForceIndex",
+        "jk3mp/game/bg_misc.c:BG_ProperForceIndex"
+      ],
+      "parent": "force.selector-cycle"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "BG_CycleInven and the selector use this filter before accepting a holdable.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_misc.c:BG_IsItemSelectable"
+      ],
+      "parent": "presentation.mp-holdables"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "BG_ValidateSkinForTeam and CG_RegisterClientModelname check eligible player models.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_misc.c:BG_IsValidCharacterModel"
+      ],
+      "parent": "player.network-appearance"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "G_TouchTriggers and CG_TouchItem share the pickup overlap test.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/bg_misc.c:BG_PlayerTouchesItem",
+        "jk3mp/game/bg_misc.c:BG_PlayerTouchesItem"
+      ],
+      "parent": "network.command-replay"
+    },
+    {
+      "disposition": "new",
+      "reason": "Convert an arena mode string for game-type caching and vote validation.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_misc.c:BG_GetGametypeForString"
+      ],
+      "proposal": "modes.map-rotation"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "BG_G2PlayerAngles adds a timed angular reaction to received pain feedback.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/bg_misc.c:BG_AddPainTwitch"
+      ],
+      "parent": "combat.pain"
+    },
+    {
+      "disposition": "new",
+      "reason": "Render and server pose updates derive spine, neck and model axes from player or NPC state before attaching equipment.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/bg_misc.c:BG_G2PlayerAngles",
+        "jk2mp/game/bg_misc.c:BG_SwingAngles",
+        "jk3mp/game/bg_pmove.c:BG_G2ClientNeckAngles",
+        "jk3mp/game/bg_pmove.c:BG_G2ClientSpineAngles",
+        "jk3mp/game/bg_pmove.c:BG_G2PlayerAngles",
+        "jk3mp/game/bg_pmove.c:BG_SwingAngles"
+      ],
+      "proposal": "player.network-pose"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Select the weapon-dependent attack clip for remote skeletal playback.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_misc.c:BG_FixWeaponAttackAnim"
+      ],
+      "parent": "player.network-animation"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Distinguish ordinary or exceptional death clips from live locomotion.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/bg_panimate.c:BG_InDeathAnim",
+        "jk2sp/game/bg_panimate.cpp:PM_InSpecialDeathAnim",
+        "jk3mp/game/bg_panimate.c:BG_InDeathAnim",
+        "jk3mp/game/bg_panimate.c:BG_InSpecialDeathAnim",
+        "jk3sp/game/bg_panimate.cpp:PM_InSpecialDeathAnim"
+      ],
+      "parent": "combat.death-pose"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Identify the active lock frame family including legacy lock animations.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_panimate.c:BG_InSaberLock",
+        "jk3mp/game/bg_panimate.c:BG_InSaberLockOld",
+        "jk3sp/game/bg_pmove.cpp:PM_InSaberLock",
+        "jk3sp/game/bg_pmove.cpp:PM_InSaberLockOld"
+      ],
+      "parent": "saber.lock-pose"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Classify win, loss and break animations before leaving paired combat.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_panimate.c:BG_SaberLockBreakAnim",
+        "jk3mp/game/bg_panimate.c:BG_SuperBreakLoseAnim",
+        "jk3mp/game/bg_panimate.c:BG_SuperBreakWinAnim",
+        "jk3sp/game/bg_panimate.cpp:PM_SaberLockBreakAnim",
+        "jk3sp/game/bg_panimate.cpp:PM_SuperBreakLoseAnim",
+        "jk3sp/game/bg_panimate.cpp:PM_SuperBreakWinAnim",
+        "jk3sp/game/bg_pmove.cpp:PM_SaberLockResultAnim"
+      ],
+      "parent": "saber.lock-release"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Select the broken response to an attack or parry using its movement quadrant.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_panimate.c:BG_BrokenParryForAttack",
+        "jk3mp/game/bg_panimate.c:BG_BrokenParryForParry"
+      ],
+      "parent": "saber.broken-response"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Translate the original parry direction to the corresponding knockaway.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_panimate.c:BG_KnockawayForParry"
+      ],
+      "parent": "saber.knockaway"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Separate grounded knockdown, ordinary recovery and optional rolling or Force-assisted get-up eligibility.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2sp/game/bg_pmove.cpp:PM_InForceGetUp",
+        "jk3mp/game/bg_panimate.c:BG_InKnockDownOnGround",
+        "jk3mp/game/bg_panimate.c:BG_InKnockDownOnly",
+        "jk3mp/game/bg_pmove.c:BG_InKnockDown",
+        "jk3sp/game/bg_panimate.cpp:PM_GetupAnimNoMove",
+        "jk3sp/game/bg_panimate.cpp:PM_KnockDownAnim",
+        "jk3sp/game/bg_pmove.cpp:PM_CheckRollGetup",
+        "jk3sp/game/bg_pmove.cpp:PM_InForceGetUp",
+        "jk3sp/game/bg_pmove.cpp:PM_InGetUpNoRoll",
+        "jk3sp/game/bg_pmove.cpp:PM_InKnockDownNoGetup"
+      ],
+      "parent": "player.get-up"
+    },
+    {
+      "disposition": "new",
+      "reason": "Identify airborne flip clips and the phase of a flip during command arbitration.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/bg_panimate.c:BG_DirectFlippingAnim",
+        "jk2mp/game/bg_panimate.c:BG_FlippingAnim",
+        "jk3mp/game/bg_panimate.c:BG_DirectFlippingAnim",
+        "jk3mp/game/bg_panimate.c:BG_FlipPart",
+        "jk3mp/game/bg_panimate.c:BG_FlippingAnim",
+        "jk3mp/game/bg_panimate.c:BG_InBackFlip"
+      ],
+      "proposal": "player.mp-flip-pose"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "PM_CheckJump and movement processing classify wall holds, releases, vertical runs and flips before applying traversal adjustments.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3sp/game/bg_panimate.cpp:PM_InButterfly",
+        "jk3sp/game/bg_pmove.cpp:PM_CheckGrabWall",
+        "jk3sp/game/bg_pmove.cpp:PM_InBackFlip",
+        "jk3sp/game/bg_pmove.cpp:PM_InReboundRelease"
+      ],
+      "parent": "player.academy-traversal"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Recognize full-body gestures when arbitration checks animation ownership.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_panimate.c:BG_FullBodyTauntAnim",
+        "jk3sp/game/bg_panimate.cpp:BG_FullBodyTauntAnim"
+      ],
+      "parent": "player.mp-taunt"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Filter existing kata state and supported stance before entering staff or dual special attacks.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_panimate.c:BG_InKataAnim",
+        "jk3mp/game/bg_panimate.c:BG_SaberInKata",
+        "jk3sp/game/bg_panimate.cpp:PM_CheckDualSpinProtect",
+        "jk3sp/game/bg_panimate.cpp:PM_CheckStaffKata",
+        "jk3sp/game/bg_panimate.cpp:PM_InSecondaryStyle",
+        "jk3sp/game/bg_panimate.cpp:PM_SaberInKata",
+        "jk3sp/game/bg_pmove.cpp:PM_SaberMoveOkayForKata"
+      ],
+      "parent": "saber.kata"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Classify active attack, defense, return and transition phases for saber command arbitration.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/bg_panimate.c:BG_SaberInIdle",
+        "jk2mp/game/bg_panimate.c:BG_SaberInSpecialAttack",
+        "jk3mp/game/bg_panimate.c:BG_InExtraDefenseSaberMove",
+        "jk3mp/game/bg_panimate.c:BG_SaberInAttackPure",
+        "jk3mp/game/bg_panimate.c:BG_SaberInIdle",
+        "jk3mp/game/bg_panimate.c:BG_SaberInReturn",
+        "jk3mp/game/bg_panimate.c:BG_SaberInSpecialAttack",
+        "jk3mp/game/bg_panimate.c:BG_SaberInTransitionAny",
+        "jk3sp/game/bg_panimate.cpp:PM_SaberCanInterruptMove",
+        "jk3sp/game/bg_panimate.cpp:PM_SaberInAttackPure"
+      ],
+      "parent": "saber.phase"
+    },
+    {
+      "disposition": "new",
+      "reason": "Test a downed target and recognize the resulting downward finisher independently of ordinary directional cuts.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_panimate.c:BG_StabDownAnim",
+        "jk3sp/game/bg_panimate.cpp:PM_CheckStabDown",
+        "jk3sp/game/bg_panimate.cpp:PM_GoingToAttackDown",
+        "jk3sp/game/bg_panimate.cpp:PM_StabDownAnim"
+      ],
+      "proposal": "saber.stab-down"
+    },
+    {
+      "disposition": "new",
+      "reason": "Check eligible opponents and choose grounded, airborne or multi-target kicks before contact timing.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_panimate.c:BG_KickMove",
+        "jk3sp/game/bg_panimate.cpp:PM_KickMove",
+        "jk3sp/game/bg_pmove.cpp:G_CanKickEntity",
+        "jk3sp/game/bg_pmove.cpp:G_EnemyInKickRange",
+        "jk3sp/game/bg_pmove.cpp:G_PickAutoKick",
+        "jk3sp/game/bg_pmove.cpp:G_PickAutoMultiKick",
+        "jk3sp/game/bg_pmove.cpp:PM_CheckAltKickAttack",
+        "jk3sp/game/bg_pmove.cpp:PM_CheckKick",
+        "jk3sp/game/bg_pmove.cpp:PM_PickAutoKick",
+        "jk3sp/game/bg_pmove.cpp:PM_PickAutoMultiKick",
+        "jk3sp/game/bg_pmove.cpp:PM_TryAirKick"
+      ],
+      "proposal": "saber.kick-selection"
+    },
+    {
+      "disposition": "new",
+      "reason": "Resolve the saber-ready animation from current stance or style.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/bg_panimate.c:BG_InSaberStandAnim",
+        "jk3mp/game/bg_panimate.c:BG_InSaberStandAnim",
+        "jk3mp/game/bg_panimate.c:BG_SaberStanceAnim",
+        "jk3sp/game/bg_pmove.cpp:PM_ReadyPoseForSaberAnimLevel"
+      ],
+      "proposal": "saber.ready-pose"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Identify or start the roll pose for a roll request.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2sp/game/bg_pmove.cpp:PM_RollingAnim",
+        "jk3mp/game/bg_pmove.c:BG_InRoll2",
+        "jk3mp/game/bg_pmove.c:BG_InRollAnim",
+        "jk3mp/game/bg_pmove.c:BG_InRollES",
+        "jk3mp/game/bg_pmove.c:PM_RollingAnim",
+        "jk3sp/game/bg_panimate.cpp:PM_InAttackRoll",
+        "jk3sp/game/bg_pmove.cpp:G_StartRoll",
+        "jk3sp/game/bg_pmove.cpp:PM_RollingAnim"
+      ],
+      "parent": "player.roll"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Classify slope poses and adjust or reset leg alignment to a support plane.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2sp/game/bg_pmove.cpp:PM_AnglesForSlope",
+        "jk2sp/game/bg_pmove.cpp:PM_InSlopeAnim",
+        "jk2sp/game/bg_pmove.cpp:PM_ResetAnkleAngles",
+        "jk3mp/game/bg_pmove.c:BG_InSlopeAnim",
+        "jk3mp/game/bg_pmove.c:PM_AnglesForSlope",
+        "jk3sp/game/bg_pmove.cpp:PM_AnglesForSlope",
+        "jk3sp/game/bg_pmove.cpp:PM_InSlopeAnim",
+        "jk3sp/game/bg_pmove.cpp:PM_ResetAnkleAngles"
+      ],
+      "parent": "player.slope-poses"
+    },
+    {
+      "disposition": "new",
+      "reason": "Identify walking poses for multiplayer movement and animation decisions.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_pmove.c:PM_WalkingAnim"
+      ],
+      "proposal": "player.walk-classification"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Choose the deflected move from the incoming quadrant.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_panimate.c:PM_SaberDeflectionForQuad"
+      ],
+      "parent": "saber.deflect"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Debug-only animation diagnostics or recompilation stub, independent of movement execution.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/bg_panimate.c:PM_DebugLegsAnim",
+        "jk3mp/game/bg_panimate.c:PM_DebugLegsAnim",
+        "jk3sp/game/bg_pmove.cpp:BG_ExternThisSoICanRecompileInDebug"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Derive animation playback time scaling before applying a campaign animation.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2sp/game/bg_panimate.cpp:PM_GetTimeScaleMod",
+        "jk3sp/game/bg_panimate.cpp:PM_GetTimeScaleMod"
+      ],
+      "proposal": "player.animation-timescale"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Test animated jump, spin or Force ownership separately from the active saber move.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/bg_panimate.c:PM_JumpingAnim",
+        "jk2mp/game/bg_panimate.c:PM_SpinningAnim",
+        "jk3mp/game/bg_panimate.c:PM_JumpingAnim",
+        "jk3mp/game/bg_panimate.c:PM_SpinningAnim",
+        "jk3sp/game/bg_panimate.cpp:PM_ForceUsingSaberAnim",
+        "jk3sp/game/bg_pmove.cpp:PM_ForceJumpingAnim",
+        "jk3sp/game/bg_pmove.cpp:PM_LeapingSaberAnim"
+      ],
+      "parent": "saber.special-pose"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Classify a crouched animation for posture checks.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_panimate.c:BG_CrouchAnim"
+      ],
+      "parent": "player.duck"
+    },
+    {
+      "disposition": "new",
+      "reason": "Parse model event timing and retain the intended event of each type per frame.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_panimate.c:BG_ParseAnimationEvtFile",
+        "jk3mp/game/bg_panimate.c:CheckAnimFrameForEventType",
+        "jk3mp/game/bg_panimate.c:ParseAnimationEvtBlock"
+      ],
+      "proposal": "player.animation-events"
+    },
+    {
+      "disposition": "new",
+      "reason": "Resolve animation library availability, frame spans and timing for the current model.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/bg_panimate.c:BG_ParseAnimationFile",
+        "jk2mp/game/bg_panimate.c:PM_AnimLength",
+        "jk2sp/game/bg_panimate.cpp:PM_AnimLength",
+        "jk2sp/game/bg_panimate.cpp:PM_LegsAnimForFrame",
+        "jk2sp/game/bg_panimate.cpp:PM_TorsoAnimForFrame",
+        "jk2sp/game/bg_panimate.cpp:PM_ValidateAnimRange",
+        "jk3mp/game/bg_panimate.c:BG_AnimLength",
+        "jk3mp/game/bg_panimate.c:BG_AnimsetAlloc",
+        "jk3mp/game/bg_panimate.c:BG_AnimsetFree",
+        "jk3mp/game/bg_panimate.c:BG_ClearAnimsets",
+        "jk3mp/game/bg_panimate.c:BG_HasAnimation",
+        "jk3mp/game/bg_panimate.c:BG_InitAnimsets",
+        "jk3mp/game/bg_panimate.c:BG_ParseAnimationFile",
+        "jk3mp/game/bg_panimate.c:BG_PickAnim",
+        "jk3mp/game/bg_panimate.c:PM_AnimLength",
+        "jk3sp/game/bg_panimate.cpp:PM_AnimLength",
+        "jk3sp/game/bg_panimate.cpp:PM_IsHumanoid",
+        "jk3sp/game/bg_panimate.cpp:PM_LegsAnimForFrame",
+        "jk3sp/game/bg_panimate.cpp:PM_TorsoAnimForFrame",
+        "jk3sp/game/bg_panimate.cpp:PM_ValidateAnimRange"
+      ],
+      "proposal": "player.animation-library"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Assign or complete independent legs and torso timers before accepting replacement animation.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/bg_panimate.c:PM_StartLegsAnim",
+        "jk2sp/game/bg_panimate.cpp:PM_FinishedCurrentLegsAnim",
+        "jk3mp/game/bg_panimate.c:BG_SetAnimFinal",
+        "jk3mp/game/bg_panimate.c:BG_SetLegsAnimTimer",
+        "jk3mp/game/bg_panimate.c:BG_SetTorsoAnimTimer",
+        "jk3mp/game/bg_panimate.c:BG_StartLegsAnim",
+        "jk3mp/game/bg_panimate.c:BG_StartTorsoAnim",
+        "jk3sp/game/bg_panimate.cpp:PM_FinishedCurrentLegsAnim"
+      ],
+      "parent": "player.channel-holds"
+    },
+    {
+      "disposition": "new",
+      "reason": "Drive the constrained limb toward its target using the active rig.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_pmove.c:BG_IK_MoveArm",
+        "jk3sp/game/bg_pangles.cpp:BG_IK_MoveLimb"
+      ],
+      "proposal": "player.limb-ik"
+    },
+    {
+      "disposition": "new",
+      "reason": "Resolve walker rig orientation for client and server pose construction.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_pmove.c:BG_G2ATSTAngles"
+      ],
+      "proposal": "vehicle.walker-pose"
+    },
+    {
+      "disposition": "new",
+      "reason": "Blend the head look direction consumed by BG_G2PlayerAngles.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_pmove.c:BG_UpdateLookAngles"
+      ],
+      "proposal": "player.network-pose"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Translate active saber specials into constrained movement or facing for the current animation phase.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_pmove.c:PM_AdjustAnglesForDualJumpAttack",
+        "jk3mp/game/bg_pmove.c:PM_CmdForSaberMoves",
+        "jk3sp/game/bg_pangles.cpp:PM_AdjustAnglesForDualJumpAttack",
+        "jk3sp/game/bg_pangles.cpp:PM_AdjustAnglesForSpinProtect"
+      ],
+      "parent": "saber.attack-motion"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Handle gesture input during movement with mounted and hand-state restrictions.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_pmove.c:PM_Animate"
+      ],
+      "parent": "player.mp-taunt"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Map shared pmove entity references to server or predicted entity storage.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_pmove.c:PM_BGEntForNum"
+      ],
+      "parent": "network.command-replay"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "PM_Weapon checks animation ownership before overwriting weapon channels.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_pmove.c:PM_CanSetWeaponAnims"
+      ],
+      "parent": "player.network-animation"
+    },
+    {
+      "disposition": "new",
+      "reason": "Sample hover support, orient the vehicle and enforce controlled turns during vehicle pmove.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2sp/game/bg_pmove.cpp:PM_FlyVehicleMove",
+        "jk3mp/game/bg_pmove.c:PM_FlyVehicleMove",
+        "jk3mp/game/bg_pmove.c:PM_HoverTrace",
+        "jk3mp/game/bg_pmove.c:PM_SetVehicleAngles",
+        "jk3mp/game/bg_pmove.c:PM_VehForcedTurning",
+        "jk3mp/game/bg_pmove.c:PM_pitch_roll_for_slope",
+        "jk3sp/game/bg_pmove.cpp:PM_FlyVehicleMove",
+        "jk3sp/game/bg_pmove.cpp:PM_HoverTrace",
+        "jk3sp/game/bg_pmove.cpp:PM_SetVehicleAngles",
+        "jk3sp/game/bg_pmove.cpp:PM_VehForcedTurning"
+      ],
+      "proposal": "vehicle.flight-control"
+    },
+    {
+      "disposition": "new",
+      "reason": "Choose an allowed rider weapon or fallback and manage its mounted animation.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_pmove.c:PM_GetOkWeaponForVehicle",
+        "jk3mp/game/bg_pmove.c:PM_VehicleWeaponAnimate",
+        "jk3mp/game/bg_pmove.c:PM_WeaponOkOnVehicle",
+        "jk3sp/game/bg_pmove.cpp:PM_CheckInVehicleSaberAttackAnim",
+        "jk3sp/game/bg_pmove.cpp:PM_VehicleWeapon",
+        "jk3sp/game/bg_pmove.cpp:PM_WeaponOkOnVehicle"
+      ],
+      "proposal": "vehicle.rider-weapon"
+    },
+    {
+      "disposition": "new",
+      "reason": "Trace from the chase camera and compensate for mounted muzzle or target motion before firing.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_pmove.c:BG_VehTraceFromCamPos"
+      ],
+      "proposal": "vehicle.mounted-aim"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Update acquisition and lock timing during the charged shot.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_pmove.c:PM_RocketLock"
+      ],
+      "parent": "weapon.rocket"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Check elevation and launch restrictions and preserve the takeoff reference for later movement.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2sp/game/bg_pmove.cpp:PM_GentCantJump",
+        "jk3mp/game/bg_pmove.c:PM_SetForceJumpZStart",
+        "jk3sp/game/bg_pmove.cpp:G_GroundDistance",
+        "jk3sp/game/bg_pmove.cpp:PM_GentCantJump",
+        "jk3sp/game/bg_pmove.cpp:PM_GroundDistance",
+        "jk3sp/game/bg_pmove.cpp:PM_PredictJumpSafe",
+        "jk3sp/game/bg_pmove.cpp:PM_SetJumped"
+      ],
+      "parent": "player.force-jump"
+    },
+    {
+      "disposition": "new",
+      "reason": "Set the movement solver mode from actor flight state. Academy also distinguishes vehicle hover and fighter flight and exempts actual MP players.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2sp/game/bg_pmove.cpp:PM_SetSpecialMoveValues",
+        "jk3mp/game/bg_pmove.c:PM_SetSpecialMoveValues",
+        "jk3sp/game/bg_pmove.cpp:PM_SetSpecialMoveValues"
+      ],
+      "proposal": "player.flight-dispatch"
+    },
+    {
+      "disposition": "new",
+      "reason": "Debounce held use requests before emitting another use event.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/bg_pmove.c:PM_Use",
+        "jk2sp/game/bg_pmove.cpp:PM_Use",
+        "jk3mp/game/bg_pmove.c:PM_Use",
+        "jk3sp/game/bg_pmove.cpp:PM_Use"
+      ],
+      "proposal": "player.use-repeat"
+    },
+    {
+      "disposition": "new",
+      "reason": "Constrain ship facing to the hyperspace target before the transfer.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_pmove.c:PM_VehFaceHyperspacePoint@1",
+        "jk3mp/game/bg_pmove.c:PM_VehFaceHyperspacePoint@2"
+      ],
+      "proposal": "vehicle.hyperspace"
+    },
+    {
+      "disposition": "new",
+      "reason": "Apply pilot view constraints when translating a rider command to vehicle control.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_pmove.c:PM_VehicleViewAngles"
+      ],
+      "proposal": "vehicle.mounted-aim"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Sample water height relative to the actor to determine immersion.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2sp/game/bg_pmove.cpp:PM_SetWaterHeight",
+        "jk3sp/game/bg_pmove.cpp:PM_SetWaterHeight"
+      ],
+      "parent": "player.swim"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "PM_ClientImpact checks a destructible brush before allowing impact movement to continue.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/g_active.c:Client_CheckImpactBBrush"
+      ],
+      "parent": "player.collision-impact"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "G_CheckClientIdle examines movement buttons and eligible idle stances before playing idle variations.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/g_active.c:G_ActionButtonPressed",
+        "jk3mp/game/g_active.c:G_StandingAnim"
+      ],
+      "parent": "player.idle-variation"
+    },
+    {
+      "disposition": "new",
+      "reason": "PM_Weapon forwards a fire event to immediate server weapon execution where the ordinary event path is bypassed.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/g_active.c:G_CheapWeaponFire"
+      ],
+      "proposal": "weapon.immediate-fire"
+    },
+    {
+      "disposition": "new",
+      "reason": "Assign or clear the damaging-liquid sound loop separately from periodic health loss.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/g_active.c:G_SetClientSound",
+        "jk2sp/game/g_active.cpp:G_SetClientSound",
+        "jk3mp/game/g_active.c:G_SetClientSound",
+        "jk3sp/game/g_active.cpp:G_SetClientSound"
+      ],
+      "proposal": "player.hazard-loop"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "G_UpdateClientBroadcasts adds special spectator visibility for the Jedi Master or Force Sight.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/g_active.c:G_UpdateForceSightBroadcasts",
+        "jk2mp/game/g_active.c:G_UpdateJediMasterBroadcasts"
+      ],
+      "parent": "network.special-broadcast"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The direct g_active droid attachment call is commented out. The function alone cannot establish this rider path.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/g_active.c:G_VehicleAttachDroidUnit"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "ClientEndFrame packages received damage direction, intensity or twitch for player feedback.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/g_active.c:P_DamageFeedback",
+        "jk2mp/game/g_active.c:P_SetTwitchInfo",
+        "jk2sp/game/g_active.cpp:P_DamageFeedback",
+        "jk3mp/game/g_active.c:P_DamageFeedback",
+        "jk3mp/game/g_active.c:P_SetTwitchInfo",
+        "jk3sp/game/g_active.cpp:P_DamageFeedback"
+      ],
+      "parent": "presentation.hit-feedback"
+    },
+    {
+      "disposition": "new",
+      "reason": "Client frame processing applies recurring drowning or damaging-liquid exposure independently of impact damage.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/g_active.c:P_WorldEffects",
+        "jk2sp/game/g_active.cpp:P_WorldEffects",
+        "jk3mp/game/g_active.c:P_WorldEffects",
+        "jk3sp/game/g_active.cpp:P_WorldEffects"
+      ],
+      "proposal": "combat.environment"
+    },
+    {
+      "disposition": "new",
+      "reason": "Provide the authoritative trace hook used by player movement.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/g_active.c:SV_PMTrace"
+      ],
+      "proposal": "player.movement-trace"
+    },
+    {
+      "disposition": "new",
+      "reason": "ClientEndFrame copies the followed player state or leaves follow mode if the subject is no longer valid.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/g_active.c:SpectatorClientEndFrame",
+        "jk3mp/game/g_active.c:SpectatorClientEndFrame"
+      ],
+      "proposal": "modes.spectator-follow"
+    },
+    {
+      "disposition": "new",
+      "reason": "Initialize and recycle MP corpse slots during respawn or team transition, with timed sinking and removal.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/g_client.c:BodySink",
+        "jk2mp/game/g_client.c:CopyToBodyQue",
+        "jk2mp/game/g_client.c:InitBodyQue",
+        "jk3mp/game/g_client.c:BodySink",
+        "jk3mp/game/g_client.c:CopyToBodyQue",
+        "jk3mp/game/g_client.c:InitBodyQue",
+        "jk3mp/game/g_client.c:MaintainBodyQueue"
+      ],
+      "proposal": "combat.corpse-queue"
+    },
+    {
+      "disposition": "new",
+      "reason": "Sanitize player names and in Academy apply configurable validation before publishing user information.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/g_client.c:ClientCleanName",
+        "jk3mp/game/g_client.c:ClientCleanName",
+        "jk3mp/game/g_client.c:G_ValidateUserinfo",
+        "jk3mp/game/g_client.c:Svcmd_ToggleUserinfoValidation_f"
+      ],
+      "proposal": "network.userinfo"
+    },
+    {
+      "disposition": "new",
+      "reason": "Validate a new client or bot before allocating play state, including Academy address comparison.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/g_client.c:ClientConnect",
+        "jk3mp/game/g_client.c:ClientConnect",
+        "jk3mp/game/g_client.c:CompareIPs"
+      ],
+      "proposal": "network.client-admission"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Debug file logging is independent of client connection policy.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/g_client.c:G_DebugWrite",
+        "jk3mp/game/g_client.c:G_DebugWrite"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Install the neutral saber pickup and maintain its touch and respawn behavior.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/g_client.c:JMSaberThink",
+        "jk2mp/game/g_client.c:JMSaberTouch",
+        "jk2mp/game/g_client.c:SP_info_jedimaster_start",
+        "jk3mp/game/g_client.c:JMSaberThink",
+        "jk3mp/game/g_client.c:JMSaberTouch",
+        "jk3mp/game/g_client.c:SP_info_jedimaster_start"
+      ],
+      "proposal": "modes.master-saber"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Register duel and role-specific player start markers for arena selection.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/g_client.c:SP_info_player_duel",
+        "jk3mp/game/g_client.c:SP_info_player_duel1",
+        "jk3mp/game/g_client.c:SP_info_player_duel2"
+      ],
+      "parent": "modes.duel-start"
+    },
+    {
+      "disposition": "new",
+      "reason": "Register faction and team starts for subsequent spawn selection.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/g_client.c:SP_info_player_imperial",
+        "jk2mp/game/g_client.c:SP_info_player_rebel",
+        "jk3mp/game/g_client.c:SP_info_player_start_blue",
+        "jk3mp/game/g_client.c:SP_info_player_start_red"
+      ],
+      "proposal": "modes.team-spawn"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Supply shared or team-specific intermission camera markers.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/g_client.c:SP_info_player_intermission",
+        "jk3mp/game/g_client.c:SP_info_player_intermission",
+        "jk3mp/game/g_client.c:SP_info_player_intermission_blue",
+        "jk3mp/game/g_client.c:SP_info_player_intermission_red"
+      ],
+      "parent": "modes.intermission-pose"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "SelectSpawnPoint returns SelectRandomFurthestSpawnPoint before the commented proximity reroll code.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/g_client.c:SelectNearestDeathmatchSpawnPoint",
+        "jk3mp/game/g_client.c:SelectNearestDeathmatchSpawnPoint"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Check overlap before MoveOwner or scripted solidity changes make the destination solid.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/g_client.c:SpotWouldTelefrag2"
+      ],
+      "parent": "modes.start-occupancy"
+    },
+    {
+      "disposition": "new",
+      "reason": "SetTeam searches current team leadership before transferring leader status.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/g_client.c:TeamLeader",
+        "jk3mp/game/g_client.c:TeamLeader"
+      ],
+      "proposal": "modes.team-leader"
+    },
+    {
+      "disposition": "new",
+      "reason": "Academy G_InitGame selects a random spawn for a missing Jedi Master saber. Ordinary player starts use the furthest selector.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/g_client.c:SelectRandomDeathmatchSpawnPoint"
+      ],
+      "proposal": "modes.master-saber"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Outcast SelectSpawnPoint returns the furthest selector. The older random reroll is commented out.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/g_client.c:SelectRandomDeathmatchSpawnPoint"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Gate client-side pickup through distance and item eligibility before reporting the predicted event.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2sp/game/bg_misc.cpp:BG_CanItemBeGrabbed",
+        "jk2sp/game/bg_misc.cpp:BG_PlayerTouchesItem",
+        "jk3sp/game/bg_misc.cpp:BG_CanItemBeGrabbed",
+        "jk3sp/game/bg_misc.cpp:BG_PlayerTouchesItem"
+      ],
+      "proposal": "weapon.pickup-touch"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Paired campaign save import and export methods serialize animation, player or vehicle data. Member encoding is not a new game decision.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2sp/game/anims.h:sg_export",
+        "jk2sp/game/anims.h:sg_import",
+        "jk2sp/game/bg_public.h:sg_export@1",
+        "jk2sp/game/bg_public.h:sg_export@2",
+        "jk2sp/game/bg_public.h:sg_import@1",
+        "jk2sp/game/bg_public.h:sg_import@2",
+        "jk3sp/game/bg_public.h:sg_export@1",
+        "jk3sp/game/bg_public.h:sg_export@2",
+        "jk3sp/game/bg_public.h:sg_import@1",
+        "jk3sp/game/bg_public.h:sg_import@2"
+      ],
+      "parent": "systems.save"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Append an event to the cyclic player-state queue for client consumption.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2sp/game/bg_misc.cpp:AddEventToPlayerstate",
+        "jk3sp/game/bg_misc.cpp:AddEventToPlayerstate"
+      ],
+      "parent": "player.local-events"
+    },
+    {
+      "disposition": "unresolved",
+      "reason": "The accessor reads the last ring entry, but no indexed live caller establishes which event consumes it.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2sp/game/bg_misc.cpp:CurrentPlayerstateEvent",
+        "jk3sp/game/bg_misc.cpp:CurrentPlayerstateEvent"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Supply rebound strength and constrain facing through wall exits and long leaps.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3sp/game/bg_pangles.cpp:G_ForceWallJumpStrength",
+        "jk3sp/game/bg_pangles.cpp:PM_AdjustAnglesForLongJump",
+        "jk3sp/game/bg_pangles.cpp:PM_AdjustAnglesForWallRunUpFlipAlt"
+      ],
+      "parent": "player.academy-traversal"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Keep the player facing within recovery constraints until the applicable get-up window.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2sp/game/bg_pangles.cpp:PM_AdjustAnglesForKnockdown",
+        "jk3sp/game/bg_pangles.cpp:G_MinGetUpTime",
+        "jk3sp/game/bg_pangles.cpp:PM_AdjustAnglesForKnockdown"
+      ],
+      "parent": "player.get-up"
+    },
+    {
+      "disposition": "new",
+      "reason": "G_CheckClampUcmd fixes orientation during the selected back-front kick.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3sp/game/bg_pangles.cpp:PM_AdjustAnglesForBFKick"
+      ],
+      "proposal": "saber.kick-selection"
+    },
+    {
+      "disposition": "new",
+      "reason": "Check and align a valid victim for the close-range grapple command.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3sp/game/bg_pangles.cpp:PM_AdjustAnglesForGrapple",
+        "jk3sp/game/bg_pmove.cpp:PM_TryGrab",
+        "jk3sp/game/g_active.cpp:G_GrabClient"
+      ],
+      "proposal": "saber.grapple"
+    },
+    {
+      "disposition": "new",
+      "reason": "G_HeldByMonster constrains victim orientation while another actor owns movement.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3sp/game/bg_pangles.cpp:PM_AdjustAnglesForHeldByMonster"
+      ],
+      "proposal": "player.monster-capture"
+    },
+    {
+      "disposition": "new",
+      "reason": "Apply the dedicated facing adjustment during the grounded finisher.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3sp/game/bg_pangles.cpp:PM_AdjustAnglesForStabDown"
+      ],
+      "proposal": "saber.stab-down"
+    },
+    {
+      "disposition": "new",
+      "reason": "Gate the special Force pull attack and coordinate the puller and target commands during its approach.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3sp/game/bg_pangles.cpp:PM_AdjustAnglesToPuller",
+        "jk3sp/game/bg_panimate.cpp:PM_CheckPullAttack",
+        "jk3sp/game/g_active.cpp:G_PullAttack"
+      ],
+      "proposal": "saber.pull-attack"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "G_CheckClampUcmd preserves authored facing when control of view angles is restricted.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3sp/game/bg_pangles.cpp:PM_LockAngles"
+      ],
+      "parent": "player.view-input"
+    },
+    {
+      "disposition": "unresolved",
+      "reason": "Vehicle pitch-rate scaling exists in PM_ScaleUcmd, but an active command consumer is unconfirmed.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2sp/game/bg_pangles.cpp:PM_ScaleUcmd",
+        "jk3sp/game/bg_pangles.cpp:PM_ScaleUcmd"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "CG_PlayerAnimation and torso processing classify standing clips and choose matching directional turn animations.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2sp/game/bg_panimate.cpp:PM_GetTurnAnim",
+        "jk2sp/game/bg_panimate.cpp:PM_StandingAnim",
+        "jk2sp/game/bg_panimate.cpp:PM_TurnAnimForLegsAnim",
+        "jk3sp/game/bg_panimate.cpp:PM_GetTurnAnim",
+        "jk3sp/game/bg_panimate.cpp:PM_StandingAnim",
+        "jk3sp/game/bg_panimate.cpp:PM_TurnAnimForLegsAnim"
+      ],
+      "proposal": "player.turn-pose"
+    },
+    {
+      "disposition": "new",
+      "reason": "PM_TorsoAnimation can substitute an environmental wind reaction when the player is free to pose.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3sp/game/bg_panimate.cpp:TorsoAgainstWindTest"
+      ],
+      "proposal": "player.wind-pose"
+    },
+    {
+      "disposition": "new",
+      "reason": "Select a backward acrobatic attack in movement processing rather than an ordinary backward cut.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3sp/game/bg_panimate.cpp:PM_CheckBackflipAttackMove",
+        "jk3sp/game/bg_panimate.cpp:PM_SaberBackflipAttackMove"
+      ],
+      "proposal": "saber.backflip-attack"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "PM_SaberAttackForMovement and aim-dependent targeting check the flip-over attack.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3sp/game/bg_panimate.cpp:PM_CheckFlipOverAttackMove"
+      ],
+      "parent": "saber.flip"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Check the forward jumping attack request before directional attack selection.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3sp/game/bg_panimate.cpp:PM_CheckJumpForwardAttackMove"
+      ],
+      "parent": "saber.strong-leap"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Gate a lunge from the current input and movement state.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3sp/game/bg_panimate.cpp:PM_CheckLungeAttackMove"
+      ],
+      "parent": "saber.lunge"
+    },
+    {
+      "disposition": "new",
+      "reason": "PM_SaberAttackForMovement checks the current parry for a counterattack opportunity.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3sp/game/bg_panimate.cpp:PM_CheckPlayerAttackFromParry"
+      ],
+      "proposal": "saber.parry-counter"
+    },
+    {
+      "disposition": "new",
+      "reason": "Check hilt permission and nearby opposing targets before substituting a dual directional attack.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3sp/game/bg_pmove.cpp:PM_CanDoDualDoubleAttacks"
+      ],
+      "proposal": "saber.dual-mirror"
+    },
+    {
+      "disposition": "new",
+      "reason": "Clear obsolete block state and determine whether the current saber action permits defense.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3sp/game/bg_pmove.cpp:PM_CheckClearSaberBlock",
+        "jk3sp/game/bg_pmove.cpp:PM_SaberBlocking"
+      ],
+      "proposal": "saber.guard-eligibility"
+    },
+    {
+      "disposition": "new",
+      "reason": "PM_WeaponLightsaber can replace a ready attack with a hanging inverted special after checking style and geometry.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3sp/game/bg_pmove.cpp:PM_CheckUpsideDownAttack"
+      ],
+      "proposal": "saber.inverted-attack"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "PM_CrashLand converts the landing severity to damage and suppresses duplicate pain feedback.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2sp/game/bg_pmove.cpp:PM_CrashLandDamage",
+        "jk3sp/game/bg_pmove.cpp:PM_CrashLandDamage"
+      ],
+      "parent": "player.touchdown"
+    },
+    {
+      "disposition": "new",
+      "reason": "PM_Weapon deducts campaign ammunition as the charged shot crosses weapon-specific thresholds.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2sp/game/bg_pmove.cpp:PM_DoChargingAmmoUsage",
+        "jk3sp/game/bg_pmove.cpp:PM_DoChargingAmmoUsage"
+      ],
+      "proposal": "weapon.sp-charge"
+    },
+    {
+      "disposition": "new",
+      "reason": "Distinguish droid melee classes when applying weapon delay and melee modifiers.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2sp/game/bg_pmove.cpp:PM_DroidMelee",
+        "jk3sp/game/bg_pmove.cpp:PM_DroidMelee"
+      ],
+      "proposal": "weapon.droid-melee"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Latch the Force use button and issue an event on its initial press.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2sp/game/bg_pmove.cpp:PM_ForcePower"
+      ],
+      "parent": "force.button"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Empty inventory placeholder in player movement. Item use dispatches through campaign commands.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2sp/game/bg_pmove.cpp:PM_Inventory"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Process saber droid weapon delays and reactions separately from ordinary Jedi attacks.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3sp/game/bg_pmove.cpp:PM_SaberDroidWeapon"
+      ],
+      "parent": "npc.specialist-saber-droid"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "PM_WeaponLightsaber checks hilt throw eligibility before interpreting alternate attack.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3sp/game/bg_pmove.cpp:PM_SaberThrowable"
+      ],
+      "parent": "saber.throw"
+    },
+    {
+      "disposition": "new",
+      "reason": "Pmove sets the applicable player hull before posture handling.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2sp/game/bg_pmove.cpp:PM_SetBounds",
+        "jk3sp/game/bg_pmove.cpp:PM_SetBounds"
+      ],
+      "proposal": "player.pose-bounds"
+    },
+    {
+      "disposition": "new",
+      "reason": "PM_TorsoAnimation recognizes walking cycles when selecting the upper body pose.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2sp/game/bg_pmove.cpp:PM_WalkingAnim",
+        "jk3sp/game/bg_pmove.cpp:PM_WalkingAnim"
+      ],
+      "proposal": "player.walk-classification"
+    },
+    {
+      "disposition": "new",
+      "reason": "PM_Weapon dispatches Wampa-specific weapon timing.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3sp/game/bg_pmove.cpp:PM_WeaponWampa"
+      ],
+      "proposal": "weapon.wampa-timing"
+    },
+    {
+      "disposition": "new",
+      "reason": "G_CheckClampUcmd adjusts camera orbit or pullback according to active leg animation.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3sp/game/g_active.cpp:G_CamCircleForLegsAnim",
+        "jk3sp/game/g_active.cpp:G_CamPullBackForLegsAnim"
+      ],
+      "proposal": "presentation.attack-camera"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Verify path safety before allowing a rolling get-up or continuing a forced roll.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3sp/game/g_active.cpp:G_CheckRollSafety"
+      ],
+      "parent": "player.roll"
+    },
+    {
+      "disposition": "new",
+      "reason": "Trace the current kick against a victim before choosing damage or a thrown death reaction.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3sp/game/g_active.cpp:G_KickTrace"
+      ],
+      "proposal": "saber.kick-contact"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "NPC_Begin or Academy class setup matches the player weapon with a fallback for unsupported choices.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2sp/game/g_active.cpp:G_MatchPlayerWeapon",
+        "jk3sp/game/g_active.cpp:G_MatchPlayerWeapon"
+      ],
+      "parent": "npc.match-player-weapon"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "G_KickTrace translates an ordinary death animation to a thrown variant.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3sp/game/g_active.cpp:G_ThrownDeathAnimForDeathAnim"
+      ],
+      "parent": "combat.death-pose"
+    },
+    {
+      "disposition": "new",
+      "reason": "Campaign connection initializes name and userinfo. Academy model changes reuse userinfo processing without a new connection.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2sp/game/g_client.cpp:ClientCleanName",
+        "jk2sp/game/g_client.cpp:ClientConnect",
+        "jk2sp/game/g_client.cpp:ClientUserinfoChanged",
+        "jk3sp/game/g_client.cpp:ClientCleanName",
+        "jk3sp/game/g_client.cpp:ClientConnect",
+        "jk3sp/game/g_client.cpp:ClientUserinfoChanged"
+      ],
+      "proposal": "player.campaign-userinfo"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Test-axis selection and legacy skin, shield and cheat pilot helpers do not establish standard campaign character initialization.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2sp/game/g_client.cpp:ForceClientSkin",
+        "jk2sp/game/g_client.cpp:G_ActivatePersonalShield",
+        "jk2sp/game/g_client.cpp:G_PilotXWing",
+        "jk3sp/game/g_client.cpp:G_NextTestAxes"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "G_ChangePlayerModel detaches the old representation and refreshes the selected weapon models.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3sp/game/g_client.cpp:G_AddWeaponModels",
+        "jk3sp/game/g_client.cpp:G_RemovePlayerModel"
+      ],
+      "proposal": "player.campaign-model-swap"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Neck and spine calculations consult class-specific skeletal conventions and unsupported bones.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3sp/game/g_client.cpp:G_BoneOrientationsForClass",
+        "jk3sp/game/g_client.cpp:G_ClassHasBadBones"
+      ],
+      "parent": "player.humanoid-binding"
+    },
+    {
+      "disposition": "new",
+      "reason": "AI_Animal checks active team state and the initial enter-time delay before assuming the player is available.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3sp/game/g_client.cpp:G_PlayerSpawned"
+      ],
+      "proposal": "npc.animal-player-readiness"
+    },
+    {
+      "disposition": "new",
+      "reason": "G_InitPlayerFromCvars and Pickup_Saber resolve the selected Academy hilt names into equipment.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3sp/game/g_client.cpp:G_SetSabersFromCVars"
+      ],
+      "proposal": "saber.campaign-hilt-selection"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "ClearRegisteredItems precaches character equipment retained from the previous mission.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2sp/game/g_client.cpp:Player_CacheFromPrevLevel",
+        "jk3sp/game/g_client.cpp:Player_CacheFromPrevLevel"
+      ],
+      "parent": "systems.travel"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "SelectSpawnPoint checks proximity and occupancy before choosing an available campaign start.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2sp/game/g_client.cpp:SelectNearestDeathmatchSpawnPoint",
+        "jk2sp/game/g_client.cpp:SelectRandomDeathmatchSpawnPoint",
+        "jk3sp/game/g_client.cpp:SelectNearestDeathmatchSpawnPoint",
+        "jk3sp/game/g_client.cpp:SelectRandomDeathmatchSpawnPoint"
+      ],
+      "parent": "systems.campaign-start"
+    },
+    {
+      "disposition": "new",
+      "reason": "MoveOwner and Q3_SetSolid check a requested occupied position before making the entity solid.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2sp/game/g_client.cpp:SpotWouldTelefrag2",
+        "jk3sp/game/g_client.cpp:SpotWouldTelefrag2"
+      ],
+      "proposal": "world.script-occupancy"
+    },
+    {
+      "disposition": "new",
+      "reason": "G_HeldByMonster and CG_Player attach the victim to the animated Rancor.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_g2_utils.c:BG_AttachToRancor"
+      ],
+      "proposal": "player.monster-capture"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "G_Dismember locates an active surface variant for limb removal.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_g2_utils.c:BG_GetRootSurfNameWithVariant"
+      ],
+      "parent": "combat.detach"
+    },
+    {
+      "disposition": "new",
+      "reason": "Resolve class portrait resources for the Siege interface.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_saga.c:BG_GetUIPortrait",
+        "jk3mp/game/bg_saga.c:BG_GetUIPortraitFile"
+      ],
+      "proposal": "presentation.siege-portrait"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Look up a class by name, base class or index and test team legality.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_saga.c:BG_GetClassOnBaseClass",
+        "jk3mp/game/bg_saga.c:BG_SiegeCheckClassLegality",
+        "jk3mp/game/bg_saga.c:BG_SiegeCountBaseClass",
+        "jk3mp/game/bg_saga.c:BG_SiegeFindClassByName",
+        "jk3mp/game/bg_saga.c:BG_SiegeFindClassIndexByName"
+      ],
+      "parent": "modes.siege-class"
+    },
+    {
+      "disposition": "new",
+      "reason": "Pmove tests wall contact and updates direction during runs, holds and rebounds. This is separate from adding height to a held jump.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_panimate.c:BG_InReboundJump",
+        "jk3mp/game/bg_panimate.c:BG_InReboundRelease",
+        "jk3mp/game/bg_pmove.c:BG_ForceWallJumpStrength",
+        "jk3mp/game/bg_pmove.c:PM_AdjustAngleForWallJump",
+        "jk3mp/game/bg_pmove.c:PM_AdjustAngleForWallRunUp",
+        "jk3mp/game/bg_pmove.c:PM_AdjustAnglesForWallRunUpFlipAlt",
+        "jk3mp/game/bg_pmove.c:PM_GrabWallForJump"
+      ],
+      "proposal": "player.mp-wall-traversal"
+    },
+    {
+      "disposition": "new",
+      "reason": "Translate an active roll animation into movement commands for its direction, after roll admission.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/bg_pmove.c:BG_CmdForRoll",
+        "jk2sp/game/bg_pmove.cpp:PM_CmdForRoll",
+        "jk3mp/game/bg_pmove.c:BG_CmdForRoll",
+        "jk3sp/game/bg_pmove.cpp:PM_CmdForRoll"
+      ],
+      "proposal": "player.roll-command"
+    },
+    {
+      "disposition": "new",
+      "reason": "Decide whether an NPC may initiate a roll during its attack.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3sp/game/bg_pmove.cpp:PM_NPCCheckAttackRoll"
+      ],
+      "proposal": "npc.attack-roll"
+    },
+    {
+      "disposition": "new",
+      "reason": "Adjust playback speed for saber starts and transitions before playback and frame-sensitive checks.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/bg_panimate.c:BG_SaberStartTransAnim",
+        "jk3mp/game/bg_panimate.c:BG_SaberStartTransAnim"
+      ],
+      "proposal": "saber.start-transition"
+    },
+    {
+      "disposition": "new",
+      "reason": "Parse class files, team themes, Force selections and equipment tables before validating a client class.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_saga.c:BG_PrecacheSabersForSiegeTeam",
+        "jk3mp/game/bg_saga.c:BG_SiegeFindTeamForTheme",
+        "jk3mp/game/bg_saga.c:BG_SiegeFindThemeForTeam",
+        "jk3mp/game/bg_saga.c:BG_SiegeGetPairedValue",
+        "jk3mp/game/bg_saga.c:BG_SiegeLoadClasses",
+        "jk3mp/game/bg_saga.c:BG_SiegeLoadTeams",
+        "jk3mp/game/bg_saga.c:BG_SiegeParseClassFile",
+        "jk3mp/game/bg_saga.c:BG_SiegeParseTeamFile",
+        "jk3mp/game/bg_saga.c:BG_SiegeSetTeamTheme",
+        "jk3mp/game/bg_saga.c:BG_SiegeStripTabs",
+        "jk3mp/game/bg_saga.c:BG_SiegeTranslateForcePowers",
+        "jk3mp/game/bg_saga.c:BG_SiegeTranslateGenericTable"
+      ],
+      "proposal": "modes.siege-definitions"
+    },
+    {
+      "disposition": "new",
+      "reason": "Emit entry, exit, submersion or resurfacing events on a water level change.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2mp/game/bg_pmove.c:PM_WaterEvents",
+        "jk2sp/game/bg_pmove.cpp:PM_WaterEvents",
+        "jk3mp/game/bg_pmove.c:PM_WaterEvents",
+        "jk3sp/game/bg_pmove.cpp:PM_WaterEvents"
+      ],
+      "proposal": "player.water-events"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Choose patrol or pursuit, acquire a firing opportunity and request walker weapons through AT-ST behavior.",
+      "evidence": "jkx-vehicle-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2sp/game/AI_Atst.cpp:ATST_Attack",
+        "jk2sp/game/AI_Atst.cpp:ATST_Hunt",
+        "jk2sp/game/AI_Atst.cpp:ATST_Idle",
+        "jk2sp/game/AI_Atst.cpp:ATST_Patrol",
+        "jk2sp/game/AI_Atst.cpp:ATST_Ranged",
+        "jk3sp/game/AI_Atst.cpp:ATST_Attack",
+        "jk3sp/game/AI_Atst.cpp:ATST_Hunt",
+        "jk3sp/game/AI_Atst.cpp:ATST_Idle",
+        "jk3sp/game/AI_Atst.cpp:ATST_Patrol",
+        "jk3sp/game/AI_Atst.cpp:ATST_Ranged"
+      ],
+      "parent": "vehicle.autonomous"
+    },
+    {
+      "disposition": "new",
+      "reason": "Use pain location and component state for walker weapon damage and precached destruction effects.",
+      "evidence": "jkx-vehicle-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk2sp/game/AI_Atst.cpp:ATST_PlayEffect",
+        "jk2sp/game/AI_Atst.cpp:G_ATSTCheckPain",
+        "jk2sp/game/AI_Atst.cpp:NPC_ATST_Pain",
+        "jk2sp/game/AI_Atst.cpp:NPC_ATST_Precache",
+        "jk3sp/game/AI_Atst.cpp:ATST_PlayEffect",
+        "jk3sp/game/AI_Atst.cpp:G_ATSTCheckPain",
+        "jk3sp/game/AI_Atst.cpp:NPC_ATST_Pain",
+        "jk3sp/game/AI_Atst.cpp:NPC_ATST_Precache"
+      ],
+      "proposal": "vehicle.walker-components"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Paired campaign save import and export methods serialize animation, player or vehicle data. Member encoding is not a new game decision.",
+      "evidence": "jkx-vehicle-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3sp/game/g_vehicles.h:sg_export@1",
+        "jk3sp/game/g_vehicles.h:sg_export@2",
+        "jk3sp/game/g_vehicles.h:sg_export@3",
+        "jk3sp/game/g_vehicles.h:sg_export@4",
+        "jk3sp/game/g_vehicles.h:sg_import@1",
+        "jk3sp/game/g_vehicles.h:sg_import@2",
+        "jk3sp/game/g_vehicles.h:sg_import@3",
+        "jk3sp/game/g_vehicles.h:sg_import@4"
+      ],
+      "parent": "systems.save"
+    },
+    {
+      "disposition": "new",
+      "reason": "Instantiate the animal family and assign the animal callback table for the configured vehicle.",
+      "evidence": "jkx-vehicle-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/AnimalNPC.c:G_CreateAnimalNPC",
+        "jk3mp/game/AnimalNPC.c:G_SetAnimalVehicleFunctions",
+        "jk3sp/game/AnimalNPC.cpp:G_CreateAnimalNPC"
+      ],
+      "proposal": "vehicle.family-dispatch"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Handle loss of the animal and the rider during its death update.",
+      "evidence": "jkx-vehicle-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/AnimalNPC.c:DeathUpdate",
+        "jk3sp/game/AnimalNPC.cpp:DeathUpdate"
+      ],
+      "parent": "vehicle.death-delay"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Update animal orientation and body gait from movement state.",
+      "evidence": "jkx-vehicle-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/AnimalNPC.c:AnimalProcessOri",
+        "jk3mp/game/AnimalNPC.c:AnimateVehicle",
+        "jk3mp/game/AnimalNPC.c:ProcessOrientCommands",
+        "jk3mp/game/AnimalNPC.c:Update",
+        "jk3sp/game/AnimalNPC.cpp:AnimalProcessOri",
+        "jk3sp/game/AnimalNPC.cpp:AnimateVehicle",
+        "jk3sp/game/AnimalNPC.cpp:ProcessOrientCommands",
+        "jk3sp/game/AnimalNPC.cpp:Update"
+      ],
+      "parent": "vehicle.animal"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The Academy MP entry explicitly returns false. It does not activate the campaign strafe ram.",
+      "evidence": "jkx-vehicle-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/SpeederNPC.c:VEH_StartStrafeRam"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Construct the configured speeder and install its family callbacks.",
+      "evidence": "jkx-vehicle-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/SpeederNPC.c:G_CreateSpeederNPC",
+        "jk3mp/game/SpeederNPC.c:G_SetSpeederVehicleFunctions",
+        "jk3sp/game/SpeederNPC.cpp:G_CreateSpeederNPC",
+        "jk3sp/game/SpeederNPC.cpp:G_SetSpeederVehicleFunctions"
+      ],
+      "proposal": "vehicle.family-dispatch"
+    },
+    {
+      "disposition": "unresolved",
+      "reason": "The timed overload requires a verified caller. The ordinary Update call targets the shorter overload.",
+      "evidence": "jkx-vehicle-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3sp/game/SpeederNPC.cpp:VEH_StartStrafeRam@2"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Advance speeder steering and motion updates.",
+      "evidence": "jkx-vehicle-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/SpeederNPC.c:ProcessOrientCommands",
+        "jk3mp/game/SpeederNPC.c:Update",
+        "jk3sp/game/SpeederNPC.cpp:ProcessOrientCommands",
+        "jk3sp/game/SpeederNPC.cpp:Update"
+      ],
+      "parent": "vehicle.speeder"
+    },
+    {
+      "disposition": "new",
+      "reason": "Resolve walker data, assets and family handlers before use.",
+      "evidence": "jkx-vehicle-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/WalkerNPC.c:G_CreateWalkerNPC",
+        "jk3mp/game/WalkerNPC.c:G_SetWalkerVehicleFunctions",
+        "jk3mp/game/WalkerNPC.c:RegisterAssets",
+        "jk3sp/game/WalkerNPC.cpp:G_CreateWalkerNPC",
+        "jk3sp/game/WalkerNPC.cpp:RegisterAssets"
+      ],
+      "proposal": "vehicle.family-dispatch"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Specialize boarding for a configured walker before handing control to the driver.",
+      "evidence": "jkx-vehicle-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/WalkerNPC.c:Board",
+        "jk3sp/game/WalkerNPC.cpp:Board"
+      ],
+      "parent": "vehicle.boarding"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Adjust walker yaw in the orientation command path.",
+      "evidence": "jkx-vehicle-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/WalkerNPC.c:ProcessOrientCommands",
+        "jk3mp/game/WalkerNPC.c:WalkerYawAdjust"
+      ],
+      "parent": "vehicle.walker"
+    },
+    {
+      "disposition": "new",
+      "reason": "Supply generic rider attachment when the vehicle family delegates seat alignment.",
+      "evidence": "jkx-vehicle-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_vehicleLoad.c:AttachRidersGeneric",
+        "jk3sp/game/bg_vehicleLoad.cpp:AttachRidersGeneric"
+      ],
+      "proposal": "vehicle.rider-pose"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Import vehicle and mounted weapon parameters, defaults and lookup indices and install generic handlers before family-specific callbacks.",
+      "evidence": "jkx-vehicle-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/bg_vehicleLoad.c:BG_ClearVehicleParseParms",
+        "jk3mp/game/bg_vehicleLoad.c:BG_GetVehicleModelName",
+        "jk3mp/game/bg_vehicleLoad.c:BG_GetVehicleSkinName",
+        "jk3mp/game/bg_vehicleLoad.c:BG_ParseVehWeaponParm",
+        "jk3mp/game/bg_vehicleLoad.c:BG_ParseVehicleParm",
+        "jk3mp/game/bg_vehicleLoad.c:BG_SetSharedVehicleFunctions",
+        "jk3mp/game/bg_vehicleLoad.c:BG_VehWeaponLoadParms",
+        "jk3mp/game/bg_vehicleLoad.c:BG_VehicleClampData",
+        "jk3mp/game/bg_vehicleLoad.c:BG_VehicleLoadParms",
+        "jk3mp/game/bg_vehicleLoad.c:BG_VehicleSetDefaults",
+        "jk3mp/game/bg_vehicleLoad.c:VEH_LoadVehWeapon",
+        "jk3mp/game/bg_vehicleLoad.c:VEH_LoadVehicle",
+        "jk3mp/game/bg_vehicleLoad.c:VEH_VehWeaponIndexForName",
+        "jk3mp/game/bg_vehicleLoad.c:VEH_VehicleIndexForName",
+        "jk3mp/game/bg_vehicleLoad.c:vfieldcmp",
+        "jk3sp/game/bg_vehicleLoad.cpp:BG_ClearVehicleParseParms",
+        "jk3sp/game/bg_vehicleLoad.cpp:BG_GetVehicleModelName",
+        "jk3sp/game/bg_vehicleLoad.cpp:BG_GetVehicleSkinName",
+        "jk3sp/game/bg_vehicleLoad.cpp:BG_ParseVehWeaponParm",
+        "jk3sp/game/bg_vehicleLoad.cpp:BG_ParseVehicleParm",
+        "jk3sp/game/bg_vehicleLoad.cpp:BG_SetSharedVehicleFunctions",
+        "jk3sp/game/bg_vehicleLoad.cpp:BG_VehWeaponLoadParms",
+        "jk3sp/game/bg_vehicleLoad.cpp:BG_VehicleClampData",
+        "jk3sp/game/bg_vehicleLoad.cpp:BG_VehicleLoadParms",
+        "jk3sp/game/bg_vehicleLoad.cpp:BG_VehicleSetDefaults",
+        "jk3sp/game/bg_vehicleLoad.cpp:FindVehWeaponParm",
+        "jk3sp/game/bg_vehicleLoad.cpp:FindVehicleParm",
+        "jk3sp/game/bg_vehicleLoad.cpp:VEH_LoadVehWeapon",
+        "jk3sp/game/bg_vehicleLoad.cpp:VEH_LoadVehicle",
+        "jk3sp/game/bg_vehicleLoad.cpp:VEH_VehWeaponIndexForName",
+        "jk3sp/game/bg_vehicleLoad.cpp:VEH_VehicleIndexForName"
+      ],
+      "parent": "vehicle.profile"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Academy MP returns zero for jumping to another vehicle. No transfer can follow this stub.",
+      "evidence": "jkx-vehicle-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/g_vehicles.c:G_CanJumpToEnemyVeh"
+      ]
+    },
+    {
+      "disposition": "unresolved",
+      "reason": "Direct G_AttachToVehicle helper lacks a verified live caller. Do not equate it with the active AttachRiders callback.",
+      "evidence": "jkx-vehicle-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/g_vehicles.c:G_AttachToVehicle",
+        "jk3sp/game/g_vehicles.cpp:G_AttachToVehicle"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Update the destruction deadline before releasing riders.",
+      "evidence": "jkx-vehicle-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/g_vehicles.c:DeathUpdate",
+        "jk3sp/game/g_vehicles.cpp:DeathUpdate"
+      ],
+      "parent": "vehicle.death-delay"
+    },
+    {
+      "disposition": "new",
+      "reason": "Translate current vehicle shield strength into presentation state at initialization and after damage.",
+      "evidence": "jkx-vehicle-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/g_vehicles.c:G_VehUpdateShields",
+        "jk3sp/game/g_vehicles.cpp:G_VehUpdateShields"
+      ],
+      "proposal": "vehicle.shield-state"
+    },
+    {
+      "disposition": "new",
+      "reason": "Resolve the impacted region, update damage flags and detach qualifying ship surfaces on destructive hits.",
+      "evidence": "jkx-vehicle-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/g_vehicles.c:G_FlyVehicleDestroySurface",
+        "jk3mp/game/g_vehicles.c:G_FlyVehicleImpactDir",
+        "jk3mp/game/g_vehicles.c:G_FlyVehicleSurfaceDestruction",
+        "jk3mp/game/g_vehicles.c:G_SetVehDamageFlags",
+        "jk3mp/game/g_vehicles.c:G_ShipSurfaceForSurfName",
+        "jk3mp/game/g_vehicles.c:G_VehicleSetDamageLocFlags",
+        "jk3sp/game/g_vehicles.cpp:G_FlyVehicleDestroySurface",
+        "jk3sp/game/g_vehicles.cpp:G_FlyVehicleImpactDir",
+        "jk3sp/game/g_vehicles.cpp:G_FlyVehicleSurfaceDestruction",
+        "jk3sp/game/g_vehicles.cpp:G_SetVehDamageFlags",
+        "jk3sp/game/g_vehicles.cpp:G_ShipSurfaceForSurfName",
+        "jk3sp/game/g_vehicles.cpp:G_VehicleSetDamageLocFlags"
+      ],
+      "proposal": "vehicle.surface-damage"
+    },
+    {
+      "disposition": "new",
+      "reason": "Update the effective vehicle damage box from forward, rear and side clearance probes.",
+      "evidence": "jkx-vehicle-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/g_vehicles.c:G_VehicleDamageBoxSizing",
+        "jk3sp/game/g_vehicles.cpp:G_VehicleDamageBoxSizing"
+      ],
+      "proposal": "vehicle.damage-volume"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Query hull clearance during death or rider ejection.",
+      "evidence": "jkx-vehicle-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/g_vehicles.c:G_VehicleTrace",
+        "jk3sp/game/g_vehicles.cpp:G_VehicleTrace"
+      ],
+      "parent": "vehicle.oriented-hull"
+    },
+    {
+      "disposition": "new",
+      "reason": "Establish parent ownership, initial data and shared callback bindings on the spawned vehicle.",
+      "evidence": "jkx-vehicle-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/g_vehicles.c:G_SetSharedVehicleFunctions",
+        "jk3mp/game/g_vehicles.c:Initialize",
+        "jk3mp/game/g_vehicles.c:RegisterAssets",
+        "jk3mp/game/g_vehicles.c:_SetParent",
+        "jk3sp/game/g_vehicles.cpp:G_SetSharedVehicleFunctions",
+        "jk3sp/game/g_vehicles.cpp:Initialize",
+        "jk3sp/game/g_vehicles.cpp:RegisterAssets",
+        "jk3sp/game/g_vehicles.cpp:SetParent"
+      ],
+      "proposal": "vehicle.family-dispatch"
+    },
+    {
+      "disposition": "new",
+      "reason": "Pmove dispatches independent vehicle and rider animation updates through the selected family table.",
+      "evidence": "jkx-vehicle-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/g_vehicles.c:Animate",
+        "jk3mp/game/g_vehicles.c:Vehicle_SetAnim",
+        "jk3sp/game/g_vehicles.cpp:Animate",
+        "jk3sp/game/g_vehicles.cpp:Vehicle_SetAnim"
+      ],
+      "proposal": "vehicle.rider-pose"
+    },
+    {
+      "disposition": "new",
+      "reason": "Check a nearby enemy vehicle and rider orientation before allowing a moving boarding transfer.",
+      "evidence": "jkx-vehicle-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3sp/game/g_vehicles.cpp:G_CanJumpToEnemyVeh"
+      ],
+      "proposal": "vehicle.transfer"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Query whether an attached rider is inside the active turbo interval.",
+      "evidence": "jkx-vehicle-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3sp/game/g_vehicles.cpp:G_IsRidingTurboVehicle"
+      ],
+      "parent": "vehicle.speeder"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Validate boarding and install the pilot or passenger in a seat.",
+      "evidence": "jkx-vehicle-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/g_vehicles.c:AddPassenger",
+        "jk3mp/game/g_vehicles.c:Board",
+        "jk3mp/game/g_vehicles.c:SetPilot",
+        "jk3mp/game/g_vehicles.c:ValidateBoard",
+        "jk3sp/game/g_vehicles.cpp:AddPassenger",
+        "jk3sp/game/g_vehicles.cpp:Board",
+        "jk3sp/game/g_vehicles.cpp:SetPilot",
+        "jk3sp/game/g_vehicles.cpp:ValidateBoard"
+      ],
+      "parent": "vehicle.boarding"
+    },
+    {
+      "disposition": "new",
+      "reason": "Release occupants, including passengers or an attached droid, through ejection paths.",
+      "evidence": "jkx-vehicle-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/g_vehicles.c:Eject",
+        "jk3mp/game/g_vehicles.c:EjectAll",
+        "jk3mp/game/g_vehicles.c:G_EjectDroidUnit",
+        "jk3mp/game/g_vehicles.c:VEH_TryEject",
+        "jk3sp/game/g_vehicles.cpp:EjectAll",
+        "jk3sp/game/g_vehicles.cpp:G_EjectDroidUnit",
+        "jk3sp/game/g_vehicles.cpp:G_KnockOffVehicle",
+        "jk3sp/game/g_vehicles.cpp:VEH_TryEject"
+      ],
+      "proposal": "vehicle.ejection"
+    },
+    {
+      "disposition": "new",
+      "reason": "Maintain occupied view, ghost state and rider attachments after boarding.",
+      "evidence": "jkx-vehicle-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/g_vehicles.c:AttachRiders",
+        "jk3mp/game/g_vehicles.c:FighterStorePilotViewAngles",
+        "jk3mp/game/g_vehicles.c:Ghost",
+        "jk3mp/game/g_vehicles.c:UnGhost",
+        "jk3mp/game/g_vehicles.c:UpdateRider",
+        "jk3sp/game/g_vehicles.cpp:AttachRiders",
+        "jk3sp/game/g_vehicles.cpp:Ghost",
+        "jk3sp/game/g_vehicles.cpp:UnGhost"
+      ],
+      "proposal": "vehicle.rider-pose"
+    },
+    {
+      "disposition": "new",
+      "reason": "Coordinate mount and rider animation phases separately from directional control.",
+      "evidence": "jkx-vehicle-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/AnimalNPC.c:AnimateRiders",
+        "jk3sp/game/AnimalNPC.cpp:AnimateRiders"
+      ],
+      "proposal": "vehicle.rider-pose"
+    },
+    {
+      "disposition": "new",
+      "reason": "Choose speeder rider and chassis animations from actual motion.",
+      "evidence": "jkx-vehicle-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/SpeederNPC.c:AnimateRiders",
+        "jk3mp/game/SpeederNPC.c:AnimateVehicle",
+        "jk3sp/game/SpeederNPC.cpp:AnimateRiders",
+        "jk3sp/game/SpeederNPC.cpp:AnimateVehicle"
+      ],
+      "proposal": "vehicle.rider-pose"
+    },
+    {
+      "disposition": "new",
+      "reason": "Select configurable walker body animations during traversal.",
+      "evidence": "jkx-vehicle-source-inventory.md#retail-first-motion",
+      "definitions": [
+        "jk3mp/game/WalkerNPC.c:AnimateVehicle",
+        "jk3sp/game/WalkerNPC.cpp:AnimateVehicle"
+      ],
+      "proposal": "vehicle.rider-pose"
     }
   ],
   "responsibilities": [
