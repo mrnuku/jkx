@@ -27547,6 +27547,87 @@
       "definitions": [
         "src/game/jkx/weapon/WeaponPresentation.cpp:jkxWeaponPresentation::Fired"
       ]
+    },
+    "jedi.destroyer": {
+      "target": "jedi.destroyer",
+      "reference": "jkx-jedi-source-inventory.md#reverse-jedi-destroyer",
+      "definitions": [
+        "src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::CultistDestroyer",
+        "src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::DestroyerAttackJK3",
+        "src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::DestroyerFinishJK3",
+        "src/game/jkx/jk3sp/ai/JediTactics.h:DestroyerCommitJK3"
+      ]
+    },
+    "jedi.kyle-grab": {
+      "target": "jedi.kyle-grab",
+      "reference": "jkx-jedi-source-inventory.md#reverse-jedi-kyle-grab",
+      "definitions": [
+        "src/game/jkx/jk3sp/ai/JediSpecial.inl:KyleCanDoGrab",
+        "src/game/jkx/jk3sp/ai/JediTactics.h:KyleGrabRange"
+      ]
+    },
+    "jedi.power-arbitration": {
+      "target": "jedi.power-arbitration",
+      "reference": "jkx-jedi-source-inventory.md#reverse-jedi-power-arbitration",
+      "definitions": [
+        "src/game/jkx/jk3sp/ai/Force.inl:JediForceJK3",
+        "src/game/jkx/jk3sp/ai/Force.inl:UpdateJediForceJK3",
+        "src/game/jkx/jk3sp/ai/JediTactics.h:JediGripFacingJK3",
+        "src/game/jkx/jk3sp/ai/JediTactics.h:JediPowerScaleJK3"
+      ]
+    },
+    "jedi.power-choice": {
+      "target": "jedi.power-choice",
+      "reference": "jkx-jedi-source-inventory.md#reverse-jedi-power-choice",
+      "definitions": [
+        "src/game/jkx/ai/Jedi.cpp:jkxJedi::TryForcePower",
+        "src/game/jkx/ai/JediTactics.h:JediChooseHandPower",
+        "src/game/jkx/ai/JediTactics.h:JediGripThrower",
+        "src/game/jkx/ai/JediTactics.h:JediInPowerRange",
+        "src/game/jkx/ai/JediTactics.h:JediRangedOpportunity"
+      ]
+    },
+    "jedi.pursuit-speech": {
+      "target": "jedi.pursuit-speech",
+      "reference": "jkx-jedi-source-inventory.md#reverse-jedi-pursuit-speech",
+      "definitions": [
+        "src/game/jkx/ai/Jedi.cpp:jkxJedi::PursuitSpeech"
+      ]
+    },
+    "jedi.scepter-contact": {
+      "target": "jedi.scepter-contact",
+      "reference": "jkx-jedi-source-inventory.md#reverse-jedi-scepter-contact",
+      "definitions": [
+        "src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::ScepterDamageJK3"
+      ]
+    },
+    "jedi.special-phase": {
+      "target": "jedi.special-phase",
+      "reference": "jkx-jedi-source-inventory.md#reverse-jedi-special-phase",
+      "definitions": [
+        "src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::EndSpecialJK3",
+        "src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::InSpecialMoveJK3",
+        "src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::StartSpecialJK3",
+        "src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::TrySpecialJK3"
+      ]
+    },
+    "jedi.support-jump": {
+      "target": "jedi.support-jump",
+      "reference": "jkx-jedi-source-inventory.md#reverse-jedi-support-jump",
+      "definitions": [
+        "src/game/jkx/ai/Jedi.cpp:jkxJedi::JumpFromSupport",
+        "src/game/jkx/ai/Jedi.cpp:jkxJedi::JumpOffGroundActor",
+        "src/game/jkx/ai/JediTactics.h:JediJumpOffDirection",
+        "src/game/jkx/ai/JediTactics.h:JediLandingKnockdown"
+      ]
+    },
+    "jedi.victory": {
+      "target": "jedi.victory",
+      "reference": "jkx-jedi-source-inventory.md#reverse-jedi-victory",
+      "definitions": [
+        "src/game/jkx/ai/Jedi.cpp:jkxJedi::RecordOpponentDeath",
+        "src/game/jkx/ai/Jedi.cpp:jkxJedi::VictorySpeech"
+      ]
     }
   },
   "responsibilities": [
@@ -988396,6 +988477,648 @@
           "reviewed": [
             "cgame/cg_weapons.c:CG_FireWeapon",
             "cgame/cg_weapons.c:CG_AddPlayerWeapon"
+          ]
+        }
+      }
+    },
+    {
+      "id": "jedi.destroyer",
+      "area": "jedi",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Commit the Cultist Destroyer to a terminal attack"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-jedi-source-inventory.md#reverse-jedi-destroyer",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast has no melee Destroyer profile."
+        },
+        "jk2mp": {
+          "reference": "jkx-jedi-source-inventory.md#reverse-jedi-destroyer",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Arena bots have no Destroyer dispatch."
+        },
+        "jk3sp": {
+          "reference": "jkx-jedi-source-inventory.md#reverse-jedi-destroyer",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/AI_Jedi.cpp:Jedi_CultistDestroyer",
+            "game/AI_Jedi.cpp:Jedi_CombatDistance",
+            "game/AI_Jedi.cpp:Jedi_AttackDecide",
+            "game/AI_Jedi.cpp:Jedi_InSpecialMove"
+          ],
+          "notes": "Select the authored cultist, commit at reach and finish the timed explosion.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/AI_Jedi.cpp:Jedi_CultistDestroyer",
+            "game/AI_Jedi.cpp:Jedi_CombatDistance",
+            "game/AI_Jedi.cpp:Jedi_AttackDecide",
+            "game/AI_Jedi.cpp:Jedi_InSpecialMove"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-jedi-source-inventory.md#reverse-jedi-destroyer",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC_AI_Jedi.c:Jedi_CultistDestroyer",
+            "game/NPC_AI_Jedi.c:Jedi_CombatDistance",
+            "game/NPC_AI_Jedi.c:Jedi_AttackDecide",
+            "game/NPC_AI_Jedi.c:Jedi_InSpecialMove"
+          ],
+          "notes": "The server NPC controller carries its own approach and terminal path.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/NPC_AI_Jedi.c:Jedi_CultistDestroyer",
+            "game/NPC_AI_Jedi.c:Jedi_CombatDistance",
+            "game/NPC_AI_Jedi.c:Jedi_AttackDecide",
+            "game/NPC_AI_Jedi.c:Jedi_InSpecialMove"
+          ]
+        }
+      }
+    },
+    {
+      "id": "jedi.kyle-grab",
+      "area": "jedi",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Gate boss Kyle's grab attempt by actor state and opponent reach"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-jedi-source-inventory.md#reverse-jedi-kyle-grab",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "No corresponding Kyle boss grab decision."
+        },
+        "jk2mp": {
+          "reference": "jkx-jedi-source-inventory.md#reverse-jedi-kyle-grab",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "No autonomous Kyle boss controller."
+        },
+        "jk3sp": {
+          "reference": "jkx-jedi-source-inventory.md#reverse-jedi-kyle-grab",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/AI_Jedi.cpp:Kyle_CanDoGrab",
+            "game/AI_Jedi.cpp:Kyle_TryGrab",
+            "game/AI_Jedi.cpp:Jedi_CombatDistance"
+          ],
+          "notes": "Check the boss and target before the close-range attempt.",
+          "classification": "exclusive",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/AI_Jedi.cpp:Kyle_CanDoGrab",
+            "game/AI_Jedi.cpp:Kyle_TryGrab",
+            "game/AI_Jedi.cpp:Jedi_CombatDistance"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-jedi-source-inventory.md#reverse-jedi-kyle-grab",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Jedi_InSpecialMove recognizes paired Kyle poses but the server has no Kyle_CanDoGrab selection path."
+        }
+      }
+    },
+    {
+      "id": "jedi.power-arbitration",
+      "area": "jedi",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Reserve a combat tick for a sustained power and release its attack delay"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-jedi-source-inventory.md#reverse-jedi-power-arbitration",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/AI_Jedi.cpp:Jedi_CombatDistance"
+          ],
+          "notes": "Active Grip above rank one suppresses movement. Expiry clears gripping and writes attackDelay.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/AI_Jedi.cpp:Jedi_CombatDistance"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-jedi-source-inventory.md#reverse-jedi-power-arbitration",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Bot commands do not run the NPC distance controller."
+        },
+        "jk3sp": {
+          "reference": "jkx-jedi-source-inventory.md#reverse-jedi-power-arbitration",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/AI_Jedi.cpp:Jedi_CombatDistance"
+          ],
+          "notes": "Reserve continuing Grip or Drain before selecting fresh actions and handle expiry independently.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/AI_Jedi.cpp:Jedi_CombatDistance"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-jedi-source-inventory.md#reverse-jedi-power-arbitration",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC_AI_Jedi.c:Jedi_CombatDistance"
+          ],
+          "notes": "Server NPCs check both hold timers and expiry in their own order.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/NPC_AI_Jedi.c:Jedi_CombatDistance"
+          ]
+        }
+      }
+    },
+    {
+      "id": "jedi.power-choice",
+      "area": "jedi",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Choose a new ranged Force attack against an eligible opponent"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-jedi-source-inventory.md#reverse-jedi-power-choice",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/AI_Jedi.cpp:Jedi_CombatDistance"
+          ],
+          "notes": "Consider the opponent's thrown saber and the opportunity for Grip or another available attack.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/AI_Jedi.cpp:Jedi_CombatDistance"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-jedi-source-inventory.md#reverse-jedi-power-choice",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "The arena bot command owner has its own power selection."
+        },
+        "jk3sp": {
+          "reference": "jkx-jedi-source-inventory.md#reverse-jedi-power-choice",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/AI_Jedi.cpp:Jedi_CombatDistance"
+          ],
+          "notes": "Include the additional Drain option and class-specific choices at distance.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/AI_Jedi.cpp:Jedi_CombatDistance"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-jedi-source-inventory.md#reverse-jedi-power-choice",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC_AI_Jedi.c:Jedi_CombatDistance"
+          ],
+          "notes": "Compare NPC attack choices independently of bot power commands.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/NPC_AI_Jedi.c:Jedi_CombatDistance"
+          ]
+        }
+      }
+    },
+    {
+      "id": "jedi.pursuit-speech",
+      "area": "jedi",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Reserve team and speaker cooldowns for a chase line"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-jedi-source-inventory.md#reverse-jedi-pursuit-speech",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/AI_Jedi.cpp:Jedi_CombatDistance",
+            "game/AI_Jedi.cpp:Jedi_Hunt"
+          ],
+          "notes": "Gate the chase event during approach and pursuit.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/AI_Jedi.cpp:Jedi_CombatDistance",
+            "game/AI_Jedi.cpp:Jedi_Hunt"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-jedi-source-inventory.md#reverse-jedi-pursuit-speech",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast bot chat has no Jedi chase voice timer."
+        },
+        "jk3sp": {
+          "reference": "jkx-jedi-source-inventory.md#reverse-jedi-pursuit-speech",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/AI_Jedi.cpp:Jedi_CombatDistance",
+            "game/AI_Jedi.cpp:Jedi_Hunt"
+          ],
+          "notes": "Consider chase speech during approach under campaign speech restrictions.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/AI_Jedi.cpp:Jedi_CombatDistance",
+            "game/AI_Jedi.cpp:Jedi_Hunt"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-jedi-source-inventory.md#reverse-jedi-pursuit-speech",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC_AI_Jedi.c:Jedi_CombatDistance",
+            "game/NPC_AI_Jedi.c:Jedi_Hunt"
+          ],
+          "notes": "Server NPCs emit JCHASE events independently of player chat.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/NPC_AI_Jedi.c:Jedi_CombatDistance",
+            "game/NPC_AI_Jedi.c:Jedi_Hunt"
+          ]
+        }
+      }
+    },
+    {
+      "id": "jedi.scepter-contact",
+      "area": "jedi",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Resolve Tavion's autonomous Scepter contact during the held attack"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-jedi-source-inventory.md#reverse-jedi-scepter-contact",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast Tavion lacks the Scepter."
+        },
+        "jk2mp": {
+          "reference": "jkx-jedi-source-inventory.md#reverse-jedi-scepter-contact",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "No Scepter boss owner."
+        },
+        "jk3sp": {
+          "reference": "jkx-jedi-source-inventory.md#reverse-jedi-scepter-contact",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/AI_Jedi.cpp:Tavion_ScepterDamage",
+            "game/AI_Jedi.cpp:Jedi_InSpecialMove"
+          ],
+          "notes": "While the hold is active trace the equipped Scepter until its stop window.",
+          "classification": "exclusive",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/AI_Jedi.cpp:Tavion_ScepterDamage",
+            "game/AI_Jedi.cpp:Jedi_InSpecialMove"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-jedi-source-inventory.md#reverse-jedi-scepter-contact",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "The Scepter hold and Tavion_ScepterDamage call in NPC_AI_Jedi.c are commented out."
+        }
+      }
+    },
+    {
+      "id": "jedi.special-phase",
+      "area": "jedi",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Let committed special animations preempt ordinary duel decisions"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-jedi-source-inventory.md#reverse-jedi-special-phase",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast has no Academy special-phase dispatch."
+        },
+        "jk2mp": {
+          "reference": "jkx-jedi-source-inventory.md#reverse-jedi-special-phase",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "No NPC duel phase owner."
+        },
+        "jk3sp": {
+          "reference": "jkx-jedi-source-inventory.md#reverse-jedi-special-phase",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/AI_Jedi.cpp:Jedi_InSpecialMove",
+            "game/AI_Jedi.cpp:NPC_BSJedi_Default"
+          ],
+          "notes": "Process active grabs, power holds and boss moves before ordinary tactics.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/AI_Jedi.cpp:Jedi_InSpecialMove",
+            "game/AI_Jedi.cpp:NPC_BSJedi_Default"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-jedi-source-inventory.md#reverse-jedi-special-phase",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC_AI_Jedi.c:Jedi_InSpecialMove",
+            "game/NPC_AI_Jedi.c:NPC_BSJedi_Default"
+          ],
+          "notes": "Handle paired poses, Drain holds and active special cases before normal combat.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/NPC_AI_Jedi.c:Jedi_InSpecialMove",
+            "game/NPC_AI_Jedi.c:NPC_BSJedi_Default"
+          ]
+        }
+      }
+    },
+    {
+      "id": "jedi.support-jump",
+      "area": "jedi",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Resolve jump-off and knockdown when landing on a grounded actor"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-jedi-source-inventory.md#reverse-jedi-support-jump",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.cpp:ClientThink_real"
+          ],
+          "notes": "Check the live support, rank, team and knockdown exceptions separately from the launch.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_active.cpp:ClientThink_real"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-jedi-source-inventory.md#reverse-jedi-support-jump",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Arena forceKickFlip consumes a kicked victim through a different path."
+        },
+        "jk3sp": {
+          "reference": "jkx-jedi-source-inventory.md#reverse-jedi-support-jump",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.cpp:ClientThink_real"
+          ],
+          "notes": "Distinguish actor support from ordinary ground and handle the supporting actor's response.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_active.cpp:ClientThink_real"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-jedi-source-inventory.md#reverse-jedi-support-jump",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Multiplayer kick contact does not use this campaign jump-off branch."
+        }
+      }
+    },
+    {
+      "id": "jedi.victory",
+      "area": "jedi",
+      "weight": 1,
+      "outcomes": {
+        "rule": "React to a defeated opponent with an eligible victory line"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-jedi-source-inventory.md#reverse-jedi-victory",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/AI_Jedi.cpp:Jedi_Attack"
+          ],
+          "notes": "Resolve a victory event after defeating the enemy.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/AI_Jedi.cpp:Jedi_Attack"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-jedi-source-inventory.md#reverse-jedi-victory",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Bot chat and match victory announcements have separate triggers."
+        },
+        "jk3sp": {
+          "reference": "jkx-jedi-source-inventory.md#reverse-jedi-victory",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/AI_Jedi.cpp:Jedi_Attack"
+          ],
+          "notes": "Evaluate the defeated enemy and actor-specific response before returning to ordinary behavior.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/AI_Jedi.cpp:Jedi_Attack"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-jedi-source-inventory.md#reverse-jedi-victory",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC_AI_Jedi.c:Jedi_Attack"
+          ],
+          "notes": "The server NPC attack path retains its own victory events.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/NPC_AI_Jedi.c:Jedi_Attack"
           ]
         }
       }
