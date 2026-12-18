@@ -912,6 +912,106 @@
         "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
         "disposition": "native",
         "owner": "src/game/Game_local.cpp:idGameLocal::LoadMap"
+      },
+      "game/g_mem.cpp:G_Alloc": {
+        "disposition": "supporting",
+        "reason": "Level allocations support entity and script state. Retail pool limits and allocator alignment are outside gameplay scoring.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "parent": "systems.lifetime"
+      },
+      "game/genericparser2.h:GetBaseParseGroup": {
+        "disposition": "supporting",
+        "reason": "Effect parser root and input validity support effect declaration loading.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "parent": "presentation.effect-player"
+      },
+      "game/genericparser2.h:ValidFile": {
+        "disposition": "supporting",
+        "reason": "Effect parser root and input validity support effect declaration loading.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "parent": "presentation.effect-player"
+      },
+      "game/ghoul2_shared.h:clear": {
+        "disposition": "supporting",
+        "reason": "Ghoul2 release and handle reset differ. Validate restored model ownership through the native object lifetime.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "parent": "systems.save"
+      },
+      "game/ghoul2_shared.h:kill": {
+        "disposition": "supporting",
+        "reason": "Ghoul2 release and handle reset differ. Validate restored model ownership through the native object lifetime.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "parent": "systems.save"
+      },
+      "game/ghoul2_shared.h:size": {
+        "disposition": "unresolved",
+        "reason": "Overloaded container names produce ambiguous lexical callers. Trace actual Ghoul2 handle users before assigning appearance or sound.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery"
+      },
+      "game/ghoul2_shared.h:IsValid": {
+        "disposition": "unresolved",
+        "reason": "Overloaded container names produce ambiguous lexical callers. Trace actual Ghoul2 handle users before assigning appearance or sound.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery"
+      },
+      "game/G_Timer.cpp:TIMER_Load": {
+        "disposition": "supporting",
+        "reason": "Named timer serialization supports continuation. Compare remaining duration per owner after restoration.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "parent": "systems.save"
+      },
+      "game/G_Timer.cpp:TIMER_Save": {
+        "disposition": "supporting",
+        "reason": "Named timer serialization supports continuation. Compare remaining duration per owner after restoration.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "parent": "systems.save"
+      },
+      "game/g_savegame.cpp:EnumerateFields": {
+        "disposition": "supporting",
+        "reason": "Retail relocates field pointers. Q4 saves object indices and restores references with the object graph.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "parent": "systems.save"
+      },
+      "game/g_savegame.cpp:EvaluateFields": {
+        "disposition": "supporting",
+        "reason": "Retail relocates field pointers. Q4 saves object indices and restores references with the object graph.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "parent": "systems.save"
+      },
+      "game/g_savegame.cpp:ReadLevelLocals": {
+        "disposition": "native",
+        "reason": "Native level restore reconstructs world state and resolves saved objects. Campaign payloads have separate owners.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "owner": "src/game/Game_local.cpp:idGameLocal::InitFromSaveGame"
+      },
+      "game/g_savegame.cpp:WriteLevelLocals": {
+        "disposition": "native",
+        "reason": "Native save writes world state and object references. No Raven file format compatibility is implied.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "owner": "src/game/Game_local.cpp:idGameLocal::SaveGame"
+      },
+      "game/g_objectives.cpp:OBJ_LoadObjectiveData": {
+        "disposition": "supporting",
+        "reason": "Campaign objectives are persisted with actor state. Check per-slot visibility and completion separately.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "parent": "mission.objectives"
+      },
+      "game/g_objectives.cpp:OBJ_SaveObjectiveData": {
+        "disposition": "supporting",
+        "reason": "Campaign objectives are persisted with actor state. Check per-slot visibility and completion separately.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "parent": "mission.objectives"
+      },
+      "game/g_functions.cpp:GEntity_ThinkFunc": {
+        "disposition": "supporting",
+        "reason": "Retail callback switch dispatches scheduled actions. Q4 uses registered events and virtual Think methods.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "parent": "systems.frame"
+      },
+      "game/g_functions.cpp:GEntity_PainFunc": {
+        "disposition": "supporting",
+        "reason": "Actor damage dispatches a typed pain callback. Individual reactions depend on the receiving class.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "parent": "combat.pain"
       }
     },
     "jk2mp": {
@@ -1885,6 +1985,124 @@
         "evidence": "jkx-modes-source-inventory.md#team-and-flag-discovery",
         "disposition": "supporting",
         "parent": "modes.ctf"
+      },
+      "game/bg_lib.c:abs": {
+        "disposition": "excluded",
+        "reason": "VM library primitive with no independent gameplay decision. Review callers using native SDK or compiler services.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery"
+      },
+      "game/bg_lib.c:atoi": {
+        "disposition": "excluded",
+        "reason": "VM library primitive with no independent gameplay decision. Review callers using native SDK or compiler services.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery"
+      },
+      "game/bg_lib.c:fabs": {
+        "disposition": "excluded",
+        "reason": "VM library primitive with no independent gameplay decision. Review callers using native SDK or compiler services.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery"
+      },
+      "game/bg_lib.c:memcpy": {
+        "disposition": "excluded",
+        "reason": "VM library primitive with no independent gameplay decision. Review callers using native SDK or compiler services.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery"
+      },
+      "game/bg_lib.c:memset": {
+        "disposition": "excluded",
+        "reason": "VM library primitive with no independent gameplay decision. Review callers using native SDK or compiler services.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery"
+      },
+      "game/bg_lib.c:sqrt": {
+        "disposition": "excluded",
+        "reason": "VM library primitive with no independent gameplay decision. Review callers using native SDK or compiler services.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery"
+      },
+      "game/bg_lib.c:strstr": {
+        "disposition": "excluded",
+        "reason": "VM library primitive with no independent gameplay decision. Review callers using native SDK or compiler services.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery"
+      },
+      "game/bg_lib.c:rand": {
+        "disposition": "unresolved",
+        "reason": "Compare random stream ownership, inclusive bounds and draw order in each consumer before claiming matching outcomes.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery"
+      },
+      "game/q_math.c:flrand": {
+        "disposition": "unresolved",
+        "reason": "Compare random stream ownership, inclusive bounds and draw order in each consumer before claiming matching outcomes.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery"
+      },
+      "game/q_shared.c:Q_irand": {
+        "disposition": "unresolved",
+        "reason": "Compare random stream ownership, inclusive bounds and draw order in each consumer before claiming matching outcomes.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery"
+      },
+      "game/q_math.c:AngleVectors": {
+        "disposition": "excluded",
+        "reason": "Stateless coordinate or vector helper. Review orientation, interpolation and direction at the caller.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery"
+      },
+      "game/q_math.c:AnglesToAxis": {
+        "disposition": "excluded",
+        "reason": "Stateless coordinate or vector helper. Review orientation, interpolation and direction at the caller.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery"
+      },
+      "game/q_math.c:LerpAngle": {
+        "disposition": "excluded",
+        "reason": "Stateless coordinate or vector helper. Review orientation, interpolation and direction at the caller.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery"
+      },
+      "game/q_math.c:VectorNormalize": {
+        "disposition": "excluded",
+        "reason": "Stateless coordinate or vector helper. Review orientation, interpolation and direction at the caller.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery"
+      },
+      "game/q_math.c:VectorNormalize2": {
+        "disposition": "excluded",
+        "reason": "Stateless coordinate or vector helper. Review orientation, interpolation and direction at the caller.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery"
+      },
+      "game/q_math.c:vectoangles": {
+        "disposition": "excluded",
+        "reason": "Stateless coordinate or vector helper. Review orientation, interpolation and direction at the caller.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery"
+      },
+      "game/q_math.c:DirToByte": {
+        "disposition": "unresolved",
+        "reason": "Check which events still require quantized direction and which carry a native axis or vector.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery"
+      },
+      "game/q_shared.c:Info_ValueForKey": {
+        "disposition": "supporting",
+        "reason": "Key access supports client settings carried in native dictionaries. Limits and input validation remain consumer-specific.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "parent": "systems.lifetime"
+      },
+      "game/q_shared.c:Info_SetValueForKey": {
+        "disposition": "supporting",
+        "reason": "Key access supports client settings carried in native dictionaries. Limits and input validation remain consumer-specific.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "parent": "systems.lifetime"
+      },
+      "game/q_shared.c:Q_CleanStr": {
+        "disposition": "unresolved",
+        "reason": "Identify the name filtering and color escape policy at each chat, display and lookup caller.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery"
+      },
+      "game/q_shared.c:Q_strncpyz": {
+        "disposition": "excluded",
+        "reason": "Bounded copy and string formatting are utility operations. Preserve truncation checks at consumer boundaries.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery"
+      },
+      "game/q_shared.c:va": {
+        "disposition": "excluded",
+        "reason": "Bounded copy and string formatting are utility operations. Preserve truncation checks at consumer boundaries.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery"
+      },
+      "game/g_mem.c:G_Alloc": {
+        "disposition": "supporting",
+        "reason": "Level allocations support entity and script state. Retail pool limits and allocator alignment are outside gameplay scoring.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "parent": "systems.lifetime"
       }
     },
     "jk3sp": {
@@ -2924,6 +3142,118 @@
         "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
         "disposition": "new",
         "proposal": "npc.alert-renewal"
+      },
+      "game/g_mem.cpp:G_Alloc": {
+        "disposition": "supporting",
+        "reason": "Level allocations support entity and script state. Retail pool limits and allocator alignment are outside gameplay scoring.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "parent": "systems.lifetime"
+      },
+      "game/genericparser2.h:GetBaseParseGroup": {
+        "disposition": "supporting",
+        "reason": "Effect parser root and input validity support effect declaration loading.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "parent": "presentation.effect-player"
+      },
+      "game/genericparser2.h:ValidFile": {
+        "disposition": "supporting",
+        "reason": "Effect parser root and input validity support effect declaration loading.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "parent": "presentation.effect-player"
+      },
+      "game/ghoul2_shared.h:clear": {
+        "disposition": "supporting",
+        "reason": "Ghoul2 release and handle reset differ. Validate restored model ownership through the native object lifetime.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "parent": "systems.save"
+      },
+      "game/ghoul2_shared.h:kill": {
+        "disposition": "supporting",
+        "reason": "Ghoul2 release and handle reset differ. Validate restored model ownership through the native object lifetime.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "parent": "systems.save"
+      },
+      "game/ghoul2_shared.h:size": {
+        "disposition": "unresolved",
+        "reason": "Overloaded container names produce ambiguous lexical callers. Trace actual Ghoul2 handle users before assigning appearance or sound.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery"
+      },
+      "game/ghoul2_shared.h:IsValid": {
+        "disposition": "unresolved",
+        "reason": "Overloaded container names produce ambiguous lexical callers. Trace actual Ghoul2 handle users before assigning appearance or sound.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery"
+      },
+      "game/G_Timer.cpp:TIMER_Load": {
+        "disposition": "supporting",
+        "reason": "Named timer serialization supports continuation. Compare remaining duration per owner after restoration.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "parent": "systems.save"
+      },
+      "game/G_Timer.cpp:TIMER_Save": {
+        "disposition": "supporting",
+        "reason": "Named timer serialization supports continuation. Compare remaining duration per owner after restoration.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "parent": "systems.save"
+      },
+      "game/g_savegame.cpp:EnumerateFields": {
+        "disposition": "supporting",
+        "reason": "Retail relocates field pointers. Q4 saves object indices and restores references with the object graph.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "parent": "systems.save"
+      },
+      "game/g_savegame.cpp:EvaluateFields": {
+        "disposition": "supporting",
+        "reason": "Retail relocates field pointers. Q4 saves object indices and restores references with the object graph.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "parent": "systems.save"
+      },
+      "game/g_savegame.cpp:ReadLevelLocals": {
+        "disposition": "native",
+        "reason": "Native level restore reconstructs world state and resolves saved objects. Campaign payloads have separate owners.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "owner": "src/game/Game_local.cpp:idGameLocal::InitFromSaveGame"
+      },
+      "game/g_savegame.cpp:WriteLevelLocals": {
+        "disposition": "native",
+        "reason": "Native save writes world state and object references. No Raven file format compatibility is implied.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "owner": "src/game/Game_local.cpp:idGameLocal::SaveGame"
+      },
+      "game/g_objectives.cpp:OBJ_LoadObjectiveData": {
+        "disposition": "supporting",
+        "reason": "Campaign objectives are persisted with actor state. Check per-slot visibility and completion separately.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "parent": "mission.objectives"
+      },
+      "game/g_objectives.cpp:OBJ_SaveObjectiveData": {
+        "disposition": "supporting",
+        "reason": "Campaign objectives are persisted with actor state. Check per-slot visibility and completion separately.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "parent": "mission.objectives"
+      },
+      "game/g_functions.cpp:GEntity_ThinkFunc": {
+        "disposition": "supporting",
+        "reason": "Retail callback switch dispatches scheduled actions. Q4 uses registered events and virtual Think methods.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "parent": "systems.frame"
+      },
+      "game/g_functions.cpp:GEntity_PainFunc": {
+        "disposition": "supporting",
+        "reason": "Actor damage dispatches a typed pain callback. Individual reactions depend on the receiving class.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "parent": "combat.pain"
+      },
+      "game/g_rail.cpp:Rail_Update": {
+        "disposition": "new",
+        "reason": "Academy updates rail tracks on independent deadlines and gates passing sounds by active movement and exterior exposure.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "proposal": "world.rail-schedule"
+      },
+      "game/g_rail.cpp:Active": {
+        "disposition": "new",
+        "reason": "Academy updates rail tracks on independent deadlines and gates passing sounds by active movement and exterior exposure.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "proposal": "world.rail-schedule"
       }
     },
     "jk3mp": {
@@ -4099,6 +4429,23 @@
         "evidence": "jkx-modes-source-inventory.md#team-and-flag-discovery",
         "disposition": "supporting",
         "parent": "modes.ctf"
+      },
+      "game/g_mem.c:G_Alloc": {
+        "disposition": "supporting",
+        "reason": "Level allocations support entity and script state. Retail pool limits and allocator alignment are outside gameplay scoring.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "parent": "systems.lifetime"
+      },
+      "game/g_timer.c:TIMER_Clear2": {
+        "disposition": "supporting",
+        "reason": "Per-entity timer cleanup before slot reuse. Verify all actor deadline resets separately.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
+        "parent": "systems.lifetime"
+      },
+      "game/g_cvar.c:G_UpdateCvars": {
+        "disposition": "unresolved",
+        "reason": "Direct cvar reads do not cover on-change callbacks or replicated server change announcements.",
+        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery"
       }
     }
   },
