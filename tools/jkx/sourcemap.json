@@ -1106270,7 +1106270,7 @@
           "reference": "jkx-bots-source-inventory.md#review-bots-guard-camp",
           "reconciliation": {
             "structure": {
-              "result": "blocked",
+              "result": "missing",
               "notes": "BotCTFGuardDuty. UsesArenaCommands permits Outcast DM only (1b686ad6b).",
               "evidence": "jkx-bots-source-inventory.md#review-bots-guard-camp",
               "bindings": {
@@ -1106278,23 +1106278,23 @@
               }
             },
             "callTree": {
-              "result": "blocked",
-              "notes": "CTF skips the arena Think branch calling UpdateCamp even if UsesRoutes accepts the title.",
+              "result": "missing",
+              "notes": "BotCTFGuardDuty requires the defender assignment in CTF or CTY. UsesArenaCommands (0a1aa6681) admits the Academy CTF path only, so Outcast waypoint camping cannot consume this order.",
               "evidence": "jkx-bots-source-inventory.md#review-bots-guard-camp"
             },
             "behavior": {
-              "result": "blocked",
-              "notes": "BotCTFGuardDuty tests CTF or CTY and CTFSTATE_DEFENDER before the waypoint camp check. UsesArenaCommands restricts the Outcast controller to FFA. CTF runs the native objective planner without the Raven waypoint camping pass.",
+              "result": "missing",
+              "notes": "BotCTFGuardDuty requires the defender assignment in CTF or CTY. UsesArenaCommands (0a1aa6681) admits the Academy CTF path only, so Outcast waypoint camping cannot consume this order.",
               "evidence": "jkx-bots-source-inventory.md#review-bots-guard-camp"
             }
           },
           "source": [
             "game/ai_main.c:BotCTFGuardDuty"
           ],
-          "notes": "BotCTFGuardDuty tests CTF or CTY and CTFSTATE_DEFENDER before the waypoint camp check. UsesArenaCommands restricts the Outcast controller to FFA. CTF runs the native objective planner without the Raven waypoint camping pass.",
+          "notes": "BotCTFGuardDuty requires the defender assignment in CTF or CTY. UsesArenaCommands (0a1aa6681) admits the Academy CTF path only, so Outcast waypoint camping cannot consume this order.",
           "classification": "unresolved",
           "status": {
-            "rule": "blocked"
+            "rule": "missing"
           }
         },
         "jk3sp": {
@@ -1106360,7 +1106360,7 @@
           "reference": "jkx-bots-source-inventory.md#review-bots-master-pursuit",
           "reconciliation": {
             "structure": {
-              "result": "blocked",
+              "result": "missing",
               "notes": "JMTakesPriority. No Jedi Master match state supplies a neutral saber or its holder to GetIdealDestination in StandardBotAI.",
               "evidence": "jkx-bots-source-inventory.md#review-bots-master-pursuit",
               "bindings": {
@@ -1106368,23 +1106368,23 @@
               }
             },
             "callTree": {
-              "result": "blocked",
-              "notes": "Multiplayer thrown saber handling (88b7e2fb4) returns a weapon to its owner instead of relocating a Master pickup.",
+              "result": "missing",
+              "notes": "With no immediate hazard, JMTakesPriority redirects pursuit to the Master or loose saber after Saga orders. The arena controller has no Master role or neutral saber destination.",
               "evidence": "jkx-bots-source-inventory.md#review-bots-master-pursuit"
             },
             "behavior": {
-              "result": "blocked",
-              "notes": "Outcast checks JMTakesPriority after Saga orders when no hazard has priority. Neither the unclaimed Master saber nor the current Master is bound to a JKX match ruleset. StandardBotAI cannot prioritize that actor or pickup.",
+              "result": "missing",
+              "notes": "With no immediate hazard, JMTakesPriority redirects pursuit to the Master or loose saber after Saga orders. The arena controller has no Master role or neutral saber destination.",
               "evidence": "jkx-bots-source-inventory.md#review-bots-master-pursuit"
             }
           },
           "source": [
             "game/ai_main.c:JMTakesPriority"
           ],
-          "notes": "Outcast checks JMTakesPriority after Saga orders when no hazard has priority. Neither the unclaimed Master saber nor the current Master is bound to a JKX match ruleset. StandardBotAI cannot prioritize that actor or pickup.",
+          "notes": "With no immediate hazard, JMTakesPriority redirects pursuit to the Master or loose saber after Saga orders. The arena controller has no Master role or neutral saber destination.",
           "classification": "unresolved",
           "status": {
-            "rule": "blocked"
+            "rule": "missing"
           }
         },
         "jk3sp": {
@@ -1106400,7 +1106400,7 @@
           "reference": "jkx-bots-source-inventory.md#review-bots-master-pursuit",
           "reconciliation": {
             "structure": {
-              "result": "blocked",
+              "result": "missing",
               "notes": "JMTakesPriority. No Jedi Master match state supplies a neutral saber or its holder to GetIdealDestination in StandardBotAI.",
               "evidence": "jkx-bots-source-inventory.md#review-bots-master-pursuit",
               "bindings": {
@@ -1106408,23 +1106408,23 @@
               }
             },
             "callTree": {
-              "result": "blocked",
-              "notes": "Multiplayer thrown saber handling (88b7e2fb4) returns a weapon to its owner instead of relocating a Master pickup.",
+              "result": "missing",
+              "notes": "With no immediate hazard, JMTakesPriority redirects pursuit to the Master or loose saber after Siege orders. The arena controller has no Master role or neutral saber destination.",
               "evidence": "jkx-bots-source-inventory.md#review-bots-master-pursuit"
             },
             "behavior": {
-              "result": "blocked",
-              "notes": "Academy checks JMTakesPriority after Siege goals and selects the holder or saber destination. Neither the unclaimed Master saber nor the current Master is bound to a JKX match ruleset. StandardBotAI cannot prioritize that actor or pickup.",
+              "result": "missing",
+              "notes": "With no immediate hazard, JMTakesPriority redirects pursuit to the Master or loose saber after Siege orders. The arena controller has no Master role or neutral saber destination.",
               "evidence": "jkx-bots-source-inventory.md#review-bots-master-pursuit"
             }
           },
           "source": [
             "game/ai_main.c:JMTakesPriority"
           ],
-          "notes": "Academy checks JMTakesPriority after Siege goals and selects the holder or saber destination. Neither the unclaimed Master saber nor the current Master is bound to a JKX match ruleset. StandardBotAI cannot prioritize that actor or pickup.",
+          "notes": "With no immediate hazard, JMTakesPriority redirects pursuit to the Master or loose saber after Siege orders. The arena controller has no Master role or neutral saber destination.",
           "classification": "unresolved",
           "status": {
-            "rule": "blocked"
+            "rule": "missing"
           }
         }
       }
@@ -1108772,7 +1108772,7 @@
           "reference": "jkx-bots-source-inventory.md#review-bots-saga-orders",
           "reconciliation": {
             "structure": {
-              "result": "blocked",
+              "result": "missing",
               "notes": "SagaTakesPriority. SiegeJK3MP requires an Academy team map (517e36b5f).",
               "evidence": "jkx-bots-source-inventory.md#review-bots-saga-orders",
               "bindings": {
@@ -1108780,23 +1108780,23 @@
               }
             },
             "callTree": {
-              "result": "blocked",
-              "notes": "No Outcast Saga role, objective graph or attack side is available to drive faction starts, bot destinations, teamnodmg filtering, awards or notices.",
+              "result": "missing",
+              "notes": "SagaTakesPriority can replace ordinary destinations after hazard handling. Outcast bot orders have no Saga objective waypoint supplier. The only objective chain in JKX is the Academy SiegeTarget path (4810a7b07). Outcast has no Saga mode entry.",
               "evidence": "jkx-bots-source-inventory.md#review-bots-saga-orders"
             },
             "behavior": {
-              "result": "blocked",
-              "notes": "GT_SAGA permits SagaTakesPriority before Jedi Master and ordinary destination checks. The active match modes expose no Saga objectives or attack team state for SagaTakesPriority. An arena combat target cannot supply that assignment.",
+              "result": "missing",
+              "notes": "SagaTakesPriority can replace ordinary destinations after hazard handling. Outcast bot orders have no Saga objective waypoint supplier. The only objective chain in JKX is the Academy SiegeTarget path (4810a7b07). Outcast has no Saga mode entry.",
               "evidence": "jkx-bots-source-inventory.md#review-bots-saga-orders"
             }
           },
           "source": [
             "game/ai_main.c:SagaTakesPriority"
           ],
-          "notes": "GT_SAGA permits SagaTakesPriority before Jedi Master and ordinary destination checks. The active match modes expose no Saga objectives or attack team state for SagaTakesPriority. An arena combat target cannot supply that assignment.",
+          "notes": "SagaTakesPriority can replace ordinary destinations after hazard handling. Outcast bot orders have no Saga objective waypoint supplier. The only objective chain in JKX is the Academy SiegeTarget path (4810a7b07). Outcast has no Saga mode entry.",
           "classification": "exclusive",
           "status": {
-            "rule": "blocked"
+            "rule": "missing"
           },
           "reviewed": [
             "game/ai_main.c:SagaTakesPriority"
@@ -1108861,7 +1108861,7 @@
           "reference": "jkx-bots-source-inventory.md#review-bots-siege-orders",
           "reconciliation": {
             "structure": {
-              "result": "blocked",
+              "result": "missing",
               "notes": "SiegeTakesPriority. CheckMinimumPlayersJK3 suppresses automatic Siege bots (517e36b5f).",
               "evidence": "jkx-bots-source-inventory.md#review-bots-siege-orders",
               "bindings": {
@@ -1108869,23 +1108869,23 @@
               }
             },
             "callTree": {
-              "result": "blocked",
-              "notes": "The flag assignments in BotRoute (08601acf2) have no Siege objective-to-waypoint mapping.",
+              "result": "missing",
+              "notes": "SiegeTakesPriority runs before normal destination selection independently of minimum population. JKX flag routing (08601acf2) consumes CTF goals only. There is no Siege objective to waypoint assignment for a manually added bot.",
               "evidence": "jkx-bots-source-inventory.md#review-bots-siege-orders"
             },
             "behavior": {
-              "result": "blocked",
-              "notes": "GT_SIEGE allows SiegeTakesPriority in the destination pass even though automatic bot population is suppressed. CheckMinimumPlayersJK3 suppresses automatic Siege population. No authored Siege trail and objective mapping supplies the navigation destinations consumed by SiegeTakesPriority.",
+              "result": "missing",
+              "notes": "SiegeTakesPriority runs before normal destination selection independently of minimum population. JKX flag routing (08601acf2) consumes CTF goals only. There is no Siege objective to waypoint assignment for a manually added bot.",
               "evidence": "jkx-bots-source-inventory.md#review-bots-siege-orders"
             }
           },
           "source": [
             "game/ai_main.c:SiegeTakesPriority"
           ],
-          "notes": "GT_SIEGE allows SiegeTakesPriority in the destination pass even though automatic bot population is suppressed. CheckMinimumPlayersJK3 suppresses automatic Siege population. No authored Siege trail and objective mapping supplies the navigation destinations consumed by SiegeTakesPriority.",
+          "notes": "SiegeTakesPriority runs before normal destination selection independently of minimum population. JKX flag routing (08601acf2) consumes CTF goals only. There is no Siege objective to waypoint assignment for a manually added bot.",
           "classification": "exclusive",
           "status": {
-            "rule": "blocked"
+            "rule": "missing"
           },
           "reviewed": [
             "game/ai_main.c:SiegeTakesPriority"
@@ -1133195,7 +1133195,7 @@
           "reference": "jkx-modes-source-inventory.md#review-modes-force-team-eligibility",
           "reconciliation": {
             "structure": {
-              "result": "blocked",
+              "result": "missing",
               "notes": "WP_HasForcePowers. InitForcePowersJK3 consumes rank, alignment and disabled powers (8d42b69b1).",
               "evidence": "jkx-modes-source-inventory.md#review-modes-force-team-eligibility",
               "bindings": {
@@ -1133203,23 +1133203,23 @@
               }
             },
             "callTree": {
-              "result": "blocked",
-              "notes": "No Jedi versus mercenary admission checks Levitation-only builds or suppresses the mode against conflicting rules.",
+              "result": "missing",
+              "notes": "WP_HasForcePowers ignores rank-one Levitation alone when deciding team reassignment in ClientSpawn. JKX validates the Force budget without a Jedi versus mercenary role gate or reassignment.",
               "evidence": "jkx-modes-source-inventory.md#review-modes-force-team-eligibility"
             },
             "behavior": {
-              "result": "blocked",
-              "notes": "WP_HasForcePowers ignores rank-one Levitation alone when ClientSpawn considers SetTeam or the saber-only loadout. No Jedi versus mercenary admission mode consumes this distinction. Free saber allocation does not classify Levitation-only players.",
+              "result": "missing",
+              "notes": "WP_HasForcePowers ignores rank-one Levitation alone when deciding team reassignment in ClientSpawn. JKX validates the Force budget without a Jedi versus mercenary role gate or reassignment.",
               "evidence": "jkx-modes-source-inventory.md#review-modes-force-team-eligibility"
             }
           },
           "source": [
             "game/w_force.c:WP_HasForcePowers"
           ],
-          "notes": "WP_HasForcePowers ignores rank-one Levitation alone when ClientSpawn considers SetTeam or the saber-only loadout. No Jedi versus mercenary admission mode consumes this distinction. Free saber allocation does not classify Levitation-only players.",
+          "notes": "WP_HasForcePowers ignores rank-one Levitation alone when deciding team reassignment in ClientSpawn. JKX validates the Force budget without a Jedi versus mercenary role gate or reassignment.",
           "classification": "exclusive",
           "status": {
-            "rule": "blocked"
+            "rule": "missing"
           },
           "reviewed": [
             "game/w_force.c:WP_HasForcePowers"
@@ -1136728,7 +1136728,7 @@
           "reference": "jkx-modes-source-inventory.md#review-modes-jedi-mercenary",
           "reconciliation": {
             "structure": {
-              "result": "blocked",
+              "result": "missing",
               "notes": "AllForceDisabled. InitForcePowersJK3 consumes rank, alignment and disabled powers (8d42b69b1).",
               "evidence": "jkx-modes-source-inventory.md#review-modes-jedi-mercenary",
               "bindings": {
@@ -1136736,23 +1136736,23 @@
               }
             },
             "callTree": {
-              "result": "blocked",
-              "notes": "No Jedi versus mercenary admission checks Levitation-only builds or suppresses the mode against conflicting rules.",
+              "result": "missing",
+              "notes": "ClientSpawn disables g_jediVmerc for Holocron, Jedi Master, saber-only or a disabled Force mask. The JKX match selector has no Jedi versus mercenary option to restrict.",
               "evidence": "jkx-modes-source-inventory.md#review-modes-jedi-mercenary"
             },
             "behavior": {
-              "result": "blocked",
-              "notes": "Academy ClientSpawn disables g_jediVmerc for Holocron, Jedi Master, saber-only or a fully disabled Force mask. The match selector lacks Jedi versus mercenary rules. The saber-only loadout does not enable this mode or resolve its conflicts.",
+              "result": "missing",
+              "notes": "ClientSpawn disables g_jediVmerc for Holocron, Jedi Master, saber-only or a disabled Force mask. The JKX match selector has no Jedi versus mercenary option to restrict.",
               "evidence": "jkx-modes-source-inventory.md#review-modes-jedi-mercenary"
             }
           },
           "source": [
             "game/g_client.c:AllForceDisabled"
           ],
-          "notes": "Academy ClientSpawn disables g_jediVmerc for Holocron, Jedi Master, saber-only or a fully disabled Force mask. The match selector lacks Jedi versus mercenary rules. The saber-only loadout does not enable this mode or resolve its conflicts.",
+          "notes": "ClientSpawn disables g_jediVmerc for Holocron, Jedi Master, saber-only or a disabled Force mask. The JKX match selector has no Jedi versus mercenary option to restrict.",
           "classification": "exclusive",
           "status": {
-            "rule": "blocked"
+            "rule": "missing"
           },
           "reviewed": [
             "game/g_client.c:AllForceDisabled"
@@ -1208424,7 +1208424,7 @@
           "reference": "jkx-modes-source-inventory.md#review-modes-siege-brush-damage",
           "reconciliation": {
             "structure": {
-              "result": "blocked",
+              "result": "missing",
               "notes": "G_Damage. SiegeJK3MP requires an Academy team map (517e36b5f).",
               "evidence": "jkx-modes-source-inventory.md#review-modes-siege-brush-damage",
               "bindings": {
@@ -1208432,23 +1208432,23 @@
               }
             },
             "callTree": {
-              "result": "blocked",
-              "notes": "No Outcast Saga role, objective graph or attack side is available to drive faction starts, bot destinations, teamnodmg filtering, awards or notices.",
+              "result": "missing",
+              "notes": "G_Damage tests teamnodmg against g_ff_objectives. The Academy SiegeBrush filter does not register Outcast Saga targets. The only objective chain in JKX is the Academy SiegeTarget path (4810a7b07). Outcast has no Saga mode entry.",
               "evidence": "jkx-modes-source-inventory.md#review-modes-siege-brush-damage"
             },
             "behavior": {
-              "result": "blocked",
-              "notes": "G_Damage rejects allied teamnodmg hits unless g_ff_objectives permits them. No Academy class test follows. No Saga brush import supplies the team damage restriction. Academy siegeBrush output belongs to a different match type.",
+              "result": "missing",
+              "notes": "G_Damage tests teamnodmg against g_ff_objectives. The Academy SiegeBrush filter does not register Outcast Saga targets. The only objective chain in JKX is the Academy SiegeTarget path (4810a7b07). Outcast has no Saga mode entry.",
               "evidence": "jkx-modes-source-inventory.md#review-modes-siege-brush-damage"
             }
           },
           "source": [
             "game/g_combat.c:G_Damage"
           ],
-          "notes": "G_Damage rejects allied teamnodmg hits unless g_ff_objectives permits them. No Academy class test follows. No Saga brush import supplies the team damage restriction. Academy siegeBrush output belongs to a different match type.",
+          "notes": "G_Damage tests teamnodmg against g_ff_objectives. The Academy SiegeBrush filter does not register Outcast Saga targets. The only objective chain in JKX is the Academy SiegeTarget path (4810a7b07). Outcast has no Saga mode entry.",
           "classification": "specialized",
           "status": {
-            "rule": "blocked"
+            "rule": "missing"
           },
           "reviewed": [
             "game/g_combat.c:G_Damage"
@@ -1252602,7 +1252602,7 @@
           "reference": "jkx-systems-source-inventory.md#implementation-systems-legacy-fix-switches",
           "reconciliation": {
             "structure": {
-              "result": "blocked",
+              "result": "missing",
               "notes": "CVU_FixRunWalkAnims, CVU_FixSaberMoveData, CVU_FixWeaponAttackAnim, UpdateLegacyFixesConfigstring. OpenJK 1e8a7998 adds run/walk and attack callbacks alongside the saber fix in codemp/game/g_cvar.c.",
               "evidence": "jkx-systems-source-inventory.md#implementation-systems-legacy-fix-switches",
               "bindings": {
@@ -1252613,13 +1252613,13 @@
               }
             },
             "callTree": {
-              "result": "blocked",
-              "notes": "No CS_LEGACY_FIXES configstring accompanies JKX's Q4 snapshots (226c3c4f9). Establish inclusion of this later compatibility mechanism separately.",
+              "result": "missing",
+              "notes": "OpenJK-only compatibility callbacks (1e8a7998 and earlier saber switches) publish corrections via UpdateLegacyFixesConfigstring. JKX has no replicated compatibility toggles. This measures a later option, not a Raven release omission.",
               "evidence": "jkx-systems-source-inventory.md#implementation-systems-legacy-fix-switches"
             },
             "behavior": {
-              "result": "blocked",
-              "notes": "OpenJK compatibility callbacks change shared animation or saber data and advertise fix settings. Compare separately with release defaults. The CVU callbacks patch OpenJK animation and saber data through a legacy fixes configstring. JKX keeps Q4 protocol state. Establish whether these later compatibility switches belong in scope before scoring.",
+              "result": "missing",
+              "notes": "OpenJK-only compatibility callbacks (1e8a7998 and earlier saber switches) publish corrections via UpdateLegacyFixesConfigstring. JKX has no replicated compatibility toggles. This measures a later option, not a Raven release omission.",
               "evidence": "jkx-systems-source-inventory.md#implementation-systems-legacy-fix-switches"
             }
           },
@@ -1252629,10 +1252629,10 @@
             "game/g_cvar.c:CVU_FixWeaponAttackAnim",
             "game/g_cvar.c:UpdateLegacyFixesConfigstring"
           ],
-          "notes": "OpenJK compatibility callbacks change shared animation or saber data and advertise fix settings. Compare separately with release defaults. The CVU callbacks patch OpenJK animation and saber data through a legacy fixes configstring. JKX keeps Q4 protocol state. Establish whether these later compatibility switches belong in scope before scoring.",
+          "notes": "OpenJK-only compatibility callbacks (1e8a7998 and earlier saber switches) publish corrections via UpdateLegacyFixesConfigstring. JKX has no replicated compatibility toggles. This measures a later option, not a Raven release omission.",
           "classification": "unresolved",
           "status": {
-            "rule": "blocked"
+            "rule": "missing"
           }
         }
       }
@@ -1256122,7 +1256122,7 @@
           "reference": "jkx-systems-source-inventory.md#implementation-systems-npc-client-storage",
           "reconciliation": {
             "structure": {
-              "result": "blocked",
+              "result": "missing",
               "notes": "G_AllocateVehicleObject, G_CleanAllFakeClients, G_CreateFakeClient. Campaign actor activation rejects MP (6521766f1), and walker import rejects arena maps (ccf566867).",
               "evidence": "jkx-systems-source-inventory.md#implementation-systems-npc-client-storage",
               "bindings": {
@@ -1256132,13 +1256132,13 @@
               }
             },
             "callTree": {
-              "result": "blocked",
-              "notes": "Q4 actor allocation alone cannot qualify linked fake-client and vehicle teardown.",
+              "result": "missing",
+              "notes": "The Academy server allocates backing client and vehicle records for non-player entities. JKX cinematic spawning rejects MP and rvBotManager allocates actual player slots. Neither supplies the NPC allocation and teardown path.",
               "evidence": "jkx-systems-source-inventory.md#implementation-systems-npc-client-storage"
             },
             "behavior": {
-              "result": "blocked",
-              "notes": "Manage backing client and vehicle objects for non-player entities across allocation and teardown. The Academy server allocates NPC client and vehicle backing data together. JKX uses actors independently of network player slots. A live MP vehicle owner is required to compare teardown of both allocations.",
+              "result": "missing",
+              "notes": "The Academy server allocates backing client and vehicle records for non-player entities. JKX cinematic spawning rejects MP and rvBotManager allocates actual player slots. Neither supplies the NPC allocation and teardown path.",
               "evidence": "jkx-systems-source-inventory.md#implementation-systems-npc-client-storage"
             }
           },
@@ -1256147,10 +1256147,10 @@
             "game/g_utils.c:G_CleanAllFakeClients",
             "game/g_utils.c:G_CreateFakeClient"
           ],
-          "notes": "Manage backing client and vehicle objects for non-player entities across allocation and teardown. The Academy server allocates NPC client and vehicle backing data together. JKX uses actors independently of network player slots. A live MP vehicle owner is required to compare teardown of both allocations.",
+          "notes": "The Academy server allocates backing client and vehicle records for non-player entities. JKX cinematic spawning rejects MP and rvBotManager allocates actual player slots. Neither supplies the NPC allocation and teardown path.",
           "classification": "unresolved",
           "status": {
-            "rule": "blocked"
+            "rule": "missing"
           }
         }
       },
@@ -1270316,7 +1270316,7 @@
           "reference": "jkx-systems-source-inventory.md#implementation-systems-timer-cleanup",
           "reconciliation": {
             "structure": {
-              "result": "blocked",
+              "result": "missing",
               "notes": "TIMER_Clear, TIMER_GetNew, TIMER_Remove, TIMER_RemoveHelper. CinematicSpawner::Event_Activate refuses MP before reading combat_spawn (6521766f1).",
               "evidence": "jkx-systems-source-inventory.md#implementation-systems-timer-cleanup",
               "bindings": {
@@ -1270327,13 +1270327,13 @@
               }
             },
             "callTree": {
-              "result": "blocked",
-              "notes": "Campaign Jedi deadlines cannot establish the server NPC timer pool's reset, expiry or restart semantics.",
+              "result": "missing",
+              "notes": "Academy server entity teardown clears named timers before slot reuse. The JKX NPC script adapter rejects MP (6521766f1). Native entity event cleanup does not own the Academy named timer pool.",
               "evidence": "jkx-systems-source-inventory.md#implementation-systems-timer-cleanup"
             },
             "behavior": {
-              "result": "blocked",
-              "notes": "Remove per-entity timer entries on explicit removal or slot reset so a later occupant cannot inherit a deadline. Academy g_main clears the named timer pool at initialization. The JKX combat spawner returns before creating server NPCs in MP (CinematicSpawner.cpp, c9b107328). No corresponding server actor deadline reset to inspect.",
+              "result": "missing",
+              "notes": "Academy server entity teardown clears named timers before slot reuse. The JKX NPC script adapter rejects MP (6521766f1). Native entity event cleanup does not own the Academy named timer pool.",
               "evidence": "jkx-systems-source-inventory.md#implementation-systems-timer-cleanup"
             }
           },
@@ -1270343,10 +1270343,10 @@
             "game/g_timer.c:TIMER_Remove",
             "game/g_timer.c:TIMER_RemoveHelper"
           ],
-          "notes": "Remove per-entity timer entries on explicit removal or slot reset so a later occupant cannot inherit a deadline. Academy g_main clears the named timer pool at initialization. The JKX combat spawner returns before creating server NPCs in MP (CinematicSpawner.cpp, c9b107328). No corresponding server actor deadline reset to inspect.",
+          "notes": "Academy server entity teardown clears named timers before slot reuse. The JKX NPC script adapter rejects MP (6521766f1). Native entity event cleanup does not own the Academy named timer pool.",
           "classification": "unresolved",
           "status": {
-            "rule": "blocked"
+            "rule": "missing"
           }
         }
       },
@@ -1270664,7 +1270664,7 @@
           "reference": "jkx-systems-source-inventory.md#implementation-systems-timer-expiry",
           "reconciliation": {
             "structure": {
-              "result": "blocked",
+              "result": "missing",
               "notes": "TIMER_Done, TIMER_Done2, TIMER_Exists, TIMER_Get, TIMER_GetExisting, TIMER_Set, TIMER_Start. CinematicSpawner::Event_Activate refuses MP before reading combat_spawn (6521766f1).",
               "evidence": "jkx-systems-source-inventory.md#implementation-systems-timer-expiry",
               "bindings": {
@@ -1270678,13 +1270678,13 @@
               }
             },
             "callTree": {
-              "result": "blocked",
-              "notes": "Campaign Jedi deadlines cannot establish the server NPC timer pool's reset, expiry or restart semantics.",
+              "result": "missing",
+              "notes": "Academy TIMER_Done accepts absence and TIMER_Done2 rejects it before checking expiry. The JKX NPC script adapter rejects MP (6521766f1). Q4 event deadlines provide neither named lookup nor the two absence policies.",
               "evidence": "jkx-systems-source-inventory.md#implementation-systems-timer-expiry"
             },
             "behavior": {
-              "result": "blocked",
-              "notes": "Distinguish a missing timer from an expired timer. Done admits absence and Done2 rejects it. Compare the strict deadline before permitting restart. NPC_AI_Jedi uses TIMER_Start for duck and strafe deadlines. The JKX MP spawner returns before combat_spawn is read, so this server NPC restart path cannot run through campaign Jedi timers.",
+              "result": "missing",
+              "notes": "Academy TIMER_Done accepts absence and TIMER_Done2 rejects it before checking expiry. The JKX NPC script adapter rejects MP (6521766f1). Q4 event deadlines provide neither named lookup nor the two absence policies.",
               "evidence": "jkx-systems-source-inventory.md#implementation-systems-timer-expiry"
             }
           },
@@ -1270697,10 +1270697,10 @@
             "game/g_timer.c:TIMER_Set",
             "game/g_timer.c:TIMER_Start"
           ],
-          "notes": "Distinguish a missing timer from an expired timer. Done admits absence and Done2 rejects it. Compare the strict deadline before permitting restart. NPC_AI_Jedi uses TIMER_Start for duck and strafe deadlines. The JKX MP spawner returns before combat_spawn is read, so this server NPC restart path cannot run through campaign Jedi timers.",
+          "notes": "Academy TIMER_Done accepts absence and TIMER_Done2 rejects it before checking expiry. The JKX NPC script adapter rejects MP (6521766f1). Q4 event deadlines provide neither named lookup nor the two absence policies.",
           "classification": "unresolved",
           "status": {
-            "rule": "blocked"
+            "rule": "missing"
           }
         }
       },
@@ -1472377,7 +1472377,7 @@
           "reference": "jkx-bots-source-inventory.md#implementation-bots-rmg-trail",
           "reconciliation": {
             "structure": {
-              "result": "blocked",
+              "result": "missing",
               "notes": "BeginAutoPathRoutine, CreateNewWP, CreateNewWP_InsertUnder, DoorBlockingSection, FlagObjects, G_BackwardAttachment, G_NearestNodeToPoint, G_NodeClearFlags, G_NodeClearForNext, G_NodeMatchingXY, G_NodeMatchingXY_BA, G_RMGPathing, G_RecursiveConnection, OpposingEnds, RemoveWP, RepairPaths. BotRoute consumes converted authored trails and mover flags (419d842d5).",
               "evidence": "jkx-bots-source-inventory.md#implementation-bots-rmg-trail",
               "bindings": {
@@ -1472400,13 +1472400,13 @@
               }
             },
             "callTree": {
-              "result": "blocked",
-              "notes": "Neither route selection nor mover waits insert procedural RMG nodes or recursively link them at map generation.",
+              "result": "missing",
+              "notes": "LoadPath_ThisLevel calls BeginAutoPathRoutine for RMG with bot_normgpath cleared. The default skips generation. JKX imports authored .wnt nodes and has no random terrain trail producer even when no path is supplied.",
               "evidence": "jkx-bots-source-inventory.md#implementation-bots-rmg-trail"
             },
             "behavior": {
-              "result": "blocked",
-              "notes": "BeginAutoPathRoutine - LoadPath_ThisLevel can construct a generated-map trail using node matching, recursive connection and reverse attachment. BotRoute consumes imported trail entities. The procedural RMG map and node generator needed by BeginAutoPathRoutine is outside this arena pipeline.",
+              "result": "missing",
+              "notes": "LoadPath_ThisLevel calls BeginAutoPathRoutine for RMG with bot_normgpath cleared. The default skips generation. JKX imports authored .wnt nodes and has no random terrain trail producer even when no path is supplied.",
               "evidence": "jkx-bots-source-inventory.md#implementation-bots-rmg-trail"
             }
           },
@@ -1472428,10 +1472428,10 @@
             "game/ai_wpnav.c:RemoveWP",
             "game/ai_wpnav.c:RepairPaths"
           ],
-          "notes": "BeginAutoPathRoutine - LoadPath_ThisLevel can construct a generated-map trail using node matching, recursive connection and reverse attachment. BotRoute consumes imported trail entities. The procedural RMG map and node generator needed by BeginAutoPathRoutine is outside this arena pipeline.",
+          "notes": "LoadPath_ThisLevel calls BeginAutoPathRoutine for RMG with bot_normgpath cleared. The default skips generation. JKX imports authored .wnt nodes and has no random terrain trail producer even when no path is supplied.",
           "classification": "unresolved",
           "status": {
-            "rule": "blocked"
+            "rule": "missing"
           }
         }
       }
@@ -1475005,7 +1475005,7 @@
           "reference": "jkx-modes-source-inventory.md#implementation-modes-master-saber",
           "reconciliation": {
             "structure": {
-              "result": "blocked",
+              "result": "missing",
               "notes": "JMSaberThink, JMSaberTouch, SP_info_jedimaster_start. No Jedi Master match state supplies a neutral saber or its holder to GetIdealDestination in StandardBotAI.",
               "evidence": "jkx-modes-source-inventory.md#implementation-modes-master-saber",
               "bindings": {
@@ -1475015,13 +1475015,13 @@
               }
             },
             "callTree": {
-              "result": "blocked",
-              "notes": "Multiplayer thrown saber handling (88b7e2fb4) returns a weapon to its owner instead of relocating a Master pickup.",
+              "result": "missing",
+              "notes": "JMSaberThink maintains a neutral pickup and its return deadline. JKX MP saber flight (88b7e2fb4) returns a thrown hilt to its owner. No Master mode transfers neutral ownership on touch.",
               "evidence": "jkx-modes-source-inventory.md#implementation-modes-master-saber"
             },
             "behavior": {
-              "result": "blocked",
-              "notes": "JMSaberThink - Install the neutral saber pickup and maintain its touch and respawn behavior. The supported match rules have no Jedi Master role. Generic loose saber ownership cannot supply the neutral Master pickup and relocation logic.",
+              "result": "missing",
+              "notes": "JMSaberThink maintains a neutral pickup and its return deadline. JKX MP saber flight (88b7e2fb4) returns a thrown hilt to its owner. No Master mode transfers neutral ownership on touch.",
               "evidence": "jkx-modes-source-inventory.md#implementation-modes-master-saber"
             }
           },
@@ -1475030,10 +1475030,10 @@
             "game/g_client.c:JMSaberTouch",
             "game/g_client.c:SP_info_jedimaster_start"
           ],
-          "notes": "JMSaberThink - Install the neutral saber pickup and maintain its touch and respawn behavior. The supported match rules have no Jedi Master role. Generic loose saber ownership cannot supply the neutral Master pickup and relocation logic.",
+          "notes": "JMSaberThink maintains a neutral pickup and its return deadline. JKX MP saber flight (88b7e2fb4) returns a thrown hilt to its owner. No Master mode transfers neutral ownership on touch.",
           "classification": "unresolved",
           "status": {
-            "rule": "blocked"
+            "rule": "missing"
           }
         },
         "jk3sp": {
@@ -1475049,7 +1475049,7 @@
           "reference": "jkx-modes-source-inventory.md#implementation-modes-master-saber",
           "reconciliation": {
             "structure": {
-              "result": "blocked",
+              "result": "missing",
               "notes": "JMSaberThink, JMSaberTouch, SP_info_jedimaster_start, SelectRandomDeathmatchSpawnPoint. No Jedi Master match state supplies a neutral saber or its holder to GetIdealDestination in StandardBotAI.",
               "evidence": "jkx-modes-source-inventory.md#implementation-modes-master-saber",
               "bindings": {
@@ -1475060,13 +1475060,13 @@
               }
             },
             "callTree": {
-              "result": "blocked",
-              "notes": "Multiplayer thrown saber handling (88b7e2fb4) returns a weapon to its owner instead of relocating a Master pickup.",
+              "result": "missing",
+              "notes": "JMSaberThink maintains a neutral pickup and its return deadline. JKX MP saber flight (88b7e2fb4) returns a thrown hilt to its owner. No Master mode transfers neutral ownership on touch.",
               "evidence": "jkx-modes-source-inventory.md#implementation-modes-master-saber"
             },
             "behavior": {
-              "result": "blocked",
-              "notes": "JMSaberThink - Install the neutral saber pickup and maintain its touch and respawn behavior. The supported match rules have no Jedi Master role. Generic loose saber ownership cannot supply the neutral Master pickup and relocation logic.",
+              "result": "missing",
+              "notes": "JMSaberThink maintains a neutral pickup and its return deadline. JKX MP saber flight (88b7e2fb4) returns a thrown hilt to its owner. No Master mode transfers neutral ownership on touch.",
               "evidence": "jkx-modes-source-inventory.md#implementation-modes-master-saber"
             }
           },
@@ -1475076,10 +1475076,10 @@
             "game/g_client.c:SP_info_jedimaster_start",
             "game/g_client.c:SelectRandomDeathmatchSpawnPoint"
           ],
-          "notes": "JMSaberThink - Install the neutral saber pickup and maintain its touch and respawn behavior. The supported match rules have no Jedi Master role. Generic loose saber ownership cannot supply the neutral Master pickup and relocation logic.",
+          "notes": "JMSaberThink maintains a neutral pickup and its return deadline. JKX MP saber flight (88b7e2fb4) returns a thrown hilt to its owner. No Master mode transfers neutral ownership on touch.",
           "classification": "unresolved",
           "status": {
-            "rule": "blocked"
+            "rule": "missing"
           }
         }
       }
@@ -1477776,7 +1477776,7 @@
           "reference": "jkx-modes-source-inventory.md#implementation-modes-objective-award",
           "reconciliation": {
             "structure": {
-              "result": "blocked",
+              "result": "missing",
               "notes": "AddSagaWinningTeamPoints. SiegeJK3MP requires an Academy team map (517e36b5f).",
               "evidence": "jkx-modes-source-inventory.md#implementation-modes-objective-award",
               "bindings": {
@@ -1477784,23 +1477784,23 @@
               }
             },
             "callTree": {
-              "result": "blocked",
-              "notes": "No Outcast Saga role, objective graph or attack side is available to drive faction starts, bot destinations, teamnodmg filtering, awards or notices.",
+              "result": "missing",
+              "notes": "SagaRoundComplete calls AddSagaWinningTeamPoints for the winning side and adds the final objective bonus only to the winner. The only objective chain in JKX is the Academy SiegeTarget path (4810a7b07). Outcast has no Saga mode entry.",
               "evidence": "jkx-modes-source-inventory.md#implementation-modes-objective-award"
             },
             "behavior": {
-              "result": "blocked",
-              "notes": "AddSagaWinningTeamPoints - Credit eligible members of the winning side independently of round activation. Outcast Saga lacks an active objective graph in the match dispatcher. Its awards and broadcast consumers cannot be established from Academy SiegeTarget.",
+              "result": "missing",
+              "notes": "SagaRoundComplete calls AddSagaWinningTeamPoints for the winning side and adds the final objective bonus only to the winner. The only objective chain in JKX is the Academy SiegeTarget path (4810a7b07). Outcast has no Saga mode entry.",
               "evidence": "jkx-modes-source-inventory.md#implementation-modes-objective-award"
             }
           },
           "source": [
             "game/g_saga.c:AddSagaWinningTeamPoints"
           ],
-          "notes": "AddSagaWinningTeamPoints - Credit eligible members of the winning side independently of round activation. Outcast Saga lacks an active objective graph in the match dispatcher. Its awards and broadcast consumers cannot be established from Academy SiegeTarget.",
+          "notes": "SagaRoundComplete calls AddSagaWinningTeamPoints for the winning side and adds the final objective bonus only to the winner. The only objective chain in JKX is the Academy SiegeTarget path (4810a7b07). Outcast has no Saga mode entry.",
           "classification": "unresolved",
           "status": {
-            "rule": "blocked"
+            "rule": "missing"
           }
         },
         "jk3sp": {
@@ -1477866,7 +1477866,7 @@
           "reference": "jkx-modes-source-inventory.md#implementation-modes-objective-notice",
           "reconciliation": {
             "structure": {
-              "result": "blocked",
+              "result": "missing",
               "notes": "BroadcastObjectiveCompletion. SiegeJK3MP requires an Academy team map (517e36b5f).",
               "evidence": "jkx-modes-source-inventory.md#implementation-modes-objective-notice",
               "bindings": {
@@ -1477874,23 +1477874,23 @@
               }
             },
             "callTree": {
-              "result": "blocked",
-              "notes": "No Outcast Saga role, objective graph or attack side is available to drive faction starts, bot destinations, teamnodmg filtering, awards or notices.",
+              "result": "missing",
+              "notes": "BroadcastObjectiveCompletion checks the scoring client and team before broadcasting even when no individual award applies. The only objective chain in JKX is the Academy SiegeTarget path (4810a7b07). Outcast has no Saga mode entry.",
               "evidence": "jkx-modes-source-inventory.md#implementation-modes-objective-notice"
             },
             "behavior": {
-              "result": "blocked",
-              "notes": "BroadcastObjectiveCompletion - Select the receiving clients and transmit the completed team objective. Outcast Saga lacks an active objective graph in the match dispatcher. Its awards and broadcast consumers cannot be established from Academy SiegeTarget.",
+              "result": "missing",
+              "notes": "BroadcastObjectiveCompletion checks the scoring client and team before broadcasting even when no individual award applies. The only objective chain in JKX is the Academy SiegeTarget path (4810a7b07). Outcast has no Saga mode entry.",
               "evidence": "jkx-modes-source-inventory.md#implementation-modes-objective-notice"
             }
           },
           "source": [
             "game/g_saga.c:BroadcastObjectiveCompletion"
           ],
-          "notes": "BroadcastObjectiveCompletion - Select the receiving clients and transmit the completed team objective. Outcast Saga lacks an active objective graph in the match dispatcher. Its awards and broadcast consumers cannot be established from Academy SiegeTarget.",
+          "notes": "BroadcastObjectiveCompletion checks the scoring client and team before broadcasting even when no individual award applies. The only objective chain in JKX is the Academy SiegeTarget path (4810a7b07). Outcast has no Saga mode entry.",
           "classification": "unresolved",
           "status": {
-            "rule": "blocked"
+            "rule": "missing"
           }
         },
         "jk3sp": {
@@ -1477956,7 +1477956,7 @@
           "reference": "jkx-modes-source-inventory.md#implementation-modes-saga-notice",
           "reconciliation": {
             "structure": {
-              "result": "blocked",
+              "result": "missing",
               "notes": "SagaBroadcast_OBJECTIVECOMPLETE, SagaBroadcast_ROUNDOVER. SiegeJK3MP requires an Academy team map (517e36b5f).",
               "evidence": "jkx-modes-source-inventory.md#implementation-modes-saga-notice",
               "bindings": {
@@ -1477965,13 +1477965,13 @@
               }
             },
             "callTree": {
-              "result": "blocked",
-              "notes": "No Outcast Saga role, objective graph or attack side is available to drive faction starts, bot destinations, teamnodmg filtering, awards or notices.",
+              "result": "missing",
+              "notes": "SagaBroadcast_OBJECTIVECOMPLETE and SagaBroadcast_ROUNDOVER send broadcast events with team and client fields. JKX has no Saga event producer. The only objective chain in JKX is the Academy SiegeTarget path (4810a7b07). Outcast has no Saga mode entry.",
               "evidence": "jkx-modes-source-inventory.md#implementation-modes-saga-notice"
             },
             "behavior": {
-              "result": "blocked",
-              "notes": "SagaBroadcast_OBJECTIVECOMPLETE - Notify the team and client of objective and round completion through the Saga message path. Outcast Saga lacks an active objective graph in the match dispatcher. Its awards and broadcast consumers cannot be established from Academy SiegeTarget.",
+              "result": "missing",
+              "notes": "SagaBroadcast_OBJECTIVECOMPLETE and SagaBroadcast_ROUNDOVER send broadcast events with team and client fields. JKX has no Saga event producer. The only objective chain in JKX is the Academy SiegeTarget path (4810a7b07). Outcast has no Saga mode entry.",
               "evidence": "jkx-modes-source-inventory.md#implementation-modes-saga-notice"
             }
           },
@@ -1477979,10 +1477979,10 @@
             "game/g_saga.c:SagaBroadcast_OBJECTIVECOMPLETE",
             "game/g_saga.c:SagaBroadcast_ROUNDOVER"
           ],
-          "notes": "SagaBroadcast_OBJECTIVECOMPLETE - Notify the team and client of objective and round completion through the Saga message path. Outcast Saga lacks an active objective graph in the match dispatcher. Its awards and broadcast consumers cannot be established from Academy SiegeTarget.",
+          "notes": "SagaBroadcast_OBJECTIVECOMPLETE and SagaBroadcast_ROUNDOVER send broadcast events with team and client fields. JKX has no Saga event producer. The only objective chain in JKX is the Academy SiegeTarget path (4810a7b07). Outcast has no Saga mode entry.",
           "classification": "unresolved",
           "status": {
-            "rule": "blocked"
+            "rule": "missing"
           }
         },
         "jk3sp": {
@@ -1478026,7 +1478026,7 @@
           "reference": "jkx-modes-source-inventory.md#implementation-modes-saga-round",
           "reconciliation": {
             "structure": {
-              "result": "blocked",
+              "result": "missing",
               "notes": "InitSagaMode, SP_info_saga_objective, SagaObjectiveCompleted, SagaRoundComplete, StripTabs, UseSagaTarget, sagaTriggerUse. SiegeJK3MP requires an Academy team map (517e36b5f).",
               "evidence": "jkx-modes-source-inventory.md#implementation-modes-saga-round",
               "bindings": {
@@ -1478040,13 +1478040,13 @@
               }
             },
             "callTree": {
-              "result": "blocked",
-              "notes": "No Outcast Saga role, objective graph or attack side is available to drive faction starts, bot destinations, teamnodmg filtering, awards or notices.",
+              "result": "missing",
+              "notes": "InitSagaMode reads the map .saga file in GT_SAGA. No JKX loader initializes the required team objective chain or its win condition. The only objective chain in JKX is the Academy SiegeTarget path (4810a7b07). Outcast has no Saga mode entry.",
               "evidence": "jkx-modes-source-inventory.md#implementation-modes-saga-round"
             },
             "behavior": {
-              "result": "blocked",
-              "notes": "InitSagaMode - Load the map .saga file only for GT_SAGA and advance the corresponding team objective chain to the winning condition. Outcast Saga lacks an active objective graph in the match dispatcher. Its awards and broadcast consumers cannot be established from Academy SiegeTarget.",
+              "result": "missing",
+              "notes": "InitSagaMode reads the map .saga file in GT_SAGA. No JKX loader initializes the required team objective chain or its win condition. The only objective chain in JKX is the Academy SiegeTarget path (4810a7b07). Outcast has no Saga mode entry.",
               "evidence": "jkx-modes-source-inventory.md#implementation-modes-saga-round"
             }
           },
@@ -1478059,10 +1478059,10 @@
             "game/g_saga.c:UseSagaTarget",
             "game/g_saga.c:sagaTriggerUse"
           ],
-          "notes": "InitSagaMode - Load the map .saga file only for GT_SAGA and advance the corresponding team objective chain to the winning condition. Outcast Saga lacks an active objective graph in the match dispatcher. Its awards and broadcast consumers cannot be established from Academy SiegeTarget.",
+          "notes": "InitSagaMode reads the map .saga file in GT_SAGA. No JKX loader initializes the required team objective chain or its win condition. The only objective chain in JKX is the Academy SiegeTarget path (4810a7b07). Outcast has no Saga mode entry.",
           "classification": "unresolved",
           "status": {
-            "rule": "blocked"
+            "rule": "missing"
           }
         },
         "jk3sp": {
@@ -1478917,7 +1478917,7 @@
           "reference": "jkx-modes-source-inventory.md#implementation-modes-siege-item-damage",
           "reconciliation": {
             "structure": {
-              "result": "blocked",
+              "result": "missing",
               "notes": "SiegeItemDie, SiegeItemPain. SiegeTarget handles objective counters and SiegeBrush handles static breakables (09d498f34, d18648548).",
               "evidence": "jkx-modes-source-inventory.md#implementation-modes-siege-item-damage",
               "bindings": {
@@ -1478926,13 +1478926,13 @@
               }
             },
             "callTree": {
-              "result": "blocked",
-              "notes": "No misc_siege_item import binds a loose or attached item to carrier release, separate damage or return events.",
+              "result": "missing",
+              "notes": "Damageable misc_siege_item installs SiegeItemDie. ReadSiege supplies objective targets and solid brushes, with no loose or carried item owner to take damage and invoke item death.",
               "evidence": "jkx-modes-source-inventory.md#implementation-modes-siege-item-damage"
             },
             "behavior": {
-              "result": "blocked",
-              "notes": "SiegeItemDie - Respond to damage or destruction of the carried or loose objective object independently of a brush target. SiegeBrush handles destructible brush pain. Objective item damage requires a distinct carried Siege item entity.",
+              "result": "missing",
+              "notes": "Damageable misc_siege_item installs SiegeItemDie. ReadSiege supplies objective targets and solid brushes, with no loose or carried item owner to take damage and invoke item death.",
               "evidence": "jkx-modes-source-inventory.md#implementation-modes-siege-item-damage"
             }
           },
@@ -1478940,10 +1478940,10 @@
             "game/g_saga.c:SiegeItemDie",
             "game/g_saga.c:SiegeItemPain"
           ],
-          "notes": "SiegeItemDie - Respond to damage or destruction of the carried or loose objective object independently of a brush target. SiegeBrush handles destructible brush pain. Objective item damage requires a distinct carried Siege item entity.",
+          "notes": "Damageable misc_siege_item installs SiegeItemDie. ReadSiege supplies objective targets and solid brushes, with no loose or carried item owner to take damage and invoke item death.",
           "classification": "unresolved",
           "status": {
-            "rule": "blocked"
+            "rule": "missing"
           }
         }
       }
@@ -1478987,7 +1478987,7 @@
           "reference": "jkx-modes-source-inventory.md#implementation-modes-siege-item-return",
           "reconciliation": {
             "structure": {
-              "result": "blocked",
+              "result": "missing",
               "notes": "SiegeItemRespawnEffect, SiegeItemRespawnOnOriginalSpot. SiegeTarget handles objective counters and SiegeBrush handles static breakables (09d498f34, d18648548).",
               "evidence": "jkx-modes-source-inventory.md#implementation-modes-siege-item-return",
               "bindings": {
@@ -1478996,13 +1478996,13 @@
               }
             },
             "callTree": {
-              "result": "blocked",
-              "notes": "No misc_siege_item import binds a loose or attached item to carrier release, separate damage or return events.",
+              "result": "missing",
+              "notes": "SiegeItemRespawnEffect uses the item return position. ReadSiege imports named targets and brushes, with no carried item, saved home transform or timed respawn effect.",
               "evidence": "jkx-modes-source-inventory.md#implementation-modes-siege-item-return"
             },
             "behavior": {
-              "result": "blocked",
-              "notes": "SiegeItemRespawnEffect - Reset the objective item at its authored point and emit respawn feedback. SiegeTarget can activate named targets. No carried objective state exists here to return an item to its original placement.",
+              "result": "missing",
+              "notes": "SiegeItemRespawnEffect uses the item return position. ReadSiege imports named targets and brushes, with no carried item, saved home transform or timed respawn effect.",
               "evidence": "jkx-modes-source-inventory.md#implementation-modes-siege-item-return"
             }
           },
@@ -1479010,10 +1479010,10 @@
             "game/g_saga.c:SiegeItemRespawnEffect",
             "game/g_saga.c:SiegeItemRespawnOnOriginalSpot"
           ],
-          "notes": "SiegeItemRespawnEffect - Reset the objective item at its authored point and emit respawn feedback. SiegeTarget can activate named targets. No carried objective state exists here to return an item to its original placement.",
+          "notes": "SiegeItemRespawnEffect uses the item return position. ReadSiege imports named targets and brushes, with no carried item, saved home transform or timed respawn effect.",
           "classification": "unresolved",
           "status": {
-            "rule": "blocked"
+            "rule": "missing"
           }
         }
       }
@@ -1480822,7 +1480822,7 @@
           "reference": "jkx-modes-source-inventory.md#implementation-modes-team-spawn",
           "reconciliation": {
             "structure": {
-              "result": "blocked",
+              "result": "missing",
               "notes": "SP_info_player_imperial, SP_info_player_rebel, SelectSagaSpawnPoint. SiegeJK3MP requires an Academy team map (517e36b5f).",
               "evidence": "jkx-modes-source-inventory.md#implementation-modes-team-spawn",
               "bindings": {
@@ -1480832,13 +1480832,13 @@
               }
             },
             "callTree": {
-              "result": "blocked",
-              "notes": "No Outcast Saga role, objective graph or attack side is available to drive faction starts, bot destinations, teamnodmg filtering, awards or notices.",
+              "result": "missing",
+              "notes": "SP_info_player_imperial and rebel starts are gated on GT_SAGA. Q3Map imports deathmatch, CTF and Siege starts without these Saga faction classes.",
               "evidence": "jkx-modes-source-inventory.md#implementation-modes-team-spawn"
             },
             "behavior": {
-              "result": "blocked",
-              "notes": "SP_info_player_imperial - Register faction and team starts for subsequent spawn selection. Outcast Saga faction spawn eligibility requires the unavailable Saga objective mode. Generic team starts alone do not validate SelectSagaSpawnPoint.",
+              "result": "missing",
+              "notes": "SP_info_player_imperial and rebel starts are gated on GT_SAGA. Q3Map imports deathmatch, CTF and Siege starts without these Saga faction classes.",
               "evidence": "jkx-modes-source-inventory.md#implementation-modes-team-spawn"
             }
           },
@@ -1480847,10 +1480847,10 @@
             "game/g_client.c:SP_info_player_rebel",
             "game/g_team.c:SelectSagaSpawnPoint"
           ],
-          "notes": "SP_info_player_imperial - Register faction and team starts for subsequent spawn selection. Outcast Saga faction spawn eligibility requires the unavailable Saga objective mode. Generic team starts alone do not validate SelectSagaSpawnPoint.",
+          "notes": "SP_info_player_imperial and rebel starts are gated on GT_SAGA. Q3Map imports deathmatch, CTF and Siege starts without these Saga faction classes.",
           "classification": "unresolved",
           "status": {
-            "rule": "blocked"
+            "rule": "missing"
           }
         },
         "jk3sp": {
