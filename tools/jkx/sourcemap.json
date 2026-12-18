@@ -25089,7 +25089,7 @@
         {
           "target": "src/game/jkx/jk3sp/ai/Howler.cpp:jkxHowler::Think",
           "commit": "19d36bdfae20",
-          "digest": "bfb691ff802c97312bc557b402774e04793a66d1e84d47d8b20391fbf0d01fcc"
+          "digest": "dab069731552554465c53fdf757b4303ea05fe6496661bfad000ac3062dc55d9"
         }
       ],
       "kind": "decision",
@@ -35957,7 +35957,7 @@
         {
           "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::ApplyThrowVelocity",
           "commit": "ef373f35c594",
-          "digest": "475b412d86df9bf0c2747685fd4b1696a1d9b7527736e1bdb072a8b27be34dbf"
+          "digest": "647ad1c112a2fa475a2dd6a9ff71ca3e0738114a376eaf18c5d203466828593b"
         },
         {
           "target": "src/game/jkx/ai/JediTactics.h:JediThrowStrength",
@@ -152476,7 +152476,7 @@
             },
             "behavior": {
               "result": "partial",
-              "notes": "The cast selects upper body while moving or crouched and starts sound and a deadline. No ForceThrow runs here. Check target displacement independently of the following scripted door USE. A cancelled request should do neither cast nor displacement.",
+              "notes": "Moving or crouching selects an upper-body cast. A valid request now pulls eligible actors once. Rank-one Yavin1b trials showed no displacement on cancellation or while fighting a Howler alongside Jaden. With no enemy, Jaden moved from X -90.50 to -118.73 toward Rosh. Rank three and non-actor interactions remain unqualified.",
               "evidence": "jkx-mission-source-inventory.md#mission-forced-pull"
             }
           },
@@ -152485,10 +152485,10 @@
           ],
           "decisionOwner": "JKX",
           "classification": "exclusive",
-          "notes": "JKX consumes the SP forced pull request before ordinary companion behavior and Q4 plays the bound cast. The script_force_pull branch in jkxNPC::Think clears the request, plays BOTH_FORCEPULL, sets forcePushUntil and plays snd_pull. It issues no physical pull on a receiver. A subsequent USE belongs to the script and does not establish displacement.",
+          "notes": "JKX consumes the SP forced pull request before ordinary companion behavior and Q4 plays the bound cast. PullActorsJK3 traces directly at ranks one and two and checks a visible cone at rank three. The shared impulse bypasses resistance while preserving teammate protection in combat. The switch remains an independent script USE. Item, missile and mover handling is outside this actor path.",
           "status": {
             "cast": "implemented",
-            "effect": "missing"
+            "effect": "partial"
           },
           "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::Think",
           "reference": "jkx-mission-source-inventory.md#review-mission-forced-pull",
@@ -152548,9 +152548,9 @@
                   "CXXMethod",
                   "Compound"
                 ],
-                "line": 2679,
+                "line": 2799,
                 "column": 2,
-                "endLine": 2687,
+                "endLine": 2807,
                 "endColumn": 3,
                 "provisional": false,
                 "fingerprint": "d6029c3a8412b04201ba8666a36c67056694a24eb18c0d9fdc28d5bda237b1c4",
@@ -152650,13 +152650,13 @@
                   "CXXMethod",
                   "Compound"
                 ],
-                "line": 637,
+                "line": 755,
                 "column": 2,
-                "endLine": 646,
+                "endLine": 766,
                 "endColumn": 3,
                 "provisional": false,
-                "fingerprint": "29e5f8036099302cc094db1554a5bf5867c63315c7aaf4557b15959e7ccad887",
-                "structure": "660665ca2794c11fd49bf3fd0f64ab863413615176004593e4f5cee6034d3d76",
+                "fingerprint": "fc82c8c5e17e93228623503c638107ea8ed2db19b357419f355a18ebcafdbfc7",
+                "structure": "7abb6f1aa43ceab5e4703f09d20a4f3fddc3192a5628780d9587ff2ab73bb62f",
                 "before": "d189ec9d8b50f9ea77fb560f8554a406de8ebf6d0320336b60cbdca003e8ae90",
                 "after": "9de3cc7e5cac6e7b89a7173dfba3b728785beae106c0b247b3e59b160e7475db",
                 "guards": [],
@@ -152713,6 +152713,16 @@
                   },
                   {
                     "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
                     "name": "AcademyBehavior",
                     "usr": "c:@S@jkxNPC@F@AcademyBehavior#1"
                   },
@@ -152722,14 +152732,14 @@
                     "usr": "c:@S@idEntity@FI@health"
                   },
                   {
-                    "kind": "Member",
-                    "name": "GetInt",
-                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                    "kind": "DeclRef",
+                    "name": "rank",
+                    "usr": ""
                   },
                   {
-                    "kind": "Member",
-                    "name": "spawnArgs",
-                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                    "kind": "DeclRef",
+                    "name": "rank",
+                    "usr": ""
                   },
                   {
                     "kind": "Member",
@@ -152790,9 +152800,291 @@
                     "kind": "DeclRef",
                     "name": "PlayForceCue",
                     "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PullActorsJK3",
+                    "usr": "c:@S@jkxNPC@F@PullActorsJK3#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rank",
+                    "usr": ""
                   }
                 ]
               }
+            }
+          ],
+          "history": [
+            {
+              "notes": "The one-shot Academy request now invokes PullActorsJK3 and the existing shared impulse. Cancellation, ally protection and displacement checked separately from scripted USE.",
+              "evidence": "jkx-mission-source-inventory.md#mission-forced-pull",
+              "impacts": [
+                {
+                  "id": "mission.forced-pull",
+                  "variant": "jk3sp",
+                  "chain": [
+                    "mission.forced-pull.sp.1"
+                  ],
+                  "axes": [
+                    "behavior"
+                  ],
+                  "runtime": true
+                }
+              ],
+              "previous": [
+                {
+                  "file": "src/game/jkx/ai/NPC.cpp",
+                  "function": "jkxNPC::Event_SetActor",
+                  "usr": "c:@S@jkxNPC@F@Event_SetActor#*1C#f#",
+                  "kind": "If",
+                  "context": [
+                    "CXXMethod",
+                    "Compound"
+                  ],
+                  "line": 2679,
+                  "column": 2,
+                  "endLine": 2687,
+                  "endColumn": 3,
+                  "provisional": false,
+                  "fingerprint": "d6029c3a8412b04201ba8666a36c67056694a24eb18c0d9fdc28d5bda237b1c4",
+                  "structure": "9b6a8c3a8035b82239fb9852cdaa72f47070b51ea080d3b27b487bc3d438ff5f",
+                  "before": "d73d040d86a5b05c0d0117ed9bff25691bb30b3615ba32f651c6d1b15f1d625a",
+                  "after": "ff495219e866cccb640ebd2249ccf69af9ca48d05ab5c09ed912a736a5cc41f7",
+                  "guards": [
+                    "a87dac1152855081289a9d4c21d2f1cb8acb09fc524c4a729a15fed46474c6d2"
+                  ],
+                  "dependencies": [
+                    {
+                      "kind": "DeclRef",
+                      "name": "Icmp",
+                      "usr": "c:@S@idStr"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "field",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "AcademyBehavior",
+                      "usr": "c:@S@jkxNPC@F@AcademyBehavior#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "value",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetAnim",
+                      "usr": "c:@S@idActor@F@GetAnim#I#*1C#b#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "ANIMCHANNEL_TORSO",
+                      "usr": "c:Anim.h@ANIMCHANNEL_TORSO"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetInt",
+                      "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Warning",
+                      "usr": "c:@S@idGameLocal@F@Warning#*1C.#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetName",
+                      "usr": "c:@S@idEntity@F@GetName#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "ReturnInt",
+                      "usr": "c:@S@idThread"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "SetBool",
+                      "usr": "c:@S@idDict@F@SetBool#*1C#b#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "value",
+                      "usr": ""
+                    }
+                  ]
+                },
+                {
+                  "file": "src/game/jkx/ai/NPC.cpp",
+                  "function": "jkxNPC::Think",
+                  "usr": "c:@S@jkxNPC@F@Think#",
+                  "kind": "If",
+                  "context": [
+                    "CXXMethod",
+                    "Compound"
+                  ],
+                  "line": 637,
+                  "column": 2,
+                  "endLine": 646,
+                  "endColumn": 3,
+                  "provisional": false,
+                  "fingerprint": "29e5f8036099302cc094db1554a5bf5867c63315c7aaf4557b15959e7ccad887",
+                  "structure": "660665ca2794c11fd49bf3fd0f64ab863413615176004593e4f5cee6034d3d76",
+                  "before": "d189ec9d8b50f9ea77fb560f8554a406de8ebf6d0320336b60cbdca003e8ae90",
+                  "after": "9de3cc7e5cac6e7b89a7173dfba3b728785beae106c0b247b3e59b160e7475db",
+                  "guards": [],
+                  "dependencies": [
+                    {
+                      "kind": "Member",
+                      "name": "GetBool",
+                      "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Delete",
+                      "usr": "c:@S@idDict@F@Delete#*1C#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "LengthSqr",
+                      "usr": "c:@S@idVec3@F@LengthSqr#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetLinearVelocity",
+                      "usr": "c:@S@idPhysics_Monster@F@GetLinearVelocity#I#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "physicsObj",
+                      "usr": "c:@S@idAI@FI@physicsObj"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "crouching",
+                      "usr": "c:@S@idMoveState@S@movementFlags_s@FI@crouching"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "fl",
+                      "usr": "c:@S@idMoveState@FI@fl"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "move",
+                      "usr": "c:@S@idAI@FI@move"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "AcademyBehavior",
+                      "usr": "c:@S@jkxNPC@F@AcademyBehavior#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "health",
+                      "usr": "c:@S@idEntity@FI@health"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetInt",
+                      "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "PlayAnimation",
+                      "usr": "c:@S@jkxNPC@F@PlayAnimation#*1C#b#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "upperOnly",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetAnim",
+                      "usr": "c:@S@idActor@F@GetAnim#I#*1C#b#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "ANIMCHANNEL_TORSO",
+                      "usr": "c:Anim.h@ANIMCHANNEL_TORSO"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "SetInt",
+                      "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "time",
+                      "usr": "c:@S@idGameLocal@FI@time"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "AnimLength",
+                      "usr": "c:@S@idAnimator@F@AnimLength#I#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "animator",
+                      "usr": "c:@S@idAnimatedEntity@FI@animator"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "clip",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "PlayForceCue",
+                      "usr": "c:@N@jkx"
+                    }
+                  ]
+                }
+              ]
             }
           ]
         }
