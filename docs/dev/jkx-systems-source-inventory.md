@@ -685,3 +685,7 @@ Discovery evidence in [retail first services](jkx-systems-source-inventory.md#re
 ### Retail assignment corrections
 
 Academy MP UI_StartServerRefresh uses GetMonthAbbrevString to format the server browser timestamp. Move this anchor from presentation.save-list to presentation.server-refresh and keep the five campaign save handlers together.
+
+### Menu compilation and tier scope
+
+Both multiplayer UI_DrawTier callbacks read ui_currentTier to display the arena tier. Move these definitions from presentation.postgame-record to presentation.arena-list. In code/ui/ui_connect.cpp the JK2_MODE guard excludes UI_DrawThumbNail from Academy SP. Keep the active connection callbacks separate.
