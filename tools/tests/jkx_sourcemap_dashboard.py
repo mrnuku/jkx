@@ -169,6 +169,22 @@ class DashboardTest(unittest.TestCase):
         for other in ("ui/gameinfo.cpp:Parse", "game/g_main.cpp:G_InitGame"):
             self.assertEqual(sourcemap.retail_root("jk2sp", other), sourcemap.ROOTS["jk2sp"])
 
+    def test_only_traced_ui_entries_join_outcast(self):
+        data = {root + "game/main.cpp": [(1, "function", "Main", 2)]
+                for root in sourcemap.ROOTS.values()}
+        path = sourcemap.ROOTS["jk3sp"] + "ui/ui_main.cpp"
+        data[path] = [(1, "function", "Shared", 2), (3, "function", "AcademyOnly", 4)]
+        coverage = {key: ("presentation", len(entries), 0) for key, entries in data.items()}
+        self.row["source"] = ["ui/ui_main.cpp:Shared"]
+        with (patch.object(Path, "read_text", return_value=sourcemap.json.dumps(coverage)),
+              patch.object(sourcemap.mp, "review", return_value={}),
+              patch.object(sourcemap.mp, "collect", return_value=({}, [], [])),
+              patch.object(sourcemap, "report_pairs", return_value={})):
+            _, records, *_ = sourcemap.source_index(data, self.data)
+        for variant in sourcemap.ROOTS:
+            self.assertEqual((path, 1, "Shared") in records[variant], variant.endswith("sp"))
+            self.assertEqual((path, 3, "AcademyOnly") in records[variant], variant == "jk3sp")
+
     def test_unlocated_variant_stays_in_scope_without_credit(self):
         self.row.pop("reviewed")
         self.row.pop("owner")
