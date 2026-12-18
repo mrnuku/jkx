@@ -569,3 +569,42 @@ Each weapon bank owns a lastAmmoInc clock. Firing and reaching maximum capacity 
 - **JK3MP** · applies · Compare server command time with the weapon bank deadline and enforce the profile cap. `game/g_vehicles.c:Update`
 
 JKX caller evidence in `reverseDiscovery` under `vehicle.weapon-recharge` covers `jk3sp`.
+
+## Retail-first discovery
+
+### Retail first motion
+
+Trace command restrictions and mounted control separately from native movement execution. Actor, rider and vehicle ownership require independent comparison.
+
+- supporting `vehicle.autonomous` · JK2SP × 5, JK3SP × 5 · `ATST_Attack`, `ATST_Idle`, `ATST_Ranged`. Choose patrol or pursuit, acquire a firing opportunity and request walker weapons through AT-ST behavior.
+- new `vehicle.walker-components` · JK2SP × 4, JK3SP × 4 · `ATST_PlayEffect`, `G_ATSTCheckPain`, `NPC_ATST_Pain`, `NPC_ATST_Precache`. Use pain location and component state for walker weapon damage and precached destruction effects.
+- supporting `systems.save` · JK3SP × 8 · `sg_export@1`, `sg_import@1`, `sg_import@4`. Paired campaign save import and export methods serialize animation, player or vehicle data. Member encoding is not a new game decision.
+- new `vehicle.family-dispatch` · JK3MP × 2, JK3SP × 1 · `G_CreateAnimalNPC`, `G_SetAnimalVehicleFunctions`. Instantiate the animal family and assign the animal callback table for the configured vehicle.
+- supporting `vehicle.death-delay` · JK3MP × 1, JK3SP × 1 · `DeathUpdate`. Handle loss of the animal and the rider during its death update.
+- supporting `vehicle.animal` · JK3MP × 4, JK3SP × 4 · `AnimalProcessOri`, `AnimateVehicle`, `ProcessOrientCommands`, `Update`. Update animal orientation and body gait from movement state.
+- excluded · JK3MP × 1 · `VEH_StartStrafeRam`. The Academy MP entry explicitly returns false. It does not activate the campaign strafe ram.
+- new `vehicle.family-dispatch` · JK3MP × 2, JK3SP × 2 · `G_CreateSpeederNPC`, `G_SetSpeederVehicleFunctions`. Construct the configured speeder and install its family callbacks.
+- unresolved · JK3SP × 1 · `VEH_StartStrafeRam@2`. The timed overload requires a verified caller. The ordinary Update call targets the shorter overload.
+- supporting `vehicle.speeder` · JK3MP × 2, JK3SP × 2 · `ProcessOrientCommands`, `Update`. Advance speeder steering and motion updates.
+- new `vehicle.family-dispatch` · JK3MP × 3, JK3SP × 2 · `G_CreateWalkerNPC`, `G_SetWalkerVehicleFunctions`, `RegisterAssets`. Resolve walker data, assets and family handlers before use.
+- supporting `vehicle.boarding` · JK3MP × 1, JK3SP × 1 · `Board`. Specialize boarding for a configured walker before handing control to the driver.
+- supporting `vehicle.walker` · JK3MP × 2 · `ProcessOrientCommands`, `WalkerYawAdjust`. Adjust walker yaw in the orientation command path.
+- new `vehicle.rider-pose` · JK3MP × 1, JK3SP × 1 · `AttachRidersGeneric`. Supply generic rider attachment when the vehicle family delegates seat alignment.
+- supporting `vehicle.profile` · JK3MP × 15, JK3SP × 16 · `BG_ClearVehicleParseParms`, `BG_VehicleLoadParms`, `vfieldcmp`. Import vehicle and mounted weapon parameters, defaults and lookup indices and install generic handlers before family-specific callbacks.
+- excluded · JK3MP × 1 · `G_CanJumpToEnemyVeh`. Academy MP returns zero for jumping to another vehicle. No transfer can follow this stub.
+- unresolved · JK3MP × 1, JK3SP × 1 · `G_AttachToVehicle`. Direct G_AttachToVehicle helper lacks a verified live caller. Do not equate it with the active AttachRiders callback.
+- supporting `vehicle.death-delay` · JK3MP × 1, JK3SP × 1 · `DeathUpdate`. Update the destruction deadline before releasing riders.
+- new `vehicle.shield-state` · JK3MP × 1, JK3SP × 1 · `G_VehUpdateShields`. Translate current vehicle shield strength into presentation state at initialization and after damage.
+- new `vehicle.surface-damage` · JK3MP × 6, JK3SP × 6 · `G_FlyVehicleDestroySurface`, `G_SetVehDamageFlags`, `G_VehicleSetDamageLocFlags`. Resolve the impacted region, update damage flags and detach qualifying ship surfaces on destructive hits.
+- new `vehicle.damage-volume` · JK3MP × 1, JK3SP × 1 · `G_VehicleDamageBoxSizing`. Update the effective vehicle damage box from forward, rear and side clearance probes.
+- supporting `vehicle.oriented-hull` · JK3MP × 1, JK3SP × 1 · `G_VehicleTrace`. Query hull clearance during death or rider ejection.
+- new `vehicle.family-dispatch` · JK3MP × 4, JK3SP × 4 · `G_SetSharedVehicleFunctions`, `RegisterAssets`, `_SetParent`. Establish parent ownership, initial data and shared callback bindings on the spawned vehicle.
+- new `vehicle.rider-pose` · JK3MP × 2, JK3SP × 2 · `Animate`, `Vehicle_SetAnim`. Pmove dispatches independent vehicle and rider animation updates through the selected family table.
+- new `vehicle.transfer` · JK3SP × 1 · `G_CanJumpToEnemyVeh`. Check a nearby enemy vehicle and rider orientation before allowing a moving boarding transfer.
+- supporting `vehicle.speeder` · JK3SP × 1 · `G_IsRidingTurboVehicle`. Query whether an attached rider is inside the active turbo interval.
+- supporting `vehicle.boarding` · JK3MP × 4, JK3SP × 4 · `AddPassenger`, `Board`, `SetPilot`, `ValidateBoard`. Validate boarding and install the pilot or passenger in a seat.
+- new `vehicle.ejection` · JK3MP × 4, JK3SP × 4 · `Eject`, `G_EjectDroidUnit`, `VEH_TryEject`. Release occupants, including passengers or an attached droid, through ejection paths.
+- new `vehicle.rider-pose` · JK3MP × 5, JK3SP × 3 · `AttachRiders`, `Ghost`, `UpdateRider`. Maintain occupied view, ghost state and rider attachments after boarding.
+- new `vehicle.rider-pose` · JK3MP × 1, JK3SP × 1 · `AnimateRiders`. Coordinate mount and rider animation phases separately from directional control.
+- new `vehicle.rider-pose` · JK3MP × 2, JK3SP × 2 · `AnimateRiders`, `AnimateVehicle`. Choose speeder rider and chassis animations from actual motion.
+- new `vehicle.rider-pose` · JK3MP × 1, JK3SP × 1 · `AnimateVehicle`. Select configurable walker body animations during traversal.
