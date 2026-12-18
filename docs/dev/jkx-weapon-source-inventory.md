@@ -1871,8 +1871,8 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Load weapon presentation bindings](#scope-weapon-presentation-definitions)
 
-- **JK2SP** · partial · `weapon.presentation-definitions.sp.owner1` · `src/tools/q3converter/Q3Convert.cpp:ExportJK2PlayerBryar`. The converter command calls ExportJK2PlayerBryar, emitting weaponclass, viewmodel, projectile definitions, fire and charge sounds and icon. This covers a fixed profile, not all weapons.dat callbacks.
-- **JK3SP** · partial · `weapon.presentation-definitions.sp.owner2` · `src/tools/q3converter/Q3Academy.cpp:ArsenalTable`. ArsenalTable emits weaponclass, weaponmodel and weaponicon. Callback, lights, sound and effect keys are outside this whitelist and consumption of the exported fields needs review.
+- **JK2SP** · partial · `weapon.presentation-definitions.sp.owner2` · `src/tools/q3converter/Q3Convert.cpp:ExportJK2PlayerBryar`. The converter command calls ExportJK2PlayerBryar, emitting weaponclass, viewmodel, projectile definitions, fire and charge sounds and icon. This covers a fixed profile, not all weapons.dat callbacks.
+- **JK3SP** · partial · `weapon.presentation-definitions.sp.owner1` · `src/tools/q3converter/Q3Academy.cpp:ArsenalTable`. ArsenalTable emits weaponclass, weaponmodel and weaponicon. Callback, lights, sound and effect keys are outside this whitelist and consumption of the exported fields needs review.
 
 ### Implementation weapon-rocket-interception
 
