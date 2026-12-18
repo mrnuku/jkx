@@ -815,3 +815,45 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 [Check a surface before planting a trap](#scope-bots-trap-placement)
 
 - **JK2MP, JK3MP** · missing. StandardBotAI uses range and aim in its attack choice without a BotSurfaceNear placement gate. A player mine trace occurs after that decision.
+
+## Open outcome review at d4b7b7584
+
+These findings trace the remaining open outcomes to active callers or missing dependencies. Each block identifies the primary owner for comparison. Source findings do not establish runtime verification.
+
+### Review bots-delayed-entry
+
+- **JK2MP, JK3MP** · Start queued bots at their deadlines and cancel disconnected slots · missing. rvBotManager::AddBot allocates a client through the engine and enters ServerClientBegin. Population deadlines schedule additions but no per-slot pending begin time survives allocation for disconnect to cancel. [Prior evidence](#scope-bots-delayed-entry)
+
+### Review bots-guard-camp
+
+- **JK2MP** · Permit flag defenders to camp without retreating · blocked. UsesArenaCommands restricts the Outcast controller to FFA. CTF runs the native objective planner without the Raven waypoint camping pass. [Prior evidence](#scope-bots-guard-camp)
+- **JK3MP** · Permit flag defenders to camp without retreating · missing. UpdateCamp passes camper preference and retreat to CampPose. A regular camper on defense has no BotCTFGuardDuty exception and can decline a marked post while healthy. [Prior evidence](#scope-bots-guard-camp)
+
+### Review bots-master-pursuit
+
+- **JK2MP, JK3MP** · Chase the Master or the unclaimed saber · blocked. Neither the unclaimed Master saber nor the current Master is bound to a JKX match ruleset. StandardBotAI cannot prioritize that actor or pickup. [Prior evidence](#scope-bots-master-pursuit)
+
+### Review bots-outcast-ctf
+
+- **JK2MP** · Prioritize Outcast flag assignments against combat · partial · `src/game/bots/BotObjective.cpp:BotFindCTFObjective` · `bots.outcast-ctf.mp.review1`. Outcast CTF bypasses the Academy command branch in rvBot::Think. UpdateGoal reaches BotFindObjective and BotFindCTFObjective for flag and carrier orders under SDK priorities. Raven CTFTakesPriority does not arbitrate against ordinary combat here. [Prior evidence](#scope-bots-outcast-ctf)
+
+### Review bots-retreat
+
+- **JK2MP, JK3MP** · Select and hold a retreat destination under threat · partial · `src/game/jkx/mp/ai/Bot.cpp:GetIdealDestination` · `bots.retreat.mp.review1`. StandardBotAI calls GetIdealDestination with the level veto, 40 health threshold and weapon matchup. It retains item intent for ten seconds after retreat, whereas Raven sets the calculation deadline even on a negative evaluation and exempts Rage. [Prior evidence](#scope-bots-retreat)
+
+### Review bots-saga-orders
+
+- **JK2MP** · Assign Outcast Saga attack and defense goals · blocked. The active match modes expose no Saga objectives or attack team state for SagaTakesPriority. An arena combat target cannot supply that assignment. [Prior evidence](#scope-bots-saga-orders)
+
+### Review bots-siege-orders
+
+- **JK3MP** · Assign Academy Siege attack and defense goals · blocked. CheckMinimumPlayersJK3 suppresses automatic Siege population. No authored Siege trail and objective mapping supplies the navigation destinations consumed by SiegeTakesPriority. [Prior evidence](#scope-bots-siege-orders)
+
+### Review bots-camp-hold
+
+- **JK2MP, JK3MP** · Hold an occupied camp waypoint until interrupted · partial · `src/game/jkx/jk2mp/BotRoute.cpp:jkxBotRoute::UpdateCamp` · `bots.camp-hold.mp.review1`. UpdateCamp turns toward the prior point inside 64 units and holds movement or crouch until visibility or expiry (ffa6ce147). It writes commands each frame instead of renewing one-second beStill and duckTime deadlines, so residual holds differ after interruption. [Prior evidence](#reverse-bots-camp-hold)
+
+### Review bots-team-aid
+
+- **JK2MP** · Choose team healing or Force support for a friendly in the firing line · missing. The JK3MP guard in CheckForFriendInLOF returns before selecting either team power for Outcast. Team play also bypasses the arena command controller. [Prior evidence](#reverse-bots-team-aid)
+- **JK3MP** · Choose team healing or Force support for a friendly in the firing line · partial · `src/game/jkx/mp/ai/Bot.cpp:jkxBot::CheckForFriendInLOF` · `bots.team-aid.mp.review1`. After the friendly trace, BotTeamPowerJK3 checks health at most 50 before Force at most 50 and requires energy above the rank cost. CheckForFriendInLOF submits the impulse with a one-second cooldown (ff4632a53). Raven selects a power directly and the impulse can lose arbitration. [Prior evidence](#reverse-bots-team-aid)
