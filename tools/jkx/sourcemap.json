@@ -25922,6 +25922,931 @@
       "kind": "decision",
       "caller": "StartLostEnemySearch and NearestWaypoint",
       "decision": "Follow ranked graph edges with a bounded step count and return infinite cost for unreachable destinations."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/hud/Datapad.cpp:DatapadText",
+          "commit": "1fc71ce471ee",
+          "digest": "9f370dca0ea8a9a30b94328748d6988a88d38c2ce37f087b341d6499cd5370a5"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "presentation.datapad",
+      "caller": "UpdateDatapadSelection",
+      "decision": "Localize the description of the current selection."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/hud/DatapadJK3.cpp:DrawPadPic",
+          "commit": "54e09ae3c542",
+          "digest": "f9ee4a26c09cb2302191d117d6e2a1527c1c28a1d2d7f6d8e904d0bd0ef49cc5"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "presentation.datapad",
+      "caller": "DrawJK3",
+      "decision": "Draw a converted Academy page picture at the supplied rectangle."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/hud/DatapadJK3.cpp:jkxDatapad::ForceIconJK3",
+          "commit": "54e09ae3c542",
+          "digest": "9a1e8f03773decdd4a00b7292411cc299fcd1e0ecd92fbf6b5c726d2d9c5c72e"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "presentation.datapad",
+      "caller": "UpdateDatapadSelection",
+      "decision": "Resolve Academy Force icon aliases for the selected power."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/script/AffectEvents.inl:idEntity::Event_Affect",
+          "commit": "63af3d598d66",
+          "digest": "3cc8c7f8424366c99d10d8ce9631197c9978b699ce0b3d24420e9b2775ce7117"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "mission.affect",
+      "caller": "idEntity registered AFFECT callback",
+      "decision": "Forward normal actor dispatch to Affect with insertion disabled."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/script/AffectEvents.inl:idEntity::Event_GetLocation",
+          "commit": "63af3d598d66",
+          "digest": "6cd9eb0d5ae3f9b0b11948214628ca9234c827881ce34b9a2499329f638ca46a"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "mission.location",
+      "caller": "idEntity registered GetLocation callback",
+      "decision": "Find the campaign location containing the caller from native entity bounds, outside multiplayer."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/script/AffectEvents.inl:idEntity::Event_InsertLoopClear",
+          "commit": "63af3d598d66",
+          "digest": "937fa49785384e69fc66d51581415e12e3f2c8e588ba1d9d611046c0ee1be10d"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "mission.affect",
+      "caller": "idEntity registered InsertLoopClear callback",
+      "decision": "Resolve the inserted-script receiver before clearing loop state in a campaign."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/script/CinematicSpawner.cpp:jkxCinematicSpawner::Restore",
+          "commit": "1544a58551ef",
+          "digest": "db4726eb9c6b9bc5b4343aec0c2644f6fbeba64f188ad23a2171e936b5220542"
+        },
+        {
+          "target": "src/game/jkx/sp/script/CinematicSpawner.cpp:jkxCinematicSpawner::Save",
+          "commit": "1544a58551ef",
+          "digest": "bddf57d234e715baba1a711af26e8d0f19dd5dc7042ae326cc510adcfc60a70b"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "mission.spawn",
+      "caller": "jkxCinematicSpawner save callbacks",
+      "decision": "Preserve whether cinematic spawning already occurred."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/script/FramePolicy.h:NextModelFrame",
+          "commit": "471f1abd6dd7",
+          "digest": "a07246b3002188be3647b539255e22dca6e7b416c83e54243d52d4649eb7a689"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "mission.model-frames",
+      "caller": "Event_AdvanceModelFrame",
+      "decision": "Stop at the endpoint including equal endpoints and step according to authored direction."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/script/Objectives.inl:MissionPresentation",
+          "commit": "4316d1185674",
+          "digest": "1881af722ab058b5a376614df6df97376e778e6e898117c35bf0ec037a7b0268"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "mission.objectives",
+      "caller": "RefreshObjectives and SetObjective",
+      "decision": "Resolve objective presentation by campaign title and decline without a world."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_CrystalProperty",
+          "commit": "63af3d598d66",
+          "digest": "3b20828aab756d0363cb92d27e4f77d1ddce25fe613e79c2a674c2f071cfa104"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp"
+      ],
+      "responsibility": "mission.crystal-property",
+      "caller": "idEntity registered CrystalProperty event and converter cinematic_crystal",
+      "decision": "Validate supported property and value pairs on the designated Outcast cinematic prop before applying changes."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_LoopSound",
+          "commit": "63af3d598d66",
+          "digest": "4c8e23f553146edf4ca4cdddb5fddf07e76eb5e384b3f7240407c29ae31e1042"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "mission.loop-sound",
+      "caller": "idEntity registered LoopSound event",
+      "decision": "Handle an empty sample as a stop request and reject non-campaign execution."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_NavGoalUnsupported",
+          "commit": "63af3d598d66",
+          "digest": "b910c8970c957807fb92275e6ee152d4ebdd820def889da15eda756f66d28ba7"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "mission.navigation",
+      "caller": "idEntity fallback navigation callback",
+      "decision": "Warn explicitly when an actor navigation goal targets a receiver without AI."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_SetActorUnsupported",
+          "commit": "63af3d598d66",
+          "digest": "5ca2db67c9103fbee040b554b625ec932e46e730ffa7a4ec63bbab564235f4a2"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "mission.actor-stats",
+      "caller": "Event_SetActor fallback",
+      "decision": "Diagnose actor settings that require an AI receiver."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_SetBrushVisible",
+          "commit": "63af3d598d66",
+          "digest": "650cec900803f52b1b188120a8e47bb6fd37eddc2972fe61319ac562003d303b"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "mission.model-frames",
+      "caller": "idEntity registered SetBrushVisible callback",
+      "decision": "Restrict visibility values to zero or one and require a shader-frame brush."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_SetScriptOrigin",
+          "commit": "f8400e7b203c",
+          "digest": "9098d2c9de8db5495198773507c45b345beac9c62744bc869b3a82c21925912a"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "mission.scripted-movement",
+      "caller": "idEntity registered SetScriptOrigin event",
+      "decision": "Gate repositioning by active campaign before writing the scripted origin."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/script/Relay.cpp:jkxRelay::Restore",
+          "commit": "1544a58551ef",
+          "digest": "6043b62eed5033c5bc7807f620bd860069097475919b8cde794ae1113531935f"
+        },
+        {
+          "target": "src/game/jkx/sp/script/Relay.cpp:jkxRelay::Save",
+          "commit": "1544a58551ef",
+          "digest": "d42cc01ccf20fc243803506aab34a15f9c3a440819b9b950169b4c0606f54221"
+        },
+        {
+          "target": "src/game/jkx/sp/script/Relay.cpp:jkxRelay::Spawn",
+          "commit": "1544a58551ef",
+          "digest": "329305cf651e3b347aa9c25d631ba5042f7853bccb8e955dd806d3776137f8b2"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "mission.relay",
+      "caller": "jkxRelay spawn and archive hooks",
+      "decision": "Initialize or recover the relay cooldown while discarding the transient firing guard."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/script/Score.cpp:FindScore",
+          "commit": "654019771da0",
+          "digest": "e88177d9811bb306573573f1276feb2c4abca5b102ce7b1acdf8de80a996e1e7"
+        },
+        {
+          "target": "src/game/jkx/sp/script/Score.cpp:jkxScore::Spawn",
+          "commit": "1544a58551ef",
+          "digest": "2e1211affbd675485947840be4745c2c1d7de8ee306a725f5f61b268c2209f4e"
+        },
+        {
+          "target": "src/game/jkx/sp/script/Score.cpp:jkxScore::~jkxScore",
+          "commit": "1544a58551ef",
+          "digest": "5aa5e81847efaba30e0ab3d69b6070a33e34e7383d485eefb7172fd59a966b2d"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "mission.music",
+      "caller": "Score activation and entity lifetime",
+      "decision": "Find the named controller, schedule its think and release the owned sound emitter on destruction."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/script/Score.cpp:jkxScore::Channel",
+          "commit": "1544a58551ef",
+          "digest": "8d3f8defa92fc66101e8fd7cfec239db30bb125e5d5eaf937a88bd1b74f1780b"
+        },
+        {
+          "target": "src/game/jkx/sp/script/Score.cpp:jkxScore::FadeCurrent",
+          "commit": "1544a58551ef",
+          "digest": "98076979ed8b5997a7fcbb5fc6e46e90a29e6f7ff038fad845b31ef7edf74291"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "mission.score-crossfade",
+      "caller": "FadeCurrent and Play from DynamicMusicUpdate",
+      "decision": "Select alternating native body channels and fade the channel currently playing."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/script/Score.cpp:jkxScore::PlayLoop",
+          "commit": "1544a58551ef",
+          "digest": "f1cccf9ecbf33201cf7b874008cd4d6030ec3ca3bcaba86114bc29a3e4b73e8f"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "mission.music",
+      "caller": "DynamicMusicUpdate",
+      "decision": "Commit loop state only if the selected music cue starts successfully."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/script/Score.cpp:jkxScore::Publish",
+          "commit": "654019771da0",
+          "digest": "cfce4db7b372465667bf9733e74628fd0109a2eca7ac2fe40554ae31e16dac56"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "mission.music",
+      "caller": "jkxScore::Think",
+      "decision": "Expose current score state to spawn argument readers."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/script/Score.cpp:jkxScore::Restore",
+          "commit": "1544a58551ef",
+          "digest": "bd3bfc52e69bf211048eba3f9043bff30b2057d6958609ffd4da2c946519a8ca"
+        },
+        {
+          "target": "src/game/jkx/sp/script/Score.cpp:jkxScore::Save",
+          "commit": "1544a58551ef",
+          "digest": "f0868ca6d6b5601a24a179971d1194e53e52f61ce51932899f6eb12b8319b718"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "mission.music",
+      "caller": "jkxScore archive callbacks",
+      "decision": "Round trip score state and deadlines and validate the restored state index."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/script/Score.cpp:jkxScore::SetCinematicCue",
+          "commit": "1544a58551ef",
+          "digest": "328d30b3f23a7c0fbfa5c32042495156ddad3318ecfb66fdb41731ab719e7068"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "mission.music",
+      "caller": "Event_Activate",
+      "decision": "Separate explicit cue override from restart so a restart clears the cinematic cue."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/script/ScriptRunner.cpp:jkxScriptRunner::Spawn",
+          "commit": "1544a58551ef",
+          "digest": "cf7589615ba342ec603c5456ef367cbb5db38e8007110c7d5acd54a91820f68f"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "mission.runner",
+      "caller": "jkxScriptRunner spawn and EV_Activate",
+      "decision": "Normalize a zero use count to one and remove the named alias before discarding a skill-excluded runner."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/script/TargetEvents.inl:idEntity::Event_UseNamedTarget",
+          "commit": "63af3d598d66",
+          "digest": "cf065f37d893e96f048a4f36847b970e7f9aaafc489b295bcf9dd83bf6934e63"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "mission.relay",
+      "caller": "idEntity registered UseNamedTarget event",
+      "decision": "Require campaign execution before resolving a named USE with source context."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/script/VariableEvents.inl:FloatVarKey",
+          "commit": "63af3d598d66",
+          "digest": "a324d2b550720dd81c953cfd388275ae461b5a60a5258c29d5c6fbc5728946f6"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "mission.variables",
+      "caller": "Event_FloatVar and Event_GetFloatVar",
+      "decision": "Derive a bounded campaign variable key under the icarus_var_ prefix."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/script/VariableEvents.inl:idEntity::Event_TestFloatVar",
+          "commit": "63af3d598d66",
+          "digest": "023e31fa878e90e529c47715443b338252c9cb83bbe42957d602c3898424752a"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "mission.variables",
+      "caller": "idEntity registered TestFloatVar event",
+      "decision": "Validate the script key and stored value before evaluating a float condition."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/vehicle/Walker.inl:jkxMount::ATSTPatrol",
+          "commit": "5c87c6802567",
+          "digest": "1a14f066ad132e225492d9d6cd04c39dab7af8d4ae443a39a08a8023696329b7"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.autonomous",
+      "caller": "ATSTAttack",
+      "decision": "Select patrol movement from walker goal status when no combat action is selected."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/vehicle/Walker.inl:jkxMount::Damage",
+          "commit": "62ddccb1a4f7",
+          "digest": "a37630fdbeb6fb07fa24bfe97b8cd03445d964b08334f498a5fa6f281fb076c7"
+        }
+      ],
+      "kind": "mixed",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.autonomous",
+      "caller": "jkxMount damage override",
+      "decision": "Native animated vehicle damage determines health loss. The walker accounts for component damage after the native result."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/vehicle/Walker.inl:jkxMount::Event_NavGoalStatus",
+          "commit": "5c87c6802567",
+          "digest": "a9ab3aa5f3c084895692fd4a9c69e51b4f8007cbce221eb10520a70f19a587d3"
+        },
+        {
+          "target": "src/game/jkx/sp/vehicle/Walker.inl:jkxMount::Event_StartNavGoal",
+          "commit": "5c87c6802567",
+          "digest": "a3486df29ce9a0ccd353e70128056ee4abeaa1b3804271c28ece3de6afb6b32c"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "mission.navigation",
+      "caller": "Walker registered StartNavGoal and NavGoalStatus events",
+      "decision": "Resolve authored navigation goals and accept status for a live walker and matching request."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/vehicle/Walker.inl:jkxMount::FireATST",
+          "commit": "74b349e51de8",
+          "digest": "e0e42d9e7f18d969ddf2e4813a132f9a13578618e0d57860caf75c4398c03cf4"
+        },
+        {
+          "target": "src/game/jkx/vehicle/Boarding.h:ATSTMuzzle",
+          "commit": "74b349e51de8",
+          "digest": "231896701b099b505f36903250b40048c67498c6f9b030da0b1f3cef516f06da"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.autonomous",
+      "caller": "ATSTAttack and FireATST",
+      "decision": "Select the close muzzle inside 640 horizontal units and account for surviving side weapons at range."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/vehicle/Boarding.h:CanBoardDriverSeat",
+          "commit": "7c0f2a8307c9",
+          "digest": "31c5af66d921525d737c22be6702d9d300a719e0c37e55033c076c0f5dd076c6"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.legacy",
+      "caller": "jkxMount and jkxEmplaced AddDriver",
+      "decision": "Reject invalid seat indices, ineligible or dead drivers and unavailable vehicles before native seating."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/vehicle/Boarding.h:VehicleVariant",
+          "commit": "7c0f2a8307c9",
+          "digest": "5e025cf9bc02a5559a56aadc749134703f65680e1156d9f8b0ee2cb9555243c5"
+        }
+      ],
+      "kind": "unresolved",
+      "variants": [],
+      "responsibility": "vehicle.boarding",
+      "caller": "JK2CombatPolicyTest static assertions only",
+      "decision": "No production reference to the vehicle variant wrapper. Assertions alone cannot establish gameplay dispatch."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/vehicle/Emplaced.cpp:jkxEmplaced::Damage",
+          "commit": "1544a58551ef",
+          "digest": "d42dadcc8c7c1a32a3b8b3df81e079334c10012bfee3d0c444cab6cb1c1a62b6"
+        },
+        {
+          "target": "src/game/jkx/vehicle/Emplaced.cpp:jkxEmplaced::Killed",
+          "commit": "1544a58551ef",
+          "digest": "b3e15324b9aaa39289289b46485b4d82824fa2075e79595f7b1d0eaea1fd589b"
+        }
+      ],
+      "kind": "mixed",
+      "variants": [
+        "jk2sp"
+      ],
+      "responsibility": "world.emplacement",
+      "caller": "jkxEmplaced damage and death overrides",
+      "decision": "Combine native vehicle damage with gun-specific driver handling and destruction state."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/vehicle/Emplaced.cpp:jkxEmplaced::GetEyePosition",
+          "commit": "1544a58551ef",
+          "digest": "093b5286be340e26f89973b747e6808ff67ebeb2d355f8c09c257a3a88c88f8b"
+        },
+        {
+          "target": "src/game/jkx/vehicle/Emplaced.cpp:jkxEmplaced::GetNominalShotRay",
+          "commit": "654019771da0",
+          "digest": "c5d9b001b6e6c182d5acabf3cb7e6ff52063c2bc075a87e9d3a4eff2ed735bb0"
+        },
+        {
+          "target": "src/game/jkx/vehicle/WeaponEmplaced.cpp:jkxWeaponEmplaced::GetNominalShotRay",
+          "commit": "1544a58551ef",
+          "digest": "e24449885e18bcfc600824f46548c85d68f802e093a985034f66825050183a57"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp"
+      ],
+      "responsibility": "world.emplacement",
+      "caller": "GetEyePosition, Crosshair and mounted Fire",
+      "decision": "Use the seat and active weapon to supply the mounted view and shot ray."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/vehicle/Emplaced.cpp:jkxEmplaced::SetPowered",
+          "commit": "1544a58551ef",
+          "digest": "bd75b0e3572439d99dd14474eb68835843cc6ec9af87c3ae3fe57079f9e8a182"
+        },
+        {
+          "target": "src/game/jkx/vehicle/Emplaced.cpp:jkxEmplaced::Spawn",
+          "commit": "1544a58551ef",
+          "digest": "7f0134e5aa338f7a53cb73d43ff665f92643bc747c4b778dae092a8e3da27120"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp"
+      ],
+      "responsibility": "world.emplacement",
+      "caller": "jkxEmplaced spawn and Event_UseGo",
+      "decision": "Reject other campaigns and multiplayer on spawn. Reflect power availability in inactive state and shader feedback."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/vehicle/Mount.cpp:PlayMountSound",
+          "commit": "0cc0f3e45139",
+          "digest": "4984be1e8944d9cd482b5afed09e3cf0bcd434a6fad503c872dcf3fb7f63bb9f"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.speeder",
+      "caller": "AddDriver and ProcessMoveCommandsJK3",
+      "decision": "Resolve the authored sound key before requesting vehicle playback."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/vehicle/Mount.cpp:RiderSaber",
+          "commit": "8649e198cb41",
+          "digest": "1d0d72104d347bda3ab9d2dc4702c37f1c6044ab1353bbb69c6046e1ba8ba3b2"
+        },
+        {
+          "target": "src/game/jkx/vehicle/Mount.cpp:jkxMount::AttachRiders",
+          "commit": "add26cedc9df",
+          "digest": "3dc56408b76a659957831d924d3eb5b784f264ecebae55f335af0b9b50873b40"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.boarding",
+      "caller": "RunPrePhysics and RemoveDriver",
+      "decision": "Update rider attachments and saber visibility with an occupied seat and restore on removal."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/vehicle/Mount.cpp:jkxMount::DriveATST",
+          "commit": "c7bfcd699bd7",
+          "digest": "f99b306701c1d4f3327efc56eeb34503dc6f939d5131e0270a6eefc2e362125e"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.legacy",
+      "caller": "RunPrePhysics",
+      "decision": "Translate driver view and commands into legacy walker control."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/vehicle/Mount.cpp:jkxMount::Event_DeathUpdate",
+          "commit": "12e3b5bf3b81",
+          "digest": "f124d2618bb66c3c87ba86927d99eaa55bc196ced8565238521be2dc587bd098"
+        }
+      ],
+      "kind": "mixed",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.death-delay",
+      "caller": "Killed and registered death update",
+      "decision": "JKX completes rider exit when allowed before native animated vehicle destruction visits the seat."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/vehicle/Mount.cpp:jkxMount::Event_Mount",
+          "commit": "2fb82fca550d",
+          "digest": "8d4384519a48b2aaf164dd249f6bcc3d10b5af5e637f6cd84d1a7b16d2975db6"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.legacy",
+      "caller": "Registered mount event",
+      "decision": "Pass actor activations to the native vehicle entry path."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/vehicle/Mount.cpp:jkxMount::FireVehicleWeapon",
+          "commit": "6d7c414b96f3",
+          "digest": "97af42b417e317121605be862f6069ee23827b70bd79056e58b2b3f7c7952dcf"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.weapon-recharge",
+      "caller": "UpdateWeapons",
+      "decision": "Resolve Academy mounted weapon data and fire the accepted weapon through its selected muzzle."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/vehicle/Mount.cpp:jkxMount::GetEyePosition",
+          "commit": "2fb82fca550d",
+          "digest": "6cc34525fc6eda311fa85ecd6b3b31691778fc9a41bd743c4060c0c442bda002"
+        },
+        {
+          "target": "src/game/jkx/vehicle/Mount.cpp:jkxMount::GetNominalShotRay",
+          "commit": "8301f1b74de4",
+          "digest": "0977493aa991ae1955ad40bf1c5e9c0e866aa027847cac9eeb0585216af8aeb8"
+        },
+        {
+          "target": "src/game/jkx/vehicle/Mount.cpp:jkxMount::TagPoint",
+          "commit": "6d7c414b96f3",
+          "digest": "eeffb7f08aa9fe67ed7bc93dd4298cb5c5c9c8cb959d553b1c2047b9b5809faa"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.legacy",
+      "caller": "GetEyePosition, Crosshair and AttachRiders",
+      "decision": "Resolve native model tags and seat orientation for mounted view, shot direction and attachments."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/vehicle/Mount.cpp:jkxMount::HoverSupport",
+          "commit": "c301ff1c09ea",
+          "digest": "40c6169b8ee5040d50ea9039aac338c489badcb159bdcf2009ac5962af04473e"
+        },
+        {
+          "target": "src/game/jkx/vehicle/Mount.cpp:jkxMount::MoveSpeeder",
+          "commit": "4e3ed673cf04",
+          "digest": "b16e800138eca3fc38371f889d64f66281da8d7659b93f8bccf8d6d7994771ac"
+        }
+      ],
+      "kind": "mixed",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.speeder",
+      "caller": "ProcessMoveCommandsJK3 and RunPrePhysics",
+      "decision": "JKX samples hover support and supplies intended motion. Native physics determines actual displacement and contacts."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/vehicle/Mount.cpp:jkxMount::Restore",
+          "commit": "2fb82fca550d",
+          "digest": "98657509663db322af9cffa2db133129ab660830a19a0f85a07f7bd83917d308"
+        },
+        {
+          "target": "src/game/jkx/vehicle/Mount.cpp:jkxMount::Save",
+          "commit": "2fb82fca550d",
+          "digest": "33ac6f8fa204e32d1f38b43492728f0bd04cae035369ad77a5744426d72dee3c"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.legacy",
+      "caller": "jkxMount archive callbacks",
+      "decision": "Restore mounted movement and deadlines including the Academy turbo timer."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/vehicle/Mount.cpp:jkxMount::StopExhaust",
+          "commit": "7a6530634ad8",
+          "digest": "13a4d91eb89871c7ce122988493ea1c54d08bfde42a49ba187ccd206e3abb253"
+        },
+        {
+          "target": "src/game/jkx/vehicle/Mount.cpp:jkxMount::~jkxMount",
+          "commit": "7a6530634ad8",
+          "digest": "75a2ab061f178e43678497e9c1a2cc186dcbc46a9b111555e2ff3a137de3f37a"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.speeder",
+      "caller": "UpdateExhaust and mount destruction",
+      "decision": "Free active exhaust render handles when the effect ends or mount disappears."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/vehicle/Mount.cpp:jkxMount::Think",
+          "commit": "2fb82fca550d",
+          "digest": "56711cc49a459053b32de12b2330e308d03f087bbd6a4cce3b574760c3ce283e"
+        }
+      ],
+      "kind": "mixed",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.legacy",
+      "caller": "Native vehicle Think dispatch",
+      "decision": "Keep native seat and physics updates while suppressing a second movement owner."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/vehicle/Mount.cpp:jkxMount::UpdateExhaust",
+          "commit": "7a6530634ad8",
+          "digest": "c5023969954ca7252c3ff776a0b8cdee1713ba5286118dbfa2125ec3ab3ddd04"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.speeder",
+      "caller": "jkxMount::Think",
+      "decision": "Use burner delay and mount state to update exhaust presentation."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/vehicle/Mount.h:MaxHealth",
+          "commit": "6d87023fa240",
+          "digest": "40604a04c55e3392816fb456e93d1e4004d50bd7ffda32141209ea7fcd7e35f6"
+        },
+        {
+          "target": "src/game/jkx/vehicle/Mount.h:Speed",
+          "commit": "6d87023fa240",
+          "digest": "0b6286d714268a6ce0647b8f83633745d5ff477986e6f2ed76027db54d0e5fee"
+        },
+        {
+          "target": "src/game/jkx/vehicle/Mount.h:TurboTime",
+          "commit": "6d87023fa240",
+          "digest": "89125e0ae075abaaebb8239e8a1115d2de39eff86f86324650939bd2dee27781"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.speeder",
+      "caller": "DrawVehicleHud",
+      "decision": "Expose maximum health, current speed and turbo deadline to the mounted overlay."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/vehicle/WeaponEmplaced.cpp:jkxWeaponEmplaced::RunPostPhysics",
+          "commit": "1544a58551ef",
+          "digest": "173f668bd00c1dd79823d8a207504e59100758f7cb77a78656cce0729f8aa26d"
+        },
+        {
+          "target": "src/game/jkx/vehicle/WeaponEmplaced.cpp:jkxWeaponEmplaced::Spawn",
+          "commit": "1544a58551ef",
+          "digest": "4846c39d41b2d21b6b2681564c58cedb4ae7a8e867e6063d5a8a03787addc96c"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp"
+      ],
+      "responsibility": "world.emplacement",
+      "caller": "jkxWeaponEmplaced spawn and RunPostPhysics",
+      "decision": "Clamp initial ammunition and gate post-physics fire processing on active occupied weapon state."
     }
   ],
   "responsibilities": [
