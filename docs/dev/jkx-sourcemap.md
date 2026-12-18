@@ -95,18 +95,18 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 
 ## JKX reverse discovery
 
-Of 2,313 indexed functions under `src/game/jkx/`, 680 have an owner or block link. Reverse triage covers 600 functions, including 599 without those links. 1,034 have neither. A function can contain several decisions. These figures describe traceability only.
+Of 2,313 indexed functions under `src/game/jkx/`, 680 have an owner or block link. Reverse triage covers 655 functions, including 654 without those links. 979 have neither. A function can contain several decisions. These figures describe traceability only.
 
 | Variant | Linked | JKX decisions | Supporting | Mixed | Pending | Registered IDs | Proposed IDs |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 442 | 118 | 39 | 0 | 0 | 35 | 43 |
 | JK2MP | 221 | 172 | 49 | 2 | 0 | 50 | 15 |
-| JK3SP | 448 | 246 | 45 | 8 | 0 | 68 | 65 |
+| JK3SP | 448 | 285 | 61 | 8 | 0 | 68 | 65 |
 | JK3MP | 262 | 217 | 55 | 6 | 0 | 62 | 19 |
 
 Run `--discover-jkx` for the local function inventory, Git line attribution and caller leads. Only explicit review records identify JKX policy. Links, file locations and lexical calls do not establish ownership or behavior. Unlisted variants remain unassessed by this pass.
 
-Across titles, 477 functions supply JKX decisions, 109 support them, 14 involve mixed policy and 0 need further investigation. Pending entries without a known variant appear only in the overall count. Linked functions can also have reverse findings.
+Across titles, 516 functions supply JKX decisions, 125 support them, 14 involve mixed policy and 0 need further investigation. Pending entries without a known variant appear only in the overall count. Linked functions can also have reverse findings.
 
 JKX decisions touch 124 registered responsibilities and 84 proposals outside the scored register. Each row counts distinct JKX decision functions. Proposal names use the subsystem prefix in the first column.
 
@@ -122,11 +122,11 @@ JKX decisions touch 124 registered responsibilities and 84 proposals outside the
 | saber | 9 | 36 | 10 | 46 | `flight-gesture`, `hilt-swat`, `lock-loss-voice`, `mp-loadout`, `pain-voice`, `style-persistence` |
 | weapon | 1 | 28 | 3 | 34 | `mp-holdable-grant`, `pull-disarm` |
 | force | 9 | 26 | 32 | 36 | `hold-immunity`, `selector-cycle`, `team-power-scaling` |
-| mission | 17 | 0 | 19 | 0 | `academy-force-ranks`, `alignment-summary`, `camera-destruction`, `named-kill`, `named-removal`, `runner-switch`, `score-crossfade`, `score-exit`, `score-start`, `score-threat`, `summary-speaker` |
+| mission | 17 | 0 | 30 | 0 | `academy-force-ranks`, `alignment-summary`, `camera-destruction`, `named-kill`, `named-removal`, `runner-switch`, `score-crossfade`, `score-exit`, `score-start`, `score-threat`, `summary-speaker` |
 | network | 0 | 13 | 0 | 14 | — |
 | modes | 0 | 2 | 0 | 14 | `siege-brush-damage`, `siege-pain-trigger` |
 | bots | 0 | 28 | 0 | 34 | `camp-hold`, `team-aid` |
-| vehicle | 2 | 0 | 15 | 0 | `pilot-traffic`, `strafe-ram`, `weapon-recharge` |
+| vehicle | 2 | 0 | 43 | 0 | `pilot-traffic`, `strafe-ram`, `weapon-recharge` |
 
 ## Subsystems
 
