@@ -2,6 +2,17 @@
 #include <string.h>
 
 namespace jkx {
+// Both SP versions of PM_GroundTrace keep ordinary uphill motion grounded.
+// Knockback can lift the character sooner, but must still separate from the plane.
+inline bool GroundKickoff( float upSpeed, float separation, bool knockback ) {
+	return separation > 10.0f && ( upSpeed > 100.0f || ( knockback && upSpeed > 0.0f ) );
+}
+
+// Academy PM_ClipVelocity prevents grounded players from running up a steep face.
+inline bool KeepVerticalSpeed( bool academyGround, float normalUp ) {
+	return academyGround && normalUp < 0.7f;
+}
+
 // CL_KeyMove uses 64 for walking and 127 for running. Q4 sends a run button instead.
 inline float CampaignMoveSpeed( int speed, bool running ) {
 	return running ? float( speed ) : speed * ( 64.0f / 127.0f );

@@ -224,6 +224,14 @@ idVec3 idPhysics_Player::AdjustVertically( const idVec3 &normal, const idVec3 &_
 	return out;
 }
 
+static void ClipSlideVelocity( idVec3 &velocity, const idVec3 &normal, const idVec3 &gravityNormal,
+							   bool academyGround ) {
+	const float vertical = velocity * gravityNormal;
+	velocity.ProjectOntoPlane( normal, OVERCLIP );
+	if ( jkx::KeepVerticalSpeed( academyGround, normal * -gravityNormal ) ) {
+		velocity += gravityNormal * ( vertical - velocity * gravityNormal );
+	}
+}
 
 /*
 ==================
@@ -235,6 +243,7 @@ Returns true if the velocity was clipped in some way
 #define	MAX_CLIP_PLANES	5
 
 bool idPhysics_Player::SlideMove( bool gravity, bool stepUp, bool stepDown, bool push ) {
+	const bool	academyGround = walking && self && !gameLocal.isMultiplayer && self->GetGameTitle( ) == jkx::GAME_JK3;
 	int			i, j, k, pushFlags;
 	int			bumpcount, numbumps, numplanes;
 	float		d, time_left, into, totalMass;
@@ -425,7 +434,7 @@ bool idPhysics_Player::SlideMove( bool gravity, bool stepUp, bool stepDown, bool
 					current.velocity = AdjustVertically( trace.c.normal, current.velocity, forceLength );
 				} else {
 					// clip into the trace normal just in case this normal is almost but not exactly the same as the groundTrace normal
-					current.velocity.ProjectOntoPlane( trace.c.normal, OVERCLIP );
+					ClipSlideVelocity( current.velocity, trace.c.normal, gravityNormal, academyGround );
 					// also add the normal to nudge the velocity out
 					current.velocity += trace.c.normal;
 				}
@@ -456,11 +465,11 @@ bool idPhysics_Player::SlideMove( bool gravity, bool stepUp, bool stepDown, bool
 			} else {
 				// slide along the plane
 				clipVelocity = current.velocity;
-				clipVelocity.ProjectOntoPlane( planes[i], OVERCLIP );
+				ClipSlideVelocity( clipVelocity, planes[ i ], gravityNormal, academyGround );
 
 				// slide along the plane
 				endClipVelocity = endVelocity;
-				endClipVelocity.ProjectOntoPlane( planes[i], OVERCLIP );
+				ClipSlideVelocity( endClipVelocity, planes[ i ], gravityNormal, academyGround );
 			}
 
 			// see if there is a second plane that the new move enters
@@ -477,8 +486,8 @@ bool idPhysics_Player::SlideMove( bool gravity, bool stepUp, bool stepDown, bool
 					endClipVelocity = AdjustVertically( planes[j], endClipVelocity, forceLength );
 				} else {
 					// try clipping the move to the plane
-					clipVelocity.ProjectOntoPlane( planes[j], OVERCLIP );
-					endClipVelocity.ProjectOntoPlane( planes[j], OVERCLIP );
+					ClipSlideVelocity( clipVelocity, planes[ j ], gravityNormal, academyGround );
+					ClipSlideVelocity( endClipVelocity, planes[ j ], gravityNormal, academyGround );
 				}
 
 				// see if it goes back into the first clip plane
@@ -1157,10 +1166,15 @@ void idPhysics_Player::CheckGround( bool checkStuck ) {
 
 	EvaluateContacts();
 
-	// setup a ground trace from the contacts
+	// PM_GroundTrace uses the supporting face. Keep native contact events,
+	// but don't average a wall or an adjacent slope into the floor normal.
+	const bool campaign = self && !gameLocal.isMultiplayer && self->GetGameTitle( ) != jkx::TITLE_UNSET;
 	groundTrace.endpos = current.origin;
 	groundTrace.endAxis = clipModel->GetAxis();
-	if ( contacts.Num() ) {
+	if ( campaign ) {
+		gameLocal.Translation( self, groundTrace, current.origin, current.origin + gravityNormal * CONTACT_EPSILON,
+							   clipModel, clipModel->GetAxis( ), clipMask, self );
+	} else if ( contacts.Num( ) ) {
 		groundTrace.fraction = 0.0f;
 		groundTrace.c = contacts[0];
 		for ( i = 1; i < contacts.Num(); i++ ) {
@@ -1192,7 +1206,10 @@ void idPhysics_Player::CheckGround( bool checkStuck ) {
 	groundEntityPtr = gameLocal.entities[ groundTrace.c.entityNum ];
 
 	// check if getting thrown off the ground
-	if ( ( current.velocity * -gravityNormal ) > 0.0f && ( current.velocity * groundTrace.c.normal ) > ( gameLocal.isMultiplayer ? 1.0f : 10.0f ) ) {
+	const float upSpeed	   = current.velocity * -gravityNormal;
+	const float separation = current.velocity * groundTrace.c.normal;
+	if ( campaign ? jkx::GroundKickoff( upSpeed, separation, ( current.movementFlags & PMF_TIME_KNOCKBACK ) != 0 )
+				  : upSpeed > 0.0f && separation > ( gameLocal.isMultiplayer ? 1.0f : 10.0f ) ) {
 		if ( debugLevel ) {
 			gameLocal.Printf( "%i:kickoff\n", c_pmove );
 		}
@@ -1525,6 +1542,10 @@ bool idPhysics_Player::CheckJump( void ) {
 			addVelocity += CLASSIC_DOUBLE_JUMP_BOOST * -gravityNormal;
 		}
 		current.classicJumpTime = CLASSIC_DOUBLE_JUMP_WINDOW;
+	}
+	if ( self && !gameLocal.isMultiplayer && self->GetGameTitle( ) != jkx::TITLE_UNSET ) {
+		// PM_CheckJump sets the launch speed instead of adding the ramp velocity.
+		current.velocity -= gravityNormal * ( current.velocity * gravityNormal );
 	}
 	current.velocity += addVelocity;
 
