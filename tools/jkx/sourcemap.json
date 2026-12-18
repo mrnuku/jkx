@@ -49925,6 +49925,4244 @@
         "jk3mp/icarus/Tokenizer.cpp:CTokenizerState::Skipping",
         "jk3mp/icarus/Tokenizer.cpp:CTokenizerState::~CTokenizerState"
       ]
+    },
+    {
+      "disposition": "excluded",
+      "reason": "DuelTraceEnabled is local diagnostic instrumentation, outside Raven gameplay.",
+      "evidence": "jkx-jedi-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Jedi.cpp:DuelTraceEnabled"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Select a response to incoming specials, reject unsafe jumps and request defensive separation.",
+      "evidence": "jkx-jedi-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_Jedi.cpp:Jedi_CheckEvadeSpecialAttacks",
+        "jk3sp/game/AI_Jedi.cpp:Jedi_CheckJumpEvasionSafety",
+        "jk3sp/game/AI_Jedi.cpp:Jedi_StartBackOff",
+        "jk3sp/game/AI_Jedi.cpp:NPC_EvasionSaber"
+      ],
+      "parent": "jedi.evade"
+    },
+    {
+      "disposition": "new",
+      "reason": "Gate kata initiation separately from ordinary attacks.",
+      "evidence": "jkx-jedi-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_Jedi.cpp:Jedi_CheckKataAttack"
+      ],
+      "proposal": "jedi.kata-choice"
+    },
+    {
+      "disposition": "new",
+      "reason": "Evaluate a kick opportunity before requesting melee playback.",
+      "evidence": "jkx-jedi-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_Jedi.cpp:Jedi_DecideKick"
+      ],
+      "proposal": "jedi.kick-choice"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Recognize animation locks which suspend routine tactics.",
+      "evidence": "jkx-jedi-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_Jedi.cpp:Jedi_InNoAIAnim"
+      ],
+      "parent": "jedi.special-phase"
+    },
+    {
+      "disposition": "new",
+      "reason": "Change Jedi combat disposition at rage entry and release.",
+      "evidence": "jkx-jedi-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_Jedi.cpp:Jedi_Rage",
+        "jk3sp/game/AI_Jedi.cpp:Jedi_RageStop"
+      ],
+      "proposal": "jedi.rage-transition"
+    },
+    {
+      "disposition": "new",
+      "reason": "Decide whether a Jedi avoids falling after an incoming impulse.",
+      "evidence": "jkx-jedi-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_Jedi.cpp:Jedi_StopKnockdown"
+      ],
+      "proposal": "jedi.knockdown-resistance"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Jedi_InSpecialMove comments out the only Kothos_PowerRosh call. No passive transfer is active.",
+      "evidence": "jkx-jedi-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_Jedi.cpp:Kothos_PowerRosh"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Support the linked healing decisions with twin presence, proximity and Rosh state checks.",
+      "evidence": "jkx-jedi-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_Jedi.cpp:NPC_Rosh_Dark_Precache",
+        "jk3sp/game/AI_Jedi.cpp:Rosh_BeingHealed",
+        "jk3sp/game/AI_Jedi.cpp:Rosh_TwinNearBy",
+        "jk3sp/game/AI_Jedi.cpp:Rosh_TwinPresent",
+        "jk3sp/game/AI_Jedi.cpp:Twins_DangerDist"
+      ],
+      "parent": "npc.specialist-kothos"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Resolve Boss Kyle's grab request against a nearby victim.",
+      "evidence": "jkx-jedi-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_Jedi.cpp:Kyle_GrabEnemy"
+      ],
+      "parent": "jedi.kyle-grab"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Register the terminal Cultist attack assets.",
+      "evidence": "jkx-jedi-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_Jedi.cpp:NPC_CultistDestroyer_Precache"
+      ],
+      "parent": "jedi.destroyer"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Start the scepter beam or slam and evaluate the impact phase.",
+      "evidence": "jkx-jedi-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_Jedi.cpp:NPC_TavionScepter_Precache"
+      ],
+      "parent": "jedi.scepter-contact"
+    },
+    {
+      "disposition": "new",
+      "reason": "Start the slam and resolve its area attack independently from held beam contact.",
+      "evidence": "jkx-jedi-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_Jedi.cpp:Tavion_ScepterSlam",
+        "jk3sp/game/AI_Jedi.cpp:Tavion_StartScepterSlam"
+      ],
+      "proposal": "jedi.scepter-slam"
+    },
+    {
+      "disposition": "new",
+      "reason": "Prepare the beam warmup before the held contact window opens.",
+      "evidence": "jkx-jedi-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_Jedi.cpp:Tavion_StartScepterBeam"
+      ],
+      "proposal": "jedi.scepter-beam-start"
+    },
+    {
+      "disposition": "new",
+      "reason": "Prepare Sith sword effects and choose the autonomous recharge window.",
+      "evidence": "jkx-jedi-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_Jedi.cpp:NPC_TavionSithSword_Precache",
+        "jk3sp/game/AI_Jedi.cpp:Tavion_SithSwordRecharge"
+      ],
+      "proposal": "jedi.sith-recharge"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Choose destinations for rocket trooper jet jumps.",
+      "evidence": "jkx-jedi-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_Jedi.cpp:RT_CheckJump"
+      ],
+      "parent": "npc.jet-jump"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "The AI header serializes its state through paired game-save callbacks.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/ai.h:sg_export@1",
+        "jk2sp/game/ai.h:sg_export@2",
+        "jk2sp/game/ai.h:sg_import@1",
+        "jk2sp/game/ai.h:sg_import@2",
+        "jk3sp/game/ai.h:sg_export@1",
+        "jk3sp/game/ai.h:sg_export@2",
+        "jk3sp/game/ai.h:sg_import@1",
+        "jk3sp/game/ai.h:sg_import@2"
+      ],
+      "parent": "systems.save"
+    },
+    {
+      "disposition": "new",
+      "reason": "Select a herd leader and dispatch unmounted animal behavior independently of rider input.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_Animal.cpp:NPC_AnimalUpdateLeader",
+        "jk3sp/game/AI_Animal.cpp:NPC_BSAnimal_Default"
+      ],
+      "proposal": "npc.animal-herd"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Read and transition the assassin bubble state around combat decisions.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_AssassinDroid.cpp:BubbleShield_IsOn",
+        "jk3sp/game/AI_AssassinDroid.cpp:BubbleShield_TurnOff",
+        "jk3sp/game/AI_AssassinDroid.cpp:BubbleShield_TurnOn"
+      ],
+      "parent": "npc.specialist-assassin"
+    },
+    {
+      "disposition": "new",
+      "reason": "Repel nearby entities within the active bubble radius separately from deciding to raise it.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_AssassinDroid.cpp:BubbleShield_PushEnt",
+        "jk3sp/game/AI_AssassinDroid.cpp:BubbleShield_PushRadiusEnts"
+      ],
+      "proposal": "npc.assassin-repel"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "AT-ST dispatch coordinates patrol, pursuit, ranged fire and required assets.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC_AI_Atst.c:ATST_Attack",
+        "jk3mp/game/NPC_AI_Atst.c:ATST_Ranged",
+        "jk3mp/game/NPC_AI_Atst.c:NPC_ATST_Precache"
+      ],
+      "parent": "vehicle.autonomous"
+    },
+    {
+      "disposition": "new",
+      "reason": "Advance on an enemy or handle idle and patrol movement before selecting the walker attack.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC_AI_Atst.c:ATST_Hunt",
+        "jk3mp/game/NPC_AI_Atst.c:ATST_Idle",
+        "jk3mp/game/NPC_AI_Atst.c:ATST_Patrol"
+      ],
+      "proposal": "npc.walker-pursuit"
+    },
+    {
+      "disposition": "new",
+      "reason": "Evaluate walker component damage and select the affected pain effect.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC_AI_Atst.c:ATST_PlayEffect",
+        "jk3mp/game/NPC_AI_Atst.c:G_ATSTCheckPain",
+        "jk3mp/game/NPC_AI_Atst.c:NPC_ATST_Pain"
+      ],
+      "proposal": "npc.walker-component-pain"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Register bounty assets and select tactics using visibility, flight and return state.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_BobaFett.cpp:Boba_CanSeeEnemy",
+        "jk3sp/game/AI_BobaFett.cpp:Boba_Flying",
+        "jk3sp/game/AI_BobaFett.cpp:Boba_Precache",
+        "jk3sp/game/AI_BobaFett.cpp:Boba_Respawn",
+        "jk3sp/game/AI_BobaFett.cpp:Boba_Tactics",
+        "jk3sp/game/AI_BobaFett.cpp:Boba_TacticsSelect"
+      ],
+      "parent": "npc.specialist-bounty"
+    },
+    {
+      "disposition": "new",
+      "reason": "Select and fire the hunter's ordinary weapon outside the dedicated flame tick.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_BobaFett.cpp:Boba_ChangeWeapon",
+        "jk3sp/game/AI_BobaFett.cpp:Boba_Fire",
+        "jk3sp/game/AI_BobaFett.cpp:Boba_FireDecide"
+      ],
+      "proposal": "npc.boba-weapon"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Ambush wait has an empty body and Boba_Printf is diagnostic only.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_BobaFett.cpp:Boba_DoAmbushWait",
+        "jk3sp/game/AI_BobaFett.cpp:Boba_Printf@1",
+        "jk3sp/game/AI_BobaFett.cpp:Boba_Printf@2"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Apply Boba-specific pain response before returning to tactical selection.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_BobaFett.cpp:Boba_Pain"
+      ],
+      "proposal": "npc.boba-pain"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Start the sustained flame attack before repeated damage ticks.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_BobaFett.cpp:Boba_StartFlameThrower"
+      ],
+      "parent": "npc.boba-flame"
+    },
+    {
+      "disposition": "new",
+      "reason": "Resolve the civilian default response independently of armed troop tactics.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_Civilian.cpp:NPC_BSCivilian_Default"
+      ],
+      "proposal": "npc.civilian-default"
+    },
+    {
+      "disposition": "new",
+      "reason": "Turn toward a requested point before releasing behavior ownership.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Default.cpp:NPC_BSFace",
+        "jk3mp/game/NPC_AI_Default.c:NPC_BSFace",
+        "jk3sp/game/AI_Default.cpp:NPC_BSFace"
+      ],
+      "proposal": "npc.face-order"
+    },
+    {
+      "disposition": "new",
+      "reason": "Manage pursuit and the transition to waypoint search on losing an enemy.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Default.cpp:NPC_BSHuntAndKill",
+        "jk2sp/game/AI_Default.cpp:NPC_LostEnemyDecideChase",
+        "jk3mp/game/NPC_AI_Default.c:NPC_BSHuntAndKill",
+        "jk3mp/game/NPC_AI_Default.c:NPC_LostEnemyDecideChase",
+        "jk3sp/game/AI_Default.cpp:NPC_BSHuntAndKill",
+        "jk3sp/game/AI_Default.cpp:NPC_LostEnemyDecideChase"
+      ],
+      "proposal": "npc.hunt-and-kill"
+    },
+    {
+      "disposition": "new",
+      "reason": "Separate idle and guard scans from active pursuit.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Default.cpp:NPC_BSIdle",
+        "jk2sp/game/AI_Default.cpp:NPC_BSStandGuard",
+        "jk3mp/game/NPC_AI_Default.c:NPC_BSIdle",
+        "jk3mp/game/NPC_AI_Default.c:NPC_BSStandGuard",
+        "jk3sp/game/AI_Default.cpp:NPC_BSIdle",
+        "jk3sp/game/AI_Default.cpp:NPC_BSStandGuard"
+      ],
+      "proposal": "npc.stand-guard"
+    },
+    {
+      "disposition": "new",
+      "reason": "Select movement for move, patrol and run behavior states.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Default.cpp:NPC_BSMove",
+        "jk2sp/game/AI_Default.cpp:NPC_BSPatrol",
+        "jk2sp/game/AI_Default.cpp:NPC_BSRun",
+        "jk3mp/game/NPC_AI_Default.c:NPC_BSMove",
+        "jk3mp/game/NPC_AI_Default.c:NPC_BSPatrol",
+        "jk3mp/game/NPC_AI_Default.c:NPC_BSRun",
+        "jk3sp/game/AI_Default.cpp:NPC_BSMove",
+        "jk3sp/game/AI_Default.cpp:NPC_BSPatrol",
+        "jk3sp/game/AI_Default.cpp:NPC_BSRun"
+      ],
+      "proposal": "npc.patrol-order"
+    },
+    {
+      "disposition": "new",
+      "reason": "Hold scripted aim and fire requests until the goal or behavior task completes.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Default.cpp:NPC_BSPointShoot",
+        "jk2sp/game/AI_Default.cpp:NPC_BSShoot",
+        "jk3mp/game/NPC_AI_Default.c:NPC_BSPointShoot",
+        "jk3mp/game/NPC_AI_Default.c:NPC_BSShoot",
+        "jk3sp/game/AI_Default.cpp:NPC_BSPointShoot",
+        "jk3sp/game/AI_Default.cpp:NPC_BSShoot"
+      ],
+      "proposal": "npc.point-shoot"
+    },
+    {
+      "disposition": "new",
+      "reason": "Track a target while deciding whether to stand or advance under fire.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Default.cpp:NPC_BSRunAndShoot",
+        "jk2sp/game/AI_Default.cpp:NPC_BSStandAndShoot",
+        "jk2sp/game/AI_Default.cpp:NPC_StandTrackAndShoot",
+        "jk3mp/game/NPC_AI_Default.c:NPC_BSRunAndShoot",
+        "jk3mp/game/NPC_AI_Default.c:NPC_BSStandAndShoot",
+        "jk3mp/game/NPC_AI_Default.c:NPC_StandTrackAndShoot",
+        "jk3sp/game/AI_Default.cpp:NPC_BSRunAndShoot",
+        "jk3sp/game/AI_Default.cpp:NPC_BSStandAndShoot",
+        "jk3sp/game/AI_Default.cpp:NPC_StandTrackAndShoot"
+      ],
+      "proposal": "npc.track-shoot"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "StandIdle is empty in all three NPC implementations.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Default.cpp:NPC_StandIdle",
+        "jk3mp/game/NPC_AI_Default.c:NPC_StandIdle",
+        "jk3sp/game/AI_Default.cpp:NPC_StandIdle"
+      ]
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Droid_Idle has no executable behavior.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Droid.cpp:Droid_Idle",
+        "jk3mp/game/NPC_AI_Droid.c:Droid_Idle",
+        "jk3sp/game/AI_Droid.cpp:Droid_Idle"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Route damage and uncontrolled spin behavior through droid reactions.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Droid.cpp:Droid_Pain",
+        "jk2sp/game/AI_Droid.cpp:Droid_Spin",
+        "jk3mp/game/NPC_AI_Droid.c:Droid_Pain",
+        "jk3mp/game/NPC_AI_Droid.c:Droid_Spin",
+        "jk3sp/game/AI_Droid.cpp:Droid_Pain",
+        "jk3sp/game/AI_Droid.cpp:Droid_Spin"
+      ],
+      "parent": "npc.droid-pain"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Register Gonk-specific presentation dependencies before interaction.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Droid.cpp:NPC_Gonk_Precache",
+        "jk3sp/game/AI_Droid.cpp:NPC_Gonk_Precache"
+      ],
+      "parent": "npc.gonk"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "NPC_Droid_Gonk initialization precaches droid sounds. This does not establish a battery transfer path.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC_AI_Droid.c:NPC_Gonk_Precache"
+      ],
+      "parent": "npc.droid-patrol"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Register mouse droid sound resources during spawn.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Droid.cpp:NPC_Mouse_Precache",
+        "jk3mp/game/NPC_AI_Droid.c:NPC_Mouse_Precache",
+        "jk3sp/game/AI_Droid.cpp:NPC_Mouse_Precache"
+      ],
+      "parent": "npc.mouse"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Support neutral droid presentation and turning during patrol with model-specific assets.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Droid.cpp:NPC_Protocol_Precache",
+        "jk2sp/game/AI_Droid.cpp:NPC_R2D2_Precache",
+        "jk2sp/game/AI_Droid.cpp:NPC_R5D2_Precache",
+        "jk2sp/game/AI_Droid.cpp:R2D2_PartsMove",
+        "jk2sp/game/AI_Droid.cpp:R2D2_TurnAnims",
+        "jk3mp/game/NPC_AI_Droid.c:NPC_Protocol_Precache",
+        "jk3mp/game/NPC_AI_Droid.c:NPC_R2D2_Precache",
+        "jk3mp/game/NPC_AI_Droid.c:NPC_R5D2_Precache",
+        "jk3mp/game/NPC_AI_Droid.c:R2D2_PartsMove",
+        "jk3mp/game/NPC_AI_Droid.c:R2D2_TurnAnims",
+        "jk3sp/game/AI_Droid.cpp:NPC_Protocol_Precache",
+        "jk3sp/game/AI_Droid.cpp:NPC_R2D2_Precache",
+        "jk3sp/game/AI_Droid.cpp:NPC_R5D2_Precache",
+        "jk3sp/game/AI_Droid.cpp:R2D2_PartsMove",
+        "jk3sp/game/AI_Droid.cpp:R2D2_TurnAnims"
+      ],
+      "parent": "npc.droid-patrol"
+    },
+    {
+      "disposition": "new",
+      "reason": "Arbitrate Galak patrol, holding and moving while preparing fire, separately from shield conditions.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_GalakMech.cpp:GM_CheckFireState",
+        "jk2sp/game/AI_GalakMech.cpp:GM_CheckMoveState",
+        "jk2sp/game/AI_GalakMech.cpp:GM_HoldPosition",
+        "jk2sp/game/AI_GalakMech.cpp:GM_Move",
+        "jk2sp/game/AI_GalakMech.cpp:NPC_BSGM_Default",
+        "jk2sp/game/AI_GalakMech.cpp:NPC_BSGM_Patrol",
+        "jk3mp/game/NPC_AI_GalakMech.c:GM_CheckFireState",
+        "jk3mp/game/NPC_AI_GalakMech.c:GM_CheckMoveState",
+        "jk3mp/game/NPC_AI_GalakMech.c:GM_HoldPosition",
+        "jk3mp/game/NPC_AI_GalakMech.c:GM_Move",
+        "jk3mp/game/NPC_AI_GalakMech.c:NPC_BSGM_Default",
+        "jk3mp/game/NPC_AI_GalakMech.c:NPC_BSGM_Patrol"
+      ],
+      "proposal": "npc.galak-movement"
+    },
+    {
+      "disposition": "new",
+      "reason": "Schedule the staged explosions after lethal damage.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_GalakMech.cpp:GM_CreateExplosion",
+        "jk2sp/game/AI_GalakMech.cpp:GM_Dying",
+        "jk3mp/game/NPC_AI_GalakMech.c:GM_CreateExplosion",
+        "jk3mp/game/NPC_AI_GalakMech.c:GM_Dying"
+      ],
+      "proposal": "npc.galak-dying"
+    },
+    {
+      "disposition": "new",
+      "reason": "Switch Galak face surfaces for the victory response.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_GalakMech.cpp:GM_StartGloat",
+        "jk3mp/game/NPC_AI_GalakMech.c:GM_StartGloat"
+      ],
+      "proposal": "npc.galak-gloat"
+    },
+    {
+      "disposition": "new",
+      "reason": "Start laser preparation and delay the beam for the raising animation.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_GalakMech.cpp:NPC_GM_StartLaser",
+        "jk3mp/game/NPC_AI_GalakMech.c:NPC_GM_StartLaser"
+      ],
+      "proposal": "npc.galak-laser"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Register mechanical boss assets at spawn.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_GalakMech.cpp:NPC_GalakMech_Precache",
+        "jk3mp/game/NPC_AI_GalakMech.c:NPC_GalakMech_Precache"
+      ],
+      "parent": "npc.galak"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Check the vehicle pool, approach the selected vehicle, steer and clear pilot state on release.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_GalakMech.cpp:Pilot_AnyVehiclesRegistered",
+        "jk3sp/game/AI_GalakMech.cpp:Pilot_Goto_Vehicle",
+        "jk3sp/game/AI_GalakMech.cpp:Pilot_Reset",
+        "jk3sp/game/AI_GalakMech.cpp:Pilot_Steer_Vehicle",
+        "jk3sp/game/AI_GalakMech.cpp:Pilot_Update_Enemy",
+        "jk3sp/game/AI_GalakMech.cpp:Vehicle_Find"
+      ],
+      "parent": "vehicle.pilot"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Vehicle_Register has no executable registration body in the indexed tree.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_GalakMech.cpp:Vehicle_Register"
+      ]
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Grenadier_CheckFireState only returns after read-only tests and supplies no fire decision in these variants.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Grenadier.cpp:Grenadier_CheckFireState",
+        "jk3mp/game/NPC_AI_Grenadier.c:Grenadier_CheckFireState",
+        "jk3sp/game/AI_Grenadier.cpp:Grenadier_CheckFireState"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Apply chase permissions, retreat or hold position as squad state changes.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Grenadier.cpp:Grenadier_CheckMoveState",
+        "jk2sp/game/AI_Grenadier.cpp:Grenadier_HoldPosition",
+        "jk2sp/game/AI_Grenadier.cpp:Grenadier_Move",
+        "jk3mp/game/NPC_AI_Grenadier.c:Grenadier_CheckMoveState",
+        "jk3mp/game/NPC_AI_Grenadier.c:Grenadier_HoldPosition",
+        "jk3mp/game/NPC_AI_Grenadier.c:Grenadier_Move",
+        "jk3sp/game/AI_Grenadier.cpp:Grenadier_CheckMoveState",
+        "jk3sp/game/AI_Grenadier.cpp:Grenadier_HoldPosition",
+        "jk3sp/game/AI_Grenadier.cpp:Grenadier_Move"
+      ],
+      "proposal": "npc.grenadier-pursuit"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Evaluate firing safety and use patrol, attack and position orders to act on the decision.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Grenadier.cpp:Grenadier_ClearTimers",
+        "jk2sp/game/AI_Grenadier.cpp:NPC_BSGrenadier_Attack",
+        "jk3mp/game/NPC_AI_Grenadier.c:Grenadier_ClearTimers",
+        "jk3mp/game/NPC_AI_Grenadier.c:NPC_BSGrenadier_Attack",
+        "jk3sp/game/AI_Grenadier.cpp:Grenadier_ClearTimers",
+        "jk3sp/game/AI_Grenadier.cpp:NPC_BSGrenadier_Attack"
+      ],
+      "parent": "npc.specialist-grenadier"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Evaluate whether a hit on the enemy or a glass brush is a usable shot.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Grenadier.cpp:Grenadier_EvaluateShot",
+        "jk3mp/game/NPC_AI_Grenadier.c:Grenadier_EvaluateShot",
+        "jk3sp/game/AI_Grenadier.cpp:Grenadier_EvaluateShot"
+      ],
+      "parent": "npc.fire-lane"
+    },
+    {
+      "disposition": "new",
+      "reason": "Scan patrol for an opponent before grenadier combat begins.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Grenadier.cpp:NPC_BSGrenadier_Patrol",
+        "jk3mp/game/NPC_AI_Grenadier.c:NPC_BSGrenadier_Patrol",
+        "jk3sp/game/AI_Grenadier.cpp:NPC_BSGrenadier_Patrol"
+      ],
+      "proposal": "npc.grenadier-patrol"
+    },
+    {
+      "disposition": "new",
+      "reason": "Select grenadier pain and confusion feedback outside the fire decision.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Grenadier.cpp:NPC_Grenadier_Pain",
+        "jk2sp/game/AI_Grenadier.cpp:NPC_Grenadier_PlayConfusionSound",
+        "jk3mp/game/NPC_AI_Grenadier.c:NPC_Grenadier_Pain",
+        "jk3mp/game/NPC_AI_Grenadier.c:NPC_Grenadier_PlayConfusionSound",
+        "jk3sp/game/AI_Grenadier.cpp:NPC_Grenadier_Pain",
+        "jk3sp/game/AI_Grenadier.cpp:NPC_Grenadier_PlayConfusionSound"
+      ],
+      "proposal": "npc.grenadier-reaction"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Maintain formation identities, membership and leader selection through troop update and dispatch.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_HazardTrooper.cpp:AddActor",
+        "jk3sp/game/AI_HazardTrooper.cpp:ClampScale",
+        "jk3sp/game/AI_HazardTrooper.cpp:DistanceSq",
+        "jk3sp/game/AI_HazardTrooper.cpp:Empty",
+        "jk3sp/game/AI_HazardTrooper.cpp:Handle",
+        "jk3sp/game/AI_HazardTrooper.cpp:Initialize",
+        "jk3sp/game/AI_HazardTrooper.cpp:MakeActorLeader",
+        "jk3sp/game/AI_HazardTrooper.cpp:MergeInto",
+        "jk3sp/game/AI_HazardTrooper.cpp:NPC_BehaviorSet_Trooper",
+        "jk3sp/game/AI_HazardTrooper.cpp:RemoveActor",
+        "jk3sp/game/AI_HazardTrooper.cpp:Team",
+        "jk3sp/game/AI_HazardTrooper.cpp:TroopLeader",
+        "jk3sp/game/AI_HazardTrooper.cpp:Troop_Reset",
+        "jk3sp/game/AI_HazardTrooper.cpp:Trooper_UpdateTroop"
+      ],
+      "parent": "npc.specialist-troop"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The indexed Troop_Initialize body is empty. This callback contributes no decision in this variant.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_HazardTrooper.cpp:Troop_Initialize"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Test inter-member separation and formation readiness before issuing coordinated orders.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_HazardTrooper.cpp:FormSpacingFwd",
+        "jk3sp/game/AI_HazardTrooper.cpp:TooCloseToTroopMember",
+        "jk3sp/game/AI_HazardTrooper.cpp:TroopInFormation"
+      ],
+      "proposal": "npc.troop-spacing"
+    },
+    {
+      "disposition": "new",
+      "reason": "Update scans for a target and chooses a formation state from recent visibility and group size. The flank destination is chosen separately.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_HazardTrooper.cpp:Update"
+      ],
+      "proposal": "npc.troop-engage"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Emit troop movement and combat voice events.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_HazardTrooper.cpp:HT_Speech"
+      ],
+      "parent": "npc.voice"
+    },
+    {
+      "disposition": "new",
+      "reason": "Track troop target visibility, noise and last-known search state independently of individual sight.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_HazardTrooper.cpp:RegisterTarget",
+        "jk3sp/game/AI_HazardTrooper.cpp:ScanForTarget",
+        "jk3sp/game/AI_HazardTrooper.cpp:TargetLastKnownPositionVisited",
+        "jk3sp/game/AI_HazardTrooper.cpp:TargetNoiseLevel",
+        "jk3sp/game/AI_HazardTrooper.cpp:TargetVisablePosition",
+        "jk3sp/game/AI_HazardTrooper.cpp:TargetVisibility",
+        "jk3sp/game/AI_HazardTrooper.cpp:TimeSinceSeenTarget",
+        "jk3sp/game/AI_HazardTrooper.cpp:TrackingTarget"
+      ],
+      "proposal": "npc.troop-target"
+    },
+    {
+      "disposition": "new",
+      "reason": "The cover predicate always returns false. Update therefore chooses TS_ATTACK_SURROUND when this formation test runs, preserving the retail quirk.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_HazardTrooper.cpp:SufficientCoverNearby"
+      ],
+      "proposal": "npc.troop-surround"
+    },
+    {
+      "disposition": "new",
+      "reason": "Coordinate standing and kneeling firing positions with a target hit test.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_HazardTrooper.cpp:Trooper_CanHitTarget",
+        "jk3sp/game/AI_HazardTrooper.cpp:Trooper_KneelDown",
+        "jk3sp/game/AI_HazardTrooper.cpp:Trooper_Kneeling",
+        "jk3sp/game/AI_HazardTrooper.cpp:Trooper_StandUp"
+      ],
+      "proposal": "npc.troop-kneel"
+    },
+    {
+      "disposition": "new",
+      "reason": "Time close-range melee contact from the active troop attack animation.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_HazardTrooper.cpp:Trooper_SmackAway",
+        "jk3sp/game/AI_HazardTrooper.cpp:Trooper_UpdateSmackAway"
+      ],
+      "proposal": "npc.troop-smack"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Howler_Idle has no executable work.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Howler.cpp:Howler_Idle",
+        "jk3mp/game/NPC_AI_Howler.c:Howler_Idle",
+        "jk3sp/game/AI_Howler.cpp:Howler_Idle"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Run precombat goal movement and check for enemy acquisition outside pursuit.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Howler.cpp:Howler_Patrol",
+        "jk3mp/game/NPC_AI_Howler.c:Howler_Patrol",
+        "jk3sp/game/AI_Howler.cpp:Howler_Patrol"
+      ],
+      "proposal": "npc.howler-patrol"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The indexed NPC_Howler_Precache body is empty. This callback contributes no decision in this variant.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Howler.cpp:NPC_Howler_Precache",
+        "jk3mp/game/NPC_AI_Howler.c:NPC_Howler_Precache"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Precache Howler presentation in the Academy campaign. Older definitions may have no asset entries.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_Howler.cpp:NPC_Howler_Precache"
+      ],
+      "parent": "npc.specialist-howler"
+    },
+    {
+      "disposition": "new",
+      "reason": "Run probe idle behavior with no active pursuit.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_ImperialProbe.cpp:ImperialProbe_Idle",
+        "jk3mp/game/NPC_AI_ImperialProbe.c:ImperialProbe_Idle",
+        "jk3sp/game/AI_ImperialProbe.cpp:ImperialProbe_Idle"
+      ],
+      "proposal": "npc.probe-idle"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Handle the probe drop state during wait and test the ground before completing deployment.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_ImperialProbe.cpp:ImperialProbe_Wait",
+        "jk3mp/game/NPC_AI_ImperialProbe.c:ImperialProbe_Wait",
+        "jk3sp/game/AI_ImperialProbe.cpp:ImperialProbe_Wait"
+      ],
+      "parent": "npc.probe-drop"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Dispatch the default probe action according to current state.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_ImperialProbe.cpp:NPC_BSImperialProbe_Default",
+        "jk3mp/game/NPC_AI_ImperialProbe.c:NPC_BSImperialProbe_Default",
+        "jk3sp/game/AI_ImperialProbe.cpp:NPC_BSImperialProbe_Default"
+      ],
+      "parent": "npc.specialist-dispatch"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Load probe dependencies before dispatch.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_ImperialProbe.cpp:NPC_Probe_Precache",
+        "jk3mp/game/NPC_AI_ImperialProbe.c:NPC_Probe_Precache",
+        "jk3sp/game/AI_ImperialProbe.cpp:NPC_Probe_Precache"
+      ],
+      "parent": "npc.probe-spawn"
+    },
+    {
+      "disposition": "new",
+      "reason": "Decide when to fire or pursue under the ranged delay and chase flag.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_ImperialProbe.cpp:ImperialProbe_Ranged",
+        "jk3mp/game/NPC_AI_ImperialProbe.c:ImperialProbe_Ranged",
+        "jk3sp/game/AI_ImperialProbe.cpp:ImperialProbe_Ranged"
+      ],
+      "proposal": "npc.probe-ranged"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Orchestrate approach, height and strafing with independently moving parts and spawn dependencies.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Interrogator.cpp:Interrogator_Attack",
+        "jk2sp/game/AI_Interrogator.cpp:Interrogator_Idle",
+        "jk2sp/game/AI_Interrogator.cpp:Interrogator_MaintainHeight",
+        "jk2sp/game/AI_Interrogator.cpp:Interrogator_PartsMove",
+        "jk2sp/game/AI_Interrogator.cpp:Interrogator_Strafe",
+        "jk2sp/game/AI_Interrogator.cpp:NPC_BSInterrogator_Default",
+        "jk2sp/game/AI_Interrogator.cpp:NPC_Interrogator_Precache",
+        "jk3mp/game/NPC_AI_Interrogator.c:Interrogator_Attack",
+        "jk3mp/game/NPC_AI_Interrogator.c:Interrogator_Idle",
+        "jk3mp/game/NPC_AI_Interrogator.c:Interrogator_MaintainHeight",
+        "jk3mp/game/NPC_AI_Interrogator.c:Interrogator_PartsMove",
+        "jk3mp/game/NPC_AI_Interrogator.c:Interrogator_Strafe",
+        "jk3mp/game/NPC_AI_Interrogator.c:NPC_BSInterrogator_Default",
+        "jk3mp/game/NPC_AI_Interrogator.c:NPC_Interrogator_Precache",
+        "jk3sp/game/AI_Interrogator.cpp:Interrogator_Attack",
+        "jk3sp/game/AI_Interrogator.cpp:Interrogator_Idle",
+        "jk3sp/game/AI_Interrogator.cpp:Interrogator_MaintainHeight",
+        "jk3sp/game/AI_Interrogator.cpp:Interrogator_PartsMove",
+        "jk3sp/game/AI_Interrogator.cpp:Interrogator_Strafe",
+        "jk3sp/game/AI_Interrogator.cpp:NPC_BSInterrogator_Default",
+        "jk3sp/game/AI_Interrogator.cpp:NPC_Interrogator_Precache"
+      ],
+      "parent": "npc.interrogator"
+    },
+    {
+      "disposition": "new",
+      "reason": "Select the Academy server hunter's weapon through the Jedi controller.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC_AI_Jedi.c:Boba_ChangeWeapon"
+      ],
+      "proposal": "npc.boba-weapon"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Read active flight when updating the server hunter.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC_AI_Jedi.c:Boba_Flying"
+      ],
+      "parent": "npc.jet-cycle"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Register Boba effects including the server flame attack.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC_AI_Jedi.c:Boba_Precache"
+      ],
+      "parent": "npc.boba-flame"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Start the server attack timer before Boba_DoFlameThrower applies damage.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC_AI_Jedi.c:Boba_StartFlameThrower"
+      ],
+      "parent": "npc.boba-flame"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "No codemp caller invokes Boba_StopKnockdown. The campaign call cannot activate this server definition.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC_AI_Jedi.c:Boba_StopKnockdown"
+      ]
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The server tree defines Jedi_FindEnemyInCone but contains no call from the active Jedi decisions.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC_AI_Jedi.c:Jedi_FindEnemyInCone"
+      ]
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The server tree defines Jedi_PlayDeflectSound but contains no call from the active Jedi decisions.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC_AI_Jedi.c:Jedi_PlayDeflectSound"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Change Jedi combat disposition at rage entry and release.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC_AI_Jedi.c:Jedi_Rage",
+        "jk3mp/game/NPC_AI_Jedi.c:Jedi_RageStop"
+      ],
+      "proposal": "jedi.rage-transition"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Handle resisted pushes before ordinary displacement.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC_AI_Jedi.c:WP_ResistForcePush"
+      ],
+      "parent": "force.counter"
+    },
+    {
+      "disposition": "new",
+      "reason": "Drive post-lethal firing during the dying sequence before the terminal destruction event.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Mark1.cpp:Mark1Dead_FireBlaster",
+        "jk2sp/game/AI_Mark1.cpp:Mark1Dead_FireRocket",
+        "jk2sp/game/AI_Mark1.cpp:Mark1_dying",
+        "jk3sp/game/AI_Mark1.cpp:Mark1Dead_FireBlaster",
+        "jk3sp/game/AI_Mark1.cpp:Mark1Dead_FireRocket",
+        "jk3sp/game/AI_Mark1.cpp:Mark1_dying"
+      ],
+      "proposal": "npc.mark1-corpse-fire"
+    },
+    {
+      "disposition": "new",
+      "reason": "CorpsePhysics invokes Mark1_dying with remaining torso time. Its random weapon shots are reachable independently of disabled Mark1_die registration.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC_AI_Mark1.c:Mark1Dead_FireBlaster",
+        "jk3mp/game/NPC_AI_Mark1.c:Mark1Dead_FireRocket",
+        "jk3mp/game/NPC_AI_Mark1.c:Mark1_dying"
+      ],
+      "proposal": "npc.mark1-corpse-fire"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Mark1_die registration is disabled in codemp. The active CorpsePhysics path instead calls Mark1_dying.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC_AI_Mark1.c:Mark1_die"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Select blaster or rocket attacks and pursue beyond firing range.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Mark1.cpp:Mark1_AttackDecision",
+        "jk2sp/game/AI_Mark1.cpp:NPC_Mark1_Precache",
+        "jk3mp/game/NPC_AI_Mark1.c:Mark1_AttackDecision",
+        "jk3mp/game/NPC_AI_Mark1.c:NPC_Mark1_Precache",
+        "jk3sp/game/AI_Mark1.cpp:Mark1_AttackDecision",
+        "jk3sp/game/AI_Mark1.cpp:NPC_Mark1_Precache"
+      ],
+      "parent": "npc.specialist-mark1"
+    },
+    {
+      "disposition": "new",
+      "reason": "Execute selected blaster or rocket attacks independently of disabling weapon components.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Mark1.cpp:Mark1_BlasterAttack",
+        "jk2sp/game/AI_Mark1.cpp:Mark1_FireBlaster",
+        "jk2sp/game/AI_Mark1.cpp:Mark1_FireRocket",
+        "jk2sp/game/AI_Mark1.cpp:Mark1_RocketAttack",
+        "jk3mp/game/NPC_AI_Mark1.c:Mark1_BlasterAttack",
+        "jk3mp/game/NPC_AI_Mark1.c:Mark1_FireBlaster",
+        "jk3mp/game/NPC_AI_Mark1.c:Mark1_FireRocket",
+        "jk3mp/game/NPC_AI_Mark1.c:Mark1_RocketAttack",
+        "jk3sp/game/AI_Mark1.cpp:Mark1_BlasterAttack",
+        "jk3sp/game/AI_Mark1.cpp:Mark1_FireBlaster",
+        "jk3sp/game/AI_Mark1.cpp:Mark1_FireRocket",
+        "jk3sp/game/AI_Mark1.cpp:Mark1_RocketAttack"
+      ],
+      "proposal": "npc.mark1-fire"
+    },
+    {
+      "disposition": "new",
+      "reason": "Run Mark I idle or patrol movement and hunt when an enemy is acquired.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Mark1.cpp:Mark1_Hunt",
+        "jk2sp/game/AI_Mark1.cpp:Mark1_Idle",
+        "jk2sp/game/AI_Mark1.cpp:Mark1_Patrol",
+        "jk3mp/game/NPC_AI_Mark1.c:Mark1_Hunt",
+        "jk3mp/game/NPC_AI_Mark1.c:Mark1_Idle",
+        "jk3mp/game/NPC_AI_Mark1.c:Mark1_Patrol",
+        "jk3sp/game/AI_Mark1.cpp:Mark1_Hunt",
+        "jk3sp/game/AI_Mark1.cpp:Mark1_Idle",
+        "jk3sp/game/AI_Mark1.cpp:Mark1_Patrol"
+      ],
+      "proposal": "npc.mark1-patrol"
+    },
+    {
+      "disposition": "new",
+      "reason": "Destroy Mark I parts from location-specific damage before subsequent weapon selection.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Mark1.cpp:NPC_Mark1_Pain",
+        "jk2sp/game/AI_Mark1.cpp:NPC_Mark1_Part_Explode",
+        "jk3mp/game/NPC_AI_Mark1.c:NPC_Mark1_Pain",
+        "jk3mp/game/NPC_AI_Mark1.c:NPC_Mark1_Part_Explode",
+        "jk3sp/game/AI_Mark1.cpp:NPC_Mark1_Pain",
+        "jk3sp/game/AI_Mark1.cpp:NPC_Mark1_Part_Explode"
+      ],
+      "proposal": "npc.mark1-components"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Handle Mark II locomotion and blaster attack scheduling around the armored state.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Mark2.cpp:Mark2_AttackDecision",
+        "jk2sp/game/AI_Mark2.cpp:NPC_Mark2_Precache",
+        "jk3mp/game/NPC_AI_Mark2.c:Mark2_AttackDecision",
+        "jk3mp/game/NPC_AI_Mark2.c:NPC_Mark2_Precache",
+        "jk3sp/game/AI_Mark2.cpp:Mark2_AttackDecision",
+        "jk3sp/game/AI_Mark2.cpp:NPC_Mark2_Precache"
+      ],
+      "parent": "npc.specialist-mark2"
+    },
+    {
+      "disposition": "new",
+      "reason": "Fire the blaster after selecting a Mark II attack.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Mark2.cpp:Mark2_BlasterAttack",
+        "jk2sp/game/AI_Mark2.cpp:Mark2_FireBlaster",
+        "jk3mp/game/NPC_AI_Mark2.c:Mark2_BlasterAttack",
+        "jk3mp/game/NPC_AI_Mark2.c:Mark2_FireBlaster",
+        "jk3sp/game/AI_Mark2.cpp:Mark2_BlasterAttack",
+        "jk3sp/game/AI_Mark2.cpp:Mark2_FireBlaster"
+      ],
+      "proposal": "npc.mark2-fire"
+    },
+    {
+      "disposition": "new",
+      "reason": "Select movement during Mark II patrol, idle or pursuit before deciding whether to expose the weapon.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Mark2.cpp:Mark2_Hunt",
+        "jk2sp/game/AI_Mark2.cpp:Mark2_Idle",
+        "jk2sp/game/AI_Mark2.cpp:Mark2_Patrol",
+        "jk3mp/game/NPC_AI_Mark2.c:Mark2_Hunt",
+        "jk3mp/game/NPC_AI_Mark2.c:Mark2_Idle",
+        "jk3mp/game/NPC_AI_Mark2.c:Mark2_Patrol",
+        "jk3sp/game/AI_Mark2.cpp:Mark2_Hunt",
+        "jk3sp/game/AI_Mark2.cpp:Mark2_Idle",
+        "jk3sp/game/AI_Mark2.cpp:Mark2_Patrol"
+      ],
+      "proposal": "npc.mark2-patrol"
+    },
+    {
+      "disposition": "new",
+      "reason": "Evaluate Mark II hit response and detached component effects.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Mark2.cpp:NPC_Mark2_Pain",
+        "jk2sp/game/AI_Mark2.cpp:NPC_Mark2_Part_Explode",
+        "jk3mp/game/NPC_AI_Mark2.c:NPC_Mark2_Pain",
+        "jk3mp/game/NPC_AI_Mark2.c:NPC_Mark2_Part_Explode",
+        "jk3sp/game/AI_Mark2.cpp:NPC_Mark2_Pain",
+        "jk3sp/game/AI_Mark2.cpp:NPC_Mark2_Part_Explode"
+      ],
+      "proposal": "npc.mark2-components"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Follow the mine monster movement and attack sequence through contact testing.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_MineMonster.cpp:MineMonster_Attack",
+        "jk2sp/game/AI_MineMonster.cpp:MineMonster_Combat",
+        "jk2sp/game/AI_MineMonster.cpp:NPC_MineMonster_Precache",
+        "jk3mp/game/NPC_AI_MineMonster.c:MineMonster_Attack",
+        "jk3mp/game/NPC_AI_MineMonster.c:MineMonster_Combat",
+        "jk3mp/game/NPC_AI_MineMonster.c:NPC_MineMonster_Precache",
+        "jk3sp/game/AI_MineMonster.cpp:MineMonster_Attack",
+        "jk3sp/game/AI_MineMonster.cpp:MineMonster_Combat",
+        "jk3sp/game/AI_MineMonster.cpp:NPC_MineMonster_Precache"
+      ],
+      "parent": "npc.specialist-mine-monster"
+    },
+    {
+      "disposition": "new",
+      "reason": "Idle, patrol or follow the movement goal before striking.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_MineMonster.cpp:MineMonster_Idle",
+        "jk2sp/game/AI_MineMonster.cpp:MineMonster_Move",
+        "jk2sp/game/AI_MineMonster.cpp:MineMonster_Patrol",
+        "jk3mp/game/NPC_AI_MineMonster.c:MineMonster_Idle",
+        "jk3mp/game/NPC_AI_MineMonster.c:MineMonster_Move",
+        "jk3mp/game/NPC_AI_MineMonster.c:MineMonster_Patrol",
+        "jk3sp/game/AI_MineMonster.cpp:MineMonster_Idle",
+        "jk3sp/game/AI_MineMonster.cpp:MineMonster_Move",
+        "jk3sp/game/AI_MineMonster.cpp:MineMonster_Patrol"
+      ],
+      "proposal": "npc.mine-monster-patrol"
+    },
+    {
+      "disposition": "new",
+      "reason": "Resolve eligible victims in the strike window.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_MineMonster.cpp:MineMonster_TryDamage",
+        "jk3mp/game/NPC_AI_MineMonster.c:MineMonster_TryDamage",
+        "jk3sp/game/AI_MineMonster.cpp:MineMonster_TryDamage"
+      ],
+      "proposal": "npc.mine-monster-contact"
+    },
+    {
+      "disposition": "new",
+      "reason": "Interrupt the mine monster's current activity on qualifying damage.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_MineMonster.cpp:NPC_MineMonster_Pain",
+        "jk3mp/game/NPC_AI_MineMonster.c:NPC_MineMonster_Pain",
+        "jk3sp/game/AI_MineMonster.cpp:NPC_MineMonster_Pain"
+      ],
+      "proposal": "npc.mine-monster-pain"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Register and execute the mutant-only breath weapon.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_Rancor.cpp:NPC_MutantRancor_Precache",
+        "jk3sp/game/AI_Rancor.cpp:Rancor_FireBreathAttack"
+      ],
+      "parent": "npc.specialist-mutant"
+    },
+    {
+      "disposition": "new",
+      "reason": "Evaluate damage reaction separately from a Rancor's offensive actions.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC_AI_Rancor.c:NPC_Rancor_Pain",
+        "jk3sp/game/AI_Rancor.cpp:NPC_Rancor_Pain"
+      ],
+      "proposal": "npc.rancor-pain"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Resolve model bolts, movement clearance, threat display and attack selection in Rancor combat.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC_AI_Rancor.c:NPC_Rancor_Precache",
+        "jk3mp/game/NPC_AI_Rancor.c:Rancor_SetBolts",
+        "jk3sp/game/AI_Rancor.cpp:NPC_Rancor_Precache"
+      ],
+      "parent": "npc.specialist-rancor"
+    },
+    {
+      "disposition": "new",
+      "reason": "Select a combat action and decide whether to approach or strike before the grab and release path.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC_AI_Rancor.c:Rancor_Attack",
+        "jk3mp/game/NPC_AI_Rancor.c:Rancor_Combat",
+        "jk3sp/game/AI_Rancor.cpp:Rancor_Attack",
+        "jk3sp/game/AI_Rancor.cpp:Rancor_Combat"
+      ],
+      "proposal": "npc.rancor-attack"
+    },
+    {
+      "disposition": "new",
+      "reason": "Gate the roar response independently of contact and capture.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC_AI_Rancor.c:Rancor_CheckRoar",
+        "jk3sp/game/AI_Rancor.cpp:Rancor_CheckRoar"
+      ],
+      "proposal": "npc.rancor-roar"
+    },
+    {
+      "disposition": "new",
+      "reason": "Select idle, patrol and pursuit movement independently of held-victim handling.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC_AI_Rancor.c:Rancor_Idle",
+        "jk3mp/game/NPC_AI_Rancor.c:Rancor_Move",
+        "jk3mp/game/NPC_AI_Rancor.c:Rancor_Patrol",
+        "jk3sp/game/AI_Rancor.cpp:Rancor_CheckAhead",
+        "jk3sp/game/AI_Rancor.cpp:Rancor_Idle",
+        "jk3sp/game/AI_Rancor.cpp:Rancor_Move",
+        "jk3sp/game/AI_Rancor.cpp:Rancor_Patrol"
+      ],
+      "proposal": "npc.rancor-pursuit"
+    },
+    {
+      "disposition": "new",
+      "reason": "Select an obstructing breakable brush for a Rancor strike.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_Rancor.cpp:Rancor_AttackBBrush"
+      ],
+      "proposal": "npc.rancor-breakable"
+    },
+    {
+      "disposition": "new",
+      "reason": "Dispatch bite, crush, smash or swing damage during the corresponding animation window.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC_AI_Rancor.c:Rancor_Bite",
+        "jk3mp/game/NPC_AI_Rancor.c:Rancor_Crush",
+        "jk3mp/game/NPC_AI_Rancor.c:Rancor_Smash",
+        "jk3mp/game/NPC_AI_Rancor.c:Rancor_Swing",
+        "jk3sp/game/AI_Rancor.cpp:Rancor_Bite",
+        "jk3sp/game/AI_Rancor.cpp:Rancor_CheckAnimDamage",
+        "jk3sp/game/AI_Rancor.cpp:Rancor_Smash",
+        "jk3sp/game/AI_Rancor.cpp:Rancor_Swing"
+      ],
+      "proposal": "npc.rancor-contact"
+    },
+    {
+      "disposition": "new",
+      "reason": "Test when a held victim must be dropped, independently of acquiring it.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC_AI_Rancor.c:Rancor_CheckDropVictim",
+        "jk3sp/game/AI_Rancor.cpp:Rancor_CheckDropVictim"
+      ],
+      "proposal": "npc.rancor-release"
+    },
+    {
+      "disposition": "new",
+      "reason": "React to damage while flying as a remote.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Remote.cpp:NPC_Remote_Pain",
+        "jk3mp/game/NPC_AI_Remote.c:NPC_Remote_Pain",
+        "jk3sp/game/AI_Remote.cpp:NPC_Remote_Pain"
+      ],
+      "proposal": "npc.remote-pain"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Maintain altitude, strafe and engage with the remote's own attack scheduler.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Remote.cpp:NPC_Remote_Precache",
+        "jk2sp/game/AI_Remote.cpp:Remote_Attack",
+        "jk2sp/game/AI_Remote.cpp:Remote_Fire",
+        "jk2sp/game/AI_Remote.cpp:Remote_MaintainHeight",
+        "jk2sp/game/AI_Remote.cpp:Remote_Ranged",
+        "jk2sp/game/AI_Remote.cpp:Remote_Strafe",
+        "jk3mp/game/NPC_AI_Remote.c:NPC_Remote_Precache",
+        "jk3mp/game/NPC_AI_Remote.c:Remote_Attack",
+        "jk3mp/game/NPC_AI_Remote.c:Remote_Fire",
+        "jk3mp/game/NPC_AI_Remote.c:Remote_MaintainHeight",
+        "jk3mp/game/NPC_AI_Remote.c:Remote_Ranged",
+        "jk3mp/game/NPC_AI_Remote.c:Remote_Strafe",
+        "jk3sp/game/AI_Remote.cpp:NPC_Remote_Precache",
+        "jk3sp/game/AI_Remote.cpp:Remote_Attack",
+        "jk3sp/game/AI_Remote.cpp:Remote_Fire",
+        "jk3sp/game/AI_Remote.cpp:Remote_MaintainHeight",
+        "jk3sp/game/AI_Remote.cpp:Remote_Ranged",
+        "jk3sp/game/AI_Remote.cpp:Remote_Strafe"
+      ],
+      "parent": "npc.specialist-remote"
+    },
+    {
+      "disposition": "new",
+      "reason": "Choose aerial patrol, idle or pursuit when not firing.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Remote.cpp:Remote_Hunt",
+        "jk2sp/game/AI_Remote.cpp:Remote_Idle",
+        "jk2sp/game/AI_Remote.cpp:Remote_Patrol",
+        "jk3mp/game/NPC_AI_Remote.c:Remote_Hunt",
+        "jk3mp/game/NPC_AI_Remote.c:Remote_Idle",
+        "jk3mp/game/NPC_AI_Remote.c:Remote_Patrol",
+        "jk3sp/game/AI_Remote.cpp:Remote_Hunt",
+        "jk3sp/game/AI_Remote.cpp:Remote_Idle",
+        "jk3sp/game/AI_Remote.cpp:Remote_Patrol"
+      ],
+      "proposal": "npc.remote-patrol"
+    },
+    {
+      "disposition": "new",
+      "reason": "Decide whether to fire during airborne rocket trooper combat.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_RocketTrooper.cpp:RT_FireDecide",
+        "jk3sp/game/AI_RocketTrooper.cpp:RT_Flying_Attack",
+        "jk3sp/game/AI_RocketTrooper.cpp:RT_Flying_Ranged"
+      ],
+      "proposal": "npc.rocket-fire"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Switch between flying and stormtrooper dispatch and initialize pack effects.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_RocketTrooper.cpp:RT_Flying",
+        "jk3sp/game/AI_RocketTrooper.cpp:RT_Flying_Think",
+        "jk3sp/game/AI_RocketTrooper.cpp:RT_JetPackEffect",
+        "jk3sp/game/AI_RocketTrooper.cpp:RT_Precache",
+        "jk3sp/game/AI_RocketTrooper.cpp:RT_RunStormtrooperAI"
+      ],
+      "parent": "npc.specialist-rocket"
+    },
+    {
+      "disposition": "new",
+      "reason": "Apply airborne friction, choose combat height and strafe or hunt.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_RocketTrooper.cpp:RT_Flying_ApplyFriction",
+        "jk3sp/game/AI_RocketTrooper.cpp:RT_Flying_Hunt",
+        "jk3sp/game/AI_RocketTrooper.cpp:RT_Flying_MaintainHeight",
+        "jk3sp/game/AI_RocketTrooper.cpp:RT_Flying_Strafe"
+      ],
+      "proposal": "npc.rocket-flight-control"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Move through patrol and attack states and choose a droid saber swing.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_SaberDroid.cpp:NPC_BSSaberDroid_Attack",
+        "jk3sp/game/AI_SaberDroid.cpp:NPC_SaberDroid_PickAttack"
+      ],
+      "parent": "npc.specialist-saber-droid"
+    },
+    {
+      "disposition": "new",
+      "reason": "Run mechanical patrol or advance on the action goal apart from swing timing.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_SaberDroid.cpp:NPC_BSSaberDroid_Patrol",
+        "jk3sp/game/AI_SaberDroid.cpp:SaberDroid_Move"
+      ],
+      "proposal": "npc.saber-droid-patrol"
+    },
+    {
+      "disposition": "new",
+      "reason": "Derive blade power from the active saber droid animation.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_SaberDroid.cpp:SaberDroid_PowerLevelForSaberAnim"
+      ],
+      "proposal": "npc.saber-droid-power"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "SandCreature_Die has no executable body.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_SandCreature.cpp:NPC_SandCreature_Die"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Respond to injury during sand creature activity.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_SandCreature.cpp:NPC_SandCreature_Pain"
+      ],
+      "proposal": "npc.sand-pain"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Manage dormancy, movement clearance, attack and movement effects while tracking prey.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_SandCreature.cpp:SandCreature_Attack",
+        "jk3sp/game/AI_SandCreature.cpp:SandCreature_Chase",
+        "jk3sp/game/AI_SandCreature.cpp:SandCreature_CheckAhead",
+        "jk3sp/game/AI_SandCreature.cpp:SandCreature_ClearTimers",
+        "jk3sp/game/AI_SandCreature.cpp:SandCreature_DistSqToGoal",
+        "jk3sp/game/AI_SandCreature.cpp:SandCreature_Hunt",
+        "jk3sp/game/AI_SandCreature.cpp:SandCreature_Move",
+        "jk3sp/game/AI_SandCreature.cpp:SandCreature_MoveEffect",
+        "jk3sp/game/AI_SandCreature.cpp:SandCreature_Precache",
+        "jk3sp/game/AI_SandCreature.cpp:SandCreature_Sleep"
+      ],
+      "parent": "npc.specialist-sand-creature"
+    },
+    {
+      "disposition": "new",
+      "reason": "Select a vibration source from moving entities and alerts before pursuit.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_SandCreature.cpp:SandCreature_CheckAlerts",
+        "jk3sp/game/AI_SandCreature.cpp:SandCreature_CheckMovingEnts",
+        "jk3sp/game/AI_SandCreature.cpp:SandCreature_EntScore",
+        "jk3sp/game/AI_SandCreature.cpp:SandCreature_SeekAlert",
+        "jk3sp/game/AI_SandCreature.cpp:SandCreature_SeekEnt"
+      ],
+      "proposal": "npc.sand-vibration"
+    },
+    {
+      "disposition": "new",
+      "reason": "Push surrounding entities during emergence.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_SandCreature.cpp:SandCreature_PushEnts"
+      ],
+      "proposal": "npc.sand-emergence"
+    },
+    {
+      "disposition": "new",
+      "reason": "React to incoming damage while controlling the Seeker NPC.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Seeker.cpp:NPC_Seeker_Pain",
+        "jk3mp/game/NPC_AI_Seeker.c:NPC_Seeker_Pain",
+        "jk3sp/game/AI_Seeker.cpp:NPC_Seeker_Pain"
+      ],
+      "proposal": "npc.seeker-pain"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Route the Seeker between aerial pursuit, strafing and ranged support.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Seeker.cpp:NPC_Seeker_Precache",
+        "jk2sp/game/AI_Seeker.cpp:Seeker_Attack",
+        "jk2sp/game/AI_Seeker.cpp:Seeker_Hunt",
+        "jk2sp/game/AI_Seeker.cpp:Seeker_MaintainHeight",
+        "jk2sp/game/AI_Seeker.cpp:Seeker_Strafe",
+        "jk3mp/game/NPC_AI_Seeker.c:NPC_Seeker_Precache",
+        "jk3mp/game/NPC_AI_Seeker.c:Seeker_Attack",
+        "jk3mp/game/NPC_AI_Seeker.c:Seeker_Hunt",
+        "jk3mp/game/NPC_AI_Seeker.c:Seeker_MaintainHeight",
+        "jk3mp/game/NPC_AI_Seeker.c:Seeker_Strafe",
+        "jk3sp/game/AI_Seeker.cpp:NPC_Seeker_Precache",
+        "jk3sp/game/AI_Seeker.cpp:Seeker_Attack",
+        "jk3sp/game/AI_Seeker.cpp:Seeker_Hunt",
+        "jk3sp/game/AI_Seeker.cpp:Seeker_MaintainHeight",
+        "jk3sp/game/AI_Seeker.cpp:Seeker_Strafe"
+      ],
+      "parent": "npc.specialist-seeker-ai"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Control flying sentry patrol and pursuit, maintain altitude and schedule attack bursts.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Sentry.cpp:NPC_BSSentry_Default",
+        "jk2sp/game/AI_Sentry.cpp:NPC_Sentry_Precache",
+        "jk2sp/game/AI_Sentry.cpp:Sentry_RangedAttack",
+        "jk3mp/game/NPC_AI_Sentry.c:NPC_BSSentry_Default",
+        "jk3mp/game/NPC_AI_Sentry.c:NPC_Sentry_Precache",
+        "jk3mp/game/NPC_AI_Sentry.c:Sentry_RangedAttack",
+        "jk3sp/game/AI_Sentry.cpp:NPC_BSSentry_Default",
+        "jk3sp/game/AI_Sentry.cpp:NPC_Sentry_Precache",
+        "jk3sp/game/AI_Sentry.cpp:Sentry_RangedAttack"
+      ],
+      "parent": "npc.flying-sentry"
+    },
+    {
+      "disposition": "new",
+      "reason": "Maintain sentry flight, patrol and strafe or pursue an opponent independently of burst timing.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Sentry.cpp:NPC_Sentry_Patrol",
+        "jk2sp/game/AI_Sentry.cpp:Sentry_Hunt",
+        "jk2sp/game/AI_Sentry.cpp:Sentry_Idle",
+        "jk2sp/game/AI_Sentry.cpp:Sentry_MaintainHeight",
+        "jk2sp/game/AI_Sentry.cpp:Sentry_Strafe",
+        "jk3mp/game/NPC_AI_Sentry.c:NPC_Sentry_Patrol",
+        "jk3mp/game/NPC_AI_Sentry.c:Sentry_Hunt",
+        "jk3mp/game/NPC_AI_Sentry.c:Sentry_Idle",
+        "jk3mp/game/NPC_AI_Sentry.c:Sentry_MaintainHeight",
+        "jk3mp/game/NPC_AI_Sentry.c:Sentry_Strafe",
+        "jk3sp/game/AI_Sentry.cpp:NPC_Sentry_Patrol",
+        "jk3sp/game/AI_Sentry.cpp:Sentry_Hunt",
+        "jk3sp/game/AI_Sentry.cpp:Sentry_Idle",
+        "jk3sp/game/AI_Sentry.cpp:Sentry_MaintainHeight",
+        "jk3sp/game/AI_Sentry.cpp:Sentry_Strafe"
+      ],
+      "proposal": "npc.sentry-pursuit"
+    },
+    {
+      "disposition": "new",
+      "reason": "Process scripted use independently of flying sentry combat.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Sentry.cpp:sentry_use",
+        "jk3mp/game/NPC_AI_Sentry.c:sentry_use",
+        "jk3sp/game/AI_Sentry.cpp:sentry_use"
+      ],
+      "proposal": "npc.flying-sentry-use"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Schedule sniper aim, concealment, firing and relocation from current opponent and shot obstructions.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Sniper.cpp:NPC_BSSniper_Attack",
+        "jk2sp/game/AI_Sniper.cpp:Sniper_CheckMoveState",
+        "jk2sp/game/AI_Sniper.cpp:Sniper_ClearTimers",
+        "jk2sp/game/AI_Sniper.cpp:Sniper_EvaluateShot",
+        "jk2sp/game/AI_Sniper.cpp:Sniper_FaceEnemy",
+        "jk2sp/game/AI_Sniper.cpp:Sniper_HoldPosition",
+        "jk2sp/game/AI_Sniper.cpp:Sniper_Move",
+        "jk2sp/game/AI_Sniper.cpp:Sniper_StartHide",
+        "jk2sp/game/AI_Sniper.cpp:Sniper_UpdateEnemyPos",
+        "jk3mp/game/NPC_AI_Sniper.c:NPC_BSSniper_Attack",
+        "jk3mp/game/NPC_AI_Sniper.c:Sniper_CheckMoveState",
+        "jk3mp/game/NPC_AI_Sniper.c:Sniper_ClearTimers",
+        "jk3mp/game/NPC_AI_Sniper.c:Sniper_EvaluateShot",
+        "jk3mp/game/NPC_AI_Sniper.c:Sniper_FaceEnemy",
+        "jk3mp/game/NPC_AI_Sniper.c:Sniper_HoldPosition",
+        "jk3mp/game/NPC_AI_Sniper.c:Sniper_Move",
+        "jk3mp/game/NPC_AI_Sniper.c:Sniper_StartHide",
+        "jk3mp/game/NPC_AI_Sniper.c:Sniper_UpdateEnemyPos",
+        "jk3sp/game/AI_Sniper.cpp:Sniper_CheckMoveState",
+        "jk3sp/game/AI_Sniper.cpp:Sniper_ClearTimers",
+        "jk3sp/game/AI_Sniper.cpp:Sniper_EvaluateShot",
+        "jk3sp/game/AI_Sniper.cpp:Sniper_FaceEnemy",
+        "jk3sp/game/AI_Sniper.cpp:Sniper_HoldPosition",
+        "jk3sp/game/AI_Sniper.cpp:Sniper_Move",
+        "jk3sp/game/AI_Sniper.cpp:Sniper_StartHide",
+        "jk3sp/game/AI_Sniper.cpp:Sniper_UpdateEnemyPos"
+      ],
+      "parent": "npc.specialist-sniper"
+    },
+    {
+      "disposition": "new",
+      "reason": "Search from patrol before selecting combat movement.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Sniper.cpp:NPC_BSSniper_Patrol",
+        "jk3mp/game/NPC_AI_Sniper.c:NPC_BSSniper_Patrol",
+        "jk3sp/game/AI_Sniper.cpp:NPC_BSSniper_Patrol"
+      ],
+      "proposal": "npc.sniper-patrol"
+    },
+    {
+      "disposition": "new",
+      "reason": "Resolve a blocked shot and decide whether to fire toward recently seen enemy positions.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Sniper.cpp:Sniper_CheckFireState",
+        "jk2sp/game/AI_Sniper.cpp:Sniper_ResolveBlockedShot",
+        "jk3mp/game/NPC_AI_Sniper.c:Sniper_CheckFireState",
+        "jk3mp/game/NPC_AI_Sniper.c:Sniper_ResolveBlockedShot",
+        "jk3sp/game/AI_Sniper.cpp:Sniper_CheckFireState",
+        "jk3sp/game/AI_Sniper.cpp:Sniper_ResolveBlockedShot"
+      ],
+      "proposal": "npc.sniper-obstruction"
+    },
+    {
+      "disposition": "new",
+      "reason": "Respond to pain or confusion outside the normal sniper shot.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Sniper.cpp:NPC_Sniper_Pain",
+        "jk2sp/game/AI_Sniper.cpp:NPC_Sniper_PlayConfusionSound",
+        "jk3mp/game/NPC_AI_Sniper.c:NPC_Sniper_Pain",
+        "jk3mp/game/NPC_AI_Sniper.c:NPC_Sniper_PlayConfusionSound",
+        "jk3sp/game/AI_Sniper.cpp:NPC_Sniper_PlayConfusionSound"
+      ],
+      "proposal": "npc.sniper-reaction"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Initialize timers and route stormtrooper default behavior.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Stormtrooper.cpp:NPC_BSST_Default",
+        "jk2sp/game/AI_Stormtrooper.cpp:ST_ClearTimers",
+        "jk3mp/game/NPC_AI_Stormtrooper.c:NPC_BSST_Default",
+        "jk3mp/game/NPC_AI_Stormtrooper.c:ST_ClearTimers",
+        "jk3sp/game/AI_Stormtrooper.cpp:NPC_BSST_Default",
+        "jk3sp/game/AI_Stormtrooper.cpp:ST_ClearTimers"
+      ],
+      "parent": "npc.specialist-dispatch"
+    },
+    {
+      "disposition": "new",
+      "reason": "Check for enemies inside the active searchlight.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_Stormtrooper.cpp:NPC_CheckEnemiesInSpotlight"
+      ],
+      "proposal": "npc.spotlight"
+    },
+    {
+      "disposition": "new",
+      "reason": "Apply stormtrooper-specific reactions to damage distinct from dispatching the pain callback.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Stormtrooper.cpp:NPC_ST_Pain",
+        "jk3mp/game/NPC_AI_Stormtrooper.c:NPC_ST_Pain",
+        "jk3sp/game/AI_Stormtrooper.cpp:NPC_ST_Pain"
+      ],
+      "proposal": "npc.trooper-pain"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Queue and emit movement speech under the squad voice rules.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Stormtrooper.cpp:NPC_ST_SayMovementSpeech",
+        "jk2sp/game/AI_Stormtrooper.cpp:NPC_ST_StoreMovementSpeech",
+        "jk2sp/game/AI_Stormtrooper.cpp:ST_Speech",
+        "jk3mp/game/NPC_AI_Stormtrooper.c:NPC_ST_SayMovementSpeech",
+        "jk3mp/game/NPC_AI_Stormtrooper.c:NPC_ST_StoreMovementSpeech",
+        "jk3mp/game/NPC_AI_Stormtrooper.c:ST_Speech",
+        "jk3sp/game/AI_Stormtrooper.cpp:NPC_ST_SayMovementSpeech",
+        "jk3sp/game/AI_Stormtrooper.cpp:NPC_ST_StoreMovementSpeech",
+        "jk3sp/game/AI_Stormtrooper.cpp:ST_Speech"
+      ],
+      "parent": "npc.voice"
+    },
+    {
+      "disposition": "new",
+      "reason": "Respond to an expired sleep shuffle timer before resuming enemy checks.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Stormtrooper.cpp:NPC_ST_SleepShuffle",
+        "jk3mp/game/NPC_AI_Stormtrooper.c:NPC_ST_SleepShuffle",
+        "jk3sp/game/AI_Stormtrooper.cpp:NPC_ST_SleepShuffle"
+      ],
+      "proposal": "npc.sleep-shuffle"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Register Saboteur presentation resources.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_Stormtrooper.cpp:NPC_Saboteur_Precache"
+      ],
+      "parent": "npc.saboteur-cloak"
+    },
+    {
+      "disposition": "new",
+      "reason": "Adjust the stormtrooper aggression score within class limits.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Stormtrooper.cpp:ST_AggressionAdjust",
+        "jk3mp/game/NPC_AI_Stormtrooper.c:ST_AggressionAdjust",
+        "jk3sp/game/AI_Stormtrooper.cpp:ST_AggressionAdjust"
+      ],
+      "proposal": "npc.trooper-aggression"
+    },
+    {
+      "disposition": "new",
+      "reason": "Choose pursuit, hold or track the enemy with local attack and scouting deadlines independently of scripted advance orders.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Stormtrooper.cpp:ST_ApproachEnemy",
+        "jk2sp/game/AI_Stormtrooper.cpp:ST_HoldPosition",
+        "jk2sp/game/AI_Stormtrooper.cpp:ST_HuntEnemy",
+        "jk2sp/game/AI_Stormtrooper.cpp:ST_Move",
+        "jk2sp/game/AI_Stormtrooper.cpp:ST_TrackEnemy",
+        "jk3mp/game/NPC_AI_Stormtrooper.c:ST_ApproachEnemy",
+        "jk3mp/game/NPC_AI_Stormtrooper.c:ST_HoldPosition",
+        "jk3mp/game/NPC_AI_Stormtrooper.c:ST_HuntEnemy",
+        "jk3mp/game/NPC_AI_Stormtrooper.c:ST_Move",
+        "jk3mp/game/NPC_AI_Stormtrooper.c:ST_TrackEnemy",
+        "jk3sp/game/AI_Stormtrooper.cpp:ST_ApproachEnemy",
+        "jk3sp/game/AI_Stormtrooper.cpp:ST_HoldPosition",
+        "jk3sp/game/AI_Stormtrooper.cpp:ST_HuntEnemy",
+        "jk3sp/game/AI_Stormtrooper.cpp:ST_Move",
+        "jk3sp/game/AI_Stormtrooper.cpp:ST_TrackEnemy"
+      ],
+      "proposal": "npc.trooper-pursuit"
+    },
+    {
+      "disposition": "new",
+      "reason": "Sweep facing relative to the investigation goal as the pause interval elapses after accepting a suspicious alert.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Stormtrooper.cpp:ST_LookAround",
+        "jk2sp/game/AI_Stormtrooper.cpp:ST_OffsetLook",
+        "jk3mp/game/NPC_AI_Stormtrooper.c:ST_LookAround",
+        "jk3mp/game/NPC_AI_Stormtrooper.c:ST_OffsetLook",
+        "jk3sp/game/AI_Stormtrooper.cpp:ST_LookAround",
+        "jk3sp/game/AI_Stormtrooper.cpp:ST_OffsetLook"
+      ],
+      "proposal": "npc.investigation-scan"
+    },
+    {
+      "disposition": "new",
+      "reason": "Mark an infantry actor under fire, delay its next attack and reduce aggression in response.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Stormtrooper.cpp:ST_MarkToCover",
+        "jk3mp/game/NPC_AI_Stormtrooper.c:ST_MarkToCover",
+        "jk3sp/game/AI_Stormtrooper.cpp:ST_MarkToCover"
+      ],
+      "proposal": "npc.trooper-cover"
+    },
+    {
+      "disposition": "new",
+      "reason": "Start the stormtrooper retreat sequence independently of executing the generic flee order.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Stormtrooper.cpp:ST_StartFlee",
+        "jk3mp/game/NPC_AI_Stormtrooper.c:ST_StartFlee",
+        "jk3sp/game/AI_Stormtrooper.cpp:ST_StartFlee"
+      ],
+      "proposal": "npc.trooper-withdrawal"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Preserve movement timers when transferring a squad goal.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Stormtrooper.cpp:ST_TransferTimers",
+        "jk3mp/game/NPC_AI_Stormtrooper.c:ST_TransferTimers",
+        "jk3sp/game/AI_Stormtrooper.cpp:ST_TransferTimers"
+      ],
+      "parent": "npc.transfer"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Handle Tusken patrol, positioning and staff hit testing.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_Tusken.cpp:NPC_BSTusken_Attack",
+        "jk3sp/game/AI_Tusken.cpp:NPC_Tusken_Precache",
+        "jk3sp/game/AI_Tusken.cpp:Tusken_ClearTimers"
+      ],
+      "parent": "npc.specialist-tusken"
+    },
+    {
+      "disposition": "new",
+      "reason": "Run Tusken patrol and movement goals independently of selecting staff versus rifle.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_Tusken.cpp:NPC_BSTusken_Patrol",
+        "jk3sp/game/AI_Tusken.cpp:Tusken_HoldPosition",
+        "jk3sp/game/AI_Tusken.cpp:Tusken_Move"
+      ],
+      "proposal": "npc.tusken-patrol"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Sample the equipped staff around the attack instant and trace its contact.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_Tusken.cpp:Tusken_StaffTrace"
+      ],
+      "parent": "weapon.tusken-staff"
+    },
+    {
+      "disposition": "new",
+      "reason": "Select Tusken taunts, confusion and pain feedback independently of staff contact.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_Tusken.cpp:NPC_Tusken_Pain",
+        "jk3sp/game/AI_Tusken.cpp:NPC_Tusken_PlayConfusionSound",
+        "jk3sp/game/AI_Tusken.cpp:NPC_Tusken_Taunt"
+      ],
+      "proposal": "npc.tusken-reaction"
+    },
+    {
+      "disposition": "new",
+      "reason": "Consider the movement blocker for hostility without replacing a locked enemy.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Utils.cpp:AI_CheckEnemyCollision",
+        "jk3mp/game/NPC_AI_Utils.c:AI_CheckEnemyCollision"
+      ],
+      "proposal": "npc.blocker-enemy"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Refresh group membership, group sight and clear-shot timestamps.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Utils.cpp:AI_DeleteGroupMember",
+        "jk2sp/game/AI_Utils.cpp:AI_FindSelfInPreviousGroup",
+        "jk2sp/game/AI_Utils.cpp:AI_GetGroupSize@1",
+        "jk2sp/game/AI_Utils.cpp:AI_GetGroupSize@2",
+        "jk2sp/game/AI_Utils.cpp:AI_GetNextEmptyGroup",
+        "jk2sp/game/AI_Utils.cpp:AI_GroupContainsEntNum",
+        "jk2sp/game/AI_Utils.cpp:AI_InsertGroupMember",
+        "jk2sp/game/AI_Utils.cpp:AI_TryJoinPreviousGroup",
+        "jk2sp/game/AI_Utils.cpp:AI_ValidateNoEnemyGroupMember",
+        "jk3mp/game/NPC_AI_Utils.c:AI_DeleteGroupMember",
+        "jk3mp/game/NPC_AI_Utils.c:AI_FindSelfInPreviousGroup",
+        "jk3mp/game/NPC_AI_Utils.c:AI_GetGroupSize",
+        "jk3mp/game/NPC_AI_Utils.c:AI_GetGroupSize2",
+        "jk3mp/game/NPC_AI_Utils.c:AI_GetNextEmptyGroup",
+        "jk3mp/game/NPC_AI_Utils.c:AI_GroupContainsEntNum",
+        "jk3mp/game/NPC_AI_Utils.c:AI_InsertGroupMember",
+        "jk3mp/game/NPC_AI_Utils.c:AI_TryJoinPreviousGroup",
+        "jk3mp/game/NPC_AI_Utils.c:AI_ValidateNoEnemyGroupMember",
+        "jk3sp/game/AI_Utils.cpp:AI_DeleteGroupMember",
+        "jk3sp/game/AI_Utils.cpp:AI_FindSelfInPreviousGroup",
+        "jk3sp/game/AI_Utils.cpp:AI_GetGroupSize@1",
+        "jk3sp/game/AI_Utils.cpp:AI_GetGroupSize@2",
+        "jk3sp/game/AI_Utils.cpp:AI_GetNextEmptyGroup",
+        "jk3sp/game/AI_Utils.cpp:AI_GroupContainsEntNum",
+        "jk3sp/game/AI_Utils.cpp:AI_InsertGroupMember",
+        "jk3sp/game/AI_Utils.cpp:AI_TryJoinPreviousGroup",
+        "jk3sp/game/AI_Utils.cpp:AI_ValidateNoEnemyGroupMember"
+      ],
+      "parent": "npc.group"
+    },
+    {
+      "disposition": "new",
+      "reason": "Record squad clear-shot and last-seen timestamps independently of membership refresh.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Utils.cpp:AI_GroupUpdateClearShotTime",
+        "jk2sp/game/AI_Utils.cpp:AI_GroupUpdateEnemyLastSeen",
+        "jk3mp/game/NPC_AI_Utils.c:AI_GroupUpdateClearShotTime",
+        "jk3mp/game/NPC_AI_Utils.c:AI_GroupUpdateEnemyLastSeen",
+        "jk3sp/game/AI_Utils.cpp:AI_GroupUpdateClearShotTime",
+        "jk3sp/game/AI_Utils.cpp:AI_GroupUpdateEnemyLastSeen"
+      ],
+      "proposal": "npc.group-contact"
+    },
+    {
+      "disposition": "new",
+      "reason": "Reconsider a crowded enemy from the number of nearby attackers.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Utils.cpp:AI_DistributeAttack",
+        "jk3mp/game/NPC_AI_Utils.c:AI_DistributeAttack",
+        "jk3sp/game/AI_Utils.cpp:AI_DistributeAttack"
+      ],
+      "proposal": "npc.distribute-attack"
+    },
+    {
+      "disposition": "new",
+      "reason": "Rank squad allies by route cost and select the nearest buddy.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/AI_Utils.cpp:AI_SetClosestBuddy",
+        "jk2sp/game/AI_Utils.cpp:AI_SortGroupByPathCostToEnemy",
+        "jk3mp/game/NPC_AI_Utils.c:AI_SetClosestBuddy",
+        "jk3mp/game/NPC_AI_Utils.c:AI_SortGroupByPathCostToEnemy",
+        "jk3sp/game/AI_Utils.cpp:AI_SetClosestBuddy",
+        "jk3sp/game/AI_Utils.cpp:AI_SortGroupByPathCostToEnemy"
+      ],
+      "proposal": "npc.squad-order"
+    },
+    {
+      "disposition": "new",
+      "reason": "NPC_RunBehavior forwards the server Wampa to patrol or direct melee. The omitted SP capture chain remains outside this scope.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC_AI_Wampa.c:NPC_BSWampa_Default",
+        "jk3mp/game/NPC_AI_Wampa.c:NPC_Wampa_Precache",
+        "jk3mp/game/NPC_AI_Wampa.c:Wampa_Attack",
+        "jk3mp/game/NPC_AI_Wampa.c:Wampa_CheckRoar",
+        "jk3mp/game/NPC_AI_Wampa.c:Wampa_Combat",
+        "jk3mp/game/NPC_AI_Wampa.c:Wampa_Idle",
+        "jk3mp/game/NPC_AI_Wampa.c:Wampa_Move",
+        "jk3mp/game/NPC_AI_Wampa.c:Wampa_Patrol",
+        "jk3mp/game/NPC_AI_Wampa.c:Wampa_SetBolts"
+      ],
+      "proposal": "npc.server-wampa-combat"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Evaluate Wampa locomotion and roar before selecting the next attack.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_Wampa.cpp:NPC_Wampa_Precache"
+      ],
+      "parent": "npc.specialist-wampa"
+    },
+    {
+      "disposition": "new",
+      "reason": "Select a combat action and decide whether to approach or strike before the grab and release path.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_Wampa.cpp:Wampa_Attack",
+        "jk3sp/game/AI_Wampa.cpp:Wampa_Combat"
+      ],
+      "proposal": "npc.wampa-attack"
+    },
+    {
+      "disposition": "new",
+      "reason": "Gate the roar response independently of contact and capture.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_Wampa.cpp:Wampa_CheckRoar"
+      ],
+      "proposal": "npc.wampa-roar"
+    },
+    {
+      "disposition": "new",
+      "reason": "Select idle, patrol and pursuit movement independently of held-victim handling.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_Wampa.cpp:Wampa_Idle",
+        "jk3sp/game/AI_Wampa.cpp:Wampa_Move",
+        "jk3sp/game/AI_Wampa.cpp:Wampa_Patrol"
+      ],
+      "proposal": "npc.wampa-pursuit"
+    },
+    {
+      "disposition": "new",
+      "reason": "Process pain on the Wampa outside attack contact.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC_AI_Wampa.c:NPC_Wampa_Pain",
+        "jk3sp/game/AI_Wampa.cpp:NPC_Wampa_Pain"
+      ],
+      "proposal": "npc.wampa-pain"
+    },
+    {
+      "disposition": "new",
+      "reason": "Test acquisition and release of a Wampa victim.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/AI_Wampa.cpp:Wampa_CheckDropVictim",
+        "jk3sp/game/AI_Wampa.cpp:Wampa_TryGrab"
+      ],
+      "proposal": "npc.wampa-grab"
+    },
+    {
+      "disposition": "new",
+      "reason": "Apply Wampa slash contact during melee.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC_AI_Wampa.c:Wampa_Slash",
+        "jk3sp/game/AI_Wampa.cpp:Wampa_Slash"
+      ],
+      "proposal": "npc.wampa-contact"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Serialize NPC header state across campaign save and restore.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/b_public.h:sg_export@1",
+        "jk2sp/game/b_public.h:sg_export@2",
+        "jk2sp/game/b_public.h:sg_import@1",
+        "jk2sp/game/b_public.h:sg_import@2",
+        "jk3sp/game/b_public.h:sg_export@1",
+        "jk3sp/game/b_public.h:sg_export@2",
+        "jk3sp/game/b_public.h:sg_import@1",
+        "jk3sp/game/b_public.h:sg_import@2"
+      ],
+      "parent": "systems.save"
+    },
+    {
+      "disposition": "new",
+      "reason": "Treat a client with nonpositive gravity as a flying actor in navigation.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/g_nav.c:FlyingCreature"
+      ],
+      "proposal": "npc.flight-classification"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Developer waypoint overlays and navigation console inspection do not direct autonomous movement.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/g_nav.cpp:Svcmd_Nav_f",
+        "jk3mp/game/g_nav.c:G_Cube",
+        "jk3mp/game/g_nav.c:G_CubeOutline",
+        "jk3mp/game/g_nav.c:G_DrawCombatPoint",
+        "jk3mp/game/g_nav.c:G_DrawEdge",
+        "jk3mp/game/g_nav.c:G_DrawNode",
+        "jk3mp/game/g_nav.c:G_Line",
+        "jk3mp/game/g_nav.c:Svcmd_Nav_f",
+        "jk3mp/game/g_nav.c:TAG_ShowTags",
+        "jk3sp/game/g_nav.cpp:Svcmd_Nav_f"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Classify blocked moves, preserve blocker state and select local bypass or displacement.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/g_nav.cpp:NAV_AvoidCollision",
+        "jk2sp/game/g_nav.cpp:NAV_Bypass",
+        "jk2sp/game/g_nav.cpp:NAV_ClearBlockedInfo",
+        "jk2sp/game/g_nav.cpp:NAV_MicroError",
+        "jk2sp/game/g_nav.cpp:NAV_MoveBlocker",
+        "jk2sp/game/g_nav.cpp:NAV_ResolveBlock",
+        "jk2sp/game/g_nav.cpp:NAV_ResolveEntityCollision",
+        "jk2sp/game/g_nav.cpp:NAV_SetBlockedInfo",
+        "jk2sp/game/g_nav.cpp:NAV_StackedCanyon",
+        "jk2sp/game/g_nav.cpp:NAV_Steer",
+        "jk2sp/game/g_nav.cpp:NAV_TestBypass",
+        "jk2sp/game/g_nav.cpp:NAV_TestForBlocked",
+        "jk2sp/game/g_nav.cpp:NAV_TrueCollision",
+        "jk2sp/game/g_nav.cpp:NPC_Blocked",
+        "jk3mp/game/g_nav.c:NAV_AvoidCollision",
+        "jk3mp/game/g_nav.c:NAV_Bypass",
+        "jk3mp/game/g_nav.c:NAV_ClearBlockedInfo",
+        "jk3mp/game/g_nav.c:NAV_MicroError",
+        "jk3mp/game/g_nav.c:NAV_MoveBlocker",
+        "jk3mp/game/g_nav.c:NAV_ResolveBlock",
+        "jk3mp/game/g_nav.c:NAV_ResolveEntityCollision",
+        "jk3mp/game/g_nav.c:NAV_SetBlockedInfo",
+        "jk3mp/game/g_nav.c:NAV_StackedCanyon",
+        "jk3mp/game/g_nav.c:NAV_Steer",
+        "jk3mp/game/g_nav.c:NAV_TestBypass",
+        "jk3mp/game/g_nav.c:NAV_TestForBlocked",
+        "jk3mp/game/g_nav.c:NAV_TrueCollision",
+        "jk3mp/game/g_nav.c:NPC_Blocked"
+      ],
+      "parent": "npc.avoidance"
+    },
+    {
+      "disposition": "new",
+      "reason": "Manage stored waypoint data and calculate graph connectivity.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/g_nav.cpp:NAV_CalculatePaths",
+        "jk2sp/game/g_nav.cpp:NAV_GetStoredWaypoint",
+        "jk2sp/game/g_nav.cpp:NAV_Shutdown",
+        "jk2sp/game/g_nav.cpp:NAV_StoreWaypoint",
+        "jk3mp/game/g_nav.c:NAV_CalculatePaths",
+        "jk3mp/game/g_nav.c:NAV_ClearStoredWaypoints",
+        "jk3mp/game/g_nav.c:NAV_GetStoredWaypoint",
+        "jk3mp/game/g_nav.c:NAV_Shutdown",
+        "jk3mp/game/g_nav.c:NAV_StoreWaypoint"
+      ],
+      "proposal": "npc.nav-graph"
+    },
+    {
+      "disposition": "new",
+      "reason": "Test the current path or requested direction against collision and movement constraints before committing travel. This is separate from cached edge revalidation.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/g_nav.cpp:NAV_CheckAhead",
+        "jk2sp/game/g_nav.cpp:NAV_ClearPathToPoint",
+        "jk2sp/game/g_nav.cpp:NAV_WaypointsTooFar",
+        "jk3mp/game/g_nav.c:NAV_CheckAhead",
+        "jk3mp/game/g_nav.c:NAV_ClearPathToPoint",
+        "jk3mp/game/g_nav.c:NAV_WaypointsTooFar"
+      ],
+      "proposal": "npc.direct-route"
+    },
+    {
+      "disposition": "new",
+      "reason": "Select accessible waypoint candidates from an actor or a point.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/g_nav.cpp:NAV_FindClosestWaypointForEnt",
+        "jk2sp/game/g_nav.cpp:NAV_FindClosestWaypointForPoint@1",
+        "jk2sp/game/g_nav.cpp:NAV_FindClosestWaypointForPoint@2",
+        "jk2sp/game/g_nav.cpp:NAV_GetNearestNode",
+        "jk2sp/game/g_nav.cpp:NAV_TestBestNode",
+        "jk3mp/game/g_nav.c:NAV_FindClosestWaypointForEnt",
+        "jk3mp/game/g_nav.c:NAV_FindClosestWaypointForPoint",
+        "jk3mp/game/g_nav.c:NAV_FindClosestWaypointForPoint2",
+        "jk3mp/game/g_nav.c:NAV_GetNearestNode",
+        "jk3mp/game/g_nav.c:NAV_TestBestNode"
+      ],
+      "proposal": "npc.nearest-node"
+    },
+    {
+      "disposition": "new",
+      "reason": "Execute navigation toward the current goal after the goal owner assigns it.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/g_nav.cpp:NAV_MoveToGoal",
+        "jk3mp/game/g_nav.c:NAV_MoveToGoal"
+      ],
+      "proposal": "npc.follow-route"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Drive movement toward a resolved goal.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/g_nav.cpp:NPC_SetMoveGoal",
+        "jk3mp/game/g_nav.c:NPC_SetMoveGoal",
+        "jk3sp/game/g_nav.cpp:NPC_SetMoveGoal"
+      ],
+      "parent": "mission.navigation"
+    },
+    {
+      "disposition": "new",
+      "reason": "Configure waypoint radius, direction and goal size from spawn class.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/g_nav.cpp:SP_waypoint",
+        "jk2sp/game/g_nav.cpp:SP_waypoint_navgoal",
+        "jk2sp/game/g_nav.cpp:SP_waypoint_navgoal_1",
+        "jk2sp/game/g_nav.cpp:SP_waypoint_navgoal_2",
+        "jk2sp/game/g_nav.cpp:SP_waypoint_navgoal_4",
+        "jk2sp/game/g_nav.cpp:SP_waypoint_navgoal_8",
+        "jk2sp/game/g_nav.cpp:SP_waypoint_small",
+        "jk2sp/game/g_nav.cpp:waypoint_getRadius",
+        "jk2sp/game/g_nav.cpp:waypoint_testDirection",
+        "jk3mp/game/g_nav.c:SP_waypoint",
+        "jk3mp/game/g_nav.c:SP_waypoint_navgoal",
+        "jk3mp/game/g_nav.c:SP_waypoint_navgoal_1",
+        "jk3mp/game/g_nav.c:SP_waypoint_navgoal_2",
+        "jk3mp/game/g_nav.c:SP_waypoint_navgoal_4",
+        "jk3mp/game/g_nav.c:SP_waypoint_navgoal_8",
+        "jk3mp/game/g_nav.c:SP_waypoint_small",
+        "jk3mp/game/g_nav.c:waypoint_getRadius",
+        "jk3mp/game/g_nav.c:waypoint_testDirection",
+        "jk3sp/game/g_nav.cpp:SP_waypoint",
+        "jk3sp/game/g_nav.cpp:SP_waypoint_navgoal",
+        "jk3sp/game/g_nav.cpp:SP_waypoint_small",
+        "jk3sp/game/g_nav.cpp:waypoint_getRadius",
+        "jk3sp/game/g_nav.cpp:waypoint_testDirection"
+      ],
+      "proposal": "world.nav-markers"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Evaluate actor dimensions and blocking door, breakable, wall and floor conditions on graph edges.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/g_navigator.h:AddFlag",
+        "jk2sp/game/g_navigator.h:GetFlags",
+        "jk2sp/game/g_navigator.h:RemoveFlag",
+        "jk3sp/game/g_navigator.cpp:Blocking",
+        "jk3sp/game/g_navigator.cpp:BlockingBreakable",
+        "jk3sp/game/g_navigator.cpp:BlockingDoor",
+        "jk3sp/game/g_navigator.cpp:BlockingWall",
+        "jk3sp/game/g_navigator.cpp:GetEdge",
+        "jk3sp/game/g_navigator.cpp:NAV::TestEdge",
+        "jk3sp/game/g_navigator.cpp:can_be_invalid",
+        "jk3sp/game/g_navigator.cpp:is_valid",
+        "jk3sp/game/g_navigator.cpp:on_same_floor"
+      ],
+      "parent": "npc.route-clearance"
+    },
+    {
+      "disposition": "new",
+      "reason": "Classify actor and edge size when checking graph traversal, apart from transient obstructions.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/g_navigator.cpp:NAV::ClassifyEntSize"
+      ],
+      "proposal": "npc.route-size"
+    },
+    {
+      "disposition": "new",
+      "reason": "Construct graph connectivity and expose waypoint and edge metadata to route selection.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/g_navigator.cpp:CEdge::CEdge@1",
+        "jk2sp/game/g_navigator.cpp:CEdge::CEdge@2",
+        "jk2sp/game/g_navigator.cpp:CEdge::~CEdge",
+        "jk2sp/game/g_navigator.cpp:CNavigator::AddNodeEdges",
+        "jk2sp/game/g_navigator.cpp:CNavigator::AddRawPoint",
+        "jk2sp/game/g_navigator.cpp:CNavigator::CNavigator",
+        "jk2sp/game/g_navigator.cpp:CNavigator::Connected",
+        "jk2sp/game/g_navigator.cpp:CNavigator::FlagAllNodes",
+        "jk2sp/game/g_navigator.cpp:CNavigator::Free",
+        "jk2sp/game/g_navigator.cpp:CNavigator::GetNodeEdge",
+        "jk2sp/game/g_navigator.cpp:CNavigator::GetNodeNumEdges",
+        "jk2sp/game/g_navigator.cpp:CNavigator::GetNodePosition",
+        "jk2sp/game/g_navigator.cpp:CNavigator::GetNodeRadius",
+        "jk2sp/game/g_navigator.cpp:CNavigator::HardConnect",
+        "jk2sp/game/g_navigator.cpp:CNavigator::Init",
+        "jk2sp/game/g_navigator.cpp:CNavigator::NodesAreNeighbors",
+        "jk2sp/game/g_navigator.cpp:CNavigator::SetEdgeCost",
+        "jk2sp/game/g_navigator.cpp:CNavigator::~CNavigator",
+        "jk2sp/game/g_navigator.cpp:CNode::AddEdge",
+        "jk2sp/game/g_navigator.cpp:CNode::CNode",
+        "jk2sp/game/g_navigator.cpp:CNode::Create@1",
+        "jk2sp/game/g_navigator.cpp:CNode::Create@2",
+        "jk2sp/game/g_navigator.cpp:CNode::GetEdge",
+        "jk2sp/game/g_navigator.cpp:CNode::GetEdgeCost",
+        "jk2sp/game/g_navigator.cpp:CNode::GetEdgeFlags",
+        "jk2sp/game/g_navigator.cpp:CNode::GetEdgeNumToNode",
+        "jk2sp/game/g_navigator.cpp:CNode::SetEdgeFlags",
+        "jk2sp/game/g_navigator.cpp:CNode::~CNode",
+        "jk2sp/game/g_navigator.h:GetID",
+        "jk2sp/game/g_navigator.h:GetNumNodes",
+        "jk2sp/game/g_navigator.h:GetPosition",
+        "jk2sp/game/g_navigator.h:GetRadius",
+        "jk3sp/game/g_navigator.cpp:ClearAllNavStructures",
+        "jk3sp/game/g_navigator.cpp:GetGraph",
+        "jk3sp/game/g_navigator.cpp:GetNode",
+        "jk3sp/game/g_navigator.cpp:NAV::LoadFromEntitiesAndSaveToFile",
+        "jk3sp/game/g_navigator.cpp:NAV::SpawnedPoint",
+        "jk3sp/game/g_navigator.cpp:Point",
+        "jk3sp/game/g_navigator.cpp:PointA",
+        "jk3sp/game/g_navigator.cpp:PointB",
+        "jk3sp/game/g_navigator.cpp:setup_edge"
+      ],
+      "proposal": "npc.nav-graph"
+    },
+    {
+      "disposition": "new",
+      "reason": "Cache failed nodes and edges and recheck traversal before permitting reuse.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/g_navigator.cpp:CNavigator::AddFailedEdge",
+        "jk2sp/game/g_navigator.cpp:CNavigator::AddFailedNode",
+        "jk2sp/game/g_navigator.cpp:CNavigator::CheckAllFailedEdges",
+        "jk2sp/game/g_navigator.cpp:CNavigator::CheckBlockedEdges",
+        "jk2sp/game/g_navigator.cpp:CNavigator::CheckFailedEdge",
+        "jk2sp/game/g_navigator.cpp:CNavigator::CheckFailedNodes",
+        "jk2sp/game/g_navigator.cpp:CNavigator::ClearAllFailedEdges",
+        "jk2sp/game/g_navigator.cpp:CNavigator::ClearFailedEdge",
+        "jk2sp/game/g_navigator.cpp:CNavigator::EdgeFailed",
+        "jk2sp/game/g_navigator.cpp:CNavigator::NodeFailed"
+      ],
+      "proposal": "npc.failed-route"
+    },
+    {
+      "disposition": "new",
+      "reason": "Rank route choices and update next steps through the search frontier.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/g_navigator.cpp:CNavigator::CalculatePath",
+        "jk2sp/game/g_navigator.cpp:CNavigator::CalculatePaths",
+        "jk2sp/game/g_navigator.cpp:CNavigator::CheckedNode",
+        "jk2sp/game/g_navigator.cpp:CNavigator::ClearCheckedNodes",
+        "jk2sp/game/g_navigator.cpp:CNavigator::GetBestNode",
+        "jk2sp/game/g_navigator.cpp:CNavigator::GetBestNodeAltRoute@1",
+        "jk2sp/game/g_navigator.cpp:CNavigator::GetBestNodeAltRoute@2",
+        "jk2sp/game/g_navigator.cpp:CNavigator::GetBestPathBetweenEnts",
+        "jk2sp/game/g_navigator.cpp:CNavigator::GetEdgeCost@1",
+        "jk2sp/game/g_navigator.cpp:CNavigator::GetEdgeCost@2",
+        "jk2sp/game/g_navigator.cpp:CNavigator::GetPathCost",
+        "jk2sp/game/g_navigator.cpp:CNavigator::SetCheckedNode",
+        "jk2sp/game/g_navigator.cpp:CNavigator::TestBestFirst",
+        "jk2sp/game/g_navigator.cpp:CNode::AddRank",
+        "jk2sp/game/g_navigator.cpp:CNode::GetRank",
+        "jk2sp/game/g_navigator.cpp:CNode::InitRanks",
+        "jk2sp/game/g_navigator.cpp:CPriorityQueue::Empty",
+        "jk2sp/game/g_navigator.cpp:CPriorityQueue::Find",
+        "jk2sp/game/g_navigator.cpp:CPriorityQueue::Pop",
+        "jk2sp/game/g_navigator.cpp:CPriorityQueue::Push",
+        "jk2sp/game/g_navigator.cpp:CPriorityQueue::Update",
+        "jk2sp/game/g_navigator.cpp:CPriorityQueue::~CPriorityQueue",
+        "jk2sp/game/g_navigator.h:CPriorityQueue",
+        "jk3sp/game/g_navigator.cpp:NAV::EstimateCostToGoal@1",
+        "jk3sp/game/g_navigator.cpp:NAV::EstimateCostToGoal@2",
+        "jk3sp/game/g_navigator.cpp:NAV::FindPath@1",
+        "jk3sp/game/g_navigator.cpp:NAV::FindPath@2",
+        "jk3sp/game/g_navigator.cpp:NAV::FindPath@3",
+        "jk3sp/game/g_navigator.cpp:NAV::GoTo@1",
+        "jk3sp/game/g_navigator.cpp:NAV::GoTo@2",
+        "jk3sp/game/g_navigator.cpp:NAV::GoTo@3",
+        "jk3sp/game/g_navigator.cpp:NAV::NextPosition@1",
+        "jk3sp/game/g_navigator.cpp:NAV::NextPosition@2",
+        "jk3sp/game/g_navigator.cpp:NAV::NextPosition@3",
+        "jk3sp/game/g_navigator.cpp:NAV::PathNodesRemaining",
+        "jk3sp/game/g_navigator.cpp:NAV::UpdatePath",
+        "jk3sp/game/g_navigator.cpp:cost@1",
+        "jk3sp/game/g_navigator.cpp:cost@2",
+        "jk3sp/game/g_navigator.cpp:operator <"
+      ],
+      "proposal": "npc.route-cost"
+    },
+    {
+      "disposition": "new",
+      "reason": "Resolve nearby reachable waypoints and projected positions.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/g_navigator.cpp:CNavigator::CollectNearestNodes",
+        "jk2sp/game/g_navigator.cpp:CNavigator::GetNearestNode",
+        "jk2sp/game/g_navigator.cpp:CNavigator::GetProjectedNode",
+        "jk3sp/game/g_navigator.cpp:NAV::GetNearestNode@1",
+        "jk3sp/game/g_navigator.cpp:NAV::GetNearestNode@2",
+        "jk3sp/game/g_navigator.cpp:NAV::GetNodePosition@1",
+        "jk3sp/game/g_navigator.cpp:NAV::GetNodePosition@2"
+      ],
+      "proposal": "npc.nearest-node"
+    },
+    {
+      "disposition": "new",
+      "reason": "Read and persist graph topology and computed path data.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/g_navigator.cpp:CNavigator::GetChar",
+        "jk2sp/game/g_navigator.cpp:CNavigator::GetFloat",
+        "jk2sp/game/g_navigator.cpp:CNavigator::GetInt",
+        "jk2sp/game/g_navigator.cpp:CNavigator::GetLong",
+        "jk2sp/game/g_navigator.cpp:CNavigator::Load",
+        "jk2sp/game/g_navigator.cpp:CNavigator::Save",
+        "jk2sp/game/g_navigator.cpp:CNode::Load",
+        "jk2sp/game/g_navigator.cpp:CNode::Save",
+        "jk3sp/game/g_navigator.cpp:HFILEclose",
+        "jk3sp/game/g_navigator.cpp:HFILEopen_read",
+        "jk3sp/game/g_navigator.cpp:HFILEopen_write",
+        "jk3sp/game/g_navigator.cpp:HFILEread",
+        "jk3sp/game/g_navigator.cpp:HFILEwrite",
+        "jk3sp/game/g_navigator.cpp:NAV::LoadFromFile"
+      ],
+      "proposal": "npc.nav-storage"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Navigation visualization, statistics and debug printing have no tactical owner.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/g_navigator.cpp:CNavigator::ShowEdges",
+        "jk2sp/game/g_navigator.cpp:CNavigator::ShowNodes",
+        "jk2sp/game/g_navigator.cpp:CNavigator::ShowPath",
+        "jk2sp/game/g_navigator.cpp:CNode::Draw",
+        "jk3sp/game/g_navigator.cpp:NAV::ShowStats",
+        "jk3sp/game/g_navigator.cpp:ViewNavTrace",
+        "jk3sp/game/g_navigator.cpp:ViewTrace",
+        "jk3sp/game/g_navigator.cpp:stupid_print"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Check a direct node path, sight trace or steering destination before steering.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/g_navigator.cpp:CNavigator::TestNodeLOS",
+        "jk2sp/game/g_navigator.cpp:CNavigator::TestNodePath",
+        "jk3sp/game/g_navigator.cpp:MoveTrace@1",
+        "jk3sp/game/g_navigator.cpp:MoveTrace@2",
+        "jk3sp/game/g_navigator.cpp:STEER::SafeToGoTo"
+      ],
+      "proposal": "npc.direct-route"
+    },
+    {
+      "disposition": "new",
+      "reason": "Evaluate region, neighboring points and arrival radii around navigation nodes.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/g_navigator.cpp:InCircle",
+        "jk3sp/game/g_navigator.cpp:LRTest",
+        "jk3sp/game/g_navigator.cpp:NAV::InSafeRadius",
+        "jk3sp/game/g_navigator.cpp:NAV::InSameRegion@1",
+        "jk3sp/game/g_navigator.cpp:NAV::InSameRegion@2",
+        "jk3sp/game/g_navigator.cpp:NAV::InSameRegion@3",
+        "jk3sp/game/g_navigator.cpp:NAV::OnNeighboringPoints@1",
+        "jk3sp/game/g_navigator.cpp:NAV::OnNeighboringPoints@2",
+        "jk3sp/game/g_navigator.cpp:NAV::OnNeighboringPoints@3",
+        "jk3sp/game/g_navigator.cpp:NAV::OnSamePoint"
+      ],
+      "proposal": "npc.node-proximity"
+    },
+    {
+      "disposition": "new",
+      "reason": "Open and close steering requests and combine speed, braking and path-following intent.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/g_navigator.cpp:ClearActor",
+        "jk3sp/game/g_navigator.cpp:GetActor",
+        "jk3sp/game/g_navigator.cpp:STEER::Activate",
+        "jk3sp/game/g_navigator.cpp:STEER::Active",
+        "jk3sp/game/g_navigator.cpp:STEER::Cohesion",
+        "jk3sp/game/g_navigator.cpp:STEER::DeActivate",
+        "jk3sp/game/g_navigator.cpp:STEER::GoTo@1",
+        "jk3sp/game/g_navigator.cpp:STEER::GoTo@2",
+        "jk3sp/game/g_navigator.cpp:STEER::HasBeenBlockedFor",
+        "jk3sp/game/g_navigator.cpp:STEER::MatchSpeed",
+        "jk3sp/game/g_navigator.cpp:STEER::Path",
+        "jk3sp/game/g_navigator.cpp:STEER::Reached@1",
+        "jk3sp/game/g_navigator.cpp:STEER::Reached@2",
+        "jk3sp/game/g_navigator.cpp:STEER::Reached@3",
+        "jk3sp/game/g_navigator.cpp:STEER::Seek",
+        "jk3sp/game/g_navigator.cpp:STEER::Stop",
+        "jk3sp/game/g_navigator.cpp:SetActor"
+      ],
+      "proposal": "npc.steering"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Register perceived danger and compare safe paths to navigation goals.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/g_navigator.cpp:ClearDangerSpot",
+        "jk3sp/game/g_navigator.cpp:GetAlerts",
+        "jk3sp/game/g_navigator.cpp:NAV::PathDangerLevel",
+        "jk3sp/game/g_navigator.cpp:NAV::RegisterDangerSense",
+        "jk3sp/game/g_navigator.cpp:NAV::SafePathExists",
+        "jk3sp/game/g_navigator.cpp:SetDangerSpot"
+      ],
+      "parent": "npc.route-danger"
+    },
+    {
+      "disposition": "new",
+      "reason": "Resolve flight and ground island regions for navigation.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/g_navigator.cpp:GetAirRegion",
+        "jk3sp/game/g_navigator.cpp:GetIslandRegion"
+      ],
+      "proposal": "npc.nav-regions"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Choose a neighboring point by proximity or random selection.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/g_navigator.cpp:NAV::ChooseClosestNeighbor",
+        "jk3sp/game/g_navigator.cpp:NAV::ChooseFarthestNeighbor@1",
+        "jk3sp/game/g_navigator.cpp:NAV::ChooseFarthestNeighbor@2",
+        "jk3sp/game/g_navigator.cpp:NAV::ChooseRandomNeighbor@1",
+        "jk3sp/game/g_navigator.cpp:NAV::ChooseRandomNeighbor@2"
+      ],
+      "parent": "npc.wander"
+    },
+    {
+      "disposition": "new",
+      "reason": "Move the actor by a navigation teleport request.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/g_navigator.cpp:NAV::TeleportTo@1",
+        "jk3sp/game/g_navigator.cpp:NAV::TeleportTo@2"
+      ],
+      "proposal": "npc.nav-teleport"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "STEER alignment is an unimplemented zero return.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/g_navigator.cpp:STEER::Alignment"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Apply steering leader choice, spacing or blocked feedback instead of a scripted actor follow order.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/g_navigator.cpp:STEER::Blocked@1",
+        "jk3sp/game/g_navigator.cpp:STEER::Blocked@2",
+        "jk3sp/game/g_navigator.cpp:STEER::FollowLeader",
+        "jk3sp/game/g_navigator.cpp:STEER::SelectLeader",
+        "jk3sp/game/g_navigator.cpp:STEER::Separation"
+      ],
+      "proposal": "npc.steering"
+    },
+    {
+      "disposition": "new",
+      "reason": "Generate pursuit or escape steering relative to a target, independently of collision avoidance.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/g_navigator.cpp:STEER::Evade",
+        "jk3sp/game/g_navigator.cpp:STEER::Flee",
+        "jk3sp/game/g_navigator.cpp:STEER::Persue@1",
+        "jk3sp/game/g_navigator.cpp:STEER::Persue@2"
+      ],
+      "proposal": "npc.steering"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Produce the wandering steering request.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/g_navigator.cpp:STEER::Wander"
+      ],
+      "parent": "npc.wander"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The index captured a loop macro inside CNode edge, CNavigator serialization, debug drawing and path selection routines. It is not a separate callable definition.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/g_navigator.cpp:STL_ITERATE@1",
+        "jk2sp/game/g_navigator.cpp:STL_ITERATE@10",
+        "jk2sp/game/g_navigator.cpp:STL_ITERATE@11",
+        "jk2sp/game/g_navigator.cpp:STL_ITERATE@12",
+        "jk2sp/game/g_navigator.cpp:STL_ITERATE@13",
+        "jk2sp/game/g_navigator.cpp:STL_ITERATE@14",
+        "jk2sp/game/g_navigator.cpp:STL_ITERATE@15",
+        "jk2sp/game/g_navigator.cpp:STL_ITERATE@16",
+        "jk2sp/game/g_navigator.cpp:STL_ITERATE@17",
+        "jk2sp/game/g_navigator.cpp:STL_ITERATE@18",
+        "jk2sp/game/g_navigator.cpp:STL_ITERATE@2",
+        "jk2sp/game/g_navigator.cpp:STL_ITERATE@3",
+        "jk2sp/game/g_navigator.cpp:STL_ITERATE@4",
+        "jk2sp/game/g_navigator.cpp:STL_ITERATE@5",
+        "jk2sp/game/g_navigator.cpp:STL_ITERATE@6",
+        "jk2sp/game/g_navigator.cpp:STL_ITERATE@7",
+        "jk2sp/game/g_navigator.cpp:STL_ITERATE@8",
+        "jk2sp/game/g_navigator.cpp:STL_ITERATE@9"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Order queued nodes by m_cost when searching navigation paths.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/g_navigator.cpp:operator()"
+      ],
+      "proposal": "npc.route-cost"
+    },
+    {
+      "disposition": "new",
+      "reason": "Classify actor and edge size when checking graph traversal, apart from transient obstructions.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/g_navigator.cpp:Size"
+      ],
+      "proposal": "npc.route-size"
+    },
+    {
+      "disposition": "new",
+      "reason": "Expose coordinate components of nodes and edge midpoints for spatial lookup.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/g_navigator.cpp:operator[]@1",
+        "jk3sp/game/g_navigator.cpp:operator[]@2"
+      ],
+      "proposal": "npc.nav-graph"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Coordinate blocked pairs and choose avoidance, push or bypass.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/g_navnew.cpp:NAVNEW_AvoidCollision",
+        "jk2sp/game/g_navnew.cpp:NAVNEW_Bypass",
+        "jk2sp/game/g_navnew.cpp:NAVNEW_CheckDoubleBlock",
+        "jk2sp/game/g_navnew.cpp:NAVNEW_DanceWithBlocker",
+        "jk2sp/game/g_navnew.cpp:NAVNEW_PushBlocker",
+        "jk2sp/game/g_navnew.cpp:NAVNEW_ResolveEntityCollision",
+        "jk2sp/game/g_navnew.cpp:NPC_ClearBlocked",
+        "jk2sp/game/g_navnew.cpp:NPC_SetBlocked",
+        "jk3mp/game/g_navnew.c:NAVNEW_AvoidCollision",
+        "jk3mp/game/g_navnew.c:NAVNEW_Bypass",
+        "jk3mp/game/g_navnew.c:NAVNEW_CheckDoubleBlock",
+        "jk3mp/game/g_navnew.c:NAVNEW_DanceWithBlocker",
+        "jk3mp/game/g_navnew.c:NAVNEW_PushBlocker",
+        "jk3mp/game/g_navnew.c:NAVNEW_ResolveEntityCollision",
+        "jk3mp/game/g_navnew.c:NPC_ClearBlocked",
+        "jk3mp/game/g_navnew.c:NPC_SetBlocked"
+      ],
+      "parent": "npc.avoidance"
+    },
+    {
+      "disposition": "new",
+      "reason": "Test the current path or requested direction against collision and movement constraints before committing travel. This is separate from cached edge revalidation.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/g_navnew.cpp:NAVNEW_ClearPathBetweenPoints",
+        "jk3mp/game/g_navnew.c:NAVNEW_ClearPathBetweenPoints",
+        "jk3sp/game/g_navnew.cpp:NAV_CheckAhead",
+        "jk3sp/game/g_navnew.cpp:NAV_DirSafe",
+        "jk3sp/game/g_navnew.cpp:NAV_MoveDirSafe",
+        "jk3sp/game/g_navnew.cpp:NPC_ClearPathToGoal"
+      ],
+      "proposal": "npc.direct-route"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Check a failed connection or node for a remaining obstruction.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/g_navnew.cpp:NAVNEW_TestNodeConnectionBlocked",
+        "jk2sp/game/g_navnew.cpp:NAV_CheckNodeFailedForEnt",
+        "jk3mp/game/g_navnew.c:NAVNEW_TestNodeConnectionBlocked",
+        "jk3mp/game/g_navnew.c:NAV_CheckNodeFailedForEnt"
+      ],
+      "parent": "npc.route-clearance"
+    },
+    {
+      "disposition": "new",
+      "reason": "Execute navigation toward the current goal after the goal owner assigns it.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/g_navnew.cpp:NAVNEW_MoveToGoal",
+        "jk3mp/game/g_navnew.c:NAVNEW_MoveToGoal"
+      ],
+      "proposal": "npc.follow-route"
+    },
+    {
+      "disposition": "new",
+      "reason": "Initialize and fire the activated laser arm.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/g_turret.cpp:SP_laser_arm",
+        "jk2sp/game/g_turret.cpp:laser_arm_fire",
+        "jk2sp/game/g_turret.cpp:laser_arm_start",
+        "jk2sp/game/g_turret.cpp:laser_arm_use",
+        "jk3sp/game/g_turret.cpp:SP_laser_arm",
+        "jk3sp/game/g_turret.cpp:laser_arm_fire",
+        "jk3sp/game/g_turret.cpp:laser_arm_start",
+        "jk3sp/game/g_turret.cpp:laser_arm_use"
+      ],
+      "proposal": "world.laser-arm"
+    },
+    {
+      "disposition": "new",
+      "reason": "Toggle ion cannon firing and process destruction.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/g_turret.cpp:SP_misc_ion_cannon",
+        "jk2sp/game/g_turret.cpp:ion_cannon_die",
+        "jk2sp/game/g_turret.cpp:ion_cannon_think",
+        "jk2sp/game/g_turret.cpp:ion_cannon_use",
+        "jk3sp/game/g_turret.cpp:SP_misc_ion_cannon",
+        "jk3sp/game/g_turret.cpp:ion_cannon_die",
+        "jk3sp/game/g_turret.cpp:ion_cannon_think",
+        "jk3sp/game/g_turret.cpp:ion_cannon_use"
+      ],
+      "proposal": "world.ion-cannon"
+    },
+    {
+      "disposition": "new",
+      "reason": "Link base and head, track targets and change turret power or pain state.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/g_turret.cpp:SP_misc_ns_turret",
+        "jk2sp/game/g_turret.cpp:SP_misc_turret",
+        "jk2sp/game/g_turret.cpp:finish_spawning_turret",
+        "jk2sp/game/g_turret.cpp:turret_base_think",
+        "jk2sp/game/g_turret.cpp:turret_base_use",
+        "jk2sp/game/g_turret.cpp:turret_head_think",
+        "jk2sp/game/g_turret.cpp:turret_turnoff",
+        "jk3mp/game/g_turret.c:SP_misc_turret",
+        "jk3mp/game/g_turret.c:TurretBasePain",
+        "jk3mp/game/g_turret.c:bottom_die",
+        "jk3mp/game/g_turret.c:turret_base_spawn_top",
+        "jk3mp/game/g_turret.c:turret_base_think",
+        "jk3mp/game/g_turret.c:turret_base_use",
+        "jk3mp/game/g_turret.c:turret_head_think",
+        "jk3mp/game/g_turret.c:turret_sleep",
+        "jk3mp/game/g_turret.c:turret_turnoff",
+        "jk3sp/game/g_turret.cpp:SP_misc_ns_turret",
+        "jk3sp/game/g_turret.cpp:SP_misc_turret",
+        "jk3sp/game/g_turret.cpp:TurboLaser_SetBoneAnim",
+        "jk3sp/game/g_turret.cpp:finish_spawning_turret",
+        "jk3sp/game/g_turret.cpp:turret_SetBoneAngles",
+        "jk3sp/game/g_turret.cpp:turret_base_think",
+        "jk3sp/game/g_turret.cpp:turret_base_use",
+        "jk3sp/game/g_turret.cpp:turret_head_think",
+        "jk3sp/game/g_turret.cpp:turret_set_models",
+        "jk3sp/game/g_turret.cpp:turret_turnoff"
+      ],
+      "proposal": "world.map-turret"
+    },
+    {
+      "disposition": "new",
+      "reason": "Activate the panel turret and schedule shots until destruction.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/g_turret.cpp:SP_misc_panel_turret",
+        "jk2sp/game/g_turret.cpp:misc_panel_turret_die",
+        "jk2sp/game/g_turret.cpp:panel_turret_shoot",
+        "jk2sp/game/g_turret.cpp:panel_turret_think",
+        "jk2sp/game/g_turret.cpp:panel_turret_use",
+        "jk3sp/game/g_turret.cpp:SP_misc_panel_turret",
+        "jk3sp/game/g_turret.cpp:misc_panel_turret_die",
+        "jk3sp/game/g_turret.cpp:panel_turret_shoot",
+        "jk3sp/game/g_turret.cpp:panel_turret_think",
+        "jk3sp/game/g_turret.cpp:panel_turret_use"
+      ],
+      "proposal": "world.panel-turret"
+    },
+    {
+      "disposition": "new",
+      "reason": "Link and toggle a targeting spotlight and update its direction.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/g_turret.cpp:SP_misc_spotlight",
+        "jk2sp/game/g_turret.cpp:spotlight_link",
+        "jk2sp/game/g_turret.cpp:spotlight_think",
+        "jk2sp/game/g_turret.cpp:spotlight_use",
+        "jk3sp/game/g_turret.cpp:SP_misc_spotlight",
+        "jk3sp/game/g_turret.cpp:spotlight_link",
+        "jk3sp/game/g_turret.cpp:spotlight_think",
+        "jk3sp/game/g_turret.cpp:spotlight_use"
+      ],
+      "proposal": "world.spotlight"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Update the portable turret's existing opponent.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/g_turret.cpp:pas_adjust_enemy",
+        "jk3sp/game/g_turret.cpp:pas_adjust_enemy"
+      ],
+      "parent": "npc.portable-target"
+    },
+    {
+      "disposition": "new",
+      "reason": "Respond to direct use of a deployed portable sentry.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/g_turret.cpp:pas_use",
+        "jk3sp/game/g_turret.cpp:pas_use"
+      ],
+      "proposal": "world.portable-use"
+    },
+    {
+      "disposition": "new",
+      "reason": "Resolve skeletal turret aim, target acquisition, fire and bone movement.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/g_turret_G2.c:G2Tur_SetBoneAngles",
+        "jk3mp/game/g_turret_G2.c:SP_misc_turretG2",
+        "jk3mp/game/g_turret_G2.c:TurboLaser_SetBoneAnim",
+        "jk3mp/game/g_turret_G2.c:TurretG2Pain",
+        "jk3mp/game/g_turret_G2.c:finish_spawning_turretG2",
+        "jk3mp/game/g_turret_G2.c:turretG2_aim",
+        "jk3mp/game/g_turret_G2.c:turretG2_base_think",
+        "jk3mp/game/g_turret_G2.c:turretG2_base_use",
+        "jk3mp/game/g_turret_G2.c:turretG2_find_enemies",
+        "jk3mp/game/g_turret_G2.c:turretG2_fire",
+        "jk3mp/game/g_turret_G2.c:turretG2_head_think",
+        "jk3mp/game/g_turret_G2.c:turretG2_set_models",
+        "jk3mp/game/g_turret_G2.c:turretG2_turnoff"
+      ],
+      "proposal": "world.skeletal-turret"
+    },
+    {
+      "disposition": "new",
+      "reason": "Destroy the skeletal turret and schedule its return.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/g_turret_G2.c:turretG2_die",
+        "jk3mp/game/g_turret_G2.c:turretG2_respawn"
+      ],
+      "proposal": "world.turret-respawn"
+    },
+    {
+      "disposition": "new",
+      "reason": "Apply dead physics, visibility and delay checks before removing a corpse.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC.cpp:BodyRemovalPadTime",
+        "jk2sp/game/NPC.cpp:CorpsePhysics",
+        "jk2sp/game/NPC.cpp:DeadThink",
+        "jk2sp/game/NPC.cpp:NPC_RemoveBody",
+        "jk2sp/game/NPC.cpp:NPC_RemoveBodyEffect",
+        "jk3mp/game/NPC.c:BodyRemovalPadTime",
+        "jk3mp/game/NPC.c:CorpsePhysics",
+        "jk3mp/game/NPC.c:DeadThink",
+        "jk3mp/game/NPC.c:NPC_RemoveBody",
+        "jk3mp/game/NPC.c:NPC_RemoveBodyEffect",
+        "jk3sp/game/NPC.cpp:BodyRemovalPadTime",
+        "jk3sp/game/NPC.cpp:CorpsePhysics",
+        "jk3sp/game/NPC.cpp:DeadThink",
+        "jk3sp/game/NPC.cpp:G_OkayToRemoveCorpse",
+        "jk3sp/game/NPC.cpp:NPC_RemoveBody",
+        "jk3sp/game/NPC.cpp:NPC_RemoveBodyEffect"
+      ],
+      "proposal": "npc.corpse-removal"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Initialize NPC state and route the active behavior to its class-specific entry point. Empty initialization hooks do not establish behavior.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC.cpp:NPC_BehaviorSet_ATST",
+        "jk2sp/game/NPC.cpp:NPC_BehaviorSet_Grenadier",
+        "jk2sp/game/NPC.cpp:NPC_BehaviorSet_Howler",
+        "jk2sp/game/NPC.cpp:NPC_BehaviorSet_ImperialProbe",
+        "jk2sp/game/NPC.cpp:NPC_BehaviorSet_Interrogator",
+        "jk2sp/game/NPC.cpp:NPC_BehaviorSet_Mark1",
+        "jk2sp/game/NPC.cpp:NPC_BehaviorSet_Mark2",
+        "jk2sp/game/NPC.cpp:NPC_BehaviorSet_MineMonster",
+        "jk2sp/game/NPC.cpp:NPC_BehaviorSet_Remote",
+        "jk2sp/game/NPC.cpp:NPC_BehaviorSet_Seeker",
+        "jk2sp/game/NPC.cpp:NPC_BehaviorSet_Sentry",
+        "jk2sp/game/NPC.cpp:NPC_BehaviorSet_Sniper",
+        "jk2sp/game/NPC.cpp:NPC_BehaviorSet_Stormtrooper",
+        "jk2sp/game/NPC.cpp:NPC_HandleAIFlags",
+        "jk2sp/game/NPC.cpp:NPC_Think",
+        "jk3mp/game/NPC.c:NPC_BehaviorSet_ATST",
+        "jk3mp/game/NPC.c:NPC_BehaviorSet_Grenadier",
+        "jk3mp/game/NPC.c:NPC_BehaviorSet_Howler",
+        "jk3mp/game/NPC.c:NPC_BehaviorSet_ImperialProbe",
+        "jk3mp/game/NPC.c:NPC_BehaviorSet_Interrogator",
+        "jk3mp/game/NPC.c:NPC_BehaviorSet_Mark1",
+        "jk3mp/game/NPC.c:NPC_BehaviorSet_Mark2",
+        "jk3mp/game/NPC.c:NPC_BehaviorSet_MineMonster",
+        "jk3mp/game/NPC.c:NPC_BehaviorSet_Rancor",
+        "jk3mp/game/NPC.c:NPC_BehaviorSet_Remote",
+        "jk3mp/game/NPC.c:NPC_BehaviorSet_Seeker",
+        "jk3mp/game/NPC.c:NPC_BehaviorSet_Sentry",
+        "jk3mp/game/NPC.c:NPC_BehaviorSet_Sniper",
+        "jk3mp/game/NPC.c:NPC_BehaviorSet_Stormtrooper",
+        "jk3mp/game/NPC.c:NPC_HandleAIFlags",
+        "jk3mp/game/NPC.c:NPC_Think",
+        "jk3sp/game/NPC.cpp:G_CurrentBState",
+        "jk3sp/game/NPC.cpp:NPC_BehaviorSet_ATST",
+        "jk3sp/game/NPC.cpp:NPC_BehaviorSet_Animal",
+        "jk3sp/game/NPC.cpp:NPC_BehaviorSet_Grenadier",
+        "jk3sp/game/NPC.cpp:NPC_BehaviorSet_Howler",
+        "jk3sp/game/NPC.cpp:NPC_BehaviorSet_ImperialProbe",
+        "jk3sp/game/NPC.cpp:NPC_BehaviorSet_Interrogator",
+        "jk3sp/game/NPC.cpp:NPC_BehaviorSet_Mark1",
+        "jk3sp/game/NPC.cpp:NPC_BehaviorSet_Mark2",
+        "jk3sp/game/NPC.cpp:NPC_BehaviorSet_MineMonster",
+        "jk3sp/game/NPC.cpp:NPC_BehaviorSet_Rancor",
+        "jk3sp/game/NPC.cpp:NPC_BehaviorSet_Remote",
+        "jk3sp/game/NPC.cpp:NPC_BehaviorSet_SandCreature",
+        "jk3sp/game/NPC.cpp:NPC_BehaviorSet_Seeker",
+        "jk3sp/game/NPC.cpp:NPC_BehaviorSet_Sentry",
+        "jk3sp/game/NPC.cpp:NPC_BehaviorSet_Sniper",
+        "jk3sp/game/NPC.cpp:NPC_BehaviorSet_Stormtrooper",
+        "jk3sp/game/NPC.cpp:NPC_BehaviorSet_Tusken",
+        "jk3sp/game/NPC.cpp:NPC_BehaviorSet_Wampa",
+        "jk3sp/game/NPC.cpp:NPC_HandleAIFlags",
+        "jk3sp/game/NPC.cpp:NPC_Think"
+      ],
+      "parent": "npc.specialist-dispatch"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "NPC_InitAI only registers tuning and debug cvars. Their gameplay consumers make the actual decisions.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC.cpp:NPC_InitAI",
+        "jk3sp/game/NPC.cpp:NPC_InitAI"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Reset animation entries before loading known animation sets.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC.cpp:NPC_InitAnimTable",
+        "jk3sp/game/NPC.cpp:NPC_InitAnimTable"
+      ],
+      "parent": "npc.animation-library"
+    },
+    {
+      "disposition": "new",
+      "reason": "Load NPC parameters and prepare AI and animation tables at game initialization.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC.cpp:NPC_InitGame",
+        "jk3mp/game/NPC.c:NPC_InitGame",
+        "jk3sp/game/NPC.cpp:NPC_InitGame"
+      ],
+      "proposal": "npc.profile-parse"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The indexed NPC_InitAI body is empty. This callback contributes no decision in this variant.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC.c:NPC_InitAI"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Select mechanical chatter by actor class.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC.c:G_DroidSounds"
+      ],
+      "proposal": "npc.droid-speech"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "AvoidWallsAndCliffs has no executable body in these trees.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC.cpp:NPC_AvoidWallsAndCliffs",
+        "jk3mp/game/NPC.c:NPC_AvoidWallsAndCliffs",
+        "jk3sp/game/NPC.cpp:NPC_AvoidWallsAndCliffs"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Dispatch temporarily charmed actors with their changed allegiance.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC.cpp:NPC_BehaviorSet_Charmed",
+        "jk3mp/game/NPC.c:NPC_BehaviorSet_Charmed",
+        "jk3sp/game/NPC.cpp:NPC_BehaviorSet_Charmed"
+      ],
+      "parent": "force.trick"
+    },
+    {
+      "disposition": "new",
+      "reason": "Carry attack input across NPC updates until the hold timer expires.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC.cpp:NPC_CheckAttackHold",
+        "jk3mp/game/NPC.c:NPC_CheckAttackHold",
+        "jk3sp/game/NPC.cpp:NPC_CheckAttackHold"
+      ],
+      "proposal": "npc.attack-hold"
+    },
+    {
+      "disposition": "new",
+      "reason": "Trigger the attack script slot only on attack input.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC.cpp:NPC_CheckAttackScript",
+        "jk3mp/game/NPC.c:NPC_CheckAttackScript",
+        "jk3sp/game/NPC.cpp:NPC_CheckAttackScript"
+      ],
+      "proposal": "mission.attack-callback"
+    },
+    {
+      "disposition": "new",
+      "reason": "Recover an actor found inside solid geometry.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC.cpp:NPC_CheckInSolid",
+        "jk3mp/game/NPC.c:NPC_CheckInSolid",
+        "jk3sp/game/NPC.cpp:NPC_CheckInSolid"
+      ],
+      "proposal": "npc.solid-recovery"
+    },
+    {
+      "disposition": "new",
+      "reason": "Preserve the current heading when no replacement facing is requested.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC.cpp:NPC_KeepCurrentFacing",
+        "jk3mp/game/NPC.c:NPC_KeepCurrentFacing",
+        "jk3sp/game/NPC.cpp:NPC_KeepCurrentFacing"
+      ],
+      "proposal": "npc.facing"
+    },
+    {
+      "disposition": "new",
+      "reason": "Schedule disappearance after beam-out and hide the actor on completion.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_behavior.cpp:BeamOut",
+        "jk2sp/game/NPC_behavior.cpp:Disappear",
+        "jk3mp/game/NPC_behavior.c:BeamOut",
+        "jk3mp/game/NPC_behavior.c:Disappear",
+        "jk3sp/game/NPC_behavior.cpp:BeamOut",
+        "jk3sp/game/NPC_behavior.cpp:Disappear"
+      ],
+      "proposal": "npc.beam-out"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Enter and execute flight, with Jawa-specific audio.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_behavior.cpp:G_StartFlee",
+        "jk2sp/game/NPC_behavior.cpp:NPC_BSFlee",
+        "jk3mp/game/NPC_behavior.c:G_StartFlee",
+        "jk3mp/game/NPC_behavior.c:NPC_BSFlee",
+        "jk3sp/game/NPC_behavior.cpp:G_StartFlee",
+        "jk3sp/game/NPC_behavior.cpp:NPC_BSFlee"
+      ],
+      "parent": "npc.flee"
+    },
+    {
+      "disposition": "new",
+      "reason": "Emit the Jawa response to flight independently of steering the flee order.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/NPC_behavior.cpp:NPC_JawaFleeSound"
+      ],
+      "proposal": "npc.flee-voice"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Retain the leader while selecting an enemy, aiming or respecting an attack that owns both channels.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/NPC_behavior.cpp:NPC_BSFollowLeader_AttackEnemy",
+        "jk3sp/game/NPC_behavior.cpp:NPC_BSFollowLeader_CanAttack",
+        "jk3sp/game/NPC_behavior.cpp:NPC_BSFollowLeader_InFullBodyAttack",
+        "jk3sp/game/NPC_behavior.cpp:NPC_BSFollowLeader_LookAtLeader",
+        "jk3sp/game/NPC_behavior.cpp:NPC_BSFollowLeader_UpdateEnemy",
+        "jk3sp/game/NPC_behavior.cpp:NPC_BSFollowLeader_UpdateLeader"
+      ],
+      "parent": "npc.leader"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The empty investigate behavior entry is distinct from active investigation event handlers.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_behavior.cpp:NPC_BSInvestigate",
+        "jk3mp/game/NPC_behavior.c:NPC_BSInvestigate",
+        "jk3sp/game/NPC_behavior.cpp:NPC_BSInvestigate"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Determine whether a sleeping actor wakes on a stimulus.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_behavior.cpp:NPC_BSSleep",
+        "jk3mp/game/NPC_behavior.c:NPC_BSSleep",
+        "jk3sp/game/NPC_behavior.cpp:NPC_BSSleep"
+      ],
+      "proposal": "npc.sleep-wake"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Hold an explicit wait behavior instead of selecting normal movement.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_behavior.cpp:NPC_BSWait",
+        "jk3mp/game/NPC_behavior.c:NPC_BSWait",
+        "jk3sp/game/NPC_behavior.cpp:NPC_BSWait"
+      ],
+      "parent": "npc.orders"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Apply actor exceptions before permitting surrender.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/NPC_behavior.cpp:NPC_CanSurrender"
+      ],
+      "parent": "npc.surrender"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Evaluate a perceived event as an investigation candidate.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_behavior.cpp:NPC_CheckInvestigate",
+        "jk3mp/game/NPC_behavior.c:NPC_CheckInvestigate",
+        "jk3sp/game/NPC_behavior.cpp:NPC_CheckInvestigate"
+      ],
+      "parent": "npc.investigate"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Associate combat points with waypoints, filter candidates, retry and reserve a selected point.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_combat.cpp:CP_FindCombatPointWaypoints",
+        "jk2sp/game/NPC_combat.cpp:NPC_CollectCombatPoints",
+        "jk2sp/game/NPC_combat.cpp:NPC_FindSquadPoint",
+        "jk2sp/game/NPC_combat.cpp:NPC_SetCombatPoint",
+        "jk2sp/game/NPC_combat.cpp:SP_point_combat",
+        "jk3mp/game/NPC_combat.c:CP_FindCombatPointWaypoints",
+        "jk3mp/game/NPC_combat.c:NPC_CollectCombatPoints",
+        "jk3mp/game/NPC_combat.c:NPC_FindSquadPoint",
+        "jk3mp/game/NPC_combat.c:NPC_SetCombatPoint",
+        "jk3mp/game/NPC_combat.c:SP_point_combat",
+        "jk3sp/game/NPC_combat.cpp:CP_FindCombatPointWaypoints",
+        "jk3sp/game/NPC_combat.cpp:NPC_CollectCombatPoints",
+        "jk3sp/game/NPC_combat.cpp:NPC_FindCombatPointRetry",
+        "jk3sp/game/NPC_combat.cpp:NPC_FindSquadPoint",
+        "jk3sp/game/NPC_combat.cpp:NPC_SetCombatPoint",
+        "jk3sp/game/NPC_combat.cpp:SP_point_combat"
+      ],
+      "parent": "npc.reserve"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Identify shot obstruction including penetrable glass before accepting fire.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_combat.cpp:CanShoot",
+        "jk2sp/game/NPC_combat.cpp:EntIsGlass",
+        "jk2sp/game/NPC_combat.cpp:NPC_ClearShot",
+        "jk2sp/game/NPC_combat.cpp:NPC_EvaluateShot",
+        "jk2sp/game/NPC_combat.cpp:NPC_ShotEntity",
+        "jk2sp/game/NPC_combat.cpp:ShotThroughGlass",
+        "jk3mp/game/NPC_combat.c:CanShoot",
+        "jk3mp/game/NPC_combat.c:EntIsGlass",
+        "jk3mp/game/NPC_combat.c:NPC_ClearShot",
+        "jk3mp/game/NPC_combat.c:NPC_EvaluateShot",
+        "jk3mp/game/NPC_combat.c:NPC_ShotEntity",
+        "jk3mp/game/NPC_combat.c:ShotThroughGlass",
+        "jk3sp/game/NPC_combat.cpp:CanShoot",
+        "jk3sp/game/NPC_combat.cpp:EntIsGlass",
+        "jk3sp/game/NPC_combat.cpp:NPC_ClearShot",
+        "jk3sp/game/NPC_combat.cpp:NPC_EvaluateShot",
+        "jk3sp/game/NPC_combat.cpp:NPC_ShotEntity",
+        "jk3sp/game/NPC_combat.cpp:ShotThroughGlass"
+      ],
+      "parent": "npc.fire-lane"
+    },
+    {
+      "disposition": "new",
+      "reason": "Check weapon possession and reconfigure firing data on a weapon change.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_combat.cpp:ChangeWeapon",
+        "jk2sp/game/NPC_combat.cpp:HaveWeapon",
+        "jk2sp/game/NPC_combat.cpp:NPC_ChangeWeapon",
+        "jk3mp/game/NPC_combat.c:ChangeWeapon",
+        "jk3mp/game/NPC_combat.c:HaveWeapon",
+        "jk3sp/game/NPC_combat.cpp:ChangeWeapon",
+        "jk3sp/game/NPC_combat.cpp:HaveWeapon",
+        "jk3sp/game/NPC_combat.cpp:NPC_ChangeWeapon"
+      ],
+      "proposal": "npc.switch-weapon"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The indexed NPC_ChangeWeapon body is empty. This callback contributes no decision in this variant.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC_combat.c:NPC_ChangeWeapon"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Update NPC aim skill for the active firing decision.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_combat.cpp:G_AimSet",
+        "jk3mp/game/NPC_combat.c:G_AimSet",
+        "jk3sp/game/NPC_combat.cpp:G_AimSet"
+      ],
+      "parent": "npc.aim"
+    },
+    {
+      "disposition": "new",
+      "reason": "Announce newly hostile contact to nearby allies.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_combat.cpp:G_AngerAlert",
+        "jk3mp/game/NPC_combat.c:G_AngerAlert",
+        "jk3sp/game/NPC_combat.cpp:G_AngerAlert"
+      ],
+      "proposal": "npc.anger-alert"
+    },
+    {
+      "disposition": "new",
+      "reason": "Derive next legal firing time from weapon and allied saber combat conditions.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_combat.cpp:G_AttackDelay",
+        "jk2sp/game/NPC_combat.cpp:NPC_ApplyWeaponFireDelay",
+        "jk2sp/game/NPC_combat.cpp:NPC_AttackDebounceForWeapon",
+        "jk3mp/game/NPC_combat.c:G_AttackDelay",
+        "jk3mp/game/NPC_combat.c:NPC_ApplyWeaponFireDelay",
+        "jk3mp/game/NPC_combat.c:NPC_AttackDebounceForWeapon",
+        "jk3sp/game/NPC_combat.cpp:G_AttackDelay",
+        "jk3sp/game/NPC_combat.cpp:G_CheckSaberAllyAttackDelay",
+        "jk3sp/game/NPC_combat.cpp:NPC_ApplyWeaponFireDelay"
+      ],
+      "proposal": "npc.attack-delay"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Validate team hostility, select or clear the current enemy.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_combat.cpp:G_ClearEnemy",
+        "jk3mp/game/NPC_combat.c:G_ClearEnemy",
+        "jk3sp/game/NPC_combat.cpp:G_ClearEnemy"
+      ],
+      "parent": "npc.enemy-assignment"
+    },
+    {
+      "disposition": "new",
+      "reason": "Inspect whether a teammate already has a hostile target independently of assigning one.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_combat.cpp:G_TeamEnemy",
+        "jk3mp/game/NPC_combat.c:G_TeamEnemy",
+        "jk3sp/game/NPC_combat.cpp:G_TeamEnemy"
+      ],
+      "proposal": "npc.team-contact"
+    },
+    {
+      "disposition": "new",
+      "reason": "Evaluate hostility and select a candidate before committing enemy replacement.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_combat.cpp:NPC_CheckEnemy",
+        "jk2sp/game/NPC_combat.cpp:NPC_CheckPossibleEnemy",
+        "jk2sp/game/NPC_combat.cpp:NPC_PickEnemy",
+        "jk2sp/game/NPC_combat.cpp:ValidEnemy",
+        "jk3mp/game/NPC_combat.c:NPC_CheckEnemy",
+        "jk3mp/game/NPC_combat.c:NPC_CheckPossibleEnemy",
+        "jk3mp/game/NPC_combat.c:NPC_PickEnemy",
+        "jk3mp/game/NPC_combat.c:ValidEnemy",
+        "jk3sp/game/NPC_combat.cpp:NPC_CheckEnemy",
+        "jk3sp/game/NPC_combat.cpp:NPC_CheckPossibleEnemy",
+        "jk3sp/game/NPC_combat.cpp:NPC_PickEnemy"
+      ],
+      "proposal": "npc.enemy-search"
+    },
+    {
+      "disposition": "new",
+      "reason": "Resolve explicit saber activation or automatic enemy acquisition through server saber state checks.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC_combat.c:G_ForceSaberOn"
+      ],
+      "proposal": "npc.server-saber-toggle"
+    },
+    {
+      "disposition": "new",
+      "reason": "Evaluate weapon-specific ideal spacing and maximum enemy distance.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_combat.cpp:IdealDistance",
+        "jk2sp/game/NPC_combat.cpp:NPC_EnemyTooFar",
+        "jk2sp/game/NPC_combat.cpp:NPC_MaxDistSquaredForWeapon",
+        "jk3mp/game/NPC_combat.c:IdealDistance",
+        "jk3mp/game/NPC_combat.c:NPC_EnemyTooFar",
+        "jk3mp/game/NPC_combat.c:NPC_MaxDistSquaredForWeapon",
+        "jk3sp/game/NPC_combat.cpp:IdealDistance",
+        "jk3sp/game/NPC_combat.cpp:NPC_EnemyTooFar",
+        "jk3sp/game/NPC_combat.cpp:NPC_MaxDistSquaredForWeapon"
+      ],
+      "proposal": "npc.weapon-range"
+    },
+    {
+      "disposition": "new",
+      "reason": "Resolve NPC attack eligibility and apply shooting intent.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_combat.cpp:NPC_CheckCanAttack",
+        "jk2sp/game/NPC_combat.cpp:ShootThink",
+        "jk3mp/game/NPC_combat.c:NPC_CheckCanAttack",
+        "jk3mp/game/NPC_combat.c:ShootThink",
+        "jk3sp/game/NPC_combat.cpp:NPC_CheckCanAttack",
+        "jk3sp/game/NPC_combat.cpp:ShootThink"
+      ],
+      "proposal": "npc.attack-admission"
+    },
+    {
+      "disposition": "new",
+      "reason": "Select an ally and evaluate defensive intervention.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_combat.cpp:NPC_CheckDefend",
+        "jk2sp/game/NPC_combat.cpp:NPC_PickAlly",
+        "jk3mp/game/NPC_combat.c:NPC_CheckDefend",
+        "jk3mp/game/NPC_combat.c:NPC_PickAlly",
+        "jk3sp/game/NPC_combat.cpp:NPC_CheckDefend",
+        "jk3sp/game/NPC_combat.cpp:NPC_PickAlly"
+      ],
+      "proposal": "npc.defend-ally"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Set the movement goal to the chosen pickup.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_combat.cpp:NPC_SetPickUpGoal",
+        "jk3mp/game/NPC_combat.c:NPC_SetPickUpGoal",
+        "jk3sp/game/NPC_combat.cpp:NPC_SetPickUpGoal"
+      ],
+      "parent": "npc.weapon-recovery"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The index captured a loop macro inside NPC_FindCombatPoint candidate filtering. It is not a separate callable definition.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_combat.cpp:STL_ITERATE"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Test actor bounds against arrival tolerance.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_goal.cpp:G_BoundsOverlap",
+        "jk2sp/game/NPC_goal.cpp:ReachedGoal",
+        "jk3mp/game/NPC_goal.c:G_BoundsOverlap",
+        "jk3mp/game/NPC_goal.c:ReachedGoal",
+        "jk3sp/game/NPC_goal.cpp:G_BoundsOverlap",
+        "jk3sp/game/NPC_goal.cpp:ReachedGoal"
+      ],
+      "parent": "npc.goal-test"
+    },
+    {
+      "disposition": "new",
+      "reason": "Set and clear the current NPC goal including prior goal restoration.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_goal.cpp:NPC_ClearGoal",
+        "jk2sp/game/NPC_goal.cpp:NPC_SetGoal",
+        "jk2sp/game/NPC_goal.cpp:SetGoal",
+        "jk3mp/game/NPC_goal.c:NPC_ClearGoal",
+        "jk3mp/game/NPC_goal.c:NPC_SetGoal",
+        "jk3mp/game/NPC_goal.c:SetGoal",
+        "jk3sp/game/NPC_goal.cpp:NPC_ClearGoal",
+        "jk3sp/game/NPC_goal.cpp:NPC_SetGoal",
+        "jk3sp/game/NPC_goal.cpp:SetGoal"
+      ],
+      "proposal": "npc.goal-stack"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Diagnostic NPC text does not select behavior.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_misc.cpp:Debug_NPCPrintf",
+        "jk2sp/game/NPC_misc.cpp:Debug_Printf",
+        "jk3mp/game/NPC_misc.c:Debug_NPCPrintf",
+        "jk3mp/game/NPC_misc.c:Debug_Printf",
+        "jk3sp/game/NPC_misc.cpp:Debug_NPCPrintf",
+        "jk3sp/game/NPC_misc.cpp:Debug_Printf"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Derive command direction and facing from route choices including sliding toward a goal.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_move.cpp:G_UcmdMoveForDir",
+        "jk2sp/game/NPC_move.cpp:NAV_GetLastMove",
+        "jk2sp/game/NPC_move.cpp:NPC_CheckCombatMove",
+        "jk2sp/game/NPC_move.cpp:NPC_GetMoveDirection",
+        "jk2sp/game/NPC_move.cpp:NPC_GetMoveDirectionAltRoute",
+        "jk2sp/game/NPC_move.cpp:NPC_GetMoveInformation",
+        "jk2sp/game/NPC_move.cpp:NPC_SlideMoveToGoal",
+        "jk3mp/game/NPC_move.c:G_UcmdMoveForDir",
+        "jk3mp/game/NPC_move.c:NAV_GetLastMove",
+        "jk3mp/game/NPC_move.c:NPC_CheckCombatMove",
+        "jk3mp/game/NPC_move.c:NPC_GetMoveDirection",
+        "jk3mp/game/NPC_move.c:NPC_GetMoveDirectionAltRoute",
+        "jk3mp/game/NPC_move.c:NPC_GetMoveInformation",
+        "jk3mp/game/NPC_move.c:NPC_SlideMoveToGoal",
+        "jk3sp/game/NPC_move.cpp:G_UcmdMoveForDir",
+        "jk3sp/game/NPC_move.cpp:NAV_GetLastMove",
+        "jk3sp/game/NPC_move.cpp:NPC_CheckCombatMove",
+        "jk3sp/game/NPC_move.cpp:NPC_GetMoveInformation",
+        "jk3sp/game/NPC_move.cpp:NPC_SlideMoveToGoal"
+      ],
+      "proposal": "npc.move-intent"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Apply an active motion track before ordinary locomotion.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_move.cpp:NPC_ApplyRoff",
+        "jk3mp/game/NPC_move.c:NPC_ApplyRoff",
+        "jk3sp/game/NPC_move.cpp:NPC_ApplyRoff"
+      ],
+      "parent": "mission.roff"
+    },
+    {
+      "disposition": "new",
+      "reason": "Test autonomous jump readiness, back up as needed and manage airborne pose and audio.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/NPC_move.cpp:NPC_CanTryJump",
+        "jk3sp/game/NPC_move.cpp:NPC_JumpAnimation",
+        "jk3sp/game/NPC_move.cpp:NPC_JumpBackingUp",
+        "jk3sp/game/NPC_move.cpp:NPC_JumpSound",
+        "jk3sp/game/NPC_move.cpp:NPC_Jumping"
+      ],
+      "proposal": "npc.navigation-jump"
+    },
+    {
+      "disposition": "new",
+      "reason": "Test the current path or requested direction against collision and movement constraints before committing travel. This is separate from cached edge revalidation.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_move.cpp:NPC_ClearPathToGoal",
+        "jk3mp/game/NPC_move.c:NPC_ClearPathToGoal"
+      ],
+      "proposal": "npc.direct-route"
+    },
+    {
+      "disposition": "new",
+      "reason": "Select vertical commands while traversing ladders.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_move.cpp:NPC_LadderMove",
+        "jk3mp/game/NPC_move.c:NPC_LadderMove",
+        "jk3sp/game/NPC_move.cpp:NPC_LadderMove"
+      ],
+      "proposal": "npc.ladder"
+    },
+    {
+      "disposition": "new",
+      "reason": "Resolve a controlled turret to the actor responsible for it when evaluating hostility.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/NPC_reactions.cpp:G_CheckControlledTurretEnemy"
+      ],
+      "proposal": "npc.turret-enemy"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "CheckAllClear and CheckPlayerAim are empty in the indexed variants.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_reactions.cpp:NPC_CheckAllClear",
+        "jk2sp/game/NPC_reactions.cpp:NPC_CheckPlayerAim",
+        "jk3mp/game/NPC_reactions.c:NPC_CheckAllClear",
+        "jk3mp/game/NPC_reactions.c:NPC_CheckPlayerAim",
+        "jk3sp/game/NPC_reactions.cpp:NPC_CheckAllClear",
+        "jk3sp/game/NPC_reactions.cpp:NPC_CheckPlayerAim"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Decide whether a use request triggers a response and select its speech.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_reactions.cpp:NPC_Respond",
+        "jk2sp/game/NPC_reactions.cpp:NPC_UseResponse",
+        "jk3mp/game/NPC_reactions.c:NPC_Respond",
+        "jk3mp/game/NPC_reactions.c:NPC_Use",
+        "jk3mp/game/NPC_reactions.c:NPC_UseResponse",
+        "jk3sp/game/NPC_reactions.cpp:NPC_Respond",
+        "jk3sp/game/NPC_reactions.cpp:NPC_UseResponse"
+      ],
+      "proposal": "npc.use-response"
+    },
+    {
+      "disposition": "new",
+      "reason": "Suppress the pain event under voice task or impact-death conditions and otherwise report relative health.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_reactions.cpp:NPC_SetPainEvent",
+        "jk3mp/game/NPC_reactions.c:NPC_SetPainEvent",
+        "jk3sp/game/NPC_reactions.cpp:NPC_SetPainEvent"
+      ],
+      "proposal": "npc.pain-voice"
+    },
+    {
+      "disposition": "new",
+      "reason": "Override gaze for a limited response interval rather than choosing an idle point of interest.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_reactions.cpp:NPC_TempLookTarget",
+        "jk3mp/game/NPC_reactions.c:NPC_TempLookTarget",
+        "jk3sp/game/NPC_reactions.cpp:NPC_TempLookTarget"
+      ],
+      "proposal": "npc.reactive-gaze"
+    },
+    {
+      "disposition": "new",
+      "reason": "Determine line of sight, facing coverage and distance eligibility separately from alert priority.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_senses.cpp:CanSee",
+        "jk2sp/game/NPC_senses.cpp:G_ClearLOS@1",
+        "jk2sp/game/NPC_senses.cpp:G_ClearLOS@2",
+        "jk2sp/game/NPC_senses.cpp:G_ClearLOS@3",
+        "jk2sp/game/NPC_senses.cpp:G_ClearLOS@4",
+        "jk2sp/game/NPC_senses.cpp:G_ClearLOS@5",
+        "jk2sp/game/NPC_senses.cpp:G_ClearLineOfSight",
+        "jk2sp/game/NPC_senses.cpp:InFOV@1",
+        "jk2sp/game/NPC_senses.cpp:InFOV@2",
+        "jk2sp/game/NPC_senses.cpp:InFOV@3",
+        "jk2sp/game/NPC_senses.cpp:InVisrange",
+        "jk2sp/game/NPC_senses.cpp:NPC_CheckVisibility",
+        "jk2sp/game/NPC_senses.cpp:NPC_GetHFOVPercentage",
+        "jk2sp/game/NPC_senses.cpp:NPC_GetVFOVPercentage",
+        "jk3mp/game/NPC_senses.c:CanSee",
+        "jk3mp/game/NPC_senses.c:G_ClearLOS",
+        "jk3mp/game/NPC_senses.c:G_ClearLOS2",
+        "jk3mp/game/NPC_senses.c:G_ClearLOS3",
+        "jk3mp/game/NPC_senses.c:G_ClearLOS4",
+        "jk3mp/game/NPC_senses.c:G_ClearLOS5",
+        "jk3mp/game/NPC_senses.c:G_ClearLineOfSight",
+        "jk3mp/game/NPC_senses.c:InFOV",
+        "jk3mp/game/NPC_senses.c:InFOV2",
+        "jk3mp/game/NPC_senses.c:InFOV3",
+        "jk3mp/game/NPC_senses.c:InVisrange",
+        "jk3mp/game/NPC_senses.c:NPC_CheckVisibility",
+        "jk3mp/game/NPC_senses.c:NPC_GetHFOVPercentage",
+        "jk3mp/game/NPC_senses.c:NPC_GetVFOVPercentage",
+        "jk3sp/game/NPC_senses.cpp:CanSee",
+        "jk3sp/game/NPC_senses.cpp:DotToSpot",
+        "jk3sp/game/NPC_senses.cpp:G_ClearLOS@1",
+        "jk3sp/game/NPC_senses.cpp:G_ClearLOS@2",
+        "jk3sp/game/NPC_senses.cpp:G_ClearLOS@3",
+        "jk3sp/game/NPC_senses.cpp:G_ClearLOS@4",
+        "jk3sp/game/NPC_senses.cpp:G_ClearLOS@5",
+        "jk3sp/game/NPC_senses.cpp:G_ClearLineOfSight",
+        "jk3sp/game/NPC_senses.cpp:InFOV@1",
+        "jk3sp/game/NPC_senses.cpp:InFOV@2",
+        "jk3sp/game/NPC_senses.cpp:InFOV@3",
+        "jk3sp/game/NPC_senses.cpp:InFOVFromPlayerView",
+        "jk3sp/game/NPC_senses.cpp:InVisrange",
+        "jk3sp/game/NPC_senses.cpp:NPC_CheckVisibility",
+        "jk3sp/game/NPC_senses.cpp:NPC_GetHFOVPercentage",
+        "jk3sp/game/NPC_senses.cpp:NPC_GetVFOVPercentage"
+      ],
+      "proposal": "npc.visibility"
+    },
+    {
+      "disposition": "new",
+      "reason": "Decide when a perceived event requires evasive action.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_senses.cpp:G_CheckForDanger",
+        "jk2sp/game/NPC_senses.cpp:NPC_CheckForDanger",
+        "jk3mp/game/NPC_senses.c:G_CheckForDanger",
+        "jk3mp/game/NPC_senses.c:NPC_CheckForDanger",
+        "jk3sp/game/NPC_senses.cpp:G_CheckForDanger",
+        "jk3sp/game/NPC_senses.cpp:NPC_CheckForDanger"
+      ],
+      "proposal": "npc.danger-response"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Scan alert senses and remove the oldest entry when capacity is reached.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_senses.cpp:NPC_CheckAlertEvents",
+        "jk2sp/game/NPC_senses.cpp:RemoveOldestAlert",
+        "jk3mp/game/NPC_senses.c:G_CheckSightEvents",
+        "jk3mp/game/NPC_senses.c:G_CheckSoundEvents",
+        "jk3mp/game/NPC_senses.c:NPC_CheckAlertEvents",
+        "jk3mp/game/NPC_senses.c:RemoveOldestAlert",
+        "jk3sp/game/NPC_senses.cpp:NPC_CheckAlertEvents",
+        "jk3sp/game/NPC_senses.cpp:RemoveOldestAlert"
+      ],
+      "parent": "npc.alert-pool"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Register a look-interest target.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_senses.cpp:SP_target_interest",
+        "jk3mp/game/NPC_senses.c:SP_target_interest",
+        "jk3sp/game/NPC_senses.cpp:SP_target_interest"
+      ],
+      "parent": "npc.interest-gaze"
+    },
+    {
+      "disposition": "new",
+      "reason": "Dispatch confusion sounds by NPC class.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_sounds.cpp:NPC_PlayConfusionSound",
+        "jk3mp/game/NPC_sounds.c:NPC_PlayConfusionSound",
+        "jk3sp/game/NPC_sounds.cpp:NPC_PlayConfusionSound"
+      ],
+      "proposal": "npc.confusion-speech"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "NPC command, scoring dump and manual spawn or kill diagnostics lie outside ordinary actor spawn decisions.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_spawn.cpp:NPC_Kill_f",
+        "jk2sp/game/NPC_spawn.cpp:NPC_PrintScore",
+        "jk2sp/game/NPC_spawn.cpp:NPC_Spawn_f",
+        "jk2sp/game/NPC_spawn.cpp:Svcmd_NPC_f",
+        "jk3mp/game/NPC_spawn.c:Cmd_NPC_f",
+        "jk3mp/game/NPC_spawn.c:NPC_Kill_f",
+        "jk3mp/game/NPC_spawn.c:NPC_PrintScore",
+        "jk3mp/game/NPC_spawn.c:NPC_Spawn_f",
+        "jk3sp/game/NPC_spawn.cpp:NPC_Kill_f",
+        "jk3sp/game/NPC_spawn.cpp:NPC_PrintScore",
+        "jk3sp/game/NPC_spawn.cpp:NPC_Spawn_f",
+        "jk3sp/game/NPC_spawn.cpp:Svcmd_NPC_f"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Initialize authored AI script flags and class-specific flee exemptions.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_spawn.cpp:NPC_DefaultScriptFlags",
+        "jk3mp/game/NPC_spawn.c:NPC_DefaultScriptFlags",
+        "jk3sp/game/NPC_spawn.cpp:G_ClassSetDontFlee",
+        "jk3sp/game/NPC_spawn.cpp:NPC_DefaultScriptFlags"
+      ],
+      "proposal": "npc.spawn-flags"
+    },
+    {
+      "disposition": "new",
+      "reason": "Apply arrival effects to the new NPC at spawn.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_spawn.cpp:NPC_SetFX_SpawnStates",
+        "jk3mp/game/NPC_spawn.c:NPC_SetFX_SpawnStates",
+        "jk3sp/game/NPC_spawn.cpp:NPC_SetFX_SpawnStates"
+      ],
+      "proposal": "npc.spawn-effects"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Initialize a campaign or server spawner, allocate NPC data and bind class-specific spawn behavior.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_spawn.cpp:NPC_Spawn",
+        "jk2sp/game/NPC_spawn.cpp:New_NPC_t",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_spawner",
+        "jk3mp/game/NPC_spawn.c:NPC_PrecacheType",
+        "jk3mp/game/NPC_spawn.c:NPC_Spawn",
+        "jk3mp/game/NPC_spawn.c:NPC_SpawnType",
+        "jk3mp/game/NPC_spawn.c:New_NPC_t",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_spawner",
+        "jk3sp/game/NPC_spawn.cpp:NPC_Spawn",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_spawner"
+      ],
+      "parent": "mission.spawn"
+    },
+    {
+      "disposition": "new",
+      "reason": "Route actor touches after spawning independently of definition lookup.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_spawn.cpp:NPC_TouchFunc",
+        "jk3mp/game/NPC_spawn.c:NPC_TouchFunc",
+        "jk3sp/game/NPC_spawn.cpp:NPC_TouchFunc"
+      ],
+      "proposal": "npc.touch-response"
+    },
+    {
+      "disposition": "new",
+      "reason": "Test occupancy and avoid visible shy spawns before creating the actor.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_spawn.cpp:NPC_ShySpawn",
+        "jk3mp/game/NPC_spawn.c:NPC_ShySpawn",
+        "jk3mp/game/NPC_spawn.c:NPC_SpotWouldTelefrag",
+        "jk3sp/game/NPC_spawn.cpp:NPC_SafeSpawn",
+        "jk3sp/game/NPC_spawn.cpp:NPC_ShySpawn"
+      ],
+      "proposal": "npc.spawn-safety"
+    },
+    {
+      "disposition": "new",
+      "reason": "Grant initial weapons based on team and class.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_spawn.cpp:NPC_SetWeapons",
+        "jk2sp/game/NPC_spawn.cpp:NPC_WeaponsForTeam",
+        "jk3mp/game/NPC_spawn.c:NPC_SetWeapons",
+        "jk3mp/game/NPC_spawn.c:NPC_WeaponsForTeam",
+        "jk3sp/game/NPC_spawn.cpp:NPC_SetWeapons",
+        "jk3sp/game/NPC_spawn.cpp:NPC_WeaponsForTeam"
+      ],
+      "proposal": "npc.start-weapons"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "SpawnEffect has no executable body in the indexed versions.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_spawn.cpp:NPC_SpawnEffect",
+        "jk3mp/game/NPC_spawn.c:NPC_SpawnEffect",
+        "jk3sp/game/NPC_spawn.cpp:NPC_SpawnEffect"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Precache and activate a configured vehicle spawner.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC_spawn.c:NPC_VehiclePrecache"
+      ],
+      "parent": "vehicle.profile"
+    },
+    {
+      "disposition": "new",
+      "reason": "Respond to a use event for an authored vehicle spawner.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC_spawn.c:NPC_VehicleSpawnUse",
+        "jk3sp/game/NPC_spawn.cpp:NPC_VehicleSpawnUse"
+      ],
+      "proposal": "vehicle.spawn-activation"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Select named Jedi profiles before forwarding to the standard spawner.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_Kyle",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Alora",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Kyle",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Tavion_New",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Alora",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Kothos",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Kyle",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Ragnos",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Rosh_Penin",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Tavion_New"
+      ],
+      "parent": "jedi.spawn"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Resolve named civilian, ally and mercenary NPC class aliases into spawner data.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_Bartender",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_BespinCop",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_Gran",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_ImpWorker",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_Imperial",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_Jan",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_Lando",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_MonMothma",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_MorganKatarn",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_Prisoner",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_Rebel",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_Reelo",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_Rodian",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_Tie_Pilot",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_Trandoshan",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_Ugnaught",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_Weequay",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Bartender",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_BespinCop",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Gran",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Human_Merc",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_ImpWorker",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Imperial",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Jan",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Jawa",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Lando",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_MonMothma",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_MorganKatarn",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Noghri",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Prisoner",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Rebel",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Reelo",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Rodian",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Tie_Pilot",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Trandoshan",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Ugnaught",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Weequay",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Bartender",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_BespinCop",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Chewbacca",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Gran",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Human_Merc",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_ImpWorker",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Imperial",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Jan",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Jawa",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Lando",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Lannik_Racto",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Merchant",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_MonMothma",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_MorganKatarn",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Noghri",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Player",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Prisoner",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Rax",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Rebel",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Reelo",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Rodian",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Tie_Pilot",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Trandoshan",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Ugnaught",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Weequay"
+      ],
+      "parent": "mission.spawn"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Prepare the Boba Fett spawn definition and assets.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_BobaFett"
+      ],
+      "parent": "npc.specialist-bounty"
+    },
+    {
+      "disposition": "new",
+      "reason": "Select Cultist and Reborn loadout variants using the authored spawn flags or type override.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Cultist",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Cultist_Commando",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Cultist_Saber",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Cultist_Saber_Powers",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Reborn_New",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Cultist",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Cultist_Commando",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Cultist_Saber",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Cultist_Saber_Powers",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Reborn_New"
+      ],
+      "proposal": "npc.cultist-profile"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Resolve the melee Cultist Destroyer profile before spawn.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Cultist_Destroyer",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Cultist_Destroyer"
+      ],
+      "parent": "jedi.destroyer"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Bind the autonomous walker type and assets.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_Droid_ATST",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Droid_ATST",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Droid_ATST"
+      ],
+      "parent": "vehicle.autonomous"
+    },
+    {
+      "disposition": "new",
+      "reason": "Route mechanical NPC class aliases to the selected droid definition and asset registration.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_Droid_Gonk",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_Droid_Interrogator",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_Droid_Mark1",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_Droid_Mark2",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_Droid_Probe",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_Droid_Protocol",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_Droid_R2D2",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_Droid_R5D2",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_Droid_Remote",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_Droid_Seeker",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_Droid_Sentry",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Droid_Gonk",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Droid_Interrogator",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Droid_Mark1",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Droid_Mark2",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Droid_Probe",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Droid_Protocol",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Droid_R2D2",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Droid_R5D2",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Droid_Remote",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Droid_Seeker",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Droid_Sentry",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Droid_Assassin",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Droid_Gonk",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Droid_Interrogator",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Droid_Mark1",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Droid_Mark2",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Droid_Probe",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Droid_Protocol",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Droid_R2D2",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Droid_R5D2",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Droid_Remote",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Droid_Saber",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Droid_Seeker",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Droid_Sentry"
+      ],
+      "proposal": "npc.droid-profile"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Resolve the Galak profile in Outcast. The Academy placeholder does not establish a spawn path.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_Galak",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Galak"
+      ],
+      "parent": "npc.galak"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The indexed SP_NPC_Galak body is empty. This callback contributes no decision in this variant.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Galak"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Choose specialized infantry role and loadout from the trooper spawner.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_Stormtrooper",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_StormtrooperOfficer",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_SwampTrooper",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Snowtrooper",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Stormtrooper",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_StormtrooperOfficer",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_SwampTrooper",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_HazardTrooper",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_RocketTrooper",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Saboteur",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Snowtrooper",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Stormtrooper",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_StormtrooperOfficer",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_SwampTrooper"
+      ],
+      "proposal": "npc.trooper-profile"
+    },
+    {
+      "disposition": "new",
+      "reason": "Bind creature spawners to default or variant model and behavior profiles.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_MineMonster",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_Monster_Claw",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_Monster_Fish",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_Monster_Flier2",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_Monster_Glider",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_Monster_Howler",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_Monster_Lizard",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_Monster_Murjj",
+        "jk2sp/game/NPC_spawn.cpp:SP_NPC_Monster_Swamp",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_MineMonster",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Monster_Claw",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Monster_Fish",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Monster_Flier2",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Monster_Glider",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Monster_Howler",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Monster_Lizard",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Monster_Murjj",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Monster_Rancor",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Monster_Swamp",
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Monster_Wampa",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_MineMonster",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Monster_Claw",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Monster_Fish",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Monster_Flier2",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Monster_Glider",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Monster_Howler",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Monster_Lizard",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Monster_Murjj",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Monster_Mutant_Rancor",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Monster_Rancor",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Monster_Sand_Creature",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Monster_Swamp",
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Monster_Wampa"
+      ],
+      "proposal": "npc.creature-profile"
+    },
+    {
+      "disposition": "new",
+      "reason": "SP_NPC_Tusken selects the server sniper or ordinary Tusken by flags without the campaign staff AI.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC_spawn.c:SP_NPC_Tusken"
+      ],
+      "proposal": "npc.trooper-profile"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Resolve the Tusken spawner's equipment variant.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/NPC_spawn.cpp:SP_NPC_Tusken"
+      ],
+      "parent": "npc.specialist-tusken"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The Academy server hook returns 1 without binding the saber. The source FIXME specifically leaves client notification unimplemented.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC_spawn.c:WP_SetSaberModel"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Parse animation event blocks and test active frame ranges.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/NPC_stats.cpp:CG_CheckAnimFrameForEventType",
+        "jk3sp/game/NPC_stats.cpp:G_ParseAnimationEvtFile",
+        "jk3sp/game/NPC_stats.cpp:ParseAnimationEvtBlock"
+      ],
+      "proposal": "npc.animation-events"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Resolve model-specific animation dependencies during precache.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_stats.cpp:G_ParseAnimFileSet",
+        "jk2sp/game/NPC_stats.cpp:NPC_Precache",
+        "jk2sp/game/NPC_stats.cpp:NPC_PrecacheAnimationCFG",
+        "jk3mp/game/NPC_stats.c:NPC_Precache",
+        "jk3mp/game/NPC_stats.c:NPC_PrecacheAnimationCFG",
+        "jk3sp/game/NPC_stats.cpp:CG_NPC_Precache",
+        "jk3sp/game/NPC_stats.cpp:G_ParseAnimFileSet",
+        "jk3sp/game/NPC_stats.cpp:NPC_PrecacheAnimationCFG",
+        "jk3sp/game/NPC_stats.cpp:NPC_PrecacheByClassName"
+      ],
+      "parent": "npc.animation-library"
+    },
+    {
+      "disposition": "new",
+      "reason": "Translate NPC data tokens to class, rank, team, saber color and movement parameters.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_stats.cpp:G_ParseLiteral",
+        "jk2sp/game/NPC_stats.cpp:MoveTypeNameToEnum",
+        "jk2sp/game/NPC_stats.cpp:NPC_LoadParms",
+        "jk2sp/game/NPC_stats.cpp:NPC_ParseParms",
+        "jk2sp/game/NPC_stats.cpp:TranslateClassName",
+        "jk2sp/game/NPC_stats.cpp:TranslateRankName",
+        "jk2sp/game/NPC_stats.cpp:TranslateSaberColor",
+        "jk2sp/game/NPC_stats.cpp:TranslateTeamName",
+        "jk3mp/game/NPC_stats.c:NPC_LoadParms",
+        "jk3mp/game/NPC_stats.c:NPC_ParseParms",
+        "jk3mp/game/NPC_stats.c:TranslateRankName",
+        "jk3sp/game/NPC_stats.cpp:G_ParseLiteral",
+        "jk3sp/game/NPC_stats.cpp:MoveTypeNameToEnum",
+        "jk3sp/game/NPC_stats.cpp:NPC_LoadParms",
+        "jk3sp/game/NPC_stats.cpp:NPC_ParseParms",
+        "jk3sp/game/NPC_stats.cpp:TranslateRankName",
+        "jk3sp/game/NPC_stats.cpp:TranslateSaberColor"
+      ],
+      "proposal": "npc.profile-parse"
+    },
+    {
+      "disposition": "new",
+      "reason": "Select a randomized appearance from eligible model and color choices. Academy uses an empty hook.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_stats.cpp:NPC_BuildRandom",
+        "jk3mp/game/NPC_stats.c:NPC_BuildRandom"
+      ],
+      "proposal": "npc.random-appearance"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The indexed NPC_BuildRandom body is empty. This callback contributes no decision in this variant.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/NPC_stats.cpp:NPC_BuildRandom"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Register class-specific Jawa and weapon dependencies for spawned NPCs.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_stats.cpp:NPC_PrecacheWeapons",
+        "jk3mp/game/NPC_stats.c:NPC_PrecacheWeapons",
+        "jk3sp/game/NPC_stats.cpp:NPC_Jawa_Precache",
+        "jk3sp/game/NPC_stats.cpp:NPC_PrecacheWeapons"
+      ],
+      "proposal": "npc.loadout-precache"
+    },
+    {
+      "disposition": "new",
+      "reason": "Derive the NPC reaction interval from actor configuration.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_stats.cpp:NPC_ReactionTime",
+        "jk3mp/game/NPC_stats.c:NPC_ReactionTime",
+        "jk3sp/game/NPC_stats.cpp:NPC_ReactionTime"
+      ],
+      "proposal": "npc.reaction-time"
+    },
+    {
+      "disposition": "new",
+      "reason": "Resolve entity spots or skeletal attachment transforms and test nearby entities or range.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_utils.cpp:CalcEntitySpot",
+        "jk3mp/game/NPC_utils.c:CalcEntitySpot",
+        "jk3mp/game/NPC_utils.c:G_GetBoltPosition",
+        "jk3mp/game/NPC_utils.c:NPC_EnemyRangeFromBolt",
+        "jk3mp/game/NPC_utils.c:NPC_EntRangeFromBolt",
+        "jk3mp/game/NPC_utils.c:NPC_GetEntsNearBolt",
+        "jk3sp/game/NPC_utils.cpp:CalcEntitySpot",
+        "jk3sp/game/NPC_utils.cpp:G_GetBoltPosition",
+        "jk3sp/game/NPC_utils.cpp:G_GetEntsNearBolt",
+        "jk3sp/game/NPC_utils.cpp:NPC_EnemyRangeFromBolt",
+        "jk3sp/game/NPC_utils.cpp:NPC_EntRangeFromBolt",
+        "jk3sp/game/NPC_utils.cpp:NPC_GetEntsNearBolt"
+      ],
+      "proposal": "npc.bolt-range"
+    },
+    {
+      "disposition": "new",
+      "reason": "Validate a candidate and choose between players and nearby enemies before replacing an active opponent.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_utils.cpp:NPC_CheckEnemyExt",
+        "jk2sp/game/NPC_utils.cpp:NPC_FindEnemy",
+        "jk2sp/game/NPC_utils.cpp:NPC_FindNearestEnemy",
+        "jk2sp/game/NPC_utils.cpp:NPC_FindPlayer",
+        "jk2sp/game/NPC_utils.cpp:NPC_PickEnemyExt",
+        "jk2sp/game/NPC_utils.cpp:NPC_ValidEnemy",
+        "jk3mp/game/NPC_utils.c:NPC_CheckEnemyExt",
+        "jk3mp/game/NPC_utils.c:NPC_FindEnemy",
+        "jk3mp/game/NPC_utils.c:NPC_FindNearestEnemy",
+        "jk3mp/game/NPC_utils.c:NPC_FindPlayer",
+        "jk3mp/game/NPC_utils.c:NPC_PickEnemyExt",
+        "jk3mp/game/NPC_utils.c:NPC_ValidEnemy",
+        "jk3sp/game/NPC_utils.cpp:G_ValidEnemy",
+        "jk3sp/game/NPC_utils.cpp:NPC_CheckEnemyExt",
+        "jk3sp/game/NPC_utils.cpp:NPC_FindEnemy",
+        "jk3sp/game/NPC_utils.cpp:NPC_FindNearestEnemy",
+        "jk3sp/game/NPC_utils.cpp:NPC_FindPlayer",
+        "jk3sp/game/NPC_utils.cpp:NPC_PickEnemyExt",
+        "jk3sp/game/NPC_utils.cpp:NPC_ValidEnemy"
+      ],
+      "proposal": "npc.enemy-search"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Request jet flight and query whether it is active.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3sp/game/NPC_utils.cpp:JET_FlyStart",
+        "jk3sp/game/NPC_utils.cpp:JET_Flying"
+      ],
+      "parent": "npc.jet-cycle"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Adjust firing direction and deliberate aim spread.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_utils.cpp:NPC_AimWiggle",
+        "jk2sp/game/NPC_utils.cpp:NPC_UpdateFiringAngles",
+        "jk2sp/game/NPC_utils.cpp:NPC_UpdateShootAngles",
+        "jk3mp/game/NPC_utils.c:NPC_AimWiggle",
+        "jk3mp/game/NPC_utils.c:NPC_UpdateFiringAngles",
+        "jk3mp/game/NPC_utils.c:NPC_UpdateShootAngles",
+        "jk3sp/game/NPC_utils.cpp:NPC_AimWiggle",
+        "jk3sp/game/NPC_utils.cpp:NPC_UpdateFiringAngles",
+        "jk3sp/game/NPC_utils.cpp:NPC_UpdateShootAngles"
+      ],
+      "parent": "npc.aim"
+    },
+    {
+      "disposition": "new",
+      "reason": "Check extended attack eligibility before firing.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_utils.cpp:NPC_CheckCanAttackExt",
+        "jk3mp/game/NPC_utils.c:NPC_CheckCanAttackExt",
+        "jk3sp/game/NPC_utils.cpp:NPC_CheckCanAttackExt"
+      ],
+      "proposal": "npc.attack-admission"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Check charm expiration and restore ordinary behavior.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_utils.cpp:NPC_CheckCharmed",
+        "jk3mp/game/NPC_utils.c:NPC_CheckCharmed"
+      ],
+      "parent": "force.trick"
+    },
+    {
+      "disposition": "new",
+      "reason": "Validate or clear an existing look target separately from idle interest point scoring.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_utils.cpp:NPC_CheckLookTarget",
+        "jk2sp/game/NPC_utils.cpp:NPC_ClearLookTarget",
+        "jk3mp/game/NPC_utils.c:NPC_CheckLookTarget",
+        "jk3mp/game/NPC_utils.c:NPC_ClearLookTarget",
+        "jk3sp/game/NPC_utils.cpp:NPC_CheckLookTarget",
+        "jk3sp/game/NPC_utils.cpp:NPC_ClearLookTarget"
+      ],
+      "proposal": "npc.reactive-gaze"
+    },
+    {
+      "disposition": "new",
+      "reason": "Check whether another actor is looking at this NPC.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC_utils.c:NPC_SomeoneLookingAtMe"
+      ],
+      "proposal": "npc.watched"
+    },
+    {
+      "disposition": "new",
+      "reason": "Reconsider a closer player than the current enemy. The MP stub always declines.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_utils.cpp:NPC_CheckPlayerDistance",
+        "jk3sp/game/NPC_utils.cpp:NPC_CheckPlayerDistance"
+      ],
+      "proposal": "npc.reconsider-player"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The server distance helper always returns false and cannot reconsider the player.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC_utils.c:NPC_CheckPlayerDistance"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Resolve line-of-sight variants used by NPC target scans.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_utils.cpp:NPC_TargetVisible",
+        "jk3mp/game/NPC_utils.c:NPC_ClearLOS",
+        "jk3mp/game/NPC_utils.c:NPC_ClearLOS2",
+        "jk3mp/game/NPC_utils.c:NPC_ClearLOS3",
+        "jk3mp/game/NPC_utils.c:NPC_ClearLOS4",
+        "jk3mp/game/NPC_utils.c:NPC_ClearLOS5",
+        "jk3mp/game/NPC_utils.c:NPC_TargetVisible",
+        "jk3sp/game/NPC_utils.cpp:NPC_TargetVisible"
+      ],
+      "proposal": "npc.visibility"
+    },
+    {
+      "disposition": "new",
+      "reason": "Update heading toward an enemy, entity or position.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_utils.cpp:NPC_FaceEnemy",
+        "jk2sp/game/NPC_utils.cpp:NPC_FaceEntity",
+        "jk2sp/game/NPC_utils.cpp:NPC_FacePosition",
+        "jk2sp/game/NPC_utils.cpp:NPC_UpdateAngles",
+        "jk3mp/game/NPC_utils.c:NPC_FaceEnemy",
+        "jk3mp/game/NPC_utils.c:NPC_FaceEntity",
+        "jk3mp/game/NPC_utils.c:NPC_FacePosition",
+        "jk3mp/game/NPC_utils.c:NPC_UpdateAngles",
+        "jk3sp/game/NPC_utils.cpp:NPC_FaceEnemy",
+        "jk3sp/game/NPC_utils.cpp:NPC_FaceEntity",
+        "jk3sp/game/NPC_utils.cpp:NPC_FacePosition",
+        "jk3sp/game/NPC_utils.cpp:NPC_UpdateAngles"
+      ],
+      "proposal": "npc.facing"
+    },
+    {
+      "disposition": "new",
+      "reason": "Set skeletal angles or switch individual model surfaces on the NPC.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk3mp/game/NPC_utils.c:NPC_SetBoneAngles",
+        "jk3mp/game/NPC_utils.c:NPC_SetSurfaceOnOff"
+      ],
+      "proposal": "npc.model-overrides"
+    },
+    {
+      "disposition": "new",
+      "reason": "Count live members and estimate team strength before group decisions.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-actors",
+      "definitions": [
+        "jk2sp/game/NPC_utils.cpp:SetTeamNumbers",
+        "jk3mp/game/NPC_utils.c:SetTeamNumbers",
+        "jk3sp/game/NPC_utils.cpp:SetTeamNumbers"
+      ],
+      "proposal": "npc.team-strength"
     }
   ],
   "responsibilities": [
