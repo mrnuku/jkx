@@ -452,3 +452,33 @@ The campaign build contains `JK2_MODE` branches in the shared UI source. Trace t
 - excluded · JK2MP × 25 · `COM_BeginParseSession`, `GetIDForString`, `SkipWhitespace`. Legacy lexical readers, path splitting, ID lookup and info-string encoding support module data interchange. Consumers own accepted values and defaults.
 - excluded · JK2MP × 13 · `Com_sprintf`, `Q_strcat`, `Q_strupr`. Case folding, string formatting and character predicates implement shared C runtime services.
 - excluded · JK2MP × 48, JK3MP × 2 · `AddPointToBounds`, `PlaneFromPoints`, `tri_tri_intersect`. Vector arithmetic, angle normalization, packing and low-level plane or triangle predicates supply numeric primitives. Collision acceptance and movement thresholds remain at the query callers.
+
+### Retail first encounters
+
+Trace Saga from `InitSagaMode` through target activation and Siege from team class registration through `SiegeBeginRound`. A `SiegeRespawn` team correction is distinct from a reinforcement clock. `G_SetFighterVehicleFunctions` installs movement and game callbacks. The campaign rail grid has a separate occupancy decision. JKX Siege and mount integration history includes `4810a7b07` and `f47158697`. Fighter proposals retain future scope.
+
+- new `modes.objective-notice` · JK2MP × 1, JK3MP × 1 · `BroadcastObjectiveCompletion`. Select the receiving clients and transmit the completed team objective. Compare Saga and Siege payloads independently of winning points.
+- new `modes.saga-round` · JK2MP × 7 · `InitSagaMode`, `SagaRoundComplete`, `sagaTriggerUse`. Load the map .saga file only for GT_SAGA and advance the corresponding team objective chain to the winning condition.
+- new `modes.saga-notice` · JK2MP × 2 · `SagaBroadcast_OBJECTIVECOMPLETE`, `SagaBroadcast_ROUNDOVER`. Notify the team and client of objective and round completion through the Saga message path.
+- new `modes.objective-award` · JK2MP × 1, JK3MP × 1 · `AddSagaWinningTeamPoints`, `AddSiegeWinningTeamPoints`. Credit eligible members of the winning side independently of round activation.
+- supporting `modes.siege-round` · JK3MP × 9 · `G_SiegeGetCompletionStatus`, `SiegeBeginRound`, `siegeEndUse`. Track team objective completion and route final target use into the active Siege round.
+- supporting `modes.siege-class` · JK3MP × 2 · `G_SiegeRegisterWeaponsAndHoldables`, `G_ValidateSiegeClassForTeam`. Check team class eligibility and register required equipment for eligible classes.
+- new `modes.siege-undo` · JK3MP × 2 · `SP_info_siege_decomplete`, `decompTriggerUse`. Reverse an already completed objective when the authored decomplete trigger fires.
+- new `modes.siege-switch` · JK3MP × 3 · `SiegeClearSwitchData`, `SiegeDoTeamAssign`, `SiegeTeamSwitch`. Carry side-switch state into the next round and clear it after assignment.
+- new `modes.siege-round-spawn` · JK3MP × 1 · `SiegeRespawn`. At round start, switch to siegeDesiredTeam when it differs from sessionTeam and call ClientSpawn otherwise.
+- new `presentation.siege-radar` · JK3MP × 2 · `SP_info_siege_radaricon`, `SiegeIconUse`. Expose or withdraw an authored objective radar marker on activation.
+- supporting `modes.siege-round` · JK3MP × 2 · `SiegeBroadcast_OBJECTIVECOMPLETE`, `SiegeBroadcast_ROUNDOVER`. Forward Siege objective and round results from authoritative state to the announcement path.
+- new `modes.siege-carry` · JK3MP × 5 · `SP_misc_siege_item`, `SiegeItemThink`, `SiegeItemUse`. Bind a mission item to an eligible carrier and manage its use and release separately from objective counters.
+- new `modes.siege-item-return` · JK3MP × 2 · `SiegeItemRespawnEffect`, `SiegeItemRespawnOnOriginalSpot`. Reset the objective item at its authored point and emit respawn feedback.
+- new `modes.siege-item-damage` · JK3MP × 2 · `SiegeItemDie`, `SiegeItemPain`. Respond to damage or destruction of the carried or loose objective object independently of a brush target.
+- excluded · JK3MP × 1, JK3SP × 1 · `AnimateRiders`. The indexed fighter rider animation callbacks have no active body. Separate seat and vehicle animations still require review.
+- supporting `vehicle.fighter-turn` · JK3MP × 8, JK3SP × 3 · `FighterPitchAdjust`, `FighterYawAdjust`, `ProcessOrientCommands`. Resolve orientation commands and damp angular movement under fighter turn limits. Alternative preprocessor implementations remain separate anchors.
+- supporting `vehicle.fighter-landing` · JK3MP × 2, JK3SP × 2 · `FighterIsLanding`, `FighterOverValidLandingSurface`. Determine whether the surface and approach permit a landing before testing the stopped condition.
+- new `vehicle.fighter-boarding` · JK3MP × 1, JK3SP × 1 · `Board`. Apply fighter boarding state only after the base seat operation succeeds.
+- new `vehicle.fighter-control` · JK3MP × 6, JK3SP × 6 · `BG_FighterUpdate`, `FighterSuspended`, `Update`. Interpret thrust and update airborne state across launch, suspension and space flight. Prediction and server update each need separate comparison.
+- new `vehicle.fighter-failure` · JK3MP × 3, JK3SP × 3 · `FighterDamageRoutine`, `FighterNoseMalfunctionCheck`, `FighterWingMalfunctionCheck`. Change fighter control after component damage and evaluate wing and nose malfunction conditions.
+- new `vehicle.fighter-animation` · JK3MP × 1, JK3SP × 1 · `AnimateVehicle`. Select vehicle animation from flight and landing state independently of rider animation.
+- supporting `vehicle.profile` · JK3MP × 2, JK3SP × 2 · `G_CreateFighterNPC`, `G_SetFighterVehicleFunctions`. Resolve the fighter implementation and install movement, seat and game-side callbacks.
+- new `world.rail-occupancy` · JK3SP × 6 · `CRailTrack::InsertMoverInCells`, `CRailTrack::Update`, `SnapVectorToGrid`. Quantize positions into rail cells, test candidate occupancy and insert movers while advancing track traffic.
+- new `world.rail-lock` · JK3SP × 2 · `Rail_LockCenterOfTrack`, `Rail_UnLockCenterOfTrack`. Reserve or release the central corridor independently of vehicle spawn timing.
+- supporting `world.rail-schedule` · JK3SP × 10 · `Initialize@1`, `SP_rail_mover`, `Setup@3`. Build the track, lane and mover configuration used by Rail_Update and reset it with the level.
