@@ -193,6 +193,22 @@ Counts use one assignment per responsibility and variant. A blocked outcome plac
 - Two [MP explosion feedback](../jkx-presentation-source-inventory.md#implementation-presentation-explosion-view) blockers became confirmed gaps. Thermal effects request attenuated shake, but the view callback only enables screen shake in SP. The MP controller pulse has a different result.
 - Other dependency examples include unsupported fighter profiles and absent server NPC activation. The review grants no full implementation or live qualification. Earlier runtime records retain their original scope.
 
+##### Follow-up on the 412 blocked comparisons
+
+At `48f4d53fa`, the blocked column above covered 277 distinct responsibilities. Each assignment had one blocked outcome. This table counts the disposition of that outcome alone.
+
+| Variant | Reviewed | Partial execution | Missing | Inactive retail path | Still blocked |
+|---|---:|---:|---:|---:|---:|
+| JK2SP | 53 | 14 | 25 | 14 | 0 |
+| JK2MP | 65 | 8 | 49 | 8 | 0 |
+| JK3SP | 82 | 10 | 58 | 14 | 0 |
+| JK3MP | 212 | 9 | 184 | 19 | 0 |
+| Total | 412 | 41 | 316 | 55 | 0 |
+
+- The [unmapped review](../jkx-sourcemap.md#unmapped-review) counts whole assignments. Both MP player roll rows still have a missing outcome alongside the inactive opponent exception. This leaves 1,287 reviewed missing and 53 wholly inactive assignments without targets. The 17 blocked outcomes in already mapped rows remain outside this review.
+- Callers and state producers distinguish inactive code from missing features. For example, Outcast MP routes zoom through binoculars and never invokes the old zoom handlers. Academy MP does allocate NPC clients, while the JKX campaign spawner rejects MP. The latter is a dependency for multiple missing decisions.
+- Partial mappings cover native world reset, Academy hilt restoration and presentation. The review added 25 mappings with 48 references to 28 distinct functions. Clangd 23.1.7 resolved all new references. Unchanged targets reused prior checks. All pre-existing mappings, source lists, references and unrelated variant records were compared with the starting revision. No implementation or gameplay verification credit changed.
+
 For JKX-first proposals retain the complete original `reverseDiscovery` evidence. Record the original ID in `reverseConsolidation` with its sorted decision definitions, four-variant crosswalk reference and canonical responsibility. Use `extension` only for additions with no retail decision to score. Link narrower adaptations to the existing decision they implement. Recheck the target when the definition set changes. A consolidated proposal retains its original name for traceability. The dashboard resolves it before counting pending proposals and registered decisions.
 
 Compare the observable decision with existing outcomes before adding weight. Preserve each original proposal in the register's `consolidation` index with its final target, crosswalk heading and original source definitions. A supporting definition may join an existing decision without changing that decision's reviewed blocks. Every original definition must remain connected to its target. Preserve variant differences and source evidence in the owning crosswalk.
