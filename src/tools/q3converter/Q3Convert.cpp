@@ -832,6 +832,7 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 		*opaqueOccluder = false;
 	}
 	materialSettings_t settings;
+	settings.academyWater				   = outputNamespace.academy;
 	settings.brushBlendWeights			   = terrainBlend != NULL;
 	settings.brushVertexLight			   = brushVertexLight;
 	settings.noSelfShadow				   = noSelfShadow;

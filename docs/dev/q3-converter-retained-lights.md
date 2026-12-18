@@ -159,6 +159,28 @@ in the original profile reduced the inherited 1024 request to 512.
 | 2048 | 8192 | 2.02 ms | 1.66 ms |
 | 4096 | 16384 | 3.30 ms | 2.80 ms |
 
+### Academy water
+
+The native Academy material exporter keeps the original blended layers and adds
+a Water.glsl pass to Water_Yavin2, lakewater and wfall. The first and last
+scroll stages drive the two normal samples. Only the basin requests a planar
+reflection. When a liquid brush batches walls before its horizontal cap, the
+renderer looks for an upward triangle at the upper bound. Ordinary mirrors
+keep their existing plane selection. The multi-level river and waterfall
+sample the current frame at two distortion scales instead of sharing a
+reflection plane.
+
+Use `needCurrentRender` at `sort medium` so refraction precedes close effects
+such as saber blades. Bind the clamp to `currentRenderTextureScale`. A fixed
+power-of-two correction on a native 2160-line image clamps sampling above
+2160/4096 of the frame to one row, leaving vertical streaks on the river.
+
+For an existing retail conversion, close the game and run
+`python tools/build/convert_yavin.py --q4 <root> --academy <GameData/base> water --map yavin1b`.
+Repeat with `--map yavin1` for the opening. The command checks published hashes,
+runs native material conversion and verifies the image bytes before replacing
+the three declarations. It leaves geometry, collision and lighting intact.
+
 ### Software vegetation wind
 
 After publishing Yavin, `convert_yavin.py --q4 <root> --academy <GameData/base> vegetation`

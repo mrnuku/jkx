@@ -125,7 +125,7 @@ Returns the plane for the first triangle in the surface
 FIXME: check for degenerate triangle?
 =============
 */
-static void R_PlaneForSurface( const srfTriangles_t *tri, idPlane &plane ) {
+static void R_PlaneForSurface( const srfTriangles_t *tri, idPlane &plane, bool waterReflection ) {
 	idVec3 v1, v2, v3;
 
 	if ( tri == NULL || tri->numIndexes < 3
@@ -138,6 +138,26 @@ static void R_PlaneForSurface( const srfTriangles_t *tri, idPlane &plane ) {
 	}
 
 	plane.FromPoints( v1, v2, v3 );
+	// A liquid volume may batch its walls and bottom before the waterline.
+	// Only the upward-facing cap defines the reflection, regardless of winding
+	// on the two-sided back faces. Retain the ordinary plane for sloped sheets.
+	if ( waterReflection && plane.Normal( ).z < 0.999f ) {
+		for ( int i = 3; i + 2 < tri->numIndexes; i += 3 ) {
+			if ( !R_GetSubviewVertexPosition( tri, tri->indexes[ i ], v1 ) ||
+				 !R_GetSubviewVertexPosition( tri, tri->indexes[ i + 1 ], v2 ) ||
+				 !R_GetSubviewVertexPosition( tri, tri->indexes[ i + 2 ], v3 ) ) {
+				continue;
+			}
+			if ( v1.z != tri->bounds[ 1 ].z || v2.z != v1.z || v3.z != v1.z ) {
+				continue;
+			}
+			idPlane cap;
+			if ( cap.FromPoints( v1, v2, v3 ) && cap.Normal( ).z > 0.999f ) {
+				plane = cap;
+				break;
+			}
+		}
+	}
 }
 
 /*
@@ -276,7 +296,7 @@ bool R_PreciseCullSurface( const drawSurf_t *drawSurf, idBounds &ndcBounds ) {
 R_MirrorViewBySurface
 ========================
 */
-static viewDef_t *R_MirrorViewBySurface( drawSurf_t *drawSurf ) {
+static viewDef_t *R_MirrorViewBySurface( drawSurf_t *drawSurf, bool waterReflection = false ) {
 	viewDef_t		*parms;
 	orientation_t	surface, camera;
 	idPlane			originalPlane, plane;
@@ -292,7 +312,7 @@ static viewDef_t *R_MirrorViewBySurface( drawSurf_t *drawSurf ) {
 	R_ResetSubviewTemporalState( parms );
 
 	// create plane axis for the portal we are seeing
-	R_PlaneForSurface( drawSurf->geo, originalPlane );
+	R_PlaneForSurface( drawSurf->geo, originalPlane, waterReflection );
 	R_LocalPlaneToGlobal( drawSurf->space->modelMatrix, originalPlane, plane );
 
 	surface.origin = plane.Normal() * -plane[3];
@@ -486,7 +506,7 @@ void R_ReflectionRender( drawSurf_t *surf, textureStage_t *stage, idScreenRect s
 		return;
 	}
 
-	parms = R_MirrorViewBySurface( surf );
+	parms = R_MirrorViewBySurface( surf, ( surf->material->GetContentFlags( ) & CONTENTS_WATER ) != 0 );
 	if ( !parms ) {
 		return;
 	}
