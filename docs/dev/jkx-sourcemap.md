@@ -106,7 +106,7 @@ Of 2,313 indexed functions under `src/game/jkx/`, 680 have an owner or block lin
 
 Run `--discover-jkx` for the local function inventory, Git line attribution and caller leads. Only explicit review records identify JKX policy. Links, file locations and lexical calls do not establish ownership or behavior. Unlisted variants remain unassessed by this pass.
 
-Across titles, 1044 functions supply JKX decisions, 466 support them, 113 involve mixed policy and 11 need further investigation. Pending entries without a known variant appear only in the overall count. Linked functions can also have reverse findings.
+Across titles, 1,044 functions supply JKX decisions, 466 support them, 113 involve mixed policy and 11 need further investigation. Pending entries without a known variant contribute only to the overall count. Linked functions can also have reverse findings.
 
 JKX decisions touch 213 registered responsibilities and 100 proposals outside the scored register. Each row counts distinct JKX decision functions. Proposal names use the subsystem prefix in the first column.
 
@@ -127,6 +127,16 @@ JKX decisions touch 213 registered responsibilities and 100 proposals outside th
 | modes | 0 | 2 | 0 | 14 | `siege-brush-damage`, `siege-pain-trigger` |
 | bots | 0 | 28 | 0 | 34 | `camp-hold`, `team-aid` |
 | vehicle | 7 | 0 | 55 | 0 | `pilot-traffic`, `strafe-ram`, `weapon-recharge` |
+
+### Unresolved JKX callers
+
+- `vehicle/Boarding.h` · `VehicleVariant` — No production reference to the vehicle variant wrapper. Assertions alone cannot establish gameplay dispatch.
+- `weapon/SaberMoveController.cpp` · `jkxSaberMoveController::ProbeVictims` — Diagnostic probe only. No ordinary combat consumer established.
+- `weapon/SaberMoveController.cpp` · `jkxSaberMoveController::Start` — No verified runtime call to the start-quadrant wrapper. AttackMoveForQuad is consumed directly.
+- `weapon/SaberMoveData.h` · `SpecialDamageWindow` — No production caller of aggregate special damage window. Direct flip checks reviewed separately.
+- `weapon/SaberPresentation.h` · `jkxSaberPresentation@2`, `operator=` — Deleted copy operations enforce render handle ownership and have no runtime caller.
+- `weapon/SaberSweep.h` · `SaberQuadrantName`, `SaberStrikeEnd`, `TraceSaberSweep` — No active gameplay callers found for quadrant naming, opposite endpoint or generic sweep template.
+- `weapon/WeaponPresentation.h` · `jkxWeaponPresentation@2`, `operator=` — Copy operations are deleted. No executable caller or retail copy behavior.
 
 ## Subsystems
 

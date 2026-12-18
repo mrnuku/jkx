@@ -200,9 +200,9 @@ def summary(sm, rows, detailed=False):
         proposed = {d["responsibility"] for d in reviews if d.get("proposal")}
         registered = {d["responsibility"] for d in reviews if d["kind"] == "decision"} - proposed
         counts = [len({d["target"] for d in reviews if d["kind"] == kind}) for kind in KINDS]
-        lines.extend([f"Across titles, {counts[0]} functions supply JKX decisions, {counts[1]} support them, "
-                      f"{counts[2]} involve mixed policy and {counts[3]} need further investigation. "
-                      "Pending entries without a known variant appear only in the overall count. "
+        lines.extend([f"Across titles, {counts[0]:,} functions supply JKX decisions, {counts[1]:,} support them, "
+                      f"{counts[2]:,} involve mixed policy and {counts[3]:,} need further investigation. "
+                      "Pending entries without a known variant contribute only to the overall count. "
                       "Linked functions can also have reverse findings.", "",
                       f"JKX decisions touch {len(registered)} registered responsibilities and "
                       f"{len(proposed)} proposals outside the scored register. Each row counts distinct JKX decision functions. "
@@ -217,6 +217,17 @@ def summary(sm, rows, detailed=False):
                 labels = ", ".join(f"`{name}`" for name in names) or "—"
                 lines.append(f"| {area} | " + " | ".join(map(str, counts)) + f" | {labels} |")
         lines.append("")
+        pending = defaultdict(list)
+        for item in reviews:
+            if item["kind"] == "unresolved":
+                path, _, symbol = item["target"].partition(":")
+                pending[path.removeprefix(PREFIX), item["decision"]].append(symbol)
+        if pending:
+            lines.extend(["### Unresolved JKX callers", ""])
+            for (path, reason), symbols in sorted(pending.items()):
+                names = ", ".join(f"`{name}`" for name in sorted(symbols))
+                lines.append(f"- `{path}` · {names} — {reason}")
+            lines.append("")
     if detailed:
         for item in sorted(reviews, key=lambda d: (d["responsibility"], d["target"])):
             row = rows[item["target"]]
