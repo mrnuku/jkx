@@ -33,6 +33,10 @@ def consolidated(sm, register, rows):
                            or row.get("parent") == entry["target"]), f"{label} at {key}")
                 seen.add(key)
                 row["originalProposal"] = proposal
+                # The review establishes the retail scope only. The three
+                # reconciliation axes and implementation stay independent.
+                if entry["target"] in row["assigned"]:
+                    row["disposition"] = "mapped"
 
 
 def classify(sm, register, index, records, mapped, reviewed):

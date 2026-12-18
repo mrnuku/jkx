@@ -619,3 +619,447 @@ All four loading bars use a nine-tick span and end caps. [SpawnMapEntities](../.
 Both SP frame drivers request smoothing on the rising edge of Force Speed at intensity 0.75 for 5,000 ms. Camera updates also interpolate fade color, including after camera control returns. Compare a camera cut during an unfinished fade against ordinary gameplay before assigning equivalence. The scripted [camera vector handler](../../src/game/script/Script_Thread.cpp "idThread::Event_CameraVector") covers interpolation requests separately. Caption lookup accepts a direct reference or tries successive level prefixes. The two campaign client save hooks store Force and inventory selector indices in FPSL and IVSL. Academy also saves looping effect records and filenames for registration after load. Restoring a selected power and resuming its loop without a duplicate are independent checks.
 
 The SP primitive helpers support the responsibility tracked by [effect playback](../../src/game/client/ClientEffect.cpp "rvClientEffect::Play"). Raven reads muzzle point and direction for client attachments, records start and end times, optionally resets shader phase, tests start time, advances rotation by elapsed frame time and submits light parameters. Its FX pool tries a cached slot, scans for free entries and can recycle slot zero. This pool is separate from the local-entity list. Test effect saturation and attachment motion separately. These are source dispositions only.
+
+## Consolidated discovery scope
+
+### Scope presentation-actor-health-bars
+
+**Display health for eligible world entities** · `presentation.actor-health-bars`
+
+Health fraction on a target differs from local dials and reticle alignment.
+
+- **JK2SP** · excluded · Outcast SP lacks the per-frame CG_AddHealthBarEnt list.
+- **JK2MP** · excluded · Outcast MP crosshairs lack the entity health bar pass.
+- **JK3SP** · applies · CG_DrawHealthBars projects actors collected after CG_ClearHealthBarEnts. `cgame/cg_draw.cpp:CG_ClearHealthBarEnts`
+- **JK3MP** · applies · CG_DrawCrosshair calls CG_DrawHealthBar for a target with maxhealth and for vehicles. `cgame/cg_draw.c:CG_DrawHealthBar`
+
+Discovery evidence in [client scene discovery](jkx-presentation-source-inventory.md#client-scene-discovery).
+
+### Scope presentation-ambient-sets
+
+**Update map ambience at the listener** · `presentation.ambient-sets`
+
+Ambient set selection uses CS_AMBIENT_SET independently of forced music states.
+
+- **JK2SP** · applies · cg_view submits CS_AMBIENT_SET at the rendered origin. `cgame/cg_syscalls.cpp:cgi_S_UpdateAmbientSet`
+- **JK2MP** · excluded · Outcast MP lacks map ambient-set submission in cg_view.
+- **JK3SP** · applies · cgi_S_UpdateAmbientSet receives the current view origin. `cgame/cg_syscalls.cpp:cgi_S_UpdateAmbientSet`
+- **JK3MP** · applies · cg_view passes the configured set to S_UpdateAmbientSet. `cgame/cg_syscalls.c:trap_S_UpdateAmbientSet`
+
+Discovery evidence in [client and server service boundaries](jkx-systems-source-inventory.md#client-and-server-service-boundaries).
+
+### Scope presentation-automap
+
+**Gate the live team automap** · `presentation.automap`
+
+CG_DrawAutoMap uses team mode and alive/follow state separately from flag displays.
+
+- **JK2SP** · excluded · Outcast SP has no multiplayer team automap.
+- **JK2MP** · excluded · Outcast MP has no wireframe automap pass.
+- **JK3SP** · excluded · Academy SP has no multiplayer team automap.
+- **JK3MP** · applies · CG_DrawAutoMap rejects dead, spectator, following and non-team views. `cgame/cg_view.c:CG_DrawAutoMap`
+
+Discovery evidence in [client scene discovery](jkx-presentation-source-inventory.md#client-scene-discovery).
+
+### Scope presentation-boba-dust
+
+**Place Boba encounter dust near traced impacts** · `presentation.boba-dust`
+
+Boba_DustFallNear also runs on rocket damage, independently of choosing a bounty tactic.
+
+- **JK2SP** · excluded · Outcast lacks the BobaActive encounter.
+- **JK2MP** · excluded · Outcast MP has no campaign Boba deception.
+- **JK3SP** · applies · AI_BobaFett requests dust near the enemy and g_combat requests ten traces for rockets. `game/AI_BobaFett.cpp:Boba_DustFallNear`
+- **JK3MP** · excluded · Academy MP has no campaign BobaActive deception state.
+
+Discovery evidence in [native npc context discovery](jkx-npc-source-inventory.md#native-npc-context-discovery).
+
+### Scope presentation-break-effects
+
+**Choose break effects by material and size** · `presentation.break-effects`
+
+Glass and metal can emit together before fragment simulation. Brush removal controls collision separately.
+
+- **JK2SP** · applies · g_breakable calls CG_MiscModelExplosion for destruction bounds. `cgame/cg_effects.cpp:CG_MiscModelExplosion`
+- **JK2MP** · excluded · Outcast MP has surface explosions without the material-pair dispatcher.
+- **JK3SP** · applies · g_breakable sends absolute bounds and material to CG_MiscModelExplosion. `cgame/cg_effects.cpp:CG_MiscModelExplosion`
+- **JK3MP** · applies · cg_event decodes bounds, size and chunk type before CG_MiscModelExplosion. `cgame/cg_effects.c:CG_MiscModelExplosion`
+
+Discovery evidence in [client effects discovery](jkx-presentation-source-inventory.md#client-effects-discovery).
+
+### Scope presentation-brush-sound-stage
+
+**Select authored brush audio by mover phase** · `presentation.brush-sound-stage`
+
+Movement stages index a named sound set separately from listener ambience.
+
+- **JK2SP** · applies · CAS_GetBModelSound forwards set and stage to cgi_AS_GetBModelSound. `cgame/cg_ents.cpp:CAS_GetBModelSound`
+- **JK2MP** · excluded · Outcast MP has no AS_GetBModelSound service.
+- **JK3SP** · applies · CAS_GetBModelSound resolves the requested brush stage. `cgame/cg_ents.cpp:CAS_GetBModelSound`
+- **JK3MP** · applies · cg_event passes eventParm and cg_ents requests the middle stage. `cgame/cg_syscalls.c:trap_AS_GetBModelSound`
+
+Discovery evidence in [client effects discovery](jkx-presentation-source-inventory.md#client-effects-discovery).
+
+### Scope presentation-buffered-announcements
+
+**Schedule queued announcer sounds** · `presentation.buffered-announcements`
+
+CG_PlayBufferedSounds drains the sound buffer separately from voice chat and on-screen warmup.
+
+- **JK2SP** · excluded · Outcast SP has no multiplayer announcer queue.
+- **JK2MP** · applies · cg_view drains a due nonzero sound through trap_S_StartLocalSound. `cgame/cg_view.c:CG_PlayBufferedSounds`
+- **JK3SP** · excluded · Academy SP has no multiplayer announcer queue.
+- **JK3MP** · applies · cg_view plays queued local sounds on the soundTime deadline. `cgame/cg_view.c:CG_PlayBufferedSounds`
+
+Discovery evidence in [client effects discovery](jkx-presentation-source-inventory.md#client-effects-discovery).
+
+### Scope presentation-camera-fade
+
+**Continue a scripted fade after camera release** · `presentation.camera-fade` → `mission.fade`
+
+Follow the same mission.fade command through interpolation and completion. Q4 idPlayerView::ScreenFade runs during RenderPlayerView.
+
+- **JK2SP** · applies · cg_view invokes CGCam_UpdateFade even outside the camera path. `cgame/cg_camera.cpp:CGCam_UpdateFade`
+- **JK2MP** · excluded · Outcast MP has no campaign CGCam fade.
+- **JK3SP** · applies · CGCam_UpdateFade advances scripted RGBA after camera release. `cgame/cg_camera.cpp:CGCam_UpdateFade`
+- **JK3MP** · excluded · Academy MP has no campaign CGCam fade.
+
+Discovery evidence in [client camera and effect discovery](jkx-presentation-source-inventory.md#client-camera-and-effect-discovery).
+
+### Scope presentation-campaign-summary
+
+**Show mission statistics during campaign loading** · `presentation.campaign-summary`
+
+CG_MissionCompletion draws secret totals behind a mission status gate independently of generic load progress.
+
+- **JK2SP** · applies · cg_info checks cg_missionstatusscreen before CG_MissionCompletion. `cgame/cg_scoreboard.cpp:CG_MissionCompletion`
+- **JK2MP** · excluded · Outcast MP has no campaign mission status load screen.
+- **JK3SP** · excluded · Academy disables CG_MissionCompletion under #if 0 and exports statistics separately.
+- **JK3MP** · excluded · Academy MP has no campaign mission completion panel.
+
+Discovery evidence in [client transition discovery](jkx-presentation-source-inventory.md#client-transition-discovery).
+
+### Scope presentation-custom-sound
+
+**Resolve character-specific sound names** · `presentation.custom-sound`
+
+CG_CustomSound chooses a model sound or ordinary registration before any scripted speech timing.
+
+- **JK2SP** · applies · CG_CustomSound resolves Outcast actor tokens. `cgame/cg_players.cpp:CG_CustomSound`
+- **JK2MP** · applies · CG_CustomSound uses the selected MP client sound set. `cgame/cg_players.c:CG_CustomSound`
+- **JK3SP** · applies · CG_CustomSound resolves Academy character sounds. `cgame/cg_players.cpp:CG_CustomSound`
+- **JK3MP** · applies · CG_CustomSound handles player and NPC sound references. `cgame/cg_players.c:CG_CustomSound`
+
+Discovery evidence in [client effects discovery](jkx-presentation-source-inventory.md#client-effects-discovery).
+
+### Scope presentation-cvar-reactions
+
+**Refresh client presentation after setting changes** · `presentation.cvar-reactions`
+
+Observe the side effects of modified settings beyond updating the cvar table.
+
+- **JK2SP** · excluded · SP CG_UpdateCvars only refreshes registered values.
+- **JK2MP** · applies · CG_UpdateCvars handles teamoverlay and forced model changes. `cgame/cg_main.c:CG_UpdateCvars`
+- **JK3SP** · excluded · Academy SP CG_UpdateCvars performs the update loop without callbacks.
+- **JK3MP** · applies · CG_UpdateCvars invokes registered callbacks after modification count changes. `cgame/cg_cvar.c:CG_UpdateCvars`
+
+Discovery evidence in [client transition discovery](jkx-presentation-source-inventory.md#client-transition-discovery).
+
+### Scope presentation-deferred-models
+
+**Replace deferred multiplayer client models** · `presentation.deferred-models`
+
+CG_ActualLoadDeferredPlayers can retain a placeholder after client admission. This differs from choosing a skin.
+
+- **JK2SP** · excluded · Outcast SP has no multiplayer deferred client roster.
+- **JK2MP** · applies · CG_ActualLoadDeferredPlayers checks remaining memory before replacing placeholders. `cgame/cg_players.c:CG_ActualLoadDeferredPlayers`
+- **JK3SP** · excluded · Academy SP has no multiplayer deferred client roster.
+- **JK3MP** · applies · CG_ActualLoadDeferredPlayers loads each valid deferred client. `cgame/cg_players.c:CG_ActualLoadDeferredPlayers`
+
+Discovery evidence in [client scene discovery](jkx-presentation-source-inventory.md#client-scene-discovery).
+
+### Scope presentation-flag-messages
+
+**Announce flag events with team and actor names** · `presentation.flag-messages`
+
+CG_GetCTFMessageEvent dispatches transient team notices separately from the possession icon.
+
+- **JK2SP** · excluded · Outcast SP has no multiplayer flag team events.
+- **JK2MP** · applies · PrintCTFMessage supplies CTF events for CG_PrintCTFMessage. `game/g_team.c:PrintCTFMessage`
+- **JK3SP** · excluded · Academy SP has no multiplayer flag team events.
+- **JK3MP** · applies · CG_GetCTFMessageEvent resolves team and client before printing. `game/g_team.c:PrintCTFMessage`
+
+Discovery evidence in [team and flag discovery](jkx-modes-source-inventory.md#team-and-flag-discovery).
+
+### Scope presentation-gun-camera
+
+**Position the locked gun camera** · `presentation.gun-camera`
+
+Offsetting the third-person origin depends on view ownership. jkxEmplaced::AddDriver binds the driver but does not establish this camera policy.
+
+- **JK2SP** · applies · CG_RunEmplacedWeapon backs the view off and conditionally lifts it. `cgame/cg_view.cpp:CG_RunEmplacedWeapon`
+- **JK2MP** · excluded · The Outcast MP view has no locked gun pos2/pos3/pos4 positioning.
+- **JK3SP** · applies · CG_RunEmplacedWeapon additionally rejects guns with bounceCount. `cgame/cg_view.cpp:CG_RunEmplacedWeapon`
+- **JK3MP** · excluded · CG_EmplacedView constrains yaw rather than applying the SP gun origin offset.
+
+Discovery evidence in [client scene discovery](jkx-presentation-source-inventory.md#client-scene-discovery).
+
+### Scope presentation-landing-fx
+
+**Emit surface effects on dry hard landings** · `presentation.landing-fx`
+
+PM_CrashLandEffect checks vertical speed independently of damage and fall animation.
+
+- **JK2SP** · excluded · Outcast SP PM_CrashLand emits fall events without this material pass.
+- **JK2MP** · excluded · Outcast MP lacks a separate dry surface effect decision.
+- **JK3SP** · applies · PM_CrashLandEffect requires dry contact and absolute prior vertical speed of at least 300. `game/bg_pmove.cpp:PM_CrashLandEffect`
+- **JK3MP** · applies · PM_CrashLandEffect chooses material after water and velocity checks. `game/bg_pmove.c:PM_CrashLandEffect`
+
+Discovery evidence in [native movement discovery](jkx-player-source-inventory.md#native-movement-discovery).
+
+### Scope presentation-localized-token
+
+**Resolve section-qualified multiplayer strings** · `presentation.localized-token`
+
+The alternating string buffers handle two-part MP keys. Campaign caption retries use a different key search.
+
+- **JK2SP** · excluded · cg_text tries campaign level prefixes and explicit caption references.
+- **JK2MP** · applies · CG_GetStripEdString joins section and reference for StripEd. `cgame/cg_main.c:CG_GetStripEdString`
+- **JK3SP** · excluded · cg_text uses level-prefixed caption retries.
+- **JK3MP** · applies · CG_GetStringEdString joins section and reference for StringEd. `cgame/cg_main.c:CG_GetStringEdString`
+
+Discovery evidence in [client transition discovery](jkx-presentation-source-inventory.md#client-transition-discovery).
+
+### Scope presentation-looped-fx-restore
+
+**Restore active looping effects by name** · `presentation.looped-fx-restore`
+
+FX_Read and FX_Write retain effect registration identity beyond ordinary client effect startup or saved script tasks.
+
+- **JK2SP** · excluded · Outcast SP has no looping FX_Read/FX_Write save chunks.
+- **JK2MP** · excluded · Outcast MP has no campaign effect save stream.
+- **JK3SP** · applies · FX_Write saves looping names for FX_Read restoration. `cgame/FxScheduler.cpp:FX_Read`, `cgame/FxScheduler.cpp:FX_Write`
+- **JK3MP** · excluded · Academy MP has no campaign loop effect save stream.
+
+Discovery evidence in [client camera and effect discovery](jkx-presentation-source-inventory.md#client-camera-and-effect-discovery).
+
+### Scope presentation-model-axis
+
+**Scale each rendered model axis independently** · `presentation.model-axis`
+
+ScaleModelAxis marks scaled axes non-normalized without changing collision or visibility.
+
+- **JK2SP** · applies · cg_ents applies nonzero nonunit modelScale components. `cgame/cg_ents.cpp:ScaleModelAxis`
+- **JK2MP** · applies · ScaleModelAxis scales MP render axes without scaling the hull. `cgame/cg_ents.c:ScaleModelAxis`
+- **JK3SP** · applies · cg_ents skips zero and unit axis factors. `cgame/cg_ents.cpp:ScaleModelAxis`
+- **JK3MP** · applies · ScaleModelAxis flags scaled refEntity axes for rendering. `cgame/cg_ents.c:ScaleModelAxis`
+
+Discovery evidence in [client scene discovery](jkx-presentation-source-inventory.md#client-scene-discovery).
+
+### Scope presentation-mover-view
+
+**Offset rendered origins for platform travel** · `presentation.mover-view`
+
+CG_AdjustPositionForMover applies mover trajectory displacement separately from remote interpolation and physical pushing.
+
+- **JK2SP** · applies · SP samples the mover from snapshot server time to render time. `cgame/cg_ents.cpp:CG_AdjustPositionForMover`
+- **JK2MP** · applies · MP evaluates a validated ET_MOVER over the requested time pair. `cgame/cg_ents.c:CG_AdjustPositionForMover`
+- **JK3SP** · applies · SP computes trajectory deltas from the snapshot for a mover. `cgame/cg_ents.cpp:CG_AdjustPositionForMover`
+- **JK3MP** · applies · MP skips spectator adjustment before sampling mover travel. `cgame/cg_ents.c:CG_AdjustPositionForMover`
+
+Discovery evidence in [client scene discovery](jkx-presentation-source-inventory.md#client-scene-discovery).
+
+### Scope presentation-moving-loops
+
+**Start and clear class-specific movement sounds** · `presentation.moving-loops`
+
+Movement intent and flight velocity select persistent actor sounds independently of footsteps or scripted effect loops.
+
+- **JK2SP** · applies · G_CheckMovingLoopingSounds checks NPC moveDir and live flight. `game/g_active.cpp:G_CheckMovingLoopingSounds`
+- **JK2MP** · excluded · Outcast MP lacks the moving NPC class loop selector.
+- **JK3SP** · applies · g_active dispatches class loops from movement commands and flight. `game/g_active.cpp:G_CheckMovingLoopingSounds`
+- **JK3MP** · applies · G_CheckMovingLoopingSounds tests commands and flying NPC velocity. `game/g_active.c:G_CheckMovingLoopingSounds`
+
+Discovery evidence in [native active motion discovery](jkx-player-source-inventory.md#native-active-motion-discovery).
+
+### Scope presentation-npc-death-effects
+
+**Place mechanical destruction effects by NPC class** · `presentation.npc-death-effects`
+
+DeathFX selects effects and offsets after a death decision, independently of generic debris motion.
+
+- **JK2SP** · applies · DeathFX offsets mouse droid destruction below its origin. `game/g_combat.cpp:DeathFX`
+- **JK2MP** · excluded · Outcast MP has no DeathFX mechanical class dispatch.
+- **JK3SP** · applies · DeathFX selects destruction effects by NPC_class. `game/g_combat.cpp:DeathFX`
+- **JK3MP** · applies · DeathFX uses replicated actor origin and NPC class for destruction. `game/g_combat.c:DeathFX`
+
+Discovery evidence in [lethal hit discovery](jkx-combat-source-inventory.md#lethal-hit-discovery).
+
+### Scope presentation-proportional-text
+
+**Align and style proportional text** · `presentation.proportional-text`
+
+Font width and alignment are separate from rectangular material drawing.
+
+- **JK2SP** · applies · CG_DrawProportionalString draws the medium font at unit scale. `cgame/cg_drawtools.cpp:CG_DrawProportionalString`
+- **JK2MP** · applies · UI_DrawProportionalString chooses a font and adjusts alignment. `cgame/cg_drawtools.c:UI_DrawProportionalString`
+- **JK3SP** · applies · CG_DrawProportionalString submits the medium font directly. `cgame/cg_drawtools.cpp:CG_DrawProportionalString`
+- **JK3MP** · applies · CG_DrawProportionalString uses UI_SMALLFONT and center/right alignment. `cgame/cg_drawtools.c:CG_DrawProportionalString`
+
+Discovery evidence in [client scene discovery](jkx-presentation-source-inventory.md#client-scene-discovery).
+
+### Scope presentation-range-fog
+
+**Adjust and release fog range while zooming** · `presentation.range-fog`
+
+cg_view sets horizontal FOV times 64 on zoom and clears the override on exit. This is separate from sky rendering.
+
+- **JK2SP** · excluded · Outcast SP zoom has no range-fog override.
+- **JK2MP** · excluded · Outcast MP does not set a zoom-dependent fog range.
+- **JK3SP** · applies · cg_rangedFogging tracks when cgi_R_SetRangeFog requires reset. `cgame/cg_syscalls.cpp:cgi_R_SetRangeFog`
+- **JK3MP** · excluded · trap_R_SetRangeFog exists but the MP zoom view does not call it.
+
+Discovery evidence in [client and server service boundaries](jkx-systems-source-inventory.md#client-and-server-service-boundaries).
+
+### Scope presentation-remote-weapon-binding
+
+**Refresh multiplayer character weapon attachments** · `presentation.remote-weapon-binding`
+
+CG_CheckPlayerG2Weapons refreshes the predicted character as well as handling weapon state. Remote pose smoothing and pickup models do not own this.
+
+- **JK2SP** · excluded · Outcast SP has no multiplayer predicted weapon instance.
+- **JK2MP** · applies · cg_snapshot and cg_ents refresh weapon instances around death and saber flight. `cgame/cg_weapons.c:CG_CheckPlayerG2Weapons`
+- **JK3SP** · excluded · Academy SP has no multiplayer snapshot binding.
+- **JK3MP** · applies · cg_ents submits predicted equipment and CG_CheckPlayerG2Weapons rejects follow and NPC paths. `cgame/cg_weapons.c:CG_CheckPlayerG2Weapons`
+
+Discovery evidence in [client transition discovery](jkx-presentation-source-inventory.md#client-transition-discovery).
+
+### Scope presentation-screen-effects
+
+**Update view shake and music modulation before rendering** · `presentation.screen-effects`
+
+CG_CalcScreenEffects orders MP shake then music. Scripted camera shake and music policy are separate sources.
+
+- **JK2SP** · excluded · SP uses campaign camera shake outside the MP screen update.
+- **JK2MP** · applies · CG_SE_UpdateShake precedes CG_SE_UpdateMusic on refdefViewAngles. `cgame/cg_view.c:CG_CalcScreenEffects`
+- **JK3SP** · excluded · SP camera effects use CGCam rather than the MP music modulation pair.
+- **JK3MP** · applies · CG_CalcScreenEffects passes refdef.viewangles to shake before music. `cgame/cg_view.c:CG_CalcScreenEffects`
+
+Discovery evidence in [client effects discovery](jkx-presentation-source-inventory.md#client-effects-discovery).
+
+### Scope presentation-selector-restore
+
+**Restore the selected power and inventory slot** · `presentation.selector-restore`
+
+FPSL and IVSL retain selector identity independently of item ownership, objective state and pending tasks.
+
+- **JK2SP** · applies · CG_ReadTheEvilCGHackStuff marks saved selections for use on load. `cgame/cg_main.cpp:CG_ReadTheEvilCGHackStuff`, `cgame/cg_main.cpp:CG_WriteTheEvilCGHackStuff`
+- **JK2MP** · excluded · Outcast MP has no campaign selector save chunks.
+- **JK3SP** · applies · CG_WriteTheEvilCGHackStuff and its reader preserve both selections. `cgame/cg_main.cpp:CG_ReadTheEvilCGHackStuff`, `cgame/cg_main.cpp:CG_WriteTheEvilCGHackStuff`
+- **JK3MP** · excluded · Academy MP has no campaign selector save chunks.
+
+Discovery evidence in [client camera and effect discovery](jkx-presentation-source-inventory.md#client-camera-and-effect-discovery).
+
+### Scope presentation-sky-portal
+
+**Build a separate view from the sky portal configuration** · `presentation.sky-portal`
+
+CG_DrawSkyBoxPortal parses authored view parameters before restoring the main refdef. Ordinary sky material rendering does not resolve them.
+
+- **JK2SP** · excluded · Outcast SP has no CS_SKYBOXORG view pass.
+- **JK2MP** · excluded · Outcast MP cg_view lacks the configured sky view.
+- **JK3SP** · applies · CG_DrawSkyBoxPortal checks CS_SKYBOXORG before parsing the alternate origin. `cgame/cg_view.cpp:CG_DrawSkyBoxPortal`
+- **JK3MP** · applies · cg_view passes the portal string to CG_DrawSkyBoxPortal. `cgame/cg_view.c:CG_DrawSkyBoxPortal`
+
+Discovery evidence in [client scene discovery](jkx-presentation-source-inventory.md#client-scene-discovery).
+
+### Scope presentation-slow-death
+
+**Select encounter slow motion and duration** · `presentation.slow-death`
+
+G_JediInRoom and G_StartMatrixEffect gate presentation independently of lethal damage. Academy also invokes the effect from nonlethal actions.
+
+- **JK2SP** · applies · g_combat chooses the falling or regular Matrix effect. `game/g_combat.cpp:G_JediInRoom`, `game/g_combat.cpp:G_StartMatrixEffect`
+- **JK2MP** · excluded · Outcast MP has no campaign Jedi encounter slowdown.
+- **JK3SP** · applies · G_StartMatrixEffect accepts spin flags and time scale from combat and saber actions. `game/g_combat.cpp:G_JediInRoom`, `game/g_combat.cpp:G_StartMatrixEffect`
+- **JK3MP** · excluded · Academy MP has no campaign G_StartMatrixEffect sequence.
+
+Discovery evidence in [lethal hit discovery](jkx-combat-source-inventory.md#lethal-hit-discovery).
+
+### Scope presentation-sound-tracking
+
+**Track and mute networked sounds on moving actors** · `presentation.sound-tracking`
+
+G_Sound and G_MuteSound manage tracker lifetimes. CG_UpdateSoundTrackers follows entity motion independently of choosing effect channels.
+
+- **JK2SP** · excluded · SP G_Sound does not feed the MP EF_SOUNDTRACKER loop.
+- **JK2MP** · applies · CG_UpdateSoundTrackers substitutes the local view origin for its tracked client. `cgame/cg_view.c:CG_UpdateSoundTrackers`, `game/g_utils.c:G_Sound`, `game/g_utils.c:G_MuteSound`
+- **JK3SP** · excluded · Academy SP has no networked sound tracker scan.
+- **JK3MP** · applies · CG_UpdateSoundTrackers validates the entity number and updates loop positions. `cgame/cg_view.c:CG_UpdateSoundTrackers`, `game/g_utils.c:G_Sound`, `game/g_utils.c:G_MuteSound`
+
+Discovery evidence in [client effects discovery](jkx-presentation-source-inventory.md#client-effects-discovery), [world utility discovery](jkx-world-source-inventory.md#world-utility-discovery).
+
+### Scope presentation-speed-smoothing
+
+**Start camera smoothing on Force Speed activation** · `presentation.speed-smoothing`
+
+A rising edge requests five seconds at intensity 0.75. This is separate from speed scaling or camera follow.
+
+- **JK2SP** · applies · cg_view checks wasForceSpeed before CGCam_Smooth. `cgame/cg_camera.cpp:CGCam_Smooth`
+- **JK2MP** · excluded · Outcast MP has no campaign CGCam smoothing timer.
+- **JK3SP** · applies · cg_view issues CGCam_Smooth once on entry into Speed. `cgame/cg_camera.cpp:CGCam_Smooth`
+- **JK3MP** · excluded · Academy MP has no campaign CGCam smoothing timer.
+
+Discovery evidence in [client camera and effect discovery](jkx-presentation-source-inventory.md#client-camera-and-effect-discovery).
+
+### Scope presentation-state-transition
+
+**Reset view interpolation and order player feedback** · `presentation.state-transition`
+
+CG_TransitionPlayerState rebases the old viewpoint before damage, respawn, event and height consumers. Separate ordering from the individual indicators.
+
+- **JK2SP** · applies · SP checks teleport-bit changes before the client switch. `cgame/cg_playerstate.cpp:CG_TransitionPlayerState`
+- **JK2MP** · applies · MP rebases on client changes and handles mapRestart before local sounds. `cgame/cg_playerstate.c:CG_TransitionPlayerState`
+- **JK3SP** · applies · SP compares the teleport bit and clears stale viewpoint differences. `cgame/cg_playerstate.cpp:CG_TransitionPlayerState`
+- **JK3MP** · applies · MP checks spawn count and map restart before gated local sounds. `cgame/cg_playerstate.c:CG_TransitionPlayerState`
+
+Discovery evidence in [client transition discovery](jkx-presentation-source-inventory.md#client-transition-discovery).
+
+### Scope presentation-static-visibility
+
+**Cull client static models before submission** · `presentation.static-visibility`
+
+PVS checks and model extent determine whether to submit geometry independently of ScaleModelAxis.
+
+- **JK2SP** · excluded · Outcast SP has no Academy MiscEnts client list.
+- **JK2MP** · excluded · Outcast MP lacks the miscStaticModels view pass.
+- **JK3SP** · applies · CG_DrawMiscEnts uses PVS and a radius-adjusted distance limit. `cgame/cg_main.cpp:CG_DrawMiscEnts`
+- **JK3MP** · applies · CG_DrawMiscStaticModels uses optional radius culling and R_InPVS. `cgame/cg_draw.c:CG_DrawMiscStaticModels`
+
+Discovery evidence in [client transition discovery](jkx-presentation-source-inventory.md#client-transition-discovery).
+
+### Scope presentation-view-selection
+
+**Choose the active viewpoint and FOV** · `presentation.view-selection`
+
+CG_CalcViewValues selects a source before camera offsets. Q4 idPlayer::CalculateRenderView calls OffsetThirdPersonView independently of angle input.
+
+- **JK2SP** · applies · SP considers a viewed NPC and camera ownership. `cgame/cg_view.cpp:CG_CalcViewValues`
+- **JK2MP** · applies · MP uses predicted state and returns early for intermission. `cgame/cg_view.c:CG_CalcViewValues`
+- **JK3SP** · applies · SP selects the viewed client or predicted player state. `cgame/cg_view.cpp:CG_CalcViewValues`
+- **JK3MP** · applies · MP uses predicted state and gives intermission an early FOV path. `cgame/cg_view.c:CG_CalcViewValues`
+
+Discovery evidence in [client scene discovery](jkx-presentation-source-inventory.md#client-scene-discovery).
+
+### Scope presentation-voice-chat-buffer
+
+**Throttle queued voice chat playback** · `presentation.voice-chat-buffer`
+
+The voice chat queue advances on a one-second deadline independently of the announcer sound buffer.
+
+- **JK2SP** · excluded · Outcast SP has no multiplayer voice chat buffer.
+- **JK2MP** · applies · cg_view calls CG_PlayBufferedVoiceChats after announcements. `cgame/cg_servercmds.c:CG_PlayBufferedVoiceChats`
+- **JK3SP** · excluded · Academy SP has no multiplayer voice chat buffer.
+- **JK3MP** · excluded · Academy MP voice sound lookup lacks the Outcast one-second buffer drain.
+
+Discovery evidence in [client transition discovery](jkx-presentation-source-inventory.md#client-transition-discovery).
