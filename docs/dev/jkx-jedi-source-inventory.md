@@ -1224,3 +1224,50 @@ TrySpecialJK3 is the equipment-specific gate, separate from ordinary Force choic
 - **JK3MP** · uncertain · verify Tavion-specific equipment in the server Jedi controller.
 
 Discovery evidence in [retail first actors](jkx-jedi-source-inventory.md#retail-first-actors).
+
+## Retail-first implementation review
+
+Source comparison against `3f31f11e2`. Each block names the primary implementation under review. The linked scope lists the retail functions and variant exclusions. A primary owner does not establish a one-to-one binding for every helper. Runtime tests and unconfirmed axes remain separate.
+
+### Implementation jedi-kata-choice
+
+[Choose a kata before a normal saber strike](#scope-jedi-kata-choice)
+
+- **JK3SP** · missing. AttackDecide never issues the rank, difficulty and input gated NPC kata request. The player command path in Saber.inl cannot supply the AI decision.
+
+### Implementation jedi-kick-choice
+
+[Choose a contextual kick](#scope-jedi-kick-choice)
+
+- **JK3SP** · missing. Jedi combat considers weapon attacks and special grabs but lacks the enemy, recovery, rank and aggression gates that request a kick.
+
+### Implementation jedi-knockdown-resistance
+
+[Intercept knockdown before entering recovery](#scope-jedi-knockdown-resistance)
+
+- **JK3SP** · missing. ReceiveForceThrow and knockdown recovery do not perform Jedi_StopKnockdown’s levitation and rank check before falling. BobaStopKnockdown belongs to another class.
+
+### Implementation jedi-rage-transition
+
+[Reset pressure and timers on Rage entry or exit](#scope-jedi-rage-transition)
+
+- **JK3SP** · missing. UpdateJediForceJK3 can choose Rage and evasion reads the recovery window. Neither provides Jedi_Rage aggression and tactical timer changes on entry and release.
+- **JK3MP** · missing. Jedi_Rage — AcademyBehavior requires JK3SP. No equivalent MP Jedi tactics callback resets pressure or timers on Rage entry and exit. Player Force state is separate.
+
+### Implementation jedi-scepter-beam-start
+
+[Warm up the Scepter beam](#scope-jedi-scepter-beam-start)
+
+- **JK3SP** · partial · `src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::TrySpecialJK3`. Combat calls TrySpecialJK3 with the offhand scepter and a distance gate. BOTH_SCEPTER_START leads into the held beam. The authored warmup emitter is not established. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+
+### Implementation jedi-scepter-slam
+
+[Resolve the Scepter ground slam](#scope-jedi-scepter-slam)
+
+- **JK3SP** · partial · `src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::InSpecialMoveJK3`. Combat can request the ground slam. InSpecialMoveJK3 consumes scepterSlamDone once at 1200 ms remaining and invokes ScepterDamageJK3. Retail radius and victim filters need comparison. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+
+### Implementation jedi-sith-recharge
+
+[Recharge the Sith sword](#scope-jedi-sith-recharge)
+
+- **JK3SP** · partial · `src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::TrySpecialJK3`. Combat tests sword charges, health, distance, aggression and deadline. Starting BOTH_TAVION_SWORDPOWER spends one charge and delays retry. Recharge bolt effects remain unconfirmed. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
