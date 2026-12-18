@@ -982,7 +982,7 @@ Trace command restrictions and mounted control separately from native movement e
 - new `modes.team-spawn` · JK2MP × 2, JK3MP × 2 · `SP_info_player_imperial`, `SP_info_player_rebel`, `SP_info_player_start_blue`, `SP_info_player_start_red`. Register faction and team starts for subsequent spawn selection.
 - supporting `modes.intermission-pose` · JK2MP × 1, JK3MP × 3 · `SP_info_player_intermission`, `SP_info_player_intermission_blue`, `SP_info_player_intermission_red`. Supply shared or team-specific intermission camera markers.
 - excluded · JK2MP × 1, JK3MP × 1 · `SelectNearestDeathmatchSpawnPoint`. SelectSpawnPoint returns SelectRandomFurthestSpawnPoint before the commented proximity reroll code.
-- supporting `modes.start-occupancy` · JK3MP × 1 · `SpotWouldTelefrag2`. Check overlap before MoveOwner or scripted solidity changes make the destination solid.
+- [Scripted occupancy](jkx-world-source-inventory.md#scope-world-script-occupancy) · JK3MP × 1 · `SpotWouldTelefrag2` (formerly filed under `modes.start-occupancy`). Check overlap before MoveOwner or scripted solidity changes make the destination solid.
 - new `modes.team-leader` · JK2MP × 1, JK3MP × 1 · `TeamLeader`. SetTeam searches current team leadership before transferring leader status.
 - new `modes.master-saber` · JK3MP × 1 · `SelectRandomDeathmatchSpawnPoint`. Academy G_InitGame selects a random spawn for a missing Jedi Master saber. Ordinary player starts use the furthest selector.
 - excluded · JK2MP × 1 · `SelectRandomDeathmatchSpawnPoint`. Outcast SelectSpawnPoint returns the furthest selector. The older random reroll is commented out.
