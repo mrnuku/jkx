@@ -1949,3 +1949,1890 @@ Follow the behavior entry, movement request and actor-specific override. Separat
 ### Server Wampa and walker scope
 
 Move eight NPC_AI_Wampa.c definitions from npc.server-wampa-combat to the corresponding Wampa attack, contact, pursuit and roar decisions. NPC_BSWampa_Default retains the server enemy selection gate. In NPC_AI_Atst.c, ATST_PlayEffect is under #if 0 and G_ATSTCheckPain comments out component loss. The active branch chooses one of two damage sounds.
+
+## Retail-first scope review
+
+### Scope npc-anger-alert
+
+**Spread hostility to nearby allies** · `npc.anger-alert`
+
+AddAlertEvent stores stimuli separately from transmitting enemy ownership.
+
+- **JK2SP** · applies · NPC_combat.cpp G_AngerAlert. Announce newly hostile contact to nearby allies. `game/NPC_combat.cpp:G_AngerAlert`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · NPC_combat.cpp G_AngerAlert. Announce newly hostile contact to nearby allies. `game/NPC_combat.cpp:G_AngerAlert`
+- **JK3MP** · applies · NPC_combat.c G_AngerAlert. Announce newly hostile contact to nearby allies. `game/NPC_combat.c:G_AngerAlert`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-animal-herd
+
+**Choose a herd leader for free animals** · `npc.animal-herd`
+
+RunToLeader concerns commanded followers rather than herd membership.
+
+- **JK2SP** · excluded · Outcast dispatch uses its earlier class roster without the Academy animal herd route.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Animal.cpp NPC_AnimalUpdateLeader. Select a herd leader and dispatch unmounted animal behavior independently of rider input. `game/AI_Animal.cpp:NPC_AnimalUpdateLeader`, `game/AI_Animal.cpp:NPC_BSAnimal_Default`
+- **JK3MP** · uncertain · server animal vehicle updates require separate herd and entry-time tracing.
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-animal-player-readiness
+
+**Wait for player readiness before herd interaction** · `npc.animal-player-readiness`
+
+Animal leader updates consume player readiness apart from spawn completion.
+
+- **JK2SP** · excluded · Outcast dispatch uses its earlier class roster without the Academy animal herd route.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Animal checks TEAM_ACTIVE and a 100 ms entry delay through G_PlayerSpawned. `game/g_client.cpp:G_PlayerSpawned`
+- **JK3MP** · uncertain · server animal vehicle updates require separate herd and entry-time tracing.
+
+Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
+
+### Scope npc-animation-events
+
+**Bind and dispatch NPC animation events** · `npc.animation-events`
+
+PlayAnimation selects a clip before frame-event processing.
+
+- **JK2SP** · uncertain · verify jk2sp NPC consumers against CG_CheckAnimFrameForEventType.
+- **JK2MP** · uncertain · player or bot equivalents need comparison outside campaign NPC dispatch.
+- **JK3SP** · applies · NPC_stats loads ordinary, cinematic and model-specific events. ParseAnimationEvtBlock checks event type and frame through CG_CheckAnimFrameForEventType. `game/NPC_stats.cpp:CG_CheckAnimFrameForEventType`, `game/NPC_stats.cpp:G_ParseAnimationEvtFile`, `game/NPC_stats.cpp:ParseAnimationEvtBlock`
+- **JK3MP** · uncertain · additional scope. CG player binding calls BG_ParseAnimationEvtFile under player.animation-events. Shared frame/type lookup needs a block comparison before merging actor contexts.
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-assassin-repel
+
+**Repel actors inside an Assassin shield** · `npc.assassin-repel`
+
+Shield state before dispatch does not prove a radial impulse in ThinkNPC.
+
+- **JK2SP** · excluded · Outcast dispatch uses its earlier class roster without the Assassin droid shield route.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_AssassinDroid.cpp BubbleShield_PushEnt. Repel nearby entities within the active bubble radius separately from deciding to raise it. `game/AI_AssassinDroid.cpp:BubbleShield_PushEnt`, `game/AI_AssassinDroid.cpp:BubbleShield_PushRadiusEnts`
+- **JK3MP** · uncertain · trace the MP NPC dispatcher for BubbleShield_PushEnt behavior.
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-attack-admission
+
+**Admit an NPC shot** · `npc.attack-admission`
+
+Attack consumes firing intent independently of visibility and timing checks.
+
+- **JK2SP** · applies · NPC_combat.cpp NPC_CheckCanAttack. Resolve NPC attack eligibility and apply shooting intent. `game/NPC_combat.cpp:NPC_CheckCanAttack`, `game/NPC_combat.cpp:ShootThink`, `game/NPC_utils.cpp:NPC_CheckCanAttackExt`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · NPC_combat.cpp NPC_CheckCanAttack. Resolve NPC attack eligibility and apply shooting intent. `game/NPC_combat.cpp:NPC_CheckCanAttack`, `game/NPC_combat.cpp:ShootThink`, `game/NPC_utils.cpp:NPC_CheckCanAttackExt`
+- **JK3MP** · applies · NPC_combat.c NPC_CheckCanAttack. Resolve NPC attack eligibility and apply shooting intent. `game/NPC_combat.c:NPC_CheckCanAttack`, `game/NPC_combat.c:ShootThink`, `game/NPC_utils.c:NPC_CheckCanAttackExt`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-attack-delay
+
+**Set the next legal attack time** · `npc.attack-delay`
+
+AttackRanged scheduling differs from line-of-fire checks.
+
+- **JK2SP** · applies · NPC_combat.cpp G_AttackDelay. Derive next legal firing time from weapon and allied saber combat conditions. `game/NPC_combat.cpp:G_AttackDelay`, `game/NPC_combat.cpp:NPC_ApplyWeaponFireDelay`, `game/NPC_combat.cpp:NPC_AttackDebounceForWeapon`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · NPC_combat.cpp G_AttackDelay. Derive next legal firing time from weapon and allied saber combat conditions. `game/NPC_combat.cpp:G_AttackDelay`, `game/NPC_combat.cpp:G_CheckSaberAllyAttackDelay`, `game/NPC_combat.cpp:NPC_ApplyWeaponFireDelay`
+- **JK3MP** · applies · NPC_combat.c G_AttackDelay. Derive next legal firing time from weapon and allied saber combat conditions. `game/NPC_combat.c:G_AttackDelay`, `game/NPC_combat.c:NPC_ApplyWeaponFireDelay`, `game/NPC_combat.c:NPC_AttackDebounceForWeapon`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-attack-hold
+
+**Keep attack input held** · `npc.attack-hold`
+
+CancelScriptedShots concerns interruption rather than continuous input.
+
+- **JK2SP** · applies · NPC.cpp NPC_CheckAttackHold. Carry attack input across NPC updates until the hold timer expires. `game/NPC.cpp:NPC_CheckAttackHold`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · NPC.cpp NPC_CheckAttackHold. Carry attack input across NPC updates until the hold timer expires. `game/NPC.cpp:NPC_CheckAttackHold`
+- **JK3MP** · applies · NPC.c NPC_CheckAttackHold. Carry attack input across NPC updates until the hold timer expires. `game/NPC.c:NPC_CheckAttackHold`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-attack-roll
+
+**Allow an NPC roll during attack** · `npc.attack-roll`
+
+State_DefaultCombat and movement admission have different responsibilities.
+
+- **JK2SP** · uncertain · verify jk2sp NPC consumers against PM_NPCCheckAttackRoll.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · bg_pmove.cpp PM_NPCCheckAttackRoll. Decide whether an NPC may initiate a roll during its attack. `game/bg_pmove.cpp:PM_NPCCheckAttackRoll`
+- **JK3MP** · uncertain · trace the MP NPC dispatcher for PM_NPCCheckAttackRoll behavior.
+
+Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
+
+### Scope npc-beam-out
+
+**Hide an actor after beam-out** · `npc.beam-out`
+
+Event_CheckRemoval handles lifetime rather than timed disappearance effects.
+
+- **JK2SP** · applies · NPC_behavior.cpp BeamOut. Schedule disappearance after beam-out and hide the actor on completion. `game/NPC_behavior.cpp:BeamOut`, `game/NPC_behavior.cpp:Disappear`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · NPC_behavior.cpp BeamOut. Schedule disappearance after beam-out and hide the actor on completion. `game/NPC_behavior.cpp:BeamOut`, `game/NPC_behavior.cpp:Disappear`
+- **JK3MP** · applies · NPC_behavior.c BeamOut. Schedule disappearance after beam-out and hide the actor on completion. `game/NPC_behavior.c:BeamOut`, `game/NPC_behavior.c:Disappear`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-blocker-enemy
+
+**Consider a movement blocker as an enemy** · `npc.blocker-enemy`
+
+CheckForEnemy differs from movement-triggered acquisition.
+
+- **JK2SP** · applies · to AI_CheckEnemyCollision source review only. No live caller confirmed in jk2sp game dispatch. `game/AI_Utils.cpp:AI_CheckEnemyCollision`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · uncertain · verify jk3sp NPC consumers against AI_CheckEnemyCollision.
+- **JK3MP** · applies · to AI_CheckEnemyCollision source review only. No live caller confirmed in jk3mp game dispatch. `game/NPC_AI_Utils.c:AI_CheckEnemyCollision`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-boba-pain
+
+**Handle Boba damage while fighting** · `npc.boba-pain`
+
+AdjustHealthByDamage limits lethal damage apart from pain reactions.
+
+- **JK2SP** · excluded · Outcast dispatch uses its earlier class roster without the Boba Fett route.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_BobaFett.cpp Boba_Pain. Apply Boba-specific pain response before returning to tactical selection. `game/AI_BobaFett.cpp:Boba_Pain`
+- **JK3MP** · uncertain · trace the MP NPC dispatcher for Boba_Pain behavior.
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-boba-weapon
+
+**Select Boba weapons and firing modes** · `npc.boba-weapon`
+
+BobaTacticsSelect and BobaUpdate precede weapon execution.
+
+- **JK2SP** · excluded · Outcast dispatch uses its earlier class roster without the Boba Fett route.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_BobaFett.cpp Boba_ChangeWeapon. Select and fire the hunter's ordinary weapon outside the dedicated flame tick. `game/AI_BobaFett.cpp:Boba_ChangeWeapon`, `game/AI_BobaFett.cpp:Boba_Fire`, `game/AI_BobaFett.cpp:Boba_FireDecide`
+- **JK3MP** · applies · Boba_ChangeWeapon in the server Jedi controller. Full SP fire tactics unconfirmed. `game/NPC_AI_Jedi.c:Boba_ChangeWeapon`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-bolt-range
+
+**Measure range from skeletal attachment points** · `npc.bolt-range`
+
+GetAttachedMuzzle and ActorHeadSpot supply positions independently of firing permission.
+
+- **JK2SP** · applies · NPC_utils.cpp CalcEntitySpot. Resolve entity spots or skeletal attachment transforms and test nearby entities or range. `game/NPC_utils.cpp:CalcEntitySpot`
+- **JK2MP** · uncertain · player or bot equivalents need comparison outside campaign NPC dispatch.
+- **JK3SP** · applies · NPC_utils.cpp CalcEntitySpot. Resolve entity spots or skeletal attachment transforms and test nearby entities or range. `game/NPC_utils.cpp:CalcEntitySpot`, `game/NPC_utils.cpp:G_GetBoltPosition`, `game/NPC_utils.cpp:G_GetEntsNearBolt`, `game/NPC_utils.cpp:NPC_EnemyRangeFromBolt`, `game/NPC_utils.cpp:NPC_EntRangeFromBolt`, `game/NPC_utils.cpp:NPC_GetEntsNearBolt`
+- **JK3MP** · applies · NPC_utils.c CalcEntitySpot. Resolve entity spots or skeletal attachment transforms and test nearby entities or range. `game/NPC_utils.c:CalcEntitySpot`, `game/NPC_utils.c:G_GetBoltPosition`, `game/NPC_utils.c:NPC_EnemyRangeFromBolt`, `game/NPC_utils.c:NPC_EntRangeFromBolt`, `game/NPC_utils.c:NPC_GetEntsNearBolt`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-civilian-default
+
+**Select civilian idle or emergency behavior** · `npc.civilian-default`
+
+UsesDefaultBehavior dispatch is distinct from civilian policy.
+
+- **JK2SP** · uncertain · verify jk2sp NPC consumers against NPC_BSCivilian_Default.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Civilian.cpp NPC_BSCivilian_Default. Resolve the civilian default response independently of armed troop tactics. `game/AI_Civilian.cpp:NPC_BSCivilian_Default`
+- **JK3MP** · uncertain · trace the MP NPC dispatcher for NPC_BSCivilian_Default behavior.
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-confusion-speech
+
+**Choose a confusion response sound** · `npc.confusion-speech`
+
+RespondToMindTrick handles the effect separately from class-specific speech.
+
+- **JK2SP** · applies · NPC_sounds.cpp NPC_PlayConfusionSound. Dispatch confusion sounds by NPC class. `game/NPC_sounds.cpp:NPC_PlayConfusionSound`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · NPC_sounds.cpp NPC_PlayConfusionSound. Dispatch confusion sounds by NPC class. `game/NPC_sounds.cpp:NPC_PlayConfusionSound`
+- **JK3MP** · applies · NPC_sounds.c NPC_PlayConfusionSound. Dispatch confusion sounds by NPC class. `game/NPC_sounds.c:NPC_PlayConfusionSound`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-corpse-removal
+
+**Retire an NPC corpse** · `npc.corpse-removal`
+
+Event_CheckRemoval follows Killed independently of attack death attribution.
+
+- **JK2SP** · applies · NPC.cpp DeadThink. Apply dead physics, visibility and delay checks before removing a corpse. `game/NPC.cpp:BodyRemovalPadTime`, `game/NPC.cpp:CorpsePhysics`, `game/NPC.cpp:DeadThink`, `game/NPC.cpp:NPC_RemoveBody`, `game/NPC.cpp:NPC_RemoveBodyEffect`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · NPC.cpp DeadThink. Apply dead physics, visibility and delay checks before removing a corpse. `game/NPC.cpp:BodyRemovalPadTime`, `game/NPC.cpp:CorpsePhysics`, `game/NPC.cpp:DeadThink`, `game/NPC.cpp:G_OkayToRemoveCorpse`, `game/NPC.cpp:NPC_RemoveBody`, `game/NPC.cpp:NPC_RemoveBodyEffect`
+- **JK3MP** · applies · NPC.c DeadThink. Apply dead physics, visibility and delay checks before removing a corpse. `game/NPC.c:BodyRemovalPadTime`, `game/NPC.c:CorpsePhysics`, `game/NPC.c:DeadThink`, `game/NPC.c:NPC_RemoveBody`, `game/NPC.c:NPC_RemoveBodyEffect`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-creature-profile
+
+**Choose creature spawner profiles** · `npc.creature-profile`
+
+Spawn requires an authored profile before family-specific combat.
+
+- **JK2SP** · applies · NPC_spawn.cpp SP_NPC_MineMonster. Bind creature spawners to default or variant model and behavior profiles. `game/NPC_spawn.cpp:SP_NPC_MineMonster`, `game/NPC_spawn.cpp:SP_NPC_Monster_Claw`, `game/NPC_spawn.cpp:SP_NPC_Monster_Fish`, `game/NPC_spawn.cpp:SP_NPC_Monster_Flier2`, `game/NPC_spawn.cpp:SP_NPC_Monster_Glider`, `game/NPC_spawn.cpp:SP_NPC_Monster_Howler`, `game/NPC_spawn.cpp:SP_NPC_Monster_Lizard`, `game/NPC_spawn.cpp:SP_NPC_Monster_Murjj`, `game/NPC_spawn.cpp:SP_NPC_Monster_Swamp`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · NPC_spawn.cpp SP_NPC_MineMonster. Bind creature spawners to default or variant model and behavior profiles. `game/NPC_spawn.cpp:SP_NPC_MineMonster`, `game/NPC_spawn.cpp:SP_NPC_Monster_Claw`, `game/NPC_spawn.cpp:SP_NPC_Monster_Fish`, `game/NPC_spawn.cpp:SP_NPC_Monster_Flier2`, `game/NPC_spawn.cpp:SP_NPC_Monster_Glider`, `game/NPC_spawn.cpp:SP_NPC_Monster_Howler`, `game/NPC_spawn.cpp:SP_NPC_Monster_Lizard`, `game/NPC_spawn.cpp:SP_NPC_Monster_Murjj`, `game/NPC_spawn.cpp:SP_NPC_Monster_Mutant_Rancor`, `game/NPC_spawn.cpp:SP_NPC_Monster_Rancor`, `game/NPC_spawn.cpp:SP_NPC_Monster_Sand_Creature`, `game/NPC_spawn.cpp:SP_NPC_Monster_Swamp`, `game/NPC_spawn.cpp:SP_NPC_Monster_Wampa`
+- **JK3MP** · applies · NPC_spawn.c SP_NPC_MineMonster. Bind creature spawners to default or variant model and behavior profiles. `game/NPC_spawn.c:SP_NPC_MineMonster`, `game/NPC_spawn.c:SP_NPC_Monster_Claw`, `game/NPC_spawn.c:SP_NPC_Monster_Fish`, `game/NPC_spawn.c:SP_NPC_Monster_Flier2`, `game/NPC_spawn.c:SP_NPC_Monster_Glider`, `game/NPC_spawn.c:SP_NPC_Monster_Howler`, `game/NPC_spawn.c:SP_NPC_Monster_Lizard`, `game/NPC_spawn.c:SP_NPC_Monster_Murjj`, `game/NPC_spawn.c:SP_NPC_Monster_Rancor`, `game/NPC_spawn.c:SP_NPC_Monster_Swamp`, `game/NPC_spawn.c:SP_NPC_Monster_Wampa`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-cultist-profile
+
+**Choose cultist and Reborn variants** · `npc.cultist-profile`
+
+Jedi::Spawn consumes equipment separately from mapping selectable archetypes.
+
+- **JK2SP** · excluded · Outcast dispatch uses its earlier class roster without the Academy cultist loadout route.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · NPC_spawn.cpp SP_NPC_Cultist. Select Cultist and Reborn loadout variants using the authored spawn flags or type override. `game/NPC_spawn.cpp:SP_NPC_Cultist`, `game/NPC_spawn.cpp:SP_NPC_Cultist_Commando`, `game/NPC_spawn.cpp:SP_NPC_Cultist_Saber`, `game/NPC_spawn.cpp:SP_NPC_Cultist_Saber_Powers`, `game/NPC_spawn.cpp:SP_NPC_Reborn_New`
+- **JK3MP** · applies · NPC_spawn.c SP_NPC_Cultist. Select Cultist and Reborn loadout variants using the authored spawn flags or type override. `game/NPC_spawn.c:SP_NPC_Cultist`, `game/NPC_spawn.c:SP_NPC_Cultist_Commando`, `game/NPC_spawn.c:SP_NPC_Cultist_Saber`, `game/NPC_spawn.c:SP_NPC_Cultist_Saber_Powers`, `game/NPC_spawn.c:SP_NPC_Reborn_New`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-danger-response
+
+**React to a dangerous stimulus** · `npc.danger-response`
+
+CheckAlertEvents ranks stimuli before deciding whether to evade.
+
+- **JK2SP** · applies · NPC_senses.cpp G_CheckForDanger. Decide when a perceived event requires evasive action. `game/NPC_senses.cpp:G_CheckForDanger`, `game/NPC_senses.cpp:NPC_CheckForDanger`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · NPC_senses.cpp G_CheckForDanger. Decide when a perceived event requires evasive action. `game/NPC_senses.cpp:G_CheckForDanger`, `game/NPC_senses.cpp:NPC_CheckForDanger`
+- **JK3MP** · applies · NPC_senses.c G_CheckForDanger. Decide when a perceived event requires evasive action. `game/NPC_senses.c:G_CheckForDanger`, `game/NPC_senses.c:NPC_CheckForDanger`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-defend-ally
+
+**Choose an ally to defend** · `npc.defend-ally`
+
+LeaderOpponent retains a commanded leader rather than selecting a beneficiary.
+
+- **JK2SP** · applies · NPC_combat.cpp NPC_CheckDefend. Select an ally and evaluate defensive intervention. `game/NPC_combat.cpp:NPC_CheckDefend`, `game/NPC_combat.cpp:NPC_PickAlly`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · NPC_combat.cpp NPC_CheckDefend. Select an ally and evaluate defensive intervention. `game/NPC_combat.cpp:NPC_CheckDefend`, `game/NPC_combat.cpp:NPC_PickAlly`
+- **JK3MP** · applies · NPC_combat.c NPC_CheckDefend. Select an ally and evaluate defensive intervention. `game/NPC_combat.c:NPC_CheckDefend`, `game/NPC_combat.c:NPC_PickAlly`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-direct-route
+
+**Check direct travel and directional clearance** · `npc.direct-route`
+
+TraceMovementHull is distinct from revalidating a cached blocked edge.
+
+- **JK2SP** · applies · NPC_move.cpp NPC_ClearPathToGoal. Test the current path or requested direction against collision and movement constraints before committing travel. `game/NPC_move.cpp:NPC_ClearPathToGoal`, `game/g_nav.cpp:NAV_CheckAhead`, `game/g_nav.cpp:NAV_ClearPathToPoint`, `game/g_nav.cpp:NAV_WaypointsTooFar`, `game/g_navigator.cpp:CNavigator::TestNodeLOS`, `game/g_navigator.cpp:CNavigator::TestNodePath`, `game/g_navnew.cpp:NAVNEW_ClearPathBetweenPoints`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · g_navigator.cpp MoveTrace. Check a direct node path, sight trace or steering destination before steering. `game/g_navigator.cpp:MoveTrace@1`, `game/g_navigator.cpp:MoveTrace@2`, `game/g_navigator.cpp:STEER::SafeToGoTo`, `game/g_navnew.cpp:NAV_CheckAhead`, `game/g_navnew.cpp:NAV_DirSafe`, `game/g_navnew.cpp:NAV_MoveDirSafe`, `game/g_navnew.cpp:NPC_ClearPathToGoal`
+- **JK3MP** · applies · NPC_move.c NPC_ClearPathToGoal. Test the current path or requested direction against collision and movement constraints before committing travel. `game/NPC_move.c:NPC_ClearPathToGoal`, `game/g_nav.c:NAV_CheckAhead`, `game/g_nav.c:NAV_ClearPathToPoint`, `game/g_nav.c:NAV_WaypointsTooFar`, `game/g_navnew.c:NAVNEW_ClearPathBetweenPoints`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-distribute-attack
+
+**Spread attackers among enemies** · `npc.distribute-attack`
+
+NearestVisibleEnemy does not by itself account for crowding.
+
+- **JK2SP** · applies · to AI_DistributeAttack source review only. No live caller confirmed in jk2sp game dispatch. `game/AI_Utils.cpp:AI_DistributeAttack`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · to AI_DistributeAttack source review only. No live caller confirmed in jk3sp game dispatch. `game/AI_Utils.cpp:AI_DistributeAttack`
+- **JK3MP** · applies · to AI_DistributeAttack source review only. No live caller confirmed in jk3mp game dispatch. `game/NPC_AI_Utils.c:AI_DistributeAttack`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-droid-profile
+
+**Resolve mechanical spawn aliases** · `npc.droid-profile`
+
+GroundDroid::Spawn is separate from selecting the actual droid class.
+
+- **JK2SP** · applies · NPC_spawn.cpp SP_NPC_Droid_Gonk. Route mechanical NPC class aliases to the selected droid definition and asset registration. `game/NPC_spawn.cpp:SP_NPC_Droid_Gonk`, `game/NPC_spawn.cpp:SP_NPC_Droid_Interrogator`, `game/NPC_spawn.cpp:SP_NPC_Droid_Mark1`, `game/NPC_spawn.cpp:SP_NPC_Droid_Mark2`, `game/NPC_spawn.cpp:SP_NPC_Droid_Probe`, `game/NPC_spawn.cpp:SP_NPC_Droid_Protocol`, `game/NPC_spawn.cpp:SP_NPC_Droid_R2D2`, `game/NPC_spawn.cpp:SP_NPC_Droid_R5D2`, `game/NPC_spawn.cpp:SP_NPC_Droid_Remote`, `game/NPC_spawn.cpp:SP_NPC_Droid_Seeker`, `game/NPC_spawn.cpp:SP_NPC_Droid_Sentry`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · NPC_spawn.cpp SP_NPC_Droid_Assassin. Route mechanical NPC class aliases to the selected droid definition and asset registration. `game/NPC_spawn.cpp:SP_NPC_Droid_Assassin`, `game/NPC_spawn.cpp:SP_NPC_Droid_Gonk`, `game/NPC_spawn.cpp:SP_NPC_Droid_Interrogator`, `game/NPC_spawn.cpp:SP_NPC_Droid_Mark1`, `game/NPC_spawn.cpp:SP_NPC_Droid_Mark2`, `game/NPC_spawn.cpp:SP_NPC_Droid_Probe`, `game/NPC_spawn.cpp:SP_NPC_Droid_Protocol`, `game/NPC_spawn.cpp:SP_NPC_Droid_R2D2`, `game/NPC_spawn.cpp:SP_NPC_Droid_R5D2`, `game/NPC_spawn.cpp:SP_NPC_Droid_Remote`, `game/NPC_spawn.cpp:SP_NPC_Droid_Saber`, `game/NPC_spawn.cpp:SP_NPC_Droid_Seeker`, `game/NPC_spawn.cpp:SP_NPC_Droid_Sentry`
+- **JK3MP** · applies · NPC_spawn.c SP_NPC_Droid_Gonk. Route mechanical NPC class aliases to the selected droid definition and asset registration. `game/NPC_spawn.c:SP_NPC_Droid_Gonk`, `game/NPC_spawn.c:SP_NPC_Droid_Interrogator`, `game/NPC_spawn.c:SP_NPC_Droid_Mark1`, `game/NPC_spawn.c:SP_NPC_Droid_Mark2`, `game/NPC_spawn.c:SP_NPC_Droid_Probe`, `game/NPC_spawn.c:SP_NPC_Droid_Protocol`, `game/NPC_spawn.c:SP_NPC_Droid_R2D2`, `game/NPC_spawn.c:SP_NPC_Droid_R5D2`, `game/NPC_spawn.c:SP_NPC_Droid_Remote`, `game/NPC_spawn.c:SP_NPC_Droid_Seeker`, `game/NPC_spawn.c:SP_NPC_Droid_Sentry`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-droid-speech
+
+**Choose mechanical chatter by droid class** · `npc.droid-speech`
+
+ImperialProbe::Chatter covers one actor rather than all server droids.
+
+- **JK2SP** · uncertain · verify jk2sp NPC consumers against G_DroidSounds.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · uncertain · verify jk3sp NPC consumers against G_DroidSounds.
+- **JK3MP** · applies · NPC.c G_DroidSounds. Select mechanical chatter by actor class. `game/NPC.c:G_DroidSounds`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-enemy-search
+
+**Find and validate an enemy candidate** · `npc.enemy-search`
+
+NearestVisibleEnemy precedes OnEnemyChange and replacement side effects.
+
+- **JK2SP** · applies · NPC_combat.cpp NPC_CheckEnemy. Evaluate hostility and select a candidate before committing enemy replacement. `game/NPC_combat.cpp:NPC_CheckEnemy`, `game/NPC_combat.cpp:NPC_CheckPossibleEnemy`, `game/NPC_combat.cpp:NPC_PickEnemy`, `game/NPC_combat.cpp:ValidEnemy`, `game/NPC_utils.cpp:NPC_CheckEnemyExt`, `game/NPC_utils.cpp:NPC_FindEnemy`, `game/NPC_utils.cpp:NPC_FindNearestEnemy`, `game/NPC_utils.cpp:NPC_FindPlayer`, `game/NPC_utils.cpp:NPC_PickEnemyExt`, `game/NPC_utils.cpp:NPC_ValidEnemy`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · NPC_combat.cpp NPC_CheckEnemy. Evaluate hostility and select a candidate before committing enemy replacement. `game/NPC_combat.cpp:NPC_CheckEnemy`, `game/NPC_combat.cpp:NPC_CheckPossibleEnemy`, `game/NPC_combat.cpp:NPC_PickEnemy`, `game/NPC_utils.cpp:G_ValidEnemy`, `game/NPC_utils.cpp:NPC_CheckEnemyExt`, `game/NPC_utils.cpp:NPC_FindEnemy`, `game/NPC_utils.cpp:NPC_FindNearestEnemy`, `game/NPC_utils.cpp:NPC_FindPlayer`, `game/NPC_utils.cpp:NPC_PickEnemyExt`, `game/NPC_utils.cpp:NPC_ValidEnemy`
+- **JK3MP** · applies · NPC_combat.c NPC_CheckEnemy. Evaluate hostility and select a candidate before committing enemy replacement. `game/NPC_combat.c:NPC_CheckEnemy`, `game/NPC_combat.c:NPC_CheckPossibleEnemy`, `game/NPC_combat.c:NPC_PickEnemy`, `game/NPC_combat.c:ValidEnemy`, `game/NPC_utils.c:NPC_CheckEnemyExt`, `game/NPC_utils.c:NPC_FindEnemy`, `game/NPC_utils.c:NPC_FindNearestEnemy`, `game/NPC_utils.c:NPC_FindPlayer`, `game/NPC_utils.c:NPC_PickEnemyExt`, `game/NPC_utils.c:NPC_ValidEnemy`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-face-order
+
+**Execute an explicit face order** · `npc.face-order`
+
+Event_ViewTarget changes gaze independently of completing an AI behavior order.
+
+- **JK2SP** · applies · to NPC_BSFace source review only. No live caller confirmed in jk2sp game dispatch. `game/AI_Default.cpp:NPC_BSFace`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · to NPC_BSFace source review only. No live caller confirmed in jk3sp game dispatch. `game/AI_Default.cpp:NPC_BSFace`
+- **JK3MP** · applies · to NPC_BSFace source review only. No live caller confirmed in jk3mp game dispatch. `game/NPC_AI_Default.c:NPC_BSFace`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-facing
+
+**Turn toward a world point or actor** · `npc.facing`
+
+DirectionalTurnToward serves movement and observation outside Jedi combat.
+
+- **JK2SP** · applies · NPC.cpp NPC_KeepCurrentFacing. Preserve the current heading when no replacement facing is requested. `game/NPC.cpp:NPC_KeepCurrentFacing`, `game/NPC_utils.cpp:NPC_FaceEnemy`, `game/NPC_utils.cpp:NPC_FaceEntity`, `game/NPC_utils.cpp:NPC_FacePosition`, `game/NPC_utils.cpp:NPC_UpdateAngles`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · NPC.cpp NPC_KeepCurrentFacing. Preserve the current heading when no replacement facing is requested. `game/NPC.cpp:NPC_KeepCurrentFacing`, `game/NPC_utils.cpp:NPC_FaceEnemy`, `game/NPC_utils.cpp:NPC_FaceEntity`, `game/NPC_utils.cpp:NPC_FacePosition`, `game/NPC_utils.cpp:NPC_UpdateAngles`
+- **JK3MP** · applies · NPC.c NPC_KeepCurrentFacing. Preserve the current heading when no replacement facing is requested. `game/NPC.c:NPC_KeepCurrentFacing`, `game/NPC_utils.c:NPC_FaceEnemy`, `game/NPC_utils.c:NPC_FaceEntity`, `game/NPC_utils.c:NPC_FacePosition`, `game/NPC_utils.c:NPC_UpdateAngles`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-failed-route
+
+**Remember and retry failed navigation edges** · `npc.failed-route` → `npc.route-clearance`
+
+WaypointPathCost is separate from route-clearance invalidation.
+
+- **JK2SP** · applies · g_navigator.cpp CheckFailedEdge. Cache failed nodes and edges and recheck traversal before permitting reuse. `game/g_navigator.cpp:CNavigator::AddFailedEdge`, `game/g_navigator.cpp:CNavigator::AddFailedNode`, `game/g_navigator.cpp:CNavigator::CheckAllFailedEdges`, `game/g_navigator.cpp:CNavigator::CheckBlockedEdges`, `game/g_navigator.cpp:CNavigator::CheckFailedEdge`, `game/g_navigator.cpp:CNavigator::CheckFailedNodes`, `game/g_navigator.cpp:CNavigator::ClearAllFailedEdges`, `game/g_navigator.cpp:CNavigator::ClearFailedEdge`, `game/g_navigator.cpp:CNavigator::EdgeFailed`, `game/g_navigator.cpp:CNavigator::NodeFailed`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · uncertain · trace Academy steering against AddFailedEdge.
+- **JK3MP** · uncertain · check server navigation traps against AddFailedEdge.
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-flee-voice
+
+**Play a Jawa flee line** · `npc.flee-voice`
+
+UpdateFleeOrder controls escape movement independently of voice.
+
+- **JK2SP** · excluded · Outcast dispatch uses its earlier class roster without the Jawa flee route.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · NPC_behavior.cpp NPC_JawaFleeSound. Emit the Jawa response to flight independently of steering the flee order. `game/NPC_behavior.cpp:NPC_JawaFleeSound`
+- **JK3MP** · uncertain · trace the MP NPC dispatcher for NPC_JawaFleeSound behavior.
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-flight-classification
+
+**Treat gravity-free actors as flying** · `npc.flight-classification`
+
+Ground and aerial travel selection precedes TraceMovementHull.
+
+- **JK2SP** · uncertain · trace Outcast CNavigator against FlyingCreature.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · uncertain · trace Academy steering against FlyingCreature.
+- **JK3MP** · applies · g_nav.c FlyingCreature. Treat a client with nonpositive gravity as a flying actor in navigation. `game/g_nav.c:FlyingCreature`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-flying-sentry-use
+
+**Activate a flying sentry by use** · `npc.flying-sentry-use`
+
+Sentry::ThinkNPC runs burst combat separately from use activation.
+
+- **JK2SP** · applies · AI_Sentry.cpp sentry_use. Process scripted use independently of flying sentry combat. `game/AI_Sentry.cpp:sentry_use`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Sentry.cpp sentry_use. Process scripted use independently of flying sentry combat. `game/AI_Sentry.cpp:sentry_use`
+- **JK3MP** · applies · NPC_AI_Sentry.c sentry_use. Process scripted use independently of flying sentry combat. `game/NPC_AI_Sentry.c:sentry_use`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-follow-route
+
+**Follow the active route to a goal** · `npc.follow-route`
+
+StartFallbackMove executes navigation separately from setting the destination.
+
+- **JK2SP** · applies · g_nav.cpp NAV_MoveToGoal. Execute navigation toward the current goal after the goal owner assigns it. `game/g_nav.cpp:NAV_MoveToGoal`, `game/g_navnew.cpp:NAVNEW_MoveToGoal`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · uncertain · trace Academy steering against NAV_MoveToGoal.
+- **JK3MP** · applies · g_nav.c NAV_MoveToGoal. Execute navigation toward the current goal after the goal owner assigns it. `game/g_nav.c:NAV_MoveToGoal`, `game/g_navnew.c:NAVNEW_MoveToGoal`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-galak-dying
+
+**Sequence fatal Galak explosions** · `npc.galak-dying`
+
+GalakMech::Damage handles incoming hits before terminal effects.
+
+- **JK2SP** · applies · AI_GalakMech.cpp GM_CreateExplosion. Schedule the staged explosions after lethal damage. `game/AI_GalakMech.cpp:GM_CreateExplosion`, `game/AI_GalakMech.cpp:GM_Dying`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · uncertain · AI_GalakMech.cpp supplies pilot logic. Trace separate Galak encounter dispatch.
+- **JK3MP** · applies · NPC_AI_GalakMech.c GM_CreateExplosion. Schedule the staged explosions after lethal damage. `game/NPC_AI_GalakMech.c:GM_CreateExplosion`, `game/NPC_AI_GalakMech.c:GM_Dying`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-galak-gloat
+
+**Switch Galak face and pose after victory** · `npc.galak-gloat`
+
+GalakMech::Think is distinct from a staged post-victory response.
+
+- **JK2SP** · applies · AI_GalakMech.cpp GM_StartGloat. Switch Galak face surfaces for the victory response. `game/AI_GalakMech.cpp:GM_StartGloat`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · uncertain · AI_GalakMech.cpp supplies pilot logic. Trace separate Galak encounter dispatch.
+- **JK3MP** · applies · NPC_AI_GalakMech.c GM_StartGloat. Switch Galak face surfaces for the victory response. `game/NPC_AI_GalakMech.c:GM_StartGloat`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-galak-laser
+
+**Begin Galak laser fire** · `npc.galak-laser`
+
+GalakMech shield policy does not prove laser startup.
+
+- **JK2SP** · applies · AI_GalakMech.cpp NPC_GM_StartLaser. Start laser preparation and delay the beam for the raising animation. `game/AI_GalakMech.cpp:NPC_GM_StartLaser`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · uncertain · AI_GalakMech.cpp supplies pilot logic. Trace separate Galak encounter dispatch.
+- **JK3MP** · applies · NPC_AI_GalakMech.c NPC_GM_StartLaser. Start laser preparation and delay the beam for the raising animation. `game/NPC_AI_GalakMech.c:NPC_GM_StartLaser`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-galak-movement
+
+**Choose Galak patrol and advance** · `npc.galak-movement`
+
+GalakMech::Think and weapon timing have separate movement responsibilities.
+
+- **JK2SP** · applies · AI_GalakMech.cpp GM_CheckFireState. Arbitrate Galak patrol, holding and moving while preparing fire, separately from shield conditions. `game/AI_GalakMech.cpp:GM_CheckFireState`, `game/AI_GalakMech.cpp:GM_CheckMoveState`, `game/AI_GalakMech.cpp:GM_HoldPosition`, `game/AI_GalakMech.cpp:GM_Move`, `game/AI_GalakMech.cpp:NPC_BSGM_Default`, `game/AI_GalakMech.cpp:NPC_BSGM_Patrol`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · uncertain · AI_GalakMech.cpp supplies pilot logic. Trace separate Galak encounter dispatch.
+- **JK3MP** · applies · NPC_AI_GalakMech.c GM_CheckFireState. Arbitrate Galak patrol, holding and moving while preparing fire, separately from shield conditions. `game/NPC_AI_GalakMech.c:GM_CheckFireState`, `game/NPC_AI_GalakMech.c:GM_CheckMoveState`, `game/NPC_AI_GalakMech.c:GM_HoldPosition`, `game/NPC_AI_GalakMech.c:GM_Move`, `game/NPC_AI_GalakMech.c:NPC_BSGM_Default`, `game/NPC_AI_GalakMech.c:NPC_BSGM_Patrol`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-goal-stack
+
+**Set or clear temporary NPC goals** · `npc.goal-stack`
+
+Event_StartNavGoal addresses a scripted destination rather than restoring an earlier goal.
+
+- **JK2SP** · applies · NPC_goal.cpp NPC_ClearGoal. Set and clear the current NPC goal including prior goal restoration. `game/NPC_goal.cpp:NPC_ClearGoal`, `game/NPC_goal.cpp:NPC_SetGoal`, `game/NPC_goal.cpp:SetGoal`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · NPC_goal.cpp NPC_ClearGoal. Set and clear the current NPC goal including prior goal restoration. `game/NPC_goal.cpp:NPC_ClearGoal`, `game/NPC_goal.cpp:NPC_SetGoal`, `game/NPC_goal.cpp:SetGoal`
+- **JK3MP** · applies · NPC_goal.c NPC_ClearGoal. Set and clear the current NPC goal including prior goal restoration. `game/NPC_goal.c:NPC_ClearGoal`, `game/NPC_goal.c:NPC_SetGoal`, `game/NPC_goal.c:SetGoal`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-grenadier-patrol
+
+**Scan during grenadier patrol** · `npc.grenadier-patrol`
+
+RangedAttackJK3 handles attacks after acquisition.
+
+- **JK2SP** · applies · AI_Grenadier.cpp NPC_BSGrenadier_Patrol. Scan patrol for an opponent before grenadier combat begins. `game/AI_Grenadier.cpp:NPC_BSGrenadier_Patrol`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Grenadier.cpp NPC_BSGrenadier_Patrol. Scan patrol for an opponent before grenadier combat begins. `game/AI_Grenadier.cpp:NPC_BSGrenadier_Patrol`
+- **JK3MP** · applies · NPC_AI_Grenadier.c NPC_BSGrenadier_Patrol. Scan patrol for an opponent before grenadier combat begins. `game/NPC_AI_Grenadier.c:NPC_BSGrenadier_Patrol`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-grenadier-pursuit
+
+**Pursue, retreat or hold as a grenadier** · `npc.grenadier-pursuit`
+
+RangedAttackJK3 shot safety does not determine ordinary squad movement.
+
+- **JK2SP** · applies · AI_Grenadier.cpp Grenadier_CheckMoveState. Apply chase permissions, retreat or hold position as squad state changes. `game/AI_Grenadier.cpp:Grenadier_CheckMoveState`, `game/AI_Grenadier.cpp:Grenadier_HoldPosition`, `game/AI_Grenadier.cpp:Grenadier_Move`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Grenadier.cpp Grenadier_CheckMoveState. Apply chase permissions, retreat or hold position as squad state changes. `game/AI_Grenadier.cpp:Grenadier_CheckMoveState`, `game/AI_Grenadier.cpp:Grenadier_HoldPosition`, `game/AI_Grenadier.cpp:Grenadier_Move`
+- **JK3MP** · applies · NPC_AI_Grenadier.c Grenadier_CheckMoveState. Apply chase permissions, retreat or hold position as squad state changes. `game/NPC_AI_Grenadier.c:Grenadier_CheckMoveState`, `game/NPC_AI_Grenadier.c:Grenadier_HoldPosition`, `game/NPC_AI_Grenadier.c:Grenadier_Move`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-grenadier-reaction
+
+**React to grenadier pain or confusion** · `npc.grenadier-reaction`
+
+Stormtrooper::Pain is distinct from specialist reactions.
+
+- **JK2SP** · applies · to NPC_Grenadier_Pain source review only. No live caller confirmed in jk2sp game dispatch. `game/AI_Grenadier.cpp:NPC_Grenadier_Pain`, `game/AI_Grenadier.cpp:NPC_Grenadier_PlayConfusionSound`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · to NPC_Grenadier_Pain source review only. No live caller confirmed in jk3sp game dispatch. `game/AI_Grenadier.cpp:NPC_Grenadier_Pain`, `game/AI_Grenadier.cpp:NPC_Grenadier_PlayConfusionSound`
+- **JK3MP** · applies · to NPC_Grenadier_Pain source review only. No live caller confirmed in jk3mp game dispatch. `game/NPC_AI_Grenadier.c:NPC_Grenadier_Pain`, `game/NPC_AI_Grenadier.c:NPC_Grenadier_PlayConfusionSound`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-group-contact
+
+**Refresh squad contact timestamps** · `npc.group-contact`
+
+CombatSquad resolves members apart from recording sight and clear-shot times.
+
+- **JK2SP** · applies · AI_Utils.cpp AI_GroupUpdateClearShotTime. Record squad clear-shot and last-seen timestamps independently of membership refresh. `game/AI_Utils.cpp:AI_GroupUpdateClearShotTime`, `game/AI_Utils.cpp:AI_GroupUpdateEnemyLastSeen`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Utils.cpp AI_GroupUpdateClearShotTime. Record squad clear-shot and last-seen timestamps independently of membership refresh. `game/AI_Utils.cpp:AI_GroupUpdateClearShotTime`, `game/AI_Utils.cpp:AI_GroupUpdateEnemyLastSeen`
+- **JK3MP** · applies · NPC_AI_Utils.c AI_GroupUpdateClearShotTime. Record squad clear-shot and last-seen timestamps independently of membership refresh. `game/NPC_AI_Utils.c:AI_GroupUpdateClearShotTime`, `game/NPC_AI_Utils.c:AI_GroupUpdateEnemyLastSeen`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-howler-patrol
+
+**Check for enemies during Howler patrol** · `npc.howler-patrol`
+
+State_Howler chase speed is independent of precombat patrol.
+
+- **JK2SP** · applies · AI_Howler.cpp Howler_Patrol. Run precombat goal movement and check for enemy acquisition outside pursuit. `game/AI_Howler.cpp:Howler_Patrol`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Howler.cpp Howler_Patrol. Run precombat goal movement and check for enemy acquisition outside pursuit. `game/AI_Howler.cpp:Howler_Patrol`
+- **JK3MP** · applies · NPC_AI_Howler.c Howler_Patrol. Run precombat goal movement and check for enemy acquisition outside pursuit. `game/NPC_AI_Howler.c:Howler_Patrol`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-hunt-and-kill
+
+**Continue a hunt after target loss** · `npc.hunt-and-kill`
+
+StartLostEnemySearch and EndSearch separate pursuit from waypoint search.
+
+- **JK2SP** · applies · AI_Default.cpp NPC_BSHuntAndKill. Manage pursuit and the transition to waypoint search on losing an enemy. `game/AI_Default.cpp:NPC_BSHuntAndKill`, `game/AI_Default.cpp:NPC_LostEnemyDecideChase`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Default.cpp NPC_BSHuntAndKill. Manage pursuit and the transition to waypoint search on losing an enemy. `game/AI_Default.cpp:NPC_BSHuntAndKill`, `game/AI_Default.cpp:NPC_LostEnemyDecideChase`
+- **JK3MP** · applies · NPC_AI_Default.c NPC_BSHuntAndKill. Manage pursuit and the transition to waypoint search on losing an enemy. `game/NPC_AI_Default.c:NPC_BSHuntAndKill`, `game/NPC_AI_Default.c:NPC_LostEnemyDecideChase`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-investigation-scan
+
+**Scan around the investigation point** · `npc.investigation-scan`
+
+Investigate selects a response before the timed sequence of gaze offsets.
+
+- **JK2SP** · applies · AI_Stormtrooper.cpp ST_LookAround. Sweep facing relative to the investigation goal as the pause interval elapses after accepting a suspicious alert. `game/AI_Stormtrooper.cpp:ST_LookAround`, `game/AI_Stormtrooper.cpp:ST_OffsetLook`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Stormtrooper.cpp ST_LookAround. Sweep facing relative to the investigation goal as the pause interval elapses after accepting a suspicious alert. `game/AI_Stormtrooper.cpp:ST_LookAround`, `game/AI_Stormtrooper.cpp:ST_OffsetLook`
+- **JK3MP** · applies · NPC_AI_Stormtrooper.c ST_LookAround. Sweep facing relative to the investigation goal as the pause interval elapses after accepting a suspicious alert. `game/NPC_AI_Stormtrooper.c:ST_LookAround`, `game/NPC_AI_Stormtrooper.c:ST_OffsetLook`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-ladder
+
+**Traverse ladders under AI commands** · `npc.ladder`
+
+StartFallbackMove is independent of ladder-specific command changes.
+
+- **JK2SP** · applies · NPC_move.cpp NPC_LadderMove. Select vertical commands while traversing ladders. `game/NPC_move.cpp:NPC_LadderMove`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · NPC_move.cpp NPC_LadderMove. Select vertical commands while traversing ladders. `game/NPC_move.cpp:NPC_LadderMove`
+- **JK3MP** · applies · NPC_move.c NPC_LadderMove. Select vertical commands while traversing ladders. `game/NPC_move.c:NPC_LadderMove`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-loadout-precache
+
+**Prepare NPC weapon dependencies** · `npc.loadout-precache`
+
+EnsureWeaponAttachment occurs after loadout precaching.
+
+- **JK2SP** · applies · NPC_stats.cpp NPC_PrecacheWeapons. Register class-specific Jawa and weapon dependencies for spawned NPCs. `game/NPC_stats.cpp:NPC_PrecacheWeapons`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · NPC_stats.cpp NPC_Jawa_Precache. Register class-specific Jawa and weapon dependencies for spawned NPCs. `game/NPC_stats.cpp:NPC_Jawa_Precache`, `game/NPC_stats.cpp:NPC_PrecacheWeapons`
+- **JK3MP** · applies · NPC_stats.c NPC_PrecacheWeapons. Register class-specific Jawa and weapon dependencies for spawned NPCs. `game/NPC_stats.c:NPC_PrecacheWeapons`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-mark1-components
+
+**Resolve Mark I weapon component loss** · `npc.mark1-components` → `npc.specialist-mark1`
+
+The component loss belongs to specialist-mark1 rather than generic NPC pain.
+
+- **JK2SP** · applies · AI_Mark1.cpp NPC_Mark1_Pain. Destroy Mark I parts from location-specific damage before subsequent weapon selection. `game/AI_Mark1.cpp:NPC_Mark1_Pain`, `game/AI_Mark1.cpp:NPC_Mark1_Part_Explode`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Mark1.cpp NPC_Mark1_Pain. Destroy Mark I parts from location-specific damage before subsequent weapon selection. `game/AI_Mark1.cpp:NPC_Mark1_Pain`, `game/AI_Mark1.cpp:NPC_Mark1_Part_Explode`
+- **JK3MP** · applies · NPC_AI_Mark1.c NPC_Mark1_Pain. Destroy Mark I parts from location-specific damage before subsequent weapon selection. `game/NPC_AI_Mark1.c:NPC_Mark1_Pain`, `game/NPC_AI_Mark1.c:NPC_Mark1_Part_Explode`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-mark1-corpse-fire
+
+**Fire Mark I weapons during death** · `npc.mark1-corpse-fire`
+
+Terminal animation and sound do not establish dying weapon shots.
+
+- **JK2SP** · applies · AI_Mark1.cpp Mark1_dying. Drive post-lethal firing during the dying sequence before the terminal destruction event. `game/AI_Mark1.cpp:Mark1Dead_FireBlaster`, `game/AI_Mark1.cpp:Mark1Dead_FireRocket`, `game/AI_Mark1.cpp:Mark1_dying`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Mark1.cpp Mark1_dying. Drive post-lethal firing during the dying sequence before the terminal destruction event. `game/AI_Mark1.cpp:Mark1Dead_FireBlaster`, `game/AI_Mark1.cpp:Mark1Dead_FireRocket`, `game/AI_Mark1.cpp:Mark1_dying`
+- **JK3MP** · applies · NPC_AI_Mark1.c Mark1_dying. CorpsePhysics invokes Mark1_dying with remaining torso time. `game/NPC_AI_Mark1.c:Mark1Dead_FireBlaster`, `game/NPC_AI_Mark1.c:Mark1Dead_FireRocket`, `game/NPC_AI_Mark1.c:Mark1_dying`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-mark1-fire
+
+**Execute Mark I blaster or rocket fire** · `npc.mark1-fire`
+
+NPC::Attack is a separate boundary from weapon component loss.
+
+- **JK2SP** · applies · AI_Mark1.cpp Mark1_BlasterAttack. Execute selected blaster or rocket attacks independently of disabling weapon components. `game/AI_Mark1.cpp:Mark1_BlasterAttack`, `game/AI_Mark1.cpp:Mark1_FireBlaster`, `game/AI_Mark1.cpp:Mark1_FireRocket`, `game/AI_Mark1.cpp:Mark1_RocketAttack`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Mark1.cpp Mark1_BlasterAttack. Execute selected blaster or rocket attacks independently of disabling weapon components. `game/AI_Mark1.cpp:Mark1_BlasterAttack`, `game/AI_Mark1.cpp:Mark1_FireBlaster`, `game/AI_Mark1.cpp:Mark1_FireRocket`, `game/AI_Mark1.cpp:Mark1_RocketAttack`
+- **JK3MP** · applies · NPC_AI_Mark1.c Mark1_BlasterAttack. Execute selected blaster or rocket attacks independently of disabling weapon components. `game/NPC_AI_Mark1.c:Mark1_BlasterAttack`, `game/NPC_AI_Mark1.c:Mark1_FireBlaster`, `game/NPC_AI_Mark1.c:Mark1_FireRocket`, `game/NPC_AI_Mark1.c:Mark1_RocketAttack`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-mark1-patrol
+
+**Move or patrol as Mark I** · `npc.mark1-patrol`
+
+NPC::ThinkNPC dispatch does not establish Mark I pursuit policy.
+
+- **JK2SP** · applies · AI_Mark1.cpp Mark1_Hunt. Run Mark I idle or patrol movement and hunt when an enemy is acquired. `game/AI_Mark1.cpp:Mark1_Hunt`, `game/AI_Mark1.cpp:Mark1_Idle`, `game/AI_Mark1.cpp:Mark1_Patrol`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Mark1.cpp Mark1_Hunt. Run Mark I idle or patrol movement and hunt when an enemy is acquired. `game/AI_Mark1.cpp:Mark1_Hunt`, `game/AI_Mark1.cpp:Mark1_Idle`, `game/AI_Mark1.cpp:Mark1_Patrol`
+- **JK3MP** · applies · NPC_AI_Mark1.c Mark1_Hunt. Run Mark I idle or patrol movement and hunt when an enemy is acquired. `game/NPC_AI_Mark1.c:Mark1_Hunt`, `game/NPC_AI_Mark1.c:Mark1_Idle`, `game/NPC_AI_Mark1.c:Mark1_Patrol`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-mark2-components
+
+**Destroy Mark II components** · `npc.mark2-components`
+
+Protected versus exposed attacks differ from local component destruction.
+
+- **JK2SP** · applies · AI_Mark2.cpp NPC_Mark2_Pain. Evaluate Mark II hit response and detached component effects. `game/AI_Mark2.cpp:NPC_Mark2_Pain`, `game/AI_Mark2.cpp:NPC_Mark2_Part_Explode`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Mark2.cpp NPC_Mark2_Pain. Evaluate Mark II hit response and detached component effects. `game/AI_Mark2.cpp:NPC_Mark2_Pain`, `game/AI_Mark2.cpp:NPC_Mark2_Part_Explode`
+- **JK3MP** · applies · NPC_AI_Mark2.c NPC_Mark2_Pain. Evaluate Mark II hit response and detached component effects. `game/NPC_AI_Mark2.c:NPC_Mark2_Pain`, `game/NPC_AI_Mark2.c:NPC_Mark2_Part_Explode`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-mark2-fire
+
+**Execute Mark II blaster bursts** · `npc.mark2-fire`
+
+Attack timing is separate from shield exposure in specialist-mark2.
+
+- **JK2SP** · applies · AI_Mark2.cpp Mark2_BlasterAttack. Fire the blaster after selecting a Mark II attack. `game/AI_Mark2.cpp:Mark2_BlasterAttack`, `game/AI_Mark2.cpp:Mark2_FireBlaster`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Mark2.cpp Mark2_BlasterAttack. Fire the blaster after selecting a Mark II attack. `game/AI_Mark2.cpp:Mark2_BlasterAttack`, `game/AI_Mark2.cpp:Mark2_FireBlaster`
+- **JK3MP** · applies · NPC_AI_Mark2.c Mark2_BlasterAttack. Fire the blaster after selecting a Mark II attack. `game/NPC_AI_Mark2.c:Mark2_BlasterAttack`, `game/NPC_AI_Mark2.c:Mark2_FireBlaster`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-mark2-patrol
+
+**Move or patrol as Mark II** · `npc.mark2-patrol`
+
+NPC::ThinkNPC dispatch is distinct from Mark II pursuit.
+
+- **JK2SP** · applies · AI_Mark2.cpp Mark2_Hunt. Select movement during Mark II patrol, idle or pursuit before deciding whether to expose the weapon. `game/AI_Mark2.cpp:Mark2_Hunt`, `game/AI_Mark2.cpp:Mark2_Idle`, `game/AI_Mark2.cpp:Mark2_Patrol`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Mark2.cpp Mark2_Hunt. Select movement during Mark II patrol, idle or pursuit before deciding whether to expose the weapon. `game/AI_Mark2.cpp:Mark2_Hunt`, `game/AI_Mark2.cpp:Mark2_Idle`, `game/AI_Mark2.cpp:Mark2_Patrol`
+- **JK3MP** · applies · NPC_AI_Mark2.c Mark2_Hunt. Select movement during Mark II patrol, idle or pursuit before deciding whether to expose the weapon. `game/NPC_AI_Mark2.c:Mark2_Hunt`, `game/NPC_AI_Mark2.c:Mark2_Idle`, `game/NPC_AI_Mark2.c:Mark2_Patrol`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-mine-monster-contact
+
+**Apply Mine Monster strike damage** · `npc.mine-monster-contact`
+
+NPC::Attack and ambush recovery are separate from animation-window contact.
+
+- **JK2SP** · applies · AI_MineMonster.cpp MineMonster_TryDamage. Resolve eligible victims in the strike window. `game/AI_MineMonster.cpp:MineMonster_TryDamage`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_MineMonster.cpp MineMonster_TryDamage. Resolve eligible victims in the strike window. `game/AI_MineMonster.cpp:MineMonster_TryDamage`
+- **JK3MP** · applies · NPC_AI_MineMonster.c MineMonster_TryDamage. Resolve eligible victims in the strike window. `game/NPC_AI_MineMonster.c:MineMonster_TryDamage`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-mine-monster-pain
+
+**React to Mine Monster damage** · `npc.mine-monster-pain`
+
+ActivatePainBehavior alone does not establish ambush interruption.
+
+- **JK2SP** · applies · AI_MineMonster.cpp NPC_MineMonster_Pain. Interrupt the mine monster's current activity on qualifying damage. `game/AI_MineMonster.cpp:NPC_MineMonster_Pain`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_MineMonster.cpp NPC_MineMonster_Pain. Interrupt the mine monster's current activity on qualifying damage. `game/AI_MineMonster.cpp:NPC_MineMonster_Pain`
+- **JK3MP** · applies · NPC_AI_MineMonster.c NPC_MineMonster_Pain. Interrupt the mine monster's current activity on qualifying damage. `game/NPC_AI_MineMonster.c:NPC_MineMonster_Pain`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-mine-monster-patrol
+
+**Patrol before a Mine Monster ambush** · `npc.mine-monster-patrol`
+
+ThinkNPC movement precedes attack and recovery.
+
+- **JK2SP** · applies · AI_MineMonster.cpp MineMonster_Idle. Idle, patrol or follow the movement goal before striking. `game/AI_MineMonster.cpp:MineMonster_Idle`, `game/AI_MineMonster.cpp:MineMonster_Move`, `game/AI_MineMonster.cpp:MineMonster_Patrol`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_MineMonster.cpp MineMonster_Idle. Idle, patrol or follow the movement goal before striking. `game/AI_MineMonster.cpp:MineMonster_Idle`, `game/AI_MineMonster.cpp:MineMonster_Move`, `game/AI_MineMonster.cpp:MineMonster_Patrol`
+- **JK3MP** · applies · NPC_AI_MineMonster.c MineMonster_Idle. Idle, patrol or follow the movement goal before striking. `game/NPC_AI_MineMonster.c:MineMonster_Idle`, `game/NPC_AI_MineMonster.c:MineMonster_Move`, `game/NPC_AI_MineMonster.c:MineMonster_Patrol`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-model-overrides
+
+**Change NPC bone angles or model surfaces** · `npc.model-overrides`
+
+UpdateWeaponPresentation is independent of arbitrary server skeletal overrides.
+
+- **JK2SP** · uncertain · verify jk2sp NPC consumers against NPC_SetBoneAngles.
+- **JK2MP** · uncertain · player or bot equivalents need comparison outside campaign NPC dispatch.
+- **JK3SP** · uncertain · verify jk3sp NPC consumers against NPC_SetBoneAngles.
+- **JK3MP** · applies · NPC_utils.c NPC_SetBoneAngles. Set skeletal angles or switch individual model surfaces on the NPC. `game/NPC_utils.c:NPC_SetBoneAngles`, `game/NPC_utils.c:NPC_SetSurfaceOnOff`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-move-intent
+
+**Convert goal steering to movement intent** · `npc.move-intent`
+
+DirectionalTurnToward and Q4 movement execution follow direction selection.
+
+- **JK2SP** · applies · NPC_move.cpp NPC_GetMoveDirection. Derive command direction and facing from route choices including sliding toward a goal. `game/NPC_move.cpp:G_UcmdMoveForDir`, `game/NPC_move.cpp:NAV_GetLastMove`, `game/NPC_move.cpp:NPC_CheckCombatMove`, `game/NPC_move.cpp:NPC_GetMoveDirection`, `game/NPC_move.cpp:NPC_GetMoveDirectionAltRoute`, `game/NPC_move.cpp:NPC_GetMoveInformation`, `game/NPC_move.cpp:NPC_SlideMoveToGoal`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · NPC_move.cpp G_UcmdMoveForDir. Derive command direction and facing from route choices including sliding toward a goal. `game/NPC_move.cpp:G_UcmdMoveForDir`, `game/NPC_move.cpp:NAV_GetLastMove`, `game/NPC_move.cpp:NPC_CheckCombatMove`, `game/NPC_move.cpp:NPC_GetMoveInformation`, `game/NPC_move.cpp:NPC_SlideMoveToGoal`
+- **JK3MP** · applies · NPC_move.c NPC_GetMoveDirection. Derive command direction and facing from route choices including sliding toward a goal. `game/NPC_move.c:G_UcmdMoveForDir`, `game/NPC_move.c:NAV_GetLastMove`, `game/NPC_move.c:NPC_CheckCombatMove`, `game/NPC_move.c:NPC_GetMoveDirection`, `game/NPC_move.c:NPC_GetMoveDirectionAltRoute`, `game/NPC_move.c:NPC_GetMoveInformation`, `game/NPC_move.c:NPC_SlideMoveToGoal`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-nav-graph
+
+**Build waypoint connectivity** · `npc.nav-graph`
+
+ReadGraph supplies graph data separately from destination and route-cost choices.
+
+- **JK2SP** · applies · g_nav.cpp NAV_CalculatePaths. Manage stored waypoint data and calculate graph connectivity. `game/g_nav.cpp:NAV_CalculatePaths`, `game/g_nav.cpp:NAV_GetStoredWaypoint`, `game/g_nav.cpp:NAV_Shutdown`, `game/g_nav.cpp:NAV_StoreWaypoint`, `game/g_navigator.cpp:CEdge::CEdge@1`, `game/g_navigator.cpp:CEdge::CEdge@2`, `game/g_navigator.cpp:CEdge::~CEdge`, `game/g_navigator.cpp:CNavigator::AddNodeEdges`, `game/g_navigator.cpp:CNavigator::AddRawPoint`, `game/g_navigator.cpp:CNavigator::CNavigator`, `game/g_navigator.cpp:CNavigator::Connected`, `game/g_navigator.cpp:CNavigator::FlagAllNodes`, `game/g_navigator.cpp:CNavigator::Free`, `game/g_navigator.cpp:CNavigator::GetNodeEdge`, `game/g_navigator.cpp:CNavigator::GetNodeNumEdges`, `game/g_navigator.cpp:CNavigator::GetNodePosition`, `game/g_navigator.cpp:CNavigator::GetNodeRadius`, `game/g_navigator.cpp:CNavigator::HardConnect`, `game/g_navigator.cpp:CNavigator::Init`, `game/g_navigator.cpp:CNavigator::NodesAreNeighbors`, `game/g_navigator.cpp:CNavigator::SetEdgeCost`, `game/g_navigator.cpp:CNavigator::~CNavigator`, `game/g_navigator.cpp:CNode::AddEdge`, `game/g_navigator.cpp:CNode::CNode`, `game/g_navigator.cpp:CNode::Create@1`, `game/g_navigator.cpp:CNode::Create@2`, `game/g_navigator.cpp:CNode::GetEdge`, `game/g_navigator.cpp:CNode::GetEdgeCost`, `game/g_navigator.cpp:CNode::GetEdgeFlags`, `game/g_navigator.cpp:CNode::GetEdgeNumToNode`, `game/g_navigator.cpp:CNode::SetEdgeFlags`, `game/g_navigator.cpp:CNode::~CNode`, `game/g_navigator.h:GetID`, `game/g_navigator.h:GetNumNodes`, `game/g_navigator.h:GetPosition`, `game/g_navigator.h:GetRadius`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · g_navigator.cpp ClearAllNavStructures. Construct graph connectivity and expose waypoint and edge metadata to route selection. `game/g_navigator.cpp:ClearAllNavStructures`, `game/g_navigator.cpp:GetGraph`, `game/g_navigator.cpp:GetNode`, `game/g_navigator.cpp:NAV::LoadFromEntitiesAndSaveToFile`, `game/g_navigator.cpp:NAV::SpawnedPoint`, `game/g_navigator.cpp:Point`, `game/g_navigator.cpp:PointA`, `game/g_navigator.cpp:PointB`, `game/g_navigator.cpp:operator[]@1`, `game/g_navigator.cpp:operator[]@2`, `game/g_navigator.cpp:setup_edge`
+- **JK3MP** · applies · g_nav.c NAV_CalculatePaths. Manage stored waypoint data and calculate graph connectivity. `game/g_nav.c:NAV_CalculatePaths`, `game/g_nav.c:NAV_ClearStoredWaypoints`, `game/g_nav.c:NAV_GetStoredWaypoint`, `game/g_nav.c:NAV_Shutdown`, `game/g_nav.c:NAV_StoreWaypoint`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-nav-regions
+
+**Resolve air and island regions** · `npc.nav-regions`
+
+ReadGraph adjacency does not establish Academy region classification.
+
+- **JK2SP** · uncertain · trace Outcast CNavigator against GetAirRegion.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · g_navigator.cpp GetAirRegion. Resolve flight and ground island regions for navigation. `game/g_navigator.cpp:GetAirRegion`, `game/g_navigator.cpp:GetIslandRegion`
+- **JK3MP** · uncertain · check server navigation traps against GetAirRegion.
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-nav-storage
+
+**Read and persist navigation data** · `npc.nav-storage`
+
+ReadGraph and native AAS replace storage independently of graph construction.
+
+- **JK2SP** · applies · g_navigator.cpp Load. Read and persist graph topology and computed path data. `game/g_navigator.cpp:CNavigator::GetChar`, `game/g_navigator.cpp:CNavigator::GetFloat`, `game/g_navigator.cpp:CNavigator::GetInt`, `game/g_navigator.cpp:CNavigator::GetLong`, `game/g_navigator.cpp:CNavigator::Load`, `game/g_navigator.cpp:CNavigator::Save`, `game/g_navigator.cpp:CNode::Load`, `game/g_navigator.cpp:CNode::Save`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · g_navigator.cpp HFILEopen_read. Read and persist graph topology and computed path data. `game/g_navigator.cpp:HFILEclose`, `game/g_navigator.cpp:HFILEopen_read`, `game/g_navigator.cpp:HFILEopen_write`, `game/g_navigator.cpp:HFILEread`, `game/g_navigator.cpp:HFILEwrite`, `game/g_navigator.cpp:NAV::LoadFromFile`
+- **JK3MP** · uncertain · check server navigation traps against GetChar.
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-nav-teleport
+
+**Teleport to an authored navigation point** · `npc.nav-teleport`
+
+Event_SetScriptOrigin sets a transform rather than resolving a named navigation node.
+
+- **JK2SP** · uncertain · trace Outcast CNavigator against TeleportTo.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · g_navigator.cpp TeleportTo. Move the actor by a navigation teleport request. `game/g_navigator.cpp:NAV::TeleportTo@1`, `game/g_navigator.cpp:NAV::TeleportTo@2`
+- **JK3MP** · uncertain · check server navigation traps against TeleportTo.
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-navigation-bootstrap
+
+**Link combat points during graph initialization** · `npc.navigation-bootstrap`
+
+ReadGraph feeds graph connectivity while combat point association has a distinct consumer.
+
+- **JK2SP** · uncertain · trace Outcast CNavigator against G_ConnectNavs.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · g_main.cpp G_ConnectNavs. Map navigation setup binds authored combat points and paths before NPC route selection. `game/g_main.cpp:G_ConnectNavs`
+- **JK3MP** · uncertain · check server navigation traps against G_ConnectNavs.
+
+Discovery evidence in [retail first lifecycle](jkx-systems-source-inventory.md#retail-first-lifecycle).
+
+### Scope npc-navigation-jump
+
+**Choose and recover a navigation jump** · `npc.navigation-jump`
+
+ScriptJumpVelocity for an authored jump differs from autonomous obstacle traversal.
+
+- **JK2SP** · uncertain · trace Outcast CNavigator against NPC_CanTryJump.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · NPC_move.cpp NPC_CanTryJump. Test autonomous jump readiness, back up as needed and manage airborne pose and audio. `game/NPC_move.cpp:NPC_CanTryJump`, `game/NPC_move.cpp:NPC_JumpAnimation`, `game/NPC_move.cpp:NPC_JumpBackingUp`, `game/NPC_move.cpp:NPC_JumpSound`, `game/NPC_move.cpp:NPC_Jumping`
+- **JK3MP** · uncertain · check server navigation traps against NPC_CanTryJump.
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-nearest-node
+
+**Choose a nearby reachable waypoint** · `npc.nearest-node`
+
+NearestWaypoint precedes choosing an edge or computing an entire route.
+
+- **JK2SP** · applies · g_nav.cpp NAV_GetNearestNode. Select accessible waypoint candidates from an actor or a point. `game/g_nav.cpp:NAV_FindClosestWaypointForEnt`, `game/g_nav.cpp:NAV_FindClosestWaypointForPoint@1`, `game/g_nav.cpp:NAV_FindClosestWaypointForPoint@2`, `game/g_nav.cpp:NAV_GetNearestNode`, `game/g_nav.cpp:NAV_TestBestNode`, `game/g_navigator.cpp:CNavigator::CollectNearestNodes`, `game/g_navigator.cpp:CNavigator::GetNearestNode`, `game/g_navigator.cpp:CNavigator::GetProjectedNode`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · g_navigator.cpp GetNearestNode. Resolve nearby reachable waypoints and projected positions. `game/g_navigator.cpp:NAV::GetNearestNode@1`, `game/g_navigator.cpp:NAV::GetNearestNode@2`, `game/g_navigator.cpp:NAV::GetNodePosition@1`, `game/g_navigator.cpp:NAV::GetNodePosition@2`
+- **JK3MP** · applies · g_nav.c NAV_GetNearestNode. Select accessible waypoint candidates from an actor or a point. `game/g_nav.c:NAV_FindClosestWaypointForEnt`, `game/g_nav.c:NAV_FindClosestWaypointForPoint`, `game/g_nav.c:NAV_FindClosestWaypointForPoint2`, `game/g_nav.c:NAV_GetNearestNode`, `game/g_nav.c:NAV_TestBestNode`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-node-proximity
+
+**Check whether navigation nodes are adjacent or reached** · `npc.node-proximity`
+
+NavGoalOverlapsAt concerns a goal hull rather than region relationships.
+
+- **JK2SP** · uncertain · trace Outcast CNavigator against InCircle.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · g_navigator.cpp InCircle. Evaluate region, neighboring points and arrival radii around navigation nodes. `game/g_navigator.cpp:InCircle`, `game/g_navigator.cpp:LRTest`, `game/g_navigator.cpp:NAV::InSafeRadius`, `game/g_navigator.cpp:NAV::InSameRegion@1`, `game/g_navigator.cpp:NAV::InSameRegion@2`, `game/g_navigator.cpp:NAV::InSameRegion@3`, `game/g_navigator.cpp:NAV::OnNeighboringPoints@1`, `game/g_navigator.cpp:NAV::OnNeighboringPoints@2`, `game/g_navigator.cpp:NAV::OnNeighboringPoints@3`, `game/g_navigator.cpp:NAV::OnSamePoint`
+- **JK3MP** · uncertain · check server navigation traps against InCircle.
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-pain-voice
+
+**Suppress pain audio while another voice owns the actor** · `npc.pain-voice`
+
+ActivatePainBehavior is independent of emitting a pain event.
+
+- **JK2SP** · applies · NPC_reactions.cpp NPC_SetPainEvent. Suppress the pain event under voice task or impact-death conditions and otherwise report relative health. `game/NPC_reactions.cpp:NPC_SetPainEvent`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · NPC_reactions.cpp NPC_SetPainEvent. Suppress the pain event under voice task or impact-death conditions and otherwise report relative health. `game/NPC_reactions.cpp:NPC_SetPainEvent`
+- **JK3MP** · applies · NPC_reactions.c NPC_SetPainEvent. Suppress the pain event under voice task or impact-death conditions and otherwise report relative health. `game/NPC_reactions.c:NPC_SetPainEvent`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-patrol-order
+
+**Follow explicit patrol and run orders** · `npc.patrol-order`
+
+SetBehaviorOrder dispatches patrol before any class-specific alert scan.
+
+- **JK2SP** · applies · AI_Default.cpp NPC_BSMove. Select movement for move, patrol and run behavior states. `game/AI_Default.cpp:NPC_BSMove`, `game/AI_Default.cpp:NPC_BSPatrol`, `game/AI_Default.cpp:NPC_BSRun`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Default.cpp NPC_BSMove. Select movement for move, patrol and run behavior states. `game/AI_Default.cpp:NPC_BSMove`, `game/AI_Default.cpp:NPC_BSPatrol`, `game/AI_Default.cpp:NPC_BSRun`
+- **JK3MP** · applies · NPC_AI_Default.c NPC_BSMove. Select movement for move, patrol and run behavior states. `game/NPC_AI_Default.c:NPC_BSMove`, `game/NPC_AI_Default.c:NPC_BSPatrol`, `game/NPC_AI_Default.c:NPC_BSRun`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-point-shoot
+
+**Execute a point-and-shoot order** · `npc.point-shoot`
+
+Event_Attack submits weapon intent independently of scripted aiming completion.
+
+- **JK2SP** · applies · to NPC_BSPointShoot source review only. No live caller confirmed in jk2sp game dispatch. `game/AI_Default.cpp:NPC_BSPointShoot`, `game/AI_Default.cpp:NPC_BSShoot`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · to NPC_BSPointShoot source review only. No live caller confirmed in jk3sp game dispatch. `game/AI_Default.cpp:NPC_BSPointShoot`, `game/AI_Default.cpp:NPC_BSShoot`
+- **JK3MP** · applies · to NPC_BSPointShoot source review only. No live caller confirmed in jk3mp game dispatch. `game/NPC_AI_Default.c:NPC_BSPointShoot`, `game/NPC_AI_Default.c:NPC_BSShoot`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-probe-idle
+
+**Idle the Imperial Probe** · `npc.probe-idle`
+
+ImperialProbe::ThinkNPC outside combat is separate from Hunt and chatter timing.
+
+- **JK2SP** · applies · AI_ImperialProbe.cpp ImperialProbe_Idle. Run probe idle behavior with no active pursuit. `game/AI_ImperialProbe.cpp:ImperialProbe_Idle`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_ImperialProbe.cpp ImperialProbe_Idle. Run probe idle behavior with no active pursuit. `game/AI_ImperialProbe.cpp:ImperialProbe_Idle`
+- **JK3MP** · applies · NPC_AI_ImperialProbe.c ImperialProbe_Idle. Run probe idle behavior with no active pursuit. `game/NPC_AI_ImperialProbe.c:ImperialProbe_Idle`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-probe-ranged
+
+**Choose between Probe fire and pursuit** · `npc.probe-ranged`
+
+Hunt and FireBlaster consume separate decisions about when to attack.
+
+- **JK2SP** · applies · AI_ImperialProbe.cpp ImperialProbe_Ranged. Decide when to fire or pursue under the ranged delay and chase flag. `game/AI_ImperialProbe.cpp:ImperialProbe_Ranged`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_ImperialProbe.cpp ImperialProbe_Ranged. Decide when to fire or pursue under the ranged delay and chase flag. `game/AI_ImperialProbe.cpp:ImperialProbe_Ranged`
+- **JK3MP** · applies · NPC_AI_ImperialProbe.c ImperialProbe_Ranged. Decide when to fire or pursue under the ranged delay and chase flag. `game/NPC_AI_ImperialProbe.c:ImperialProbe_Ranged`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-profile-parse
+
+**Parse NPC class, movement and rank defaults** · `npc.profile-parse`
+
+Spawn consumes resolved profile data, independent of runtime variant dispatch.
+
+- **JK2SP** · applies · NPC_stats.cpp NPC_ParseParms. Translate NPC data tokens to class, rank, team, saber color and movement parameters. `game/NPC.cpp:NPC_InitGame`, `game/NPC_stats.cpp:G_ParseLiteral`, `game/NPC_stats.cpp:MoveTypeNameToEnum`, `game/NPC_stats.cpp:NPC_LoadParms`, `game/NPC_stats.cpp:NPC_ParseParms`, `game/NPC_stats.cpp:TranslateClassName`, `game/NPC_stats.cpp:TranslateRankName`, `game/NPC_stats.cpp:TranslateSaberColor`, `game/NPC_stats.cpp:TranslateTeamName`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · NPC_stats.cpp NPC_ParseParms. Translate NPC data tokens to class, rank, team, saber color and movement parameters. `game/NPC.cpp:NPC_InitGame`, `game/NPC_stats.cpp:G_ParseLiteral`, `game/NPC_stats.cpp:MoveTypeNameToEnum`, `game/NPC_stats.cpp:NPC_LoadParms`, `game/NPC_stats.cpp:NPC_ParseParms`, `game/NPC_stats.cpp:TranslateRankName`, `game/NPC_stats.cpp:TranslateSaberColor`
+- **JK3MP** · applies · NPC_stats.c NPC_ParseParms. Translate NPC data tokens to class, rank, team, saber color and movement parameters. `game/NPC.c:NPC_InitGame`, `game/NPC_stats.c:NPC_LoadParms`, `game/NPC_stats.c:NPC_ParseParms`, `game/NPC_stats.c:TranslateRankName`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-rancor-attack
+
+**Choose a Rancor combat action** · `npc.rancor-attack`
+
+ThinkNPC dispatch does not establish the choice between ordinary attacks and grabs.
+
+- **JK2SP** · excluded · Outcast dispatch uses its earlier class roster without the Rancor route.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Rancor.cpp Rancor_Attack. Select a combat action and decide whether to approach or strike before the grab and release path. `game/AI_Rancor.cpp:Rancor_Attack`, `game/AI_Rancor.cpp:Rancor_Combat`
+- **JK3MP** · applies · NPC_AI_Rancor.c Rancor_Attack. Select a combat action and decide whether to approach or strike before the grab and release path. `game/NPC_AI_Rancor.c:Rancor_Attack`, `game/NPC_AI_Rancor.c:Rancor_Combat`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-rancor-breakable
+
+**Select a breakable as a Rancor target** · `npc.rancor-breakable`
+
+HasRifleShot obstruction checks differ from deliberate obstacle destruction.
+
+- **JK2SP** · excluded · Outcast dispatch uses its earlier class roster without the Rancor route.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Rancor.cpp Rancor_AttackBBrush. Select an obstructing breakable brush for a Rancor strike. `game/AI_Rancor.cpp:Rancor_AttackBBrush`
+- **JK3MP** · uncertain · check whether server Rancor strike traces intentionally select breakables.
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-rancor-contact
+
+**Apply Rancor contact during attack animations** · `npc.rancor-contact`
+
+NPC::Attack is independent of bite, crush, smash and swing windows.
+
+- **JK2SP** · excluded · Outcast dispatch uses its earlier class roster without the Rancor route.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Rancor.cpp Rancor_Bite. Dispatch bite, crush, smash or swing damage during the corresponding animation window. `game/AI_Rancor.cpp:Rancor_Bite`, `game/AI_Rancor.cpp:Rancor_CheckAnimDamage`, `game/AI_Rancor.cpp:Rancor_Smash`, `game/AI_Rancor.cpp:Rancor_Swing`
+- **JK3MP** · applies · NPC_AI_Rancor.c Rancor_Bite. Dispatch bite, crush, smash or swing damage during the corresponding animation window. `game/NPC_AI_Rancor.c:Rancor_Bite`, `game/NPC_AI_Rancor.c:Rancor_Crush`, `game/NPC_AI_Rancor.c:Rancor_Smash`, `game/NPC_AI_Rancor.c:Rancor_Swing`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-rancor-pain
+
+**Interrupt Rancor behavior on pain** · `npc.rancor-pain`
+
+ActivatePainBehavior is distinct from creature-specific interruption.
+
+- **JK2SP** · excluded · Outcast dispatch uses its earlier class roster without the Rancor route.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Rancor.cpp NPC_Rancor_Pain. Evaluate damage reaction separately from a Rancor's offensive actions. `game/AI_Rancor.cpp:NPC_Rancor_Pain`
+- **JK3MP** · applies · NPC_AI_Rancor.c NPC_Rancor_Pain. Evaluate damage reaction separately from a Rancor's offensive actions. `game/NPC_AI_Rancor.c:NPC_Rancor_Pain`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-rancor-pursuit
+
+**Move and patrol as a Rancor** · `npc.rancor-pursuit`
+
+TraceMovementHull alone does not establish creature chase selection.
+
+- **JK2SP** · excluded · Outcast dispatch uses its earlier class roster without the Rancor route.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Rancor.cpp Rancor_CheckAhead. Select idle, patrol and pursuit movement independently of held-victim handling. `game/AI_Rancor.cpp:Rancor_CheckAhead`, `game/AI_Rancor.cpp:Rancor_Idle`, `game/AI_Rancor.cpp:Rancor_Move`, `game/AI_Rancor.cpp:Rancor_Patrol`
+- **JK3MP** · applies · NPC_AI_Rancor.c Rancor_Idle. Select idle, patrol and pursuit movement independently of held-victim handling. `game/NPC_AI_Rancor.c:Rancor_Idle`, `game/NPC_AI_Rancor.c:Rancor_Move`, `game/NPC_AI_Rancor.c:Rancor_Patrol`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-rancor-release
+
+**Drop an invalid Rancor victim** · `npc.rancor-release` → `npc.specialist-rancor`
+
+This is the release branch of specialist-rancor rather than a new attack.
+
+- **JK2SP** · excluded · Outcast dispatch uses its earlier class roster without the Rancor route.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Rancor.cpp Rancor_CheckDropVictim. Test when a held victim must be dropped, independently of acquiring it. `game/AI_Rancor.cpp:Rancor_CheckDropVictim`
+- **JK3MP** · applies · NPC_AI_Rancor.c Rancor_CheckDropVictim. Test when a held victim must be dropped, independently of acquiring it. `game/NPC_AI_Rancor.c:Rancor_CheckDropVictim`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-rancor-roar
+
+**Gate the Rancor roar** · `npc.rancor-roar`
+
+PlayCombatVoice does not establish a full-body roar gate.
+
+- **JK2SP** · excluded · Outcast dispatch uses its earlier class roster without the Rancor route.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Rancor.cpp Rancor_CheckRoar. Gate the roar response independently of contact and capture. `game/AI_Rancor.cpp:Rancor_CheckRoar`
+- **JK3MP** · applies · NPC_AI_Rancor.c Rancor_CheckRoar. Gate the roar response independently of contact and capture. `game/NPC_AI_Rancor.c:Rancor_CheckRoar`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-random-appearance
+
+**Select randomized NPC appearance** · `npc.random-appearance`
+
+Spawn consumes resolved models rather than choosing randomized component combinations.
+
+- **JK2SP** · applies · NPC_stats.cpp NPC_BuildRandom. Select a randomized appearance from eligible model and color choices. `game/NPC_stats.cpp:NPC_BuildRandom`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · excluded · NPC_BuildRandom is an empty SP hook.
+- **JK3MP** · applies · to NPC_BuildRandom source review only. NPC_stats.c comments out the parse-time call. `game/NPC_stats.c:NPC_BuildRandom`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-reaction-time
+
+**Calculate an NPC reaction delay** · `npc.reaction-time`
+
+DecisionDelay sets reaction timing independently of weapon cooldown.
+
+- **JK2SP** · applies · to NPC_ReactionTime source review only. No live caller confirmed in jk2sp game dispatch. `game/NPC_stats.cpp:NPC_ReactionTime`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · to NPC_ReactionTime source review only. No live caller confirmed in jk3sp game dispatch. `game/NPC_stats.cpp:NPC_ReactionTime`
+- **JK3MP** · applies · to NPC_ReactionTime source review only. No live caller confirmed in jk3mp game dispatch. `game/NPC_stats.c:NPC_ReactionTime`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-reactive-gaze
+
+**Maintain a temporary look target** · `npc.reactive-gaze`
+
+Event_LookTarget and WatchHeadPoint are distinct from scoring idle interest points.
+
+- **JK2SP** · applies · NPC_reactions.cpp NPC_TempLookTarget. Override gaze for a limited response interval rather than choosing an idle point of interest. `game/NPC_reactions.cpp:NPC_TempLookTarget`, `game/NPC_utils.cpp:NPC_CheckLookTarget`, `game/NPC_utils.cpp:NPC_ClearLookTarget`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · NPC_reactions.cpp NPC_TempLookTarget. Override gaze for a limited response interval rather than choosing an idle point of interest. `game/NPC_reactions.cpp:NPC_TempLookTarget`, `game/NPC_utils.cpp:NPC_CheckLookTarget`, `game/NPC_utils.cpp:NPC_ClearLookTarget`
+- **JK3MP** · applies · NPC_reactions.c NPC_TempLookTarget. Override gaze for a limited response interval rather than choosing an idle point of interest. `game/NPC_reactions.c:NPC_TempLookTarget`, `game/NPC_utils.c:NPC_CheckLookTarget`, `game/NPC_utils.c:NPC_ClearLookTarget`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-reconsider-player
+
+**Reconsider a closer player** · `npc.reconsider-player`
+
+NearestVisibleEnemy does not by itself establish replacement of an existing opponent.
+
+- **JK2SP** · applies · NPC_utils.cpp NPC_CheckPlayerDistance. Reconsider a closer player than the current enemy. `game/NPC_utils.cpp:NPC_CheckPlayerDistance`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · NPC_utils.cpp NPC_CheckPlayerDistance. Reconsider a closer player than the current enemy. `game/NPC_utils.cpp:NPC_CheckPlayerDistance`
+- **JK3MP** · excluded · NPC_CheckPlayerDistance unconditionally declines on the server.
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-remote-pain
+
+**React to Remote damage** · `npc.remote-pain`
+
+ActivatePainBehavior does not establish an aerial pain response.
+
+- **JK2SP** · applies · AI_Remote.cpp NPC_Remote_Pain. React to damage while flying as a remote. `game/AI_Remote.cpp:NPC_Remote_Pain`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Remote.cpp NPC_Remote_Pain. React to damage while flying as a remote. `game/AI_Remote.cpp:NPC_Remote_Pain`
+- **JK3MP** · applies · NPC_AI_Remote.c NPC_Remote_Pain. React to damage while flying as a remote. `game/NPC_AI_Remote.c:NPC_Remote_Pain`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-remote-patrol
+
+**Patrol and hunt as a Remote** · `npc.remote-patrol`
+
+ThinkNPC patrol precedes firing and combat height control.
+
+- **JK2SP** · applies · AI_Remote.cpp Remote_Hunt. Choose aerial patrol, idle or pursuit when not firing. `game/AI_Remote.cpp:Remote_Hunt`, `game/AI_Remote.cpp:Remote_Idle`, `game/AI_Remote.cpp:Remote_Patrol`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Remote.cpp Remote_Hunt. Choose aerial patrol, idle or pursuit when not firing. `game/AI_Remote.cpp:Remote_Hunt`, `game/AI_Remote.cpp:Remote_Idle`, `game/AI_Remote.cpp:Remote_Patrol`
+- **JK3MP** · applies · NPC_AI_Remote.c Remote_Hunt. Choose aerial patrol, idle or pursuit when not firing. `game/NPC_AI_Remote.c:Remote_Hunt`, `game/NPC_AI_Remote.c:Remote_Idle`, `game/NPC_AI_Remote.c:Remote_Patrol`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-rocket-fire
+
+**Select airborne rocket trooper fire** · `npc.rocket-fire`
+
+RocketTrooperJK3 controls attack intent separately from entering flight.
+
+- **JK2SP** · excluded · Outcast dispatch uses its earlier class roster without the rocket trooper route.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_RocketTrooper.cpp RT_FireDecide. Decide whether to fire during airborne rocket trooper combat. `game/AI_RocketTrooper.cpp:RT_FireDecide`, `game/AI_RocketTrooper.cpp:RT_Flying_Attack`, `game/AI_RocketTrooper.cpp:RT_Flying_Ranged`
+- **JK3MP** · excluded · NPC_RunBehavior uses server class dispatch without this campaign specialist route.
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-rocket-flight-control
+
+**Steer a flying rocket trooper** · `npc.rocket-flight-control`
+
+AdjustFlySpeed and RocketTrooperJK3 operate between takeoff and landing.
+
+- **JK2SP** · excluded · Outcast dispatch uses its earlier class roster without the rocket trooper route.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_RocketTrooper.cpp RT_Flying_ApplyFriction. Apply airborne friction, choose combat height and strafe or hunt. `game/AI_RocketTrooper.cpp:RT_Flying_ApplyFriction`, `game/AI_RocketTrooper.cpp:RT_Flying_Hunt`, `game/AI_RocketTrooper.cpp:RT_Flying_MaintainHeight`, `game/AI_RocketTrooper.cpp:RT_Flying_Strafe`
+- **JK3MP** · excluded · NPC_RunBehavior uses server class dispatch without this campaign specialist route.
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-route-cost
+
+**Compute route costs and alternate paths** · `npc.route-cost`
+
+WaypointPathCost compares routes independently of selecting nearest nodes.
+
+- **JK2SP** · applies · g_navigator.cpp CalculatePath. Rank route choices and update next steps through the search frontier. `game/g_navigator.cpp:CNavigator::CalculatePath`, `game/g_navigator.cpp:CNavigator::CalculatePaths`, `game/g_navigator.cpp:CNavigator::CheckedNode`, `game/g_navigator.cpp:CNavigator::ClearCheckedNodes`, `game/g_navigator.cpp:CNavigator::GetBestNode`, `game/g_navigator.cpp:CNavigator::GetBestNodeAltRoute@1`, `game/g_navigator.cpp:CNavigator::GetBestNodeAltRoute@2`, `game/g_navigator.cpp:CNavigator::GetBestPathBetweenEnts`, `game/g_navigator.cpp:CNavigator::GetEdgeCost@1`, `game/g_navigator.cpp:CNavigator::GetEdgeCost@2`, `game/g_navigator.cpp:CNavigator::GetPathCost`, `game/g_navigator.cpp:CNavigator::SetCheckedNode`, `game/g_navigator.cpp:CNavigator::TestBestFirst`, `game/g_navigator.cpp:CNode::AddRank`, `game/g_navigator.cpp:CNode::GetRank`, `game/g_navigator.cpp:CNode::InitRanks`, `game/g_navigator.cpp:CPriorityQueue::Empty`, `game/g_navigator.cpp:CPriorityQueue::Find`, `game/g_navigator.cpp:CPriorityQueue::Pop`, `game/g_navigator.cpp:CPriorityQueue::Push`, `game/g_navigator.cpp:CPriorityQueue::Update`, `game/g_navigator.cpp:CPriorityQueue::~CPriorityQueue`, `game/g_navigator.cpp:operator()`, `game/g_navigator.h:CPriorityQueue`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · g_navigator.cpp EstimateCostToGoal. Rank route choices and update next steps through the search frontier. `game/g_navigator.cpp:NAV::EstimateCostToGoal@1`, `game/g_navigator.cpp:NAV::EstimateCostToGoal@2`, `game/g_navigator.cpp:NAV::FindPath@1`, `game/g_navigator.cpp:NAV::FindPath@2`, `game/g_navigator.cpp:NAV::FindPath@3`, `game/g_navigator.cpp:NAV::GoTo@1`, `game/g_navigator.cpp:NAV::GoTo@2`, `game/g_navigator.cpp:NAV::GoTo@3`, `game/g_navigator.cpp:NAV::NextPosition@1`, `game/g_navigator.cpp:NAV::NextPosition@2`, `game/g_navigator.cpp:NAV::NextPosition@3`, `game/g_navigator.cpp:NAV::PathNodesRemaining`, `game/g_navigator.cpp:NAV::UpdatePath`, `game/g_navigator.cpp:cost@1`, `game/g_navigator.cpp:cost@2`, `game/g_navigator.cpp:operator <`
+- **JK3MP** · uncertain · check server navigation traps against CalculatePath.
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-route-size
+
+**Match navigation edge clearance to actor size** · `npc.route-size`
+
+TraceMovementHull is an execution check distinct from graph sizing.
+
+- **JK2SP** · uncertain · trace Outcast CNavigator against ClassifyEntSize.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · g_navigator.cpp ClassifyEntSize. Classify actor and edge size when checking graph traversal, apart from transient obstructions. `game/g_navigator.cpp:NAV::ClassifyEntSize`, `game/g_navigator.cpp:Size`
+- **JK3MP** · uncertain · check server navigation traps against ClassifyEntSize.
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-saber-droid-patrol
+
+**Position a saber droid before attacking** · `npc.saber-droid-patrol`
+
+ThinkNPC movement precedes mechanical attack selection.
+
+- **JK2SP** · excluded · Outcast dispatch uses its earlier class roster without the saber droid route.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_SaberDroid.cpp NPC_BSSaberDroid_Patrol. Run mechanical patrol or advance on the action goal apart from swing timing. `game/AI_SaberDroid.cpp:NPC_BSSaberDroid_Patrol`, `game/AI_SaberDroid.cpp:SaberDroid_Move`
+- **JK3MP** · excluded · NPC_RunBehavior uses server class dispatch without this campaign specialist route.
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-saber-droid-power
+
+**Derive saber droid blade power from animation** · `npc.saber-droid-power`
+
+Attack playback alone does not establish per-animation damage strength.
+
+- **JK2SP** · excluded · Outcast dispatch uses its earlier class roster without the saber droid route.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_SaberDroid.cpp SaberDroid_PowerLevelForSaberAnim. Derive blade power from the active saber droid animation. `game/AI_SaberDroid.cpp:SaberDroid_PowerLevelForSaberAnim`
+- **JK3MP** · excluded · NPC_RunBehavior uses server class dispatch without this campaign specialist route.
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-sand-emergence
+
+**Displace nearby actors during emergence** · `npc.sand-emergence`
+
+ThinkNPC dispatch does not establish the radial push around an emerging creature.
+
+- **JK2SP** · excluded · Outcast dispatch uses its earlier class roster without the Sand Creature route.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_SandCreature.cpp SandCreature_PushEnts. Push surrounding entities during emergence. `game/AI_SandCreature.cpp:SandCreature_PushEnts`
+- **JK3MP** · excluded · NPC_RunBehavior uses server class dispatch without this campaign specialist route.
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-sand-pain
+
+**Apply Sand Creature pain reactions** · `npc.sand-pain`
+
+ActivatePainBehavior is independent of underground recovery.
+
+- **JK2SP** · excluded · Outcast dispatch uses its earlier class roster without the Sand Creature route.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_SandCreature.cpp NPC_SandCreature_Pain. Respond to injury during sand creature activity. `game/AI_SandCreature.cpp:NPC_SandCreature_Pain`
+- **JK3MP** · excluded · NPC_RunBehavior uses server class dispatch without this campaign specialist route.
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-sand-vibration
+
+**Score movement and alerts for underground pursuit** · `npc.sand-vibration` → `npc.specialist-sand-creature`
+
+This supplies source selection within specialist-sand-creature before emerging.
+
+- **JK2SP** · excluded · Outcast dispatch uses its earlier class roster without the Sand Creature route.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_SandCreature.cpp SandCreature_EntScore. Select a vibration source from moving entities and alerts before pursuit. `game/AI_SandCreature.cpp:SandCreature_CheckAlerts`, `game/AI_SandCreature.cpp:SandCreature_CheckMovingEnts`, `game/AI_SandCreature.cpp:SandCreature_EntScore`, `game/AI_SandCreature.cpp:SandCreature_SeekAlert`, `game/AI_SandCreature.cpp:SandCreature_SeekEnt`
+- **JK3MP** · excluded · NPC_RunBehavior uses server class dispatch without this campaign specialist route.
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-seeker-pain
+
+**Interrupt Seeker behavior on pain** · `npc.seeker-pain`
+
+Seeker::Think flight and firing differ from the gravity-dependent pain path.
+
+- **JK2SP** · applies · AI_Seeker.cpp NPC_Seeker_Pain. React to incoming damage while controlling the Seeker NPC. `game/AI_Seeker.cpp:NPC_Seeker_Pain`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Seeker.cpp NPC_Seeker_Pain. React to incoming damage while controlling the Seeker NPC. `game/AI_Seeker.cpp:NPC_Seeker_Pain`
+- **JK3MP** · applies · NPC_AI_Seeker.c NPC_Seeker_Pain. React to incoming damage while controlling the Seeker NPC. `game/NPC_AI_Seeker.c:NPC_Seeker_Pain`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-sentry-pursuit
+
+**Steer or patrol as a flying sentry** · `npc.sentry-pursuit`
+
+Sentry::ThinkNPC bursts have separate movement and height controls.
+
+- **JK2SP** · applies · AI_Sentry.cpp NPC_Sentry_Patrol. Maintain sentry flight, patrol and strafe or pursue an opponent independently of burst timing. `game/AI_Sentry.cpp:NPC_Sentry_Patrol`, `game/AI_Sentry.cpp:Sentry_Hunt`, `game/AI_Sentry.cpp:Sentry_Idle`, `game/AI_Sentry.cpp:Sentry_MaintainHeight`, `game/AI_Sentry.cpp:Sentry_Strafe`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Sentry.cpp NPC_Sentry_Patrol. Maintain sentry flight, patrol and strafe or pursue an opponent independently of burst timing. `game/AI_Sentry.cpp:NPC_Sentry_Patrol`, `game/AI_Sentry.cpp:Sentry_Hunt`, `game/AI_Sentry.cpp:Sentry_Idle`, `game/AI_Sentry.cpp:Sentry_MaintainHeight`, `game/AI_Sentry.cpp:Sentry_Strafe`
+- **JK3MP** · applies · NPC_AI_Sentry.c NPC_Sentry_Patrol. Maintain sentry flight, patrol and strafe or pursue an opponent independently of burst timing. `game/NPC_AI_Sentry.c:NPC_Sentry_Patrol`, `game/NPC_AI_Sentry.c:Sentry_Hunt`, `game/NPC_AI_Sentry.c:Sentry_Idle`, `game/NPC_AI_Sentry.c:Sentry_MaintainHeight`, `game/NPC_AI_Sentry.c:Sentry_Strafe`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-server-saber-toggle
+
+**Switch a server NPC saber on** · `npc.server-saber-toggle`
+
+Campaign ignition explicitly excludes server NPC activation.
+
+- **JK2SP** · uncertain · additional scope. See mission.ignition via Q3_SetSaberActive.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · uncertain · additional scope. See mission.ignition via Q3_SetSaberActive.
+- **JK3MP** · applies · NPC_combat.c G_ForceSaberOn. Resolve explicit saber activation or automatic enemy acquisition through server saber state checks. `game/NPC_combat.c:G_ForceSaberOn`, `game/g_ICARUScb.c:Q3_SetSaberActive`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus), [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-server-wampa-combat
+
+**Retain or replace a Wampa opponent** · `npc.server-wampa-combat`
+
+Within NPC_BSWampa_Default, rage and attack timers preempt enemy switching. Compare jkxNPC::CheckForEnemy separately from choosing attacks, locomotion or capturing victims.
+
+- **JK2SP** · excluded · Outcast does not dispatch the Academy Wampa class.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · uncertain · additional scope. The same SP function checks wampaInfight and lookForNewEnemy outside its already mapped capture block.
+- **JK3MP** · applies · NPC_RunBehavior calls NPC_BSWampa_Default for CLASS_WAMPA. Infighting and invalid targets gate replacement or resuming search. `game/NPC_AI_Wampa.c:NPC_BSWampa_Default`
+
+Discovery evidence in [server wampa and walker scope](jkx-npc-source-inventory.md#server-wampa-and-walker-scope).
+
+### Scope npc-sleep-shuffle
+
+**Shuffle a sleeping stormtrooper** · `npc.sleep-shuffle`
+
+UsesDefaultSleep controls the sleep branch independently of an idle shuffle.
+
+- **JK2SP** · applies · AI_Stormtrooper.cpp NPC_ST_SleepShuffle. Respond to an expired sleep shuffle timer before resuming enemy checks. `game/AI_Stormtrooper.cpp:NPC_ST_SleepShuffle`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Stormtrooper.cpp NPC_ST_SleepShuffle. Respond to an expired sleep shuffle timer before resuming enemy checks. `game/AI_Stormtrooper.cpp:NPC_ST_SleepShuffle`
+- **JK3MP** · applies · NPC_AI_Stormtrooper.c NPC_ST_SleepShuffle. Respond to an expired sleep shuffle timer before resuming enemy checks. `game/NPC_AI_Stormtrooper.c:NPC_ST_SleepShuffle`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-sleep-wake
+
+**Wake an NPC in response to stimuli** · `npc.sleep-wake`
+
+UsesDefaultSleep is distinct from ranking an alert.
+
+- **JK2SP** · applies · NPC_behavior.cpp NPC_BSSleep. Determine whether a sleeping actor wakes on a stimulus. `game/NPC_behavior.cpp:NPC_BSSleep`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · NPC_behavior.cpp NPC_BSSleep. Determine whether a sleeping actor wakes on a stimulus. `game/NPC_behavior.cpp:NPC_BSSleep`
+- **JK3MP** · applies · NPC_behavior.c NPC_BSSleep. Determine whether a sleeping actor wakes on a stimulus. `game/NPC_behavior.c:NPC_BSSleep`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-sniper-obstruction
+
+**Respond to an obstructed sniper shot** · `npc.sniper-obstruction`
+
+ResolveBlockedShotJK3 handles blockage rather than initial firing delay.
+
+- **JK2SP** · applies · AI_Sniper.cpp Sniper_CheckFireState. Resolve a blocked shot and decide whether to fire toward recently seen enemy positions. `game/AI_Sniper.cpp:Sniper_CheckFireState`, `game/AI_Sniper.cpp:Sniper_ResolveBlockedShot`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Sniper.cpp Sniper_CheckFireState. Resolve a blocked shot and decide whether to fire toward recently seen enemy positions. `game/AI_Sniper.cpp:Sniper_CheckFireState`, `game/AI_Sniper.cpp:Sniper_ResolveBlockedShot`
+- **JK3MP** · applies · NPC_AI_Sniper.c Sniper_CheckFireState. Resolve a blocked shot and decide whether to fire toward recently seen enemy positions. `game/NPC_AI_Sniper.c:Sniper_CheckFireState`, `game/NPC_AI_Sniper.c:Sniper_ResolveBlockedShot`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-sniper-patrol
+
+**Scan during sniper patrol** · `npc.sniper-patrol`
+
+SniperFaceEnemyJK3 aims after acquisition.
+
+- **JK2SP** · applies · AI_Sniper.cpp NPC_BSSniper_Patrol. Search from patrol before selecting combat movement. `game/AI_Sniper.cpp:NPC_BSSniper_Patrol`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Sniper.cpp NPC_BSSniper_Patrol. Search from patrol before selecting combat movement. `game/AI_Sniper.cpp:NPC_BSSniper_Patrol`
+- **JK3MP** · applies · NPC_AI_Sniper.c NPC_BSSniper_Patrol. Search from patrol before selecting combat movement. `game/NPC_AI_Sniper.c:NPC_BSSniper_Patrol`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-sniper-reaction
+
+**React to sniper pain or confusion** · `npc.sniper-reaction`
+
+Stormtrooper::Pain and specialist voice reactions require separate checks.
+
+- **JK2SP** · applies · to NPC_Sniper_Pain source review only. No live caller confirmed in jk2sp game dispatch. `game/AI_Sniper.cpp:NPC_Sniper_Pain`, `game/AI_Sniper.cpp:NPC_Sniper_PlayConfusionSound`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · to NPC_Sniper_PlayConfusionSound source review only. No live caller confirmed in jk3sp game dispatch. `game/AI_Sniper.cpp:NPC_Sniper_PlayConfusionSound`
+- **JK3MP** · applies · to NPC_Sniper_Pain source review only. No live caller confirmed in jk3mp game dispatch. `game/NPC_AI_Sniper.c:NPC_Sniper_Pain`, `game/NPC_AI_Sniper.c:NPC_Sniper_PlayConfusionSound`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-solid-recovery
+
+**Recover an NPC embedded in solid geometry** · `npc.solid-recovery`
+
+TraceMovementHull during travel differs from recovering an already embedded actor.
+
+- **JK2SP** · applies · to NPC_CheckInSolid source review only. No live caller confirmed in jk2sp game dispatch. `game/NPC.cpp:NPC_CheckInSolid`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · to NPC_CheckInSolid source review only. No live caller confirmed in jk3sp game dispatch. `game/NPC.cpp:NPC_CheckInSolid`
+- **JK3MP** · applies · to NPC_CheckInSolid source review only. No live caller confirmed in jk3mp game dispatch. `game/NPC.c:NPC_CheckInSolid`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-spawn-effects
+
+**Initialize NPC gravity on arrival** · `npc.spawn-effects`
+
+Despite the helper name, NPC_SetFX_SpawnStates sets gravity rather than scheduling an effect. Spawn is separate from scripted overrides.
+
+- **JK2SP** · applies · NPC_SetFX_SpawnStates copies world gravity on spawn. `game/NPC_spawn.cpp:NPC_SetFX_SpawnStates`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · NPC_SetFX_SpawnStates copies world gravity on spawn. `game/NPC_spawn.cpp:NPC_SetFX_SpawnStates`
+- **JK3MP** · applies · NPC_SetFX_SpawnStates copies world gravity unless NPCAI_CUSTOM_GRAVITY is set. `game/NPC_spawn.c:NPC_SetFX_SpawnStates`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-spawn-flags
+
+**Set class-specific default behavior flags** · `npc.spawn-flags`
+
+Spawn initializes movement and flee policy before explicit script changes.
+
+- **JK2SP** · applies · NPC_spawn.cpp NPC_DefaultScriptFlags. Initialize authored AI script flags and class-specific flee exemptions. `game/NPC_spawn.cpp:NPC_DefaultScriptFlags`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · NPC_spawn.cpp G_ClassSetDontFlee. Initialize authored AI script flags and class-specific flee exemptions. `game/NPC_spawn.cpp:G_ClassSetDontFlee`, `game/NPC_spawn.cpp:NPC_DefaultScriptFlags`
+- **JK3MP** · applies · NPC_spawn.c NPC_DefaultScriptFlags. Initialize authored AI script flags and class-specific flee exemptions. `game/NPC_spawn.c:NPC_DefaultScriptFlags`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-spawn-safety
+
+**Defer unsafe or visible spawns** · `npc.spawn-safety`
+
+CinematicSpawner::Event_Activate issues a spawn request before safety checks.
+
+- **JK2SP** · applies · NPC_spawn.cpp NPC_ShySpawn. Test occupancy and avoid visible shy spawns before creating the actor. `game/NPC_spawn.cpp:NPC_ShySpawn`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · NPC_spawn.cpp NPC_SafeSpawn. Test occupancy and avoid visible shy spawns before creating the actor. `game/NPC_spawn.cpp:NPC_SafeSpawn`, `game/NPC_spawn.cpp:NPC_ShySpawn`
+- **JK3MP** · applies · NPC_spawn.c NPC_ShySpawn. Test occupancy and avoid visible shy spawns before creating the actor. `game/NPC_spawn.c:NPC_ShySpawn`, `game/NPC_spawn.c:NPC_SpotWouldTelefrag`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-spotlight
+
+**Detect opponents in a spotlight** · `npc.spotlight`
+
+CheckEnemyStealth and ActorInFOV do not establish beam-specific detection.
+
+- **JK2SP** · uncertain · verify jk2sp NPC consumers against NPC_CheckEnemiesInSpotlight.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Stormtrooper.cpp NPC_CheckEnemiesInSpotlight. Check for enemies inside the active searchlight. `game/AI_Stormtrooper.cpp:NPC_CheckEnemiesInSpotlight`
+- **JK3MP** · uncertain · trace the MP NPC dispatcher for NPC_CheckEnemiesInSpotlight behavior.
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-squad-order
+
+**Order squad members and choose buddies** · `npc.squad-order`
+
+CombatSquad membership differs from path-cost ordering.
+
+- **JK2SP** · applies · AI_Utils.cpp AI_SetClosestBuddy. Rank squad allies by route cost and select the nearest buddy. `game/AI_Utils.cpp:AI_SetClosestBuddy`, `game/AI_Utils.cpp:AI_SortGroupByPathCostToEnemy`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Utils.cpp AI_SetClosestBuddy. Rank squad allies by route cost and select the nearest buddy. `game/AI_Utils.cpp:AI_SetClosestBuddy`, `game/AI_Utils.cpp:AI_SortGroupByPathCostToEnemy`
+- **JK3MP** · applies · NPC_AI_Utils.c AI_SetClosestBuddy. Rank squad allies by route cost and select the nearest buddy. `game/NPC_AI_Utils.c:AI_SetClosestBuddy`, `game/NPC_AI_Utils.c:AI_SortGroupByPathCostToEnemy`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-stand-guard
+
+**Hold guard or idle with no active pursuit** · `npc.stand-guard`
+
+PlayGuardPose alone does not establish goal or scan behavior.
+
+- **JK2SP** · applies · AI_Default.cpp NPC_BSIdle. Separate idle and guard scans from active pursuit. `game/AI_Default.cpp:NPC_BSIdle`, `game/AI_Default.cpp:NPC_BSStandGuard`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Default.cpp NPC_BSIdle. Separate idle and guard scans from active pursuit. `game/AI_Default.cpp:NPC_BSIdle`, `game/AI_Default.cpp:NPC_BSStandGuard`
+- **JK3MP** · applies · NPC_AI_Default.c NPC_BSIdle. Separate idle and guard scans from active pursuit. `game/NPC_AI_Default.c:NPC_BSIdle`, `game/NPC_AI_Default.c:NPC_BSStandGuard`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-start-weapons
+
+**Set initial weapons by team and class** · `npc.start-weapons`
+
+EquipBlaster changes an existing loadout after initial allocation.
+
+- **JK2SP** · applies · NPC_spawn.cpp NPC_SetWeapons. Grant initial weapons based on team and class. `game/NPC_spawn.cpp:NPC_SetWeapons`, `game/NPC_spawn.cpp:NPC_WeaponsForTeam`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · NPC_spawn.cpp NPC_SetWeapons. Grant initial weapons based on team and class. `game/NPC_spawn.cpp:NPC_SetWeapons`, `game/NPC_spawn.cpp:NPC_WeaponsForTeam`
+- **JK3MP** · applies · NPC_spawn.c NPC_SetWeapons. Grant initial weapons based on team and class. `game/NPC_spawn.c:NPC_SetWeapons`, `game/NPC_spawn.c:NPC_WeaponsForTeam`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-steering
+
+**Combine local steering and formation movement** · `npc.steering`
+
+StartFallbackMove and Q4 steering differ from deciding cohesion and leader separation.
+
+- **JK2SP** · uncertain · trace Outcast CNavigator against ClearActor.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · g_navigator.cpp Cohesion. Open and close steering requests and combine speed, braking and path-following intent. `game/g_navigator.cpp:ClearActor`, `game/g_navigator.cpp:GetActor`, `game/g_navigator.cpp:STEER::Activate`, `game/g_navigator.cpp:STEER::Active`, `game/g_navigator.cpp:STEER::Blocked@1`, `game/g_navigator.cpp:STEER::Blocked@2`, `game/g_navigator.cpp:STEER::Cohesion`, `game/g_navigator.cpp:STEER::DeActivate`, `game/g_navigator.cpp:STEER::Evade`, `game/g_navigator.cpp:STEER::Flee`, `game/g_navigator.cpp:STEER::FollowLeader`, `game/g_navigator.cpp:STEER::GoTo@1`, `game/g_navigator.cpp:STEER::GoTo@2`, `game/g_navigator.cpp:STEER::HasBeenBlockedFor`, `game/g_navigator.cpp:STEER::MatchSpeed`, `game/g_navigator.cpp:STEER::Path`, `game/g_navigator.cpp:STEER::Persue@1`, `game/g_navigator.cpp:STEER::Persue@2`, `game/g_navigator.cpp:STEER::Reached@1`, `game/g_navigator.cpp:STEER::Reached@2`, `game/g_navigator.cpp:STEER::Reached@3`, `game/g_navigator.cpp:STEER::Seek`, `game/g_navigator.cpp:STEER::SelectLeader`, `game/g_navigator.cpp:STEER::Separation`, `game/g_navigator.cpp:STEER::Stop`, `game/g_navigator.cpp:SetActor`
+- **JK3MP** · uncertain · check server navigation traps against ClearActor.
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-switch-weapon
+
+**Switch an NPC to an owned weapon** · `npc.switch-weapon`
+
+EnsureWeaponAttachment updates presentation after weapon selection.
+
+- **JK2SP** · applies · NPC_combat.cpp ChangeWeapon. Check weapon possession and reconfigure firing data on a weapon change. `game/NPC_combat.cpp:ChangeWeapon`, `game/NPC_combat.cpp:HaveWeapon`, `game/NPC_combat.cpp:NPC_ChangeWeapon`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · NPC_combat.cpp ChangeWeapon. Check weapon possession and reconfigure firing data on a weapon change. `game/NPC_combat.cpp:ChangeWeapon`, `game/NPC_combat.cpp:HaveWeapon`, `game/NPC_combat.cpp:NPC_ChangeWeapon`
+- **JK3MP** · applies · NPC_combat.c ChangeWeapon. Check weapon possession and reconfigure firing data on a weapon change. `game/NPC_combat.c:ChangeWeapon`, `game/NPC_combat.c:HaveWeapon`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-team-contact
+
+**Check whether a teammate has hostile contact** · `npc.team-contact`
+
+CombatSquad membership precedes checking another actor's target.
+
+- **JK2SP** · applies · NPC_combat.cpp G_TeamEnemy. Inspect whether a teammate already has a hostile target independently of assigning one. `game/NPC_combat.cpp:G_TeamEnemy`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · NPC_combat.cpp G_TeamEnemy. Inspect whether a teammate already has a hostile target independently of assigning one. `game/NPC_combat.cpp:G_TeamEnemy`
+- **JK3MP** · applies · NPC_combat.c G_TeamEnemy. Inspect whether a teammate already has a hostile target independently of assigning one. `game/NPC_combat.c:G_TeamEnemy`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-team-strength
+
+**Count team strength** · `npc.team-strength`
+
+CurrentSquadSize counts a squad rather than the entire faction.
+
+- **JK2SP** · applies · to SetTeamNumbers source review only. No live caller confirmed in jk2sp game dispatch. `game/NPC_utils.cpp:SetTeamNumbers`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · to SetTeamNumbers source review only. No live caller confirmed in jk3sp game dispatch. `game/NPC_utils.cpp:SetTeamNumbers`
+- **JK3MP** · applies · to SetTeamNumbers source review only. No live caller confirmed in jk3mp game dispatch. `game/NPC_utils.c:SetTeamNumbers`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-touch-response
+
+**Bind the NPC touch handler** · `npc.touch-response`
+
+Spawn establishes callback routing independently of contact effects.
+
+- **JK2SP** · applies · NPC_TouchFunc returns touchF_NPC_Touch for event dispatch. `game/NPC_spawn.cpp:NPC_TouchFunc`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · NPC_TouchFunc returns touchF_NPC_Touch for event dispatch. `game/NPC_spawn.cpp:NPC_TouchFunc`
+- **JK3MP** · applies · NPC_TouchFunc returns the NPC_Touch pointer. `game/NPC_spawn.c:NPC_TouchFunc`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-track-shoot
+
+**Track a target while advancing or firing in place** · `npc.track-shoot`
+
+AttackRanged is the firing boundary apart from the decision to keep moving.
+
+- **JK2SP** · applies · AI_Default.cpp NPC_BSRunAndShoot. Track a target while deciding whether to stand or advance under fire. `game/AI_Default.cpp:NPC_BSRunAndShoot`, `game/AI_Default.cpp:NPC_BSStandAndShoot`, `game/AI_Default.cpp:NPC_StandTrackAndShoot`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Default.cpp NPC_BSRunAndShoot. Track a target while deciding whether to stand or advance under fire. `game/AI_Default.cpp:NPC_BSRunAndShoot`, `game/AI_Default.cpp:NPC_BSStandAndShoot`, `game/AI_Default.cpp:NPC_StandTrackAndShoot`
+- **JK3MP** · applies · NPC_AI_Default.c NPC_BSRunAndShoot. Track a target while deciding whether to stand or advance under fire. `game/NPC_AI_Default.c:NPC_BSRunAndShoot`, `game/NPC_AI_Default.c:NPC_BSStandAndShoot`, `game/NPC_AI_Default.c:NPC_StandTrackAndShoot`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-troop-engage
+
+**Choose a hazard troop attack formation** · `npc.troop-engage`
+
+TrooperThinkJK3 chooses orders after acquiring a target and before computing a flank.
+
+- **JK2SP** · excluded · Outcast squads use commander orders instead of the Academy troop formation.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_HazardTrooper.cpp Update. Update scans for a target and chooses a formation state from recent visibility and group size. `game/AI_HazardTrooper.cpp:Update`
+- **JK3MP** · excluded · server stormtroopers use combat points rather than the Hazard troop controller.
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-troop-kneel
+
+**Kneel to clear a formation firing lane** · `npc.troop-kneel`
+
+TroopPosture and HasRifleShot differ from deciding which soldier changes stance.
+
+- **JK2SP** · excluded · Outcast squads use commander orders instead of the Academy troop formation.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_HazardTrooper.cpp Trooper_CanHitTarget. Coordinate standing and kneeling firing positions with a target hit test. `game/AI_HazardTrooper.cpp:Trooper_CanHitTarget`, `game/AI_HazardTrooper.cpp:Trooper_KneelDown`, `game/AI_HazardTrooper.cpp:Trooper_Kneeling`, `game/AI_HazardTrooper.cpp:Trooper_StandUp`
+- **JK3MP** · excluded · server stormtroopers use combat points rather than the Hazard troop controller.
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-troop-smack
+
+**Strike a nearby attacker away** · `npc.troop-smack`
+
+UpdateReaction concerns reactions to incoming force rather than offensive melee.
+
+- **JK2SP** · excluded · Outcast squads use commander orders instead of the Academy troop formation.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_HazardTrooper.cpp Trooper_SmackAway. Time close-range melee contact from the active troop attack animation. `game/AI_HazardTrooper.cpp:Trooper_SmackAway`, `game/AI_HazardTrooper.cpp:Trooper_UpdateSmackAway`
+- **JK3MP** · excluded · server stormtroopers use combat points rather than the Hazard troop controller.
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-troop-spacing
+
+**Check troop spacing before advance** · `npc.troop-spacing`
+
+TroopFlank selects a destination rather than testing formation readiness.
+
+- **JK2SP** · excluded · Outcast squads use commander orders instead of the Academy troop formation.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_HazardTrooper.cpp TooCloseToTroopMember. Test inter-member separation and formation readiness before issuing coordinated orders. `game/AI_HazardTrooper.cpp:FormSpacingFwd`, `game/AI_HazardTrooper.cpp:TooCloseToTroopMember`, `game/AI_HazardTrooper.cpp:TroopInFormation`
+- **JK3MP** · excluded · server stormtroopers use combat points rather than the Hazard troop controller.
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-troop-surround
+
+**Choose surround when cover is unavailable** · `npc.troop-surround` → `npc.troop-engage`
+
+The constant cover predicate is consumed by the same formation decision as troop-engage.
+
+- **JK2SP** · excluded · Outcast squads use commander orders instead of the Academy troop formation.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · SufficientCoverNearby always fails, so Update chooses TS_ATTACK_SURROUND on this branch. `game/AI_HazardTrooper.cpp:SufficientCoverNearby`
+- **JK3MP** · excluded · server stormtroopers use combat points rather than the Hazard troop controller.
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-troop-target
+
+**Select and remember a troop target** · `npc.troop-target`
+
+TrooperThinkJK3 group targeting precedes choosing the formation.
+
+- **JK2SP** · excluded · Outcast squads use commander orders instead of the Academy troop formation.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_HazardTrooper.cpp RegisterTarget. Track troop target visibility, noise and last-known search state independently of individual sight. `game/AI_HazardTrooper.cpp:RegisterTarget`, `game/AI_HazardTrooper.cpp:ScanForTarget`, `game/AI_HazardTrooper.cpp:TargetLastKnownPositionVisited`, `game/AI_HazardTrooper.cpp:TargetNoiseLevel`, `game/AI_HazardTrooper.cpp:TargetVisablePosition`, `game/AI_HazardTrooper.cpp:TargetVisibility`, `game/AI_HazardTrooper.cpp:TimeSinceSeenTarget`, `game/AI_HazardTrooper.cpp:TrackingTarget`
+- **JK3MP** · excluded · server stormtroopers use combat points rather than the Hazard troop controller.
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-trooper-aggression
+
+**Adjust stormtrooper aggression** · `npc.trooper-aggression`
+
+UpdateInfantryCombat pressure differs from Jedi-specific clamps.
+
+- **JK2SP** · applies · AI_Stormtrooper.cpp ST_AggressionAdjust. Adjust the stormtrooper aggression score within class limits. `game/AI_Stormtrooper.cpp:ST_AggressionAdjust`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Stormtrooper.cpp ST_AggressionAdjust. Adjust the stormtrooper aggression score within class limits. `game/AI_Stormtrooper.cpp:ST_AggressionAdjust`
+- **JK3MP** · applies · NPC_AI_Stormtrooper.c ST_AggressionAdjust. Adjust the stormtrooper aggression score within class limits. `game/NPC_AI_Stormtrooper.c:ST_AggressionAdjust`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-trooper-cover
+
+**Mark an infantry actor under fire** · `npc.trooper-cover`
+
+UpdateInfantryCombat cover requests differ from starting an escape order.
+
+- **JK2SP** · applies · AI_Stormtrooper.cpp ST_MarkToCover. Mark an infantry actor under fire, delay its next attack and reduce aggression in response. `game/AI_Stormtrooper.cpp:ST_MarkToCover`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Stormtrooper.cpp ST_MarkToCover. Mark an infantry actor under fire, delay its next attack and reduce aggression in response. `game/AI_Stormtrooper.cpp:ST_MarkToCover`
+- **JK3MP** · applies · NPC_AI_Stormtrooper.c ST_MarkToCover. Mark an infantry actor under fire, delay its next attack and reduce aggression in response. `game/NPC_AI_Stormtrooper.c:ST_MarkToCover`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-trooper-pain
+
+**Interrupt infantry posture on pain** · `npc.trooper-pain`
+
+Stormtrooper::Pain changes tactical state before generic pain callbacks.
+
+- **JK2SP** · applies · AI_Stormtrooper.cpp NPC_ST_Pain. Apply stormtrooper-specific reactions to damage distinct from dispatching the pain callback. `game/AI_Stormtrooper.cpp:NPC_ST_Pain`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Stormtrooper.cpp NPC_ST_Pain. Apply stormtrooper-specific reactions to damage distinct from dispatching the pain callback. `game/AI_Stormtrooper.cpp:NPC_ST_Pain`
+- **JK3MP** · applies · NPC_AI_Stormtrooper.c NPC_ST_Pain. Apply stormtrooper-specific reactions to damage distinct from dispatching the pain callback. `game/NPC_AI_Stormtrooper.c:NPC_ST_Pain`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-trooper-profile
+
+**Resolve specialist infantry spawn aliases** · `npc.trooper-profile`
+
+Stormtrooper::ThinkNPC consumes a previously selected profile.
+
+- **JK2SP** · applies · NPC_spawn.cpp SP_NPC_Stormtrooper. Choose specialized infantry role and loadout from the trooper spawner. `game/NPC_spawn.cpp:SP_NPC_Stormtrooper`, `game/NPC_spawn.cpp:SP_NPC_StormtrooperOfficer`, `game/NPC_spawn.cpp:SP_NPC_SwampTrooper`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · NPC_spawn.cpp SP_NPC_HazardTrooper. Choose specialized infantry role and loadout from the trooper spawner. `game/NPC_spawn.cpp:SP_NPC_HazardTrooper`, `game/NPC_spawn.cpp:SP_NPC_RocketTrooper`, `game/NPC_spawn.cpp:SP_NPC_Saboteur`, `game/NPC_spawn.cpp:SP_NPC_Snowtrooper`, `game/NPC_spawn.cpp:SP_NPC_Stormtrooper`, `game/NPC_spawn.cpp:SP_NPC_StormtrooperOfficer`, `game/NPC_spawn.cpp:SP_NPC_SwampTrooper`
+- **JK3MP** · applies · NPC_spawn.c SP_NPC_Snowtrooper. Choose specialized infantry role and loadout from the trooper spawner. `game/NPC_spawn.c:SP_NPC_Snowtrooper`, `game/NPC_spawn.c:SP_NPC_Stormtrooper`, `game/NPC_spawn.c:SP_NPC_StormtrooperOfficer`, `game/NPC_spawn.c:SP_NPC_SwampTrooper`, `game/NPC_spawn.c:SP_NPC_Tusken`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-trooper-pursuit
+
+**Approach, track or hold against an enemy** · `npc.trooper-pursuit`
+
+UpdateInfantryCombat and StartLostEnemySearch separate autonomous movement from scripted advance.
+
+- **JK2SP** · applies · AI_Stormtrooper.cpp ST_ApproachEnemy. Choose pursuit, hold or track the enemy with local attack and scouting deadlines independently of scripted advance orders. `game/AI_Stormtrooper.cpp:ST_ApproachEnemy`, `game/AI_Stormtrooper.cpp:ST_HoldPosition`, `game/AI_Stormtrooper.cpp:ST_HuntEnemy`, `game/AI_Stormtrooper.cpp:ST_Move`, `game/AI_Stormtrooper.cpp:ST_TrackEnemy`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Stormtrooper.cpp ST_ApproachEnemy. Choose pursuit, hold or track the enemy with local attack and scouting deadlines independently of scripted advance orders. `game/AI_Stormtrooper.cpp:ST_ApproachEnemy`, `game/AI_Stormtrooper.cpp:ST_HoldPosition`, `game/AI_Stormtrooper.cpp:ST_HuntEnemy`, `game/AI_Stormtrooper.cpp:ST_Move`, `game/AI_Stormtrooper.cpp:ST_TrackEnemy`
+- **JK3MP** · applies · NPC_AI_Stormtrooper.c ST_ApproachEnemy. Choose pursuit, hold or track the enemy with local attack and scouting deadlines independently of scripted advance orders. `game/NPC_AI_Stormtrooper.c:ST_ApproachEnemy`, `game/NPC_AI_Stormtrooper.c:ST_HoldPosition`, `game/NPC_AI_Stormtrooper.c:ST_HuntEnemy`, `game/NPC_AI_Stormtrooper.c:ST_Move`, `game/NPC_AI_Stormtrooper.c:ST_TrackEnemy`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-trooper-withdrawal
+
+**Start an infantry withdrawal** · `npc.trooper-withdrawal`
+
+MoveToRetreatPoint initiates retreat rather than continuing the general flee behavior.
+
+- **JK2SP** · applies · AI_Stormtrooper.cpp ST_StartFlee. Start the stormtrooper retreat sequence independently of executing the generic flee order. `game/AI_Stormtrooper.cpp:ST_StartFlee`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Stormtrooper.cpp ST_StartFlee. Start the stormtrooper retreat sequence independently of executing the generic flee order. `game/AI_Stormtrooper.cpp:ST_StartFlee`
+- **JK3MP** · applies · NPC_AI_Stormtrooper.c ST_StartFlee. Start the stormtrooper retreat sequence independently of executing the generic flee order. `game/NPC_AI_Stormtrooper.c:ST_StartFlee`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-turret-enemy
+
+**Identify the controller of a hostile turret** · `npc.turret-enemy`
+
+HostileEnemy evaluates actor identity apart from resolving mounted ownership.
+
+- **JK2SP** · uncertain · verify jk2sp NPC consumers against G_CheckControlledTurretEnemy.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · NPC_reactions.cpp G_CheckControlledTurretEnemy. Resolve a controlled turret to the actor responsible for it when evaluating hostility. `game/NPC_reactions.cpp:G_CheckControlledTurretEnemy`
+- **JK3MP** · uncertain · trace the MP NPC dispatcher for G_CheckControlledTurretEnemy behavior.
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-tusken-patrol
+
+**Patrol and close distance as a Tusken** · `npc.tusken-patrol`
+
+TuskenAttackJK3 handles weapon choices after movement.
+
+- **JK2SP** · excluded · Outcast dispatch uses its earlier class roster without the Tusken route.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Tusken.cpp NPC_BSTusken_Patrol. Run Tusken patrol and movement goals independently of selecting staff versus rifle. `game/AI_Tusken.cpp:NPC_BSTusken_Patrol`, `game/AI_Tusken.cpp:Tusken_HoldPosition`, `game/AI_Tusken.cpp:Tusken_Move`
+- **JK3MP** · excluded · NPC_RunBehavior uses server class dispatch without this campaign specialist route.
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-tusken-reaction
+
+**Respond to Tusken pain, confusion or taunt opportunities** · `npc.tusken-reaction`
+
+TuskenAttackJK3 does not establish all vocal reactions.
+
+- **JK2SP** · excluded · Outcast dispatch uses its earlier class roster without the Tusken route.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Tusken.cpp NPC_Tusken_Pain. Select Tusken taunts, confusion and pain feedback independently of staff contact. `game/AI_Tusken.cpp:NPC_Tusken_Pain`, `game/AI_Tusken.cpp:NPC_Tusken_PlayConfusionSound`, `game/AI_Tusken.cpp:NPC_Tusken_Taunt`
+- **JK3MP** · excluded · NPC_RunBehavior uses server class dispatch without this campaign specialist route.
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-use-response
+
+**Respond to direct player use** · `npc.use-response`
+
+Event_SetUseScript registers a callback separately from choosing stock NPC responses.
+
+- **JK2SP** · applies · NPC_reactions.cpp NPC_Respond. Decide whether a use request triggers a response and select its speech. `game/NPC_reactions.cpp:NPC_Respond`, `game/NPC_reactions.cpp:NPC_UseResponse`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · NPC_reactions.cpp NPC_Respond. Decide whether a use request triggers a response and select its speech. `game/NPC_reactions.cpp:NPC_Respond`, `game/NPC_reactions.cpp:NPC_UseResponse`
+- **JK3MP** · applies · NPC_reactions.c NPC_Respond. Decide whether a use request triggers a response and select its speech. `game/NPC_reactions.c:NPC_Respond`, `game/NPC_reactions.c:NPC_Use`, `game/NPC_reactions.c:NPC_UseResponse`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-visibility
+
+**Measure view cone, sight range and obstruction** · `npc.visibility`
+
+ActorInFOV and SharesPVS supply visibility before enemy selection.
+
+- **JK2SP** · applies · NPC_senses.cpp CanSee. Determine line of sight, facing coverage and distance eligibility separately from alert priority. `game/NPC_senses.cpp:CanSee`, `game/NPC_senses.cpp:G_ClearLOS@1`, `game/NPC_senses.cpp:G_ClearLOS@2`, `game/NPC_senses.cpp:G_ClearLOS@3`, `game/NPC_senses.cpp:G_ClearLOS@4`, `game/NPC_senses.cpp:G_ClearLOS@5`, `game/NPC_senses.cpp:G_ClearLineOfSight`, `game/NPC_senses.cpp:InFOV@1`, `game/NPC_senses.cpp:InFOV@2`, `game/NPC_senses.cpp:InFOV@3`, `game/NPC_senses.cpp:InVisrange`, `game/NPC_senses.cpp:NPC_CheckVisibility`, `game/NPC_senses.cpp:NPC_GetHFOVPercentage`, `game/NPC_senses.cpp:NPC_GetVFOVPercentage`, `game/NPC_utils.cpp:NPC_TargetVisible`
+- **JK2MP** · uncertain · player or bot equivalents need comparison outside campaign NPC dispatch.
+- **JK3SP** · applies · NPC_senses.cpp CanSee. Determine line of sight, facing coverage and distance eligibility separately from alert priority. `game/NPC_senses.cpp:CanSee`, `game/NPC_senses.cpp:DotToSpot`, `game/NPC_senses.cpp:G_ClearLOS@1`, `game/NPC_senses.cpp:G_ClearLOS@2`, `game/NPC_senses.cpp:G_ClearLOS@3`, `game/NPC_senses.cpp:G_ClearLOS@4`, `game/NPC_senses.cpp:G_ClearLOS@5`, `game/NPC_senses.cpp:G_ClearLineOfSight`, `game/NPC_senses.cpp:InFOV@1`, `game/NPC_senses.cpp:InFOV@2`, `game/NPC_senses.cpp:InFOV@3`, `game/NPC_senses.cpp:InFOVFromPlayerView`, `game/NPC_senses.cpp:InVisrange`, `game/NPC_senses.cpp:NPC_CheckVisibility`, `game/NPC_senses.cpp:NPC_GetHFOVPercentage`, `game/NPC_senses.cpp:NPC_GetVFOVPercentage`, `game/NPC_utils.cpp:NPC_TargetVisible`
+- **JK3MP** · applies · NPC_senses.c CanSee. Determine line of sight, facing coverage and distance eligibility separately from alert priority. `game/NPC_senses.c:CanSee`, `game/NPC_senses.c:G_ClearLOS`, `game/NPC_senses.c:G_ClearLOS2`, `game/NPC_senses.c:G_ClearLOS3`, `game/NPC_senses.c:G_ClearLOS4`, `game/NPC_senses.c:G_ClearLOS5`, `game/NPC_senses.c:G_ClearLineOfSight`, `game/NPC_senses.c:InFOV`, `game/NPC_senses.c:InFOV2`, `game/NPC_senses.c:InFOV3`, `game/NPC_senses.c:InVisrange`, `game/NPC_senses.c:NPC_CheckVisibility`, `game/NPC_senses.c:NPC_GetHFOVPercentage`, `game/NPC_senses.c:NPC_GetVFOVPercentage`, `game/NPC_utils.c:NPC_ClearLOS`, `game/NPC_utils.c:NPC_ClearLOS2`, `game/NPC_utils.c:NPC_ClearLOS3`, `game/NPC_utils.c:NPC_ClearLOS4`, `game/NPC_utils.c:NPC_ClearLOS5`, `game/NPC_utils.c:NPC_TargetVisible`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-walker-component-pain
+
+**Choose a walker pain sound before the NPC pain callback** · `npc.walker-component-pain`
+
+G_ATSTCheckPain selects one of two damage sounds. SP weapon component loss remains under vehicle.walker-components. The server comments out that branch and disables ATST_PlayEffect.
+
+- **JK2SP** · uncertain · additional scope. SP G_ATSTCheckPain also selects damage audio before checking arm damage under vehicle.walker-components.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · uncertain · additional scope. SP G_ATSTCheckPain picks a sound before the component branch indexed under vehicle.walker-components.
+- **JK3MP** · applies · NPC_spawn binds NPC_ATST_Pain, which calls G_ATSTCheckPain for sound then NPC_Pain. No live arm-loss effect. `game/NPC_AI_Atst.c:G_ATSTCheckPain`, `game/NPC_AI_Atst.c:NPC_ATST_Pain`
+
+Discovery evidence in [server wampa and walker scope](jkx-npc-source-inventory.md#server-wampa-and-walker-scope).
+
+### Scope npc-walker-pursuit
+
+**Choose AT-ST idle, patrol or pursuit** · `npc.walker-pursuit`
+
+Walker attack selection differs from choosing when to close distance.
+
+- **JK2SP** · uncertain · additional scope. Related source AI_Atst.cpp ATST_Hunt and patrol before firing.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · uncertain · additional scope. Related source AI_Atst.cpp ATST_Hunt and patrol before firing.
+- **JK3MP** · applies · NPC_AI_Atst.c ATST_Hunt. Advance on an enemy or handle idle and patrol movement before selecting the walker attack. `game/NPC_AI_Atst.c:ATST_Hunt`, `game/NPC_AI_Atst.c:ATST_Idle`, `game/NPC_AI_Atst.c:ATST_Patrol`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-wampa-attack
+
+**Choose Wampa swipes and charges** · `npc.wampa-attack`
+
+Wampa_Combat chooses advance or attack before the contact traces. Generic jkxNPC::Attack admission does not settle the charge probability.
+
+- **JK2SP** · excluded · Outcast dispatch uses its earlier class roster without the Wampa route.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · Wampa_Combat rolls 1 in 7 for eligible facing charges near 350 units. Wampa_Attack also allows a close grab. `game/AI_Wampa.cpp:Wampa_Attack`, `game/AI_Wampa.cpp:Wampa_Combat`
+- **JK3MP** · applies · Wampa_Combat rolls 1 in 10 for the same charge opportunity. Wampa_Attack chooses direct attacks without the hold sequence. `game/NPC_AI_Wampa.c:Wampa_Attack`, `game/NPC_AI_Wampa.c:Wampa_Combat`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors), [server wampa and walker scope](jkx-npc-source-inventory.md#server-wampa-and-walker-scope).
+
+### Scope npc-wampa-contact
+
+**Resolve Wampa hand strikes** · `npc.wampa-contact`
+
+Wampa_Slash samples the hand and filters victims at the scheduled damage instant. Compare native joint queries separately from attack choice and SP capture.
+
+- **JK2SP** · excluded · Outcast dispatch uses its earlier class roster without the Wampa route.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · Wampa_Attack supplies actor hand bolts to Wampa_Slash for an 88-unit radius around the sampled joint. `game/AI_Wampa.cpp:Wampa_Slash`
+- **JK3MP** · applies · NPC_spawn calls Wampa_SetBolts and precaches swipehit for Wampa_Slash. Client renderInfo supplies the hand bolts for the 88-unit test. `game/NPC_AI_Wampa.c:NPC_Wampa_Precache`, `game/NPC_AI_Wampa.c:Wampa_SetBolts`, `game/NPC_AI_Wampa.c:Wampa_Slash`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors), [server wampa and walker scope](jkx-npc-source-inventory.md#server-wampa-and-walker-scope).
+
+### Scope npc-wampa-grab
+
+**Acquire or release a held Wampa victim** · `npc.wampa-grab` → `npc.specialist-wampa`
+
+This is the capture and release branch of specialist-wampa.
+
+- **JK2SP** · excluded · Outcast dispatch uses its earlier class roster without the Wampa route.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · AI_Wampa.cpp Wampa_CheckDropVictim. Test acquisition and release of a Wampa victim. `game/AI_Wampa.cpp:Wampa_CheckDropVictim`, `game/AI_Wampa.cpp:Wampa_TryGrab`
+- **JK3MP** · excluded · NPC_BSWampa_Default omits the SP victim capture path.
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-wampa-pain
+
+**Interrupt Wampa combat on pain** · `npc.wampa-pain`
+
+NPC_Wampa_Pain selects a response and suspends motion under takingPain, independently of the jkxNPC generic pain callback.
+
+- **JK2SP** · excluded · Outcast dispatch uses its earlier class roster without the Wampa route.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · the SP pain duration adds a difficulty-scaled delay to legsAnimTimer and handles a held actor. `game/AI_Wampa.cpp:NPC_Wampa_Pain`
+- **JK3MP** · applies · NPC_spawn binds NPC_Wampa_Pain. The server adds up to 500 ms to legsTimer without the campaign difficulty scale. `game/NPC_AI_Wampa.c:NPC_Wampa_Pain`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-wampa-pursuit
+
+**Choose Wampa patrol and chase gait** · `npc.wampa-pursuit`
+
+Wampa_Idle and Wampa_Patrol process goals before Wampa_Move switches gait by distance. Native Q4 travel and jkxNPC speed controls do not settle these thresholds.
+
+- **JK2SP** · excluded · Outcast dispatch uses its earlier class roster without the Wampa route.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · Wampa_Move checks obstacles and steering, changes from 200 to 300 above 350 visible units and uses MIN_DISTANCE. `game/AI_Wampa.cpp:Wampa_Idle`, `game/AI_Wampa.cpp:Wampa_Move`, `game/AI_Wampa.cpp:Wampa_Patrol`
+- **JK3MP** · applies · Wampa_Move changes from 180 to 300 above 384 visible units, sets the alternate animation flag and uses MAX_DISTANCE. `game/NPC_AI_Wampa.c:Wampa_Idle`, `game/NPC_AI_Wampa.c:Wampa_Move`, `game/NPC_AI_Wampa.c:Wampa_Patrol`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors), [server wampa and walker scope](jkx-npc-source-inventory.md#server-wampa-and-walker-scope).
+
+### Scope npc-wampa-roar
+
+**Gate the Wampa roar and combat pause** · `npc.wampa-roar`
+
+Wampa_CheckRoar sets the next eligibility time and blocks ordinary combat for the gesture. A voice event alone cannot establish this pause.
+
+- **JK2SP** · excluded · Outcast dispatch uses its earlier class roster without the Wampa route.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · Wampa_Patrol and Wampa_Combat invoke Wampa_CheckRoar. A 5-20 s cooldown accompanies rageTime from legsAnimTimer. `game/AI_Wampa.cpp:Wampa_CheckRoar`
+- **JK3MP** · applies · the same gesture cooldown in Wampa_CheckRoar. NPC_BSWampa_Default faces the enemy while rageTime from legsTimer remains active. `game/NPC_AI_Wampa.c:Wampa_CheckRoar`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors), [server wampa and walker scope](jkx-npc-source-inventory.md#server-wampa-and-walker-scope).
+
+### Scope npc-watched
+
+**Detect a player watching an NPC** · `npc.watched`
+
+ActorInFOV checks the reverse direction from detecting observers.
+
+- **JK2SP** · uncertain · verify jk2sp NPC consumers against NPC_SomeoneLookingAtMe.
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · uncertain · verify jk3sp NPC consumers against NPC_SomeoneLookingAtMe.
+- **JK3MP** · applies · NPC_utils.c NPC_SomeoneLookingAtMe. Check whether another actor is looking at this NPC. `game/NPC_utils.c:NPC_SomeoneLookingAtMe`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope npc-weapon-range
+
+**Compare enemy range to weapon limits** · `npc.weapon-range`
+
+AttackRanged checks shot execution separately from desired engagement distance.
+
+- **JK2SP** · applies · NPC_combat.cpp IdealDistance. Evaluate weapon-specific ideal spacing and maximum enemy distance. `game/NPC_combat.cpp:IdealDistance`, `game/NPC_combat.cpp:NPC_EnemyTooFar`, `game/NPC_combat.cpp:NPC_MaxDistSquaredForWeapon`
+- **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
+- **JK3SP** · applies · NPC_combat.cpp IdealDistance. Evaluate weapon-specific ideal spacing and maximum enemy distance. `game/NPC_combat.cpp:IdealDistance`, `game/NPC_combat.cpp:NPC_EnemyTooFar`, `game/NPC_combat.cpp:NPC_MaxDistSquaredForWeapon`
+- **JK3MP** · applies · NPC_combat.c IdealDistance. Evaluate weapon-specific ideal spacing and maximum enemy distance. `game/NPC_combat.c:IdealDistance`, `game/NPC_combat.c:NPC_EnemyTooFar`, `game/NPC_combat.c:NPC_MaxDistSquaredForWeapon`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
