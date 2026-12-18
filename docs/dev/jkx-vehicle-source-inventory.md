@@ -528,3 +528,44 @@ Discovery evidence in [native movement discovery](jkx-player-source-inventory.md
 ## JKX reverse discovery of vehicle deadlines
 
 [Killed](../../src/game/jkx/vehicle/Mount.cpp "jkxMount::Killed") schedules destruction after 4,000–5,500 ms for the delayed path. Legacy walkers and animals resolve immediately. [AbandonSpeeder](../../src/game/jkx/jk3sp/vehicle/Transfer.inl "jkxMount::AbandonSpeeder") uses 10,000 ms on rider transfer. Both support vehicle.death-delay. Neither verifies arbitrary profile overrides. The traffic and passing decisions under vehicle.pilot-traffic extend retail steering and stay outside matched gameplay totals.
+
+## JKX reverse scope
+
+### Reverse vehicle-pilot-traffic
+
+**Steer mounted pursuers through occupied lanes** · `vehicle.pilot-traffic` → `vehicle.pilot`
+
+The JKX braking and passing rules refine pilot pursuit. Queue spacing and retained right-hand lanes are native traffic adaptations and add no separate Raven target.
+
+- **JK2SP** · excluded · Outcast walkers lack the mounted pursuit pilot.
+- **JK2MP** · excluded · No configurable vehicle pilot.
+- **JK3SP** · applies · The pilot selects a steering command for a pursuit destination. JKX adds contact prediction to that command. `game/AI_GalakMech.cpp:Pilot_Steer_Vehicle`
+- **JK3MP** · excluded · Vehicle command prediction does not run the campaign pursuit pilot.
+
+JKX caller evidence in `reverseDiscovery` under `vehicle.pilot-traffic` covers `jk3sp`.
+
+### Reverse vehicle-strafe-ram
+
+**Turn a brief lateral input into a speeder ram** · `vehicle.strafe-ram`
+
+The lateral tap commits a timed ram separately from ordinary steering. Only the two-argument campaign implementation is live. The alternate compile branch returns false.
+
+- **JK2SP** · excluded · No rideable speeder.
+- **JK2MP** · excluded · No speeder command path.
+- **JK3SP** · applies · Test approach speed and start the requested directional ram. `game/SpeederNPC.cpp:VEH_StartStrafeRam@1`
+- **JK3MP** · excluded · SpeederNPC.c retains a VEH_StartStrafeRam stub returning qfalse with no game caller.
+
+JKX caller evidence in `reverseDiscovery` under `vehicle.strafe-ram` covers `jk3sp`.
+
+### Reverse vehicle-weapon-recharge
+
+**Replenish mounted ammunition on the weapon recharge deadline** · `vehicle.weapon-recharge`
+
+Each weapon bank owns a lastAmmoInc clock. Firing and reaching maximum capacity affect the next eligible increment independently of steering.
+
+- **JK2SP** · excluded · Fixed AT-ST weapons have no configurable vehicle recharge bank.
+- **JK2MP** · excluded · Emplacements use separate ammunition policy.
+- **JK3SP** · applies · Advance ammunition when the configured recharge interval elapses. `game/g_vehicles.cpp:Update`
+- **JK3MP** · applies · Compare server command time with the weapon bank deadline and enforce the profile cap. `game/g_vehicles.c:Update`
+
+JKX caller evidence in `reverseDiscovery` under `vehicle.weapon-recharge` covers `jk3sp`.

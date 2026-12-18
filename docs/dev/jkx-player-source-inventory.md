@@ -832,3 +832,44 @@ ClientImpacts filters repeated entity numbers before invoking callbacks. This oc
 - **JK3MP** · applies · ClientImpacts handles movement contacts separately from G_TouchTriggers. `game/g_active.c:ClientImpacts`
 
 Discovery evidence in [native active client discovery](jkx-player-source-inventory.md#native-active-client-discovery).
+
+## JKX reverse scope
+
+### Reverse player-kick-flip-contact
+
+**Resolve kick-flip impact damage and eligible knockdown after movement** · `player.kick-flip-contact`
+
+The move producer writes a victim index. The server consumes and clears that index independently of the jump pose and checks the surviving victim before knockdown.
+
+- **JK2SP** · excluded · Campaign acrobatics do not use the network forceKickFlip consumer.
+- **JK2MP** · applies · Consume the one-based victim and resolve the impact on the server. `game/g_active.c:ClientThink_real`
+- **JK3SP** · excluded · Academy campaign kick traces have their own combat owner.
+- **JK3MP** · applies · Resolve the queued contact against a valid opponent and clear the pending victim. `game/g_active.c:ClientThink_real`
+
+JKX caller evidence in `reverseDiscovery` under `player.kick-flip-contact` covers `jk2mp`, `jk3mp`.
+
+### Reverse player-saber-gait
+
+**Select Academy dual and staff locomotion clips from active blade configuration** · `player.saber-gait`
+
+Walking and running can select different leg clips without changing stride cadence. The indexed JKX gait selector is campaign evidence only.
+
+- **JK2SP** · excluded · Single-hilt gait has no dual or staff branch.
+- **JK2MP** · excluded · Outcast prediction lacks Academy styles.
+- **JK3SP** · applies · Select dual or staff movement according to the active saber state. `game/bg_pmove.cpp:PM_Footsteps`
+- **JK3MP** · applies · Prediction uses style and holster state to choose ordinary or extended gait. `game/bg_pmove.c:PM_Footsteps`
+
+JKX caller evidence in `reverseDiscovery` under `player.saber-gait` covers `jk3sp`.
+
+### Reverse player-saber-speed
+
+**Apply saber attack and direction restrictions to movement speed** · `player.saber-speed`
+
+A change to the speed cap can occur without a gait change. The existing multiplayer modifier outcome covers class, roll and active powers separately.
+
+- **JK2SP** · applies · Scale backward strikes and saber attack movement before simulation. `game/g_active.cpp:ClientThink_real`
+- **JK2MP** · applies · Apply attack slowdown to the command using shared prediction state. `game/bg_pmove.c:BG_AdjustClientSpeed`
+- **JK3SP** · applies · Include extended styles and special transition restrictions. `game/g_active.cpp:ClientAlterSpeed`
+- **JK3MP** · applies · Apply attack limits and per-hilt movement scaling. `game/bg_pmove.c:BG_AdjustClientSpeed`
+
+JKX caller evidence in `reverseDiscovery` under `player.saber-speed` covers `jk2sp`, `jk3sp`.
