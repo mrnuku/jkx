@@ -1040771,13 +1040771,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for target_activate, target_deactivate. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "G_UseTargets invokes the receiver. The JK2MP relay and delay targets dispatch uses without a named activation-state setter or ICARUS inactive flag."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-activation-state",
@@ -1041380,13 +1041374,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check for encounter-driven spawning outside the Academy multiplayer asteroid trigger.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "A func_timer can repeatedly fire targets, but neither Outcast spawn table gives it asteroid templates, a population count or a field replenishment callback."
         },
         "jk2mp": {
           "reference": "jkx-world-source-inventory.md#scope-world-asteroid-field",
@@ -1041395,13 +1041383,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check for encounter-driven spawning outside the Academy multiplayer asteroid trigger.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "A func_timer can repeatedly fire targets, but neither Outcast spawn table gives it asteroid templates, a population count or a field replenishment callback."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#scope-world-asteroid-field",
@@ -1041410,13 +1041392,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check for encounter-driven spawning outside the Academy multiplayer asteroid trigger.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "FighterNPC handles piloted movement and the RMG callbacks instantiate map entities. Neither supplies asteroid population accounting or a trigger-driven replacement loop."
         },
         "jk3mp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-asteroid-field",
@@ -1041454,13 +1041430,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_model_beacon. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The campaign misc_model_ghoul path initializes an animated model. It has no deployable beacon state or beacon_think update."
         },
         "jk2mp": {
           "reference": "jkx-world-source-inventory.md#scope-world-beacon",
@@ -1041469,13 +1041439,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_model_beacon. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "A portal camera tracks a target and fx_runner plays authored effects. Neither MP path deploys or updates the campaign beacon model."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-beacon",
@@ -1041507,13 +1041471,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_model_beacon. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "A portal camera tracks a target and fx_runner plays authored effects. Neither MP path deploys or updates the campaign beacon model."
         }
       }
     },
@@ -1041653,13 +1041611,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_exploding_crate, misc_model_breakable. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP_misc_model frees its entity. Damageable func_breakable uses a BSP brush, with no external model use, gravity or damaged-model dispatch."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-breakable-model",
@@ -1042718,13 +1042670,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_model_cargo_small, object_cargo_barrel1. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The MP brush breakable can explode, but has no misc_model_cargo_die pickup drops or barrel handling. JK3MP misc_model_breakable_init also leaves its model death hook unimplemented."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-cargo-death",
@@ -1042755,13 +1042701,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_model_cargo_small, object_cargo_barrel1. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The MP brush breakable can explode, but has no misc_model_cargo_die pickup drops or barrel handling. JK3MP misc_model_breakable_init also leaves its model death hook unimplemented."
         }
       },
       "blockMap": [
@@ -1043632,13 +1043572,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for target_counter. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Use_Target_Delay schedules a later use and target_relay forwards immediately. Neither decrements an activation count before firing the final output."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-counter",
@@ -1044440,13 +1044374,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_crystal_crate. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "MP converter stations dispense energy on use and ordinary ammunition uses Touch_Item. Neither spawns a crystal pickup trigger in response to crate damage."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-crystal-crate",
@@ -1044478,13 +1044406,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_crystal_crate. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "MP converter stations dispense energy on use and ordinary ammunition uses Touch_Item. Neither spawns a crystal pickup trigger in response to crate damage."
         }
       }
     },
@@ -1044523,13 +1044445,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Trace difficulty defaults in item initialization separately from crystal crate placement.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "EnergyAmmoStationSettings initializes a converter. Neither MP item path initializes the SP crystal crate reserve from count or the default 75."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-crystal-reserve",
@@ -1044558,13 +1044474,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Trace difficulty defaults in item initialization separately from crystal crate placement.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "EnergyAmmoStationSettings initializes a converter. Neither MP item path initializes the SP crystal crate reserve from count or the default 75."
         }
       }
     },
@@ -1044583,13 +1044493,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check whether campaign hit locations ever forward damage through a separate linked entity.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "NPC_ATST_Pain uses locationDamage on the walker itself. It has no driver-managed linked head and leg damage entities."
         },
         "jk2mp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-damage-box",
@@ -1044617,13 +1044521,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check whether campaign hit locations ever forward damage through a separate linked entity.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "G_VehicleDamageBoxSizing updates parent mins and maxs after losing ship surfaces. The walker also processes hit locations on the actor rather than linked damage entities."
         },
         "jk3mp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-damage-box",
@@ -1045077,13 +1044975,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for trigger_entdist. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Touch_Multi tests entrants against a trigger volume. Neither MP trigger registry supplies the use-time separation check between two named entities."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-distance-trigger",
@@ -1045113,13 +1045005,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for trigger_entdist. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Touch_Multi tests entrants against a trigger volume. Neither MP trigger registry supplies the use-time separation check between two named entities."
         }
       }
     },
@@ -1045164,13 +1045050,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check lock application in the mover chain, independent of accepting a key.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP_func_door selects touch or explicit activation from targetname and health. Its binary mover team shares travel, without a MOVER_LOCKED chain update."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-door-lock",
@@ -1046570,13 +1046450,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check path probes for a locked-door test before touch activation.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "DoorBlockingSection detects the same func_ blocker in traces from both waypoint ends. It does not distinguish an unlocked door, inspect its master or test trigger availability."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-door-passability",
@@ -1048264,13 +1048138,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_dlight. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP_light immediately frees the entity. There is no timed misc_dlight initialization or automatic start on spawn."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-dynamic-light",
@@ -1048299,13 +1048167,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_dlight. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP_light implements named configstring style switching. The campaign misc_dlight clock based on speed, wait and radius is separate."
         }
       }
     },
@@ -1048324,13 +1048186,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for target_escapetrig. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Campaign target_level_change advances the map. Neither SP target table implements the codemp GT_SINGLE_PLAYER escape deadline and goal survivor resolution."
         },
         "jk2mp": {
           "reference": "jkx-world-source-inventory.md#scope-world-escape-trigger",
@@ -1048339,13 +1048195,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for target_escapetrig. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Saga uses required team objective counts and g_saga progression. It has no codemp target_escapetrig start, deadline or surviving-client goal callback."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#scope-world-escape-trigger",
@@ -1048354,13 +1048204,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for target_escapetrig. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Campaign target_level_change advances the map. Neither SP target table implements the codemp GT_SINGLE_PLAYER escape deadline and goal survivor resolution."
         },
         "jk3mp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-escape-trigger",
@@ -1048400,13 +1048244,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for emplaced_eweb. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP_emplaced_gun serves an authored stationary gun. There is no E-Web mount or E-Web-specific bolt placement for its operator."
         },
         "jk2mp": {
           "reference": "jkx-world-source-inventory.md#scope-world-eweb-use",
@@ -1048415,13 +1048253,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for emplaced_eweb. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP_emplaced_gun serves an authored stationary gun. There is no E-Web mount or E-Web-specific bolt placement for its operator."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-eweb-use",
@@ -1048449,9 +1048281,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for emplaced_eweb. Check alternate handlers before excluding the decision.",
+          "source": [
+            "game/g_items.c:EWebPositionUser"
+          ],
+          "notes": "g_active dispatches HI_EWEB. Its deployed EWebThink calls EWebUpdateBoneAngles and EWebPositionUser to trace the operator hull toward the mounting bolt. Only operator placement is shared, distinct from weapon.mp-eweb deployment and weapon.eweb-fire discharge.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1048474,13 +1048307,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_faller. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP gravity-enabled breakables move individual existing models. They do not spawn repeated falling victims and assign faller_touch impact callbacks."
         },
         "jk2mp": {
           "reference": "jkx-world-source-inventory.md#scope-world-faller",
@@ -1048489,13 +1048316,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_faller. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The physics-object and trigger_hurt paths move objects or apply contact damage. Neither creates timed batches of falling entities."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#scope-world-faller",
@@ -1048504,13 +1048325,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_faller. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP gravity-enabled breakables move individual existing models. They do not spawn repeated falling victims and assign faller_touch impact callbacks."
         },
         "jk3mp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-faller",
@@ -1048574,13 +1048389,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for target_friction_change. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "PM_Friction uses movement coefficients. The map target registry provides pushes but no friction-change use callback."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-friction-target",
@@ -1048610,13 +1048419,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for target_friction_change. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Q3_SetFriction reports that the operation is unsupported in MP. Neither a script request nor an activator target changes the coefficient."
         }
       }
     },
@@ -1048635,13 +1048438,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for gametype_item. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The campaigns spawn authored items directly. They have no team-flag match state for a gametype_item to choose a red or blue flag from a team filter."
         },
         "jk2mp": {
           "reference": "jkx-world-source-inventory.md#scope-world-gametype-item",
@@ -1048650,13 +1048447,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for gametype_item. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "G_SpawnGEntityFromSpawnVars filters by mode and G_CallSpawn resolves named CTF items directly. No team-filtered gametype_item dynamically chooses a flag."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#scope-world-gametype-item",
@@ -1048665,13 +1048456,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for gametype_item. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The campaigns spawn authored items directly. They have no team-flag match state for a gametype_item to choose a red or blue flag from a team filter."
         },
         "jk3mp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-gametype-item",
@@ -1048734,13 +1048519,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_gas_tank. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "MP breakable brushes can apply splash damage or fire targets. This does not schedule random jets from a damaged gas tank."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-gas-tank",
@@ -1048771,13 +1048550,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_gas_tank. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "MP breakable brushes can apply splash damage or fire targets. This does not schedule random jets from a damaged gas tank."
         }
       },
       "blockMap": [
@@ -1050577,13 +1050350,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for target_gravity_change. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP_worldspawn sets g_gravity during map startup. No use target later changes the activator or global gravity."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-gravity-target",
@@ -1050613,13 +1050380,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for target_gravity_change. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SET_GRAVITY reaches Q3_SetGravity on the script recipient. It does not apply the target_gravity_change activator or global-use branch."
         }
       }
     },
@@ -1050829,13 +1050590,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Inspect teleport placement before kill-box handling for a corrective hull query.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "TeleportPlayer copies the destination and raises it by one before G_KillBox. SpotWouldTelefrag screens spawn occupancy, without hull expansion or corrective in-solid placement."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-hull-clearance",
@@ -1053803,13 +1053558,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for trigger_hyperspace. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The prediction hyperspace flag marks trigger_teleport contact for rendering. There is no ship transit owner, second destination or vehicle warp timer."
         },
         "jk2mp": {
           "reference": "jkx-world-source-inventory.md#scope-world-hyperspace",
@@ -1053818,13 +1053567,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for trigger_hyperspace. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The prediction hyperspace flag marks trigger_teleport contact for rendering. There is no ship transit owner, second destination or vehicle warp timer."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#scope-world-hyperspace",
@@ -1053833,13 +1053576,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for trigger_hyperspace. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "FighterNPC reads hyperSpaceTime but the campaign trigger table supplies no hyperspace_touch initializer. The ship boundary and space triggers have other purposes."
         },
         "jk3mp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-hyperspace",
@@ -1053898,13 +1053635,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_ion_cannon. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "MP emplaced guns fire through operator commands. No ion-cannon target use, scheduled shot or cannon-specific death sequence is installed."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-ion-cannon",
@@ -1053936,13 +1053667,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_ion_cannon. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "MP emplaced guns fire through operator commands. No ion-cannon target use, scheduled shot or cannon-specific death sequence is installed."
         }
       }
     },
@@ -1054094,13 +1053819,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_laser_arm. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "target_laser_start schedules a beam. Neither MP target_laser owns a moving arm or the staged head-fire sequence."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-laser-arm",
@@ -1054132,13 +1053851,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_laser_arm. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "target_laser_start schedules a beam. Neither MP target_laser owns a moving arm or the staged head-fire sequence."
         }
       }
     },
@@ -1058597,13 +1058310,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Trace deferred attachment independently of shader style changes.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP_light frees the entity before it could resolve an owner. There is no ownername lookup or follow think."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-light-owner",
@@ -1058632,13 +1058339,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Trace deferred attachment independently of shader style changes.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The named light binds a style to a use callback. There is no deferred owner lookup and relink to the moving origin."
         }
       }
     },
@@ -1058742,13 +1058443,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for trigger_lightningstrike. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The campaigns can play visual storm effects through FX. Neither populates a trigger with a timed, toggleable Do_Strike damage callback."
         },
         "jk2mp": {
           "reference": "jkx-world-source-inventory.md#scope-world-lightning-strike",
@@ -1058757,13 +1058452,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for trigger_lightningstrike. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "ForceShootLightning is a player attack, and trigger_hurt handles contact damage. Neither schedules a random storm strike inside an authored volume."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#scope-world-lightning-strike",
@@ -1058772,13 +1058461,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for trigger_lightningstrike. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The campaigns can play visual storm effects through FX. Neither populates a trigger with a timed, toggleable Do_Strike damage callback."
         },
         "jk3mp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-lightning-strike",
@@ -1058948,13 +1058631,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_ns_turret, misc_turret. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP_PAS assigns pas_think to the item-deployed sentry. SP_emplaced_gun is operator-controlled. Neither is the map turret base and autonomous head."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-map-turret",
@@ -1060025,13 +1059702,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check alternate target slots for a scripted launch direction.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "misc_model_use supports breakage and use while camera target4 identifies an output. It does not bind throwtarget and launch the model."
         },
         "jk2mp": {
           "reference": "jkx-world-source-inventory.md#scope-world-model-throw",
@@ -1060040,13 +1059711,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check alternate target slots for a scripted launch direction.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The MP target_push path changes player velocity. JK2MP frees misc_model at spawn and JK3MP leaves breakable model use unbound, so neither throws a model toward target4."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-model-throw",
@@ -1060075,13 +1059740,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check alternate target slots for a scripted launch direction.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The MP target_push path changes player velocity. JK2MP frees misc_model at spawn and JK3MP leaves breakable model use unbound, so neither throws a model toward target4."
         }
       }
     },
@@ -1060123,13 +1059782,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check secondary model replacement in the use callback independently of destruction.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP_misc_model discards the entity. Brush breakable debris is separate from changing a used model and forwarding its outputs."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-model-toggle",
@@ -1060161,13 +1059814,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check secondary model replacement in the use callback independently of destruction.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "misc_model_breakable_init stores the primary model and contents but explicitly leaves use unimplemented. No alternate-use model switch is bound."
         }
       },
       "blockMap": [
@@ -1064433,13 +1064080,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for waypoint, waypoint_navgoal, waypoint_navgoal_1, waypoint_navgoal_2, waypoint_navgoal_4, waypoint_navgoal_8, waypoint_small. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "ai_wpnav loads bot waypoint arrays and SP_item_botroam marks item goals. Neither creates server waypoint_navgoal hulls or probes radii for NPC paths."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-nav-markers",
@@ -1071433,13 +1071074,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_panel_turret. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Deployed sentry auto-aim and the emplaced gun use path have no panel activation, panel shooting schedule or panel-specific death callback."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-panel-turret",
@@ -1071472,13 +1071107,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_panel_turret. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Deployed sentry auto-aim and the emplaced gun use path have no panel activation, panel shooting schedule or panel-specific death callback."
         }
       }
     },
@@ -1071587,13 +1071216,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_model_bomb_planted. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The campaign can activate a map trip mine, but its surface trace and trip sensor do not implement a planted model bomb armed through use."
         },
         "jk2mp": {
           "reference": "jkx-world-source-inventory.md#scope-world-planted-bomb",
@@ -1071602,13 +1071225,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_model_bomb_planted. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The MP detpack belongs to the player weapon path. Neither map spawn table binds bomb_planted_use to an authored model."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-planted-bomb",
@@ -1071638,13 +1071255,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_model_bomb_planted. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The MP detpack belongs to the player weapon path. Neither map spawn table binds bomb_planted_use to an authored model."
         }
       }
     },
@@ -1071912,13 +1071523,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check whether player use can be disabled while script use remains available.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP_func_usable grants SVF_PLAYER_USABLE. The flag 8 cooldown suppresses the use callback itself until func_usable_think. There is no independent script switch for player access."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-player-use-gate",
@@ -1074743,13 +1074348,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Trace manual sentry interaction separately from automatic target acquisition.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP_PAS installs pas_think and turret_die. ItemUse_Sentry deploys it, without a pas_use callback to stop and resume the sentry on direct use."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-portable-use",
@@ -1074778,13 +1074377,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Trace manual sentry interaction separately from automatic target acquisition.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP_PAS installs pas_think and turret_die. ItemUse_Sentry deploys it, without a pas_use callback to stop and resume the sentry on direct use."
         }
       }
     },
@@ -1074909,13 +1074502,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Look for center-lane reservations in traffic state before comparing train motion.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Path corners drive func_train along its route. Outcast does not maintain a shared center-lane lock between trains."
         },
         "jk2mp": {
           "reference": "jkx-world-source-inventory.md#scope-world-rail-lock",
@@ -1074924,13 +1074511,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Look for center-lane reservations in traffic state before comparing train motion.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Path corners drive func_train along its route. Outcast does not maintain a shared center-lane lock between trains."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-rail-lock",
@@ -1074960,13 +1074541,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Look for center-lane reservations in traffic state before comparing train motion.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The server updates independent train paths and piloted vehicles. Neither owns the Academy campaign rail lane reservation state."
         }
       }
     },
@@ -1074985,13 +1074560,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check for track-cell occupancy before selecting a traffic insertion point.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Think_SetupTrainTargets follows authored path corners. No grid of occupied rail cells gates insertion of another vehicle."
         },
         "jk2mp": {
           "reference": "jkx-world-source-inventory.md#scope-world-rail-occupancy",
@@ -1075000,13 +1074569,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check for track-cell occupancy before selecting a traffic insertion point.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Think_SetupTrainTargets follows authored path corners. No grid of occupied rail cells gates insertion of another vehicle."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-rail-occupancy",
@@ -1075040,13 +1074603,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check for track-cell occupancy before selecting a traffic insertion point.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Vehicle Update dispatches vehicle motion. It does not insert traffic into shared track cells, and the MP train path follows fixed corners."
         }
       }
     },
@@ -1075065,13 +1074622,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check whether the level accepts new procedural entity strings after initial population.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "G_SpawnEntitiesFromString populates the authored level. Later G_Spawn calls allocate entities directly, without a game export accepting procedurally generated entity strings."
         },
         "jk2mp": {
           "reference": "jkx-world-source-inventory.md#scope-world-random-map-spawn",
@@ -1075080,13 +1074631,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check whether the level accepts new procedural entity strings after initial population.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "G_SpawnEntitiesFromString populates the authored level. Later G_Spawn calls allocate entities directly, without a game export accepting procedurally generated entity strings."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-random-map-spawn",
@@ -1075256,13 +1074801,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_replicator_item. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Use_Target_Give invokes Touch_Item on an existing item. MP pickup respawn and target_give do not select, create and remove replicator stock on demand."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-replicator",
@@ -1075294,13 +1074833,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_replicator_item. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Use_Target_Give invokes Touch_Item on an existing item. MP pickup respawn and target_give do not select, create and remove replicator stock on demand."
         }
       }
     },
@@ -1075436,13 +1074969,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Confirm equivalent scripted placement in the Outcast multiplayer server.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SpotWouldTelefrag tests spawn points and func_wait_return_solid handles a physical usable brush. Neither is an ICARUS teleport or forced-solid placement retry."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-script-occupancy",
@@ -1075804,13 +1075331,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for target_secret. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "MP target_score awards match points. It does not update the campaign secretsFound count or send the secret-area notice."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-secret",
@@ -1075840,13 +1075361,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for target_secret. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "MP target_score awards match points. It does not update the campaign secretsFound count or send the secret-area notice."
         }
       },
       "blockMap": [
@@ -1076296,13 +1075811,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for target_screenshake. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "ICARUS camera shake goes to CGCam_Shake in the local client. There is no target selecting local-area versus broadcast server event recipients."
         },
         "jk2mp": {
           "reference": "jkx-world-source-inventory.md#scope-world-server-shake",
@@ -1076311,13 +1075820,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for target_screenshake. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "G_ScreenShake can broadcast an event from g_cmds, but no target exposes the globalshake choice to map authors. Event presentation is separate."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#scope-world-server-shake",
@@ -1076326,13 +1075829,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for target_screenshake. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "ICARUS camera shake goes to CGCam_Shake in the local client. There is no target selecting local-area versus broadcast server event recipients."
         },
         "jk3mp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-server-shake",
@@ -1076372,13 +1075869,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for trigger_shipboundary. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The Outcast trigger_push path launches an entrant. There is no piloted ship boundary that redirects a fighter toward a target for traveltime."
         },
         "jk2mp": {
           "reference": "jkx-world-source-inventory.md#scope-world-ship-boundary",
@@ -1076387,13 +1075878,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for trigger_shipboundary. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The Outcast trigger_push path launches an entrant. There is no piloted ship boundary that redirects a fighter toward a target for traveltime."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-ship-boundary",
@@ -1076470,13 +1075955,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_model_ghoul. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP_misc_G2model has its hardcoded animation test behind #if 0. The active branch frees the entity. Actor Ghoul2 setup does not initialize a standalone animated prop."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-skeletal-model",
@@ -1076508,13 +1075987,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_model_ghoul. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP_misc_G2model has its hardcoded animation test behind #if 0. The active branch frees the entity. Actor Ghoul2 setup does not initialize a standalone animated prop."
         }
       }
     },
@@ -1076533,9 +1076006,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_turretG2. Check alternate handlers before excluding the decision.",
+          "source": [
+            "game/g_turret.cpp:turret_aim",
+            "game/g_turret.cpp:turret_head_think"
+          ],
+          "notes": "misc_turret installs turret_base_think. turret_aim drives Bone_body with G2API_SetBoneAngles and turret_head_think uses the muzzle. This is the skeletal transform portion of the SP turret, separate from target tracking in world.ceiling-turret.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1076548,13 +1076023,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_turretG2. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The deployed PAS uses pas_think and pas_fire. A player aims the emplaced gun. Neither path drives an autonomous skeletal map turret through bone angles."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#scope-world-skeletal-turret",
@@ -1076563,9 +1076032,12 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_turretG2. Check alternate handlers before excluding the decision.",
+          "source": [
+            "game/g_turret.cpp:turret_aim",
+            "game/g_turret.cpp:turret_SetBoneAngles",
+            "game/g_turret.cpp:TurboLaser_SetBoneAnim"
+          ],
+          "notes": "SP_misc_turret schedules turret_base_think. The turbo path aims pitch with turret_SetBoneAngles and turret_fire selects TurboLaser_SetBoneAnim. The ordinary path rotates Bone_body. Scope is bone control, distinct from tracking in world.ceiling-turret.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1077606,13 +1077078,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_spotlight. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "target_laser_think aims a damaging beam at an enemy or along its direction. Neither MP light registry binds a tracking spotlight with spot-specific toggle behavior."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-spotlight",
@@ -1077644,13 +1077110,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_spotlight. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "target_laser_think aims a damaging beam at an enemy or along its direction. Neither MP light registry binds a tracking spotlight with spot-specific toggle behavior."
         }
       }
     },
@@ -1077669,13 +1077129,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_model_static. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP_misc_model discards the compiled scenery entity. The separate misc_model_ghoul initializes skeletal animation, without the static placement handler for scaled client scenery."
         },
         "jk2mp": {
           "reference": "jkx-world-source-inventory.md#scope-world-static-model",
@@ -1077684,13 +1077138,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_model_static. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP_misc_model frees its entity in the active branch. There is no client misc_model_static loader to reconstruct origin, scale and vertical offset."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-static-model",
@@ -1080357,13 +1079805,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Trace damage to the recharge station separately from depletion.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Converter stations bind use and recharge or capacity updates. They do not assign station_pain to replace the damaged model and relink it."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-station-damage",
@@ -1080392,13 +1079834,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Trace damage to the recharge station separately from depletion.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Converter stations bind use and recharge or capacity updates. They do not assign station_pain to replace the damaged model and relink it."
         }
       }
     },
@@ -1080417,13 +1079853,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for target_remove_powerups. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "ClientEndPowerUps expires timed effects. Campaign target_give and item handling never invoke the MP target that returns carried flags and clears active powerups on use."
         },
         "jk2mp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-strip-powerups",
@@ -1080453,13 +1079883,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for target_remove_powerups. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "ClientEndPowerUps expires timed effects. Campaign target_give and item handling never invoke the MP target that returns carried flags and clears active powerups on use."
         },
         "jk3mp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-strip-powerups",
@@ -1080499,13 +1079923,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_bsp, terrain. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The Outcast worldspawn populates the primary BSP. Linking inline brush models or portal cameras does not parse a nested BSP entity string with transformed origins and targets."
         },
         "jk2mp": {
           "reference": "jkx-world-source-inventory.md#scope-world-submap",
@@ -1080514,13 +1079932,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_bsp, terrain. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The Outcast worldspawn populates the primary BSP. Linking inline brush models or portal cameras does not parse a nested BSP entity string with transformed origins and targets."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-submap",
@@ -1080789,13 +1080201,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for target_play_music. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP_worldspawn initializes CS_MUSIC. A target_speaker plays a sound event, without a target that requests a new map score."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-target-music",
@@ -1081069,13 +1080475,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for target_change_parm. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "MP target_relay forwards a use event with an activator. Outcast MP has no ICARUS parameter slots to populate."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-target-parameters",
@@ -1081105,13 +1080505,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for target_change_parm. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Q3_SetParm handles an individual SET_PARM command on its script recipient. No target walks its own nonempty parameter slots and copies them onto the activator."
         }
       }
     },
@@ -1081592,13 +1080986,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check trajectory redirection outside the player teleport path.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "trigger_teleporter_touch rejects entrants without a client before calling TeleportPlayer. The non-player path that rotates a moving trajectory through the destination is absent."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-teleport-mover",
@@ -1081623,13 +1081011,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check trajectory redirection outside the player teleport path.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "trigger_teleporter_touch rejects entrants without a client before calling TeleportPlayer. The non-player path that rotates a moving trajectory through the destination is absent."
         }
       }
     },
@@ -1081648,13 +1081030,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Trace flyover weapon release independently of ambient ship spawning.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The Outcast NPC_Tie_Pilot spawn is a character. Neither that spawn nor a breakable model runs the player-distance and release-debounce checks of TieBomberThink."
         },
         "jk2mp": {
           "reference": "jkx-world-source-inventory.md#scope-world-tie-bomb",
@@ -1081663,13 +1081039,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Trace flyover weapon release independently of ambient ship spawning.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Outcast MP shooters launch projectiles on use. They do not run a TIE flyover that tracks players and drops bombs."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-tie-bomb",
@@ -1081696,13 +1081066,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Trace flyover weapon release independently of ambient ship spawning.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Piloted vehicle weapons use vehicle fire commands. The generic breakable model lacks the ambient TIE bomber think and TouchTieBomb sequence."
         }
       }
     },
@@ -1081744,13 +1081108,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for func_wall. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP_func_static initializes a stationary mover. func_usable has a separate return-to-solid callback, without the func_wall area portal and activation policy."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-toggle-wall",
@@ -1086021,13 +1085379,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_trip_mine. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "WP_PlaceLaserTrap and CreateLaserTrap handle player deployment. They do not spawn an authored misc_trip_mine with a surface trace and later map activation."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-trip-mine",
@@ -1086057,13 +1085409,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_trip_mine. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "WP_PlaceLaserTrap and CreateLaserTrap handle player deployment. They do not spawn an authored misc_trip_mine with a surface trace and later map activation."
         }
       },
       "blockMap": [
@@ -1086139,13 +1085485,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check if the destroyed skeletal head has a scheduled rebuild callback.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The SP turret_die clears think, use and damage hooks on destruction. Neither campaign schedules a new skeletal head or a turretG2_respawn callback."
         },
         "jk2mp": {
           "reference": "jkx-world-source-inventory.md#scope-world-turret-respawn",
@@ -1086154,13 +1085494,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check if the destroyed skeletal head has a scheduled rebuild callback.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "turret_die shuts down a deployed PAS. The emplaced gun has a separate lifecycle, with no autonomous skeletal turret head to rebuild."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#scope-world-turret-respawn",
@@ -1086169,13 +1085503,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check if the destroyed skeletal head has a scheduled rebuild callback.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The SP turret_die clears think, use and damage hooks on destruction. Neither campaign schedules a new skeletal head or a turretG2_respawn callback."
         },
         "jk3mp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-turret-respawn",
@@ -1086327,13 +1085655,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check obstacle filtering before route acceptance, independent of physical removal.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "RepairPaths consults DoorBlockingSection for matching func_ traces, without testing named func_usable state, shader animation or ALWAYS_ON eligibility."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-usable-obstacle",
@@ -1086521,13 +1085843,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Trace script-controlled rendering separately from enabling collision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP_func_usable and func_usable_use change solidity and visibility together. No script setter independently changes the render flags."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-usable-visibility",
@@ -1086757,13 +1086073,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for trigger_space. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The Outcast airOutTime test covers drowning. There is no trigger_space owner or timed vacuum exposure from entering a space volume."
         },
         "jk2mp": {
           "reference": "jkx-world-source-inventory.md#scope-world-vacuum",
@@ -1086772,13 +1086082,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for trigger_space. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The Outcast airOutTime test covers drowning. There is no trigger_space owner or timed vacuum exposure from entering a space volume."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-vacuum",
@@ -1086852,13 +1086156,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for trigger_visible. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Touch_Multi activates from physical contact. Neither MP registry provides a player-view angle, distance and visibility check that fires targets without entry."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-visibility-trigger",
@@ -1086888,13 +1086186,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for trigger_visible. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Touch_Multi activates from physical contact. Neither MP registry provides a player-view angle, distance and visibility check that fires targets without entry."
         }
       }
     },
@@ -1086913,13 +1086205,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_weapon_shooter. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The older Use_Shooter invokes BSET_USE. It does not allocate a temporary client to aim and fire arbitrary equipped weapons."
         },
         "jk2mp": {
           "reference": "jkx-world-source-inventory.md#scope-world-weapon-shooter",
@@ -1086928,13 +1086214,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_weapon_shooter. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP_shooter_blaster uses InitShooter and fires WP_FireBlasterMissile directly. This map shooter has no temporary weapon client or client teardown."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-weapon-shooter",
@@ -1087023,13 +1086303,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for fx_cloudlayer, fx_puff, fx_rain, fx_snow, fx_spacedust, fx_wind, fx_wind_zone, misc_weather_zone. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The CG_NewParticleArea loop in cg_main.c is commented out and the server has no CS_PARTICLES writer. CG_ParticleSnow rendering alone cannot configure spawn-time weather."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-weather",
@@ -1087121,13 +1086395,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_model_welder. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "MP fx_runner can play an authored effect. It does not own the activatable welder model, animation, spark sequence and associated sound."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-welder",
@@ -1087158,13 +1086426,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "No direct g_spawn registration for misc_model_welder. Check alternate handlers before excluding the decision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "MP fx_runner can play an authored effect. It does not own the activatable welder model, animation, spark sequence and associated sound."
         }
       }
     },
