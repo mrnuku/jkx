@@ -1,0 +1,81 @@
+"""Independent implementation sharing, including alias and runtime dispatch boundaries."""
+from copy import deepcopy
+from pathlib import Path
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "jkx"))
+import sourcemap_blocks as blocks
+import sourcemap_sharing as sharing
+
+
+class SharingTests(unittest.TestCase):
+    def setUp(self):
+        descriptor = dict(file="src/example.cpp", usr="f", line=4, column=1, endLine=8,
+                          endColumn=2, kind="Function", fingerprint="abc", provisional=False)
+        self.links = [dict(id="player.test." + mode, mode=mode, label="test", subsystem="player",
+                           responsibility="test", jk2=[{}], jk3=[{}],
+                           jkx=[dict(symbol="src/example.cpp:f", descriptor=deepcopy(descriptor), sharing="pending")])
+                      for mode in ("sp", "mp")]
+        self.report = dict(results={link["id"]: [dict(status="unchanged")] for link in self.links}, affected=[])
+        self.parent = dict(area="player", id="player.test", variants={v: {} for v in blocks.VARIANTS},
+                           blockMap=self.links)
+        self.data = dict(schema=5, responsibilities=[self.parent], _blocks=self.report)
+
+    def review(self, variants, number=1):
+        sharing.review(self.data, self.report, self.links[0]["id"], number, variants, "Gate", "file.md#gate")
+
+    def test_scopes(self):
+        for label in ("jk2", "jk3", "sp", "mp", *blocks.VARIANTS):
+            self.assertEqual(sharing.scope([v for v in blocks.VARIANTS if label in v]), label)
+        self.assertEqual(sharing.scope(blocks.VARIANTS), "common")
+        self.assertEqual(sharing.scope(["jk3sp", "jk2mp"]), "other")
+        self.assertEqual(sharing.scope(blocks.VARIANTS[1:]), "other")
+
+    def test_overlap_never_grants_review(self):
+        row, = sharing.inventory(self.data)
+        self.assertEqual(row["candidate"], sorted(blocks.VARIANTS))
+        self.assertEqual([d["scope"] for d in row["decisions"]], ["pending", "pending"])
+        self.links[0]["variants"] = ["jk3sp"]
+        self.review(["jk3sp", "jk3mp"])
+        row, = sharing.inventory(self.data)
+        self.assertNotIn("jk2sp", row["candidate"])
+        self.assertEqual([d["scope"] for d in row["decisions"]], ["jk3", "pending"])
+        self.review(["jk3sp"])
+        self.assertEqual(self.links[0]["history"][0]["previousSharing"][0]["review"]["variants"],
+                         ["jk3sp", "jk3mp"])
+        self.assertIn("| Player | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 1 |",
+                      sharing.summary(sharing.inventory(self.data), ["player"]))
+
+    def test_same_text_elsewhere_and_unavailable(self):
+        d = self.links[1]["jkx"][0]["descriptor"]
+        d["line"] += 1
+        self.assertEqual(len(list(sharing.inventory(self.data))), 2)
+        d["line"] -= 1
+        self.report["results"]["player.test.mp"][0]["status"] = "missing"
+        first, second = sharing.inventory(self.data)
+        self.assertEqual(first["candidate"], ["jk2sp", "jk3sp"])
+        self.assertEqual(second["candidate"], [])
+
+    def test_guardrails(self):
+        self.parent["variants"]["jk3mp"]["excluded"] = "unused"
+        for variants in (["jk2sp", "jk3mp"], ["jk2mp"], [], None):
+            with self.assertRaises(ValueError):
+                self.review(variants)
+        with self.assertRaises(ValueError):
+            self.review(["jk2sp"], 0)
+        self.report["affected"] = [dict(chain=["player.test.sp"])]
+        with self.assertRaises(ValueError):
+            self.review(["jk2sp"])
+        self.assertEqual(self.links[0]["jkx"][0]["sharing"], "pending")
+
+    def test_caller_review_invalidated(self):
+        self.review(["jk2sp"])
+        prior = blocks.invalidate_sharing(self.data, [dict(chain=["player.other.sp", "player.test.sp"])])
+        self.assertEqual(prior[0]["target"], 1)
+        self.assertEqual(prior[0]["review"]["variants"], ["jk2sp"])
+        self.assertEqual(self.links[0]["jkx"][0]["sharing"], "pending")
+
+
+if __name__ == "__main__":
+    unittest.main()

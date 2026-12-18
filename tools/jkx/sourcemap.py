@@ -12,6 +12,7 @@ import re
 import jk2mp_crosswalk as mp
 import ownership
 import sourcemap_blocks as blocks
+import sourcemap_sharing as sharing
 from sourcemap_sources import SHARED_SP
 import sourcemap_discovery as discovery
 import sourcemap_reverse as reverse
@@ -566,6 +567,8 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
             columns = ("implemented", "partial", "missing", "blocked", "inactive", "open", "recorded", "passed")
             lines.append(f"| {area.title()} | " + " | ".join(str(counts[k]) for k in columns) + " |")
     lines.extend(["", *ownership.summary(list(ownership.inventory(register)))])
+    if "_blocks" in register:
+        lines.extend(["", *sharing.summary(sharing.inventory(register), AREAS)])
     lines.extend(["", *blocks.summary(register), "## Source reconciliation", "",
                   "Schema 5 tracks three independent reviews per variant. Counts below are pending records, "
                   "including exclusions. Existing implementation scores and historical gameplay observations "
@@ -633,6 +636,12 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
                   "The local blocks.json contains direct callers, current ranges and causal paths. "
                   "Only resolved USRs between registered targets propagate automatically. Inspect indirect calls, "
                   "macro changes, unresolved locals and inactive branches separately.",
+                  "- For each JKX endpoint, start with `sharing` set to `pending`. Trace actual callers and "
+                  "runtime gates, then run `--review-sharing BLOCK_ID --target 1 --variants jk2sp jk3sp "
+                  '--notes "dispatch and consumer" --evidence report.md#heading` with the exact participating variants. '
+                  "Target numbers start at one. Split divergent decisions before review. "
+                  "Changed targets and affected callers return to pending on reconciliation. "
+                  "Prior sharing reviews remain in block history.",
                   "- Checks reject stale or unavailable targets. Generation displays affected axes as pending "
                   "and preserves the prior evidence. After reviewing every listed impact and updating evidence, "
                   "run `--reconcile BLOCK_ID --notes \"review findings\" --evidence report.md#heading`. "
@@ -702,6 +711,9 @@ def main():
         mode.add_argument("--" + name, action="store_true")
     mode.add_argument("--affected", action="store_true")
     mode.add_argument("--reconcile", metavar="BLOCK_ID")
+    mode.add_argument("--review-sharing", metavar="BLOCK_ID")
+    parser.add_argument("--target", type=int, help="One-based JKX target within the mapping")
+    parser.add_argument("--variants", nargs="+", choices=blocks.VARIANTS)
     parser.add_argument("--location", help="Reverse lookup path:line with --affected")
     parser.add_argument("--notes")
     parser.add_argument("--evidence")
@@ -740,6 +752,11 @@ def main():
         print(json.dumps(inventory["summary"], indent=2))
         return
     report = blocks.check(register, index)
+    if args.review_sharing:
+        sharing.review(register, report, args.review_sharing, args.target, args.variants, args.notes, args.evidence)
+        evaluate(register, index, records)
+        blocks.save_links(REGISTER, register)
+        return
     if args.reconcile:
         blocks.accept(register, report, args.reconcile, args.notes, args.evidence)
         reference(args.evidence)
@@ -747,6 +764,7 @@ def main():
         blocks.save_links(REGISTER, register)
         return
     register = blocks.effective(register, report)
+    blocks.write_local("sharing.json", list(sharing.inventory(register)))
     if args.affected and args.location:
         path, _, line = args.location.rpartition(":")
         references = report["reverse"]["files"].get(Path(path).as_posix(), [])

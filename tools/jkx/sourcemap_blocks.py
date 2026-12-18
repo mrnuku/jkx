@@ -304,7 +304,7 @@ def invalidate_sharing(register, impacts):
     for _, link in mappings(register):
         if link["id"] not in affected:
             continue
-        for i, target in enumerate(link["jkx"]):
+        for i, target in enumerate(link["jkx"], 1):
             if target.get("sharing", "pending") != "pending":
                 previous.append(dict(block=link["id"], target=i, symbol=target["symbol"], review=target["sharing"]))
                 target["sharing"] = "pending"
