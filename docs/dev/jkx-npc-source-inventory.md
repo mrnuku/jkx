@@ -3932,7 +3932,9 @@ Additional variants reviewed against `2909bd671`
 
 [Select Boba weapons and firing modes](#scope-npc-boba-weapon)
 
-- **JK3SP** · partial · `src/game/jkx/jk3sp/ai/BobaFett.inl:jkxStormtrooper::BobaTacticsSelect`. BobaUpdate selects blaster, rocket, perch disruptor or flame tactics and queues attacks (c59f4003d). Full weapon-change and firing cadence remains unconfirmed. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+- **JK3SP** · partial · `src/game/jkx/jk3sp/ai/BobaFett.inl:jkxStormtrooper::BobaTacticsSelect`. BobaUpdate selects blaster, rocket, perch disruptor or flame tactics and queues attacks (c59f4003d). Full weapon-change and firing cadence remains unconfirmed. Bound through `npc.boba-weapon.sp.candidate`.
+  - Mixed structure, adapted call tree. Raven d71d53e and OpenJK route visible shots through Boba_FireDecide and WeaponThink. State_Trooper calls BobaUpdate, which checks the 400-unit rocket floor and alternates blaster cadence. CheckAction_RangedAttack defers selected shots against a spawn ID and CheckActions sets the deadline after acceptance (2b66984a0). BobaTacticsSelect writes weapon_attack without Boba_ChangeWeapon's change sound. The codemp Jedi switch is separate.
+  - `Boba_ChangeWeapon → BobaTacticsSelect / Boba_Fire → CheckAction_RangedAttack, CheckActions, BobaUpdate / Boba_FireDecide → BobaUpdate`
 - **JK3MP** · missing. Boba_ChangeWeapon — The JK3SP specialist dispatch in AcademyBehavior is unavailable to server NPCs. No JK3MP replacement to select Boba weapons and firing modes.
 
 ### Implementation npc-bolt-range
@@ -4312,7 +4314,9 @@ Additional variants reviewed against `2909bd671`
 
 [Choose and recover a navigation jump](#scope-npc-navigation-jump)
 
-- **JK3SP** · partial · `src/game/jkx/jk3sp/ai/RocketTrooper.inl:jkxStormtrooper::CheckJetJump`. Rocket movement checks jump permission, ground, chase and cooldown before attempting a jet jump. Generic NPC backup, animation and jump recovery remain wider. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+- **JK3SP** · partial · `src/game/jkx/jk3sp/ai/RocketTrooper.inl:jkxStormtrooper::CheckJetJump`. Rocket movement checks jump permission, ground, chase and cooldown before attempting a jet jump. Generic NPC backup, animation and jump recovery remain wider. Bound through `npc.navigation-jump.sp.candidate`.
+  - Mixed structure, different call tree. CheckJetJump serves RocketTrooperJK3 and BobaUpdate (d54677cdc, 2b66984a0). It checks ground, flags, roll, knockdown and deadlines before PredictTrajectory, then plays takeoff only for rockets. Raven and OpenJK also select class poses, back away and retry, start jet flight for both classes and face the goal while airborne. Neither the Outcast nor codemp Jedi chase timer supplies this general SP loop.
+  - `NPC_CanTryJump → CheckJetJump / NPC_JumpAnimation → no equivalent identified / NPC_JumpBackingUp → no equivalent identified / NPC_JumpSound → CheckJetJump / NPC_Jumping → no equivalent identified`
 
 Additional variants reviewed against `2909bd671`
 
@@ -4477,7 +4481,9 @@ Additional variants reviewed against `2909bd671`
 
 [Steer a flying rocket trooper](#scope-npc-rocket-flight-control)
 
-- **JK3SP** · partial · `src/game/jkx/jk3sp/ai/RocketTrooper.inl:jkxStormtrooper::AdjustFlySpeed`. AdjustFlySpeed steers rocket flight and uses height correction. Complete friction, strafe and obstacle sequencing remains unverified. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+- **JK3SP** · partial · `src/game/jkx/jk3sp/ai/RocketTrooper.inl:jkxStormtrooper::AdjustFlySpeed`. AdjustFlySpeed steers rocket flight and uses height correction. Complete friction, strafe and obstacle sequencing remains unverified. Bound through `npc.rocket-flight-control.sp.candidate`.
+  - Mixed structure, adapted call tree. RocketTrooperJK3 routes unseen pursuit to MoveToEnemy. AdjustFlySpeed uses Q4 goal-speed damping instead of fixed horizontal decay, then samples height, strafe and backoff every 100 ms (61b4a1e7f, 35bea9992). The regular and opponent-relative strafe delays start at 1000 and 2500 ms like OpenJK 260c59c2. Raven d71d53e starts them at 1500 and 3500 ms.
+  - `RT_Flying_ApplyFriction → AdjustFlySpeed / RT_Flying_Hunt → RocketTrooperJK3, AdjustFlySpeed, RocketBackoffDelay / RT_Flying_MaintainHeight → AdjustFlySpeed, RocketMaintainHeight / RT_Flying_Strafe → AdjustFlySpeed`
 
 ### Implementation npc-route-cost
 
@@ -4706,31 +4712,41 @@ Additional variants reviewed against `2909bd671`
 
 [Choose a hazard troop attack formation](#scope-npc-troop-engage)
 
-- **JK3SP** · partial · `src/game/jkx/jk3sp/ai/Troop.inl:jkxStormtrooper::TrooperThinkJK3`. State_Trooper dispatches TrooperThinkJK3. Groups by common opponent and uses recent leader visibility to decide engagement and flanking. Cover sufficiency differs. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+- **JK3SP** · partial · `src/game/jkx/jk3sp/ai/Troop.inl:jkxStormtrooper::TrooperThinkJK3`. State_Trooper dispatches TrooperThinkJK3. Groups by common opponent and uses recent leader visibility to decide engagement and flanking. Cover sufficiency differs. Bound through `npc.troop-engage.sp.candidate`.
+  - Mixed structure, adapted call tree. State_Trooper dispatches TrooperThinkJK3 for eligible no-groups infantry (369209724). It checks the leader's last sighting against 2000 ms and sends slots four and up to TroopFlank (366215d0a). Raven and OpenJK Update also choose surround when out of formation because SufficientCoverNearby always fails, then regroup, search or advance after target loss. JKX lacks these persistent transitions.
+  - `Update → TrooperThinkJK3, TroopFlank / SufficientCoverNearby → no equivalent identified`
 
 ### Implementation npc-troop-kneel
 
 [Kneel to clear a formation firing lane](#scope-npc-troop-kneel)
 
-- **JK3SP** · partial · `src/game/jkx/jk3sp/ai/Troop.inl:jkxStormtrooper::TrooperThinkJK3`. State_Trooper dispatches TrooperThinkJK3. Checks the muzzle line and requests a buddy kneel to clear fire. Retail pose duration and all recovery gates remain unverified. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+- **JK3SP** · partial · `src/game/jkx/jk3sp/ai/Troop.inl:jkxStormtrooper::TrooperThinkJK3`. State_Trooper dispatches TrooperThinkJK3. Checks the muzzle line and requests a buddy kneel to clear fire. Retail pose duration and all recovery gates remain unverified. Bound through `npc.troop-kneel.sp.candidate`.
+  - Mixed structure, adapted call tree. TrooperThinkJK3 asks HasRifleShot for a blocker and requests an eligible stationary ally to crouch. TroopPosture holds the last kneeling frame and movement clears the order (369209724). Raven and OpenJK trace to the troop's stored visible spot and identify kneeling through the leg transition or flag. JKX uses the individual enemy and troopKneel, so stale sight and interrupted posture can differ.
+  - `Trooper_CanHitTarget → HasRifleShot, TrooperThinkJK3 / Trooper_KneelDown → TroopCanKneel, TrooperThinkJK3, TroopPosture / Trooper_Kneeling → TrooperThinkJK3, TroopPosture / Trooper_StandUp → TrooperThinkJK3, TroopPosture`
 
 ### Implementation npc-troop-smack
 
 [Strike a nearby attacker away](#scope-npc-troop-smack)
 
-- **JK3SP** · partial · `src/game/jkx/jk3sp/ai/Troop.inl:jkxStormtrooper::UpdateReaction`. TrooperThinkJK3 schedules a smack against a spawn ID. Reaction checks a living matching target before applying the hit. Complete interrupt paths remain unconfirmed. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+- **JK3SP** · partial · `src/game/jkx/jk3sp/ai/Troop.inl:jkxStormtrooper::UpdateReaction`. TrooperThinkJK3 schedules a smack against a spawn ID. Reaction checks a living matching target before applying the hit. Complete interrupt paths remain unconfirmed. Bound through `npc.troop-smack.sp.candidate`.
+  - Split structure, adapted call tree. TrooperThinkJK3 selects BOTH_MELEE1 inside 40 units after a failed shot and arms contact at one quarter of the animation. ThinkNPC runs UpdateReaction every eligible tick and samples a 200-strength shove inside 100 units at 100 ms intervals (fb5e7df58). Raven and OpenJK check the leg clip and current troop target. JKX requires both channels and the original enemy spawn ID, so a replacement target cannot inherit the shove.
+  - `Trooper_SmackAway → TrooperSmackAway, TrooperThinkJK3, StartReaction / Trooper_UpdateSmackAway → UpdateReaction`
 
 ### Implementation npc-troop-spacing
 
 [Check troop spacing before advance](#scope-npc-troop-spacing)
 
-- **JK3SP** · partial · `src/game/jkx/jk3sp/ai/Troop.inl:jkxStormtrooper::TrooperThinkJK3`. State_Trooper dispatches TrooperThinkJK3. Orders members into rows and sides with flank placement for later slots (366215d0a). Full separation and formation tests are unconfirmed. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+- **JK3SP** · partial · `src/game/jkx/jk3sp/ai/Troop.inl:jkxStormtrooper::TrooperThinkJK3`. State_Trooper dispatches TrooperThinkJK3. Orders members into rows and sides with flank placement for later slots (366215d0a). Full separation and formation tests are unconfirmed. Bound through `npc.troop-spacing.sp.candidate`.
+  - Mixed structure, adapted call tree. TrooperThinkJK3 uses 75-unit rows and the leader distance bound (count / 2 + 2) times 75 for flank readiness (369209724, 366215d0a). Raven and OpenJK also consult TooCloseToTroopMember and flee a preceding ally within half spacing before treating arrival as valid. MoveTo and the ten-unit position test lack that veto.
+  - `FormSpacingFwd → TrooperThinkJK3, TroopRow / TooCloseToTroopMember → no equivalent identified / TroopInFormation → TrooperThinkJK3`
 
 ### Implementation npc-troop-target
 
 [Select and remember a troop target](#scope-npc-troop-target)
 
-- **JK3SP** · partial · `src/game/jkx/jk3sp/ai/Troop.inl:jkxStormtrooper::TrooperThinkJK3`. State_Trooper dispatches TrooperThinkJK3. Uses the group head and shared enemy to track recent visibility. Independent target registration and visited-position scans are incomplete. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+- **JK3SP** · partial · `src/game/jkx/jk3sp/ai/Troop.inl:jkxStormtrooper::TrooperThinkJK3`. State_Trooper dispatches TrooperThinkJK3. Uses the group head and shared enemy to track recent visibility. Independent target registration and visited-position scans are incomplete. Bound through `npc.troop-target.sp.candidate`.
+  - Mixed structure, different call tree. TrooperThinkJK3 groups actors already sharing GetEnemy and reads head lastKnownPosition and lastVisibleTime for orders and fire (369209724). Raven and OpenJK instead scan from member zero, register visual or audible targets, retain a visible head spot and mark the last known position visited. No group-level speed and lit-saber noise test, visitation latch or independent acquisition runs here.
+  - `RegisterTarget → no equivalent identified / ScanForTarget → no equivalent identified / TargetLastKnownPositionVisited → no equivalent identified / TargetNoiseLevel → no equivalent identified / TargetVisablePosition → TrooperThinkJK3 / TargetVisibility → no equivalent identified / TimeSinceSeenTarget → TrooperThinkJK3, TroopCanFire / TrackingTarget → TrooperThinkJK3`
 
 ### Implementation npc-trooper-aggression
 
