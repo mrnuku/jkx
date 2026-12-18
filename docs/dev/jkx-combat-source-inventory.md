@@ -285,3 +285,7 @@ G_HeavyMelee tests the assigned class at strike and damage resolution. modes.sie
 - **JK3MP** · applies · G_HeavyMelee requires GT_SIEGE and a valid class flag for melee damage exceptions and dismemberment eligibility. `game/g_combat.c:G_HeavyMelee`
 
 Discovery evidence in [lethal hit discovery](jkx-combat-source-inventory.md#lethal-hit-discovery).
+
+## JKX reverse discovery of allied damage and death
+
+[AreAllies](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::AreAllies") handles a same-team Jedi locked onto the player. [ReceivesAlliedHit](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::ReceivesAlliedHit") selects the marine-team damage exception. These decisions precede distinct direct and splash reactions. [Killed](../../src/game/jkx/ai/NPC.cpp "jkxNPC::Killed") restores charm before Academy checks the victim team for the local kill counter. Check a charmed enemy killed before expiry as a separate case from an ordinary friendly kill. This source review establishes no gameplay result.
