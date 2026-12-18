@@ -1168320,7 +1168320,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "matched",
+              "notes": "The item check precedes removal and activation, so failure cannot spend the key.",
+              "evidence": "jkx-world-source-inventory.md#review-world-goodie-unlock"
+            }
           },
           "source": [
             "game/g_inventory.cpp:INV_GoodieKeyCheck"
@@ -1173557,7 +1173561,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "matched",
+              "notes": "The active MP player resolves overlapping damageable bodies at the selected spawn, before normal movement resumes.",
+              "evidence": "jkx-world-source-inventory.md#review-world-spawn-telefrag"
+            }
           },
           "source": [
             "game/g_client.c:ClientSpawn"
@@ -1173595,7 +1173603,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "matched",
+              "notes": "The active MP player resolves overlapping damageable bodies at the selected spawn, before normal movement resumes.",
+              "evidence": "jkx-world-source-inventory.md#review-world-spawn-telefrag"
+            }
           },
           "source": [
             "game/g_client.c:ClientSpawn"
@@ -1177416,7 +1177428,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "matched",
+              "notes": "The receiver is shared and the last destruction releases it. Duplicate damage cannot decrement the count twice.",
+              "evidence": "jkx-world-source-inventory.md#review-world-maglock"
+            }
           },
           "source": [
             "game/g_misc.cpp:maglock_link",
@@ -1177909,7 +1177925,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "matched",
+              "notes": "A surviving DEMP hit postpones firing by 800 ms plus the randomized delay.",
+              "evidence": "jkx-world-source-inventory.md#review-world-turret-disruption"
+            }
           },
           "source": [
             "game/g_turret.cpp:TurretPain",
@@ -1178418,7 +1178438,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "matched",
+              "notes": "The campaign turret excludes its attacker and uses the configured falloff.",
+              "evidence": "jkx-world-source-inventory.md#review-world-turret-splash"
+            }
           },
           "source": [
             "game/g_turret.cpp:turret_die"
@@ -1178439,7 +1178463,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "matched",
+              "notes": "The portable device credits its owner and excludes itself.",
+              "evidence": "jkx-world-source-inventory.md#review-world-turret-splash"
+            }
           },
           "source": [
             "game/g_items.c:turret_die"
@@ -1179118,7 +1179146,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "matched",
+              "notes": "A successful transfer deducts reserve and prevents immediate reclaim by the previous carrier for 1500 ms.",
+              "evidence": "jkx-world-source-inventory.md#review-world-weapon-toss"
+            }
           },
           "source": [
             "game/g_combat.c:TossClientWeapon",
@@ -1180352,7 +1180384,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "matched",
+              "notes": "The forward or tongue trace runs within the attack window and filters the victim before contact damage.",
+              "evidence": "jkx-npc-source-inventory.md#review-npc-howler-contact"
+            }
           },
           "source": [
             "game/AI_Howler.cpp:Howler_Attack",
@@ -1180738,7 +1180774,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "matched",
+              "notes": "Berserk suppresses interruption. Other hits cancel the attack and select the health-dependent response.",
+              "evidence": "jkx-npc-source-inventory.md#review-npc-howler-pain"
+            }
           },
           "source": [
             "game/NPC_spawn.cpp:NPC_PainFunc",
@@ -1182063,7 +1182103,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "matched",
+              "notes": "The active howl suppresses ambient calls and the next deadline depends on combat state.",
+              "evidence": "jkx-npc-source-inventory.md#review-npc-howler-voice"
+            }
           },
           "source": [
             "game/AI_Howler.cpp:NPC_BSHowler_Default",
@@ -1182526,7 +1182570,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "matched",
+              "notes": "Motor transitions follow input, including a movement request blocked by a wall.",
+              "evidence": "jkx-npc-source-inventory.md#review-npc-mouse-motor"
+            }
           },
           "source": [
             "game/g_active.cpp:G_CheckMovingLoopingSounds",
@@ -1184230,7 +1184278,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "matched",
+              "notes": "Patrol and combat speech use separate delay ranges and honor suppression.",
+              "evidence": "jkx-npc-source-inventory.md#review-npc-probe-chatter"
+            }
           },
           "source": [
             "game/AI_ImperialProbe.cpp:ImperialProbe_Patrol",
@@ -1184875,7 +1184927,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "matched",
+              "notes": "The idle flying state and the quarter-health increment per difficulty step agree.",
+              "evidence": "jkx-npc-source-inventory.md#review-npc-probe-spawn"
+            }
           },
           "source": [
             "game/NPC_spawn.cpp:NPC_SetMiscDefaultData",
@@ -1185116,7 +1185172,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "matched",
+              "notes": "The danger sight event uses blade reach and a one-in-eleven draw while the saber is airborne.",
+              "evidence": "jkx-npc-source-inventory.md#review-npc-saber-flight-alert"
+            }
           },
           "source": [
             "game/wp_saber.cpp:WP_RunSaber"
@@ -1185695,7 +1185755,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "matched",
+              "notes": "A clear shot or close visible destination releases the scout from the position order.",
+              "evidence": "jkx-npc-source-inventory.md#review-npc-scout-arrival"
+            }
           },
           "source": [
             "game/AI_Stormtrooper.cpp:ST_CheckMoveState",
@@ -1186545,7 +1186609,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "matched",
+              "notes": "A successful shot spends ammunition and advances attackDelay before another attempt.",
+              "evidence": "jkx-npc-source-inventory.md#review-npc-seeker-fire"
+            }
           },
           "source": [
             "game/AI_Seeker.cpp:Seeker_Ranged",
@@ -1189502,7 +1189570,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "matched",
+              "notes": "Recipient count gates the payout after the rank-dependent range and visibility checks.",
+              "evidence": "jkx-force-source-inventory.md#review-force-team-power-scaling"
+            }
           },
           "source": [
             "game/w_force.c:ForceTeamHeal",
@@ -1192887,7 +1192959,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "matched",
+              "notes": "A defeated Jedi remains eligible for a pushed line before the finisher, subject to the voice debounce.",
+              "evidence": "jkx-saber-source-inventory.md#review-saber-lock-loss-voice"
+            }
           },
           "source": [
             "game/bg_pmove.cpp:PM_SaberLockBreak"
@@ -1192917,7 +1192993,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "matched",
+              "notes": "A defeated Jedi remains eligible for a pushed line before the finisher, subject to the voice debounce.",
+              "evidence": "jkx-saber-source-inventory.md#review-saber-lock-loss-voice"
+            }
           },
           "source": [
             "game/bg_pmove.cpp:PM_SaberLockBreak"
@@ -1193693,7 +1193773,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "matched",
+              "notes": "The campaign strike checks a six-unit box with twice the player reach for NPCs.",
+              "evidence": "jkx-weapon-source-inventory.md#review-weapon-academy-melee"
+            }
           },
           "source": [
             "game/g_weapon.cpp:FireWeapon",
@@ -1197706,7 +1197790,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "matched",
+              "notes": "For a resolved living target the command zeroes health and reports the previous health to Killed. World and dead targets are rejected.",
+              "evidence": "jkx-mission-source-inventory.md#review-mission-named-kill"
+            }
           },
           "source": [
             "game/Q3_Interface.cpp:Q3_Kill"
@@ -1197736,7 +1197824,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "matched",
+              "notes": "For a resolved living target the command zeroes health and reports the previous health to Killed. World and dead targets are rejected.",
+              "evidence": "jkx-mission-source-inventory.md#review-mission-named-kill"
+            }
           },
           "source": [
             "game/Q3_Interface.cpp:CQuake3GameInterface::Kill"
@@ -1216091,7 +1216183,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "matched",
+              "notes": "An accepted pursuit line reserves both deadlines for three seconds.",
+              "evidence": "jkx-jedi-source-inventory.md#review-jedi-pursuit-speech"
+            }
           },
           "source": [
             "game/AI_Jedi.cpp:Jedi_CombatDistance",
@@ -1217295,7 +1217391,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "matched",
+              "notes": "The victory opportunity respects saber flight, silence and the speech cooldown.",
+              "evidence": "jkx-jedi-source-inventory.md#review-jedi-victory"
+            }
           },
           "source": [
             "game/AI_Jedi.cpp:Jedi_Attack"
