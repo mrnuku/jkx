@@ -111,3 +111,11 @@ The remaining reviews start at `64a3652d1` on 2026-12-18 and cover individual ti
 - Academy hilt slot resolution admits both campaign equipment and multiplayer loadouts. Campaign restoration remains SP only (`62ee35f4154`).
 - MP contact processing continues before either `CanDropHeldSaber` call. The mapped MP disarm velocity helper is inactive even though campaign contacts reach the same function (`b0e0bdd2b83`).
 - Shared per-victim contact storage has wider callers than the accumulation comparison. The register keeps the applicable variants of each responsibility separate from the broader helper (`7d05a5d0b5f`).
+
+## Player and campaign boundaries
+
+- The actor frame-command and footstep path reaches all four variants. Academy character conversion supplies events through Jaden inheritance, while the Kyle rig feeds Outcast campaign and bot models.
+- Both MP players enter model setup. `SetupGameModelJK3MP` returns immediately for Outcast, before userinfo-based Academy model replacement. Campaign character selection and cinematic substitution follow a different owner.
+- Slow fall uses a campaign flag or an MP wall clock. The 500 ms cutoff belongs to MP. The three-variant comparison excludes Outcast SP without implying the shared gravity code cannot run there.
+- Both campaigns initialize the script program and support camera vectors. Kejim grants the crystal runner switch. Academy supplies the navigation insertion, character selection and mission selection requests.
+- Legacy walkers use `DriveATST` and `FireATST`. Configured Academy mounts instead process seat input, rider attachment, hover and weapon recharge through the nonlegacy path.
