@@ -1291,7 +1291,7 @@ Follow the client from snapshot events through view selection, rendering and fee
 - excluded · JK2MP × 2, JK2SP × 2, JK3MP × 2, JK3SP × 2 · `CG_DrawFPS`, `CG_DrawSnapshot`. Optional FPS and snapshot counters report diagnostics rather than match rules.
 - supporting `presentation.flags` · JK2MP × 1, JK3MP × 1 · `CG_DrawFlagModel`. Display the corresponding flag model at a HUD location.
 - unresolved · JK2MP × 3, JK3MP × 1 · `CG_DrawHead`, `DrawAmmo`, `DrawHealthArmor`. No ordinary match HUD invocation was established for these legacy standalone head or meter helpers.
-- supporting `modes.holocron` · JK2MP × 1, JK3MP × 1 · `CG_DrawHolocronIcons`. Display icons for the carried holocron power bit set.
+- new `presentation.holocron-icons` · JK2MP × 1, JK3MP × 1 · `CG_DrawHolocronIcons`. Display icons for the carried holocron power bit set.
 - new `presentation.powerup-icons` · JK2MP × 1, JK3MP × 1 · `CG_DrawPowerupIcons`. Choose active powerup indicators and remaining times independently from Force effects.
 - excluded · JK2MP × 1, JK3MP × 1 · `CG_DrawReward`. Both MP clients guard CG_DrawReward with JK2AWARDS and comment out the ordinary draw call.
 - supporting `presentation.match-board` · JK2MP × 1, JK3MP × 1 · `CG_DrawTeamBackground`. Tint team row backgrounds using the selected team.
@@ -1333,7 +1333,7 @@ Follow the client from snapshot events through view selection, rendering and fee
 - new `presentation.client-notetrack` · JK2MP × 1, JK3MP × 1 · `CG_ROFF_NotetrackCallback`. The multiplayer client callback parses effect notetracks and entity offsets independently of campaign path advancement.
 - supporting `presentation.model-axis` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CG_SetGhoul2Info`. Pass model scale and Ghoul2 instance to the renderer.
 - new `presentation.world-speaker` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CG_Speaker`. Choose the next automatic speaker playback from wait and random parameters.
-- supporting `weapon.portable-shield` · JK2MP × 3, JK3MP × 3 · `CG_Special`, `FX_AddOrientedLine`, `FX_DrawPortableShield`. Dispatch the active portable shield model and draw its oriented surface using the stored team and dimensions.
+- new `presentation.shield-surface` · JK2MP × 3, JK3MP × 3 · `CG_Special`, `FX_AddOrientedLine`, `FX_DrawPortableShield`. Dispatch the active portable shield model and draw its oriented surface using the stored team and dimensions.
 - supporting `presentation.flags` · JK2MP × 1 · `CG_TeamBase`. Show the team base model associated with the current flag state.
 - unresolved · JK2MP × 1, JK3MP × 1 · `G2_BoltToGhoul2Model`. No MP caller established for G2_BoltToGhoul2Model. Live player bindings use other Ghoul2 callbacks.
 - new `presentation.corpse-pose` · JK2MP × 1 · `CG_BodyQueueCopy`. Recreate the body queue pose from the source client rather than moving the live actor.
@@ -1342,7 +1342,7 @@ Follow the client from snapshot events through view selection, rendering and fee
 - new `presentation.entity-events` · JK2MP × 1, JK3MP × 1 · `CG_InClientBitflags`. Check whether the client falls within the replicated event recipient mask.
 - new `presentation.pickup-notice` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CG_ItemPickup`. Record newly collected inventory for client pickup feedback.
 - new `presentation.obituary` · JK2MP × 2, JK3MP × 2 · `CG_Obituary`, `CG_PlaceString`. Select death attribution text and format rank feedback for the local killer.
-- supporting `combat.detach` · JK2MP × 1, JK3MP × 1 · `CG_ReattachLimb`. Restore a severed limb and hide the matching cap surfaces on reattachment.
+- new `combat.reattach` · JK2MP × 1, JK3MP × 1 · `CG_ReattachLimb`. Restore a severed limb and hide the matching cap surfaces on reattachment.
 - supporting `weapon.binoculars` · JK2MP × 1, JK3MP × 1 · `CG_ToggleBinoculars`. Apply a binocular use event only for the corresponding local multiplayer client.
 - new `presentation.item-use-cue` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CG_UseItem`. Decode use-item events into held item effects or sounds for the actor.
 - new `presentation.fall-audio` · JK2MP × 1, JK3MP × 1 · `DoFall`. Select landing and death impact sound by fall delta and dead state.
@@ -1390,14 +1390,14 @@ Follow the client from snapshot events through view selection, rendering and fee
 - new `presentation.chat-stack` · JK2MP × 2 · `CG_InitTeamChat`, `CG_SetPrintString`. Initialize team chat rows and distinguish system text from rotating team lines.
 - new `presentation.voice-menu-timeout` · JK2MP × 1, JK3MP × 1 · `CG_ShowResponseHead`. Open the voice response menu, move the console and stamp its close deadline.
 - supporting `presentation.proportional-text` · JK2MP × 1, JK3MP × 1 · `CG_Text_Paint_Limit`. Bound text by the available display width.
-- supporting `force.lightning` · JK2MP × 1, JK2SP × 1, JK3MP × 1 · `CG_AddLightningBeam`, `CG_LightningBolt`. Build lightning arcs between actor endpoints separately from accepting a damaging hit.
+- new `presentation.lightning-arcs` · JK2MP × 1, JK2SP × 1, JK3MP × 1 · `CG_AddLightningBeam`, `CG_LightningBolt`. Build lightning arcs between actor endpoints separately from accepting a damaging hit.
 - new `presentation.pain-twitch` · JK2MP × 1 · `CG_AddPainTwitch`. Apply a short pain rotation to player pose after the pain timestamp.
 - unresolved · JK2MP × 1, JK3MP × 1 · `CG_AddRandomLightning`. The alternate random lightning helper lacks a verified MP call. Shock overlay and cast arcs have separate consumers.
 - new `presentation.powerup-body` · JK2MP × 3, JK3MP × 3 · `CG_AddRefEntityWithPowerups`, `CG_DrawPlayerSphere`, `CG_PlayerPowerups`. Add enabled powerup shell, light or sprite passes around a living actor separately from HUD icons.
 - new `presentation.actor-lerp` · JK2MP × 7, JK2SP × 5, JK3MP × 6, JK3SP × 5 · `CG_ClearLerpFrame`, `CG_PlayerAnimation`, `CG_SetLerpFrameAnimation`. Reset interpolated pose on discontinuity, identify sequences needing frame playback and advance visible player frames.
 - supporting `player.network-appearance` · JK2MP × 5, JK3MP × 8 · `CG_ColorFromInt`, `CG_LoadClientInfo`, `CG_RegisterClientModelname`. Decode client skin and color choices, apply surface overrides and register or reuse the requested multiplayer model.
 - supporting `presentation.shield-impact` · JK2MP × 2, JK3MP × 2 · `CG_DrawPlayerShield`, `CG_PlayerHitFX`. Draw directional shield damage for a visible player while damageTime remains active, excluding local first-person body.
-- supporting `player.stride` · JK2MP × 3, JK3MP × 2, JK3SP × 2 · `CG_FootStep`, `CG_InWalkingAnim`, `_PlayerFootStep`. Identify moving clips and select actor or surface footstep sounds for the animation event.
+- new `presentation.footstep-material` · JK2MP × 3, JK3MP × 2, JK3SP × 2 · `CG_FootStep`, `CG_InWalkingAnim`, `_PlayerFootStep`. Identify moving clips and select actor or surface footstep sounds for the animation event.
 - supporting `force.cast-glow` · JK2MP × 1, JK2SP × 1, JK3MP × 2, JK3SP × 2 · `CG_ForceGripEffect`, `CG_ForcePushBodyBlur`, `CG_ForcePushRefraction`. Submit grip, push blur and refraction feedback around the affected body rather than physical displacement.
 - new `presentation.pose-aim` · JK2MP × 2, JK2SP × 8, JK3SP × 8 · `CG_G2ClientNeckAngles`, `CG_PlayerLegsYawFromMovement`, `CG_UpdateLookAngles`. Distribute actor look and movement yaw over spine, legs and neck, respecting joint clamps and smoothing.
 - unresolved · JK2MP × 2, JK3MP × 2 · `CG_GetTagWorldPosition`, `CG_LightVerts`. No active MP caller found for the tag position or polygon lighting helper. Check renderer bindings before assigning custom shading.
@@ -1467,7 +1467,7 @@ Follow the client from snapshot events through view selection, rendering and fee
 - supporting `presentation.weapon-discharge` · JK2MP × 1 · `CG_FireATST`. Play the AT-ST firing cue in the surviving Outcast MP branch. The muzzle bolt test is disabled.
 - excluded · JK2MP × 1, JK3MP × 1 · `CG_LightningBolt`. CG_LightningBolt only checks alternate DEMP2 state and zeros a local beam, without submitting it.
 - new `presentation.weapon-pose` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CG_MapTorsoToWeaponFrame`. Map the actor torso frame into view-weapon animation frames.
-- supporting `weapon.switch` · JK2MP × 5, JK2SP × 5, JK3MP × 6, JK3SP × 3 · `CG_NextWeapon_f`, `CG_WeaponClean_f`, `CG_Weapon_f`. Filter unavailable slots and honor equipped, followed or mounted restrictions in direct and cycling commands.
+- new `weapon.slot-eligibility` · JK2MP × 5, JK2SP × 5, JK3MP × 6, JK3SP × 3 · `CG_NextWeapon_f`, `CG_WeaponClean_f`, `CG_Weapon_f`. Filter unavailable slots and honor equipped, followed or mounted restrictions in direct and cycling commands.
 - new `presentation.weapon-media` · JK2MP × 1, JK2SP × 2, JK3MP × 1, JK3SP × 2 · `CG_RegisterItemVisuals`, `CG_RegisterWeapon`. Register models, icons and weapon media for item and weapon presentation before use.
 - unresolved · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CG_SetGhoul2InfoRef`. No active use of the CG_SetGhoul2InfoRef weapon wrapper found. Entity model binding has a separate path.
 - unresolved · JK2MP × 1 · `CG_Tracer`. Outcast MP has a tracer constructor but the active caller for that bullet tracer remains unverified.
@@ -1625,7 +1625,7 @@ Follow the client from snapshot events through view selection, rendering and fee
 - supporting `presentation.datapad` · JK2SP × 3, JK3SP × 2 · `CG_DPNextWeapon_f`, `CG_DPPrevWeapon_f`, `CG_DrawDataPadIconBackground`. Traverse owned weapon entries or draw the datapad selection backdrop.
 - new `presentation.stick-sound` · JK2SP × 1, JK3SP × 1 · `CG_MissileStick`. Select attachment audio by missile weapon type independently of movement of its support.
 - new `presentation.locked-weapon-voice` · JK2SP × 1, JK3SP × 1 · `CG_PlayerLockedWeaponSpeech`. Debounce the spoken rejection of a weapon change when the script owns the current weapon.
-- supporting `vehicle.legacy` · JK2SP × 1, JK3SP × 1 · `CG_ToggleATSTWeapon`. Alternate the player-controlled walker between main and side weapon.
+- new `vehicle.walker-weapon-switch` · JK2SP × 1, JK3SP × 1 · `CG_ToggleATSTWeapon`. Alternate the player-controlled walker between main and side weapon.
 - supporting `presentation.selector-timing` · JK2SP × 1, JK3SP × 1 · `SetWeaponSelectTime`. Reset overlapping selector display intervals when opening the weapon strip.
 - supporting `presentation.siege` · JK3MP × 3 · `CG_SiegeBriefing_f`, `CG_SiegeCompleteCvarUpdate_f`, `CG_SiegeCvarUpdate_f`. Request briefing or objective and completion cvar refresh for Siege.
 - supporting `presentation.cvar-reactions` · JK3MP × 4 · `CG_ForceModelChange`, `CG_RegisterCvars`, `CG_SVRunningChange`, `CG_TeamOverlayChange`. Bind client cvars and respond to local server, team overlay and forced model changes.
@@ -1693,7 +1693,7 @@ Follow the client from snapshot events through view selection, rendering and fee
 - new `presentation.corpse-pose` · JK3MP × 1 · `CG_BodyQueueCopy`. Copy skeletal state from the active actor to the body queue for corpse rendering.
 - supporting `presentation.custom-sound` · JK3MP × 5 · `CG_HandleNPCSounds`, `CG_RegisterCustomSounds`, `SetCustomSoundForType`. Resolve NPC voice set indexes and register named sound variants on demand.
 - supporting `presentation.moving-loops` · JK3MP × 1 · `CG_KillLoopSounds_f`. Stop specified entity loops on server request.
-- supporting `force.academy-allocation` · JK3MP × 1 · `CG_NewForceRank_f`. Handle a server Force rank change and its optional team or menu request.
+- new `presentation.force-rank-event` · JK3MP × 1 · `CG_NewForceRank_f`. Handle a server Force rank change and its optional team or menu request.
 - supporting `presentation.siege` · JK3MP × 3 · `CG_SiegeBriefingDisplay_f`, `CG_SiegeClassSelect_f`, `CG_SiegeProfileMenu_f`. Display Siege briefing or open a requested profile or class selection screen.
 - new `presentation.duel-opponent` · JK3MP × 1 · `SetDuelistHealthsFromConfigString`. Read duelist health values from replicated configstrings before drawing the duel panel.
 - supporting `systems.entity-parser` · JK3MP × 10 · `CG_AddSpawnVarToken`, `CG_SpawnFloat`, `spawncmp`. Decode client entity key and value pairs into typed spawn fields and locate client spawn callbacks.
@@ -1734,7 +1734,7 @@ Follow the client from snapshot events through view selection, rendering and fee
 - supporting `presentation.effect-player` · JK3SP × 6 · `CG_PlayEffect`, `CG_PlayEffectIDBolted`, `CG_PlayEffectOnEnt`. Forward named, indexed, entity or bolt-bound playback to the active effect scheduler.
 - supporting `presentation.loading` · JK3SP × 6 · `CG_DrawLoadForcePowers`, `CG_DrawLoadWeaponsPrintRow`, `CG_GetLoadScreenInfo`. Read saved loadout information and arrange known powers and weapons into loading screen rows.
 - unresolved · JK3SP × 1 · `CG_CreateMiscEntFromGent`. Academy miscellaneous entity construction from a game entity has no verified caller. Check permanent entity transitions separately.
-- supporting `force.seeing` · JK3SP × 2 · `CG_AddForceSightShell`, `CG_PlayerCanSeeCent`. Select Force-visible actors and add a reveal shell independently of body model registration.
+- new `presentation.sight-reveal` · JK3SP × 2 · `CG_AddForceSightShell`, `CG_PlayerCanSeeCent`. Select Force-visible actors and add a reveal shell independently of body model registration.
 - new `presentation.breath-puff` · JK3SP × 1 · `CG_BreathPuffs`. Gate visible breath by actor and cooldown before creating the short-lived puff.
 - supporting `presentation.landing-fx` · JK3SP × 1 · `CG_LandingEffect`. Select surface-dependent landing effect after a qualifying impact.
 - excluded · JK3SP × 1 · `CG_LightningBolt`. The legacy Academy lightning bolt helper is inside #if 0. Other arc renderers remain separate.
