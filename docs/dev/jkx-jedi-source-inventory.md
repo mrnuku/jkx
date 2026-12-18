@@ -1271,3 +1271,53 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 [Recharge the Sith sword](#scope-jedi-sith-recharge)
 
 - **JK3SP** · partial · `src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::TrySpecialJK3`. Combat tests sword charges, health, distance, aggression and deadline. Starting BOTH_TAVION_SWORDPOWER spends one charge and delays retry. Recharge bolt effects remain unconfirmed. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+
+## Open outcome review at d4b7b7584
+
+These findings trace the remaining open outcomes to active callers or missing dependencies. Each block identifies the primary owner for comparison. Source findings do not establish runtime verification.
+
+### Review jedi-destroyer
+
+- **JK3SP** · Commit the Cultist Destroyer to a terminal attack · implemented · `src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::DestroyerAttackJK3`. ThinkNPC sends an equipped Destroyer into continuous Rage, chases outside commitment range and disables damage on the Rage clip. InSpecialMoveJK3 resolves its guarded terminal event once at expiry. The primary owner lacks a confirmed clangd block. [Prior evidence](#reverse-jedi-destroyer)
+- **JK3MP** · Commit the Cultist Destroyer to a terminal attack · blocked. Campaign NPC activation rejects MP. No server Cultist Destroyer enters a terminal Rage state through the bot command path. [Prior evidence](#reverse-jedi-destroyer)
+
+### Review jedi-kyle-grab
+
+- **JK3SP** · Gate boss Kyle's grab attempt by actor state and opponent reach · implemented · `src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::TrySpecialJK3`. CombatDistance calls TrySpecialJK3 (105c97c93) for grounded boss Kyle, gating grab by reach, opponent eligibility, attack deadline and chance. InSpecialMoveJK3 checks hand contact again before pairing. The primary owner lacks a confirmed clangd block. [Prior evidence](#reverse-jedi-kyle-grab)
+
+### Review jedi-power-arbitration
+
+- **JK2SP** · Reserve a combat tick for a sustained power and release its attack delay · partial · `src/game/jkx/ai/Jedi.cpp:jkxJedi::CombatDistance` · `jedi.power-arbitration.sp.review1`. Combat checks HoldingStrongGrip before pursuit and again before attacking. CombatDistance clears an interrupted gripping timer and assigns up to 1000 ms recovery. Full suppression of intervening movement remains unconfirmed. [Prior evidence](#reverse-jedi-power-arbitration)
+- **JK3SP** · Reserve a combat tick for a sustained power and release its attack delay · partial · `src/game/jkx/ai/Jedi.cpp:jkxJedi::CombatDistance` · `jedi.power-arbitration.sp.review1`. Combat suppresses saber requests during Drain and active casting. CombatDistance releases the Grip timer into attackDelay but an independent equivalent Drain expiry is unconfirmed. [Prior evidence](#reverse-jedi-power-arbitration)
+- **JK3MP** · Reserve a combat tick for a sustained power and release its attack delay · blocked. The server lacks a Jedi NPC combat-distance tick. MP player power interruption does not arbitrate a sustained NPC cast against a saber decision. [Prior evidence](#reverse-jedi-power-arbitration)
+
+### Review jedi-power-choice
+
+- **JK2SP** · Choose a new ranged Force attack against an eligible opponent · partial · `src/game/jkx/ai/Jedi.cpp:jkxJedi::TryForcePower` · `jedi.power-choice.sp.review1`. CombatDistance calls TryForcePower to filter script, stagger, flight and range before selecting a Force request. Coverage of the thrown enemy saber opportunity remains incomplete. [Prior evidence](#reverse-jedi-power-choice)
+- **JK3SP** · Choose a new ranged Force attack against an eligible opponent · partial · `src/game/jkx/ai/Jedi.cpp:jkxJedi::TryForcePower` · `jedi.power-choice.sp.review1`. TryForcePower runs JediForceJK3 before its Outcast fallback (f7ed76bd2), adding Academy hand powers and Drain. All rank-dependent alternatives and random draw order remain unconfirmed. [Prior evidence](#reverse-jedi-power-choice)
+- **JK3MP** · Choose a new ranged Force attack against an eligible opponent · blocked. MP player and bot power requests do not run the server NPC Jedi_CombatDistance rank and opponent selection loop. [Prior evidence](#reverse-jedi-power-choice)
+
+### Review jedi-pursuit-speech
+
+- **JK2SP** · Reserve team and speaker cooldowns for a chase line · implemented · `src/game/jkx/ai/Jedi.cpp:jkxJedi::PursuitSpeech` · `jedi.pursuit-speech.sp.review1`. Approach and hunting call PursuitSpeech. An accepted event reserves both voice_next and the team world deadline for 3000 ms, choosing a chase or lost cue. [Prior evidence](#reverse-jedi-pursuit-speech)
+- **JK3SP** · Reserve team and speaker cooldowns for a chase line · partial · `src/game/jkx/ai/Jedi.cpp:jkxJedi::PursuitSpeech` · `jedi.pursuit-speech.sp.review1`. Approach and hunting reserve the same three-second team and speaker cooldowns through the Outcast JediPursuitSpeech selector. Academy-specific event eligibility remains unverified. [Prior evidence](#reverse-jedi-pursuit-speech)
+- **JK3MP** · Reserve team and speaker cooldowns for a chase line · blocked. No active server Jedi hunt task drives team chase speech in MP. Bot chat has independent timing. [Prior evidence](#reverse-jedi-pursuit-speech)
+
+### Review jedi-scepter-contact
+
+- **JK3SP** · Resolve Tavion's autonomous Scepter contact during the held attack · partial · `src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::ScepterDamageJK3`. InSpecialMoveJK3 schedules ScepterDamageJK3 on active hold frames from the offhand flash socket. The native trace and behavior cadence do not establish all retail sampling and hit windows. The primary owner lacks a confirmed clangd block. [Prior evidence](#reverse-jedi-scepter-contact)
+
+### Review jedi-special-phase
+
+- **JK3SP** · Let committed special animations preempt ordinary duel decisions · partial · `src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::InSpecialMoveJK3`. ThinkNPC checks InSpecialMoveJK3 before ordinary dueling, holding committed grabs, Scepter phases and Destroyer attacks. This registry does not establish every authored special-animation branch. The primary owner lacks a confirmed clangd block. [Prior evidence](#reverse-jedi-special-phase)
+- **JK3MP** · Let committed special animations preempt ordinary duel decisions · blocked. Server NPC special-animation takeover requires an active Jedi NPC. Multiplayer saber command restrictions cannot run NPC_BSJedi_Default. [Prior evidence](#reverse-jedi-special-phase)
+
+### Review jedi-support-jump
+
+- **JK2SP, JK3SP** · Resolve jump-off and knockdown when landing on a grounded actor · partial · `src/game/jkx/ai/Jedi.cpp:jkxJedi::JumpOffGroundActor` · `jedi.support-jump.sp.review1`. ThinkNPC calls JumpOffGroundActor on a live grounded support, checks vehicle and roll exclusions and requests launch. Pain and rank/team knockdown handling only continues for another jkxJedi. [Prior evidence](#reverse-jedi-support-jump)
+
+### Review jedi-victory
+
+- **JK2SP** · React to a defeated opponent with an eligible victory line · implemented · `src/game/jkx/ai/Jedi.cpp:jkxJedi::VictorySpeech` · `jedi.victory.sp.review1`. ThinkNPC calls VictorySpeech while gloating without a flying saber. Speech availability, silence and voice cooldown gate the numbered victory line and three-second reservation. [Prior evidence](#reverse-jedi-victory)
+- **JK3SP** · React to a defeated opponent with an eligible victory line · partial · `src/game/jkx/ai/Jedi.cpp:jkxJedi::VictorySpeech` · `jedi.victory.sp.review1`. Gloating requests a numbered victory line with speech gates and team cooldown. Academy class-specific eligibility for both Jedi_Attack victory branches remains unconfirmed. [Prior evidence](#reverse-jedi-victory)
+- **JK3MP** · React to a defeated opponent with an eligible victory line · blocked. MP lacks the NPC Jedi gloat transition following opponent death. Human match announcements are a separate response. [Prior evidence](#reverse-jedi-victory)
