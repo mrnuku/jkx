@@ -3517,7 +3517,7 @@ SaberDefinition resolves names. Equipped slot lookup also depends on active hand
 
 - **JK2SP** · excluded · Outcast uses a single fixed hilt outside Academy selectable hilt and secondary blade data.
 - **JK2MP** · excluded · Outcast uses a single fixed hilt outside Academy selectable hilt and secondary blade data.
-- **JK3SP** · uncertain · check whether campaign callers select the active hilt for gameplay queries under the same conditions.
+- **JK3SP** · applies · PM_SetSaberMove reads the primary saber and tests dualSabers and the second hilt’s Active state before choosing ready animations. PM_CheckJump also consults per-hilt restrictions. `game/bg_pmove.cpp:PM_SetSaberMove`, `game/bg_pmove.cpp:PM_CheckJump`
 - **JK3MP** · applies · BG_MySaber - Resolve equipped hilt details for shared player speed and animation checks. `game/bg_saber.c:BG_MySaber`
 
 Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
@@ -3528,8 +3528,8 @@ Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#ret
 
 SpecialAttackJK3 selects moves before playback. Rear attacks against a close opponent use another predicate.
 
-- **JK2SP** · uncertain · check whether campaign callers select a backward acrobatic attack under the same conditions.
-- **JK2MP** · uncertain · check whether server callers select a backward acrobatic attack under the same conditions.
+- **JK2SP** · excluded · Backward acrobatics and LS_A_BACK are separate choices. The forward flip slash and flip stab do not implement an attacking backflip.
+- **JK2MP** · excluded · Backward acrobatics and LS_A_BACK are separate choices. The forward flip slash and flip stab do not implement an attacking backflip.
 - **JK3SP** · applies · PM_CheckBackflipAttackMove - Select a backward acrobatic attack in movement processing instead of an ordinary backward cut. `game/bg_panimate.cpp:PM_CheckBackflipAttackMove`, `game/bg_panimate.cpp:PM_SaberBackflipAttackMove`
 - **JK3MP** · applies · PM_SaberBackflipAttackMove - Select a backward acrobatic attack in movement processing instead of an ordinary backward cut. `game/bg_saber.c:PM_SaberBackflipAttackMove`
 
@@ -3541,9 +3541,9 @@ Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retai
 
 SaberPresentation constructs the blade. Desired length changes precede its rendered endpoints.
 
-- **JK2SP** · uncertain · check whether campaign callers advance blade extension and retraction under the same conditions.
-- **JK2MP** · uncertain · check whether server callers advance blade extension and retraction under the same conditions.
-- **JK3SP** · uncertain · check whether campaign callers advance blade extension and retraction under the same conditions.
+- **JK2SP** · applies · CG_Player advances saberLength toward saberLengthMax or zero with frame time. CG_AddViewWeapon also adjusts extension in the view path. `cgame/cg_players.cpp:CG_Player`, `cgame/cg_weapons.cpp:CG_AddViewWeapon`
+- **JK2MP** · applies · CG_AddSaberBlade advances the local extension from saberExtendTime and clamps at SABER_LENGTH_MAX. No Academy multi-blade configuration is required. `cgame/cg_players.c:CG_AddSaberBlade`
+- **JK3SP** · applies · CG_Player steps each equipped blade toward its length limit or zero. The first-person weapon path also checks the primary blade. `cgame/cg_players.cpp:CG_Player`, `cgame/cg_weapons.cpp:CG_AddViewWeapon`
 - **JK3MP** · applies · BG_SI_Length - Set current and desired blade length and advance it gradually for visual extension or retraction. `game/bg_saberLoad.c:BG_SI_Length`, `game/bg_saberLoad.c:BG_SI_LengthMax`, `game/bg_saberLoad.c:BG_SI_SetDesiredLength`, `game/bg_saberLoad.c:BG_SI_SetLength`, `game/bg_saberLoad.c:BG_SI_SetLengthGradual`
 
 Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
@@ -3555,7 +3555,7 @@ Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#ret
 Attack power, recent blade history and a chance roll govern hilt loss. This differs from knocking the actor down under saber.knockdown.
 
 - **JK2SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
-- **JK2MP** · uncertain · check whether server callers disarm a player after a broken parry under the same conditions.
+- **JK2MP** · excluded · BLOCKED_PARRY_BROKEN selects a reaction in PM_WeaponLightsaber. It does not detach the hilt into a recoverable disarmed state.
 - **JK3SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
 - **JK3MP** · applies · saberCheckKnockdown_BrokenParry compares saber power and recent positions before hilt loss. `game/w_saber.c:saberCheckKnockdown_BrokenParry`
 
@@ -3580,10 +3580,10 @@ Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retai
 
 Scripted poses affect blade contacts as well as actor animation ownership.
 
-- **JK2SP** · uncertain · check whether campaign callers protect cinematic saber actions under the same conditions.
-- **JK2MP** · uncertain · check whether MP player or NPC handlers protect cinematic saber actions under campaign conditions.
+- **JK2SP** · excluded · Global in_camera restrictions interrupt control. There is no separate G_InCinematicSaberAnim gate protecting Academy scripted blade actions.
+- **JK2MP** · excluded · Server duel and lock restrictions use combat state. Neither server submits the SP cinematic saber sequence.
 - **JK3SP** · applies · G_InCinematicSaberAnim - Check cinematic saber poses during animation arbitration and blade contact, including when both actors are playing cinematic moves. `game/wp_saber.cpp:G_InCinematicSaberAnim`
-- **JK3MP** · uncertain · check whether MP player or NPC handlers protect cinematic saber actions under campaign conditions.
+- **JK3MP** · excluded · Server duel and lock restrictions use combat state. Neither server submits the SP cinematic saber sequence.
 
 Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
 
@@ -3594,7 +3594,7 @@ Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#ret
 SetSaber binds equipment. SP console commands differ from MP secondary hilt removal, whose color helper still lacks a verified caller.
 
 - **JK2SP** · applies · Svcmd_SaberColor_f - Change the selected hilt, blade activation or color from a campaign console command. `game/g_svcmds.cpp:Svcmd_SaberColor_f`
-- **JK2MP** · uncertain · check whether server callers change equipped hilts and colors under the same conditions.
+- **JK2MP** · applies · ClientUserinfoChanged reads color1 and publishes it for client presentation. The path configures color only, without selectable Academy hilts. `game/g_client.c:ClientUserinfoChanged`
 - **JK3SP** · applies · Svcmd_SaberBlade_f - Change the selected hilt, blade activation or color from a campaign console command. `game/g_svcmds.cpp:Svcmd_SaberBlade_f`, `game/g_svcmds.cpp:Svcmd_SaberColor_f`, `game/g_svcmds.cpp:Svcmd_Saber_f`, `game/wp_saberLoad.cpp:WP_RemoveSaber`, `game/wp_saberLoad.cpp:WP_SaberSetColor`, `game/wp_saberLoad.cpp:WP_SetSaber`
 - **JK3MP** · applies · WP_SetSaber removes incompatible secondary equipment via WP_RemoveSaber. Verify WP_SaberSetColor caller apart. `game/bg_saberLoad.c:WP_RemoveSaber`, `game/bg_saberLoad.c:WP_SaberSetColor`
 
@@ -3620,9 +3620,9 @@ Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#ret
 Campaign command admission differs from disarming an opponent on contact.
 
 - **JK2SP** · excluded · Outcast uses a single fixed hilt outside Academy selectable hilt and secondary blade data.
-- **JK2MP** · uncertain · check whether MP player or NPC handlers drop carried sabers on command under campaign conditions.
+- **JK2MP** · excluded · Toggle and throw inputs affect the equipped saber. The MP command table has no drop-to-inventory saber command.
 - **JK3SP** · applies · Cmd_SaberDrop_f - Player command drops one or both equipped Academy sabers. `game/g_cmds.cpp:Cmd_SaberDrop_f`
-- **JK3MP** · uncertain · check whether MP player or NPC handlers drop carried sabers on command under campaign conditions.
+- **JK3MP** · excluded · Toggle and throw inputs affect the equipped saber. The MP command table has no drop-to-inventory saber command.
 
 Discovery evidence in [retail first netplay](jkx-network-source-inventory.md#retail-first-netplay).
 
@@ -3645,10 +3645,10 @@ Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retai
 
 Loose saber contact triggers a cue separately from damaging an actor.
 
-- **JK2SP** · uncertain · check whether campaign callers select a dropped hilt landing sound under the same conditions.
-- **JK2MP** · uncertain · check whether MP player or NPC handlers select a dropped hilt landing sound under campaign conditions.
+- **JK2SP** · applies · WP_SaberImpact plays one of three bounce cues on the loose hilt. Academy adds hilt-specific overrides. `game/wp_saber.cpp:WP_SaberImpact`
+- **JK2MP** · excluded · Despite its name, SaberBounceSound only copies the orientation and sets pitch to 90. Neither that touch callback nor the shutdown sound chooses a landing cue.
 - **JK3SP** · applies · WP_SaberFallSound - Dropped saber contacts trigger the configured hilt sound from g_items or wp_saber. `game/wp_saber.cpp:WP_SaberFallSound`
-- **JK3MP** · uncertain · check whether MP player or NPC handlers select a dropped hilt landing sound under campaign conditions.
+- **JK3MP** · excluded · Despite its name, SaberBounceSound only copies the orientation and sets pitch to 90. Neither that touch callback nor the shutdown sound chooses a landing cue.
 
 Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
 
@@ -3658,8 +3658,8 @@ Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#ret
 
 Paired controller playback follows target admission and close-range grapple checks.
 
-- **JK2SP** · uncertain · check whether campaign callers initiate and pair a grapple under the same conditions.
-- **JK2MP** · uncertain · check whether server callers initiate and pair a grapple under the same conditions.
+- **JK2SP** · excluded · Saber locks pair combatants by blade contact. No player grab request pairs grapple attacker and victim animations.
+- **JK2MP** · excluded · Saber locks pair combatants by blade contact. No player grab request pairs grapple attacker and victim animations.
 - **JK3SP** · applies · PM_AdjustAnglesForGrapple - Check and align a valid victim for the close-range grapple command. `game/bg_pangles.cpp:PM_AdjustAnglesForGrapple`, `game/bg_pmove.cpp:PM_TryGrab`, `game/g_active.cpp:G_GrabClient`
 - **JK3MP** · applies · TryGrapple - Check stance, equipment and animation availability before initiating a melee grapple. `game/g_cmds.c:TryGrapple`, `game/w_saber.c:G_GrabSomeMofos`, `game/w_saber.c:G_PrettyCloseIGuess`
 
@@ -3671,10 +3671,10 @@ Discovery evidence in [retail first netplay](jkx-network-source-inventory.md#ret
 
 Guard admission precedes parry results and the guard collision representation.
 
-- **JK2SP** · uncertain · check whether campaign callers open and clear defensive saber state under the same conditions.
-- **JK2MP** · uncertain · check whether MP player or NPC handlers open and clear defensive saber state under campaign conditions.
+- **JK2SP** · applies · PM_SetSaberMove installs the move’s blocking class. PM_WeaponLightsaber consumes or clears the blocked response. `game/bg_pmove.cpp:PM_SetSaberMove`, `game/bg_pmove.cpp:PM_WeaponLightsaber`
+- **JK2MP** · applies · WP_SaberCanBlock rejects ineligible weapon and pose states. PM_WeaponLightsaber consumes pending block state and selects the reaction. `game/w_saber.c:WP_SaberCanBlock`, `game/bg_saber.c:PM_WeaponLightsaber`
 - **JK3SP** · applies · PM_CheckClearSaberBlock - Clear obsolete block state and determine whether the current saber action permits defense. `game/bg_pmove.cpp:PM_CheckClearSaberBlock`, `game/bg_pmove.cpp:PM_SaberBlocking`
-- **JK3MP** · uncertain · check whether MP player or NPC handlers open and clear defensive saber state under campaign conditions.
+- **JK3MP** · applies · WP_SaberCanBlock rejects ineligible weapon and pose states. PM_WeaponLightsaber consumes pending block state and selects the reaction. `game/w_saber.c:WP_SaberCanBlock`, `game/bg_saber.c:PM_WeaponLightsaber`
 
 Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
 
@@ -3685,9 +3685,9 @@ Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retai
 SetSaber applies equipment after eligibility. Item state and replacement are separate from initial cvar choices.
 
 - **JK2SP** · excluded · Outcast uses a single fixed hilt outside Academy selectable hilt and secondary blade data.
-- **JK2MP** · uncertain · check whether MP player or NPC handlers copy and collect a dropped saber profile under campaign conditions.
+- **JK2MP** · excluded · Jedi Master transfers a mode-specific objective. It does not copy an arbitrary dropped campaign hilt profile.
 - **JK3SP** · applies · G_CopySaberItemValues - Preserve the dropped saber properties and equip the selected hilt on weapon pickup. `game/g_items.cpp:G_CopySaberItemValues`, `game/g_items.cpp:G_DropSaberItem`, `game/g_items.cpp:Pickup_Saber`
-- **JK3MP** · uncertain · check whether MP player or NPC handlers copy and collect a dropped saber profile under campaign conditions.
+- **JK3MP** · excluded · A knocked-down saber can return to its owner. Loadout saber selection and recovery do not allow another player to collect a copied campaign hilt profile.
 
 Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
 
@@ -3697,10 +3697,10 @@ Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#re
 
 Academy special move arbitration must admit this upside-down case before playback.
 
-- **JK2SP** · uncertain · check whether campaign callers attack from an inverted pose under the same conditions.
-- **JK2MP** · uncertain · check whether MP player or NPC handlers attack from an inverted pose under campaign conditions.
+- **JK2SP** · excluded · PM_WeaponLightsaber selects ordinary flips and rear attacks without a hanging inverted attack request.
+- **JK2MP** · excluded · PM_WeaponLightsaber selects ordinary flips and rear attacks without a hanging inverted attack request.
 - **JK3SP** · applies · PM_CheckUpsideDownAttack - PM_WeaponLightsaber can replace a ready attack with a hanging inverted special after checking style and geometry. `game/bg_pmove.cpp:PM_CheckUpsideDownAttack`
-- **JK3MP** · uncertain · check whether MP player or NPC handlers attack from an inverted pose under campaign conditions.
+- **JK3MP** · excluded · LS_UPSIDE_DOWN_ATTACK appears in the move table and animation classification, but PM_SaberAttackForMovement does not select it from an inverted pose.
 
 Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
 
@@ -3710,8 +3710,8 @@ Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retai
 
 WeaponMelee and movement kicks have other timings. This hit belongs to an active saber attack window.
 
-- **JK2SP** · uncertain · check whether campaign callers resolve kick contact during an attack under the same conditions.
-- **JK2MP** · uncertain · check whether server callers resolve kick contact during an attack under the same conditions.
+- **JK2SP** · applies · PM_CheckJump tests the entity used for a wall kick, applies melee damage and throws the victim. This is a takeoff contact without the Academy limb sweep. `game/bg_pmove.cpp:PM_CheckJump`
+- **JK2MP** · excluded · ClientThink_real consumes forceKickFlip after movement under player.kick-flip-contact. Outcast MP has no independent saber kick sweep.
 - **JK3SP** · applies · G_KickTrace - Trace the current kick against a victim before choosing damage or a thrown death reaction. `game/g_active.cpp:G_KickTrace`
 - **JK3MP** · applies · G_CanBeEnemy - Validate the victim and trace kick contact before applying damage, toss and knockdown during WP_SaberPositionUpdate. `game/w_saber.c:G_CanBeEnemy`, `game/w_saber.c:G_KickDownable`, `game/w_saber.c:G_KickSomeMofos`, `game/w_saber.c:G_KickTrace`, `game/w_saber.c:G_TossTheMofo`
 
@@ -3723,8 +3723,8 @@ Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retai
 
 SpecialAttackJK3 requests a move before the kick trace and reaction.
 
-- **JK2SP** · uncertain · check whether campaign callers select a directional kick under the same conditions.
-- **JK2MP** · uncertain · check whether server callers select a directional kick under the same conditions.
+- **JK2SP** · excluded · Kick-off follows jump contact. Neither PM_WeaponLightsaber path selects a directional LS_KICK attack from saber input.
+- **JK2MP** · excluded · Kick-off follows jump contact. Neither PM_WeaponLightsaber path selects a directional LS_KICK attack from saber input.
 - **JK3SP** · applies · PM_AdjustAnglesForBFKick - G_CheckClampUcmd fixes orientation during the selected back-front kick. `game/bg_pangles.cpp:PM_AdjustAnglesForBFKick`, `game/bg_panimate.cpp:PM_KickMove`, `game/bg_pmove.cpp:G_CanKickEntity`, `game/bg_pmove.cpp:G_EnemyInKickRange`, `game/bg_pmove.cpp:G_PickAutoKick`, `game/bg_pmove.cpp:G_PickAutoMultiKick`, `game/bg_pmove.cpp:PM_CheckAltKickAttack`, `game/bg_pmove.cpp:PM_CheckKick`, `game/bg_pmove.cpp:PM_PickAutoKick`, `game/bg_pmove.cpp:PM_PickAutoMultiKick`, `game/bg_pmove.cpp:PM_TryAirKick`
 - **JK3MP** · applies · BG_KickMove - Check eligible opponents and choose grounded, airborne or multi-target kicks before contact timing. `game/bg_panimate.c:BG_KickMove`, `game/bg_saber.c:PM_CheckAltKickAttack`, `game/bg_saber.c:PM_KickMoveForConditions`
 
@@ -3775,10 +3775,10 @@ Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#ret
 
 A successful defense can open a counter before ordinary directional attack selection.
 
-- **JK2SP** · uncertain · check whether campaign callers choose an attack after parrying under the same conditions.
-- **JK2MP** · uncertain · check whether MP player or NPC handlers choose an attack after parrying under campaign conditions.
+- **JK2SP** · applies · PM_WeaponLightsaber uses the end quadrant of a parry or reflection for a direct attack. Compare diagonal cases per title because the MP tables choose different cuts. `game/bg_pmove.cpp:PM_WeaponLightsaber`
+- **JK2MP** · applies · PM_WeaponLightsaber uses the end quadrant of a parry or reflection for a direct attack. Compare diagonal cases per title because the MP tables choose different cuts. `game/bg_saber.c:PM_WeaponLightsaber`
 - **JK3SP** · applies · PM_CheckPlayerAttackFromParry - PM_SaberAttackForMovement checks the current parry for a counterattack opportunity. `game/bg_panimate.cpp:PM_CheckPlayerAttackFromParry`
-- **JK3MP** · uncertain · check whether MP player or NPC handlers choose an attack after parrying under campaign conditions.
+- **JK3MP** · applies · PM_WeaponLightsaber uses the end quadrant of a parry or reflection for a direct attack. Compare diagonal cases per title because the MP tables choose different cuts. `game/bg_saber.c:PM_WeaponLightsaber`
 
 Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
 
@@ -4048,8 +4048,8 @@ Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#ret
 
 The victim alignment and attack follow-up extend beyond ordinary Force displacement.
 
-- **JK2SP** · uncertain · check whether campaign callers coordinate a Force pull strike under the same conditions.
-- **JK2MP** · uncertain · check whether MP player or NPC handlers coordinate a Force pull strike under campaign conditions.
+- **JK2SP** · excluded · Force pull resolves targets independently. No coordinated saber pull-strike move adjusts both actors for a paired attack.
+- **JK2MP** · excluded · Force pull resolves targets independently. No coordinated saber pull-strike move adjusts both actors for a paired attack.
 - **JK3SP** · applies · PM_AdjustAnglesToPuller - Gate the special Force pull attack and coordinate the puller and target commands during its approach. `game/bg_pangles.cpp:PM_AdjustAnglesToPuller`, `game/bg_panimate.cpp:PM_CheckPullAttack`, `game/g_active.cpp:G_PullAttack`, `game/wp_saber.cpp:G_TryingPullAttack`
 - **JK3MP** · excluded · the PM_CheckPullAttack gameplay branch is compiled out.
 
@@ -4061,7 +4061,7 @@ Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retai
 
 SaberMoveController uses ready states. Authored stance selection differs from the MP holster and flight fallback.
 
-- **JK2SP** · uncertain · check whether campaign callers select a saber-ready pose under the same conditions.
+- **JK2SP** · applies · PM_SetSaberMove chooses stance clips when entering ready and PM_Footsteps selects standing leg poses. `game/bg_pmove.cpp:PM_SetSaberMove`, `game/bg_pmove.cpp:PM_Footsteps`
 - **JK2MP** · applies · BG_InSaberStandAnim - Resolve the saber-ready animation from current stance or style. `game/bg_panimate.c:BG_InSaberStandAnim`
 - **JK3SP** · applies · PM_ReadyPoseForSaberAnimLevel - Resolve the saber-ready animation from current stance or style. `game/bg_pmove.cpp:PM_ReadyPoseForSaberAnimLevel`
 - **JK3MP** · applies · BG_InSaberStandAnim - Resolve the saber-ready animation from current stance or style. `game/bg_panimate.c:BG_InSaberStandAnim`, `game/bg_panimate.c:BG_SaberStanceAnim`
@@ -4074,8 +4074,8 @@ Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retai
 
 Movement owns the roll. Weapon interruption also checks the equipped saber restrictions.
 
-- **JK2SP** · uncertain · check whether campaign callers convert an eligible roll into a stab under the same conditions.
-- **JK2MP** · uncertain · check whether server callers convert an eligible roll into a stab under the same conditions.
+- **JK2SP** · excluded · Roll recovery and flip stab have separate input branches. The saber move list has no LS_ROLL_STAB conversion during a roll.
+- **JK2MP** · excluded · Roll recovery and flip stab have separate input branches. The saber move list has no LS_ROLL_STAB conversion during a roll.
 - **JK3SP** · applies · PM_WeaponLightsaber tests both equipped hilts for SFL_NO_ROLL_STAB before setting LS_ROLL_STAB. `game/bg_pmove.cpp:PM_WeaponLightsaber`
 - **JK3MP** · applies · PM_CanDoRollStab - PM_WeaponLightsaber checks a rolling attack transition and equipment restrictions before interrupting the roll. `game/bg_saber.c:PM_CanDoRollStab`
 
@@ -4087,7 +4087,7 @@ Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#ret
 
 A valid script request may launch a held hilt first and clear NPC input. Ordinary character relocation omits both actions.
 
-- **JK2SP** · uncertain · check whether campaign callers place and release a hilt by script under the same conditions.
+- **JK2SP** · excluded · Q3_Set handles SET_SABERACTIVE and throw rank. Neither places a released saber at an authored origin.
 - **JK2MP** · excluded · multiplayer uses a separate command and inventory path from SP.
 - **JK3SP** · applies · WP_SetSaberOrigin - The Q3 script setter rejects invalid saber entities and saber droids, launches a held hilt if needed, moves its trajectory base, drops it and clears NPC attack to prevent instant recall. `game/wp_saber.cpp:WP_SetSaberOrigin`
 - **JK3MP** · excluded · multiplayer uses a separate command and inventory path from SP.
@@ -4100,8 +4100,8 @@ Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#ret
 
 Academy special requests require a cost gate independent of ordinary Force casting.
 
-- **JK2SP** · uncertain · check whether campaign callers check and spend resources for a special under the same conditions.
-- **JK2MP** · uncertain · check whether server callers check and spend resources for a special under the same conditions.
+- **JK2SP** · excluded · Power expenditure for levitation or a throw is independent of the saber move. No per-special cost and drain policy guards kata or roll attacks.
+- **JK2MP** · excluded · Power expenditure for levitation or a throw is independent of the saber move. No per-special cost and drain policy guards kata or roll attacks.
 - **JK3SP** · applies · G_CostForSpecialMove - Check available power and calculate the charge for a special saber move before execution. `game/wp_saber.cpp:G_CostForSpecialMove`, `game/wp_saber.cpp:G_DrainPowerForSpecialMove`, `game/wp_saber.cpp:G_EnoughPowerForSpecialMove`
 - **JK3MP** · applies · BG_EnoughForcePowerForMove - Check available power and calculate the charge for a special saber move before execution. `game/bg_saber.c:BG_EnoughForcePowerForMove`, `game/bg_saber.c:PM_SaberPowerCheck`
 
@@ -4113,10 +4113,10 @@ Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#ret
 
 SpecialAttackJK3 is downstream of input recognition and weapon state checks.
 
-- **JK2SP** · uncertain · check whether campaign callers distinguish a special request from a throw under the same conditions.
-- **JK2MP** · uncertain · check whether MP player or NPC handlers distinguish a special request from a throw under campaign conditions.
+- **JK2SP** · excluded · Alternate fire requests throw or guidance. Attack direction selects special cuts without a Force Focus or attack-plus-alt kata discriminator.
+- **JK2MP** · excluded · Alternate fire requests throw or guidance. Attack direction selects special cuts without a Force Focus or attack-plus-alt kata discriminator.
 - **JK3SP** · applies · G_TryingSpecial - PM_WeaponLightsaber distinguishes special attack input from ordinary attack or throw. `game/wp_saber.cpp:G_TryingSpecial`
-- **JK3MP** · uncertain · check whether MP player or NPC handlers distinguish a special request from a throw under campaign conditions.
+- **JK3MP** · applies · PM_CanDoKata tests simultaneous attack and alternate attack. PM_WeaponLightsaber arbitrates this against the throw request. `game/bg_saber.c:PM_CanDoKata`, `game/bg_saber.c:PM_WeaponLightsaber`
 
 Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
 
@@ -4126,8 +4126,8 @@ Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#ret
 
 Profile splash settings do not establish area victim filtering and damage.
 
-- **JK2SP** · uncertain · check whether campaign callers damage nearby victims from a blade impact under the same conditions.
-- **JK2MP** · uncertain · check whether server callers damage nearby victims from a blade impact under the same conditions.
+- **JK2SP** · excluded · WP_SaberDamageTrace aggregates directly struck victims. It has no secondary radial damage request from a configured blade impact.
+- **JK2MP** · excluded · WP_SaberPositionUpdate assigns splashMethodOfDeath on the flying entity. CheckThrownSaberDamaged checks individual contact and does not apply blade splash.
 - **JK3SP** · applies · WP_SaberRadiusDamage - Apply optional blade-specific radius damage and knockback to nearby eligible actors in addition to the direct victim. `game/wp_saber.cpp:WP_SaberRadiusDamage`
 - **JK3MP** · applies · WP_SaberRadiusDamage - Apply optional blade-specific radius damage and knockback to nearby eligible actors in addition to the direct victim. `game/w_saber.c:WP_SaberRadiusDamage`
 
@@ -4139,8 +4139,8 @@ Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#ret
 
 Attack selection depends on target posture and alignment before controller playback.
 
-- **JK2SP** · uncertain · check whether campaign callers attack a prone opponent from above under the same conditions.
-- **JK2MP** · uncertain · check whether server callers attack a prone opponent from above under the same conditions.
+- **JK2SP** · excluded · The downward flip stab attacks during a forward aerial. No prone-target stab-down eligibility test exists in the Outcast move selection path.
+- **JK2MP** · excluded · The downward flip stab attacks during a forward aerial. No prone-target stab-down eligibility test exists in the Outcast move selection path.
 - **JK3SP** · applies · PM_AdjustAnglesForStabDown - Apply the dedicated facing adjustment during the grounded finisher. `game/bg_pangles.cpp:PM_AdjustAnglesForStabDown`, `game/bg_panimate.cpp:PM_CheckStabDown`, `game/bg_panimate.cpp:PM_GoingToAttackDown`, `game/bg_panimate.cpp:PM_StabDownAnim`
 - **JK3MP** · applies · BG_StabDownAnim - Test a downed target and recognize the resulting downward finisher independently of ordinary directional cuts. `game/bg_panimate.c:BG_StabDownAnim`, `game/bg_saber.c:PM_CheckStabDown`
 
@@ -4165,10 +4165,10 @@ Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retai
 
 The movement-triggered sound can fire without a confirmed blade contact.
 
-- **JK2SP** · uncertain · check whether campaign callers choose a swing cue by attack speed under the same conditions.
-- **JK2MP** · uncertain · check whether MP player or NPC handlers choose a swing cue by attack speed under campaign conditions.
+- **JK2SP** · applies · PM_SetSaberMove chooses a saberhup range by swing class and draws a sample from that range. `game/bg_pmove.cpp:PM_SetSaberMove`
+- **JK2MP** · applies · PM_SetSaberMove emits EV_SABER_ATTACK. CG_EntityEvent chooses a random saberhup sample without campaign speed buckets. `game/bg_saber.c:PM_SetSaberMove`, `cgame/cg_event.c:CG_EntityEvent`
 - **JK3SP** · applies · WP_SaberSwingSound - Movement dispatch selects the swing speed cue for the active attack even without a hit. `game/wp_saber.cpp:WP_SaberSwingSound`
-- **JK3MP** · uncertain · check whether MP player or NPC handlers choose a swing cue by attack speed under campaign conditions.
+- **JK3MP** · applies · CG_EntityEvent resolves EV_SABER_ATTACK to a random saberhup or a client hilt swingSound override. `cgame/cg_event.c:CG_EntityEvent`
 
 Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
 
@@ -4179,7 +4179,7 @@ Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#ret
 BlockThrownSaber can request defense. The subsequent throw-level contest determines the hilt outcome.
 
 - **JK2SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
-- **JK2MP** · uncertain · check whether server callers knock down an intercepted thrown hilt under the same conditions.
+- **JK2MP** · excluded · thrownSaberTouch redirects the outgoing saber to saberBackToOwner. This return path does not create an intercepted, dropped hilt.
 - **JK3SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
 - **JK3MP** · applies · saberCheckKnockdown_Thrown - Compare defense and throw levels for a possible thrown-hilt knockdown. `game/w_saber.c:saberCheckKnockdown_Thrown`
 
@@ -4191,8 +4191,8 @@ Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#ret
 
 SaberPresentation rendering needs active trail lifetime independently of the configured trail style.
 
-- **JK2SP** · uncertain · check whether campaign callers enable and expire blade trails under the same conditions.
-- **JK2MP** · uncertain · check whether server callers enable and expire blade trails under the same conditions.
+- **JK2SP** · applies · PM_SetSaberMove updates saberTrail.inAction and duration from trailLength. CG_AddSaberBlade consumes the trail state. `game/bg_pmove.cpp:PM_SetSaberMove`, `cgame/cg_players.cpp:CG_AddSaberBlade`
+- **JK2MP** · applies · CG_AddSaberBlade reads replicated saberMove, Speed and flight state and suppresses stale trail segments after the two-second cutoff. `cgame/cg_players.c:CG_AddSaberBlade`
 - **JK3SP** · applies · PM_SetSaberMove calls SaberActivateTrail or SaberDeactivateTrail using move data. `game/bg_pmove.cpp:PM_SetSaberMove`
 - **JK3MP** · applies · BG_BLADE_ActivateTrail - Activate or stop per-blade trail histories separately from blade ignition. `game/bg_saberLoad.c:BG_BLADE_ActivateTrail`, `game/bg_saberLoad.c:BG_BLADE_DeactivateTrail`, `game/bg_saberLoad.c:BG_SI_ActivateTrail`, `game/bg_saberLoad.c:BG_SI_DeactivateTrail`
 
@@ -4217,10 +4217,10 @@ Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#ret
 
 A bounce with no actor damage needs its own hilt sound choice.
 
-- **JK2SP** · uncertain · check whether campaign callers play a hilt collision sound on walls under the same conditions.
-- **JK2MP** · uncertain · check whether MP player or NPC handlers play a hilt collision sound on walls under campaign conditions.
+- **JK2SP** · applies · WP_SaberDamageTrace chooses a saberbounce variant at a wall and CG_AddSaberBlade has a separate contact cue. `game/wp_saber.cpp:WP_SaberDamageTrace`, `cgame/cg_players.cpp:CG_AddSaberBlade`
+- **JK2MP** · applies · CG_AddSaberBlade gates saberhitwall playback on a 100 ms contact debounce. Academy stores the deadline per blade. `cgame/cg_players.c:CG_AddSaberBlade`
 - **JK3SP** · applies · WP_SaberBounceOnWallSound - Play the configured wall bounce sound for a hilt collision separately from hit effects. `game/wp_saber.cpp:WP_SaberBounceOnWallSound`
-- **JK3MP** · uncertain · check whether MP player or NPC handlers play a hilt collision sound on walls under campaign conditions.
+- **JK3MP** · applies · CG_AddSaberBlade gates saberhitwall playback on a 100 ms contact debounce. Academy stores the deadline per blade. `cgame/cg_players.c:CG_AddSaberBlade`
 
 Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
 
