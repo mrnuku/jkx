@@ -22123,16 +22123,19 @@ static void ExportJK2PlayerBryar( const char *base ) {
 	}
 	static const char sound[]	  = "bryar_player_alt_fire\n{\nsound/jk2/bryar_player_alt_fire.wav\n}\n"
 									"bryar_player_charge\n{\nsound/jk2/bryar_player_charge.wav\n}\n";
-	static const char materials[] = "jkx/bryar/front\n{\ntranslucent\nnoShadows\ntwoSided\n"
-									"{\nblend add\nmap textures/jk2/bryar_front.jpg\nclamp\nvertexColor\n}\n}\n"
-									"jkx/bryar/side\n{\ntranslucent\nnoShadows\ntwoSided\n"
-									"{\nblend add\nmap textures/jk2/bryar_side.jpg\nclamp\nvertexColor\n}\n}\n"
-									"jkx/bryar/blob\n{\ntranslucent\nnoShadows\ntwoSided\n"
-									"{\nblend add\nmap textures/jk2/bryar_blob.tga\nclamp\nvertexColor\n}\n}\n"
-									"jkx/bryar/bolt_core\n{\ntranslucent\nnoShadows\ntwoSided\n"
-									"{\nblend blend\nmap textures/jk2/bryar_blob.tga\nclamp\ncolored\n}\n}\n"
-									"jkx/bryar/bolt_glow\n{\ntranslucent\nnoShadows\ntwoSided\n"
-									"{\nblend add\nmap textures/jk2/bryar_glow.jpg\nclamp\ncolored\n}\n}\n";
+	static const char materials[] =
+		"jkx/bryar/front\n{\ntranslucent\nnoShadows\ntwoSided\n"
+		"{\nblend add\nmap textures/jk2/bryar_front.jpg\nclamp\nvertexColor\n}\n}\n"
+		"jkx/bryar/side\n{\ntranslucent\nnoShadows\ntwoSided\n"
+		"{\nblend add\nmap textures/jk2/bryar_side.jpg\nclamp\nvertexColor\n}\n}\n"
+		"jkx/bryar/blob\n{\ntranslucent\nnoShadows\ntwoSided\n"
+		"{\nblend add\nmap textures/jk2/bryar_blob.tga\nclamp\nvertexColor\n}\n}\n"
+		"jkx/bryar/bolt_core\n{\ntranslucent\nnoShadows\ntwoSided\n"
+		"{\nif parm6 == 0\nblend blend\nmap textures/jk2/bryar_blob.tga\nclamp\ncolored\n}\n"
+		"{\nif parm6 > 0\nblend blend\nmap textures/jk2/bryar_blob.tga\nclamp\nvertexColor\nrgb parm6\n}\n}\n"
+		"jkx/bryar/bolt_glow\n{\ntranslucent\nnoShadows\ntwoSided\n"
+		"{\nif parm6 == 0\nblend add\nmap textures/jk2/bryar_glow.jpg\nclamp\ncolored\n}\n"
+		"{\nif parm6 > 0\nblend add\nmap textures/jk2/bryar_glow.jpg\nclamp\nvertexColor\nrgb parm6\n}\n}\n";
 	// Range midpoints from effects/bryar/shot.efx and crackleshot.efx.
 	static const char definition[] =
 		"entityDef player_bryar\n{\n\"inherit\" \"player_marine\"\n"
@@ -22375,12 +22378,15 @@ static void ExportJK2E11Effects( const char *base ) {
 	// images. Native beam widths and colors use the authored range midpoints.
 	const char *const images[] = { "gfx/effects/blaster_blob.tga", "gfx/effects/whiteglow.jpg",
 								   "gfx/effects/blasterfrontflash.jpg" };
-	const char		  materials[] = "jkx/e11/core\n{\ntranslucent\nnoShadows\ntwoSided\n"
-									"{\nblend blend\nmap textures/jk2/e11_blob.tga\nclamp\ncolored\n}\n}\n"
-									"jkx/e11/glow\n{\ntranslucent\nnoShadows\ntwoSided\n"
-									"{\nblend add\nmap textures/jk2/e11_glow.jpg\nclamp\ncolored\n}\n}\n"
-									"jkx/e11/flash\n{\ntranslucent\nnoShadows\ntwoSided\n"
-									"{\nblend add\nmap textures/jk2/e11_flash.jpg\nclamp\nvertexColor\n}\n}\n";
+	const char		  materials[] =
+		"jkx/e11/core\n{\ntranslucent\nnoShadows\ntwoSided\n"
+		"{\nif parm6 == 0\nblend blend\nmap textures/jk2/e11_blob.tga\nclamp\ncolored\n}\n"
+		"{\nif parm6 > 0\nblend blend\nmap textures/jk2/e11_blob.tga\nclamp\nvertexColor\nrgb parm6\n}\n}\n"
+		"jkx/e11/glow\n{\ntranslucent\nnoShadows\ntwoSided\n"
+		"{\nif parm6 == 0\nblend add\nmap textures/jk2/e11_glow.jpg\nclamp\ncolored\n}\n"
+		"{\nif parm6 > 0\nblend add\nmap textures/jk2/e11_glow.jpg\nclamp\nvertexColor\nrgb parm6\n}\n}\n"
+		"jkx/e11/flash\n{\ntranslucent\nnoShadows\ntwoSided\n"
+		"{\nblend add\nmap textures/jk2/e11_flash.jpg\nclamp\nvertexColor\n}\n}\n";
 	const char flash[]		= "effect effects/jk2/e11_flash\n{\nsize 128\nspawner \"flash\"\n{\ncount 1,1\nsprite\n{\n"
 							  "duration 0.03,0.03\nblend add\nmaterial \"jkx/e11/flash\"\n"
 							  "start { size { point 18.5,18.5 } fade { point 0.9 } }\n"
