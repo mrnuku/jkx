@@ -483,3 +483,84 @@ combat.hit-region locates the wound. Damage scaling and nonlocation exceptions a
 - **JK3MP** · applies · G_LocationBasedDamageModifier - Choose whether a hit receives location scaling and apply the regional damage modifier after region identification. `game/g_combat.c:G_LocationBasedDamageModifier`
 
 Discovery evidence in [retail first equipment](jkx-combat-source-inventory.md#retail-first-equipment).
+
+## Retail-first implementation review
+
+Source comparison against `3f31f11e2`. Each block names the primary implementation under review. The linked scope lists the retail functions and variant exclusions. A primary owner does not establish a one-to-one binding for every helper. Runtime tests and unconfirmed axes remain separate.
+
+### Implementation combat-body-drag
+
+[Release a dragged body outside reach](#scope-combat-body-drag)
+
+- **JK3SP** · open. Ragdoll simulation alone cannot release a player-held body. Confirm the player drag command and body reference before assigning the distance check.
+
+### Implementation combat-campaign-suicide
+
+[Allow campaign suicide](#scope-combat-campaign-suicide)
+
+- **JK2SP, JK3SP** · partial · `combat.campaign-suicide.sp.owner1` · `src/game/Player.cpp:idPlayer::Kill`. Cmd_Kill_f reaches Kill and routes a living player through damage_suicide after clearing godmode. SP eligibility and forced-undying exceptions differ.
+
+### Implementation combat-corpse-damage
+
+[Damage or remove a corpse](#scope-combat-corpse-damage)
+
+- **JK2MP, JK3MP** · open. Killed can start a ragdoll. Trace subsequent corpse collision and damageability before equating it to body_die and gibbing.
+
+### Implementation combat-corpse-queue
+
+[Recycle multiplayer corpse slots](#scope-combat-corpse-queue)
+
+- **JK2MP, JK3MP** · open. The native dead actor and respawn paths do not directly expose a body queue. Follow detached corpse lifetime across respawn before assigning slot reuse or sinking.
+
+### Implementation combat-damage-impulse
+
+[Apply hit knockback and movement lock](#scope-combat-damage-impulse)
+
+- **JK2SP, JK3SP** · partial · `combat.damage-impulse.sp.owner1` · `src/game/Player.cpp:idPlayer::Damage`. Damage reads knockback and team overrides, pushes velocity and sets 50 to 200 ms recovery. Rank-three Protect gates the push. NPC paths and all Raven exceptions remain separate.
+- **JK2MP, JK3MP** · partial · `combat.damage-impulse.mp.owner2` · `src/game/Player.cpp:idPlayer::Damage`. Player damage scales knockback, applies the server push multiplier and limits control for 50 to 200 ms. Raven weapon-specific exceptions remain to compare.
+
+### Implementation combat-environment
+
+[Apply water and hazard damage](#scope-combat-environment)
+
+- **JK2SP, JK3SP** · partial · `combat.environment.sp.owner1` · `src/game/Player.cpp:idPlayer::UpdateAir`. UpdateAir consumes submerged head time, ramps drowning damage and resets on surfacing. Lava, slime and immunity deadlines are outside this comparison.
+- **JK2MP, JK3MP** · partial · `combat.environment.mp.owner2` · `src/game/Player.cpp:idPlayer::UpdateAir`. UpdateAir consumes submerged head time, ramps drowning damage and resets on surfacing. Lava, slime and immunity deadlines are outside this comparison.
+
+### Implementation combat-knockdown-entry
+
+[Initiate knockdown on qualifying impact](#scope-combat-knockdown-entry)
+
+- **JK2SP** · open. Check the Outcast damage-driven fall path. A recovery animation or Academy staff hit does not establish entry after other damage.
+- **JK3SP** · partial · `combat.knockdown-entry.sp.owner1` · `src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::StaffKnockdown`. The staff contact path rejects active falls and selected rolls before initiating knockdown. This covers a weapon case, not every damage source.
+- **JK3MP** · partial · `combat.knockdown-entry.mp.owner2` · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::KnockDown`. ForceKickFlip enters predicted Knockdown with a deadline. Weapon and general damage entry conditions require separate comparison.
+
+### Implementation combat-npc-pain-pose
+
+[Choose NPC pain animation by hit region](#scope-combat-npc-pain-pose)
+
+- **JK2SP, JK3SP** · open. idAI::Pain and jkxNPC::ActivatePainBehavior accept wounds. Verify which posed hit location chooses a specific reaction clip before assigning the retail pain table.
+
+### Implementation combat-object-destruction
+
+[Resolve explosive object destruction](#scope-combat-object-destruction)
+
+- **JK2SP, JK2MP, JK3SP, JK3MP** · open. Native object death and JKX explosive callbacks vary by entity class. Verify ObjectDie target dispatch separately from immediate and deferred ExplodeDeath.
+
+### Implementation combat-ragdoll-response
+
+[Switch a body to ragdoll simulation](#scope-combat-ragdoll-response)
+
+- **JK3SP** · partial · `combat.ragdoll-response.sp.owner1` · `src/game/Actor.cpp:idActor::StartRagdoll`. Killed can start native articulated simulation from the actor pose. Raven effector collision recovery and per-rig gating remain unverified.
+
+### Implementation combat-reattach
+
+[Reattach lost limbs and restore caps](#scope-combat-reattach)
+
+- **JK2MP, JK3MP** · open. SeveredLimb supports removal. Verify replicated cap visibility and the client restore path on model refresh before claiming CG_ReattachLimb.
+
+### Implementation combat-region-multiplier
+
+[Scale damage by hit region](#scope-combat-region-multiplier)
+
+- **JK2SP, JK3SP** · partial · `combat.region-multiplier.sp.owner1` · `src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::BlasterDamage`. Actor and player hit paths select BlasterDamage for JKX bolts. It uses surface quarters or joint ancestry for head, hand and leg scaling. Other weapon exemptions remain unverified.
+- **JK3MP** · partial · `combat.region-multiplier.mp.owner2` · `src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::BlasterDamage`. Actor and player hit paths select BlasterDamage for JKX bolts. It uses surface quarters or joint ancestry for head, hand and leg scaling. Other weapon exemptions remain unverified.
