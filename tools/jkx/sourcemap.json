@@ -1167478,9 +1167478,24 @@
         "jk3mp": {
           "reference": "jkx-vehicle-source-inventory.md#review-vehicle-death-delay",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "StartDeathDelay. Needs a multiplayer vehicle instance. The shared mount class accepts Academy SP or a legacy Outcast SP walker only (Mount.cpp, 2fb82fca5 and c7bfcd699).",
+              "evidence": "jkx-vehicle-source-inventory.md#review-vehicle-death-delay",
+              "bindings": {
+                "game/g_vehicles.c:StartDeathDelay": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "WriteCampaignVehicles returns before entity iteration for multiplayerArena (ccf566867). Even a manually placed campaign mount posts EV_Remove in Spawn before RunPrePhysics can dispatch death delay.",
+              "evidence": "jkx-vehicle-source-inventory.md#review-vehicle-death-delay"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "StartDeathDelay sets the MP vehicle deadline with override and profile fallback. Mount::Spawn excludes MP. Neither the replicated MP vehicle death deadline nor its explosionDelay fallback is available.",
+              "evidence": "jkx-vehicle-source-inventory.md#review-vehicle-death-delay"
+            }
           },
           "source": [
             "game/g_vehicles.c:StartDeathDelay"
@@ -1167781,9 +1167796,24 @@
         "jk3sp": {
           "reference": "jkx-vehicle-source-inventory.md#review-vehicle-fighter-landing",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "FighterIsLanded. Requires an Academy aircraft. WriteCampaignVehicles resolves seven ground identifiers, including cinematic and MP-named swoops, without a fighter definition (dec19491f).",
+              "evidence": "jkx-vehicle-source-inventory.md#review-vehicle-fighter-landing",
+              "bindings": {
+                "game/FighterNPC.cpp:FighterIsLanded": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "An unsupported NPC_type increments deferredVehicles before the actor is emitted. The surviving RunPrePhysics ground branches cannot dispatch fighter landing on a fighter.",
+              "evidence": "jkx-vehicle-source-inventory.md#review-vehicle-fighter-landing"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "FighterIsLanded combines support and speed for fighter control. Q3Vehicles explicitly defers fighters, leaving FighterIsLanded without a stopped craft and ground trace to classify.",
+              "evidence": "jkx-vehicle-source-inventory.md#review-vehicle-fighter-landing"
+            }
           },
           "source": [
             "game/FighterNPC.cpp:FighterIsLanded"
@@ -1167797,9 +1167827,24 @@
         "jk3mp": {
           "reference": "jkx-vehicle-source-inventory.md#review-vehicle-fighter-landing",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "FighterIsLanded. Needs a multiplayer vehicle instance. The shared mount class accepts Academy SP or a legacy Outcast SP walker only (Mount.cpp, 2fb82fca5 and c7bfcd699).",
+              "evidence": "jkx-vehicle-source-inventory.md#review-vehicle-fighter-landing",
+              "bindings": {
+                "game/FighterNPC.c:FighterIsLanded": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "WriteCampaignVehicles returns before entity iteration for multiplayerArena (ccf566867). Even a manually placed campaign mount posts EV_Remove in Spawn before RunPrePhysics can dispatch fighter landing.",
+              "evidence": "jkx-vehicle-source-inventory.md#review-vehicle-fighter-landing"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "FighterIsLanded also gates collision and missile handling of a grounded fighter. Academy MP lacks a fighter driver state and predicted landing trace. Player walkable support cannot classify a stopped aircraft.",
+              "evidence": "jkx-vehicle-source-inventory.md#review-vehicle-fighter-landing"
+            }
           },
           "source": [
             "game/FighterNPC.c:FighterIsLanded"
@@ -1167841,9 +1167886,25 @@
         "jk3sp": {
           "reference": "jkx-vehicle-source-inventory.md#review-vehicle-fighter-turn",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "BG_UnrestrainedPitchRoll, BG_VehicleTurnRateForSpeed. Requires an Academy aircraft. WriteCampaignVehicles resolves seven ground identifiers, including cinematic and MP-named swoops, without a fighter definition (dec19491f).",
+              "evidence": "jkx-vehicle-source-inventory.md#review-vehicle-fighter-turn",
+              "bindings": {
+                "game/bg_pmove.cpp:BG_UnrestrainedPitchRoll": [],
+                "game/bg_pmove.cpp:BG_VehicleTurnRateForSpeed": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "An unsupported NPC_type increments deferredVehicles before the actor is emitted. The surviving RunPrePhysics ground branches cannot dispatch fighter turn on a fighter.",
+              "evidence": "jkx-vehicle-source-inventory.md#review-vehicle-fighter-turn"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "BG_VehicleTurnRateForSpeed computes overrides while BG_UnrestrainedPitchRoll declines free rotation. The importer defers VH_FIGHTER. Speeder yaw and banking in SetVehicleAngles do not select fighter pitch mode or speed-dependent limits.",
+              "evidence": "jkx-vehicle-source-inventory.md#review-vehicle-fighter-turn"
+            }
           },
           "source": [
             "game/bg_pmove.cpp:BG_UnrestrainedPitchRoll",
@@ -1167858,9 +1167919,25 @@
         "jk3mp": {
           "reference": "jkx-vehicle-source-inventory.md#review-vehicle-fighter-turn",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "BG_UnrestrainedPitchRoll, BG_VehicleTurnRateForSpeed. Needs a multiplayer vehicle instance. The shared mount class accepts Academy SP or a legacy Outcast SP walker only (Mount.cpp, 2fb82fca5 and c7bfcd699).",
+              "evidence": "jkx-vehicle-source-inventory.md#review-vehicle-fighter-turn",
+              "bindings": {
+                "game/bg_pmove.c:BG_UnrestrainedPitchRoll": [],
+                "game/bg_pmove.c:BG_VehicleTurnRateForSpeed": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "WriteCampaignVehicles returns before entity iteration for multiplayerArena (ccf566867). Even a manually placed campaign mount posts EV_Remove in Spawn before RunPrePhysics can dispatch fighter turn.",
+              "evidence": "jkx-vehicle-source-inventory.md#review-vehicle-fighter-turn"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "Fighter orientation consumes turn-rate overrides and the alternate-control predicate. The MP movement state has no fighter orientation or pilot control mode to feed BG_VehicleTurnRateForSpeed.",
+              "evidence": "jkx-vehicle-source-inventory.md#review-vehicle-fighter-turn"
+            }
           },
           "source": [
             "game/bg_pmove.c:BG_UnrestrainedPitchRoll",
@@ -1167938,9 +1168015,24 @@
         "jk3mp": {
           "reference": "jkx-vehicle-source-inventory.md#review-vehicle-mp-impact",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "PM_VehicleImpact. Needs a multiplayer vehicle instance. The shared mount class accepts Academy SP or a legacy Outcast SP walker only (Mount.cpp, 2fb82fca5 and c7bfcd699).",
+              "evidence": "jkx-vehicle-source-inventory.md#review-vehicle-mp-impact",
+              "bindings": {
+                "game/bg_slidemove.c:PM_VehicleImpact": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "WriteCampaignVehicles returns before entity iteration for multiplayerArena (ccf566867). Even a manually placed campaign mount posts EV_Remove in Spawn before RunPrePhysics can dispatch mp impact.",
+              "evidence": "jkx-vehicle-source-inventory.md#review-vehicle-mp-impact"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "Slide movement routes vehicles to PM_VehicleImpact and checks fighter landing state. Mount::Spawn rejects MP. No predicted vehicle impact history feeds PM_VehicleImpact on the MP command path.",
+              "evidence": "jkx-vehicle-source-inventory.md#review-vehicle-mp-impact"
+            }
           },
           "source": [
             "game/bg_slidemove.c:PM_VehicleImpact"
@@ -1169187,9 +1169279,24 @@
         "jk2mp": {
           "reference": "jkx-vehicle-source-inventory.md#review-vehicle-mp-walker-boxes",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "ATST_ManageDamageBoxes. Needs a multiplayer vehicle instance. The shared mount class accepts Academy SP or a legacy Outcast SP walker only (Mount.cpp, 2fb82fca5 and c7bfcd699).",
+              "evidence": "jkx-vehicle-source-inventory.md#review-vehicle-mp-walker-boxes",
+              "bindings": {
+                "game/g_misc.c:ATST_ManageDamageBoxes": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "WriteCampaignVehicles returns before entity iteration for multiplayerArena (ccf566867). Even a manually placed campaign mount posts EV_Remove in Spawn before RunPrePhysics can dispatch mp walker boxes.",
+              "evidence": "jkx-vehicle-source-inventory.md#review-vehicle-mp-walker-boxes"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "ClientThink_real enables CONTENTS_NOSHOT and calls ATST_ManageDamageBoxes for living walker users. Legacy walker control in Mount::Spawn requires an SP variant. No JK2MP mounted walker owns the separate head and leg damage boxes.",
+              "evidence": "jkx-vehicle-source-inventory.md#review-vehicle-mp-walker-boxes"
+            }
           },
           "source": [
             "game/g_misc.c:ATST_ManageDamageBoxes"
@@ -1169252,9 +1169359,24 @@
         "jk3sp": {
           "reference": "jkx-vehicle-source-inventory.md#scope-vehicle-oriented-hull",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "BG_FighterUpdate. Requires an Academy aircraft. WriteCampaignVehicles resolves seven ground identifiers, including cinematic and MP-named swoops, without a fighter definition (dec19491f).",
+              "evidence": "jkx-vehicle-source-inventory.md#scope-vehicle-oriented-hull",
+              "bindings": {
+                "game/FighterNPC.cpp:BG_FighterUpdate": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "An unsupported NPC_type increments deferredVehicles before the actor is emitted. The surviving RunPrePhysics ground branches cannot dispatch oriented hull on a fighter.",
+              "evidence": "jkx-vehicle-source-inventory.md#scope-vehicle-oriented-hull"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "Fighter Update passes the parent mins and maxs to BG_FighterUpdate for the landing probe. This is the static bounds path. G_VehicleTrace forwards those extents without the MP orientation adjustment. BG_FighterUpdate passes static parent extents to G_VehicleTrace for landing. Q3Vehicles.inl explicitly defers fighters, so walker and speeder hulls cannot establish this probe or the separate MP rotation rule.",
+              "evidence": "jkx-vehicle-source-inventory.md#scope-vehicle-oriented-hull"
+            }
           },
           "source": [
             "game/FighterNPC.cpp:BG_FighterUpdate"
@@ -1169268,9 +1169390,24 @@
         "jk3mp": {
           "reference": "jkx-vehicle-source-inventory.md#review-vehicle-oriented-hull",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "BG_VehicleAdjustBBoxForOrientation. Needs a multiplayer vehicle instance. The shared mount class accepts Academy SP or a legacy Outcast SP walker only (Mount.cpp, 2fb82fca5 and c7bfcd699).",
+              "evidence": "jkx-vehicle-source-inventory.md#review-vehicle-oriented-hull",
+              "bindings": {
+                "game/bg_pmove.c:BG_VehicleAdjustBBoxForOrientation": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "WriteCampaignVehicles returns before entity iteration for multiplayerArena (ccf566867). Even a manually placed campaign mount posts EV_Remove in Spawn before RunPrePhysics can dispatch oriented hull.",
+              "evidence": "jkx-vehicle-source-inventory.md#review-vehicle-oriented-hull"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "BG_VehicleAdjustBBoxForOrientation selects dynamic bounds for fighters and fliers and static bounds for other dimensioned profiles. There is no MP vehicle movement owner for dynamic fighter extents. Imported SP walker clearance hulls are static and not a prediction path.",
+              "evidence": "jkx-vehicle-source-inventory.md#review-vehicle-oriented-hull"
+            }
           },
           "source": [
             "game/bg_pmove.c:BG_VehicleAdjustBBoxForOrientation"
@@ -1179880,9 +1180017,24 @@
         "jk3mp": {
           "reference": "jkx-vehicle-source-inventory.md#review-vehicle-weapon-recharge",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "Update. Needs a multiplayer vehicle instance. The shared mount class accepts Academy SP or a legacy Outcast SP walker only (Mount.cpp, 2fb82fca5 and c7bfcd699).",
+              "evidence": "jkx-vehicle-source-inventory.md#review-vehicle-weapon-recharge",
+              "bindings": {
+                "game/g_vehicles.c:Update": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "WriteCampaignVehicles returns before entity iteration for multiplayerArena (ccf566867). Even a manually placed campaign mount posts EV_Remove in Spawn before RunPrePhysics can dispatch weapon recharge.",
+              "evidence": "jkx-vehicle-source-inventory.md#review-vehicle-weapon-recharge"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "Compare server command time with the weapon bank deadline and enforce the profile cap. The seat update runs on SP mounts. No MP vehicle bank or replicated recharge deadline is available to the server command loop.",
+              "evidence": "jkx-vehicle-source-inventory.md#review-vehicle-weapon-recharge"
+            }
           },
           "source": [
             "game/g_vehicles.c:Update"
@@ -1454241,9 +1454393,24 @@
         "jk3sp": {
           "reference": "jkx-vehicle-source-inventory.md#implementation-vehicle-damage-volume",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "G_VehicleDamageBoxSizing. Requires an Academy aircraft. WriteCampaignVehicles resolves seven ground identifiers, including cinematic and MP-named swoops, without a fighter definition (dec19491f).",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-damage-volume",
+              "bindings": {
+                "game/g_vehicles.cpp:G_VehicleDamageBoxSizing": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "An unsupported NPC_type increments deferredVehicles before the actor is emitted. The surviving RunPrePhysics ground branches cannot dispatch damage volume on a fighter.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-damage-volume"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "G_VehicleDamageBoxSizing - Update the effective vehicle damage box from forward, rear and side clearance probes. WriteCampaignVehicles defers fighter profiles. Ground mounts do not exercise post-wing-loss collision box.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-damage-volume"
+            }
           },
           "source": [
             "game/g_vehicles.cpp:G_VehicleDamageBoxSizing"
@@ -1454257,9 +1454424,24 @@
         "jk3mp": {
           "reference": "jkx-vehicle-source-inventory.md#implementation-vehicle-damage-volume",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "G_VehicleDamageBoxSizing. Needs a multiplayer vehicle instance. The shared mount class accepts Academy SP or a legacy Outcast SP walker only (Mount.cpp, 2fb82fca5 and c7bfcd699).",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-damage-volume",
+              "bindings": {
+                "game/g_vehicles.c:G_VehicleDamageBoxSizing": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "WriteCampaignVehicles returns before entity iteration for multiplayerArena (ccf566867). Even a manually placed campaign mount posts EV_Remove in Spawn before RunPrePhysics can dispatch damage volume.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-damage-volume"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "Update calls G_VehicleDamageBoxSizing after surfaces have been removed. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for damage-volume.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-damage-volume"
+            }
           },
           "source": [
             "game/g_vehicles.c:G_VehicleDamageBoxSizing"
@@ -1454330,9 +1454512,27 @@
         "jk3mp": {
           "reference": "jkx-vehicle-source-inventory.md#implementation-vehicle-ejection",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "Eject, EjectAll, G_EjectDroidUnit, VEH_TryEject. Needs a multiplayer vehicle instance. The shared mount class accepts Academy SP or a legacy Outcast SP walker only (Mount.cpp, 2fb82fca5 and c7bfcd699).",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-ejection",
+              "bindings": {
+                "game/g_vehicles.c:Eject": [],
+                "game/g_vehicles.c:EjectAll": [],
+                "game/g_vehicles.c:G_EjectDroidUnit": [],
+                "game/g_vehicles.c:VEH_TryEject": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "WriteCampaignVehicles returns before entity iteration for multiplayerArena (ccf566867). Even a manually placed campaign mount posts EV_Remove in Spawn before RunPrePhysics can dispatch ejection.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-ejection"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "Eject - Release occupants, including passengers or an attached droid, through ejection paths. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for ejection.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-ejection"
+            }
           },
           "source": [
             "game/g_vehicles.c:Eject",
@@ -1454940,9 +1455140,24 @@
         "jk3sp": {
           "reference": "jkx-vehicle-source-inventory.md#implementation-vehicle-fighter-animation",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "AnimateVehicle. Requires an Academy aircraft. WriteCampaignVehicles resolves seven ground identifiers, including cinematic and MP-named swoops, without a fighter definition (dec19491f).",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-fighter-animation",
+              "bindings": {
+                "game/FighterNPC.cpp:AnimateVehicle": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "An unsupported NPC_type increments deferredVehicles before the actor is emitted. The surviving RunPrePhysics ground branches cannot dispatch fighter animation on a fighter.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-fighter-animation"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "AnimateVehicle - Select vehicle animation from flight and landing state independently of rider animation. WriteCampaignVehicles defers fighter profiles. Ground mounts do not exercise fighter pose.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-fighter-animation"
+            }
           },
           "source": [
             "game/FighterNPC.cpp:AnimateVehicle"
@@ -1454956,9 +1455171,24 @@
         "jk3mp": {
           "reference": "jkx-vehicle-source-inventory.md#implementation-vehicle-fighter-animation",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "AnimateVehicle. Needs a multiplayer vehicle instance. The shared mount class accepts Academy SP or a legacy Outcast SP walker only (Mount.cpp, 2fb82fca5 and c7bfcd699).",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-fighter-animation",
+              "bindings": {
+                "game/FighterNPC.c:AnimateVehicle": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "WriteCampaignVehicles returns before entity iteration for multiplayerArena (ccf566867). Even a manually placed campaign mount posts EV_Remove in Spawn before RunPrePhysics can dispatch fighter animation.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-fighter-animation"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "AnimateVehicle - Select vehicle animation from flight and landing state independently of rider animation. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for fighter-animation.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-fighter-animation"
+            }
           },
           "source": [
             "game/FighterNPC.c:AnimateVehicle"
@@ -1455000,9 +1455230,24 @@
         "jk3sp": {
           "reference": "jkx-vehicle-source-inventory.md#implementation-vehicle-fighter-boarding",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "Board. Requires an Academy aircraft. WriteCampaignVehicles resolves seven ground identifiers, including cinematic and MP-named swoops, without a fighter definition (dec19491f).",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-fighter-boarding",
+              "bindings": {
+                "game/FighterNPC.cpp:Board": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "An unsupported NPC_type increments deferredVehicles before the actor is emitted. The surviving RunPrePhysics ground branches cannot dispatch fighter boarding on a fighter.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-fighter-boarding"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "Board - Apply fighter boarding state only after the base seat operation succeeds. WriteCampaignVehicles defers fighter profiles. Ground mounts do not exercise fighter boarding.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-fighter-boarding"
+            }
           },
           "source": [
             "game/FighterNPC.cpp:Board"
@@ -1455016,9 +1455261,24 @@
         "jk3mp": {
           "reference": "jkx-vehicle-source-inventory.md#implementation-vehicle-fighter-boarding",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "Board. Needs a multiplayer vehicle instance. The shared mount class accepts Academy SP or a legacy Outcast SP walker only (Mount.cpp, 2fb82fca5 and c7bfcd699).",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-fighter-boarding",
+              "bindings": {
+                "game/FighterNPC.c:Board": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "WriteCampaignVehicles returns before entity iteration for multiplayerArena (ccf566867). Even a manually placed campaign mount posts EV_Remove in Spawn before RunPrePhysics can dispatch fighter boarding.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-fighter-boarding"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "Board - Apply fighter boarding state only after the base seat operation succeeds. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for fighter-boarding.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-fighter-boarding"
+            }
           },
           "source": [
             "game/FighterNPC.c:Board"
@@ -1455060,9 +1455320,29 @@
         "jk3sp": {
           "reference": "jkx-vehicle-source-inventory.md#implementation-vehicle-fighter-control",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "BG_FighterUpdate, FighterIsInSpace, FighterIsLaunching, FighterSuspended, ProcessMoveCommands, Update. Requires an Academy aircraft. WriteCampaignVehicles resolves seven ground identifiers, including cinematic and MP-named swoops, without a fighter definition (dec19491f).",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-fighter-control",
+              "bindings": {
+                "game/FighterNPC.cpp:BG_FighterUpdate": [],
+                "game/FighterNPC.cpp:FighterIsInSpace": [],
+                "game/FighterNPC.cpp:FighterIsLaunching": [],
+                "game/FighterNPC.cpp:FighterSuspended": [],
+                "game/FighterNPC.cpp:ProcessMoveCommands": [],
+                "game/FighterNPC.cpp:Update": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "An unsupported NPC_type increments deferredVehicles before the actor is emitted. The surviving RunPrePhysics ground branches cannot dispatch fighter control on a fighter.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-fighter-control"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "BG_FighterUpdate - Interpret thrust and update airborne state across launch, suspension and space flight. WriteCampaignVehicles defers fighter profiles. Ground mounts do not exercise launch and suspended flight.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-fighter-control"
+            }
           },
           "source": [
             "game/FighterNPC.cpp:BG_FighterUpdate",
@@ -1455081,9 +1455361,29 @@
         "jk3mp": {
           "reference": "jkx-vehicle-source-inventory.md#implementation-vehicle-fighter-control",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "BG_FighterUpdate, FighterIsInSpace, FighterIsLaunching, FighterSuspended, ProcessMoveCommands, Update. Needs a multiplayer vehicle instance. The shared mount class accepts Academy SP or a legacy Outcast SP walker only (Mount.cpp, 2fb82fca5 and c7bfcd699).",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-fighter-control",
+              "bindings": {
+                "game/FighterNPC.c:BG_FighterUpdate": [],
+                "game/FighterNPC.c:FighterIsInSpace": [],
+                "game/FighterNPC.c:FighterIsLaunching": [],
+                "game/FighterNPC.c:FighterSuspended": [],
+                "game/FighterNPC.c:ProcessMoveCommands": [],
+                "game/FighterNPC.c:Update": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "WriteCampaignVehicles returns before entity iteration for multiplayerArena (ccf566867). Even a manually placed campaign mount posts EV_Remove in Spawn before RunPrePhysics can dispatch fighter control.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-fighter-control"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "BG_FighterUpdate - Interpret thrust and update airborne state across launch, suspension and space flight. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for fighter-control.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-fighter-control"
+            }
           },
           "source": [
             "game/FighterNPC.c:BG_FighterUpdate",
@@ -1455130,9 +1455430,26 @@
         "jk3sp": {
           "reference": "jkx-vehicle-source-inventory.md#implementation-vehicle-fighter-failure",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "FighterDamageRoutine, FighterNoseMalfunctionCheck, FighterWingMalfunctionCheck. Requires an Academy aircraft. WriteCampaignVehicles resolves seven ground identifiers, including cinematic and MP-named swoops, without a fighter definition (dec19491f).",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-fighter-failure",
+              "bindings": {
+                "game/FighterNPC.cpp:FighterDamageRoutine": [],
+                "game/FighterNPC.cpp:FighterNoseMalfunctionCheck": [],
+                "game/FighterNPC.cpp:FighterWingMalfunctionCheck": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "An unsupported NPC_type increments deferredVehicles before the actor is emitted. The surviving RunPrePhysics ground branches cannot dispatch fighter failure on a fighter.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-fighter-failure"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "FighterDamageRoutine - Change fighter control after component damage and evaluate wing and nose malfunction conditions. WriteCampaignVehicles defers fighter profiles. Ground mounts do not exercise wing and nose malfunctions.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-fighter-failure"
+            }
           },
           "source": [
             "game/FighterNPC.cpp:FighterDamageRoutine",
@@ -1455148,9 +1455465,26 @@
         "jk3mp": {
           "reference": "jkx-vehicle-source-inventory.md#implementation-vehicle-fighter-failure",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "FighterDamageRoutine, FighterNoseMalfunctionCheck, FighterWingMalfunctionCheck. Needs a multiplayer vehicle instance. The shared mount class accepts Academy SP or a legacy Outcast SP walker only (Mount.cpp, 2fb82fca5 and c7bfcd699).",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-fighter-failure",
+              "bindings": {
+                "game/FighterNPC.c:FighterDamageRoutine": [],
+                "game/FighterNPC.c:FighterNoseMalfunctionCheck": [],
+                "game/FighterNPC.c:FighterWingMalfunctionCheck": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "WriteCampaignVehicles returns before entity iteration for multiplayerArena (ccf566867). Even a manually placed campaign mount posts EV_Remove in Spawn before RunPrePhysics can dispatch fighter failure.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-fighter-failure"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "FighterDamageRoutine - Change fighter control after component damage and evaluate wing and nose malfunction conditions. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for fighter-failure.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-fighter-failure"
+            }
           },
           "source": [
             "game/FighterNPC.c:FighterDamageRoutine",
@@ -1455176,9 +1455510,24 @@
         "jk2sp": {
           "reference": "jkx-vehicle-source-inventory.md#implementation-vehicle-flight-control",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "PM_FlyVehicleMove. Requires an Academy aircraft. WriteCampaignVehicles resolves seven ground identifiers, including cinematic and MP-named swoops, without a fighter definition (dec19491f).",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-flight-control",
+              "bindings": {
+                "game/bg_pmove.cpp:PM_FlyVehicleMove": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "An unsupported NPC_type increments deferredVehicles before the actor is emitted. The surviving RunPrePhysics ground branches cannot dispatch flight control on a fighter.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-flight-control"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "Pmove routes FLY_VEHICLE to PM_FlyVehicleMove from vehicleModel. Academy hover support is a separate extension. The vehicleModel writer is G_PilotXWing, guarded by CheatsOk. The legacy AT-ST path does not create that experimental spacecraft, so PM_FlyVehicleMove has no supported vehicle owner.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-flight-control"
+            }
           },
           "source": [
             "game/bg_pmove.cpp:PM_FlyVehicleMove"
@@ -1455226,9 +1455575,28 @@
         "jk3mp": {
           "reference": "jkx-vehicle-source-inventory.md#implementation-vehicle-flight-control",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "PM_FlyVehicleMove, PM_HoverTrace, PM_SetVehicleAngles, PM_VehForcedTurning, PM_pitch_roll_for_slope. Needs a multiplayer vehicle instance. The shared mount class accepts Academy SP or a legacy Outcast SP walker only (Mount.cpp, 2fb82fca5 and c7bfcd699).",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-flight-control",
+              "bindings": {
+                "game/bg_pmove.c:PM_FlyVehicleMove": [],
+                "game/bg_pmove.c:PM_HoverTrace": [],
+                "game/bg_pmove.c:PM_SetVehicleAngles": [],
+                "game/bg_pmove.c:PM_VehForcedTurning": [],
+                "game/bg_pmove.c:PM_pitch_roll_for_slope": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "WriteCampaignVehicles returns before entity iteration for multiplayerArena (ccf566867). Even a manually placed campaign mount posts EV_Remove in Spawn before RunPrePhysics can dispatch flight control.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-flight-control"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "PM_FlyVehicleMove - Sample hover support, orient the vehicle and enforce controlled turns during vehicle pmove. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for flight-control.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-flight-control"
+            }
           },
           "source": [
             "game/bg_pmove.c:PM_FlyVehicleMove",
@@ -1455536,9 +1455904,25 @@
         "jk3mp": {
           "reference": "jkx-vehicle-source-inventory.md#implementation-vehicle-hyperspace",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "PM_VehFaceHyperspacePoint@1, PM_VehFaceHyperspacePoint@2. Needs a multiplayer vehicle instance. The shared mount class accepts Academy SP or a legacy Outcast SP walker only (Mount.cpp, 2fb82fca5 and c7bfcd699).",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-hyperspace",
+              "bindings": {
+                "game/bg_pmove.c:PM_VehFaceHyperspacePoint@1": [],
+                "game/bg_pmove.c:PM_VehFaceHyperspacePoint@2": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "WriteCampaignVehicles returns before entity iteration for multiplayerArena (ccf566867). Even a manually placed campaign mount posts EV_Remove in Spawn before RunPrePhysics can dispatch hyperspace.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-hyperspace"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "PM_VehFaceHyperspacePoint@1 - Constrain ship facing to the hyperspace target before the transfer. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for hyperspace.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-hyperspace"
+            }
           },
           "source": [
             "game/bg_pmove.c:PM_VehFaceHyperspacePoint@1",
@@ -1455604,9 +1455988,29 @@
         "jk3mp": {
           "reference": "jkx-vehicle-source-inventory.md#implementation-vehicle-mounted-aim",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "BG_VehTraceFromCamPos, PM_VehicleViewAngles, G_EstimateCamPos, WP_GetVehicleCamPos, WP_VehCheckTraceFromCamPos, WP_VehLeadCrosshairVeh. Needs a multiplayer vehicle instance. The shared mount class accepts Academy SP or a legacy Outcast SP walker only (Mount.cpp, 2fb82fca5 and c7bfcd699).",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-mounted-aim",
+              "bindings": {
+                "game/bg_pmove.c:BG_VehTraceFromCamPos": [],
+                "game/bg_pmove.c:PM_VehicleViewAngles": [],
+                "game/g_weapon.c:G_EstimateCamPos": [],
+                "game/g_weapon.c:WP_GetVehicleCamPos": [],
+                "game/g_weapon.c:WP_VehCheckTraceFromCamPos": [],
+                "game/g_weapon.c:WP_VehLeadCrosshairVeh": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "WriteCampaignVehicles returns before entity iteration for multiplayerArena (ccf566867). Even a manually placed campaign mount posts EV_Remove in Spawn before RunPrePhysics can dispatch mounted aim.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-mounted-aim"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "WP_VehCheckTraceFromCamPos checks the pilot and camera path and WP_VehLeadCrosshairVeh adjusts for moving targets. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for mounted-aim.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-mounted-aim"
+            }
           },
           "source": [
             "game/bg_pmove.c:BG_VehTraceFromCamPos",
@@ -1456123,9 +1456527,29 @@
         "jk3mp": {
           "reference": "jkx-vehicle-source-inventory.md#implementation-vehicle-mounted-fire",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "FireVehicleWeapon, G_VehMuzzleFireFX, WP_CalcVehMuzzle, WP_FireVehicleWeapon, WP_TouchVehMissile, WP_VehWeapSetSolidToOwner. Needs a multiplayer vehicle instance. The shared mount class accepts Academy SP or a legacy Outcast SP walker only (Mount.cpp, 2fb82fca5 and c7bfcd699).",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-mounted-fire",
+              "bindings": {
+                "game/g_weapon.c:FireVehicleWeapon": [],
+                "game/g_weapon.c:G_VehMuzzleFireFX": [],
+                "game/g_weapon.c:WP_CalcVehMuzzle": [],
+                "game/g_weapon.c:WP_FireVehicleWeapon": [],
+                "game/g_weapon.c:WP_TouchVehMissile": [],
+                "game/g_weapon.c:WP_VehWeapSetSolidToOwner": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "WriteCampaignVehicles returns before entity iteration for multiplayerArena (ccf566867). Even a manually placed campaign mount posts EV_Remove in Spawn before RunPrePhysics can dispatch mounted fire.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-mounted-fire"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "FireVehicleWeapon - Compute the configured muzzle, dispatch the mounted shot and set missile ownership or impact behavior. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for mounted-fire.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-mounted-fire"
+            }
           },
           "source": [
             "game/g_weapon.c:FireVehicleWeapon",
@@ -1456650,9 +1457074,35 @@
         "jk3mp": {
           "reference": "jkx-vehicle-source-inventory.md#implementation-vehicle-rider-pose",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "AnimateRiders, AnimateVehicle, AttachRidersGeneric, Animate, AttachRiders, FighterStorePilotViewAngles, Ghost, UnGhost, UpdateRider, Vehicle_SetAnim. Needs a multiplayer vehicle instance. The shared mount class accepts Academy SP or a legacy Outcast SP walker only (Mount.cpp, 2fb82fca5 and c7bfcd699).",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-rider-pose",
+              "bindings": {
+                "game/AnimalNPC.c:AnimateRiders": [],
+                "game/SpeederNPC.c:AnimateRiders": [],
+                "game/SpeederNPC.c:AnimateVehicle": [],
+                "game/WalkerNPC.c:AnimateVehicle": [],
+                "game/bg_vehicleLoad.c:AttachRidersGeneric": [],
+                "game/g_vehicles.c:Animate": [],
+                "game/g_vehicles.c:AttachRiders": [],
+                "game/g_vehicles.c:FighterStorePilotViewAngles": [],
+                "game/g_vehicles.c:Ghost": [],
+                "game/g_vehicles.c:UnGhost": [],
+                "game/g_vehicles.c:UpdateRider": [],
+                "game/g_vehicles.c:Vehicle_SetAnim": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "WriteCampaignVehicles returns before entity iteration for multiplayerArena (ccf566867). Even a manually placed campaign mount posts EV_Remove in Spawn before RunPrePhysics can dispatch rider pose.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-rider-pose"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "AttachRiders and AnimateRiders handle ride poses. Walker AnimateVehicle has gameplay animation logic but Speeder AnimateVehicle is empty. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for rider-pose.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-rider-pose"
+            }
           },
           "source": [
             "game/AnimalNPC.c:AnimateRiders",
@@ -1457995,9 +1458445,26 @@
         "jk3mp": {
           "reference": "jkx-vehicle-source-inventory.md#implementation-vehicle-rider-weapon",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "PM_GetOkWeaponForVehicle, PM_VehicleWeaponAnimate, PM_WeaponOkOnVehicle. Needs a multiplayer vehicle instance. The shared mount class accepts Academy SP or a legacy Outcast SP walker only (Mount.cpp, 2fb82fca5 and c7bfcd699).",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-rider-weapon",
+              "bindings": {
+                "game/bg_pmove.c:PM_GetOkWeaponForVehicle": [],
+                "game/bg_pmove.c:PM_VehicleWeaponAnimate": [],
+                "game/bg_pmove.c:PM_WeaponOkOnVehicle": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "WriteCampaignVehicles returns before entity iteration for multiplayerArena (ccf566867). Even a manually placed campaign mount posts EV_Remove in Spawn before RunPrePhysics can dispatch rider weapon.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-rider-weapon"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "PM_GetOkWeaponForVehicle - Choose an allowed rider weapon or fallback and manage its mounted animation. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for rider-weapon.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-rider-weapon"
+            }
           },
           "source": [
             "game/bg_pmove.c:PM_GetOkWeaponForVehicle",
@@ -1459286,9 +1459753,24 @@
         "jk3sp": {
           "reference": "jkx-vehicle-source-inventory.md#implementation-vehicle-shield-state",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "G_VehUpdateShields. The ground profiles provide health without the separate maximum and current shield state needed for the retail decile.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-shield-state",
+              "bindings": {
+                "game/g_vehicles.cpp:G_VehUpdateShields": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "WriteCampaignVehicles selects ground profiles (dec19491f). RunPrePhysics has no fighter shield source from which to update the visible fraction.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-shield-state"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "G_VehUpdateShields - Translate current vehicle shield strength into presentation state at initialization and after damage. G_VehUpdateShields requires positive configured shields and transmits remaining tenths. The ground vehicle import and Mount state do not supply a shield capacity. Fighter profiles are deferred.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-shield-state"
+            }
           },
           "source": [
             "game/g_vehicles.cpp:G_VehUpdateShields"
@@ -1459302,9 +1459784,24 @@
         "jk3mp": {
           "reference": "jkx-vehicle-source-inventory.md#implementation-vehicle-shield-state",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "G_VehUpdateShields. Needs a multiplayer vehicle instance. The shared mount class accepts Academy SP or a legacy Outcast SP walker only (Mount.cpp, 2fb82fca5 and c7bfcd699).",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-shield-state",
+              "bindings": {
+                "game/g_vehicles.c:G_VehUpdateShields": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "WriteCampaignVehicles returns before entity iteration for multiplayerArena (ccf566867). Even a manually placed campaign mount posts EV_Remove in Spawn before RunPrePhysics can dispatch shield state.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-shield-state"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "G_VehUpdateShields - Translate current vehicle shield strength into presentation state at initialization and after damage. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for shield-state.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-shield-state"
+            }
           },
           "source": [
             "game/g_vehicles.c:G_VehUpdateShields"
@@ -1459346,8 +1459843,19 @@
         "jk3sp": {
           "reference": "jkx-vehicle-source-inventory.md#implementation-vehicle-spawn-activation",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "NPC_VehicleSpawnUse. The importer emits immediate vehicles only. Event_Mount belongs to an existing seat, with no deferred spawner.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-spawn-activation",
+              "bindings": {
+                "game/NPC_spawn.cpp:NPC_VehicleSpawnUse": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "WriteCampaignVehicles increments deferredVehicles and continues for a targetnamed NPC_Vehicle or any spawnscript (dec19491f). The target chain has no vehicle creation callback to invoke.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-spawn-activation"
+            },
             "behavior": {
               "result": "missing",
               "notes": "WriteCampaignVehicles counts targetnamed NPC_Vehicle and spawnscript entities as deferred and skips writing them. Event_Mount only activates existing seats.",
@@ -1459366,9 +1459874,24 @@
         "jk3mp": {
           "reference": "jkx-vehicle-source-inventory.md#implementation-vehicle-spawn-activation",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "NPC_VehicleSpawnUse. Needs a multiplayer vehicle instance. The shared mount class accepts Academy SP or a legacy Outcast SP walker only (Mount.cpp, 2fb82fca5 and c7bfcd699).",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-spawn-activation",
+              "bindings": {
+                "game/NPC_spawn.c:NPC_VehicleSpawnUse": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "WriteCampaignVehicles returns before entity iteration for multiplayerArena (ccf566867). Even a manually placed campaign mount posts EV_Remove in Spawn before RunPrePhysics can dispatch spawn activation.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-spawn-activation"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "NPC_VehicleSpawnUse - Respond to a use event for an authored vehicle spawner. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for spawn-activation.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-spawn-activation"
+            }
           },
           "source": [
             "game/NPC_spawn.c:NPC_VehicleSpawnUse"
@@ -1459410,9 +1459933,29 @@
         "jk3sp": {
           "reference": "jkx-vehicle-source-inventory.md#implementation-vehicle-surface-damage",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "G_FlyVehicleDestroySurface, G_FlyVehicleImpactDir, G_FlyVehicleSurfaceDestruction, G_SetVehDamageFlags, G_ShipSurfaceForSurfName, G_VehicleSetDamageLocFlags. Requires an Academy aircraft. WriteCampaignVehicles resolves seven ground identifiers, including cinematic and MP-named swoops, without a fighter definition (dec19491f).",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-surface-damage",
+              "bindings": {
+                "game/g_vehicles.cpp:G_FlyVehicleDestroySurface": [],
+                "game/g_vehicles.cpp:G_FlyVehicleImpactDir": [],
+                "game/g_vehicles.cpp:G_FlyVehicleSurfaceDestruction": [],
+                "game/g_vehicles.cpp:G_SetVehDamageFlags": [],
+                "game/g_vehicles.cpp:G_ShipSurfaceForSurfName": [],
+                "game/g_vehicles.cpp:G_VehicleSetDamageLocFlags": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "An unsupported NPC_type increments deferredVehicles before the actor is emitted. The surviving RunPrePhysics ground branches cannot dispatch surface damage on a fighter.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-surface-damage"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "G_FlyVehicleDestroySurface - Resolve the impacted region, update damage flags and detach qualifying ship surfaces on destructive hits. WriteCampaignVehicles defers fighter profiles. Ground mounts do not exercise impact-driven ship surface loss.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-surface-damage"
+            }
           },
           "source": [
             "game/g_vehicles.cpp:G_FlyVehicleDestroySurface",
@@ -1459431,9 +1459974,29 @@
         "jk3mp": {
           "reference": "jkx-vehicle-source-inventory.md#implementation-vehicle-surface-damage",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "G_FlyVehicleDestroySurface, G_FlyVehicleImpactDir, G_FlyVehicleSurfaceDestruction, G_SetVehDamageFlags, G_ShipSurfaceForSurfName, G_VehicleSetDamageLocFlags. Needs a multiplayer vehicle instance. The shared mount class accepts Academy SP or a legacy Outcast SP walker only (Mount.cpp, 2fb82fca5 and c7bfcd699).",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-surface-damage",
+              "bindings": {
+                "game/g_vehicles.c:G_FlyVehicleDestroySurface": [],
+                "game/g_vehicles.c:G_FlyVehicleImpactDir": [],
+                "game/g_vehicles.c:G_FlyVehicleSurfaceDestruction": [],
+                "game/g_vehicles.c:G_SetVehDamageFlags": [],
+                "game/g_vehicles.c:G_ShipSurfaceForSurfName": [],
+                "game/g_vehicles.c:G_VehicleSetDamageLocFlags": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "WriteCampaignVehicles returns before entity iteration for multiplayerArena (ccf566867). Even a manually placed campaign mount posts EV_Remove in Spawn before RunPrePhysics can dispatch surface damage.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-surface-damage"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "G_FlyVehicleDestroySurface - Resolve the impacted region, update damage flags and detach qualifying ship surfaces on destructive hits. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for surface-damage.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-surface-damage"
+            }
           },
           "source": [
             "game/g_vehicles.c:G_FlyVehicleDestroySurface",
@@ -1460255,9 +1460818,28 @@
         "jk3mp": {
           "reference": "jkx-vehicle-source-inventory.md#implementation-vehicle-turret-aim",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "VEH_TurretAim, VEH_TurretAnglesToEnemy, VEH_TurretCheckFire, VEH_TurretFindEnemies, VEH_TurretThink. Needs a multiplayer vehicle instance. The shared mount class accepts Academy SP or a legacy Outcast SP walker only (Mount.cpp, 2fb82fca5 and c7bfcd699).",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-turret-aim",
+              "bindings": {
+                "game/g_vehicleTurret.c:VEH_TurretAim": [],
+                "game/g_vehicleTurret.c:VEH_TurretAnglesToEnemy": [],
+                "game/g_vehicleTurret.c:VEH_TurretCheckFire": [],
+                "game/g_vehicleTurret.c:VEH_TurretFindEnemies": [],
+                "game/g_vehicleTurret.c:VEH_TurretThink": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "WriteCampaignVehicles returns before entity iteration for multiplayerArena (ccf566867). Even a manually placed campaign mount posts EV_Remove in Spawn before RunPrePhysics can dispatch turret aim.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-turret-aim"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "VEH_TurretAim - Select, track and fire at vehicle turret targets. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for turret-aim.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-turret-aim"
+            }
           },
           "source": [
             "game/g_vehicleTurret.c:VEH_TurretAim",
@@ -1460312,9 +1460894,24 @@
         "jk3mp": {
           "reference": "jkx-vehicle-source-inventory.md#implementation-vehicle-turret-passenger",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "VEH_TurretObeyPassengerControl. Needs a multiplayer vehicle instance. The shared mount class accepts Academy SP or a legacy Outcast SP walker only (Mount.cpp, 2fb82fca5 and c7bfcd699).",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-turret-passenger",
+              "bindings": {
+                "game/g_vehicleTurret.c:VEH_TurretObeyPassengerControl": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "WriteCampaignVehicles returns before entity iteration for multiplayerArena (ccf566867). Even a manually placed campaign mount posts EV_Remove in Spawn before RunPrePhysics can dispatch turret passenger.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-turret-passenger"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "VEH_TurretObeyPassengerControl - Transfer turret control to a passenger. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for turret-passenger.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-turret-passenger"
+            }
           },
           "source": [
             "game/g_vehicleTurret.c:VEH_TurretObeyPassengerControl"
@@ -1461298,9 +1461895,24 @@
         "jk3mp": {
           "reference": "jkx-vehicle-source-inventory.md#implementation-vehicle-walker-pose",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "BG_G2ATSTAngles. Needs a multiplayer vehicle instance. The shared mount class accepts Academy SP or a legacy Outcast SP walker only (Mount.cpp, 2fb82fca5 and c7bfcd699).",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-walker-pose",
+              "bindings": {
+                "game/bg_pmove.c:BG_G2ATSTAngles": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "WriteCampaignVehicles returns before entity iteration for multiplayerArena (ccf566867). Even a manually placed campaign mount posts EV_Remove in Spawn before RunPrePhysics can dispatch walker pose.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-walker-pose"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "BG_G2ATSTAngles - Resolve walker rig orientation for client and server pose construction. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for walker-pose.",
+              "evidence": "jkx-vehicle-source-inventory.md#implementation-vehicle-walker-pose"
+            }
           },
           "source": [
             "game/bg_pmove.c:BG_G2ATSTAngles"
