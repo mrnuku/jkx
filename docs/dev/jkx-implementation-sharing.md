@@ -119,3 +119,11 @@ The remaining reviews start at `64a3652d1` on 2026-12-18 and cover individual ti
 - Slow fall uses a campaign flag or an MP wall clock. The 500 ms cutoff belongs to MP. The three-variant comparison excludes Outcast SP without implying the shared gravity code cannot run there.
 - Both campaigns initialize the script program and support camera vectors. Kejim grants the crystal runner switch. Academy supplies the navigation insertion, character selection and mission selection requests.
 - Legacy walkers use `DriveATST` and `FireATST`. Configured Academy mounts instead process seat input, rider attachment, hover and weapon recharge through the nonlegacy path.
+
+## World and presentation boundaries
+
+- In Classic MP the Outcast draw path returns before pickup lookup. Academy evaluates the deadline and icon gate, but the reviewed arena items supply no icon and the battery pickup is campaign-only. The MP fade itself remains inactive.
+- A single door can reach native team synchronization without propagating state to another leaf. Kejim Base supplies linked leaves. Academy conversion defers team doors and rejects the authored lock flag, leaving the mapped Academy MP unlock and multi-leaf decisions inactive.
+- The retained rendering loop supports both modes. A particular text binding may still have only one producer. For example, the weapon selector text binding here is Outcast campaign data (`38bdc6872`).
+
+The [variant breakdown](jkx-sourcemap.md#sharing-by-variant) counts active mapped decisions per participant. A three-variant decision can supply a same-mode counterpart to two participants and other sharing to the third. The same target can therefore appear in more than one row.
