@@ -2160,3 +2160,670 @@ Join the gun callbacks in weapon.emplaced-damage. The E-Web pair now belongs to 
 - **JK3MP** · uncertain · See weapon.emplaced-damage for the corresponding fixed gun callbacks.
 
 Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
+
+## Retail-first implementation review
+
+Source comparison against `3f31f11e2`. Each block names the primary implementation under review. The linked scope lists the retail functions and variant exclusions. A primary owner does not establish a one-to-one binding for every helper. Runtime tests and unconfirmed axes remain separate.
+
+### Implementation world-activation-state
+
+[Enable or inhibit named entities](#scope-world-activation-state)
+
+- **JK2SP, JK3SP** · partial · `world.activation-state.sp.owner1` · `src/game/jkx/sp/script/Relay.cpp:jkxRelay::Event_UseGo`. The set_active branch updates named runners, relays, emplacements and selected triggers, then returns. Other receiver types are filtered out before the write.
+- **JK3MP** · missing. The relay returns in MP. SiegeTarget forwards named targets but does not apply the SET_INACTIVE change to receivers.
+
+### Implementation world-asteroid-field
+
+[Maintain the asteroid field population](#scope-world-asteroid-field)
+
+- **JK3MP** · blocked. The arena importer does not admit trigger_asteroid_field. Verify population with the deferred ship encounter and its projectile model dependencies.
+
+### Implementation world-beacon
+
+[Deploy and update a model beacon](#scope-world-beacon)
+
+- **JK3SP** · missing. ReadAcademyScenery skips misc_model_beacon at class admission. It creates no use callback to deploy or update the beacon.
+
+### Implementation world-bobbing
+
+[Start and suspend bobbing motion](#scope-world-bobbing)
+
+- **JK2SP, JK2MP, JK3SP, JK3MP** · missing. No func_bobbing admission in the map entity passes. Native idBobber can oscillate but the imported brush never receives its periodic movement or toggle.
+
+### Implementation world-breakable-model
+
+[Resolve breakable model use and destruction](#scope-world-breakable-model)
+
+- **JK2SP, JK3SP** · partial · `world.breakable-model.sp.owner1` · `src/game/Misc.cpp:idDamagable::BecomeBroken`. The campaign breakable branch latches broken before playing effects and firing source targets. Only selected models have bindings. Check pain callbacks and alternate models separately.
+- **JK3MP** · missing. ReadAcademyScenery accepts selected campaign props. The Siege brush death path does not install a general misc_model_breakable use and damage handler.
+
+### Implementation world-button
+
+[Admit button contact before mover travel](#scope-world-button)
+
+- **JK2SP, JK2MP, JK3SP, JK3MP** · missing. The brush importer admits selected platforms, doors and triggers but skips func_button. Activator filtering for a button cannot run on the resulting static geometry.
+
+### Implementation world-cargo-death
+
+[Handle barrel and small cargo destruction](#scope-world-cargo-death)
+
+- **JK2SP** · partial · `world.cargo-death.sp.owner1` · `src/game/Misc.cpp:idDamagable::BecomeBroken`. WriteCollisionMap emits cargo and named drop targets for health, shield, bacta and batteries. BecomeBroken triggers the release once. Other barrel variants need a separate model and drop check.
+- **JK3SP** · missing. ReadAcademyScenery does not create cargo drops for misc_model_cargo_small. The Outcast cargo bundle is reached through PrepareCampaignRunners.
+
+### Implementation world-counter
+
+[Consume counter activations before firing targets](#scope-world-counter)
+
+- **JK2SP, JK3SP** · partial · `world.counter.sp.owner1` · `src/game/jkx/sp/script/Relay.cpp:jkxRelay::Event_Activate`. Decrement before Event_UseGo, choose counter_target2 while positive and latch nextUse at the final use. The importer rejects bounceCount and does not establish reusable counter behavior.
+- **JK3MP** · partial · `world.counter.mp.owner2` · `src/game/jkx/jk3mp/SiegeTarget.cpp:jkxSiegeTarget::UseTargets`. Server activation rejects exhausted or reentrant counters and decrements before choosing target2 or the final target. This covers Siege counters only.
+
+### Implementation world-crystal-crate
+
+[Expose crystal crate ammunition on damage](#scope-world-crystal-crate)
+
+- **JK2SP, JK3SP** · missing. The campaign importers do not create misc_crystal_crate damage and pickup triggers. A breakable scenery model alone never activates an ammunition volume.
+
+### Implementation world-crystal-reserve
+
+[Select the default crystal ammunition reserve](#scope-world-crystal-reserve)
+
+- **JK2SP, JK3SP** · missing. CrystalAmmoSettings supplies a difficulty fallback at crate spawn. The cargo drop list selects fixed item classes and lacks a difficulty-dependent crystal reserve.
+
+### Implementation world-damage-box
+
+[Forward damage from auxiliary hit volumes](#scope-world-damage-box)
+
+- **JK2MP, JK3MP** · open. Inspect vehicle hit proxies and parent pain forwarding. Per-location actor damage is insufficient evidence of independent linked damage boxes.
+
+### Implementation world-delay
+
+[Schedule delayed activation](#scope-world-delay)
+
+- **JK2SP** · partial · `world.delay.sp.owner1` · `src/game/jkx/sp/script/Relay.cpp:jkxRelay::Event_Activate`. PrepareCampaignRunners recognizes target_delay. Retrigger cancels the previous delayed event and reposts with its activator. Randomized delay and repeat ordering need comparison.
+- **JK2MP, JK3MP** · missing. Neither arena path installs a target_delay receiver. The SP relay rejects multiplayer before reading delay.
+- **JK3SP** · missing. ReadAcademyScenery skips target_delay. The campaign relay can delay an existing request but does not receive this entity from Academy maps.
+
+### Implementation world-distance-trigger
+
+[Gate use on separation between named entities](#scope-world-distance-trigger)
+
+- **JK2SP, JK3SP** · missing. The script relay follows named outputs directly. No trigger_entdist receiver compares the two target positions to conditionally fire them.
+
+### Implementation world-door-lock
+
+[Lock a linked set of doors](#scope-world-door-lock)
+
+- **JK2SP, JK3SP, JK3MP** · open. Q4 idDoor::Lock can change a lock. Trace an active imported LockDoors request across all leaves before attributing the retail chain operation.
+
+### Implementation world-door-obstruction
+
+[Handle an obstructed door](#scope-world-door-obstruction)
+
+- **JK2SP, JK3SP** · partial · `world.door-obstruction.sp.owner1` · `src/game/Mover.cpp:idDoor::Event_TeamBlocked`. Q4 handles disposable blockers before reversal and exempts crushers. Key-preservation exceptions and crush policy need comparison on each converted door path.
+- **JK2MP** · open. idDoor::Event_TeamBlocked is available in Q4. The Outcast arena path skips both campaign runner creation and Academy scenery. Confirm a live arena receiver before assigning this decision.
+- **JK3MP** · partial · `world.door-obstruction.mp.owner2` · `src/game/Mover.cpp:idDoor::Event_TeamBlocked`. Q4 handles disposable blockers before reversal and exempts crushers. Key-preservation exceptions and crush policy need comparison on each converted door path.
+
+### Implementation world-door-passability
+
+[Classify traversable doors](#scope-world-door-passability)
+
+- **JK2SP, JK3SP** · implemented · `world.door-passability.sp.owner1` · `src/game/jkx/sp/Door.h:EntIsUnlockedDoor`. Roll clearance resolves the mover master, filters active named triggers and rejects locked, no-touch, use-only or Force-only doors. Academy permits the trigger_once path. See a4146a08c.
+- **JK3MP** · open. EntIsUnlockedDoor is called from sp/Roll.inl. Verify the Academy prediction and server navigation consumers independently.
+
+### Implementation world-door-touch
+
+[Filter touches before opening a door](#scope-world-door-touch)
+
+- **JK2SP, JK3SP** · partial · `world.door-touch.sp.owner1` · `src/game/Mover.cpp:idDoor::Event_Touch`. Enabled door triggers reject locked, no-touch and opening states before use. Verify activator and team filters separately from locked-sound contact.
+- **JK2MP** · open. idDoor::Event_Touch is available in Q4. The Outcast arena path skips both campaign runner creation and Academy scenery. Confirm a live arena receiver before assigning this decision.
+- **JK3MP** · partial · `world.door-touch.mp.owner2` · `src/game/Mover.cpp:idDoor::Event_Touch`. Enabled door triggers reject locked, no-touch and opening states before use. Verify activator and team filters separately from locked-sound contact.
+
+### Implementation world-door-trigger
+
+[Build a door touch region for the linked master](#scope-world-door-trigger)
+
+- **JK2SP, JK3SP** · partial · `world.door-trigger.sp.owner1` · `src/game/Mover.cpp:idDoor::Event_SpawnDoorTrigger`. The native door examines its activation chain and constructs a touch region. Resolve retail padding and owner selection separately for explicit and implicit triggers.
+- **JK2MP** · open. idDoor::Event_SpawnDoorTrigger is available in Q4. The Outcast arena path skips both campaign runner creation and Academy scenery. Confirm a live arena receiver before assigning this decision.
+- **JK3MP** · partial · `world.door-trigger.mp.owner2` · `src/game/Mover.cpp:idDoor::Event_SpawnDoorTrigger`. The native door examines its activation chain and constructs a touch region. Resolve retail padding and owner selection separately for explicit and implicit triggers.
+
+### Implementation world-dynamic-light
+
+[Initialize the dynamic light clock](#scope-world-dynamic-light)
+
+- **JK2SP, JK3SP** · missing. Converted light volumes have no misc_dlight runtime initializer. Baking a light does not start the authored emission clock.
+
+### Implementation world-escape-trigger
+
+[Activate an authored escape target](#scope-world-escape-trigger)
+
+- **JK3MP** · missing. SiegeTarget handles objectives and relay targets without a target_escapetrig entry. Escape activation therefore cannot complete via that class.
+
+### Implementation world-eweb-use
+
+[Admit and position an E-Web operator](#scope-world-eweb-use)
+
+- **JK3SP** · blocked. JKX handles fixed emplacement control. Verify portable E-Web placement and the user attachment before crediting this distinct mount path.
+
+### Implementation world-faller
+
+[Schedule falling entities and resolve impacts](#scope-world-faller)
+
+- **JK3MP** · missing. The Academy arena entity filter skips misc_faller. No timed child spawn or impact callback is emitted.
+
+### Implementation world-friction-target
+
+[Change friction on activation](#scope-world-friction-target)
+
+- **JK2SP, JK3SP** · missing. Neither campaign binds target_friction_change to an activation event. Player movement friction cannot receive the authored change.
+
+### Implementation world-gametype-item
+
+[Admit team-specific game items](#scope-world-gametype-item)
+
+- **JK3MP** · open. Trace Siege objective item import and team validation back to gametype_item specifically. An item with a team key alone does not establish this path.
+
+### Implementation world-gas-tank
+
+[Emit timed jets from damaged gas tanks](#scope-world-gas-tank)
+
+- **JK2SP** · partial · `world.gas-tank.sp.owner1` · `src/game/Misc.cpp:idDamagable::BecomeBroken`. A gas tank becomes a damageable model with splash damage and one terminal effect. The broken latch prevents treating that event as a repeating random jet.
+- **JK3SP** · missing. The Academy scenery pass skips misc_gas_tank. Outcast gas-tank conversion is isolated in PrepareCampaignRunners.
+
+### Implementation world-glass-fracture
+
+[Fracture glass on use or lethal damage](#scope-world-glass-fracture)
+
+- **JK2SP** · partial · `world.glass-fracture.sp.owner1` · `src/game/Misc.cpp:idDamagable::BecomeBroken`. Supported glass brushes emit breakable_glass and a shatter effect. The campaign handler retires the collision and fires the target. Custom pane and use conditions remain limited.
+- **JK2MP, JK3SP, JK3MP** · missing. The dedicated func_glass import is in the Outcast campaign path. Neither an Academy func_breakable nor an arena shader installs that pane-specific use and fracture request.
+
+### Implementation world-gravity-target
+
+[Change gravity on activation](#scope-world-gravity-target)
+
+- **JK2SP, JK3SP** · missing. Level gravity is resolved at load. Neither campaign binds target_gravity_change to change it later on activation.
+
+### Implementation world-health-station
+
+[Supply health through a recharge station](#scope-world-health-station)
+
+- **JK2SP, JK2MP, JK3SP, JK3MP** · missing. FloorStation::Event_Use selects shields or ammunition only. The arena pickup path grants instantaneous health without the station transfer loop.
+
+### Implementation world-holocron
+
+[Release and respawn world Holocrons](#scope-world-holocron)
+
+- **JK2MP, JK3MP** · blocked. The Holocron ruleset and its held-power lifecycle are unavailable. Ordinary pickup respawn cannot verify release of a held holocron.
+
+### Implementation world-hull-clearance
+
+[Find clearance for a requested hull](#scope-world-hull-clearance)
+
+- **JK2SP, JK3SP, JK3MP** · open. Check destination hull adjustment before teleport. KillBox damage after placement and TrySolid retry on an occupied object are separate decisions.
+
+### Implementation world-hurt-trigger
+
+[Gate repeated damage from a hurt volume](#scope-world-hurt-trigger)
+
+- **JK2SP, JK3SP** · partial · `world.hurt-trigger.sp.owner1` · `src/game/Trigger.cpp:idTrigger_Hurt::Event_Touch`. Q4 checks the next damage time. JKX adds inactive, damageable and dead-victim checks for coolant and falling hazards. Other trigger flags remain unverified.
+- **JK2MP** · open. Verify the arena actually emits trigger_hurt for the Outcast server before crediting the native damage callback.
+- **JK3MP** · partial · `world.hurt-trigger.mp.owner2` · `src/game/Trigger.cpp:idTrigger_Hurt::Event_Touch`. Q4 supplies touch and damage debounce. JKX returns after StartFallingToDeath before advancing nextTime so another player can also fall. Check reset and toggling for other damage volumes.
+
+### Implementation world-hyperspace
+
+[Start ship hyperspace transit](#scope-world-hyperspace)
+
+- **JK3MP** · blocked. Hyperspace transit requires the deferred MP vehicle path and ship destination bindings.
+
+### Implementation world-ion-cannon
+
+[Control an ion cannon through use and death](#scope-world-ion-cannon)
+
+- **JK2SP, JK3SP** · missing. The map importers omit misc_ion_cannon. A turret attack cannot replace the authored cannon toggle and death callbacks.
+
+### Implementation world-laser
+
+[Toggle and trace an active target laser](#scope-world-laser)
+
+- **JK2SP, JK2MP, JK3SP, JK3MP** · open. jkxFixedBeam handles converted beam effects. Trace a target_laser source to that owner before attributing continuous damage and obstruction behavior.
+
+### Implementation world-laser-arm
+
+[Start a laser arm and schedule its shots](#scope-world-laser-arm)
+
+- **JK2SP, JK3SP** · missing. No misc_laser_arm admission or arm-specific firing sequence in the campaign runner conversion. Fixed beams do not animate the arm.
+
+### Implementation world-level-defaults
+
+[Apply worldspawn defaults before class dispatch](#scope-world-level-defaults)
+
+- **JK2SP, JK3SP** · partial · `world.level-defaults.sp.owner1` · `src/game/Game_local.cpp:idGameLocal::LoadMap`. Q4 parses the map before script startup. JKX resolves title from entity zero and separates campaign state there. Compare additional worldspawn defaults independently of title.
+- **JK2MP, JK3MP** · partial · `world.level-defaults.mp.owner2` · `src/game/Game_local.cpp:idGameLocal::LoadMap`. Q4 parses the map before script startup. JKX resolves title from entity zero and separates campaign state there. Compare additional worldspawn defaults independently of title.
+
+### Implementation world-light-owner
+
+[Bind a dynamic light to its named owner](#scope-world-light-owner)
+
+- **JK2SP, JK3SP** · missing. The missing misc_dlight binding also removes its deferred ownername lookup. Static light placement cannot follow a moving owner.
+
+### Implementation world-light-switch
+
+[Switch named light styles](#scope-world-light-switch)
+
+- **JK2SP, JK3SP, JK3MP** · open. Investigate named lightstyle registration separately from the native light toggle. The lighting converter emits authored and derived volumes, which does not establish a style index.
+
+### Implementation world-lightning-strike
+
+[Schedule environmental lightning strikes](#scope-world-lightning-strike)
+
+- **JK3MP** · missing. ReadAcademyScenery omits trigger_lightningstrike. No repeated map strike is scheduled through the Force attack path.
+
+### Implementation world-map-shooter
+
+[Launch projectiles from activated map shooters](#scope-world-map-shooter)
+
+- **JK2SP, JK2MP, JK3SP, JK3MP** · missing. Entity admission lacks the retail shooter classes. A player or NPC projectile launcher cannot fire on target activation without a map shooter owner.
+
+### Implementation world-map-turret
+
+[Acquire and fire from a map turret](#scope-world-map-turret)
+
+- **JK2SP** · partial · `world.map-turret.sp.owner1` · `src/game/jkx/ai/CeilingTurret.cpp:jkxCeilingTurret::Think`. Kejim turret conversion connects tracking, barrel pitch and firing to the ceiling turret. Other base and head variants remain unestablished. See a34de17f2.
+- **JK3SP, JK3MP** · missing. ReadAcademyScenery skips ordinary misc_turret and misc_ns_turret. The ceiling turret binding is scoped to the Outcast encounters.
+
+### Implementation world-marker-expiry
+
+[Expire temporary origin markers](#scope-world-marker-expiry)
+
+- **JK2SP, JK3SP** · open. The converter resolves selected info_null references while generating bindings. Check when each consumer releases the temporary marker before crediting deferred expiry.
+
+### Implementation world-model-throw
+
+[Throw a model toward target four](#scope-world-model-throw)
+
+- **JK3SP** · missing. The Academy model pass has no target4 throw request. Ordinary target propagation cannot launch the source model toward a fourth destination.
+
+### Implementation world-model-toggle
+
+[Consume a model switch and fire its outputs](#scope-world-model-toggle)
+
+- **JK2SP, JK3SP** · partial · `world.model-toggle.sp.owner1` · `src/game/Misc.cpp:idStaticEntity::Event_Activate`. The alternate-model branch validates the new model and swaps it, then returns. The operation can toggle back without consuming a use or forwarding the model activation targets.
+
+### Implementation world-mover-push
+
+[Carry pushed entities or roll back the mover team](#scope-world-mover-push)
+
+- **JK2SP, JK3SP** · implemented · `world.mover-push.sp.owner1` · `src/game/Entity.cpp:idEntity::RunPhysics`. Parametric movement performs ClipPush. The team physics loop restores pushed positions on obstruction before notifying the blocker, preserving rollback through native Q4 execution.
+- **JK2MP** · open. idEntity::RunPhysics is available in Q4. The Outcast arena path skips both campaign runner creation and Academy scenery. Confirm a live arena receiver before assigning this decision.
+- **JK3MP** · implemented · `world.mover-push.mp.owner2` · `src/game/Entity.cpp:idEntity::RunPhysics`. Parametric movement performs ClipPush. The team physics loop restores pushed positions on obstruction before notifying the blocker, preserving rollback through native Q4 execution.
+
+### Implementation world-mover-start
+
+[Begin a delayed mover trajectory](#scope-world-mover-start)
+
+- **JK2SP, JK2MP, JK3SP, JK3MP** · open. SetMoverState can launch linear motion. Verify the actual delayed begin callback and trajectory choice for authored movers before assigning the Raven start rule.
+
+### Implementation world-mover-team-sync
+
+[Synchronize linked mover trajectories](#scope-world-mover-team-sync)
+
+- **JK2SP, JK3SP** · partial · `world.mover-team-sync.sp.owner1` · `src/game/Mover.cpp:idMover_Binary::MatchActivateTeam`. Q4 walks the activation chain and applies the same mover state and time to its members. Check initial trajectory setup on nonbinary movers.
+- **JK2MP** · open. idMover_Binary::MatchActivateTeam is available in Q4. The Outcast arena path skips both campaign runner creation and Academy scenery. Confirm a live arena receiver before assigning this decision.
+- **JK3MP** · partial · `world.mover-team-sync.mp.owner2` · `src/game/Mover.cpp:idMover_Binary::MatchActivateTeam`. Q4 walks the activation chain and applies the same mover state and time to its members. Check initial trajectory setup on nonbinary movers.
+
+### Implementation world-mover-teams
+
+[Assign mover masters and team chains](#scope-world-mover-teams)
+
+- **JK2SP, JK3SP** · partial · `world.mover-teams.sp.owner1` · `src/game/Mover.cpp:idMover_Binary::JoinActivateTeam`. Native binary movers join a master activation chain. Confirm authored team membership survives conversion outside the binary mover path.
+- **JK2MP** · open. idMover_Binary::JoinActivateTeam is available in Q4. The Outcast arena path skips both campaign runner creation and Academy scenery. Confirm a live arena receiver before assigning this decision.
+- **JK3MP** · partial · `world.mover-teams.mp.owner2` · `src/game/Mover.cpp:idMover_Binary::JoinActivateTeam`. Native binary movers join a master activation chain. Confirm authored team membership survives conversion outside the binary mover path.
+
+### Implementation world-nav-markers
+
+[Size and orient navigation goal markers](#scope-world-nav-markers)
+
+- **JK2SP, JK3SP, JK3MP** · open. Separate waypoint_navgoal size and facing from MP route waypoints. Verify each spawn-class radius and goal consumer before assigning gameplay credit.
+
+### Implementation world-origin-marker
+
+[Retain origins for later target lookup](#scope-world-origin-marker)
+
+- **JK2SP, JK2MP, JK3SP, JK3MP** · open. Check target_position and info_notnull retention after conversion. A successful compile-time target lookup need not leave a runtime marker.
+
+### Implementation world-panel-turret
+
+[Run an activated panel turret](#scope-world-panel-turret)
+
+- **JK2SP, JK3SP** · missing. No misc_panel_turret spawn path. The ceiling turret's tracking loop cannot consume a panel-specific activation or death sequence.
+
+### Implementation world-pendulum
+
+[Select pendulum period and initial phase](#scope-world-pendulum)
+
+- **JK2SP, JK2MP, JK3SP, JK3MP** · missing. The imported entity list never emits func_pendulum. Native pendulum initialization cannot select an authored period for those brushes.
+
+### Implementation world-planted-bomb
+
+[Arm a planted model bomb on use](#scope-world-planted-bomb)
+
+- **JK3SP** · missing. The Academy actor and scenery import omits misc_model_bomb_planted. Deployable commands cannot arm the map model.
+
+### Implementation world-platform
+
+[Raise and hold platforms on contact](#scope-world-platform)
+
+- **JK2SP, JK2MP, JK3SP** · missing. The converter's func_plat admission requires the Academy multiplayer branch. A scripted campaign elevator cannot supply those automatic platform triggers.
+- **JK3MP** · partial · `world.platform.mp.owner1` · `src/game/Mover.cpp:idPlat::Event_Touch`. Academy arena conversion emits func_plat with lift movement. Native contact starts travel. Check hold and edge-trigger behavior separately. See 85d03a93a.
+
+### Implementation world-player-use-gate
+
+[Change direct player usability by script](#scope-world-player-use-gate)
+
+- **JK2SP, JK3SP** · partial · `world.player-use-gate.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor`. The actor setter stores actor_player_usable. The player interaction path checks it before allowing a targeted use. Confirm other usable entity categories separately.
+- **JK3MP** · missing. The actor setter is in the campaign script path. SiegeTarget does not provide a player-usable script flag change for a server NPC.
+
+### Implementation world-portable-use
+
+[Handle player use of a deployed sentry](#scope-world-portable-use)
+
+- **JK2SP, JK3SP** · open. Verify the deployed sentry's use event and ownership checks. Deployment and automated firing alone do not account for pas_use.
+
+### Implementation world-portal-camera
+
+[Link a portal surface to its remote camera](#scope-world-portal-camera)
+
+- **JK2SP, JK2MP, JK3SP, JK3MP** · open. BindWorldMirror checks selected portal surfaces. Confirm remote camera endpoint selection and cycling separately from reflections.
+
+### Implementation world-rail-lock
+
+[Reserve and release the center rail lane](#scope-world-rail-lock)
+
+- **JK3SP** · missing. There is no Academy rail lane reservation state at vehicle admission. Pilot avoidance does not reserve a scripted center track.
+
+### Implementation world-rail-occupancy
+
+[Select unoccupied cells for rail traffic](#scope-world-rail-occupancy)
+
+- **JK3SP** · missing. The scenery pass does not build the authored rail traffic grid. AAS movement cannot decide which rail cells accept a new vehicle.
+
+### Implementation world-random-map-spawn
+
+[Spawn additional entities during random map generation](#scope-world-random-map-spawn)
+
+- **JK3SP, JK3MP** · blocked. Random-map generation is outside the static BSP import path. Live late entity strings require an RMG producer.
+
+### Implementation world-random-target
+
+[Choose a random named target](#scope-world-random-target)
+
+- **JK2SP, JK2MP, JK3SP, JK3MP** · open. Native Event_RandomTarget is available. Verify that authored target_random entities reach it with the correct alias set.
+
+### Implementation world-replicator
+
+[Create and remove replicator pickups on demand](#scope-world-replicator)
+
+- **JK2SP, JK3SP** · missing. No misc_replicator_item receiver is emitted. Ordinary pickups do not cycle a summoned item on activation.
+
+### Implementation world-rotating
+
+[Toggle rotation and react to brush contact](#scope-world-rotating)
+
+- **JK2SP, JK2MP, JK3SP, JK3MP** · missing. No func_rotating brush admission in the runner or scenery pass. Native idRotater cannot receive this authored touch and toggle contract.
+
+### Implementation world-script-occupancy
+
+[Reject occupied scripted placement or solid restoration](#scope-world-script-occupancy)
+
+- **JK2SP, JK3SP** · partial · `world.script-occupancy.sp.owner1` · `src/game/jkx/sp/script/PropertyEvents.inl:TrySolid`. The script event tests CONTENTS_BODY overlaps, returns zero on obstruction and updates mask and contents only on success. Check relocation separately from delayed solid restoration.
+- **JK3MP** · missing. TrySolid rejects worlds without a campaign title. The server Siege path does not route ICARUS MoveOwner and solidity requests through the campaign handler.
+
+### Implementation world-secret
+
+[Record a newly found secret](#scope-world-secret)
+
+- **JK2SP** · partial · `world.secret.sp.owner1` · `src/game/Target.cpp:rvTarget_SecretArea::Event_Activate`. Q4 notifies the local player through DiscoverSecretArea. JKX adds the authored sound and Classic notice. Verify repeated activation and total accounting.
+- **JK3SP** · missing. The Academy scenery pass skips target_secret. The notice in the native target cannot run without a converted trigger.
+
+### Implementation world-security-key-grant
+
+[Store named keys on acquisition](#scope-world-security-key-grant)
+
+- **JK2SP** · partial · `world.security-key-grant.sp.owner1` · `src/game/Player.cpp:idPlayer::GiveInventoryItem`. Converted Kejim key pickups enter Q4 inventory dictionaries with a name consumed by the security panel. Compare duplicate grants and slot capacity with Raven.
+- **JK3SP** · missing. The converted security key and panel pairing requires the Outcast campaign. Generic inventory does not generate Academy key bindings.
+
+### Implementation world-server-shake
+
+[Select recipients of a map camera shake](#scope-world-server-shake)
+
+- **JK3MP** · missing. The Siege receiver sends objective targets but lacks a target_screenshake entry to distribute area or global shake.
+
+### Implementation world-ship-boundary
+
+[Redirect ships at a flight boundary](#scope-world-ship-boundary)
+
+- **JK3SP, JK3MP** · blocked. Ship boundary recovery depends on the deferred fighter controls. Ordinary on-foot bounds cannot exercise the turn request.
+
+### Implementation world-skeletal-model
+
+[Initialize an animated skeletal world model](#scope-world-skeletal-model)
+
+- **JK2SP, JK3SP** · open. Converted cinematic actors have native animator state. Verify misc_model_ghoul world-model defaults independently from actor conversion.
+
+### Implementation world-skeletal-turret
+
+[Drive a skeletal turret through bone aiming](#scope-world-skeletal-turret)
+
+- **JK3MP** · missing. No misc_turretG2 admission in ReadAcademyScenery. The aircraft and campaign turret paths cannot provide its bone-aiming state.
+
+### Implementation world-speaker
+
+[Start or toggle an authored speaker](#scope-world-speaker)
+
+- **JK2SP** · partial · `world.speaker.sp.owner1` · `src/game/Sound.cpp:idSound::Event_Trigger`. Q4 handles normal speaker playback. JKX adds the campaign activator emitter and cinematic loop policy. Verify target_speaker coverage outside the bound campaign sound sets.
+- **JK2MP, JK3MP** · open. The activator override rejects multiplayer. Trace arena speaker conversion to native sound events before crediting team or global sound behavior.
+- **JK3SP** · open. idSound::Event_Trigger supports activator playback, but the Academy scenery filter does not bind general target_speaker entities. Verify whether an equivalent script binding exists.
+
+### Implementation world-spectator-door
+
+[Handle spectator contact with door triggers](#scope-world-spectator-door)
+
+- **JK2MP** · open. idDoor::Event_SpectatorTouch is available in Q4. The Outcast arena path skips both campaign runner creation and Academy scenery. Confirm a live arena receiver before assigning this decision.
+- **JK3MP** · partial · `world.spectator-door.mp.owner1` · `src/game/Mover.cpp:idDoor::Event_SpectatorTouch`. The spectator event moves a spectator across a closed door with a one-second debounce. Verify converted door availability and destination clearance for each arena.
+
+### Implementation world-spotlight
+
+[Track and toggle an aimed spotlight](#scope-world-spotlight)
+
+- **JK2SP, JK3SP** · missing. The campaign importers omit misc_spotlight. A fixed projected light receives no runtime target tracking or toggle.
+
+### Implementation world-static-model
+
+[Resolve the static model at spawn](#scope-world-static-model)
+
+- **JK3SP** · open. ReadAcademyScenery admits selected placed models. Check all three transform components including offset against the emitted model before crediting this branch.
+- **JK3MP** · open. Raven frees the server placeholder immediately. Confirm whether JKX retains a server entity or only visual geometry for the same source class.
+
+### Implementation world-static-use
+
+[Toggle a static brush on activation](#scope-world-static-use)
+
+- **JK2SP, JK2MP, JK3SP, JK3MP** · open. Check whether mutable func_static models reach Event_Activate. The scripted mover subset and immutable scenery have different ownership.
+
+### Implementation world-station-damage
+
+[React to damage at a recharge station](#scope-world-station-damage)
+
+- **JK2SP, JK3SP** · missing. The converted floor station handles resource transfer and stopping. It has no station_pain response for damaging the unit.
+
+### Implementation world-strip-powerups
+
+[Remove powerups when a target fires](#scope-world-strip-powerups)
+
+- **JK2MP, JK3MP** · missing. The arena importers do not expose target_remove_powerups. Powerup timers expiring on their own cannot implement an explicit strip.
+
+### Implementation world-submap
+
+[Transform and populate nested BSP entities](#scope-world-submap)
+
+- **JK3SP, JK3MP** · blocked. Nested procedural BSP entity population needs a submap provider. The static source map import does not exercise transformed submap dispatch.
+
+### Implementation world-target-give
+
+[Grant linked items to an activator](#scope-world-target-give)
+
+- **JK2SP, JK2MP, JK3SP, JK3MP** · missing. Imported targets omit target_give. Native idTarget_Give exists but cannot grant a linked retail pickup without a source binding.
+
+### Implementation world-target-kill
+
+[Kill the activating entity](#scope-world-target-kill)
+
+- **JK2SP, JK2MP, JK3SP, JK3MP** · missing. No target_kill admission for the map chain. ICARUS named kill selects a different victim and cannot substitute for killing the activator.
+
+### Implementation world-target-music
+
+[Request authored music through a target](#scope-world-target-music)
+
+- **JK2SP, JK3SP, JK3MP** · open. Kejim audio inventory includes target_play_music. Trace the emitted target into the score controller separately from startup music and scripted changes.
+
+### Implementation world-target-parameters
+
+[Copy authored parameters to an activator](#scope-world-target-parameters)
+
+- **JK2SP, JK3SP** · missing. No target_change_parm receiver is emitted to copy authored fields before forwarding. Script parameter assignment operates on a different request.
+
+### Implementation world-target-print
+
+[Select recipients of a target print](#scope-world-target-print)
+
+- **JK2SP, JK2MP, JK3SP, JK3MP** · missing. The map target allowlists omit target_print. Subtitle and center-message routines have no recipient selection for this target.
+
+### Implementation world-target-push
+
+[Impulse an activator on target use](#scope-world-target-push)
+
+- **JK2SP, JK2MP, JK3SP, JK3MP** · missing. No target_push use receiver is generated. A pad touch applies its own eligibility rules and cannot replace a use event.
+
+### Implementation world-target-score
+
+[Award points from a score target](#scope-world-target-score)
+
+- **JK2SP, JK2MP, JK3SP, JK3MP** · missing. The map importers skip target_score. Match kill scoring receives no level target award and campaign AddScore reachability is separate.
+
+### Implementation world-target-teleport
+
+[Teleport an activator via target chains](#scope-world-target-teleport)
+
+- **JK2SP, JK2MP, JK3SP, JK3MP** · missing. A retail target_teleporter is not converted into a use receiver. Native teleport and touch volumes cannot deliver that activation.
+
+### Implementation world-team-locations
+
+[Publish location markers for team reporting](#scope-world-team-locations)
+
+- **JK2MP, JK3MP** · open. Check team location metadata output before assigning server location linking. Campaign ICARUS location queries consume a different table.
+
+### Implementation world-teleport-mover
+
+[Redirect a moving object through a teleport](#scope-world-teleport-mover)
+
+- **JK2SP, JK3SP** · open. Trace moving object velocity through teleport. Repositioning actors or changing a mover endpoint does not establish redirected travel.
+
+### Implementation world-tie-bomb
+
+[Drop bombs and resolve bomber hits](#scope-world-tie-bomb)
+
+- **JK3SP** · blocked. The bomber attack requires a flyover actor and payload, outside the current ground vehicle set.
+
+### Implementation world-toggle-wall
+
+[Toggle a wall and restore occupancy](#scope-world-toggle-wall)
+
+- **JK2SP, JK3SP, JK3MP** · open. Check func_wall activation and solid restoration separately from the supported toggle_floor conversion for func_usable.
+
+### Implementation world-train-route
+
+[Advance a train through path corners](#scope-world-train-route)
+
+- **JK2SP, JK2MP, JK3SP, JK3MP** · open. Kejim binds selected moving beam targets along a train path. Trace general path_corner chaining and stopping separately from this special case.
+
+### Implementation world-trigger-always
+
+[Fire automatic targets after initialization](#scope-world-trigger-always)
+
+- **JK2SP, JK2MP, JK3SP, JK3MP** · missing. No trigger_always receiver is installed. Starting a campaign script automatically does not activate arbitrary authored target lists.
+
+### Implementation world-trigger-rearm
+
+[Rearm, clear or retire an activated trigger](#scope-world-trigger-rearm)
+
+- **JK2SP, JK3SP** · partial · `world.trigger-rearm.sp.owner1` · `src/game/Trigger.cpp:idTrigger_Multi::Event_Touch`. The native trigger filters repeated contact and schedules activation. Check manual use, clear-on-exit and cooldown ordering in the retail trigger subclasses.
+- **JK2MP** · open. idTrigger_Multi::Event_Touch is available in Q4. The Outcast arena path skips both campaign runner creation and Academy scenery. Confirm a live arena receiver before assigning this decision.
+- **JK3MP** · partial · `world.trigger-rearm.mp.owner2` · `src/game/Trigger.cpp:idTrigger_Multi::Event_Touch`. The native trigger filters repeated contact and schedules activation. Check manual use, clear-on-exit and cooldown ordering in the retail trigger subclasses.
+
+### Implementation world-trigger-timer
+
+[Start or stop a repeating timer target](#scope-world-trigger-timer)
+
+- **JK2SP, JK2MP, JK3SP, JK3MP** · missing. The converter does not emit a func_timer from the retail brushes. Native timer triggers cannot toggle this target chain without registration.
+
+### Implementation world-trip-mine
+
+[Activate a mine placed by the map](#scope-world-trip-mine)
+
+- **JK2SP** · implemented · `world.trip-mine.sp.owner1` · `src/game/jkx/weapon/TripMine.cpp:jkxTripMine::Event_Toggle`. PrepareCampaignRunners reads the start flag and target name. Event_Mount establishes the armed state and Event_Toggle changes it on activation for supported placed mines.
+- **JK3SP** · missing. The Academy scenery allowlist omits misc_trip_mine. Weapon deployment does not restore an authored mine at map load.
+
+### Implementation world-turret-respawn
+
+[Rebuild the destroyed skeletal turret](#scope-world-turret-respawn)
+
+- **JK3MP** · missing. The missing skeletal turret receiver also removes its death-to-respawn deadline and equipment reset.
+
+### Implementation world-usable-damage
+
+[Route damage to usable brush callbacks](#scope-world-usable-damage)
+
+- **JK2SP, JK2MP, JK3SP, JK3MP** · open. Check func_usable lethal and pain routes independently. SiegeBrush handles breakable damage while campaign use toggles visibility or solidity.
+
+### Implementation world-usable-obstacle
+
+[Classify a removable usable obstruction](#scope-world-usable-obstacle)
+
+- **JK2SP, JK3SP** · partial · `world.usable-obstacle.sp.owner1` · `src/game/jkx/entity/ToggleFloor.cpp:jkxToggleFloor::SetBlocked`. Converted toggle floors install and remove a native route obstacle on hide and show. This handles dynamic obstruction but does not classify all removable usables before route selection.
+- **JK3MP** · open. Check MP navigation queries for removable brushes. The campaign toggle floor is insufficient evidence of the server route policy.
+
+### Implementation world-usable-visibility
+
+[Set usable brush visibility from a script](#scope-world-usable-visibility)
+
+- **JK2SP, JK3SP** · partial · `world.usable-visibility.sp.owner1` · `src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_SetBrushVisible`. Q3Icarus emits jkxSetBrushVisible. The property event changes display on shader-frame brushes and restores clipping for aim controls. Other usable brushes are rejected.
+- **JK3MP** · missing. Event_SetBrushVisible explicitly rejects multiplayer. Siege activation does not supply the ICARUS display setter.
+
+### Implementation world-vacuum
+
+[Apply vacuum exposure on entering space](#scope-world-vacuum)
+
+- **JK3SP, JK3MP** · blocked. Vacuum exposure needs a trigger_space binding and an actor exposure timer. No space encounter is qualified in the current vehicle scope.
+
+### Implementation world-visibility-trigger
+
+[Activate an entity from player visibility](#scope-world-visibility-trigger)
+
+- **JK2SP, JK3SP** · missing. The map entity filters do not admit trigger_visible. Renderer visibility alone never fires its gameplay targets.
+
+### Implementation world-weapon-shooter
+
+[Manage a temporary weapon shooter and its aim](#scope-world-weapon-shooter)
+
+- **JK3SP, JK3MP** · missing. The Academy importer omits misc_weapon_shooter and cannot create its temporary firing client or run aim updates.
+
+### Implementation world-weather
+
+[Configure environmental weather at spawn](#scope-world-weather)
+
+- **JK2SP, JK3SP, JK3MP** · open. Verify weather commands and zone creation outside the runner lists. Static fog and wind-rendered foliage do not establish precipitation timing.
+
+### Implementation world-welder
+
+[Run an activated welder effect](#scope-world-welder)
+
+- **JK2SP, JK3SP** · missing. No misc_model_welder entity is admitted. Particle support alone cannot schedule the use-controlled welding cycle.
