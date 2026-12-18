@@ -1258,19 +1258,25 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Warm up the Scepter beam](#scope-jedi-scepter-beam-start)
 
-- **JK3SP** · partial · `src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::TrySpecialJK3`. Combat calls TrySpecialJK3 with the offhand scepter and a distance gate. BOTH_SCEPTER_START leads into the held beam. The authored warmup emitter is not established. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+- **JK3SP** · partial · `src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::TrySpecialJK3`. Combat calls TrySpecialJK3 with the offhand scepter and a distance gate. BOTH_SCEPTER_START leads into the held beam. The authored warmup emitter is not established. Bound through `jedi.scepter-beam-start.sp.candidate`.
+  - Split structure, adapted call tree. Raven d71d53e and OpenJK start a bolted warmup, item sound and held clip together. CombatDistance calls TrySpecialJK3 with the offhand scepter at reach (50,256]. StartSpecialJK3 stops motion, uses the converted warmup sound and adds 200 ms before the held phase (aafb2c142). No warmup emitter or corresponding pain debounce is set here.
+  - `Tavion_StartScepterBeam → TrySpecialJK3, StartSpecialJK3`
 
 ### Implementation jedi-scepter-slam
 
 [Resolve the Scepter ground slam](#scope-jedi-scepter-slam)
 
-- **JK3SP** · partial · `src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::InSpecialMoveJK3`. Combat can request the ground slam. InSpecialMoveJK3 consumes scepterSlamDone once at 1200 ms remaining and invokes ScepterDamageJK3. Retail radius and victim filters need comparison. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+- **JK3SP** · partial · `src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::InSpecialMoveJK3`. Combat can request the ground slam. InSpecialMoveJK3 consumes scepterSlamDone once at 1200 ms remaining and invokes ScepterDamageJK3. Retail radius and victim filters need comparison. Bound through `jedi.scepter-slam.sp.candidate`.
+  - Split structure, adapted call tree. CombatDistance chooses the close slam. ThinkNPC runs InSpecialMoveJK3 and latches one attack at 1200 ms remaining. ScepterDamageJK3 traces 128 units down and uses 300/150 radii (aafb2c142). Unlike d71d53e and OpenJK, it selects living damageable actors only, omitting 100-point breakable hits and explicit held-victim and no-knockback exclusions.
+  - `Tavion_ScepterSlam → InSpecialMoveJK3, ScepterDamageJK3 / Tavion_StartScepterSlam → TrySpecialJK3, StartSpecialJK3`
 
 ### Implementation jedi-sith-recharge
 
 [Recharge the Sith sword](#scope-jedi-sith-recharge)
 
-- **JK3SP** · partial · `src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::TrySpecialJK3`. Combat tests sword charges, health, distance, aggression and deadline. Starting BOTH_TAVION_SWORDPOWER spends one charge and delays retry. Recharge bolt effects remain unconfirmed. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+- **JK3SP** · partial · `src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::TrySpecialJK3`. Combat tests sword charges, health, distance, aggression and deadline. Starting BOTH_TAVION_SWORDPOWER spends one charge and delays retry. Recharge bolt effects remain unconfirmed. Bound through `jedi.sith-recharge.sp.candidate`.
+  - Split structure, different call tree. Duelists converts the recharge sample. CombatDistance reaches TrySpecialJK3 for a distant enemy, spends a charge and sets immunity through phase end +10 s and retry +20–30 s. AdjustHealthByDamage reads the deadline (aafb2c142). Raven d71d53e and OpenJK also allow a low-health idle retry, clear FL_UNDYING and bind recharge and invincibility effects, absent in this path.
+  - `NPC_TavionSithSword_Precache → Duelists / Tavion_SithSwordRecharge → TrySpecialJK3, StartSpecialJK3, jkxJedi::AdjustHealthByDamage`
 
 ## Open outcome review at d4b7b7584
 
