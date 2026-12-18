@@ -108,7 +108,7 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 
 ## JKX reverse discovery
 
-Of 2,315 indexed functions under `src/game/jkx/`, 881 have an owner or block link. Reverse triage covers 1,634 functions, including 1,432 without those links. 2 have neither. A function can contain several decisions. These figures describe traceability only.
+Of 2,322 indexed functions under `src/game/jkx/`, 881 have an owner or block link. Reverse triage covers 1,634 functions, including 1,432 without those links. 9 have neither. A function can contain several decisions. These figures describe traceability only.
 
 | Variant | Linked | JKX decisions | Supporting | Mixed | Pending | Registered IDs | Proposed IDs |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -312,9 +312,9 @@ Count each registered outcome once, including partial work. Q4 owns inherited de
 
 | Variant | Q4 | Q4+JKX | JKX | Missing | Unresolved | Retain | Extract | SDK share |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| JK2SP | 135 | 59 | 542 | 200 | 14 | 59 | 0 | 26.4% |
+| JK2SP | 134 | 60 | 542 | 200 | 14 | 60 | 0 | 26.4% |
 | JK2MP | 185 | 32 | 247 | 179 | 10 | 29 | 3 | 46.8% |
-| JK3SP | 126 | 64 | 634 | 361 | 16 | 64 | 0 | 23.1% |
+| JK3SP | 124 | 66 | 634 | 361 | 16 | 66 | 0 | 23.1% |
 | JK3MP | 185 | 47 | 295 | 643 | 20 | 47 | 0 | 44.0% |
 
 Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+JKX / JKX counts. A dash means no attributed outcomes.
@@ -329,7 +329,7 @@ Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+
 | [Modes](jkx-modes-source-inventory.md) | 0 / 2 / 0 | 21 / 1 / 1 | 0 / 2 / 0 | 16 / 13 / 12 |
 | [Network](jkx-network-source-inventory.md) | 1 / 0 / 0 | 10 / 2 / 4 | 1 / 0 / 0 | 11 / 2 / 8 |
 | [Npc](jkx-npc-source-inventory.md) | 9 / 5 / 110 | 0 / 1 / 2 | 10 / 6 / 128 | 0 / 0 / 2 |
-| [Player](jkx-player-source-inventory.md) | 18 / 9 / 21 | 24 / 4 / 15 | 17 / 10 / 34 | 23 / 6 / 17 |
+| [Player](jkx-player-source-inventory.md) | 17 / 10 / 21 | 24 / 4 / 15 | 15 / 12 / 34 | 23 / 6 / 17 |
 | [Presentation](jkx-presentation-source-inventory.md) | 66 / 4 / 60 | 92 / 3 / 49 | 59 / 5 / 73 | 94 / 3 / 53 |
 | [Saber](jkx-saber-source-inventory.md) | 0 / 0 / 75 | 0 / 0 / 69 | 0 / 0 / 94 | 0 / 0 / 79 |
 | [Systems](jkx-systems-source-inventory.md) | 10 / 10 / 5 | 9 / 3 / 3 | 10 / 10 / 4 | 9 / 3 / 3 |
@@ -348,11 +348,11 @@ One plan per applicable responsibility. Confirmed requires a matching observed p
 
 ## Semantic blocks
 
-1766 explicit mappings · 1629 whole function · 137 partial function · 219 common · 749 specialized.
+1766 explicit mappings · 1629 whole function · 137 partial function · 220 common · 750 specialized.
 
-10,035 indexed symbols · 113,192 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+10,035 indexed symbols · 113,198 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-2182 unchanged | 362 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+2025 unchanged | 519 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 

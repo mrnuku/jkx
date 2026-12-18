@@ -6312,3 +6312,9 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 - **JK2SP, JK3SP** · Play discharge audio and muzzle flash · partial · `src/game/jkx/weapon/WeaponPresentation.cpp:jkxWeaponPresentation::Fired` · `presentation.weapon-discharge.sp.review1`. rvWeapon invokes Fired for shared non-saber discharges. It chooses alternate or fallback audio and FX, suppresses baton muzzle effects and updates light. Full per-weapon sound variation and exceptions remain unverified. [Prior evidence](#reverse-presentation-weapon-discharge)
 - **JK2MP, JK3MP** · Play discharge audio and muzzle flash · partial · `src/game/jkx/weapon/WeaponPresentation.cpp:jkxWeaponPresentation::Fired` · `presentation.weapon-discharge.mp.review2`. rvWeapon invokes Fired for shared non-saber discharges. It chooses alternate or fallback audio and FX, suppresses baton muzzle effects and updates light. Full per-weapon sound variation and exceptions remain unverified. [Prior evidence](#reverse-presentation-weapon-discharge)
+
+## Weapon presentation fingerprint review
+
+2026-12-18, source review across both titles and modes. In `684836edd`, held third-person blades bind the clipped segment to the rendered hilt or hand. The scene preparation pass updates the display after interpolation. Contact, trail sampling, liquid tests and equipment decisions stay on the simulation tick. The free tip gradient (`f0e16156d`) and extension-dependent pulse (`f396a8b63`) affect the displayed beam, halo and light. Clear drops the binding. These changes do not add combat reach.
+
+In `c49e4e335`, the Bryar material export selects brightness through parm6. The projectile presentation path boosts the first three blaster layers only with HDR bloom. Charge layers, flight, impacts, mounted firing and prediction retain their previous owners. These are JKX rendering enhancements. This review adds no gameplay verification or retail coverage.
