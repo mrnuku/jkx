@@ -51,6 +51,12 @@ Use `unresolved` with a reason and evidence link when inspection finds a concret
 
 The native-first review starting at `098d4eeac` covered 611 groups and 1,236 definitions. It found 152 standalone native replacements, 588 supporting definitions, 79 exclusions and 10 previously assigned definitions with review evidence. Another 368 definitions pointed to 142 proposals, including the two previously flagged campaign score definitions. The remaining 39 required specific follow-up. The [dashboard](../jkx-sourcemap.md#pending-source-review) reports the current queue across all discovery passes. A fresh lead can appear when a new owner or caller is indexed.
 
+### Proposal consolidation
+
+Compare the observable decision with existing outcomes before adding weight. Preserve each original proposal in the register's `consolidation` index with its final target, crosswalk heading and original source definitions. A supporting definition may join an existing decision without changing that decision's reviewed blocks. Every original definition must remain connected to its target. Preserve variant differences and source evidence in the owning crosswalk.
+
+An independent decision starts with one provisional weight unit and open outcomes. Reviewing its scope establishes which definitions belong together. Structure, call tree, behavior, JKX implementation and runtime evidence still need independent review. If the variant could apply but no source has been established, record `scopePending: true`, an empty source list, unresolved classification, pending axes and a linked investigation note. This keeps the outcome open and prevents scope approval. Replace this state with a verified source or reasoned exclusion once resolved.
+
 After reviewing every assignment and exclusion, copy the variant's audit scope hash into `approvedScope`. For the next comparison retain the old hash and exact implemented weight in `previous` under that variant as `scope` and `implemented`. A changed denominator requires a fresh review. The dashboard suppresses the delta across different scopes.
 
 1. **Define the input.** Maintain a versioned responsibility register under `tools/jkx/` keyed by stable behavior ID and variant. Record subsystem, parent weight, applicability and reason, retail revision and pairing references, JKX owner, ownership classification, required outcomes, implementation status, remaining branches, fixture and gameplay evidence with revision. Preserve historical IDs across file moves.

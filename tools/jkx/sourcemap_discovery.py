@@ -6,6 +6,35 @@ import ownership
 DISPOSITIONS = ("mapped", "supporting", "native", "excluded", "new", "unresolved")
 
 
+def consolidated(sm, register, rows):
+    """Keep retired proposal IDs traceable without adding duplicate outcome weight."""
+    history = register.get("consolidation", {})
+    sm.require(isinstance(history, dict), "Invalid consolidation index")
+    parents = {p["id"] for p in register["responsibilities"]}
+    sources = {(v, row["symbol"]): row for v, items in rows.items() for row in items.values()}
+    pending = {row["proposal"] for row in sources.values() if "proposal" in row}
+    seen = set()
+    for proposal, entry in history.items():
+        label = f"Invalid consolidation {proposal}"
+        sm.require(isinstance(entry, dict) and set(entry) == {"target", "reference", "definitions"}
+                   and proposal.partition(".")[0] in sm.AREAS and proposal.partition(".")[2]
+                   and proposal not in pending and entry["target"] in parents
+                   and (proposal == entry["target"] or proposal not in parents)
+                   and isinstance(entry["reference"], str) and "#" in entry["reference"], label)
+        sm.reference(entry["reference"])
+        variants = entry["definitions"]
+        sm.require(isinstance(variants, dict) and variants and variants.keys() <= rows.keys(), label)
+        for variant, names in variants.items():
+            sm.require(isinstance(names, list) and names, label)
+            for name in names:
+                key = variant, name
+                row = sources.get(key, {})
+                sm.require(key not in seen and (entry["target"] in row.get("assigned", ())
+                           or row.get("parent") == entry["target"]), f"{label} at {key}")
+                seen.add(key)
+                row["originalProposal"] = proposal
+
+
 def classify(sm, register, index, records, mapped, reviewed):
     """Key each definition by variant and source anchor, even for overloaded names."""
     rules = register.get("discovery", {})
@@ -57,6 +86,7 @@ def classify(sm, register, index, records, mapped, reviewed):
                 sm.require(rule["proposal"] not in parents and rule["proposal"].partition(".")[0] in sm.AREAS
                            and rule["proposal"].partition(".")[2], f"Invalid proposal {label}")
             rows[key].update(rule)
+    consolidated(sm, register, result)
     return result
 
 
@@ -82,6 +112,21 @@ def summary(sm, register, rows, calls=None):
         cells = " | ".join(f"{c[k]:,}" for k in ("total", *DISPOSITIONS))
         lines.append(f"| {v.upper()} | {cells} | {sm.ratio(c['resolved'], c['total'])} |")
     inventory = export(sm, register, rows, {}, calls)
+    history = register.get("consolidation", {})
+    promoted = sum(key == entry["target"] for key, entry in history.items())
+    if history:
+        lines.extend(["", "### Consolidated proposals", "",
+                      f"Of {len(history)} reviewed proposals, {promoted} retained independent responsibility IDs "
+                      f"and {len(history) - promoted} joined other responsibilities. "
+                      "New decisions enter the register open. Scope review grants no implementation or playback credit.",
+                      "", "| Subsystem | Independent | Joined | Original definitions |",
+                      "|---|---:|---:|---:|"])
+        for area in sm.AREAS:
+            items = [(k, e) for k, e in history.items() if k.startswith(area + ".")]
+            if items:
+                count = sum(k == e["target"] for k, e in items)
+                total = sum(len(names) for _, e in items for names in e["definitions"].values())
+                lines.append(f"| [{area.title()}]({items[0][1]['reference']}) | {count} | {len(items)-count} | {total} |")
     lines.extend(["", *review_progress(sm, inventory), "", "### Registered progress by subsystem", "",
                   "Cells show **discovery · implementation · runtime verification**. Discovery uses the primary "
                   "source file's subsystem. Implementation counts completed individual outcomes divided by applicable "
