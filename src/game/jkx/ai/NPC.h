@@ -42,6 +42,7 @@ public:
 
 
 protected:
+	void ApplyThrowVelocity( idActor &caster, idActor &receiver, bool pull, int rank );
 	void RestoreCharm( );
 	const idRenderModel *sightModel = NULL;
 	jointHandle_t		 sightJoint = INVALID_JOINT;
