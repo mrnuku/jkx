@@ -570,3 +570,265 @@ Source-only review of `g_active`, `bg_misc`, `g_items` and `g_vehicles` across t
 
 - [ApplyImpulseCommand](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::ApplyImpulseCommand") checks server authority and consumption for shield and seeker deployment. Compare a failed placement and Academy's optional Siege remote branch. [UseMedPack](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::UseMedPack") uses the standard Academy amount of 25. `ItemUse_MedPack_Big` asks for 50. Check item identity before awarding the second amount. Jetpack shutdown, E-Web retrieval, team tint and Duel-only gestures need their own checks. [SetupGameModelJK3MP](../../src/game/jkx/jk3mp/Character.inl "jkxMultiplayerPlayer::SetupGameModelJK3MP") selects team skins independently of the original request.
 - [AddDriver](../../src/game/jkx/vehicle/Mount.cpp "jkxMount::AddDriver") connects the Q4 seat to Academy boarding. SP occupancy checks a pilot while MP includes passengers. [Killed](../../src/game/jkx/vehicle/Mount.cpp "jkxMount::Killed") schedules a single SP destruction event after 4,000 to 5,500 ms except immediate legacy walker and animal paths. Compare explicit profile and override delays. Academy SP's `G_DrivableATSTDie` is an empty callback even though combat calls it. This excludes only its body. MP rider prediction remains open. Check captor reference loss and camera ownership separately from seat release.
+
+## Consolidated discovery scope
+
+### Scope player-channel-holds
+
+**Arbitrate actor channel holds and release** · `player.channel-holds`
+
+SetAnimState schedules Q4 animation states. Raven decides whether each channel can replace an active hold and when completion unblocks a caller. This spans ordinary movement and NPC requests beyond saber.playback or mission.animation.
+
+- **JK2SP** · applies · NPC_SetAnim and the two PM timer setters release scripted torso and leg tasks. `game/bg_panimate.cpp:PM_SetLegsAnimTimer`, `game/bg_panimate.cpp:PM_SetTorsoAnimTimer`, `game/NPC.cpp:NPC_SetAnim`
+- **JK2MP** · applies · PM_ForceLegsAnim and PM_ContinueLegsAnim distinguish forced and held requests. `game/bg_panimate.c:PM_SetLegsAnimTimer`, `game/bg_panimate.c:PM_SetTorsoAnimTimer`, `game/bg_panimate.c:PM_ContinueLegsAnim`, `game/bg_panimate.c:PM_ForceLegsAnim`, `game/bg_panimate.c:PM_StartTorsoAnim`
+- **JK3SP** · applies · NPC_SetAnim protects locked channels on live actors before PM timers can change. `game/bg_panimate.cpp:PM_SetLegsAnimTimer`, `game/bg_panimate.cpp:PM_SetTorsoAnimTimer`, `game/NPC.cpp:NPC_SetAnim`
+- **JK3MP** · applies · NPC_SetAnim and BG_SetAnim use local clips and separate restart and hold rules. `game/bg_panimate.c:PM_SetLegsAnimTimer`, `game/bg_panimate.c:PM_SetTorsoAnimTimer`, `game/bg_panimate.c:PM_ContinueLegsAnim`, `game/bg_panimate.c:PM_ForceLegsAnim`, `game/bg_panimate.c:PM_StartTorsoAnim`, `game/bg_panimate.c:BG_SetAnim`, `game/NPC.c:NPC_SetAnim`
+
+Discovery evidence in [native npc context discovery](jkx-npc-source-inventory.md#native-npc-context-discovery), [native movement discovery](jkx-player-source-inventory.md#native-movement-discovery).
+
+### Scope player-collision-impact
+
+**Apply contact damage and momentum before continuing movement** · `player.collision-impact`
+
+SlideMove clips velocity in Q4. The impact branch can hurt a contacted entity or alter continuation before clipping, distinct from player.slide and fall damage.
+
+- **JK2SP** · applies · PM_ClientImpact dispatches DoImpact on slide contacts. `game/bg_pmove.cpp:PM_ClientImpact`, `game/g_active.cpp:DoImpact`
+- **JK2MP** · applies · G_RunObject calls DoImpact for object collisions. Ordinary player sliding lacks the SP callback. `game/g_active.c:DoImpact`
+- **JK3SP** · applies · DoImpact obtains actor velocity and mass and handles vehicles separately. `game/bg_pmove.cpp:PM_ClientImpact`, `game/g_active.cpp:G_GetMassAndVelocityForEnt`, `game/g_active.cpp:DoImpact`
+- **JK3MP** · applies · PM_ClientImpact and DoImpact process contacts alongside the dedicated vehicle branch. `game/bg_slidemove.c:PM_ClientImpact`, `game/g_active.c:DoImpact`
+
+Discovery evidence in [native active motion discovery](jkx-player-source-inventory.md#native-active-motion-discovery), [native movement discovery](jkx-player-source-inventory.md#native-movement-discovery).
+
+### Scope player-command-sequence
+
+**Order single-player movement and attack processing** · `player.command-sequence`
+
+player.commands addresses filtered input. Pmove determines when attack adjustments, respawn release, movement and weapon processing see that input. MP command substeps already have network.integrate.
+
+- **JK2SP** · applies · Pmove handles SP respawn release and attack adjustment before normal movement. `game/bg_pmove.cpp:Pmove`
+- **JK2MP** · excluded · Pmove command subdivision belongs to network.integrate and PmoveSingle handles the individual MP command.
+- **JK3SP** · applies · Pmove additionally consumes vehicle input and resets bumped state. `game/bg_pmove.cpp:Pmove`
+- **JK3MP** · excluded · Pmove uses the MP replay and subdivision path under network.integrate.
+
+Discovery evidence in [native movement discovery](jkx-player-source-inventory.md#native-movement-discovery).
+
+### Scope player-direction-octant
+
+**Select the movement octant and neutral return pose** · `player.direction-octant`
+
+Directional animation input can outlive movement. player.stride covers step timing and player.view-input covers actual view angles.
+
+- **JK2SP** · applies · PM_SetMovementDir maps forward and lateral input to movementDir. `game/bg_pmove.cpp:PM_SetMovementDir`
+- **JK2MP** · applies · PM_SetMovementDir runs in predicted movement and remaps released sideways input. `game/bg_pmove.c:PM_SetMovementDir`
+- **JK3SP** · applies · PM_SetMovementDir updates the facing offset during Academy movement. `game/bg_pmove.cpp:PM_SetMovementDir`
+- **JK3MP** · applies · PM_SetMovementDir feeds the shared movement state used by prediction. `game/bg_pmove.c:PM_SetMovementDir`
+
+Discovery evidence in [native movement discovery](jkx-player-source-inventory.md#native-movement-discovery).
+
+### Scope player-fatal-fall
+
+**Anticipate fatal falls before landing** · `player.fatal-fall`
+
+mission.scripted-movement covers the script veto. Predicting a lethal drop, attempting escape and starting the death pose are independent of touchdown and MP trigger damage.
+
+- **JK2SP** · applies · Ground loss can call PM_FallToDeath before impact. `game/bg_pmove.cpp:PM_FallToDeath`
+- **JK2MP** · excluded · The fallingToDeath countdown uses an arena trigger under world.arena-fall.
+- **JK3SP** · applies · PM_RocketeersAvoidDangerousFalls can intervene before PM_FallToDeath. `game/bg_pmove.cpp:PM_FallToDeath`, `game/bg_pmove.cpp:PM_RocketeersAvoidDangerousFalls`
+- **JK3MP** · excluded · The trigger sets fallingToDeath and ClientThink checks the delay under world.arena-fall.
+
+Discovery evidence in [native movement discovery](jkx-player-source-inventory.md#native-movement-discovery).
+
+### Scope player-humanoid-binding
+
+**Select compatible humanoid skeletal bindings** · `player.humanoid-binding`
+
+Model capability determines valid joints and animation consumers independently of choosing Jaden parts or validating userinfo.
+
+- **JK2SP** · applies · G_SetG2PlayerModelInfo checks G_StandardHumanoid when setting up Kyle and alternate models. `game/g_client.cpp:G_SetG2PlayerModel`, `game/g_client.cpp:G_StandardHumanoid`, `game/g_client.cpp:G_SetSkin`, `game/g_client.cpp:G_SetG2PlayerModelInfo`
+- **JK2MP** · uncertain · Check the fixed MP skeleton contract and client model validation before sharing the SP capability decision.
+- **JK3SP** · applies · G_StandardHumanoid gates bindings in G_SetG2PlayerModelInfo and slope pose selection. `game/g_client.cpp:G_StandardHumanoid`
+- **JK3MP** · uncertain · Check player and NPC local animation indices against multiplayer rig acceptance.
+
+Discovery evidence in [client rig discovery](jkx-combat-source-inventory.md#client-rig-discovery).
+
+### Scope player-idle-variation
+
+**Select an idle variation after inactivity** · `player.idle-variation`
+
+Starting a different idle after a quiet interval is independent of looping the active animation in player.animation-loop.
+
+- **JK2SP** · applies · G_CheckClientIdle filters player input and camera state in client processing. `game/g_active.cpp:G_CheckClientIdle`
+- **JK2MP** · uncertain · Verify if client rendering adds timed idle changes outside the movement idle pose.
+- **JK3SP** · applies · G_CheckClientIdle filters zoom and animation state after movement. `game/g_active.cpp:G_CheckClientIdle`
+- **JK3MP** · applies · G_CheckClientIdle checks spectator eligibility and requests a held idle through G_SetAnim. `game/g_active.c:G_CheckClientIdle`
+
+Discovery evidence in [native active client discovery](jkx-player-source-inventory.md#native-active-client-discovery).
+
+### Scope player-item-gaze
+
+**Select a nearby item as a gaze target** · `player.item-gaze`
+
+player.look chooses an enemy. G_FindLookItem rates visible pickups as a separate fallback during look selection.
+
+- **JK2SP** · applies · Client processing falls back to G_FindLookItem when choosing a look target. `game/g_active.cpp:G_FindLookItem`
+- **JK2MP** · uncertain · Check pickup-directed client gaze separately from CG_G2PlayerAngles view orientation.
+- **JK3SP** · applies · G_FindLookItem supplies newLookTarget during Academy client processing. `game/g_active.cpp:G_FindLookItem`
+- **JK3MP** · uncertain · Check whether MP look-target handling admits nearby items without an explicit assignment.
+
+Discovery evidence in [native active client discovery](jkx-player-source-inventory.md#native-active-client-discovery).
+
+### Scope player-jetpack-pose
+
+**Choose a directional jetpack flight pose** · `player.jetpack-pose`
+
+The airborne legs request depends on velocity in view space and existing Force jump animation, separately from player.flight movement integration.
+
+- **JK2SP** · excluded · Outcast SP Force jumps do not expose the Academy jetpack movement state.
+- **JK2MP** · excluded · Outcast MP lacks the Academy jetpack holdable and PM_JETPACK mode.
+- **JK3SP** · applies · PM_JetPackAnim compares lateral and forward speed while protecting a current Force jump. `game/bg_pmove.cpp:PM_JetPackAnim`
+- **JK3MP** · uncertain · PM_GroundTraceMissed skips the normal freefall change for PM_JETPACK. Verify any directional animation consumer beyond flame attachment.
+
+Discovery evidence in [native movement discovery](jkx-player-source-inventory.md#native-movement-discovery).
+
+### Scope player-jump-attack-hull
+
+**Restore collision bounds after a dual jump attack** · `player.jump-attack-hull`
+
+The dual forward jump raises the bottom of the hull and defers restoration when obstructed. This is separate from crouching and the lateral saber jump in player.academy-traversal.
+
+- **JK2SP** · excluded · The Outcast SP move set lacks the dual forward jump.
+- **JK2MP** · excluded · The Outcast MP saber set lacks BOTH_JUMPATTACK6.
+- **JK3SP** · applies · G_CheckClampUcmd changes mins for BOTH_JUMPATTACK6 and G_FixMins retries recovery. `game/g_active.cpp:G_FixMins`
+- **JK3MP** · applies · PM_CheckDualForwardJumpDuck and PM_CheckFixMins handle the predicted attack hull. `game/bg_pmove.c:PM_CheckDualForwardJumpDuck`, `game/bg_pmove.c:PM_CheckFixMins`
+
+Discovery evidence in [native movement discovery](jkx-player-source-inventory.md#native-movement-discovery).
+
+### Scope player-lean-eligibility
+
+**Admit lean and interrupt a dodge when permitted** · `player.lean-eligibility`
+
+player.view-input constrains view angles. Lean has separate stationary input, obstacle, recovery and attack eligibility rules.
+
+- **JK2SP** · applies · PM_UpdateViewAngles handles lateral lean offsets and debounce inline. `game/bg_pangles.cpp:PM_UpdateViewAngles`
+- **JK2MP** · uncertain · Verify a use-plus-strafe lean path before mapping MP use commands to SP lean.
+- **JK3SP** · applies · G_OkayToLean receives different interruption permissions from view and saber callers. `game/bg_pangles.cpp:G_OkayToLean`
+- **JK3MP** · uncertain · Check the movement and saber view paths for a player-controlled lean admission rule.
+
+Discovery evidence in [equipment utility discovery](jkx-weapon-source-inventory.md#equipment-utility-discovery).
+
+### Scope player-local-events
+
+**Deliver local campaign player events** · `player.local-events`
+
+network.command-events covers the MP predictable stream. SP delivers movement events to local gameplay via the previous sequence index.
+
+- **JK2SP** · applies · PM_AddEvent queues and ClientEvents consumes the SP sequence. `game/bg_pmove.cpp:PM_AddEvent`, `game/g_active.cpp:ClientEvents`
+- **JK2MP** · excluded · The predictable MP ring and payload are already scoped to network.command-events.
+- **JK3SP** · applies · ClientEvents processes newly queued PM_AddEvent entries in the SP frame. `game/bg_pmove.cpp:PM_AddEvent`, `game/g_active.cpp:ClientEvents`
+- **JK3MP** · excluded · The MP predictable event stream belongs to network.command-events.
+
+Discovery evidence in [native active client discovery](jkx-player-source-inventory.md#native-active-client-discovery), [native movement discovery](jkx-player-source-inventory.md#native-movement-discovery).
+
+### Scope player-mp-runwalk-fix
+
+**Synchronize the optional run and walk clip correction** · `player.mp-runwalk-fix`
+
+The OpenJK legacy fix flag changes clip choice, independently of footstep timing. Verify release provenance separately before using it as a vanilla requirement.
+
+- **JK2SP** · excluded · Campaign clip selection has no server legacy-fix negotiation.
+- **JK2MP** · excluded · Outcast MP movement does not consume the Academy CS_LEGACY_FIXES switch.
+- **JK3SP** · excluded · Academy SP does not negotiate the multiplayer correction.
+- **JK3MP** · applies · BG_AreRunWalkAnimsFixed reads g_fixRunWalkAnims on the server and CS_LEGACY_FIXES on clients for non-saber locomotion. `game/bg_pmove.c:BG_AreRunWalkAnimsFixed`
+
+Discovery evidence in [native movement discovery](jkx-player-source-inventory.md#native-movement-discovery).
+
+### Scope player-mp-taunt
+
+**Admit a player gesture and choose its animation** · `player.mp-taunt`
+
+Player requests can fail on movement or busy state. Jedi chatter cooldown in jedi.taunt is unrelated to these command animations.
+
+- **JK2SP** · uncertain · Check whether SP speech taunts offer a player gesture command or only event-driven chatter.
+- **JK2MP** · applies · PM_Animate checks BUTTON_GESTURE, timers and hand extension before EV_TAUNT. `game/bg_pmove.c:PM_Animate`
+- **JK3SP** · applies · G_SetTauntAnim handles commands including bow, meditate and flourish. `game/g_cmds.cpp:G_SetTauntAnim`
+- **JK3MP** · applies · G_SetTauntAnim checks movement and mode before accepting the selected request. `game/g_active.c:G_SetTauntAnim`
+
+Discovery evidence in [native active client discovery](jkx-player-source-inventory.md#native-active-client-discovery).
+
+### Scope player-network-animation
+
+**Apply multiplayer player state to authoritative skeletal channels** · `player.network-animation`
+
+Actual server bone playback drives saber bolt transforms after action selection. This is separate from accepting the model in player.network-appearance or selecting an animation.
+
+- **JK2SP** · excluded · Campaign actors do not reconstruct an MP server pose from network player state.
+- **JK2MP** · applies · WP_SaberPositionUpdate applies legs, lumbar, motion and saber lock frames inline. `game/w_saber.c:WP_SaberPositionUpdate`
+- **JK3SP** · excluded · Campaign rig playback does not use a network player state projection.
+- **JK3MP** · applies · G_UpdateClientAnims is called during server saber updates and death processing. `game/g_client.c:G_UpdateClientAnims`
+
+Discovery evidence in [client rig discovery](jkx-combat-source-inventory.md#client-rig-discovery).
+
+### Scope player-paired-holds
+
+**Protect paired attacker and victim animations** · `player.paired-holds`
+
+Paired grabs restrict movement and replacement beyond saber.lock-pose, which sets a particular duel lock frame.
+
+- **JK2SP** · excluded · Outcast SP saber locks lack the Academy paired grab animation set.
+- **JK2MP** · excluded · Outcast MP saber locks do not use Academy grapple attacker and victim states.
+- **JK3SP** · applies · PM_LockedAnim protects active channels during NPC requests, movement and saber checks. `game/bg_panimate.cpp:PM_LockedAnim`
+- **JK3MP** · applies · BG_InGrappleMove gates command processing and partner eligibility in w_saber. `game/bg_panimate.c:BG_InGrappleMove`
+
+Discovery evidence in [native movement discovery](jkx-player-source-inventory.md#native-movement-discovery).
+
+### Scope player-push-command
+
+**Project a temporary push into movement input** · `player.push-command`
+
+Raven combines the push with local command components until the deadline. Neither platform displacement in player.mover-push nor physical force application settles input projection.
+
+- **JK2SP** · applies · BG_AddPushVecToUcmd transforms a pending push before movement. `game/g_active.cpp:BG_AddPushVecToUcmd`
+- **JK2MP** · uncertain · Check whether any caller synthesizes command input beyond ordinary MP knockback.
+- **JK3SP** · applies · BG_AddPushVecToUcmd projects onto the current movement axes and expires the request. `game/g_active.cpp:BG_AddPushVecToUcmd`
+- **JK3MP** · applies · G_AddPushVecToUcmd manipulates authoritative commands for the active push. `game/g_active.c:G_AddPushVecToUcmd`
+
+Discovery evidence in [native active motion discovery](jkx-player-source-inventory.md#native-active-motion-discovery).
+
+### Scope player-slope-poses
+
+**Select and unwind stepped standing poses on slopes** · `player.slope-poses`
+
+Foot height differences choose discrete clips and recalc deadlines. player.ground-ik covers releasing continuous joint overrides.
+
+- **JK2SP** · applies · PM_AdjustStandAnimForSlope compares foot traces during standing. `game/bg_pmove.cpp:PM_AdjustStandAnimForSlope`
+- **JK2MP** · uncertain · Check client-side slope compensation independently of the absence of the SP movement helper.
+- **JK3SP** · applies · PM_AdjustStandAnimForSlope checks compatible actors and rate-limits changes. `game/bg_pmove.cpp:PM_AdjustStandAnimForSlope`
+- **JK3MP** · applies · PM_LegsSlopeBackTransition unwinds the standing adjustment selected by PM_AdjustStandAnimForSlope. `game/bg_pmove.c:PM_AdjustStandAnimForSlope`, `game/bg_pmove.c:PM_LegsSlopeBackTransition`
+
+Discovery evidence in [native movement discovery](jkx-player-source-inventory.md#native-movement-discovery).
+
+### Scope player-soulcal-roll
+
+**Allow a roll during the staff spin cancel window** · `player.soulcal-roll` → `player.roll`
+
+PM_CanRollFromSoulCal is one pose admission branch in the existing player.roll rule. The staff exception does not replace clearance tests.
+
+- **JK2SP** · excluded · No staff spin in Outcast SP. Ordinary rolls remain applicable.
+- **JK2MP** · excluded · No staff spin in Outcast MP. Ordinary roll admission stays in player.roll.
+- **JK3SP** · applies · Running roll admission allows the spin only above 250 and below 700 ms remaining. `game/bg_panimate.cpp:PM_CanRollFromSoulCal`
+- **JK3MP** · applies · PM_TryRoll and command processing check the same bounded cancellation window. `game/bg_panimate.c:PM_CanRollFromSoulCal`
+
+Discovery evidence in [native movement discovery](jkx-player-source-inventory.md#native-movement-discovery).
+
+### Scope player-touch-dedup
+
+**Deliver each solid touch callback once per movement result** · `player.touch-dedup`
+
+ClientImpacts filters repeated entity numbers before invoking callbacks. This occurs after movement contacts and independently of trigger volume sweeps.
+
+- **JK2SP** · applies · ClientImpacts filters the campaign touch list before dispatch. `game/g_active.cpp:ClientImpacts`
+- **JK2MP** · applies · ClientImpacts checks repeated entries in the MP movement result. `game/g_active.c:ClientImpacts`
+- **JK3SP** · applies · ClientImpacts deduplicates solid contacts independently of G_TouchTriggersLerped. `game/g_active.cpp:ClientImpacts`
+- **JK3MP** · applies · ClientImpacts handles movement contacts separately from G_TouchTriggers. `game/g_active.c:ClientImpacts`
+
+Discovery evidence in [native active client discovery](jkx-player-source-inventory.md#native-active-client-discovery).

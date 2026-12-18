@@ -186,12 +186,6 @@
         "reason": "Select the phase sound on a door transition. MP event transport and SP sound-set lookup differ.",
         "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
       },
-      "game/g_mover.cpp:UnLockDoors": {
-        "disposition": "new",
-        "proposal": "world.door-unlock",
-        "reason": "Unlock every linked door and clear non-toggle target names. Native locking alone cannot establish target and frame changes.",
-        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
-      },
       "game/g_object.cpp:G_BounceObject": {
         "disposition": "supporting",
         "parent": "world.loose-object",
@@ -202,12 +196,6 @@
         "disposition": "supporting",
         "parent": "world.loose-object",
         "reason": "Stop translation at the current position. Native rigid rest also clears angular momentum.",
-        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
-      },
-      "game/g_object.cpp:G_RunObject": {
-        "disposition": "new",
-        "proposal": "world.object-trajectory",
-        "reason": "Per-frame gravity, owner filtering and blocked movement extend beyond the initial handoff of detached limbs.",
         "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
       },
       "game/g_missile.cpp:G_MissileAddAlerts": {
@@ -227,30 +215,6 @@
         "parent": "weapon.missile-impact",
         "reason": "Test NPCs and breakable targets before committing an adhesive hit.",
         "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
-      },
-      "game/bg_pmove.cpp:Pmove": {
-        "disposition": "new",
-        "proposal": "player.command-sequence",
-        "reason": "SP command ordering includes attack adjustment, respawn release, movement and weapon processing. Academy also handles vehicle input and clears the bumped flag.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
-      "game/bg_pmove.cpp:PM_AddEvent": {
-        "disposition": "new",
-        "proposal": "player.local-events",
-        "reason": "Add a parameterless event to the SP player-state stream. Audit delivery outside the MP prediction ring.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
-      "game/bg_pmove.cpp:PM_SetMovementDir": {
-        "disposition": "new",
-        "proposal": "player.direction-octant",
-        "reason": "Map directional input to eight facing offsets and remap lateral directions on release. Native velocity integration does not decide the pose.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
-      "game/bg_pmove.cpp:PM_AdjustStandAnimForSlope": {
-        "disposition": "new",
-        "proposal": "player.slope-poses",
-        "reason": "Choose or unwind discrete slope poses using foot height difference and deadlines. Q4 continuous IK cannot prove stepwise transition parity.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
       },
       "game/bg_pmove.cpp:PM_FootSlopeTrace": {
         "disposition": "native",
@@ -292,18 +256,6 @@
         "disposition": "supporting",
         "parent": "player.swim",
         "reason": "Sample foot, middle and upper contents. The native current-position probe does not cover speculative landing points.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
-      "game/bg_pmove.cpp:PM_FallToDeath": {
-        "disposition": "new",
-        "proposal": "player.fatal-fall",
-        "reason": "Anticipate lethal falls before impact. Academy rocket specialists can attempt flight before the death pose.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
-      "game/bg_pmove.cpp:PM_ClientImpact": {
-        "disposition": "new",
-        "proposal": "player.collision-impact",
-        "reason": "Evaluate the contacted entity and impact side effects before continuing the slide. Plane clipping does not decide target damage.",
         "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
       },
       "game/bg_pmove.cpp:PM_RunningAnim": {
@@ -370,18 +322,6 @@
         "disposition": "native",
         "owner": "src/game/anim/Anim_Blend.cpp:idAnimator::GetAnim@2",
         "reason": "Check the active model library for the requested clip before committing a pose. Q4 uses names and zero for failed lookup.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
-      "game/bg_panimate.cpp:PM_SetLegsAnimTimer": {
-        "disposition": "new",
-        "proposal": "player.channel-holds",
-        "reason": "Leg and torso holds govern replacement and completion. The SP script task release differs from MP timer and restart handling.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
-      "game/bg_panimate.cpp:PM_SetTorsoAnimTimer": {
-        "disposition": "new",
-        "proposal": "player.channel-holds",
-        "reason": "Leg and torso holds govern replacement and completion. The SP script task release differs from MP timer and restart handling.",
         "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
       },
       "game/bg_pmove.cpp:PM_InSaberAnim": {
@@ -875,18 +815,6 @@
         "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
         "parent": "combat.pain"
       },
-      "game/g_active.cpp:ClientEvents": {
-        "disposition": "new",
-        "proposal": "player.local-events",
-        "reason": "Consume events after the previous sequence including weapon requests. Trace old sequence handling across frame boundaries.",
-        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
-      },
-      "game/g_active.cpp:ClientImpacts": {
-        "disposition": "new",
-        "proposal": "player.touch-dedup",
-        "reason": "Suppress duplicate touch targets within the movement result before delivering impact callbacks. Distinguish solid contacts from trigger volumes.",
-        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
-      },
       "game/g_active.cpp:ClientThink": {
         "disposition": "supporting",
         "parent": "mission.remote-view",
@@ -896,12 +824,6 @@
       "game/g_active.cpp:ClientInactivityTimer": {
         "disposition": "unresolved",
         "reason": "Outcast SP tests pers.localClient before warning or dropping. Establish whether the installed SP host can ever take the nonlocal branch.",
-        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
-      },
-      "game/g_active.cpp:G_CheckClientIdle": {
-        "disposition": "new",
-        "proposal": "player.idle-variation",
-        "reason": "Select idle animations only after inactivity. SP camera and zoom restrictions differ from Academy MP spectator eligibility.",
         "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
       },
       "game/bg_misc.cpp:PlayerStateToEntityState": {
@@ -946,29 +868,11 @@
         "reason": "Match the controlled actor to the current player view target and an unexpired control deadline.",
         "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
       },
-      "game/g_active.cpp:G_FindLookItem": {
-        "disposition": "new",
-        "proposal": "player.item-gaze",
-        "reason": "Rank nearby visible items independently of automatic facing toward enemies.",
-        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
-      },
       "game/g_active.cpp:G_ValidateLookEnemy": {
         "disposition": "supporting",
         "parent": "player.look",
         "reason": "Validate target identity, team and corpse eligibility before automatic facing. Academy also rejects hidden targets.",
         "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
-      },
-      "game/g_items.cpp:G_RunItem": {
-        "disposition": "new",
-        "proposal": "world.dropped-item-motion",
-        "reason": "A loose item can fall, bounce or be removed at a no-drop surface. Verify the actual converted pickup class before assigning Q4 rigid motion.",
-        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
-      },
-      "game/g_active.cpp:DoImpact": {
-        "disposition": "new",
-        "proposal": "player.collision-impact",
-        "reason": "Use mass and velocity to decide collision damage and response. Academy SP also handles vehicle and thrown actors.",
-        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
       },
       "game/g_active.cpp:G_MoverTouchPushTriggers": {
         "disposition": "supporting",
@@ -981,28 +885,10 @@
         "reason": "The active SP movement caller uses G_TouchTriggersLerped. No current-position G_TouchTriggers call appears in the SP C or C++ trees.",
         "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
       },
-      "game/g_items.cpp:Drop_Item": {
-        "disposition": "new",
-        "proposal": "world.item-launch",
-        "reason": "Launch a dropped pickup relative to actor yaw with a random vertical contribution. Q4 accepts explicit velocity or chooses a random throw.",
-        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
-      },
       "game/bg_misc.cpp:FindItemForAmmo": {
         "disposition": "supporting",
         "parent": "weapon.pickup",
         "reason": "Map an ammunition identifier to its item definition. Compare missing-definition behavior against the arsenal policy.",
-        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
-      },
-      "game/g_active.cpp:BG_AddPushVecToUcmd": {
-        "disposition": "new",
-        "proposal": "player.push-command",
-        "reason": "Project pending push into local command components and expire the push vector. A world-space impulse alone does not establish equivalent control.",
-        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
-      },
-      "game/g_active.cpp:G_TouchTriggersLerped": {
-        "disposition": "new",
-        "proposal": "world.swept-triggers",
-        "reason": "SP checks intermediate positions between the old and new origins. Test crossing an entire narrow trigger within one frame.",
         "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
       },
       "game/g_active.cpp:G_UpdateEmplacedWeaponData": {
@@ -1113,12 +999,6 @@
         "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
         "parent": "presentation.effect-sound"
       },
-      "game/g_breakable.cpp:TieFighterThink": {
-        "disposition": "new",
-        "reason": "Bank the moving fighter and evaluate player-directed blaster fire while alive.",
-        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
-        "proposal": "world.fighter-flyby"
-      },
       "game/g_spawn.cpp:SpawnForCurrentDifficultySetting": {
         "disposition": "native",
         "reason": "Evaluate converted difficulty exclusions against campaign skill.",
@@ -1136,23 +1016,11 @@
         "reason": "No active call in this indexed game tree. Other variants use the helper.",
         "evidence": "jkx-world-source-inventory.md#world-utility-discovery"
       },
-      "game/g_utils.cpp:G_KillBox": {
-        "disposition": "new",
-        "reason": "SP client spawn attempts telefrag damage before linking. Native player spawn only invokes KillBox in MP.",
-        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
-        "proposal": "world.spawn-telefrag"
-      },
       "game/g_utils.cpp:G_SetAngles": {
         "disposition": "native",
         "reason": "Set the axis and refresh the physical orientation.",
         "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
         "owner": "src/game/Entity.cpp:idEntity::SetAngles"
-      },
-      "game/g_utils.cpp:TryUse": {
-        "disposition": "new",
-        "reason": "Select a reachable use target from the view after actor-specific restrictions.",
-        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
-        "proposal": "world.use-trace"
       },
       "game/g_utils.cpp:vtos": {
         "disposition": "excluded",
@@ -1288,24 +1156,6 @@
         "evidence": "jkx-combat-source-inventory.md#client-death-and-team-discovery",
         "disposition": "excluded"
       },
-      "game/g_client.cpp:G_SetG2PlayerModel": {
-        "reason": "Determine whether the selected model accepts the humanoid animation and attachment bindings.",
-        "evidence": "jkx-combat-source-inventory.md#client-rig-discovery",
-        "disposition": "new",
-        "proposal": "player.humanoid-binding"
-      },
-      "game/g_client.cpp:G_StandardHumanoid": {
-        "reason": "Determine whether the selected model accepts the humanoid animation and attachment bindings.",
-        "evidence": "jkx-combat-source-inventory.md#client-rig-discovery",
-        "disposition": "new",
-        "proposal": "player.humanoid-binding"
-      },
-      "game/g_client.cpp:G_SetSkin": {
-        "reason": "Apply the Outcast skin to the selected player model.",
-        "evidence": "jkx-combat-source-inventory.md#client-rig-discovery",
-        "disposition": "new",
-        "proposal": "player.humanoid-binding"
-      },
       "game/NPC.cpp:ClearNPCGlobals": {
         "disposition": "supporting",
         "parent": "systems.frame",
@@ -1330,12 +1180,6 @@
         "reason": "Saving and switching the Raven NPC command context supports nested frame dispatch. Q4 runs Think on an actor instance and JKX keeps actor decisions there.",
         "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
       },
-      "game/NPC.cpp:NPC_SetAnim": {
-        "disposition": "new",
-        "proposal": "player.channel-holds",
-        "reason": "Review forced channel changes, independent torso and legs holds and the Academy live animation lock before sharing animation requests.",
-        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
-      },
       "game/NPC.cpp:NPC_ShowDebugInfo": {
         "disposition": "excluded",
         "reason": "Developer-only telemetry and dumps have no autonomous decision or movement result.",
@@ -1349,12 +1193,6 @@
       "game/g_nav.cpp:NAV_ShowDebugInfo": {
         "disposition": "excluded",
         "reason": "Developer-only telemetry and dumps have no autonomous decision or movement result.",
-        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
-      },
-      "game/NPC.cpp:pitch_roll_for_slope": {
-        "disposition": "new",
-        "proposal": "world.object-slope",
-        "reason": "Check surface pitch and roll for bodies and objects against each caller and its origin correction.",
         "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
       },
       "game/NPC_combat.cpp:NPC_FreeCombatPoint": {
@@ -1403,12 +1241,6 @@
         "parent": "npc.search",
         "reason": "The waypoint edge count supplies traversal candidates. Q4 AAS uses its own graph.",
         "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
-      },
-      "game/g_inventory.cpp:INV_GoodieKeyCheck": {
-        "disposition": "new",
-        "reason": "The mover checks inventory before consuming the key and clearing the lock. Granting the pickup alone cannot establish this.",
-        "evidence": "jkx-weapon-source-inventory.md#equipment-utility-discovery",
-        "proposal": "world.goodie-unlock"
       },
       "game/bg_pangles.cpp:PM_AdjustAnglesToGripper": {
         "disposition": "supporting",
@@ -1631,23 +1463,11 @@
         "reason": "Stop translation at the current position. Native rigid rest also clears angular momentum.",
         "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
       },
-      "game/g_object.c:pitch_roll_for_slope": {
-        "disposition": "new",
-        "proposal": "world.object-slope",
-        "reason": "Slope-dependent pitch, roll and bounds need a separate check against physical settling.",
-        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
-      },
       "game/g_missile.c:G_BounceMissile": {
         "disposition": "supporting",
         "parent": "weapon.missile-impact",
         "reason": "Reflect the incident velocity at trace time with weapon-specific damping and stop conditions. Native collision alone cannot prove matching thresholds.",
         "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
-      },
-      "game/bg_pmove.c:PM_SetMovementDir": {
-        "disposition": "new",
-        "proposal": "player.direction-octant",
-        "reason": "Map directional input to eight facing offsets and remap lateral directions on release. Native velocity integration does not decide the pose.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
       },
       "game/bg_pmove.c:PM_FootstepForSurface": {
         "disposition": "supporting",
@@ -1683,36 +1503,6 @@
         "disposition": "supporting",
         "parent": "combat.pain",
         "reason": "Recognize the current pain pose when arbitrating interruption.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
-      "game/bg_panimate.c:PM_SetLegsAnimTimer": {
-        "disposition": "new",
-        "proposal": "player.channel-holds",
-        "reason": "Leg and torso holds govern replacement and completion. The SP script task release differs from MP timer and restart handling.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
-      "game/bg_panimate.c:PM_SetTorsoAnimTimer": {
-        "disposition": "new",
-        "proposal": "player.channel-holds",
-        "reason": "Leg and torso holds govern replacement and completion. The SP script task release differs from MP timer and restart handling.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
-      "game/bg_panimate.c:PM_ContinueLegsAnim": {
-        "disposition": "new",
-        "proposal": "player.channel-holds",
-        "reason": "Leg and torso holds govern replacement and completion. The SP script task release differs from MP timer and restart handling.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
-      "game/bg_panimate.c:PM_ForceLegsAnim": {
-        "disposition": "new",
-        "proposal": "player.channel-holds",
-        "reason": "Leg and torso holds govern replacement and completion. The SP script task release differs from MP timer and restart handling.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
-      "game/bg_panimate.c:PM_StartTorsoAnim": {
-        "disposition": "new",
-        "proposal": "player.channel-holds",
-        "reason": "Leg and torso holds govern replacement and completion. The SP script task release differs from MP timer and restart handling.",
         "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
       },
       "game/bg_panimate.c:BG_InSpecialJump": {
@@ -2315,12 +2105,6 @@
         "reason": "Follow event production, sequence consumption and delivery outside the predicting client. Native entity events replace the retail ring without guaranteeing every payload.",
         "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
       },
-      "game/g_active.c:ClientImpacts": {
-        "disposition": "new",
-        "proposal": "player.touch-dedup",
-        "reason": "Suppress duplicate touch targets within the movement result before delivering impact callbacks. Distinguish solid contacts from trigger volumes.",
-        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
-      },
       "game/g_active.c:ClientThink": {
         "disposition": "supporting",
         "parent": "network.command-phases",
@@ -2345,18 +2129,6 @@
         "reason": "Native follow cycling and free camera transitions own spectator input. Check jump release, trigger eligibility and tournament restrictions separately.",
         "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
       },
-      "game/g_items.c:G_RunItem": {
-        "disposition": "new",
-        "proposal": "world.dropped-item-motion",
-        "reason": "A loose item can fall, bounce or be removed at a no-drop surface. Verify the actual converted pickup class before assigning Q4 rigid motion.",
-        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
-      },
-      "game/g_active.c:DoImpact": {
-        "disposition": "new",
-        "proposal": "player.collision-impact",
-        "reason": "Use mass and velocity to decide collision damage and response. Academy SP also handles vehicle and thrown actors.",
-        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
-      },
       "game/g_active.c:G_MoverTouchPushTriggers": {
         "disposition": "supporting",
         "parent": "world.jump-pad",
@@ -2367,12 +2139,6 @@
         "disposition": "native",
         "owner": "src/game/Entity.cpp:idEntity::TouchTriggers",
         "reason": "Native trigger candidates, overlap and touch dispatch use current clip bounds. MP spectator and item eligibility remain caller-specific.",
-        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
-      },
-      "game/g_items.c:Drop_Item": {
-        "disposition": "new",
-        "proposal": "world.item-launch",
-        "reason": "Launch a dropped pickup relative to actor yaw with a random vertical contribution. Q4 accepts explicit velocity or chooses a random throw.",
         "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
       },
       "game/bg_misc.c:vectoyaw": {
@@ -2475,18 +2241,6 @@
         "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
         "parent": "systems.lifetime"
       },
-      "game/g_utils.c:AddRemap": {
-        "disposition": "new",
-        "reason": "Replace the shader mapping and time offset.",
-        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
-        "proposal": "world.shader-remap"
-      },
-      "game/g_utils.c:BuildShaderStateConfig": {
-        "disposition": "new",
-        "reason": "Serialize shader replacement state for clients.",
-        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
-        "proposal": "world.shader-remap"
-      },
       "game/g_utils.c:G_EntitySound": {
         "disposition": "native",
         "reason": "Deliver an entity sound with channel information.",
@@ -2528,12 +2282,6 @@
         "reason": "Set the axis and refresh the physical orientation.",
         "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
         "owner": "src/game/Entity.cpp:idEntity::SetAngles"
-      },
-      "game/g_utils.c:TryUse": {
-        "disposition": "new",
-        "reason": "Select a reachable use target from the view after actor-specific restrictions.",
-        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
-        "proposal": "world.use-trace"
       },
       "game/g_utils.c:vtos": {
         "disposition": "excluded",
@@ -2592,12 +2340,6 @@
         "evidence": "jkx-combat-source-inventory.md#client-rig-discovery",
         "disposition": "supporting",
         "parent": "player.network-appearance"
-      },
-      "game/g_misc.c:ATST_ManageDamageBoxes": {
-        "disposition": "new",
-        "proposal": "vehicle.mp-walker-boxes",
-        "reason": "Review independent MP walker head and leg collision entities and their lifecycle.",
-        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
       },
       "game/w_force.c:G_PreDefSound": {
         "disposition": "supporting",
@@ -2791,12 +2533,6 @@
         "reason": "Select the phase sound on a door transition. MP event transport and SP sound-set lookup differ.",
         "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
       },
-      "game/g_mover.cpp:UnLockDoors": {
-        "disposition": "new",
-        "proposal": "world.door-unlock",
-        "reason": "Unlock every linked door and clear non-toggle target names. Native locking alone cannot establish target and frame changes.",
-        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
-      },
       "game/g_object.cpp:G_BounceObject": {
         "disposition": "supporting",
         "parent": "world.loose-object",
@@ -2807,12 +2543,6 @@
         "disposition": "supporting",
         "parent": "world.loose-object",
         "reason": "Stop translation at the current position. Native rigid rest also clears angular momentum.",
-        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
-      },
-      "game/g_object.cpp:G_RunObject": {
-        "disposition": "new",
-        "proposal": "world.object-trajectory",
-        "reason": "Per-frame gravity, owner filtering and blocked movement extend beyond the initial handoff of detached limbs.",
         "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
       },
       "game/g_missile.cpp:G_MissileAddAlerts": {
@@ -2832,30 +2562,6 @@
         "parent": "weapon.missile-impact",
         "reason": "Test NPCs and breakable targets before committing an adhesive hit.",
         "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
-      },
-      "game/bg_pmove.cpp:Pmove": {
-        "disposition": "new",
-        "proposal": "player.command-sequence",
-        "reason": "SP command ordering includes attack adjustment, respawn release, movement and weapon processing. Academy also handles vehicle input and clears the bumped flag.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
-      "game/bg_pmove.cpp:PM_AddEvent": {
-        "disposition": "new",
-        "proposal": "player.local-events",
-        "reason": "Add a parameterless event to the SP player-state stream. Audit delivery outside the MP prediction ring.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
-      "game/bg_pmove.cpp:PM_SetMovementDir": {
-        "disposition": "new",
-        "proposal": "player.direction-octant",
-        "reason": "Map directional input to eight facing offsets and remap lateral directions on release. Native velocity integration does not decide the pose.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
-      "game/bg_pmove.cpp:PM_AdjustStandAnimForSlope": {
-        "disposition": "new",
-        "proposal": "player.slope-poses",
-        "reason": "Choose or unwind discrete slope poses using foot height difference and deadlines. Q4 continuous IK cannot prove stepwise transition parity.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
       },
       "game/bg_pmove.cpp:PM_FootSlopeTrace": {
         "disposition": "native",
@@ -2893,29 +2599,11 @@
         "reason": "Sample foot, middle and upper contents. The native current-position probe does not cover speculative landing points.",
         "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
       },
-      "game/bg_pmove.cpp:PM_FallToDeath": {
-        "disposition": "new",
-        "proposal": "player.fatal-fall",
-        "reason": "Anticipate lethal falls before impact. Academy rocket specialists can attempt flight before the death pose.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
-      "game/bg_pmove.cpp:PM_RocketeersAvoidDangerousFalls": {
-        "disposition": "new",
-        "proposal": "player.fatal-fall",
-        "reason": "Anticipate lethal falls before impact. Academy rocket specialists can attempt flight before the death pose.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
-      "game/bg_pmove.cpp:PM_ClientImpact": {
-        "disposition": "new",
-        "proposal": "player.collision-impact",
-        "reason": "Evaluate the contacted entity and impact side effects before continuing the slide. Plane clipping does not decide target damage.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
       "game/bg_panimate.cpp:PM_CanRollFromSoulCal": {
-        "disposition": "new",
-        "proposal": "player.soulcal-roll",
+        "disposition": "supporting",
         "reason": "The staff spin permits a roll only with more than 250 and fewer than 700 milliseconds left.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery",
+        "parent": "player.roll"
       },
       "game/bg_pmove.cpp:PM_RunningAnim": {
         "disposition": "supporting",
@@ -3013,18 +2701,6 @@
         "reason": "Check the active model library for the requested clip before committing a pose. Q4 uses names and zero for failed lookup.",
         "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
       },
-      "game/bg_panimate.cpp:PM_SetLegsAnimTimer": {
-        "disposition": "new",
-        "proposal": "player.channel-holds",
-        "reason": "Leg and torso holds govern replacement and completion. The SP script task release differs from MP timer and restart handling.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
-      "game/bg_panimate.cpp:PM_SetTorsoAnimTimer": {
-        "disposition": "new",
-        "proposal": "player.channel-holds",
-        "reason": "Leg and torso holds govern replacement and completion. The SP script task release differs from MP timer and restart handling.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
       "game/bg_pmove.cpp:PM_InSaberAnim": {
         "disposition": "supporting",
         "parent": "saber.playback",
@@ -3047,18 +2723,6 @@
         "disposition": "supporting",
         "parent": "combat.death",
         "reason": "Distinguish a grounded corpse or fallen pose from a standing death. The animation category alone cannot establish physical ground contact.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
-      "game/bg_pmove.cpp:BG_UnrestrainedPitchRoll": {
-        "disposition": "new",
-        "proposal": "vehicle.fighter-turn",
-        "reason": "The pitch and yaw overrides depend on fighter control and speed. SP unrestrained pitch returns false while MP checks alternate control.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
-      "game/bg_pmove.cpp:BG_VehicleTurnRateForSpeed": {
-        "disposition": "new",
-        "proposal": "vehicle.fighter-turn",
-        "reason": "The pitch and yaw overrides depend on fighter control and speed. SP unrestrained pitch returns false while MP checks alternate control.",
         "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
       },
       "game/bg_pmove.cpp:FlyingCreature": {
@@ -3091,12 +2755,6 @@
         "reason": "Recognize ongoing Force animations during movement restrictions. This predicate does not activate a power.",
         "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
       },
-      "game/bg_panimate.cpp:PM_LockedAnim": {
-        "disposition": "new",
-        "proposal": "player.paired-holds",
-        "reason": "Distinguish attacker and victim animation locks from ordinary movement and weapon holds.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
       "game/bg_panimate.cpp:PM_InAirKickingAnim": {
         "disposition": "supporting",
         "parent": "saber.playback",
@@ -3113,12 +2771,6 @@
         "disposition": "supporting",
         "parent": "combat.death",
         "reason": "Choose a random available animation with bounded retries. Native name lookup alone does not reproduce random selection.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
-      "game/bg_pmove.cpp:PM_JetPackAnim": {
-        "disposition": "new",
-        "proposal": "player.jetpack-pose",
-        "reason": "Resolve flight pose from view and motion while retaining an active Force jump.",
         "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
       },
       "game/bg_pmove.cpp:PM_SaberDrawPutawayAnim": {
@@ -3570,40 +3222,10 @@
         "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
         "parent": "combat.pain"
       },
-      "game/g_rail.cpp:Rail_Update": {
-        "disposition": "new",
-        "reason": "Academy updates rail tracks on independent deadlines and gates passing sounds by active movement and exterior exposure.",
-        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
-        "proposal": "world.rail-schedule"
-      },
-      "game/g_rail.cpp:Active": {
-        "disposition": "new",
-        "reason": "Academy updates rail tracks on independent deadlines and gates passing sounds by active movement and exterior exposure.",
-        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
-        "proposal": "world.rail-schedule"
-      },
-      "game/g_active.cpp:ClientEvents": {
-        "disposition": "new",
-        "proposal": "player.local-events",
-        "reason": "Consume events after the previous sequence including weapon requests. Trace old sequence handling across frame boundaries.",
-        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
-      },
-      "game/g_active.cpp:ClientImpacts": {
-        "disposition": "new",
-        "proposal": "player.touch-dedup",
-        "reason": "Suppress duplicate touch targets within the movement result before delivering impact callbacks. Distinguish solid contacts from trigger volumes.",
-        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
-      },
       "game/g_active.cpp:ClientThink": {
         "disposition": "supporting",
         "parent": "mission.remote-view",
         "reason": "Redirect commands while a remote actor owns the view. Review exit button handling, expiry and restoration of the saved command.",
-        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
-      },
-      "game/g_active.cpp:G_CheckClientIdle": {
-        "disposition": "new",
-        "proposal": "player.idle-variation",
-        "reason": "Select idle animations only after inactivity. SP camera and zoom restrictions differ from Academy MP spectator eligibility.",
         "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
       },
       "game/bg_misc.cpp:PlayerStateToEntityState": {
@@ -3648,12 +3270,6 @@
         "reason": "Match the controlled actor to the current player view target and an unexpired control deadline.",
         "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
       },
-      "game/g_active.cpp:G_FindLookItem": {
-        "disposition": "new",
-        "proposal": "player.item-gaze",
-        "reason": "Rank nearby visible items independently of automatic facing toward enemies.",
-        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
-      },
       "game/g_active.cpp:G_ValidateLookEnemy": {
         "disposition": "supporting",
         "parent": "player.look",
@@ -3666,24 +3282,6 @@
         "reason": "Route generic command identifiers to supported Academy actions. The Force dispatch comparison covers power requests only.",
         "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
       },
-      "game/g_items.cpp:G_RunItem": {
-        "disposition": "new",
-        "proposal": "world.dropped-item-motion",
-        "reason": "A loose item can fall, bounce or be removed at a no-drop surface. Verify the actual converted pickup class before assigning Q4 rigid motion.",
-        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
-      },
-      "game/g_active.cpp:G_GetMassAndVelocityForEnt": {
-        "disposition": "new",
-        "proposal": "player.collision-impact",
-        "reason": "Resolve client or trajectory mass and velocity before the Academy impact calculation, including vehicle contacts.",
-        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
-      },
-      "game/g_active.cpp:DoImpact": {
-        "disposition": "new",
-        "proposal": "player.collision-impact",
-        "reason": "Use mass and velocity to decide collision damage and response. Academy SP also handles vehicle and thrown actors.",
-        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
-      },
       "game/g_active.cpp:G_MoverTouchPushTriggers": {
         "disposition": "supporting",
         "parent": "world.jump-pad",
@@ -3695,28 +3293,10 @@
         "reason": "The active SP movement caller uses G_TouchTriggersLerped. No current-position G_TouchTriggers call appears in the SP C or C++ trees.",
         "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
       },
-      "game/g_items.cpp:Drop_Item": {
-        "disposition": "new",
-        "proposal": "world.item-launch",
-        "reason": "Launch a dropped pickup relative to actor yaw with a random vertical contribution. Q4 accepts explicit velocity or chooses a random throw.",
-        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
-      },
       "game/bg_misc.cpp:FindItemForAmmo": {
         "disposition": "supporting",
         "parent": "weapon.pickup",
         "reason": "Map an ammunition identifier to its item definition. Compare missing-definition behavior against the arsenal policy.",
-        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
-      },
-      "game/g_active.cpp:BG_AddPushVecToUcmd": {
-        "disposition": "new",
-        "proposal": "player.push-command",
-        "reason": "Project pending push into local command components and expire the push vector. A world-space impulse alone does not establish equivalent control.",
-        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
-      },
-      "game/g_active.cpp:G_TouchTriggersLerped": {
-        "disposition": "new",
-        "proposal": "world.swept-triggers",
-        "reason": "SP checks intermediate positions between the old and new origins. Test crossing an entire narrow trigger within one frame.",
         "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
       },
       "game/g_vehicles.cpp:G_IsRidingVehicle": {
@@ -3741,12 +3321,6 @@
         "disposition": "supporting",
         "parent": "npc.specialist-rancor",
         "reason": "Maintain a held actor through the captor reference. SP uses an activator and MP uses a look target. Check other captors and invalidation separately.",
-        "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
-      },
-      "game/g_vehicles.cpp:StartDeathDelay": {
-        "disposition": "new",
-        "proposal": "vehicle.death-delay",
-        "reason": "Schedule destruction from an override or profile delay. JKX SP has immediate animal and legacy walker branches.",
         "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
       },
       "game/g_vehicles.cpp:G_DrivableATSTDie": {
@@ -3826,12 +3400,6 @@
         "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
         "owner": "src/game/Mover.cpp:idMover_Binary::GetMovedir"
       },
-      "game/g_utils.cpp:G_SetOrigin": {
-        "disposition": "new",
-        "reason": "Clear NPC waypoint state and an active path on origin reassignment.",
-        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
-        "proposal": "world.npc-relocation"
-      },
       "game/g_utils.cpp:G_Sound": {
         "disposition": "supporting",
         "reason": "Emit a general sound at the current origin.",
@@ -3856,12 +3424,6 @@
         "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
         "parent": "presentation.effect-sound"
       },
-      "game/g_breakable.cpp:TieFighterThink": {
-        "disposition": "new",
-        "reason": "Bank the moving fighter and evaluate player-directed blaster fire while alive.",
-        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
-        "proposal": "world.fighter-flyby"
-      },
       "game/g_spawn.cpp:SpawnForCurrentDifficultySetting": {
         "disposition": "native",
         "reason": "Evaluate converted difficulty exclusions against campaign skill.",
@@ -3879,23 +3441,11 @@
         "reason": "No active call in this indexed game tree. Other variants use the helper.",
         "evidence": "jkx-world-source-inventory.md#world-utility-discovery"
       },
-      "game/g_utils.cpp:G_KillBox": {
-        "disposition": "new",
-        "reason": "SP client spawn attempts telefrag damage before linking. Native player spawn only invokes KillBox in MP.",
-        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
-        "proposal": "world.spawn-telefrag"
-      },
       "game/g_utils.cpp:G_SetAngles": {
         "disposition": "native",
         "reason": "Set the axis and refresh the physical orientation.",
         "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
         "owner": "src/game/Entity.cpp:idEntity::SetAngles"
-      },
-      "game/g_utils.cpp:TryUse": {
-        "disposition": "new",
-        "reason": "Select a reachable use target from the view after actor-specific restrictions.",
-        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
-        "proposal": "world.use-trace"
       },
       "game/g_utils.cpp:vtos": {
         "disposition": "excluded",
@@ -4033,12 +3583,6 @@
         "disposition": "native",
         "owner": "src/game/Player.cpp:idPlayer::EvaluateControls"
       },
-      "game/g_client.cpp:G_StandardHumanoid": {
-        "reason": "Determine whether the selected model accepts the humanoid animation and attachment bindings.",
-        "evidence": "jkx-combat-source-inventory.md#client-rig-discovery",
-        "disposition": "new",
-        "proposal": "player.humanoid-binding"
-      },
       "game/g_client.cpp:G_RemoveWeaponModels": {
         "reason": "Prepare or remove equipment model slots used for saber attachments.",
         "evidence": "jkx-combat-source-inventory.md#client-rig-discovery",
@@ -4075,12 +3619,6 @@
         "reason": "Saving and switching the Raven NPC command context supports nested frame dispatch. Q4 runs Think on an actor instance and JKX keeps actor decisions there.",
         "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
       },
-      "game/NPC.cpp:NPC_SetAnim": {
-        "disposition": "new",
-        "proposal": "player.channel-holds",
-        "reason": "Review forced channel changes, independent torso and legs holds and the Academy live animation lock before sharing animation requests.",
-        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
-      },
       "game/NPC.cpp:NPC_ShowDebugInfo": {
         "disposition": "excluded",
         "reason": "Developer-only telemetry and dumps have no autonomous decision or movement result.",
@@ -4094,12 +3632,6 @@
       "game/g_navigator.cpp:NAV::ShowDebugInfo": {
         "disposition": "excluded",
         "reason": "Developer-only telemetry and dumps have no autonomous decision or movement result.",
-        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
-      },
-      "game/NPC.cpp:pitch_roll_for_slope": {
-        "disposition": "new",
-        "proposal": "world.object-slope",
-        "reason": "Check surface pitch and roll for bodies and objects against each caller and its origin correction.",
         "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
       },
       "game/NPC_combat.cpp:NPC_FreeCombatPoint": {
@@ -4177,12 +3709,6 @@
         "reason": "Fighter ejection delegates control release to the vehicle base implementation.",
         "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
       },
-      "game/FighterNPC.cpp:FighterIsLanded": {
-        "disposition": "new",
-        "proposal": "vehicle.fighter-landing",
-        "reason": "Determine when landing surface and speed allow the fighter to count as landed.",
-        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
-      },
       "game/AI_Wampa.cpp:Wampa_DropVictim": {
         "disposition": "supporting",
         "parent": "npc.specialist-wampa",
@@ -4223,18 +3749,6 @@
         "parent": "npc.specialist-rocket",
         "reason": "The shared jet shutdown dispatch selects the matching flight owner for rocket troopers and Boba.",
         "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
-      },
-      "game/g_inventory.cpp:INV_GoodieKeyCheck": {
-        "disposition": "new",
-        "reason": "The mover checks inventory before consuming the key and clearing the lock. Granting the pickup alone cannot establish this.",
-        "evidence": "jkx-weapon-source-inventory.md#equipment-utility-discovery",
-        "proposal": "world.goodie-unlock"
-      },
-      "game/bg_pangles.cpp:G_OkayToLean": {
-        "disposition": "new",
-        "reason": "Gate stationary grounded lean by input and recovery. View and saber callers disagree about permitting dodge interruption.",
-        "evidence": "jkx-weapon-source-inventory.md#equipment-utility-discovery",
-        "proposal": "player.lean-eligibility"
       },
       "game/bg_pangles.cpp:PM_IKUpdate": {
         "disposition": "excluded",
@@ -4563,12 +4077,6 @@
         "reason": "Select the phase sound on a door transition. MP event transport and SP sound-set lookup differ.",
         "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
       },
-      "game/g_mover.c:UnLockDoors": {
-        "disposition": "new",
-        "proposal": "world.door-unlock",
-        "reason": "Unlock every linked door and clear non-toggle target names. Native locking alone cannot establish target and frame changes.",
-        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
-      },
       "game/g_object.c:G_BounceObject": {
         "disposition": "supporting",
         "parent": "world.loose-object",
@@ -4581,35 +4089,11 @@
         "reason": "Stop translation at the current position. Native rigid rest also clears angular momentum.",
         "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
       },
-      "game/g_object.c:G_RunObject": {
-        "disposition": "new",
-        "proposal": "world.object-trajectory",
-        "reason": "Per-frame gravity, owner filtering and blocked movement extend beyond the initial handoff of detached limbs.",
-        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
-      },
       "game/g_missile.c:G_BounceMissile": {
         "disposition": "supporting",
         "parent": "weapon.missile-impact",
         "reason": "Reflect the incident velocity at trace time with weapon-specific damping and stop conditions. Native collision alone cannot prove matching thresholds.",
         "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
-      },
-      "game/bg_pmove.c:PM_SetMovementDir": {
-        "disposition": "new",
-        "proposal": "player.direction-octant",
-        "reason": "Map directional input to eight facing offsets and remap lateral directions on release. Native velocity integration does not decide the pose.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
-      "game/bg_pmove.c:PM_AdjustStandAnimForSlope": {
-        "disposition": "new",
-        "proposal": "player.slope-poses",
-        "reason": "Choose or unwind discrete slope poses using foot height difference and deadlines. Q4 continuous IK cannot prove stepwise transition parity.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
-      "game/bg_pmove.c:PM_LegsSlopeBackTransition": {
-        "disposition": "new",
-        "proposal": "player.slope-poses",
-        "reason": "Choose or unwind discrete slope poses using foot height difference and deadlines. Q4 continuous IK cannot prove stepwise transition parity.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
       },
       "game/bg_pmove.c:PM_FootSlopeTrace": {
         "disposition": "native",
@@ -4629,12 +4113,6 @@
         "reason": "Recognize or choose floating and swimming poses. Academy adds backward swimming to the set.",
         "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
       },
-      "game/bg_slidemove.c:PM_ClientImpact": {
-        "disposition": "new",
-        "proposal": "player.collision-impact",
-        "reason": "Evaluate the contacted entity and impact side effects before continuing the slide. Plane clipping does not decide target damage.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
       "game/bg_slidemove.c:PM_GroundSlideOkay": {
         "disposition": "supporting",
         "parent": "player.slide",
@@ -4647,23 +4125,11 @@
         "reason": "Test headroom for standing. Native standing hull checks do not prove all Academy support probes.",
         "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
       },
-      "game/bg_pmove.c:PM_CheckDualForwardJumpDuck": {
-        "disposition": "new",
-        "proposal": "player.jump-attack-hull",
-        "reason": "Temporarily resize the hull during BOTH_JUMPATTACK6 and restore the minimum bounds only with clearance.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
-      "game/bg_pmove.c:PM_CheckFixMins": {
-        "disposition": "new",
-        "proposal": "player.jump-attack-hull",
-        "reason": "Temporarily resize the hull during BOTH_JUMPATTACK6 and restore the minimum bounds only with clearance.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
       "game/bg_panimate.c:PM_CanRollFromSoulCal": {
-        "disposition": "new",
-        "proposal": "player.soulcal-roll",
+        "disposition": "supporting",
         "reason": "The staff spin permits a roll only with more than 250 and fewer than 700 milliseconds left.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery",
+        "parent": "player.roll"
       },
       "game/bg_pmove.c:PM_RunningAnim": {
         "disposition": "supporting",
@@ -4699,42 +4165,6 @@
         "disposition": "supporting",
         "parent": "combat.pain",
         "reason": "Recognize the current pain pose when arbitrating interruption.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
-      "game/bg_panimate.c:PM_SetLegsAnimTimer": {
-        "disposition": "new",
-        "proposal": "player.channel-holds",
-        "reason": "Leg and torso holds govern replacement and completion. The SP script task release differs from MP timer and restart handling.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
-      "game/bg_panimate.c:PM_SetTorsoAnimTimer": {
-        "disposition": "new",
-        "proposal": "player.channel-holds",
-        "reason": "Leg and torso holds govern replacement and completion. The SP script task release differs from MP timer and restart handling.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
-      "game/bg_panimate.c:PM_ContinueLegsAnim": {
-        "disposition": "new",
-        "proposal": "player.channel-holds",
-        "reason": "Leg and torso holds govern replacement and completion. The SP script task release differs from MP timer and restart handling.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
-      "game/bg_panimate.c:PM_ForceLegsAnim": {
-        "disposition": "new",
-        "proposal": "player.channel-holds",
-        "reason": "Leg and torso holds govern replacement and completion. The SP script task release differs from MP timer and restart handling.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
-      "game/bg_panimate.c:PM_StartTorsoAnim": {
-        "disposition": "new",
-        "proposal": "player.channel-holds",
-        "reason": "Leg and torso holds govern replacement and completion. The SP script task release differs from MP timer and restart handling.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
-      "game/bg_panimate.c:BG_SetAnim": {
-        "disposition": "new",
-        "proposal": "player.channel-holds",
-        "reason": "Leg and torso holds govern replacement and completion. The SP script task release differs from MP timer and restart handling.",
         "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
       },
       "game/bg_panimate.c:BG_InSpecialJump": {
@@ -4778,24 +4208,6 @@
         "reason": "Distinguish a grounded corpse or fallen pose from a standing death. The animation category alone cannot establish physical ground contact.",
         "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
       },
-      "game/bg_pmove.c:BG_UnrestrainedPitchRoll": {
-        "disposition": "new",
-        "proposal": "vehicle.fighter-turn",
-        "reason": "The pitch and yaw overrides depend on fighter control and speed. SP unrestrained pitch returns false while MP checks alternate control.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
-      "game/bg_pmove.c:BG_VehicleTurnRateForSpeed": {
-        "disposition": "new",
-        "proposal": "vehicle.fighter-turn",
-        "reason": "The pitch and yaw overrides depend on fighter control and speed. SP unrestrained pitch returns false while MP checks alternate control.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
-      "game/bg_panimate.c:BG_InGrappleMove": {
-        "disposition": "new",
-        "proposal": "player.paired-holds",
-        "reason": "Distinguish attacker and victim animation locks from ordinary movement and weapon holds.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
       "game/bg_panimate.c:BG_InReboundHold": {
         "disposition": "supporting",
         "parent": "player.force-jump",
@@ -4806,24 +4218,6 @@
         "disposition": "supporting",
         "parent": "saber.playback",
         "reason": "Identify a protected kick pose. Academy SP also tests airborne kicks separately.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
-      "game/bg_pmove.c:BG_VehicleAdjustBBoxForOrientation": {
-        "disposition": "new",
-        "proposal": "vehicle.oriented-hull",
-        "reason": "Recompute vehicle bounds from orientation and profile dimensions before movement.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
-      "game/bg_slidemove.c:PM_VehicleImpact": {
-        "disposition": "new",
-        "proposal": "vehicle.mp-impact",
-        "reason": "Resolve multiplayer vehicle impact from speed and mass with vehicle-specific exemptions.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
-      },
-      "game/bg_pmove.c:BG_AreRunWalkAnimsFixed": {
-        "disposition": "new",
-        "proposal": "player.mp-runwalk-fix",
-        "reason": "The server setting and client configuration string must agree on run and walk clip corrections.",
         "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
       },
       "game/bg_pmove.c:BG_KnockDownable": {
@@ -5290,12 +4684,6 @@
         "reason": "Follow event production, sequence consumption and delivery outside the predicting client. Native entity events replace the retail ring without guaranteeing every payload.",
         "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
       },
-      "game/g_active.c:ClientImpacts": {
-        "disposition": "new",
-        "proposal": "player.touch-dedup",
-        "reason": "Suppress duplicate touch targets within the movement result before delivering impact callbacks. Distinguish solid contacts from trigger volumes.",
-        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
-      },
       "game/g_active.c:ClientThink": {
         "disposition": "supporting",
         "parent": "network.command-phases",
@@ -5306,12 +4694,6 @@
         "disposition": "native",
         "owner": "src/game/Player.cpp:idPlayer::CheckInactivity",
         "reason": "Native server inactivity warning and enforcement use command changes and may spectate instead of kicking. Held movement differs from changing movement.",
-        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
-      },
-      "game/g_active.c:G_CheckClientIdle": {
-        "disposition": "new",
-        "proposal": "player.idle-variation",
-        "reason": "Select idle animations only after inactivity. SP camera and zoom restrictions differ from Academy MP spectator eligibility.",
         "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
       },
       "game/bg_misc.c:BG_PlayerStateToEntityStateExtraPolate": {
@@ -5332,24 +4714,6 @@
         "reason": "Validate the team skin independently of requested appearance. Academy custom Jedi colors need a separate comparison.",
         "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
       },
-      "game/g_active.c:G_SetTauntAnim": {
-        "disposition": "new",
-        "proposal": "player.mp-taunt",
-        "reason": "Movement rejects a taunt. Duel and Power Duel admit additional gestures beyond the ordinary taunt.",
-        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
-      },
-      "game/g_items.c:G_RunItem": {
-        "disposition": "new",
-        "proposal": "world.dropped-item-motion",
-        "reason": "A loose item can fall, bounce or be removed at a no-drop surface. Verify the actual converted pickup class before assigning Q4 rigid motion.",
-        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
-      },
-      "game/g_active.c:DoImpact": {
-        "disposition": "new",
-        "proposal": "player.collision-impact",
-        "reason": "Use mass and velocity to decide collision damage and response. Academy SP also handles vehicle and thrown actors.",
-        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
-      },
       "game/g_active.c:G_MoverTouchPushTriggers": {
         "disposition": "supporting",
         "parent": "world.jump-pad",
@@ -5362,21 +4726,9 @@
         "reason": "Native trigger candidates, overlap and touch dispatch use current clip bounds. MP spectator and item eligibility remain caller-specific.",
         "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
       },
-      "game/g_items.c:Drop_Item": {
-        "disposition": "new",
-        "proposal": "world.item-launch",
-        "reason": "Launch a dropped pickup relative to actor yaw with a random vertical contribution. Q4 accepts explicit velocity or chooses a random throw.",
-        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
-      },
       "game/bg_misc.c:vectoyaw": {
         "disposition": "unresolved",
         "reason": "The yaw helper is shared by multiple steering and combat callers. Resolve the zero-vector and wrap conventions per consumer before selecting a specific SDK anchor.",
-        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
-      },
-      "game/g_active.c:G_AddPushVecToUcmd": {
-        "disposition": "new",
-        "proposal": "player.push-command",
-        "reason": "Project pending push into local command components and expire the push vector. A world-space impulse alone does not establish equivalent control.",
         "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
       },
       "game/bg_misc.c:BG_GiveMeVectorFromMatrix": {
@@ -5413,12 +4765,6 @@
         "disposition": "supporting",
         "parent": "weapon.seeker",
         "reason": "Activate a personal seeker and set its lifetime. Academy Siege also allows a remote NPC branch.",
-        "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
-      },
-      "game/g_vehicles.c:StartDeathDelay": {
-        "disposition": "new",
-        "proposal": "vehicle.death-delay",
-        "reason": "Schedule destruction from an override or profile delay. JKX SP has immediate animal and legacy walker branches.",
         "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
       },
       "game/g_spawn.c:G_CallSpawn": {
@@ -5517,18 +4863,6 @@
         "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
         "owner": "src/game/Entity.cpp:idEntity::StartSoundShader"
       },
-      "game/g_utils.c:AddRemap": {
-        "disposition": "new",
-        "reason": "Replace the shader mapping and time offset.",
-        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
-        "proposal": "world.shader-remap"
-      },
-      "game/g_utils.c:BuildShaderStateConfig": {
-        "disposition": "new",
-        "reason": "Serialize shader replacement state for clients.",
-        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
-        "proposal": "world.shader-remap"
-      },
       "game/g_utils.c:G_EntitySound": {
         "disposition": "native",
         "reason": "Deliver an entity sound with channel information.",
@@ -5570,12 +4904,6 @@
         "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
         "parent": "presentation.effect-player"
       },
-      "game/g_utils.c:G_SetAnim": {
-        "disposition": "new",
-        "reason": "Select the actor animation set, channels and hold overrides for Academy MP actions.",
-        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
-        "proposal": "world.actor-animation-request"
-      },
       "game/g_utils.c:G_SpewEntList": {
         "disposition": "excluded",
         "reason": "Report entity pool exhaustion by type.",
@@ -5604,12 +4932,6 @@
         "reason": "Set the axis and refresh the physical orientation.",
         "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
         "owner": "src/game/Entity.cpp:idEntity::SetAngles"
-      },
-      "game/g_utils.c:TryUse": {
-        "disposition": "new",
-        "reason": "Select a reachable use target from the view after actor-specific restrictions.",
-        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
-        "proposal": "world.use-trace"
       },
       "game/g_utils.c:vtos": {
         "disposition": "excluded",
@@ -5785,12 +5107,6 @@
         "disposition": "native",
         "owner": "src/game/MultiplayerGame.cpp:idMultiplayerGame::AutoJoinTeam"
       },
-      "game/g_client.c:G_UpdateClientAnims": {
-        "reason": "Drive multiplayer skeletal animation channels and timing for the current player state.",
-        "evidence": "jkx-combat-source-inventory.md#client-rig-discovery",
-        "disposition": "new",
-        "proposal": "player.network-animation"
-      },
       "game/g_client.c:G_SaberModelSetup": {
         "reason": "Prepare or remove equipment model slots used for saber attachments.",
         "evidence": "jkx-combat-source-inventory.md#client-rig-discovery",
@@ -5821,12 +5137,6 @@
         "reason": "Saving and switching the Raven NPC command context supports nested frame dispatch. Q4 runs Think on an actor instance and JKX keeps actor decisions there.",
         "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
       },
-      "game/NPC.c:NPC_SetAnim": {
-        "disposition": "new",
-        "proposal": "player.channel-holds",
-        "reason": "Review forced channel changes, independent torso and legs holds and the Academy live animation lock before sharing animation requests.",
-        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
-      },
       "game/NPC.c:NPC_ShowDebugInfo": {
         "disposition": "excluded",
         "reason": "Developer-only telemetry and dumps have no autonomous decision or movement result.",
@@ -5840,12 +5150,6 @@
       "game/g_nav.c:NAV_ShowDebugInfo": {
         "disposition": "excluded",
         "reason": "Developer-only telemetry and dumps have no autonomous decision or movement result.",
-        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
-      },
-      "game/NPC.c:pitch_roll_for_slope": {
-        "disposition": "new",
-        "proposal": "world.object-slope",
-        "reason": "Check surface pitch and roll for bodies and objects against each caller and its origin correction.",
         "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
       },
       "game/NPC_combat.c:NPC_FreeCombatPoint": {
@@ -5901,17 +5205,10 @@
         "reason": "Fighter ejection delegates control release to the vehicle base implementation.",
         "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
       },
-      "game/FighterNPC.c:FighterIsLanded": {
-        "disposition": "new",
-        "proposal": "vehicle.fighter-landing",
-        "reason": "Determine when landing surface and speed allow the fighter to count as landed.",
-        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
-      },
       "game/g_misc.c:ATST_ManageDamageBoxes": {
-        "disposition": "new",
-        "proposal": "vehicle.mp-walker-boxes",
-        "reason": "Review independent MP walker head and leg collision entities and their lifecycle.",
-        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+        "disposition": "excluded",
+        "reason": "The call in g_active.c is commented out in favor of server Ghoul2. The retained definition does not establish a live MP hitbox path.",
+        "evidence": "jkx-vehicle-source-inventory.md#scope-vehicle-mp-walker-boxes"
       },
       "game/w_force.c:G_PreDefSound": {
         "disposition": "supporting",
@@ -7217,6 +6514,546 @@
         ],
         "jk3mp": [
           "game/g_active.c:G_CheckClientTimeouts"
+        ]
+      }
+    },
+    "player.channel-holds": {
+      "target": "player.channel-holds",
+      "reference": "jkx-player-source-inventory.md#scope-player-channel-holds",
+      "definitions": {
+        "jk2sp": [
+          "game/bg_panimate.cpp:PM_SetLegsAnimTimer",
+          "game/bg_panimate.cpp:PM_SetTorsoAnimTimer",
+          "game/NPC.cpp:NPC_SetAnim"
+        ],
+        "jk2mp": [
+          "game/bg_panimate.c:PM_SetLegsAnimTimer",
+          "game/bg_panimate.c:PM_SetTorsoAnimTimer",
+          "game/bg_panimate.c:PM_ContinueLegsAnim",
+          "game/bg_panimate.c:PM_ForceLegsAnim",
+          "game/bg_panimate.c:PM_StartTorsoAnim"
+        ],
+        "jk3sp": [
+          "game/bg_panimate.cpp:PM_SetLegsAnimTimer",
+          "game/bg_panimate.cpp:PM_SetTorsoAnimTimer",
+          "game/NPC.cpp:NPC_SetAnim"
+        ],
+        "jk3mp": [
+          "game/bg_panimate.c:PM_SetLegsAnimTimer",
+          "game/bg_panimate.c:PM_SetTorsoAnimTimer",
+          "game/bg_panimate.c:PM_ContinueLegsAnim",
+          "game/bg_panimate.c:PM_ForceLegsAnim",
+          "game/bg_panimate.c:PM_StartTorsoAnim",
+          "game/bg_panimate.c:BG_SetAnim",
+          "game/NPC.c:NPC_SetAnim"
+        ]
+      }
+    },
+    "world.actor-animation-request": {
+      "target": "player.channel-holds",
+      "reference": "jkx-world-source-inventory.md#scope-world-actor-animation-request",
+      "definitions": {
+        "jk3mp": [
+          "game/g_utils.c:G_SetAnim"
+        ]
+      }
+    },
+    "player.collision-impact": {
+      "target": "player.collision-impact",
+      "reference": "jkx-player-source-inventory.md#scope-player-collision-impact",
+      "definitions": {
+        "jk2sp": [
+          "game/bg_pmove.cpp:PM_ClientImpact",
+          "game/g_active.cpp:DoImpact"
+        ],
+        "jk2mp": [
+          "game/g_active.c:DoImpact"
+        ],
+        "jk3sp": [
+          "game/bg_pmove.cpp:PM_ClientImpact",
+          "game/g_active.cpp:G_GetMassAndVelocityForEnt",
+          "game/g_active.cpp:DoImpact"
+        ],
+        "jk3mp": [
+          "game/bg_slidemove.c:PM_ClientImpact",
+          "game/g_active.c:DoImpact"
+        ]
+      }
+    },
+    "player.command-sequence": {
+      "target": "player.command-sequence",
+      "reference": "jkx-player-source-inventory.md#scope-player-command-sequence",
+      "definitions": {
+        "jk2sp": [
+          "game/bg_pmove.cpp:Pmove"
+        ],
+        "jk3sp": [
+          "game/bg_pmove.cpp:Pmove"
+        ]
+      }
+    },
+    "player.direction-octant": {
+      "target": "player.direction-octant",
+      "reference": "jkx-player-source-inventory.md#scope-player-direction-octant",
+      "definitions": {
+        "jk2sp": [
+          "game/bg_pmove.cpp:PM_SetMovementDir"
+        ],
+        "jk2mp": [
+          "game/bg_pmove.c:PM_SetMovementDir"
+        ],
+        "jk3sp": [
+          "game/bg_pmove.cpp:PM_SetMovementDir"
+        ],
+        "jk3mp": [
+          "game/bg_pmove.c:PM_SetMovementDir"
+        ]
+      }
+    },
+    "player.fatal-fall": {
+      "target": "player.fatal-fall",
+      "reference": "jkx-player-source-inventory.md#scope-player-fatal-fall",
+      "definitions": {
+        "jk2sp": [
+          "game/bg_pmove.cpp:PM_FallToDeath"
+        ],
+        "jk3sp": [
+          "game/bg_pmove.cpp:PM_FallToDeath",
+          "game/bg_pmove.cpp:PM_RocketeersAvoidDangerousFalls"
+        ]
+      }
+    },
+    "player.humanoid-binding": {
+      "target": "player.humanoid-binding",
+      "reference": "jkx-player-source-inventory.md#scope-player-humanoid-binding",
+      "definitions": {
+        "jk2sp": [
+          "game/g_client.cpp:G_SetG2PlayerModel",
+          "game/g_client.cpp:G_StandardHumanoid",
+          "game/g_client.cpp:G_SetSkin"
+        ],
+        "jk3sp": [
+          "game/g_client.cpp:G_StandardHumanoid"
+        ]
+      }
+    },
+    "player.idle-variation": {
+      "target": "player.idle-variation",
+      "reference": "jkx-player-source-inventory.md#scope-player-idle-variation",
+      "definitions": {
+        "jk2sp": [
+          "game/g_active.cpp:G_CheckClientIdle"
+        ],
+        "jk3sp": [
+          "game/g_active.cpp:G_CheckClientIdle"
+        ],
+        "jk3mp": [
+          "game/g_active.c:G_CheckClientIdle"
+        ]
+      }
+    },
+    "player.item-gaze": {
+      "target": "player.item-gaze",
+      "reference": "jkx-player-source-inventory.md#scope-player-item-gaze",
+      "definitions": {
+        "jk2sp": [
+          "game/g_active.cpp:G_FindLookItem"
+        ],
+        "jk3sp": [
+          "game/g_active.cpp:G_FindLookItem"
+        ]
+      }
+    },
+    "player.jetpack-pose": {
+      "target": "player.jetpack-pose",
+      "reference": "jkx-player-source-inventory.md#scope-player-jetpack-pose",
+      "definitions": {
+        "jk3sp": [
+          "game/bg_pmove.cpp:PM_JetPackAnim"
+        ]
+      }
+    },
+    "player.jump-attack-hull": {
+      "target": "player.jump-attack-hull",
+      "reference": "jkx-player-source-inventory.md#scope-player-jump-attack-hull",
+      "definitions": {
+        "jk3mp": [
+          "game/bg_pmove.c:PM_CheckDualForwardJumpDuck",
+          "game/bg_pmove.c:PM_CheckFixMins"
+        ]
+      }
+    },
+    "player.lean-eligibility": {
+      "target": "player.lean-eligibility",
+      "reference": "jkx-player-source-inventory.md#scope-player-lean-eligibility",
+      "definitions": {
+        "jk3sp": [
+          "game/bg_pangles.cpp:G_OkayToLean"
+        ]
+      }
+    },
+    "player.local-events": {
+      "target": "player.local-events",
+      "reference": "jkx-player-source-inventory.md#scope-player-local-events",
+      "definitions": {
+        "jk2sp": [
+          "game/bg_pmove.cpp:PM_AddEvent",
+          "game/g_active.cpp:ClientEvents"
+        ],
+        "jk3sp": [
+          "game/bg_pmove.cpp:PM_AddEvent",
+          "game/g_active.cpp:ClientEvents"
+        ]
+      }
+    },
+    "player.mp-runwalk-fix": {
+      "target": "player.mp-runwalk-fix",
+      "reference": "jkx-player-source-inventory.md#scope-player-mp-runwalk-fix",
+      "definitions": {
+        "jk3mp": [
+          "game/bg_pmove.c:BG_AreRunWalkAnimsFixed"
+        ]
+      }
+    },
+    "player.mp-taunt": {
+      "target": "player.mp-taunt",
+      "reference": "jkx-player-source-inventory.md#scope-player-mp-taunt",
+      "definitions": {
+        "jk3mp": [
+          "game/g_active.c:G_SetTauntAnim"
+        ]
+      }
+    },
+    "player.network-animation": {
+      "target": "player.network-animation",
+      "reference": "jkx-player-source-inventory.md#scope-player-network-animation",
+      "definitions": {
+        "jk3mp": [
+          "game/g_client.c:G_UpdateClientAnims"
+        ]
+      }
+    },
+    "player.paired-holds": {
+      "target": "player.paired-holds",
+      "reference": "jkx-player-source-inventory.md#scope-player-paired-holds",
+      "definitions": {
+        "jk3sp": [
+          "game/bg_panimate.cpp:PM_LockedAnim"
+        ],
+        "jk3mp": [
+          "game/bg_panimate.c:BG_InGrappleMove"
+        ]
+      }
+    },
+    "player.push-command": {
+      "target": "player.push-command",
+      "reference": "jkx-player-source-inventory.md#scope-player-push-command",
+      "definitions": {
+        "jk2sp": [
+          "game/g_active.cpp:BG_AddPushVecToUcmd"
+        ],
+        "jk3sp": [
+          "game/g_active.cpp:BG_AddPushVecToUcmd"
+        ],
+        "jk3mp": [
+          "game/g_active.c:G_AddPushVecToUcmd"
+        ]
+      }
+    },
+    "player.slope-poses": {
+      "target": "player.slope-poses",
+      "reference": "jkx-player-source-inventory.md#scope-player-slope-poses",
+      "definitions": {
+        "jk2sp": [
+          "game/bg_pmove.cpp:PM_AdjustStandAnimForSlope"
+        ],
+        "jk3sp": [
+          "game/bg_pmove.cpp:PM_AdjustStandAnimForSlope"
+        ],
+        "jk3mp": [
+          "game/bg_pmove.c:PM_AdjustStandAnimForSlope",
+          "game/bg_pmove.c:PM_LegsSlopeBackTransition"
+        ]
+      }
+    },
+    "player.soulcal-roll": {
+      "target": "player.roll",
+      "reference": "jkx-player-source-inventory.md#scope-player-soulcal-roll",
+      "definitions": {
+        "jk3sp": [
+          "game/bg_panimate.cpp:PM_CanRollFromSoulCal"
+        ],
+        "jk3mp": [
+          "game/bg_panimate.c:PM_CanRollFromSoulCal"
+        ]
+      }
+    },
+    "player.touch-dedup": {
+      "target": "player.touch-dedup",
+      "reference": "jkx-player-source-inventory.md#scope-player-touch-dedup",
+      "definitions": {
+        "jk2sp": [
+          "game/g_active.cpp:ClientImpacts"
+        ],
+        "jk2mp": [
+          "game/g_active.c:ClientImpacts"
+        ],
+        "jk3sp": [
+          "game/g_active.cpp:ClientImpacts"
+        ],
+        "jk3mp": [
+          "game/g_active.c:ClientImpacts"
+        ]
+      }
+    },
+    "vehicle.death-delay": {
+      "target": "vehicle.death-delay",
+      "reference": "jkx-vehicle-source-inventory.md#scope-vehicle-death-delay",
+      "definitions": {
+        "jk3sp": [
+          "game/g_vehicles.cpp:StartDeathDelay"
+        ],
+        "jk3mp": [
+          "game/g_vehicles.c:StartDeathDelay"
+        ]
+      }
+    },
+    "vehicle.fighter-landing": {
+      "target": "vehicle.fighter-landing",
+      "reference": "jkx-vehicle-source-inventory.md#scope-vehicle-fighter-landing",
+      "definitions": {
+        "jk3sp": [
+          "game/FighterNPC.cpp:FighterIsLanded"
+        ],
+        "jk3mp": [
+          "game/FighterNPC.c:FighterIsLanded"
+        ]
+      }
+    },
+    "vehicle.fighter-turn": {
+      "target": "vehicle.fighter-turn",
+      "reference": "jkx-vehicle-source-inventory.md#scope-vehicle-fighter-turn",
+      "definitions": {
+        "jk3sp": [
+          "game/bg_pmove.cpp:BG_UnrestrainedPitchRoll",
+          "game/bg_pmove.cpp:BG_VehicleTurnRateForSpeed"
+        ],
+        "jk3mp": [
+          "game/bg_pmove.c:BG_UnrestrainedPitchRoll",
+          "game/bg_pmove.c:BG_VehicleTurnRateForSpeed"
+        ]
+      }
+    },
+    "vehicle.mp-impact": {
+      "target": "vehicle.mp-impact",
+      "reference": "jkx-vehicle-source-inventory.md#scope-vehicle-mp-impact",
+      "definitions": {
+        "jk3mp": [
+          "game/bg_slidemove.c:PM_VehicleImpact"
+        ]
+      }
+    },
+    "vehicle.mp-walker-boxes": {
+      "target": "vehicle.mp-walker-boxes",
+      "reference": "jkx-vehicle-source-inventory.md#scope-vehicle-mp-walker-boxes",
+      "definitions": {
+        "jk2mp": [
+          "game/g_misc.c:ATST_ManageDamageBoxes"
+        ],
+        "jk3mp": [
+          "game/g_misc.c:ATST_ManageDamageBoxes"
+        ]
+      }
+    },
+    "vehicle.oriented-hull": {
+      "target": "vehicle.oriented-hull",
+      "reference": "jkx-vehicle-source-inventory.md#scope-vehicle-oriented-hull",
+      "definitions": {
+        "jk3mp": [
+          "game/bg_pmove.c:BG_VehicleAdjustBBoxForOrientation"
+        ]
+      }
+    },
+    "world.door-unlock": {
+      "target": "world.door-unlock",
+      "reference": "jkx-world-source-inventory.md#scope-world-door-unlock",
+      "definitions": {
+        "jk2sp": [
+          "game/g_mover.cpp:UnLockDoors"
+        ],
+        "jk3sp": [
+          "game/g_mover.cpp:UnLockDoors"
+        ],
+        "jk3mp": [
+          "game/g_mover.c:UnLockDoors"
+        ]
+      }
+    },
+    "world.dropped-item-motion": {
+      "target": "world.dropped-item-motion",
+      "reference": "jkx-world-source-inventory.md#scope-world-dropped-item-motion",
+      "definitions": {
+        "jk2sp": [
+          "game/g_items.cpp:G_RunItem"
+        ],
+        "jk2mp": [
+          "game/g_items.c:G_RunItem"
+        ],
+        "jk3sp": [
+          "game/g_items.cpp:G_RunItem"
+        ],
+        "jk3mp": [
+          "game/g_items.c:G_RunItem"
+        ]
+      }
+    },
+    "world.fighter-flyby": {
+      "target": "world.fighter-flyby",
+      "reference": "jkx-world-source-inventory.md#scope-world-fighter-flyby",
+      "definitions": {
+        "jk2sp": [
+          "game/g_breakable.cpp:TieFighterThink"
+        ],
+        "jk3sp": [
+          "game/g_breakable.cpp:TieFighterThink"
+        ]
+      }
+    },
+    "world.goodie-unlock": {
+      "target": "world.goodie-unlock",
+      "reference": "jkx-world-source-inventory.md#scope-world-goodie-unlock",
+      "definitions": {
+        "jk2sp": [
+          "game/g_inventory.cpp:INV_GoodieKeyCheck"
+        ],
+        "jk3sp": [
+          "game/g_inventory.cpp:INV_GoodieKeyCheck"
+        ]
+      }
+    },
+    "world.item-launch": {
+      "target": "world.item-launch",
+      "reference": "jkx-world-source-inventory.md#scope-world-item-launch",
+      "definitions": {
+        "jk2sp": [
+          "game/g_items.cpp:Drop_Item"
+        ],
+        "jk2mp": [
+          "game/g_items.c:Drop_Item"
+        ],
+        "jk3sp": [
+          "game/g_items.cpp:Drop_Item"
+        ],
+        "jk3mp": [
+          "game/g_items.c:Drop_Item"
+        ]
+      }
+    },
+    "world.npc-relocation": {
+      "target": "world.npc-relocation",
+      "reference": "jkx-world-source-inventory.md#scope-world-npc-relocation",
+      "definitions": {
+        "jk3sp": [
+          "game/g_utils.cpp:G_SetOrigin"
+        ]
+      }
+    },
+    "world.object-slope": {
+      "target": "world.object-slope",
+      "reference": "jkx-world-source-inventory.md#scope-world-object-slope",
+      "definitions": {
+        "jk2sp": [
+          "game/NPC.cpp:pitch_roll_for_slope"
+        ],
+        "jk2mp": [
+          "game/g_object.c:pitch_roll_for_slope"
+        ],
+        "jk3sp": [
+          "game/NPC.cpp:pitch_roll_for_slope"
+        ],
+        "jk3mp": [
+          "game/NPC.c:pitch_roll_for_slope"
+        ]
+      }
+    },
+    "world.object-trajectory": {
+      "target": "world.object-trajectory",
+      "reference": "jkx-world-source-inventory.md#scope-world-object-trajectory",
+      "definitions": {
+        "jk2sp": [
+          "game/g_object.cpp:G_RunObject"
+        ],
+        "jk3sp": [
+          "game/g_object.cpp:G_RunObject"
+        ],
+        "jk3mp": [
+          "game/g_object.c:G_RunObject"
+        ]
+      }
+    },
+    "world.rail-schedule": {
+      "target": "world.rail-schedule",
+      "reference": "jkx-world-source-inventory.md#scope-world-rail-schedule",
+      "definitions": {
+        "jk3sp": [
+          "game/g_rail.cpp:Rail_Update",
+          "game/g_rail.cpp:Active"
+        ]
+      }
+    },
+    "world.shader-remap": {
+      "target": "world.shader-remap",
+      "reference": "jkx-world-source-inventory.md#scope-world-shader-remap",
+      "definitions": {
+        "jk2mp": [
+          "game/g_utils.c:AddRemap",
+          "game/g_utils.c:BuildShaderStateConfig"
+        ],
+        "jk3mp": [
+          "game/g_utils.c:AddRemap",
+          "game/g_utils.c:BuildShaderStateConfig"
+        ]
+      }
+    },
+    "world.spawn-telefrag": {
+      "target": "world.spawn-telefrag",
+      "reference": "jkx-world-source-inventory.md#scope-world-spawn-telefrag",
+      "definitions": {
+        "jk2sp": [
+          "game/g_utils.cpp:G_KillBox"
+        ],
+        "jk3sp": [
+          "game/g_utils.cpp:G_KillBox"
+        ]
+      }
+    },
+    "world.swept-triggers": {
+      "target": "world.swept-triggers",
+      "reference": "jkx-world-source-inventory.md#scope-world-swept-triggers",
+      "definitions": {
+        "jk2sp": [
+          "game/g_active.cpp:G_TouchTriggersLerped"
+        ],
+        "jk3sp": [
+          "game/g_active.cpp:G_TouchTriggersLerped"
+        ]
+      }
+    },
+    "world.use-trace": {
+      "target": "world.use-trace",
+      "reference": "jkx-world-source-inventory.md#scope-world-use-trace",
+      "definitions": {
+        "jk2sp": [
+          "game/g_utils.cpp:TryUse"
+        ],
+        "jk2mp": [
+          "game/g_utils.c:TryUse"
+        ],
+        "jk3sp": [
+          "game/g_utils.cpp:TryUse"
+        ],
+        "jk3mp": [
+          "game/g_utils.c:TryUse"
         ]
       }
     }
@@ -960080,6 +959917,2577 @@
             "game/g_active.c:G_CheckClientTimeouts"
           ],
           "notes": "Academy forces spectator mode when the command age exceeds the configured seconds converted to milliseconds.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "player.channel-holds",
+      "area": "player",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Arbitrate actor channel holds and release"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-channel-holds",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_panimate.cpp:PM_SetLegsAnimTimer",
+            "game/bg_panimate.cpp:PM_SetTorsoAnimTimer",
+            "game/NPC.cpp:NPC_SetAnim"
+          ],
+          "notes": "NPC_SetAnim and the two PM timer setters release scripted torso and leg tasks. NPC_SetAnim supplies channel requests through SP actor animation handling.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-channel-holds",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_panimate.c:PM_SetLegsAnimTimer",
+            "game/bg_panimate.c:PM_SetTorsoAnimTimer",
+            "game/bg_panimate.c:PM_ContinueLegsAnim",
+            "game/bg_panimate.c:PM_ForceLegsAnim",
+            "game/bg_panimate.c:PM_StartTorsoAnim"
+          ],
+          "notes": "PM_ForceLegsAnim and PM_ContinueLegsAnim distinguish forced and held requests. PM_ForceLegsAnim and PM_StartTorsoAnim cover movement-generated channel requests.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-channel-holds",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_panimate.cpp:PM_SetLegsAnimTimer",
+            "game/bg_panimate.cpp:PM_SetTorsoAnimTimer",
+            "game/NPC.cpp:NPC_SetAnim"
+          ],
+          "notes": "NPC_SetAnim protects locked channels on live actors before PM timers can change. NPC_SetAnim checks live channel locks before requesting changes.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-channel-holds",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_panimate.c:PM_SetLegsAnimTimer",
+            "game/bg_panimate.c:PM_SetTorsoAnimTimer",
+            "game/bg_panimate.c:PM_ContinueLegsAnim",
+            "game/bg_panimate.c:PM_ForceLegsAnim",
+            "game/bg_panimate.c:PM_StartTorsoAnim",
+            "game/bg_panimate.c:BG_SetAnim",
+            "game/NPC.c:NPC_SetAnim",
+            "game/g_utils.c:G_SetAnim"
+          ],
+          "notes": "NPC_SetAnim and BG_SetAnim use local clips and separate restart and hold rules. G_SetAnim routes the active actor library and request to BG_SetAnim.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "player.collision-impact",
+      "area": "player",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Apply contact damage and momentum before continuing movement"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-collision-impact",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.cpp:PM_ClientImpact",
+            "game/g_active.cpp:DoImpact"
+          ],
+          "notes": "PM_ClientImpact dispatches DoImpact on slide contacts.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-collision-impact",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.c:DoImpact"
+          ],
+          "notes": "G_RunObject calls DoImpact for object collisions. Ordinary player sliding lacks the SP callback.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-collision-impact",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.cpp:PM_ClientImpact",
+            "game/g_active.cpp:G_GetMassAndVelocityForEnt",
+            "game/g_active.cpp:DoImpact"
+          ],
+          "notes": "DoImpact obtains actor velocity and mass and handles vehicles separately.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-collision-impact",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_slidemove.c:PM_ClientImpact",
+            "game/g_active.c:DoImpact"
+          ],
+          "notes": "PM_ClientImpact and DoImpact process contacts alongside the dedicated vehicle branch.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "player.command-sequence",
+      "area": "player",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Order single-player movement and attack processing"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-command-sequence",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.cpp:Pmove"
+          ],
+          "notes": "Pmove handles SP respawn release and attack adjustment before normal movement.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-command-sequence",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Pmove command subdivision belongs to network.integrate and PmoveSingle handles the individual MP command."
+        },
+        "jk3sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-command-sequence",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.cpp:Pmove"
+          ],
+          "notes": "Pmove additionally consumes vehicle input and resets bumped state.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-command-sequence",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Pmove uses the MP replay and subdivision path under network.integrate."
+        }
+      }
+    },
+    {
+      "id": "player.direction-octant",
+      "area": "player",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Select the movement octant and neutral return pose"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-direction-octant",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.cpp:PM_SetMovementDir"
+          ],
+          "notes": "PM_SetMovementDir maps forward and lateral input to movementDir.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-direction-octant",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.c:PM_SetMovementDir"
+          ],
+          "notes": "PM_SetMovementDir runs in predicted movement and remaps released sideways input.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-direction-octant",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.cpp:PM_SetMovementDir"
+          ],
+          "notes": "PM_SetMovementDir updates the facing offset during Academy movement.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-direction-octant",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.c:PM_SetMovementDir"
+          ],
+          "notes": "PM_SetMovementDir feeds the shared movement state used by prediction.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "player.fatal-fall",
+      "area": "player",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Anticipate fatal falls before landing"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-fatal-fall",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.cpp:PM_FallToDeath"
+          ],
+          "notes": "Ground loss can call PM_FallToDeath before impact.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-fatal-fall",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "The fallingToDeath countdown uses an arena trigger under world.arena-fall."
+        },
+        "jk3sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-fatal-fall",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.cpp:PM_FallToDeath",
+            "game/bg_pmove.cpp:PM_RocketeersAvoidDangerousFalls"
+          ],
+          "notes": "PM_RocketeersAvoidDangerousFalls can intervene before PM_FallToDeath.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-fatal-fall",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "The trigger sets fallingToDeath and ClientThink checks the delay under world.arena-fall."
+        }
+      }
+    },
+    {
+      "id": "player.humanoid-binding",
+      "area": "player",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Select compatible humanoid skeletal bindings"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-humanoid-binding",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_client.cpp:G_SetG2PlayerModel",
+            "game/g_client.cpp:G_StandardHumanoid",
+            "game/g_client.cpp:G_SetSkin",
+            "game/g_client.cpp:G_SetG2PlayerModelInfo"
+          ],
+          "notes": "G_SetG2PlayerModelInfo checks G_StandardHumanoid when setting up Kyle and alternate models.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-humanoid-binding",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "Check the fixed MP skeleton contract and client model validation before sharing the SP capability decision.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-humanoid-binding",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_client.cpp:G_StandardHumanoid"
+          ],
+          "notes": "G_StandardHumanoid gates bindings in G_SetG2PlayerModelInfo and slope pose selection.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-humanoid-binding",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "Check player and NPC local animation indices against multiplayer rig acceptance.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "player.idle-variation",
+      "area": "player",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Select an idle variation after inactivity"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-idle-variation",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.cpp:G_CheckClientIdle"
+          ],
+          "notes": "G_CheckClientIdle filters player input and camera state in client processing.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-idle-variation",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "Verify if client rendering adds timed idle changes outside the movement idle pose.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-idle-variation",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.cpp:G_CheckClientIdle"
+          ],
+          "notes": "G_CheckClientIdle filters zoom and animation state after movement.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-idle-variation",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.c:G_CheckClientIdle"
+          ],
+          "notes": "G_CheckClientIdle checks spectator eligibility and requests a held idle through G_SetAnim.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "player.item-gaze",
+      "area": "player",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Select a nearby item as a gaze target"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-item-gaze",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.cpp:G_FindLookItem"
+          ],
+          "notes": "Client processing falls back to G_FindLookItem when choosing a look target.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-item-gaze",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "Check pickup-directed client gaze separately from CG_G2PlayerAngles view orientation.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-item-gaze",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.cpp:G_FindLookItem"
+          ],
+          "notes": "G_FindLookItem supplies newLookTarget during Academy client processing.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-item-gaze",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "Check whether MP look-target handling admits nearby items without an explicit assignment.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "player.jetpack-pose",
+      "area": "player",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Choose a directional jetpack flight pose"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-jetpack-pose",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast SP Force jumps do not expose the Academy jetpack movement state."
+        },
+        "jk2mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-jetpack-pose",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP lacks the Academy jetpack holdable and PM_JETPACK mode."
+        },
+        "jk3sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-jetpack-pose",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.cpp:PM_JetPackAnim"
+          ],
+          "notes": "PM_JetPackAnim compares lateral and forward speed while protecting a current Force jump.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-jetpack-pose",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "PM_GroundTraceMissed skips the normal freefall change for PM_JETPACK. Verify any directional animation consumer beyond flame attachment.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "player.jump-attack-hull",
+      "area": "player",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Restore collision bounds after a dual jump attack"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-jump-attack-hull",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "The Outcast SP move set lacks the dual forward jump."
+        },
+        "jk2mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-jump-attack-hull",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "The Outcast MP saber set lacks BOTH_JUMPATTACK6."
+        },
+        "jk3sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-jump-attack-hull",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.cpp:G_FixMins"
+          ],
+          "notes": "G_CheckClampUcmd changes mins for BOTH_JUMPATTACK6 and G_FixMins retries recovery.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-jump-attack-hull",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.c:PM_CheckDualForwardJumpDuck",
+            "game/bg_pmove.c:PM_CheckFixMins"
+          ],
+          "notes": "PM_CheckDualForwardJumpDuck and PM_CheckFixMins handle the predicted attack hull.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "player.lean-eligibility",
+      "area": "player",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Admit lean and interrupt a dodge when permitted"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-lean-eligibility",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pangles.cpp:PM_UpdateViewAngles"
+          ],
+          "notes": "PM_UpdateViewAngles handles lateral lean offsets and debounce inline.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-lean-eligibility",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "Verify a use-plus-strafe lean path before mapping MP use commands to SP lean.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-lean-eligibility",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pangles.cpp:G_OkayToLean"
+          ],
+          "notes": "G_OkayToLean receives different interruption permissions from view and saber callers.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-lean-eligibility",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "Check the movement and saber view paths for a player-controlled lean admission rule.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "player.local-events",
+      "area": "player",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Deliver local campaign player events"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-local-events",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.cpp:PM_AddEvent",
+            "game/g_active.cpp:ClientEvents"
+          ],
+          "notes": "PM_AddEvent queues and ClientEvents consumes the SP sequence.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-local-events",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "The predictable MP ring and payload are already scoped to network.command-events."
+        },
+        "jk3sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-local-events",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.cpp:PM_AddEvent",
+            "game/g_active.cpp:ClientEvents"
+          ],
+          "notes": "ClientEvents processes newly queued PM_AddEvent entries in the SP frame.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-local-events",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "The MP predictable event stream belongs to network.command-events."
+        }
+      }
+    },
+    {
+      "id": "player.mp-runwalk-fix",
+      "area": "player",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Synchronize the optional run and walk clip correction"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-mp-runwalk-fix",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Campaign clip selection has no server legacy-fix negotiation."
+        },
+        "jk2mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-mp-runwalk-fix",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP movement does not consume the Academy CS_LEGACY_FIXES switch."
+        },
+        "jk3sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-mp-runwalk-fix",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy SP does not negotiate the multiplayer correction."
+        },
+        "jk3mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-mp-runwalk-fix",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.c:BG_AreRunWalkAnimsFixed"
+          ],
+          "notes": "BG_AreRunWalkAnimsFixed reads g_fixRunWalkAnims on the server and CS_LEGACY_FIXES on clients for non-saber locomotion.",
+          "classification": "exclusive",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/bg_pmove.c:BG_AreRunWalkAnimsFixed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "player.mp-taunt",
+      "area": "player",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Admit a player gesture and choose its animation"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-mp-taunt",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "Check whether SP speech taunts offer a player gesture command or only event-driven chatter.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-mp-taunt",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.c:PM_Animate"
+          ],
+          "notes": "PM_Animate checks BUTTON_GESTURE, timers and hand extension before EV_TAUNT.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-mp-taunt",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_cmds.cpp:G_SetTauntAnim"
+          ],
+          "notes": "G_SetTauntAnim handles commands including bow, meditate and flourish.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-mp-taunt",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.c:G_SetTauntAnim"
+          ],
+          "notes": "G_SetTauntAnim checks movement and mode before accepting the selected request.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "player.network-animation",
+      "area": "player",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Apply multiplayer player state to authoritative skeletal channels"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-network-animation",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Campaign actors do not reconstruct an MP server pose from network player state."
+        },
+        "jk2mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-network-animation",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/w_saber.c:WP_SaberPositionUpdate"
+          ],
+          "notes": "WP_SaberPositionUpdate applies legs, lumbar, motion and saber lock frames inline.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-network-animation",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Campaign rig playback does not use a network player state projection."
+        },
+        "jk3mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-network-animation",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_client.c:G_UpdateClientAnims"
+          ],
+          "notes": "G_UpdateClientAnims is called during server saber updates and death processing.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "player.paired-holds",
+      "area": "player",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Protect paired attacker and victim animations"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-paired-holds",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast SP saber locks lack the Academy paired grab animation set."
+        },
+        "jk2mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-paired-holds",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP saber locks do not use Academy grapple attacker and victim states."
+        },
+        "jk3sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-paired-holds",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_panimate.cpp:PM_LockedAnim"
+          ],
+          "notes": "PM_LockedAnim protects active channels during NPC requests, movement and saber checks.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-paired-holds",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_panimate.c:BG_InGrappleMove"
+          ],
+          "notes": "BG_InGrappleMove gates command processing and partner eligibility in w_saber.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "player.push-command",
+      "area": "player",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Project a temporary push into movement input"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-push-command",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.cpp:BG_AddPushVecToUcmd"
+          ],
+          "notes": "BG_AddPushVecToUcmd transforms a pending push before movement.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-push-command",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "Check whether any caller synthesizes command input beyond ordinary MP knockback.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-push-command",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.cpp:BG_AddPushVecToUcmd"
+          ],
+          "notes": "BG_AddPushVecToUcmd projects onto the current movement axes and expires the request.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-push-command",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.c:G_AddPushVecToUcmd"
+          ],
+          "notes": "G_AddPushVecToUcmd manipulates authoritative commands for the active push.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "player.slope-poses",
+      "area": "player",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Select and unwind stepped standing poses on slopes"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-slope-poses",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.cpp:PM_AdjustStandAnimForSlope"
+          ],
+          "notes": "PM_AdjustStandAnimForSlope compares foot traces during standing.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-slope-poses",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "Check client-side slope compensation independently of the absence of the SP movement helper.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-slope-poses",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.cpp:PM_AdjustStandAnimForSlope"
+          ],
+          "notes": "PM_AdjustStandAnimForSlope checks compatible actors and rate-limits changes.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-slope-poses",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.c:PM_AdjustStandAnimForSlope",
+            "game/bg_pmove.c:PM_LegsSlopeBackTransition"
+          ],
+          "notes": "PM_LegsSlopeBackTransition unwinds the standing adjustment selected by PM_AdjustStandAnimForSlope.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "player.touch-dedup",
+      "area": "player",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Deliver each solid touch callback once per movement result"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-touch-dedup",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.cpp:ClientImpacts"
+          ],
+          "notes": "ClientImpacts filters the campaign touch list before dispatch.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-touch-dedup",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.c:ClientImpacts"
+          ],
+          "notes": "ClientImpacts checks repeated entries in the MP movement result.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-touch-dedup",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.cpp:ClientImpacts"
+          ],
+          "notes": "ClientImpacts deduplicates solid contacts independently of G_TouchTriggersLerped.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-player-source-inventory.md#scope-player-touch-dedup",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.c:ClientImpacts"
+          ],
+          "notes": "ClientImpacts handles movement contacts separately from G_TouchTriggers.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "vehicle.death-delay",
+      "area": "vehicle",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Schedule vehicle destruction from override and profile delays"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-vehicle-source-inventory.md#scope-vehicle-death-delay",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast SP uses the legacy G_DriveATST path without Academy vehicle profiles."
+        },
+        "jk2mp": {
+          "reference": "jkx-vehicle-source-inventory.md#scope-vehicle-death-delay",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP handles the walker through usingATST without Academy vehicle profiles."
+        },
+        "jk3sp": {
+          "reference": "jkx-vehicle-source-inventory.md#scope-vehicle-death-delay",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_vehicles.cpp:StartDeathDelay"
+          ],
+          "notes": "StartDeathDelay receives immediate, default and explicit delays from vehicle state changes.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-vehicle-source-inventory.md#scope-vehicle-death-delay",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_vehicles.c:StartDeathDelay"
+          ],
+          "notes": "StartDeathDelay sets the MP vehicle deadline with override and profile fallback.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "vehicle.fighter-landing",
+      "area": "vehicle",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Classify a stopped fighter as landed"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-vehicle-source-inventory.md#scope-vehicle-fighter-landing",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast SP uses the legacy G_DriveATST path without Academy vehicle profiles."
+        },
+        "jk2mp": {
+          "reference": "jkx-vehicle-source-inventory.md#scope-vehicle-fighter-landing",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP handles the walker through usingATST without Academy vehicle profiles."
+        },
+        "jk3sp": {
+          "reference": "jkx-vehicle-source-inventory.md#scope-vehicle-fighter-landing",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/FighterNPC.cpp:FighterIsLanded"
+          ],
+          "notes": "FighterIsLanded combines support and speed for fighter control.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-vehicle-source-inventory.md#scope-vehicle-fighter-landing",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/FighterNPC.c:FighterIsLanded"
+          ],
+          "notes": "FighterIsLanded also gates collision and missile handling of a grounded fighter.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "vehicle.fighter-turn",
+      "area": "vehicle",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Limit fighter pitch and yaw by speed and control mode"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-vehicle-source-inventory.md#scope-vehicle-fighter-turn",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast SP uses the legacy G_DriveATST path without Academy vehicle profiles."
+        },
+        "jk2mp": {
+          "reference": "jkx-vehicle-source-inventory.md#scope-vehicle-fighter-turn",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP handles the walker through usingATST without Academy vehicle profiles."
+        },
+        "jk3sp": {
+          "reference": "jkx-vehicle-source-inventory.md#scope-vehicle-fighter-turn",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.cpp:BG_UnrestrainedPitchRoll",
+            "game/bg_pmove.cpp:BG_VehicleTurnRateForSpeed"
+          ],
+          "notes": "BG_VehicleTurnRateForSpeed computes overrides while BG_UnrestrainedPitchRoll declines free rotation.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-vehicle-source-inventory.md#scope-vehicle-fighter-turn",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.c:BG_UnrestrainedPitchRoll",
+            "game/bg_pmove.c:BG_VehicleTurnRateForSpeed"
+          ],
+          "notes": "Fighter orientation consumes turn-rate overrides and the alternate-control predicate.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "vehicle.mp-impact",
+      "area": "vehicle",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Resolve vehicle impact severity and exemptions"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-vehicle-source-inventory.md#scope-vehicle-mp-impact",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast SP uses the legacy G_DriveATST path without Academy vehicle profiles."
+        },
+        "jk2mp": {
+          "reference": "jkx-vehicle-source-inventory.md#scope-vehicle-mp-impact",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP handles the walker through usingATST without Academy vehicle profiles."
+        },
+        "jk3sp": {
+          "reference": "jkx-vehicle-source-inventory.md#scope-vehicle-mp-impact",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.cpp:DoImpact"
+          ],
+          "notes": "DoImpact in g_active.cpp checks both vehicle identities and profile mass before vehicle damage.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-vehicle-source-inventory.md#scope-vehicle-mp-impact",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_slidemove.c:PM_VehicleImpact"
+          ],
+          "notes": "Slide movement routes vehicles to PM_VehicleImpact and checks fighter landing state.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "vehicle.mp-walker-boxes",
+      "area": "vehicle",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Maintain dedicated walker head and leg hitboxes"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-vehicle-source-inventory.md#scope-vehicle-mp-walker-boxes",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "G_DriveATST swaps the SP rig without the MP usingATST shot proxies."
+        },
+        "jk2mp": {
+          "reference": "jkx-vehicle-source-inventory.md#scope-vehicle-mp-walker-boxes",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_misc.c:ATST_ManageDamageBoxes"
+          ],
+          "notes": "ClientThink_real enables CONTENTS_NOSHOT and calls ATST_ManageDamageBoxes for living walker users.",
+          "classification": "exclusive",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_misc.c:ATST_ManageDamageBoxes"
+          ]
+        },
+        "jk3sp": {
+          "reference": "jkx-vehicle-source-inventory.md#scope-vehicle-mp-walker-boxes",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy SP uses actor and vehicle models independently of the MP shot proxies."
+        },
+        "jk3mp": {
+          "reference": "jkx-vehicle-source-inventory.md#scope-vehicle-mp-walker-boxes",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "The call in g_active.c is commented out in favor of server Ghoul2. The retained definition does not establish a live MP hitbox path."
+        }
+      }
+    },
+    {
+      "id": "vehicle.oriented-hull",
+      "area": "vehicle",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Choose static or orientation-dependent vehicle collision bounds"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-vehicle-source-inventory.md#scope-vehicle-oriented-hull",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast SP uses the legacy G_DriveATST path without Academy vehicle profiles."
+        },
+        "jk2mp": {
+          "reference": "jkx-vehicle-source-inventory.md#scope-vehicle-oriented-hull",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP handles the walker through usingATST without Academy vehicle profiles."
+        },
+        "jk3sp": {
+          "reference": "jkx-vehicle-source-inventory.md#scope-vehicle-oriented-hull",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "Check SP fighter and flier movement for runtime hull rotation beyond assigning initial dimensions.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-vehicle-source-inventory.md#scope-vehicle-oriented-hull",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.c:BG_VehicleAdjustBBoxForOrientation"
+          ],
+          "notes": "BG_VehicleAdjustBBoxForOrientation selects dynamic bounds for fighters and fliers and static bounds for other dimensioned profiles.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "world.door-unlock",
+      "area": "world",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Clear locks and update linked door activation state"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-door-unlock",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_mover.cpp:UnLockDoors"
+          ],
+          "notes": "UnLockDoors clears linked locks and non-toggle target names.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-door-unlock",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "The Outcast MP mover uses targetname and health for activation. Check remote unlock equivalents before excluding the group rule.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-door-unlock",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_mover.cpp:UnLockDoors"
+          ],
+          "notes": "UnLockDoors updates linked door state on successful unlocking.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-door-unlock",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_mover.c:UnLockDoors"
+          ],
+          "notes": "The MP door activation path calls UnLockDoors before ordinary travel.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "world.dropped-item-motion",
+      "area": "world",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Advance dropped pickups through bounce and no-drop removal"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-dropped-item-motion",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.cpp:G_RunItem"
+          ],
+          "notes": "G_RunItem switches to gravity and tests CONTENTS_NODROP before bounce.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-dropped-item-motion",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:G_RunItem"
+          ],
+          "notes": "G_RunItem handles moving pickups in the server item loop.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-dropped-item-motion",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.cpp:G_RunItem"
+          ],
+          "notes": "G_RunItem applies gravity and tests no-drop contents before G_BounceItem.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-dropped-item-motion",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:G_RunItem"
+          ],
+          "notes": "The server frame runs G_RunItem for moving pickups.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "world.fighter-flyby",
+      "area": "world",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Bank a scripted fighter and evaluate flyby fire"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-fighter-flyby",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_breakable.cpp:TieFighterThink"
+          ],
+          "notes": "The breakable spawn assigns thinkF_TieFighterThink and the frame loop processes flybys.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-fighter-flyby",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "Verify whether any moving MP model owns equivalent player-directed flyby fire.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-fighter-flyby",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_breakable.cpp:TieFighterThink"
+          ],
+          "notes": "The SP frame loop invokes TieFighterThink despite disabled breakable think assignment.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-fighter-flyby",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "Check map-driven fighter passes separately from pilot-controlled Academy vehicles.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "world.goodie-unlock",
+      "area": "world",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Consume a goodie key to unlock a mover"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-goodie-unlock",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_inventory.cpp:INV_GoodieKeyCheck"
+          ],
+          "notes": "Mover activation checks INV_GoodieKeyCheck before spending a key.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-goodie-unlock",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP target and health activation lacks the campaign goodie key inventory."
+        },
+        "jk3sp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-goodie-unlock",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_inventory.cpp:INV_GoodieKeyCheck"
+          ],
+          "notes": "The mover checks the goodie count and navigation also consults it for passage.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-goodie-unlock",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy MP UnLockDoors does not consume campaign goodie keys."
+        }
+      }
+    },
+    {
+      "id": "world.item-launch",
+      "area": "world",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Launch dropped items relative to actor facing"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-item-launch",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.cpp:Drop_Item"
+          ],
+          "notes": "Drop_Item uses actor yaw and a vertical contribution before launching a pickup.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-item-launch",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:Drop_Item"
+          ],
+          "notes": "Drop_Item supplies an offset heading for server drops.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-item-launch",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.cpp:Drop_Item"
+          ],
+          "notes": "Drop_Item computes the initial trajectory before item gravity takes over.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-item-launch",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:Drop_Item"
+          ],
+          "notes": "Drop_Item selects initial velocity independently of MP item frame updates.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "world.npc-relocation",
+      "area": "world",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Invalidate NPC route state on origin reassignment"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-npc-relocation",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "G_SetOrigin sets position. Verify any NPC caller invalidating cached waypoints separately.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-npc-relocation",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "The Outcast MP origin setter has no SP NPC route owner. Bot route resets remain separate."
+        },
+        "jk3sp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-npc-relocation",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_utils.cpp:G_SetOrigin"
+          ],
+          "notes": "G_SetOrigin clears NPC waypoint and route bookkeeping during relocation.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-npc-relocation",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "Check NPC relocation callers outside the native origin setter for waypoint invalidation.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "world.object-slope",
+      "area": "world",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Align settled bodies and objects to the support plane"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-object-slope",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC.cpp:pitch_roll_for_slope"
+          ],
+          "notes": "G_RunObject and the actor frame loop call pitch_roll_for_slope on support.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-object-slope",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_object.c:pitch_roll_for_slope"
+          ],
+          "notes": "G_RunObject passes the contact plane for settled entities.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-object-slope",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC.cpp:pitch_roll_for_slope"
+          ],
+          "notes": "pitch_roll_for_slope uses a supplied normal or traces support for the body.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-object-slope",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC.c:pitch_roll_for_slope"
+          ],
+          "notes": "NPC body handling and G_RunObject both use pitch_roll_for_slope.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "world.object-trajectory",
+      "area": "world",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Advance loose world objects and resolve blocked motion"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-object-trajectory",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_object.cpp:G_RunObject"
+          ],
+          "notes": "Breakables assign thinkF_G_RunObject and the SP think table dispatches it.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-object-trajectory",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_object.c:G_RunObject"
+          ],
+          "notes": "G_RunObject also moves deployed equipment and dropped saber entities outside LimbThink.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-object-trajectory",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_object.cpp:G_RunObject"
+          ],
+          "notes": "Breakable objects install the G_RunObject think callback.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-object-trajectory",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_object.c:G_RunObject"
+          ],
+          "notes": "Weapon and item callers invoke G_RunObject separately from G_RunExPhys limb motion.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "world.rail-schedule",
+      "area": "world",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Schedule rail traffic and gate passing sounds"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-rail-schedule",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "Check Outcast train scheduling for independently timed passing sounds before mapping rail traffic.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-rail-schedule",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "Check MP path-corner trains for the same exterior sound gate.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-rail-schedule",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_rail.cpp:Rail_Update",
+            "game/g_rail.cpp:Active"
+          ],
+          "notes": "The SP frame calls Rail_Update and Active gates a passing sound per mover.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-rail-schedule",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "Check multiplayer train actors for autonomous rail scheduling beyond ordinary path following.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "world.shader-remap",
+      "area": "world",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Replicate shader remaps with activation time offsets"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-shader-remap",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "The SP activation path does not publish an MP remap configuration string."
+        },
+        "jk2mp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-shader-remap",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_utils.c:AddRemap",
+            "game/g_utils.c:BuildShaderStateConfig"
+          ],
+          "notes": "G_UseTargets calls AddRemap and publishes BuildShaderStateConfig.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-shader-remap",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Campaign model frame controls do not publish multiplayer remap state."
+        },
+        "jk3mp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-shader-remap",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_utils.c:AddRemap",
+            "game/g_utils.c:BuildShaderStateConfig"
+          ],
+          "notes": "MP target activation updates the remap table and publishes shader state.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "world.spawn-telefrag",
+      "area": "world",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Resolve player spawn overlap with telefrag damage"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-spawn-telefrag",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_utils.cpp:G_KillBox"
+          ],
+          "notes": "ClientSpawn invokes G_KillBox before linking the SP client.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-spawn-telefrag",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_client.c:ClientSpawn"
+          ],
+          "notes": "G_KillBox uses MP spawn overlap damage already represented by the native placement path.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-spawn-telefrag",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_utils.cpp:G_KillBox"
+          ],
+          "notes": "ClientSpawn checks G_KillBox after view setup and before entity linking.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-spawn-telefrag",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_client.c:ClientSpawn"
+          ],
+          "notes": "G_KillBox handles occupied MP spawns through the dedicated overlap check.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "world.swept-triggers",
+      "area": "world",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Sample trigger contacts along the completed movement segment"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-swept-triggers",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.cpp:G_TouchTriggersLerped"
+          ],
+          "notes": "G_TouchTriggersLerped samples the old to new SP origin segment.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-swept-triggers",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "G_TouchTriggers scans current bounds rather than the SP interpolation loop."
+        },
+        "jk3sp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-swept-triggers",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.cpp:G_TouchTriggersLerped"
+          ],
+          "notes": "Client processing calls G_TouchTriggersLerped after movement.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-swept-triggers",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "G_TouchTriggers checks MP contacts around the current position without SP segment sampling."
+        }
+      }
+    },
+    {
+      "id": "world.use-trace",
+      "area": "world",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Select a reachable use target from the view"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-use-trace",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_utils.cpp:TryUse"
+          ],
+          "notes": "TryUse filters the SP user and tests the view direction.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-use-trace",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_utils.c:TryUse"
+          ],
+          "notes": "Client processing invokes TryUse for an eligible multiplayer use request.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-use-trace",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_utils.cpp:TryUse"
+          ],
+          "notes": "TryUse checks the SP actor and resolves a use candidate before target dispatch.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-world-source-inventory.md#scope-world-use-trace",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_utils.c:TryUse"
+          ],
+          "notes": "TryUse handles MP target eligibility and can request a held button animation.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
