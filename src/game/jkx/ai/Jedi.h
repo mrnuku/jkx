@@ -175,7 +175,6 @@ private:
 	bool HoldingStrongGrip( ) const;
 	bool PlayerResistsThrow( idPlayer &player, bool pull, int rank );
 	bool ResistJediThrow( idActor &caster, bool pull, int rank );
-	void ApplyThrowVelocity( idActor &caster, idActor &receiver, bool pull, int rank );
 	void HoldForceThrow( bool pull, bool torsoOnly );
 	bool StartForcePower( forcePower_t power, idActor &target, int rank );
 	void UpdateForcePower( );

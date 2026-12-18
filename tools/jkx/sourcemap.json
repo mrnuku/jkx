@@ -35955,7 +35955,7 @@
     {
       "targets": [
         {
-          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ApplyThrowVelocity",
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::ApplyThrowVelocity",
           "commit": "ef373f35c594",
           "digest": "475b412d86df9bf0c2747685fd4b1696a1d9b7527736e1bdb072a8b27be34dbf"
         },
