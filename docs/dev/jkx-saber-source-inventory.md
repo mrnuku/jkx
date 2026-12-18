@@ -3493,3 +3493,733 @@ Separate weapon eligibility, attack arbitration and the effects of a confirmed h
 - new `saber.profile-toggle` · JK3MP × 3, JK3SP × 3 · `Saber_ParseNoManualDeactivate`, `Saber_ParseNoManualDeactivate2`, `Saber_ParseOnInWater`. Set manual switch-off and submerged operation restrictions for the equipped blade groups.
 - new `saber.profile-equipment` · JK3MP × 4, JK3SP × 4 · `Saber_ParseBoltToWrist`, `Saber_ParseForceRestrict`, `Saber_ParseNotInMP`, `Saber_ParseTwoHanded`. Read wrist attachment, multiplayer availability, Force restrictions and two-handed requirements before equipment selection.
 - new `saber.broken-knockdown` · JK3MP × 1 · `saberCheckKnockdown_BrokenParry`. Compare the defender and attack after a broken parry before requesting knockdown.
+
+## Retail-first scope review
+
+### Scope saber-activation
+
+**Activate or suppress individual blades** · `saber.activation`
+
+BindSabersJK3 initializes blade masks. Runtime toggling must also respect manual restrictions.
+
+- **JK2SP** · excluded · Outcast uses a single fixed hilt outside Academy selectable hilt and secondary blade data.
+- **JK2MP** · excluded · Outcast uses a single fixed hilt outside Academy selectable hilt and secondary blade data.
+- **JK3SP** · applies · WP_DeactivateSaber - Change the active blade state and play activation cues under Jedi tactics or forced deactivation. `game/wp_saber.cpp:WP_DeactivateSaber`, `game/wp_saberLoad.cpp:WP_SaberCanTurnOffSomeBlades`
+- **JK3MP** · applies · BG_SI_Activate - Query or change active blade state, including restrictions on manual shutdown. `game/bg_saberLoad.c:BG_SI_Activate`, `game/bg_saberLoad.c:BG_SI_Active`, `game/bg_saberLoad.c:BG_SI_BladeActivate`, `game/bg_saberLoad.c:BG_SI_Deactivate`, `game/bg_saberLoad.c:WP_SaberCanTurnOffSomeBlades`, `game/w_saber.c:WP_ActivateSaber`, `game/w_saber.c:WP_DeactivateSaber`
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-active-hilt
+
+**Select the active hilt for gameplay queries** · `saber.active-hilt`
+
+SaberDefinition resolves names. Equipped slot lookup also depends on active hand and owner.
+
+- **JK2SP** · excluded · Outcast uses a single fixed hilt outside Academy selectable hilt and secondary blade data.
+- **JK2MP** · excluded · Outcast uses a single fixed hilt outside Academy selectable hilt and secondary blade data.
+- **JK3SP** · uncertain · check whether campaign callers select the active hilt for gameplay queries under the same conditions.
+- **JK3MP** · applies · BG_MySaber - Resolve equipped hilt details for shared player speed and animation checks. `game/bg_saber.c:BG_MySaber`
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-backflip-attack
+
+**Select a backward acrobatic attack** · `saber.backflip-attack`
+
+SpecialAttackJK3 selects moves before playback. Rear attacks against a close opponent use another predicate.
+
+- **JK2SP** · uncertain · check whether campaign callers select a backward acrobatic attack under the same conditions.
+- **JK2MP** · uncertain · check whether server callers select a backward acrobatic attack under the same conditions.
+- **JK3SP** · applies · PM_CheckBackflipAttackMove - Select a backward acrobatic attack in movement processing instead of an ordinary backward cut. `game/bg_panimate.cpp:PM_CheckBackflipAttackMove`, `game/bg_panimate.cpp:PM_SaberBackflipAttackMove`
+- **JK3MP** · applies · PM_SaberBackflipAttackMove - Select a backward acrobatic attack in movement processing instead of an ordinary backward cut. `game/bg_saber.c:PM_SaberBackflipAttackMove`
+
+Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion), [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-blade-length
+
+**Advance blade extension and retraction** · `saber.blade-length`
+
+SaberPresentation constructs the blade. Desired length changes precede its rendered endpoints.
+
+- **JK2SP** · uncertain · check whether campaign callers advance blade extension and retraction under the same conditions.
+- **JK2MP** · uncertain · check whether server callers advance blade extension and retraction under the same conditions.
+- **JK3SP** · uncertain · check whether campaign callers advance blade extension and retraction under the same conditions.
+- **JK3MP** · applies · BG_SI_Length - Set current and desired blade length and advance it gradually for visual extension or retraction. `game/bg_saberLoad.c:BG_SI_Length`, `game/bg_saberLoad.c:BG_SI_LengthMax`, `game/bg_saberLoad.c:BG_SI_SetDesiredLength`, `game/bg_saberLoad.c:BG_SI_SetLength`, `game/bg_saberLoad.c:BG_SI_SetLengthGradual`
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-broken-knockdown
+
+**Disarm a player after a broken parry** · `saber.broken-knockdown`
+
+Attack power, recent blade history and a chance roll govern hilt loss. This differs from knocking the actor down under saber.knockdown.
+
+- **JK2SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK2MP** · uncertain · check whether server callers disarm a player after a broken parry under the same conditions.
+- **JK3SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK3MP** · applies · saberCheckKnockdown_BrokenParry compares saber power and recent positions before hilt loss. `game/w_saber.c:saberCheckKnockdown_BrokenParry`
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-campaign-hilt-selection
+
+**Apply initial campaign hilt choices** · `saber.campaign-hilt-selection`
+
+SetSaber reads the character defaults and binds equipment. This precedes a later drop or console edit.
+
+- **JK2SP** · excluded · Outcast uses a single fixed hilt outside Academy selectable hilt and secondary blade data.
+- **JK2MP** · excluded · multiplayer uses a separate command and inventory path from SP.
+- **JK3SP** · applies · G_SetSabersFromCVars - G_InitPlayerFromCvars and Pickup_Saber resolve the selected Academy hilt names into equipment. `game/g_client.cpp:G_SetSabersFromCVars`
+- **JK3MP** · excluded · multiplayer uses a separate command and inventory path from SP.
+
+Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
+
+### Scope saber-cinematic-control
+
+**Protect cinematic saber actions** · `saber.cinematic-control`
+
+Scripted poses affect blade contacts as well as actor animation ownership.
+
+- **JK2SP** · uncertain · check whether campaign callers protect cinematic saber actions under the same conditions.
+- **JK2MP** · uncertain · check whether MP player or NPC handlers protect cinematic saber actions under campaign conditions.
+- **JK3SP** · applies · G_InCinematicSaberAnim - Check cinematic saber poses during animation arbitration and blade contact, including when both actors are playing cinematic moves. `game/wp_saber.cpp:G_InCinematicSaberAnim`
+- **JK3MP** · uncertain · check whether MP player or NPC handlers protect cinematic saber actions under campaign conditions.
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-configuration-command
+
+**Change equipped hilts and colors** · `saber.configuration-command`
+
+SetSaber binds equipment. SP console commands differ from MP secondary hilt removal, whose color helper still lacks a verified caller.
+
+- **JK2SP** · applies · Svcmd_SaberColor_f - Change the selected hilt, blade activation or color from a campaign console command. `game/g_svcmds.cpp:Svcmd_SaberColor_f`
+- **JK2MP** · uncertain · check whether server callers change equipped hilts and colors under the same conditions.
+- **JK3SP** · applies · Svcmd_SaberBlade_f - Change the selected hilt, blade activation or color from a campaign console command. `game/g_svcmds.cpp:Svcmd_SaberBlade_f`, `game/g_svcmds.cpp:Svcmd_SaberColor_f`, `game/g_svcmds.cpp:Svcmd_Saber_f`, `game/wp_saberLoad.cpp:WP_RemoveSaber`, `game/wp_saberLoad.cpp:WP_SaberSetColor`, `game/wp_saberLoad.cpp:WP_SetSaber`
+- **JK3MP** · applies · WP_SetSaber removes incompatible secondary equipment via WP_RemoveSaber. Verify WP_SaberSetColor caller apart. `game/bg_saberLoad.c:WP_RemoveSaber`, `game/bg_saberLoad.c:WP_SaberSetColor`
+
+Discovery evidence in [retail first netplay](jkx-network-source-inventory.md#retail-first-netplay), [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-dead-hilt
+
+**Simulate a discarded multiplayer hilt** · `saber.dead-hilt`
+
+The dead hilt persists after active throw ownership ends. A recall decision handles a different entity state.
+
+- **JK2SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK2MP** · applies · DeadSaberThink - Retire a discarded hilt after its corpse-like trajectory and align its resting pitch on contact. `game/w_saber.c:DeadSaberThink`, `game/w_saber.c:MakeDeadSaber`, `game/w_saber.c:SaberBounceSound`
+- **JK3SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK3MP** · applies · DeadSaberThink - Retire a discarded hilt after its corpse-like trajectory and align its resting pitch on contact. `game/w_saber.c:DeadSaberThink`, `game/w_saber.c:MakeDeadSaber`, `game/w_saber.c:SaberBounceSound`
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-drop-command
+
+**Drop carried sabers on command** · `saber.drop-command`
+
+Campaign command admission differs from disarming an opponent on contact.
+
+- **JK2SP** · excluded · Outcast uses a single fixed hilt outside Academy selectable hilt and secondary blade data.
+- **JK2MP** · uncertain · check whether MP player or NPC handlers drop carried sabers on command under campaign conditions.
+- **JK3SP** · applies · Cmd_SaberDrop_f - Player command drops one or both equipped Academy sabers. `game/g_cmds.cpp:Cmd_SaberDrop_f`
+- **JK3MP** · uncertain · check whether MP player or NPC handlers drop carried sabers on command under campaign conditions.
+
+Discovery evidence in [retail first netplay](jkx-network-source-inventory.md#retail-first-netplay).
+
+### Scope saber-dual-mirror
+
+**Substitute an opposed dual attack** · `saber.dual-mirror`
+
+DualAttackJK3 checks targets before selecting a move. Directional input alone cannot qualify the substitution.
+
+- **JK2SP** · excluded · Outcast uses a single fixed hilt outside Academy selectable hilt and secondary blade data.
+- **JK2MP** · excluded · Outcast uses a single fixed hilt outside Academy selectable hilt and secondary blade data.
+- **JK3SP** · applies · PM_CanDoDualDoubleAttacks - Check hilt permission and nearby opposing targets before substituting a dual directional attack. `game/bg_pmove.cpp:PM_CanDoDualDoubleAttacks`, `game/wp_saber.cpp:G_CheckEnemyPresence`
+- **JK3MP** · applies · PM_CanDoDualDoubleAttacks - Check hilt permission and nearby opposing targets before substituting a dual directional attack. `game/bg_saber.c:PM_CanDoDualDoubleAttacks`, `game/bg_saber.c:PM_CheckEnemyPresence`
+
+Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion), [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-fall-sound
+
+**Select a dropped hilt landing sound** · `saber.fall-sound`
+
+Loose saber contact triggers a cue separately from damaging an actor.
+
+- **JK2SP** · uncertain · check whether campaign callers select a dropped hilt landing sound under the same conditions.
+- **JK2MP** · uncertain · check whether MP player or NPC handlers select a dropped hilt landing sound under campaign conditions.
+- **JK3SP** · applies · WP_SaberFallSound - Dropped saber contacts trigger the configured hilt sound from g_items or wp_saber. `game/wp_saber.cpp:WP_SaberFallSound`
+- **JK3MP** · uncertain · check whether MP player or NPC handlers select a dropped hilt landing sound under campaign conditions.
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-grapple
+
+**Initiate and pair a grapple** · `saber.grapple`
+
+Paired controller playback follows target admission and close-range grapple checks.
+
+- **JK2SP** · uncertain · check whether campaign callers initiate and pair a grapple under the same conditions.
+- **JK2MP** · uncertain · check whether server callers initiate and pair a grapple under the same conditions.
+- **JK3SP** · applies · PM_AdjustAnglesForGrapple - Check and align a valid victim for the close-range grapple command. `game/bg_pangles.cpp:PM_AdjustAnglesForGrapple`, `game/bg_pmove.cpp:PM_TryGrab`, `game/g_active.cpp:G_GrabClient`
+- **JK3MP** · applies · TryGrapple - Check stance, equipment and animation availability before initiating a melee grapple. `game/g_cmds.c:TryGrapple`, `game/w_saber.c:G_GrabSomeMofos`, `game/w_saber.c:G_PrettyCloseIGuess`
+
+Discovery evidence in [retail first netplay](jkx-network-source-inventory.md#retail-first-netplay), [retail first motion](jkx-player-source-inventory.md#retail-first-motion), [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-guard-eligibility
+
+**Open and clear defensive saber state** · `saber.guard-eligibility`
+
+Guard admission precedes parry results and the guard collision representation.
+
+- **JK2SP** · uncertain · check whether campaign callers open and clear defensive saber state under the same conditions.
+- **JK2MP** · uncertain · check whether MP player or NPC handlers open and clear defensive saber state under campaign conditions.
+- **JK3SP** · applies · PM_CheckClearSaberBlock - Clear obsolete block state and determine whether the current saber action permits defense. `game/bg_pmove.cpp:PM_CheckClearSaberBlock`, `game/bg_pmove.cpp:PM_SaberBlocking`
+- **JK3MP** · uncertain · check whether MP player or NPC handlers open and clear defensive saber state under campaign conditions.
+
+Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
+
+### Scope saber-hilt-pickup
+
+**Copy and collect a dropped saber profile** · `saber.hilt-pickup`
+
+SetSaber applies equipment after eligibility. Item state and replacement are separate from initial cvar choices.
+
+- **JK2SP** · excluded · Outcast uses a single fixed hilt outside Academy selectable hilt and secondary blade data.
+- **JK2MP** · uncertain · check whether MP player or NPC handlers copy and collect a dropped saber profile under campaign conditions.
+- **JK3SP** · applies · G_CopySaberItemValues - Preserve the dropped saber properties and equip the selected hilt on weapon pickup. `game/g_items.cpp:G_CopySaberItemValues`, `game/g_items.cpp:G_DropSaberItem`, `game/g_items.cpp:Pickup_Saber`
+- **JK3MP** · uncertain · check whether MP player or NPC handlers copy and collect a dropped saber profile under campaign conditions.
+
+Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope saber-inverted-attack
+
+**Attack from an inverted pose** · `saber.inverted-attack`
+
+Academy special move arbitration must admit this upside-down case before playback.
+
+- **JK2SP** · uncertain · check whether campaign callers attack from an inverted pose under the same conditions.
+- **JK2MP** · uncertain · check whether MP player or NPC handlers attack from an inverted pose under campaign conditions.
+- **JK3SP** · applies · PM_CheckUpsideDownAttack - PM_WeaponLightsaber can replace a ready attack with a hanging inverted special after checking style and geometry. `game/bg_pmove.cpp:PM_CheckUpsideDownAttack`
+- **JK3MP** · uncertain · check whether MP player or NPC handlers attack from an inverted pose under campaign conditions.
+
+Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
+
+### Scope saber-kick-contact
+
+**Resolve kick contact during an attack** · `saber.kick-contact`
+
+WeaponMelee and movement kicks have other timings. This hit belongs to an active saber attack window.
+
+- **JK2SP** · uncertain · check whether campaign callers resolve kick contact during an attack under the same conditions.
+- **JK2MP** · uncertain · check whether server callers resolve kick contact during an attack under the same conditions.
+- **JK3SP** · applies · G_KickTrace - Trace the current kick against a victim before choosing damage or a thrown death reaction. `game/g_active.cpp:G_KickTrace`
+- **JK3MP** · applies · G_CanBeEnemy - Validate the victim and trace kick contact before applying damage, toss and knockdown during WP_SaberPositionUpdate. `game/w_saber.c:G_CanBeEnemy`, `game/w_saber.c:G_KickDownable`, `game/w_saber.c:G_KickSomeMofos`, `game/w_saber.c:G_KickTrace`, `game/w_saber.c:G_TossTheMofo`
+
+Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion), [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-kick-selection
+
+**Select a directional kick** · `saber.kick-selection`
+
+SpecialAttackJK3 requests a move before the kick trace and reaction.
+
+- **JK2SP** · uncertain · check whether campaign callers select a directional kick under the same conditions.
+- **JK2MP** · uncertain · check whether server callers select a directional kick under the same conditions.
+- **JK3SP** · applies · PM_AdjustAnglesForBFKick - G_CheckClampUcmd fixes orientation during the selected back-front kick. `game/bg_pangles.cpp:PM_AdjustAnglesForBFKick`, `game/bg_panimate.cpp:PM_KickMove`, `game/bg_pmove.cpp:G_CanKickEntity`, `game/bg_pmove.cpp:G_EnemyInKickRange`, `game/bg_pmove.cpp:G_PickAutoKick`, `game/bg_pmove.cpp:G_PickAutoMultiKick`, `game/bg_pmove.cpp:PM_CheckAltKickAttack`, `game/bg_pmove.cpp:PM_CheckKick`, `game/bg_pmove.cpp:PM_PickAutoKick`, `game/bg_pmove.cpp:PM_PickAutoMultiKick`, `game/bg_pmove.cpp:PM_TryAirKick`
+- **JK3MP** · applies · BG_KickMove - Check eligible opponents and choose grounded, airborne or multi-target kicks before contact timing. `game/bg_panimate.c:BG_KickMove`, `game/bg_saber.c:PM_CheckAltKickAttack`, `game/bg_saber.c:PM_KickMoveForConditions`
+
+Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion), [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-menu-preview
+
+**Preview legal hilts and blades in menus** · `saber.menu-preview`
+
+SaberPresentation in combat does not determine the menu preview or candidate list.
+
+- **JK2SP** · excluded · Outcast uses a single fixed hilt outside Academy selectable hilt and secondary blade data.
+- **JK2MP** · excluded · Outcast uses a single fixed hilt outside Academy selectable hilt and secondary blade data.
+- **JK3SP** · applies · TranslateSaberColor - Parse menu-facing hilt geometry and colors, attach to the preview actor and draw eligible blades. `ui/ui_saber.cpp:TranslateSaberColor`, `ui/ui_saber.cpp:TranslateSaberType`, `ui/ui_saber.cpp:UI_CacheSaberGlowGraphics`, `ui/ui_saber.cpp:UI_DoSaber`, `ui/ui_saber.cpp:UI_GetSaberForMenu`, `ui/ui_saber.cpp:UI_ParseLiteral`, `ui/ui_saber.cpp:UI_SaberAttachToChar`, `ui/ui_saber.cpp:UI_SaberBladeLengthForSaber`, `ui/ui_saber.cpp:UI_SaberBladeRadiusForSaber`, `ui/ui_saber.cpp:UI_SaberDrawBlade`, `ui/ui_saber.cpp:UI_SaberDrawBlades`, `ui/ui_saber.cpp:UI_SaberLoadParms`, `ui/ui_saber.cpp:UI_SaberModelForSaber`, `ui/ui_saber.cpp:UI_SaberNumBladesForSaber`, `ui/ui_saber.cpp:UI_SaberParseParm`, `ui/ui_saber.cpp:UI_SaberProperNameForSaber`, `ui/ui_saber.cpp:UI_SaberShouldDrawBlade`, `ui/ui_saber.cpp:UI_SaberSkinForSaber`, `ui/ui_saber.cpp:UI_SaberTypeForSaber`
+- **JK3MP** · applies · UI_CacheSaberGlowGraphics - Parse menu-facing hilt geometry and colors, attach to the preview actor and draw eligible blades. `ui/ui_saber.c:UI_CacheSaberGlowGraphics`, `ui/ui_saber.c:UI_DoSaber`, `ui/ui_saber.c:UI_GetSaberForMenu`, `ui/ui_saber.c:UI_IsSaberTwoHanded`, `ui/ui_saber.c:UI_SaberAttachToChar`, `ui/ui_saber.c:UI_SaberBladeLengthForSaber`, `ui/ui_saber.c:UI_SaberBladeRadiusForSaber`, `ui/ui_saber.c:UI_SaberDrawBlade`, `ui/ui_saber.c:UI_SaberDrawBlades`, `ui/ui_saber.c:UI_SaberLoadParms`, `ui/ui_saber.c:UI_SaberModelForSaber`, `ui/ui_saber.c:UI_SaberNumBladesForSaber`, `ui/ui_saber.c:UI_SaberProperNameForSaber`, `ui/ui_saber.c:UI_SaberShouldDrawBlade`, `ui/ui_saber.c:UI_SaberSkinForSaber`, `ui/ui_saber.c:UI_SaberTypeForSaber`, `ui/ui_saber.c:UI_SaberValidForPlayerInMP`
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-move-data-fix
+
+**Synchronize optional saber data corrections** · `saber.move-data-fix`
+
+OpenJK permits a legacy move correction. JKX move data must be checked independently from the Raven baseline.
+
+- **JK2SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK2MP** · excluded · OpenJK codemp legacy move data correction is specific to Academy.
+- **JK3SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK3MP** · applies · OpenJK BG_FixSaberMoveData responds to the legacy fix setting, beyond Raven release data. `game/bg_saber.c:BG_FixSaberMoveData`
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-paired-jump
+
+**Choose a dual or staff aerial strike** · `saber.paired-jump`
+
+LaunchSaberAttack applies the request. Selection depends on equipment before motion restrictions are applied.
+
+- **JK2SP** · excluded · Outcast uses a single fixed hilt outside Academy selectable hilt and secondary blade data.
+- **JK2MP** · excluded · Outcast uses a single fixed hilt outside Academy selectable hilt and secondary blade data.
+- **JK3SP** · applies · PM_SaberJumpForwardAttackMove chooses LS_JUMPATTACK_DUAL or the left or right staff variant. `game/bg_panimate.cpp:PM_SaberJumpForwardAttackMove`
+- **JK3MP** · applies · PM_SaberDualJumpAttackMove - Select dual or staff aerial strikes from equipment, direction and attack input. `game/bg_saber.c:PM_SaberDualJumpAttackMove`, `game/bg_saber.c:PM_SaberJumpAttackMove2`
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-parry-counter
+
+**Choose an attack after parrying** · `saber.parry-counter`
+
+A successful defense can open a counter before ordinary directional attack selection.
+
+- **JK2SP** · uncertain · check whether campaign callers choose an attack after parrying under the same conditions.
+- **JK2MP** · uncertain · check whether MP player or NPC handlers choose an attack after parrying under campaign conditions.
+- **JK3SP** · applies · PM_CheckPlayerAttackFromParry - PM_SaberAttackForMovement checks the current parry for a counterattack opportunity. `game/bg_panimate.cpp:PM_CheckPlayerAttackFromParry`
+- **JK3MP** · uncertain · check whether MP player or NPC handlers choose an attack after parrying under campaign conditions.
+
+Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
+
+### Scope saber-profile-attacks
+
+**Resolve authored special attack overrides** · `saber.profile-attacks`
+
+SaberCatalog retains values for specific jump, kata and lunge substitutions. saber.leap-override only covers forward attacks.
+
+- **JK2SP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK2MP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK3SP** · applies · wp_saberLoad dispatches Saber_ParseJumpAtkBackMove and Saber_ParseLungeAtkMove through the profile keyword table. `game/wp_saberLoad.cpp:Saber_ParseJumpAtkBackMove`, `game/wp_saberLoad.cpp:Saber_ParseJumpAtkFwdMove`, `game/wp_saberLoad.cpp:Saber_ParseJumpAtkLeftMove`, `game/wp_saberLoad.cpp:Saber_ParseJumpAtkRightMove`, `game/wp_saberLoad.cpp:Saber_ParseJumpAtkUpMove`, `game/wp_saberLoad.cpp:Saber_ParseKataMove`, `game/wp_saberLoad.cpp:Saber_ParseLungeAtkMove`
+- **JK3MP** · applies · bg_saberLoad dispatches Saber_ParseJumpAtkBackMove and Saber_ParseLungeAtkMove through the profile keyword table. `game/bg_saberLoad.c:Saber_ParseJumpAtkBackMove`, `game/bg_saberLoad.c:Saber_ParseJumpAtkFwdMove`, `game/bg_saberLoad.c:Saber_ParseJumpAtkLeftMove`, `game/bg_saberLoad.c:Saber_ParseJumpAtkRightMove`, `game/bg_saberLoad.c:Saber_ParseJumpAtkUpMove`, `game/bg_saberLoad.c:Saber_ParseKataMove`, `game/bg_saberLoad.c:Saber_ParseLungeAtkMove`
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-profile-blades
+
+**Resolve per-blade geometry and colors** · `saber.profile-blades`
+
+SaberCatalog checks blade count and BindSabersJK3 sets colors. Secondary geometry must be compared separately.
+
+- **JK2SP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK2MP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK3SP** · applies · wp_saberLoad dispatches Saber_ParseBladeStyle2Start and Saber_ParseSaberRadius7 through the profile keyword table. `game/wp_saberLoad.cpp:Saber_ParseBladeStyle2Start`, `game/wp_saberLoad.cpp:Saber_ParseNumBlades`, `game/wp_saberLoad.cpp:Saber_ParseSaberColor`, `game/wp_saberLoad.cpp:Saber_ParseSaberColor2`, `game/wp_saberLoad.cpp:Saber_ParseSaberColor3`, `game/wp_saberLoad.cpp:Saber_ParseSaberColor4`, `game/wp_saberLoad.cpp:Saber_ParseSaberColor5`, `game/wp_saberLoad.cpp:Saber_ParseSaberColor6`, `game/wp_saberLoad.cpp:Saber_ParseSaberColor7`, `game/wp_saberLoad.cpp:Saber_ParseSaberLength`, `game/wp_saberLoad.cpp:Saber_ParseSaberLength2`, `game/wp_saberLoad.cpp:Saber_ParseSaberLength3`, `game/wp_saberLoad.cpp:Saber_ParseSaberLength4`, `game/wp_saberLoad.cpp:Saber_ParseSaberLength5`, `game/wp_saberLoad.cpp:Saber_ParseSaberLength6`, `game/wp_saberLoad.cpp:Saber_ParseSaberLength7`, `game/wp_saberLoad.cpp:Saber_ParseSaberRadius`, `game/wp_saberLoad.cpp:Saber_ParseSaberRadius2`, `game/wp_saberLoad.cpp:Saber_ParseSaberRadius3`, `game/wp_saberLoad.cpp:Saber_ParseSaberRadius4`, `game/wp_saberLoad.cpp:Saber_ParseSaberRadius5`, `game/wp_saberLoad.cpp:Saber_ParseSaberRadius6`, `game/wp_saberLoad.cpp:Saber_ParseSaberRadius7`
+- **JK3MP** · applies · bg_saberLoad dispatches Saber_ParseBladeStyle2Start and Saber_ParseSaberRadius7 through the profile keyword table. `game/bg_saberLoad.c:Saber_ParseBladeStyle2Start`, `game/bg_saberLoad.c:Saber_ParseNumBlades`, `game/bg_saberLoad.c:Saber_ParseSaberColor`, `game/bg_saberLoad.c:Saber_ParseSaberColor2`, `game/bg_saberLoad.c:Saber_ParseSaberColor3`, `game/bg_saberLoad.c:Saber_ParseSaberColor4`, `game/bg_saberLoad.c:Saber_ParseSaberColor5`, `game/bg_saberLoad.c:Saber_ParseSaberColor6`, `game/bg_saberLoad.c:Saber_ParseSaberColor7`, `game/bg_saberLoad.c:Saber_ParseSaberLength`, `game/bg_saberLoad.c:Saber_ParseSaberLength2`, `game/bg_saberLoad.c:Saber_ParseSaberLength3`, `game/bg_saberLoad.c:Saber_ParseSaberLength4`, `game/bg_saberLoad.c:Saber_ParseSaberLength5`, `game/bg_saberLoad.c:Saber_ParseSaberLength6`, `game/bg_saberLoad.c:Saber_ParseSaberLength7`, `game/bg_saberLoad.c:Saber_ParseSaberRadius`, `game/bg_saberLoad.c:Saber_ParseSaberRadius2`, `game/bg_saberLoad.c:Saber_ParseSaberRadius3`, `game/bg_saberLoad.c:Saber_ParseSaberRadius4`, `game/bg_saberLoad.c:Saber_ParseSaberRadius5`, `game/bg_saberLoad.c:Saber_ParseSaberRadius6`, `game/bg_saberLoad.c:Saber_ParseSaberRadius7`
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-profile-break
+
+**Read or discard replacement hilt names** · `saber.profile-break`
+
+SaberCatalog retains replacement names. SP assigns them while the MP keyword handlers intentionally leave assignments commented out.
+
+- **JK2SP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK2MP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK3SP** · applies · wp_saberLoad assigns brokenSaber replacement names. `game/wp_saberLoad.cpp:Saber_ParseBrokenSaber1`, `game/wp_saberLoad.cpp:Saber_ParseBrokenSaber2`
+- **JK3MP** · applies · Saber_ParseBrokenSaber1 and 2 consume names without storing them. `game/bg_saberLoad.c:Saber_ParseBrokenSaber1`, `game/bg_saberLoad.c:Saber_ParseBrokenSaber2`
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-profile-chain
+
+**Read the authored chain limit** · `saber.profile-chain`
+
+BindSabersJK3 sets sab_maxChain. ChainRuleJK3 consumes that input after profile resolution.
+
+- **JK2SP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK2MP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK3SP** · applies · wp_saberLoad dispatches Saber_ParseMaxChain through the profile keyword table. `game/wp_saberLoad.cpp:Saber_ParseMaxChain`
+- **JK3MP** · applies · bg_saberLoad dispatches Saber_ParseMaxChain through the profile keyword table. `game/bg_saberLoad.c:Saber_ParseMaxChain`
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-profile-damage
+
+**Read blade damage modifiers** · `saber.profile-damage`
+
+SaberCatalog keeps raw keys. Damage, knockback and dismemberment multipliers influence distinct contacts.
+
+- **JK2SP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK2MP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK3SP** · applies · wp_saberLoad dispatches Saber_ParseDamageScale and Saber_ParseTransitionDamage2 through the profile keyword table. `game/wp_saberLoad.cpp:Saber_ParseDamageScale`, `game/wp_saberLoad.cpp:Saber_ParseDamageScale2`, `game/wp_saberLoad.cpp:Saber_ParseKnockbackScale`, `game/wp_saberLoad.cpp:Saber_ParseKnockbackScale2`, `game/wp_saberLoad.cpp:Saber_ParseNoDismemberment`, `game/wp_saberLoad.cpp:Saber_ParseNoDismemberment2`, `game/wp_saberLoad.cpp:Saber_ParseTransitionDamage`, `game/wp_saberLoad.cpp:Saber_ParseTransitionDamage2`
+- **JK3MP** · applies · bg_saberLoad dispatches Saber_ParseDamageScale and Saber_ParseTransitionDamage2 through the profile keyword table. `game/bg_saberLoad.c:Saber_ParseDamageScale`, `game/bg_saberLoad.c:Saber_ParseDamageScale2`, `game/bg_saberLoad.c:Saber_ParseKnockbackScale`, `game/bg_saberLoad.c:Saber_ParseKnockbackScale2`, `game/bg_saberLoad.c:Saber_ParseNoDismemberment`, `game/bg_saberLoad.c:Saber_ParseNoDismemberment2`, `game/bg_saberLoad.c:Saber_ParseTransitionDamage`, `game/bg_saberLoad.c:Saber_ParseTransitionDamage2`
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-profile-effects
+
+**Choose profile contact effects** · `saber.profile-effects`
+
+SaberCatalog preserves effect names before the blade presentation path selects a hit type.
+
+- **JK2SP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK2MP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK3SP** · applies · wp_saberLoad dispatches Saber_ParseBladeEffect and Saber_ParseHitPersonEffect2 through the profile keyword table. `game/wp_saberLoad.cpp:Saber_ParseBladeEffect`, `game/wp_saberLoad.cpp:Saber_ParseBladeEffect2`, `game/wp_saberLoad.cpp:Saber_ParseBlockEffect`, `game/wp_saberLoad.cpp:Saber_ParseBlockEffect2`, `game/wp_saberLoad.cpp:Saber_ParseHitOtherEffect`, `game/wp_saberLoad.cpp:Saber_ParseHitOtherEffect2`, `game/wp_saberLoad.cpp:Saber_ParseHitPersonEffect`, `game/wp_saberLoad.cpp:Saber_ParseHitPersonEffect2`
+- **JK3MP** · applies · bg_saberLoad dispatches Saber_ParseBladeEffect and Saber_ParseHitPersonEffect2 through the profile keyword table. `game/bg_saberLoad.c:Saber_ParseBladeEffect`, `game/bg_saberLoad.c:Saber_ParseBladeEffect2`, `game/bg_saberLoad.c:Saber_ParseBlockEffect`, `game/bg_saberLoad.c:Saber_ParseBlockEffect2`, `game/bg_saberLoad.c:Saber_ParseHitOtherEffect`, `game/bg_saberLoad.c:Saber_ParseHitOtherEffect2`, `game/bg_saberLoad.c:Saber_ParseHitPersonEffect`, `game/bg_saberLoad.c:Saber_ParseHitPersonEffect2`
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-profile-equipment
+
+**Apply hilt equipment restrictions** · `saber.profile-equipment`
+
+ValidHilt and SetSaber choose equipment. Availability and wrist or hand restrictions need independent validation.
+
+- **JK2SP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK2MP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK3SP** · applies · wrist and Force restrictions have handlers. Saber_ParseNotInMP only skips the line, so the profile parser alone does not enforce availability. `game/wp_saberLoad.cpp:Saber_ParseBoltToWrist`, `game/wp_saberLoad.cpp:Saber_ParseForceRestrict`, `game/wp_saberLoad.cpp:Saber_ParseNotInMP`, `game/wp_saberLoad.cpp:Saber_ParseTwoHanded`
+- **JK3MP** · applies · wrist and Force restrictions have handlers. Saber_ParseNotInMP only skips the line, so the profile parser alone does not enforce availability. `game/bg_saberLoad.c:Saber_ParseBoltToWrist`, `game/bg_saberLoad.c:Saber_ParseForceRestrict`, `game/bg_saberLoad.c:Saber_ParseNotInMP`, `game/bg_saberLoad.c:Saber_ParseTwoHanded`
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-profile-guard
+
+**Read guard and parry modifiers** · `saber.profile-guard`
+
+Hilt-specific block and disarm keys precede actual clashes in SaberMoveController.
+
+- **JK2SP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK2MP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK3SP** · applies · wp_saberLoad dispatches Saber_ParseAlwaysBlock and Saber_ParseParryBonus through the profile keyword table. `game/wp_saberLoad.cpp:Saber_ParseAlwaysBlock`, `game/wp_saberLoad.cpp:Saber_ParseAlwaysBlock2`, `game/wp_saberLoad.cpp:Saber_ParseBlocking`, `game/wp_saberLoad.cpp:Saber_ParseBreakParryBonus`, `game/wp_saberLoad.cpp:Saber_ParseBreakParryBonus2`, `game/wp_saberLoad.cpp:Saber_ParseDisarmBonus`, `game/wp_saberLoad.cpp:Saber_ParseDisarmBonus2`, `game/wp_saberLoad.cpp:Saber_ParseDisarmable`, `game/wp_saberLoad.cpp:Saber_ParseParryBonus`
+- **JK3MP** · applies · bg_saberLoad dispatches Saber_ParseAlwaysBlock and Saber_ParseParryBonus through the profile keyword table. `game/bg_saberLoad.c:Saber_ParseAlwaysBlock`, `game/bg_saberLoad.c:Saber_ParseAlwaysBlock2`, `game/bg_saberLoad.c:Saber_ParseBlocking`, `game/bg_saberLoad.c:Saber_ParseBreakParryBonus`, `game/bg_saberLoad.c:Saber_ParseBreakParryBonus2`, `game/bg_saberLoad.c:Saber_ParseDisarmBonus`, `game/bg_saberLoad.c:Saber_ParseDisarmBonus2`, `game/bg_saberLoad.c:Saber_ParseDisarmable`, `game/bg_saberLoad.c:Saber_ParseParryBonus`
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-profile-lock
+
+**Read lock eligibility and contest bonuses** · `saber.profile-lock`
+
+A hilt can alter the lock decision before spatial and opponent checks.
+
+- **JK2SP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK2MP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK3SP** · applies · wp_saberLoad dispatches Saber_ParseLockBonus and Saber_ParseLockable through the profile keyword table. `game/wp_saberLoad.cpp:Saber_ParseLockBonus`, `game/wp_saberLoad.cpp:Saber_ParseLockable`
+- **JK3MP** · applies · bg_saberLoad dispatches Saber_ParseLockBonus and Saber_ParseLockable through the profile keyword table. `game/bg_saberLoad.c:Saber_ParseLockBonus`, `game/bg_saberLoad.c:Saber_ParseLockable`
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-profile-marks
+
+**Read blade mark shader choices** · `saber.profile-marks`
+
+Hilt mark keys affect surface rendering independently of clash sparks and damage.
+
+- **JK2SP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK2MP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK3SP** · applies · wp_saberLoad dispatches Saber_ParseG2MarksShader and Saber_ParseNoWallMarks2 through the profile keyword table. `game/wp_saberLoad.cpp:Saber_ParseG2MarksShader`, `game/wp_saberLoad.cpp:Saber_ParseG2MarksShader2`, `game/wp_saberLoad.cpp:Saber_ParseG2WeaponMarkShader`, `game/wp_saberLoad.cpp:Saber_ParseG2WeaponMarkShader2`, `game/wp_saberLoad.cpp:Saber_ParseNoWallMarks`, `game/wp_saberLoad.cpp:Saber_ParseNoWallMarks2`
+- **JK3MP** · applies · bg_saberLoad dispatches Saber_ParseG2MarksShader and Saber_ParseNoWallMarks2 through the profile keyword table. `game/bg_saberLoad.c:Saber_ParseG2MarksShader`, `game/bg_saberLoad.c:Saber_ParseG2MarksShader2`, `game/bg_saberLoad.c:Saber_ParseG2WeaponMarkShader`, `game/bg_saberLoad.c:Saber_ParseG2WeaponMarkShader2`, `game/bg_saberLoad.c:Saber_ParseNoWallMarks`, `game/bg_saberLoad.c:Saber_ParseNoWallMarks2`
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-profile-poses
+
+**Resolve equipped gesture overrides** · `saber.profile-poses`
+
+Profile animation choices can replace ready, gesture and putaway poses before playback.
+
+- **JK2SP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK2MP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK3SP** · applies · wp_saberLoad dispatches Saber_ParseBowAnim and Saber_ParseTauntAnim through the profile keyword table. `game/wp_saberLoad.cpp:Saber_ParseBowAnim`, `game/wp_saberLoad.cpp:Saber_ParseDrawAnim`, `game/wp_saberLoad.cpp:Saber_ParseFlourishAnim`, `game/wp_saberLoad.cpp:Saber_ParseGloatAnim`, `game/wp_saberLoad.cpp:Saber_ParseMeditateAnim`, `game/wp_saberLoad.cpp:Saber_ParsePutawayAnim`, `game/wp_saberLoad.cpp:Saber_ParseReadyAnim`, `game/wp_saberLoad.cpp:Saber_ParseTauntAnim`
+- **JK3MP** · applies · bg_saberLoad dispatches Saber_ParseBowAnim and Saber_ParseTauntAnim through the profile keyword table. `game/bg_saberLoad.c:Saber_ParseBowAnim`, `game/bg_saberLoad.c:Saber_ParseDrawAnim`, `game/bg_saberLoad.c:Saber_ParseFlourishAnim`, `game/bg_saberLoad.c:Saber_ParseGloatAnim`, `game/bg_saberLoad.c:Saber_ParseMeditateAnim`, `game/bg_saberLoad.c:Saber_ParsePutawayAnim`, `game/bg_saberLoad.c:Saber_ParseReadyAnim`, `game/bg_saberLoad.c:Saber_ParseTauntAnim`
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-profile-restrictions
+
+**Apply hilt movement and attack prohibitions** · `saber.profile-restrictions`
+
+SaberCatalog stores restrictions. The downstream move selector may reject an otherwise legal action.
+
+- **JK2SP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK2MP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK3SP** · applies · wp_saberLoad dispatches Saber_ParseNoBackAttack and Saber_ParseNoWallRuns through the profile keyword table. `game/wp_saberLoad.cpp:Saber_ParseNoBackAttack`, `game/wp_saberLoad.cpp:Saber_ParseNoCartwheels`, `game/wp_saberLoad.cpp:Saber_ParseNoFlips`, `game/wp_saberLoad.cpp:Saber_ParseNoKicks`, `game/wp_saberLoad.cpp:Saber_ParseNoMirrorAttacks`, `game/wp_saberLoad.cpp:Saber_ParseNoPullAttack`, `game/wp_saberLoad.cpp:Saber_ParseNoRollStab`, `game/wp_saberLoad.cpp:Saber_ParseNoRolls`, `game/wp_saberLoad.cpp:Saber_ParseNoStabDown`, `game/wp_saberLoad.cpp:Saber_ParseNoWallFlips`, `game/wp_saberLoad.cpp:Saber_ParseNoWallGrab`, `game/wp_saberLoad.cpp:Saber_ParseNoWallRuns`
+- **JK3MP** · applies · bg_saberLoad dispatches Saber_ParseNoBackAttack and Saber_ParseNoWallRuns through the profile keyword table. `game/bg_saberLoad.c:Saber_ParseNoBackAttack`, `game/bg_saberLoad.c:Saber_ParseNoCartwheels`, `game/bg_saberLoad.c:Saber_ParseNoFlips`, `game/bg_saberLoad.c:Saber_ParseNoKicks`, `game/bg_saberLoad.c:Saber_ParseNoMirrorAttacks`, `game/bg_saberLoad.c:Saber_ParseNoPullAttack`, `game/bg_saberLoad.c:Saber_ParseNoRollStab`, `game/bg_saberLoad.c:Saber_ParseNoRolls`, `game/bg_saberLoad.c:Saber_ParseNoStabDown`, `game/bg_saberLoad.c:Saber_ParseNoWallFlips`, `game/bg_saberLoad.c:Saber_ParseNoWallGrab`, `game/bg_saberLoad.c:Saber_ParseNoWallRuns`
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-profile-sounds
+
+**Select hilt and blade group audio** · `saber.profile-sounds`
+
+SaberCatalog checks sound dependencies. Secondary hit groups and swing choices require separate playback evidence.
+
+- **JK2SP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK2MP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK3SP** · applies · wp_saberLoad dispatches Saber_ParseBlock2Sound1 and Saber_ParseSwingSound3 through the profile keyword table. `game/wp_saberLoad.cpp:Saber_ParseBlock2Sound1`, `game/wp_saberLoad.cpp:Saber_ParseBlock2Sound2`, `game/wp_saberLoad.cpp:Saber_ParseBlock2Sound3`, `game/wp_saberLoad.cpp:Saber_ParseBlockSound1`, `game/wp_saberLoad.cpp:Saber_ParseBlockSound2`, `game/wp_saberLoad.cpp:Saber_ParseBlockSound3`, `game/wp_saberLoad.cpp:Saber_ParseBounce2Sound1`, `game/wp_saberLoad.cpp:Saber_ParseBounce2Sound2`, `game/wp_saberLoad.cpp:Saber_ParseBounce2Sound3`, `game/wp_saberLoad.cpp:Saber_ParseBounceSound1`, `game/wp_saberLoad.cpp:Saber_ParseBounceSound2`, `game/wp_saberLoad.cpp:Saber_ParseBounceSound3`, `game/wp_saberLoad.cpp:Saber_ParseFallSound1`, `game/wp_saberLoad.cpp:Saber_ParseFallSound2`, `game/wp_saberLoad.cpp:Saber_ParseFallSound3`, `game/wp_saberLoad.cpp:Saber_ParseHit2Sound1`, `game/wp_saberLoad.cpp:Saber_ParseHit2Sound2`, `game/wp_saberLoad.cpp:Saber_ParseHit2Sound3`, `game/wp_saberLoad.cpp:Saber_ParseHitSound1`, `game/wp_saberLoad.cpp:Saber_ParseHitSound2`, `game/wp_saberLoad.cpp:Saber_ParseHitSound3`, `game/wp_saberLoad.cpp:Saber_ParseSoundLoop`, `game/wp_saberLoad.cpp:Saber_ParseSoundOff`, `game/wp_saberLoad.cpp:Saber_ParseSoundOn`, `game/wp_saberLoad.cpp:Saber_ParseSpinSound`, `game/wp_saberLoad.cpp:Saber_ParseSwingSound1`, `game/wp_saberLoad.cpp:Saber_ParseSwingSound2`, `game/wp_saberLoad.cpp:Saber_ParseSwingSound3`
+- **JK3MP** · applies · bg_saberLoad dispatches Saber_ParseBlock2Sound1 and Saber_ParseSwingSound3 through the profile keyword table. `game/bg_saberLoad.c:Saber_ParseBlock2Sound1`, `game/bg_saberLoad.c:Saber_ParseBlock2Sound2`, `game/bg_saberLoad.c:Saber_ParseBlock2Sound3`, `game/bg_saberLoad.c:Saber_ParseBlockSound1`, `game/bg_saberLoad.c:Saber_ParseBlockSound2`, `game/bg_saberLoad.c:Saber_ParseBlockSound3`, `game/bg_saberLoad.c:Saber_ParseBounce2Sound1`, `game/bg_saberLoad.c:Saber_ParseBounce2Sound2`, `game/bg_saberLoad.c:Saber_ParseBounce2Sound3`, `game/bg_saberLoad.c:Saber_ParseBounceSound1`, `game/bg_saberLoad.c:Saber_ParseBounceSound2`, `game/bg_saberLoad.c:Saber_ParseBounceSound3`, `game/bg_saberLoad.c:Saber_ParseHit2Sound1`, `game/bg_saberLoad.c:Saber_ParseHit2Sound2`, `game/bg_saberLoad.c:Saber_ParseHit2Sound3`, `game/bg_saberLoad.c:Saber_ParseHitSound1`, `game/bg_saberLoad.c:Saber_ParseHitSound2`, `game/bg_saberLoad.c:Saber_ParseHitSound3`, `game/bg_saberLoad.c:Saber_ParseSoundLoop`, `game/bg_saberLoad.c:Saber_ParseSoundOff`, `game/bg_saberLoad.c:Saber_ParseSoundOn`, `game/bg_saberLoad.c:Saber_ParseSpinSound`, `game/bg_saberLoad.c:Saber_ParseSwingSound1`, `game/bg_saberLoad.c:Saber_ParseSwingSound2`, `game/bg_saberLoad.c:Saber_ParseSwingSound3`
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-profile-speed
+
+**Read hilt speed multipliers** · `saber.profile-speed`
+
+Movement and playback scaling use different consumers after profile lookup.
+
+- **JK2SP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK2MP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK3SP** · applies · wp_saberLoad dispatches Saber_ParseAnimSpeedScale and Saber_ParseMoveSpeedScale through the profile keyword table. `game/wp_saberLoad.cpp:Saber_ParseAnimSpeedScale`, `game/wp_saberLoad.cpp:Saber_ParseMoveSpeedScale`
+- **JK3MP** · applies · bg_saberLoad dispatches Saber_ParseAnimSpeedScale and Saber_ParseMoveSpeedScale through the profile keyword table. `game/bg_saberLoad.c:Saber_ParseAnimSpeedScale`, `game/bg_saberLoad.c:Saber_ParseMoveSpeedScale`
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-profile-splash
+
+**Read blade splash parameters** · `saber.profile-splash`
+
+Per-group radius and impulse values are inputs to the separate splash hit decision.
+
+- **JK2SP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK2MP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK3SP** · applies · wp_saberLoad dispatches Saber_ParseSplashDamage and Saber_ParseSplashRadius2 through the profile keyword table. `game/wp_saberLoad.cpp:Saber_ParseSplashDamage`, `game/wp_saberLoad.cpp:Saber_ParseSplashDamage2`, `game/wp_saberLoad.cpp:Saber_ParseSplashKnockback`, `game/wp_saberLoad.cpp:Saber_ParseSplashKnockback2`, `game/wp_saberLoad.cpp:Saber_ParseSplashRadius`, `game/wp_saberLoad.cpp:Saber_ParseSplashRadius2`
+- **JK3MP** · applies · bg_saberLoad dispatches Saber_ParseSplashDamage and Saber_ParseSplashRadius2 through the profile keyword table. `game/bg_saberLoad.c:Saber_ParseSplashDamage`, `game/bg_saberLoad.c:Saber_ParseSplashDamage2`, `game/bg_saberLoad.c:Saber_ParseSplashKnockback`, `game/bg_saberLoad.c:Saber_ParseSplashKnockback2`, `game/bg_saberLoad.c:Saber_ParseSplashRadius`, `game/bg_saberLoad.c:Saber_ParseSplashRadius2`
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-profile-style
+
+**Read taught and forbidden styles** · `saber.profile-style`
+
+SetSaber binds known styles. Allowed and single-blade style data constrain subsequent cycling.
+
+- **JK2SP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK2MP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK3SP** · applies · wp_saberLoad dispatches Saber_ParseSaberStyle and Saber_ParseSingleBladeStyle through the profile keyword table. `game/wp_saberLoad.cpp:Saber_ParseSaberStyle`, `game/wp_saberLoad.cpp:Saber_ParseSaberStyleForbidden`, `game/wp_saberLoad.cpp:Saber_ParseSaberStyleLearned`, `game/wp_saberLoad.cpp:Saber_ParseSingleBladeStyle`
+- **JK3MP** · applies · bg_saberLoad dispatches Saber_ParseSaberStyle and Saber_ParseSingleBladeStyle through the profile keyword table. `game/bg_saberLoad.c:Saber_ParseSaberStyle`, `game/bg_saberLoad.c:Saber_ParseSaberStyleForbidden`, `game/bg_saberLoad.c:Saber_ParseSaberStyleLearned`, `game/bg_saberLoad.c:Saber_ParseSingleBladeStyle`
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-profile-throw
+
+**Read thrown hilt restrictions** · `saber.profile-throw`
+
+Throw availability, return damage and bounce settings influence different phases after parsing.
+
+- **JK2SP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK2MP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK3SP** · applies · wp_saberLoad dispatches Saber_ParseBounceOnWalls and Saber_ParseThrowable through the profile keyword table. `game/wp_saberLoad.cpp:Saber_ParseBounceOnWalls`, `game/wp_saberLoad.cpp:Saber_ParseReturnDamage`, `game/wp_saberLoad.cpp:Saber_ParseSingleBladeThrowable`, `game/wp_saberLoad.cpp:Saber_ParseThrowable`
+- **JK3MP** · applies · bg_saberLoad dispatches Saber_ParseBounceOnWalls and Saber_ParseThrowable through the profile keyword table. `game/bg_saberLoad.c:Saber_ParseBounceOnWalls`, `game/bg_saberLoad.c:Saber_ParseReturnDamage`, `game/bg_saberLoad.c:Saber_ParseSingleBladeThrowable`, `game/bg_saberLoad.c:Saber_ParseThrowable`
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-profile-toggle
+
+**Read shutdown and water restrictions** · `saber.profile-toggle`
+
+Initial blade masks alone do not resolve manual or submerged operation.
+
+- **JK2SP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK2MP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK3SP** · applies · Saber_ParseOnInWater and the manual deactivation handlers supply blade restrictions. `game/wp_saberLoad.cpp:Saber_ParseNoManualDeactivate`, `game/wp_saberLoad.cpp:Saber_ParseNoManualDeactivate2`, `game/wp_saberLoad.cpp:Saber_ParseOnInWater`
+- **JK3MP** · applies · manual deactivation flags are parsed, while Saber_ParseOnInWater only skips the line. `game/bg_saberLoad.c:Saber_ParseNoManualDeactivate`, `game/bg_saberLoad.c:Saber_ParseNoManualDeactivate2`, `game/bg_saberLoad.c:Saber_ParseOnInWater`
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-profile-trail
+
+**Select a blade trail style** · `saber.profile-trail`
+
+Profile style choice precedes the timed trail activation in saber.trail-state.
+
+- **JK2SP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK2MP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK3SP** · applies · wp_saberLoad dispatches Saber_ParseTrailStyle and Saber_ParseTrailStyle2 through the profile keyword table. `game/wp_saberLoad.cpp:Saber_ParseTrailStyle`, `game/wp_saberLoad.cpp:Saber_ParseTrailStyle2`
+- **JK3MP** · applies · bg_saberLoad dispatches Saber_ParseTrailStyle and Saber_ParseTrailStyle2 through the profile keyword table. `game/bg_saberLoad.c:Saber_ParseTrailStyle`, `game/bg_saberLoad.c:Saber_ParseTrailStyle2`
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-profile-visibility
+
+**Read visual suppression flags** · `saber.profile-visibility`
+
+Blade masking and effect suppression are separate from the equipped hilt and its geometry.
+
+- **JK2SP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK2MP** · excluded · Outcast uses fixed saber data without Academy .sab profile keywords.
+- **JK3SP** · applies · wp_saberLoad dispatches Saber_ParseNoBlade and Saber_ParseNoIdleEffect2 through the profile keyword table. `game/wp_saberLoad.cpp:Saber_ParseNoBlade`, `game/wp_saberLoad.cpp:Saber_ParseNoBlade2`, `game/wp_saberLoad.cpp:Saber_ParseNoClashFlare`, `game/wp_saberLoad.cpp:Saber_ParseNoClashFlare2`, `game/wp_saberLoad.cpp:Saber_ParseNoDLight`, `game/wp_saberLoad.cpp:Saber_ParseNoDLight2`, `game/wp_saberLoad.cpp:Saber_ParseNoIdleEffect`, `game/wp_saberLoad.cpp:Saber_ParseNoIdleEffect2`
+- **JK3MP** · applies · bg_saberLoad dispatches Saber_ParseNoBlade and Saber_ParseNoIdleEffect2 through the profile keyword table. `game/bg_saberLoad.c:Saber_ParseNoBlade`, `game/bg_saberLoad.c:Saber_ParseNoBlade2`, `game/bg_saberLoad.c:Saber_ParseNoClashFlare`, `game/bg_saberLoad.c:Saber_ParseNoClashFlare2`, `game/bg_saberLoad.c:Saber_ParseNoDLight`, `game/bg_saberLoad.c:Saber_ParseNoDLight2`, `game/bg_saberLoad.c:Saber_ParseNoIdleEffect`, `game/bg_saberLoad.c:Saber_ParseNoIdleEffect2`
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-pull-attack
+
+**Coordinate a Force pull strike** · `saber.pull-attack`
+
+The victim alignment and attack follow-up extend beyond ordinary Force displacement.
+
+- **JK2SP** · uncertain · check whether campaign callers coordinate a Force pull strike under the same conditions.
+- **JK2MP** · uncertain · check whether MP player or NPC handlers coordinate a Force pull strike under campaign conditions.
+- **JK3SP** · applies · PM_AdjustAnglesToPuller - Gate the special Force pull attack and coordinate the puller and target commands during its approach. `game/bg_pangles.cpp:PM_AdjustAnglesToPuller`, `game/bg_panimate.cpp:PM_CheckPullAttack`, `game/g_active.cpp:G_PullAttack`, `game/wp_saber.cpp:G_TryingPullAttack`
+- **JK3MP** · excluded · the PM_CheckPullAttack gameplay branch is compiled out.
+
+Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion), [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-ready-pose
+
+**Select a saber-ready pose** · `saber.ready-pose`
+
+SaberMoveController uses ready states. Authored stance selection differs from the MP holster and flight fallback.
+
+- **JK2SP** · uncertain · check whether campaign callers select a saber-ready pose under the same conditions.
+- **JK2MP** · applies · BG_InSaberStandAnim - Resolve the saber-ready animation from current stance or style. `game/bg_panimate.c:BG_InSaberStandAnim`
+- **JK3SP** · applies · PM_ReadyPoseForSaberAnimLevel - Resolve the saber-ready animation from current stance or style. `game/bg_pmove.cpp:PM_ReadyPoseForSaberAnimLevel`
+- **JK3MP** · applies · BG_InSaberStandAnim - Resolve the saber-ready animation from current stance or style. `game/bg_panimate.c:BG_InSaberStandAnim`, `game/bg_panimate.c:BG_SaberStanceAnim`
+
+Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
+
+### Scope saber-roll-stab
+
+**Convert an eligible roll into a stab** · `saber.roll-stab`
+
+Movement owns the roll. Weapon interruption also checks the equipped saber restrictions.
+
+- **JK2SP** · uncertain · check whether campaign callers convert an eligible roll into a stab under the same conditions.
+- **JK2MP** · uncertain · check whether server callers convert an eligible roll into a stab under the same conditions.
+- **JK3SP** · applies · PM_WeaponLightsaber tests both equipped hilts for SFL_NO_ROLL_STAB before setting LS_ROLL_STAB. `game/bg_pmove.cpp:PM_WeaponLightsaber`
+- **JK3MP** · applies · PM_CanDoRollStab - PM_WeaponLightsaber checks a rolling attack transition and equipment restrictions before interrupting the roll. `game/bg_saber.c:PM_CanDoRollStab`
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-scripted-drop
+
+**Place and release a hilt by script** · `saber.scripted-drop`
+
+A valid script request may launch a held hilt first and clear NPC input. Ordinary character relocation omits both actions.
+
+- **JK2SP** · uncertain · check whether campaign callers place and release a hilt by script under the same conditions.
+- **JK2MP** · excluded · multiplayer uses a separate command and inventory path from SP.
+- **JK3SP** · applies · WP_SetSaberOrigin - The Q3 script setter rejects invalid saber entities and saber droids, launches a held hilt if needed, moves its trajectory base, drops it and clears NPC attack to prevent instant recall. `game/wp_saber.cpp:WP_SetSaberOrigin`
+- **JK3MP** · excluded · multiplayer uses a separate command and inventory path from SP.
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-special-cost
+
+**Check and spend resources for a special** · `saber.special-cost`
+
+Academy special requests require a cost gate independent of ordinary Force casting.
+
+- **JK2SP** · uncertain · check whether campaign callers check and spend resources for a special under the same conditions.
+- **JK2MP** · uncertain · check whether server callers check and spend resources for a special under the same conditions.
+- **JK3SP** · applies · G_CostForSpecialMove - Check available power and calculate the charge for a special saber move before execution. `game/wp_saber.cpp:G_CostForSpecialMove`, `game/wp_saber.cpp:G_DrainPowerForSpecialMove`, `game/wp_saber.cpp:G_EnoughPowerForSpecialMove`
+- **JK3MP** · applies · BG_EnoughForcePowerForMove - Check available power and calculate the charge for a special saber move before execution. `game/bg_saber.c:BG_EnoughForcePowerForMove`, `game/bg_saber.c:PM_SaberPowerCheck`
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-special-input
+
+**Distinguish a special request from a throw** · `saber.special-input`
+
+SpecialAttackJK3 is downstream of input recognition and weapon state checks.
+
+- **JK2SP** · uncertain · check whether campaign callers distinguish a special request from a throw under the same conditions.
+- **JK2MP** · uncertain · check whether MP player or NPC handlers distinguish a special request from a throw under campaign conditions.
+- **JK3SP** · applies · G_TryingSpecial - PM_WeaponLightsaber distinguishes special attack input from ordinary attack or throw. `game/wp_saber.cpp:G_TryingSpecial`
+- **JK3MP** · uncertain · check whether MP player or NPC handlers distinguish a special request from a throw under campaign conditions.
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-splash
+
+**Damage nearby victims from a blade impact** · `saber.splash`
+
+Profile splash settings do not establish area victim filtering and damage.
+
+- **JK2SP** · uncertain · check whether campaign callers damage nearby victims from a blade impact under the same conditions.
+- **JK2MP** · uncertain · check whether server callers damage nearby victims from a blade impact under the same conditions.
+- **JK3SP** · applies · WP_SaberRadiusDamage - Apply optional blade-specific radius damage and knockback to nearby eligible actors in addition to the direct victim. `game/wp_saber.cpp:WP_SaberRadiusDamage`
+- **JK3MP** · applies · WP_SaberRadiusDamage - Apply optional blade-specific radius damage and knockback to nearby eligible actors in addition to the direct victim. `game/w_saber.c:WP_SaberRadiusDamage`
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-stab-down
+
+**Attack a prone opponent from above** · `saber.stab-down`
+
+Attack selection depends on target posture and alignment before controller playback.
+
+- **JK2SP** · uncertain · check whether campaign callers attack a prone opponent from above under the same conditions.
+- **JK2MP** · uncertain · check whether server callers attack a prone opponent from above under the same conditions.
+- **JK3SP** · applies · PM_AdjustAnglesForStabDown - Apply the dedicated facing adjustment during the grounded finisher. `game/bg_pangles.cpp:PM_AdjustAnglesForStabDown`, `game/bg_panimate.cpp:PM_CheckStabDown`, `game/bg_panimate.cpp:PM_GoingToAttackDown`, `game/bg_panimate.cpp:PM_StabDownAnim`
+- **JK3MP** · applies · BG_StabDownAnim - Test a downed target and recognize the resulting downward finisher independently of ordinary directional cuts. `game/bg_panimate.c:BG_StabDownAnim`, `game/bg_saber.c:PM_CheckStabDown`
+
+Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion), [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-start-transition
+
+**Scale saber startup and transition playback** · `saber.start-transition`
+
+SaberStartTransAnimJK3 adjusts animation speed. Transition classification alone does not select a rate.
+
+- **JK2SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK2MP** · applies · BG_SaberStartTransAnim - Adjust playback speed for saber starts and transitions before playback and frame-sensitive checks. `game/bg_panimate.c:BG_SaberStartTransAnim`
+- **JK3SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK3MP** · applies · BG_SaberStartTransAnim - Adjust playback speed for saber starts and transitions before playback and frame-sensitive checks. `game/bg_panimate.c:BG_SaberStartTransAnim`
+
+Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
+
+### Scope saber-swing-sound
+
+**Choose a swing cue by attack speed** · `saber.swing-sound`
+
+The movement-triggered sound can fire without a confirmed blade contact.
+
+- **JK2SP** · uncertain · check whether campaign callers choose a swing cue by attack speed under the same conditions.
+- **JK2MP** · uncertain · check whether MP player or NPC handlers choose a swing cue by attack speed under campaign conditions.
+- **JK3SP** · applies · WP_SaberSwingSound - Movement dispatch selects the swing speed cue for the active attack even without a hit. `game/wp_saber.cpp:WP_SaberSwingSound`
+- **JK3MP** · uncertain · check whether MP player or NPC handlers choose a swing cue by attack speed under campaign conditions.
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-throw-knockdown
+
+**Knock down an intercepted thrown hilt** · `saber.throw-knockdown`
+
+BlockThrownSaber can request defense. The subsequent throw-level contest determines the hilt outcome.
+
+- **JK2SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK2MP** · uncertain · check whether server callers knock down an intercepted thrown hilt under the same conditions.
+- **JK3SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK3MP** · applies · saberCheckKnockdown_Thrown - Compare defense and throw levels for a possible thrown-hilt knockdown. `game/w_saber.c:saberCheckKnockdown_Thrown`
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-trail-state
+
+**Enable and expire blade trails** · `saber.trail-state`
+
+SaberPresentation rendering needs active trail lifetime independently of the configured trail style.
+
+- **JK2SP** · uncertain · check whether campaign callers enable and expire blade trails under the same conditions.
+- **JK2MP** · uncertain · check whether server callers enable and expire blade trails under the same conditions.
+- **JK3SP** · applies · PM_SetSaberMove calls SaberActivateTrail or SaberDeactivateTrail using move data. `game/bg_pmove.cpp:PM_SetSaberMove`
+- **JK3MP** · applies · BG_BLADE_ActivateTrail - Activate or stop per-blade trail histories separately from blade ignition. `game/bg_saberLoad.c:BG_BLADE_ActivateTrail`, `game/bg_saberLoad.c:BG_BLADE_DeactivateTrail`, `game/bg_saberLoad.c:BG_SI_ActivateTrail`, `game/bg_saberLoad.c:BG_SI_DeactivateTrail`
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-transition-damage
+
+**Enable contact damage during transitions** · `saber.transition-damage`
+
+SaberBladeEffectsJK3 must distinguish a damaging transition from an ordinary phase classification.
+
+- **JK2SP** · excluded · Outcast uses a single fixed hilt outside Academy selectable hilt and secondary blade data.
+- **JK2MP** · excluded · Outcast uses a single fixed hilt outside Academy selectable hilt and secondary blade data.
+- **JK3SP** · applies · WP_SaberBladeDoTransitionDamage - Select the applicable blade group when deciding whether transitions can inflict damage. `game/wp_saberLoad.cpp:WP_SaberBladeDoTransitionDamage`, `game/wp_saberLoad.cpp:WP_SaberBladeUseSecondBladeStyle`
+- **JK3MP** · applies · WP_SaberBladeDoTransitionDamage - Select the applicable blade group when deciding whether transitions can inflict damage. `game/bg_saberLoad.c:WP_SaberBladeDoTransitionDamage`, `game/bg_saberLoad.c:WP_SaberBladeUseSecondBladeStyle`
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope saber-wall-sound
+
+**Play a hilt collision sound on walls** · `saber.wall-sound`
+
+A bounce with no actor damage needs its own hilt sound choice.
+
+- **JK2SP** · uncertain · check whether campaign callers play a hilt collision sound on walls under the same conditions.
+- **JK2MP** · uncertain · check whether MP player or NPC handlers play a hilt collision sound on walls under campaign conditions.
+- **JK3SP** · applies · WP_SaberBounceOnWallSound - Play the configured wall bounce sound for a hilt collision separately from hit effects. `game/wp_saber.cpp:WP_SaberBounceOnWallSound`
+- **JK3MP** · uncertain · check whether MP player or NPC handlers play a hilt collision sound on walls under campaign conditions.
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
