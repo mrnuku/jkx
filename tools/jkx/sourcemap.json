@@ -1077765,8 +1077765,19 @@
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#review-saber-hilt-break",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "WP_BreakSaber. Replace a qualified NPC hilt after blade damage to the weapon surface. A broken parry is a different result. The broken guard and disarm branches release equipment but do not evaluate WP_BreakSaber NPC hilt surface hits and substitute broken saber definitions.",
+              "evidence": "jkx-saber-source-inventory.md#review-saber-hilt-break",
+              "bindings": {
+                "game/wp_saberLoad.cpp:WP_BreakSaber": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "A physical contact reaches ApplySaberDamage, while a broken parry changes the controller reaction. Neither routes an impact to replacement equipment by brokenSaber name.",
+              "evidence": "jkx-saber-source-inventory.md#review-saber-hilt-break"
+            },
             "behavior": {
               "result": "missing",
               "notes": "The broken guard and disarm branches release equipment but do not evaluate WP_BreakSaber NPC hilt surface hits and substitute broken saber definitions.",
@@ -1077825,9 +1077836,24 @@
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#review-saber-hilt-reload",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "G_ReloadSaberData. Reparse independently named hilts and refresh runtime equipment.",
+              "evidence": "jkx-saber-source-inventory.md#review-saber-hilt-reload",
+              "bindings": {
+                "game/g_client.cpp:G_ReloadSaberData": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "SaberCommandJK3 selects equipment and RestoreEquipped restores saved state. Neither dispatches this distinct hilt lifecycle operation.",
+              "evidence": "jkx-saber-source-inventory.md#review-saber-hilt-reload"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "Reparse independently named hilts and refresh runtime equipment. RestoreEquipped calls RestorePlayerStyle to copy saved hilt state. G_ReloadSaberData reparses names and unions learned styles. Verify equivalent rebinding after a changed declaration before accepting the reload path.",
+              "evidence": "jkx-saber-source-inventory.md#review-saber-hilt-reload"
+            }
           },
           "source": [
             "game/g_client.cpp:G_ReloadSaberData"
@@ -1091916,8 +1091942,19 @@
         "jk3mp": {
           "reference": "jkx-weapon-source-inventory.md#review-weapon-detpack-cleanup",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "RemoveDetpacks. Discard deployed charges by owner without scheduling a detonation. DeployedCharge queues detonation on alternate fire and limits old deployments. The retail RemoveDetpacks owner sweep for silent cleanup is absent from the MP player lifecycle.",
+              "evidence": "jkx-weapon-source-inventory.md#review-weapon-detpack-cleanup",
+              "bindings": {
+                "game/g_weapon.c:RemoveDetpacks": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "jkxDeployedCharge::Think handles active charge behavior. Its trigger and detonation checks are independent of support movement and do not implement silent owner cleanup.",
+              "evidence": "jkx-weapon-source-inventory.md#review-weapon-detpack-cleanup"
+            },
             "behavior": {
               "result": "missing",
               "notes": "DeployedCharge queues detonation on alternate fire and limits old deployments. The retail RemoveDetpacks owner sweep for silent cleanup is absent from the MP player lifecycle.",
@@ -1091976,8 +1092013,19 @@
         "jk3mp": {
           "reference": "jkx-weapon-source-inventory.md#review-weapon-large-medpack",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "ItemUse_MedPack_Big. The Academy large medpack requests 50 health. Compare the separate 25-health standard MP medpack and cap both at maximum health. PickupArenaItem grants only item_medpac. UseMedPack caps the normal Academy 25-point heal but has no large medpack identity or MAX_MEDPACK_BIG_HEAL_AMOUNT branch.",
+              "evidence": "jkx-weapon-source-inventory.md#review-weapon-large-medpack",
+              "bindings": {
+                "game/g_items.c:ItemUse_MedPack_Big": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The MP item grant and PerformImpulse paths handle a finite set of holdables. Neither pickup nor command dispatch establishes this additional item state or its use cycle.",
+              "evidence": "jkx-weapon-source-inventory.md#review-weapon-large-medpack"
+            },
             "behavior": {
               "result": "missing",
               "notes": "PickupArenaItem grants only item_medpac. UseMedPack caps the normal Academy 25-point heal but has no large medpack identity or MAX_MEDPACK_BIG_HEAL_AMOUNT branch.",
@@ -1092036,8 +1092084,19 @@
         "jk3mp": {
           "reference": "jkx-weapon-source-inventory.md#review-weapon-mp-eweb",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "ItemUse_UseEWeb. Deployment and retrieval depend on E-Web cooldown, weapon time and Force hand state. Existing map emplacements cannot qualify the holdable. MP ApplyImpulseCommand has no E-Web holdable, placement or retrieval path. Campaign emplacements do not implement ItemUse_UseEWeb.",
+              "evidence": "jkx-weapon-source-inventory.md#review-weapon-mp-eweb",
+              "bindings": {
+                "game/g_items.c:ItemUse_UseEWeb": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The Outcast stationary gun requires a preplaced entity. Neither its mount event nor the sentry use command creates a deployable E-Web with a gunner and damage callbacks.",
+              "evidence": "jkx-weapon-source-inventory.md#review-weapon-mp-eweb"
+            },
             "behavior": {
               "result": "missing",
               "notes": "MP ApplyImpulseCommand has no E-Web holdable, placement or retrieval path. Campaign emplacements do not implement ItemUse_UseEWeb.",
@@ -1092096,8 +1092155,20 @@
         "jk3mp": {
           "reference": "jkx-weapon-source-inventory.md#review-weapon-mp-jetpack",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "Jetpack_Off, ItemUse_Jetpack. Toggle and force off jetpack flight with command deadlines, health and resource checks. NPC flight cannot establish player holdable support. MP holdable impulses and prediction state have no jetpack toggle or forced shutdown. Campaign rocket trooper flight cannot supply the player item.",
+              "evidence": "jkx-weapon-source-inventory.md#review-weapon-mp-jetpack",
+              "bindings": {
+                "game/g_items.c:Jetpack_Off": [],
+                "game/g_items.c:ItemUse_Jetpack": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The MP item grant and PerformImpulse paths handle a finite set of holdables. Neither pickup nor command dispatch establishes this additional item state or its use cycle.",
+              "evidence": "jkx-weapon-source-inventory.md#review-weapon-mp-jetpack"
+            },
             "behavior": {
               "result": "missing",
               "notes": "MP holdable impulses and prediction state have no jetpack toggle or forced shutdown. Campaign rocket trooper flight cannot supply the player item.",
@@ -1104891,8 +1104962,19 @@
         "jk2sp": {
           "reference": "jkx-weapon-source-inventory.md#review-weapon-stuck-support",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_RunStuckMissile. A damageable embedded missile can be destroyed by translating or rotating support. Compare a moving door and a stationary wall. DeployedCharge calls Stick and BindToStruck to ride the support. No G_RunStuckMissile crush response to linear or angular support movement is applied to a damageable charge.",
+              "evidence": "jkx-weapon-source-inventory.md#review-weapon-stuck-support",
+              "bindings": {
+                "game/g_missile.cpp:G_RunStuckMissile": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "jkxDeployedCharge::Think handles active charge behavior. Its trigger and detonation checks are independent of support movement and do not implement silent owner cleanup.",
+              "evidence": "jkx-weapon-source-inventory.md#review-weapon-stuck-support"
+            },
             "behavior": {
               "result": "missing",
               "notes": "DeployedCharge calls Stick and BindToStruck to ride the support. No G_RunStuckMissile crush response to linear or angular support movement is applied to a damageable charge.",
@@ -1104911,8 +1104993,19 @@
         "jk2mp": {
           "reference": "jkx-weapon-source-inventory.md#review-weapon-stuck-support",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_RunStuckMissile. A damageable embedded missile can be destroyed by translating or rotating support. Compare a moving door and a stationary wall. DeployedCharge calls Stick and BindToStruck to ride the support. No G_RunStuckMissile crush response to linear or angular support movement is applied to a damageable charge.",
+              "evidence": "jkx-weapon-source-inventory.md#review-weapon-stuck-support",
+              "bindings": {
+                "game/g_missile.c:G_RunStuckMissile": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "jkxDeployedCharge::Think handles active charge behavior. Its trigger and detonation checks are independent of support movement and do not implement silent owner cleanup.",
+              "evidence": "jkx-weapon-source-inventory.md#review-weapon-stuck-support"
+            },
             "behavior": {
               "result": "missing",
               "notes": "DeployedCharge calls Stick and BindToStruck to ride the support. No G_RunStuckMissile crush response to linear or angular support movement is applied to a damageable charge.",
@@ -1104931,8 +1105024,19 @@
         "jk3sp": {
           "reference": "jkx-weapon-source-inventory.md#review-weapon-stuck-support",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_RunStuckMissile. A damageable embedded missile can be destroyed by translating or rotating support. Compare a moving door and a stationary wall. DeployedCharge calls Stick and BindToStruck to ride the support. No G_RunStuckMissile crush response to linear or angular support movement is applied to a damageable charge.",
+              "evidence": "jkx-weapon-source-inventory.md#review-weapon-stuck-support",
+              "bindings": {
+                "game/g_missile.cpp:G_RunStuckMissile": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "jkxDeployedCharge::Think handles active charge behavior. Its trigger and detonation checks are independent of support movement and do not implement silent owner cleanup.",
+              "evidence": "jkx-weapon-source-inventory.md#review-weapon-stuck-support"
+            },
             "behavior": {
               "result": "missing",
               "notes": "DeployedCharge calls Stick and BindToStruck to ride the support. No G_RunStuckMissile crush response to linear or angular support movement is applied to a damageable charge.",
@@ -1104951,8 +1105055,19 @@
         "jk3mp": {
           "reference": "jkx-weapon-source-inventory.md#review-weapon-stuck-support",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_RunStuckMissile. A damageable embedded missile can be destroyed by translating or rotating support. Compare a moving door and a stationary wall. DeployedCharge calls Stick and BindToStruck to ride the support. No G_RunStuckMissile crush response to linear or angular support movement is applied to a damageable charge.",
+              "evidence": "jkx-weapon-source-inventory.md#review-weapon-stuck-support",
+              "bindings": {
+                "game/g_missile.c:G_RunStuckMissile": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "jkxDeployedCharge::Think handles active charge behavior. Its trigger and detonation checks are independent of support movement and do not implement silent owner cleanup.",
+              "evidence": "jkx-weapon-source-inventory.md#review-weapon-stuck-support"
+            },
             "behavior": {
               "result": "missing",
               "notes": "DeployedCharge calls Stick and BindToStruck to ride the support. No G_RunStuckMissile crush response to linear or angular support movement is applied to a damageable charge.",
@@ -1207944,8 +1208059,20 @@
         "jk3mp": {
           "reference": "jkx-saber-source-inventory.md#review-saber-attack-motion",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "PmoveSingle, PM_MoveForKata. PmoveSingle invokes PM_MoveForKata to constrain commands during the active special. The MP windows require independent comparison. The AdjustAttackJK3 caller excludes multiplayer. Replaying a launch does not apply the PM_MoveForKata staff and dual command clamps.",
+              "evidence": "jkx-saber-source-inventory.md#review-saber-attack-motion",
+              "bindings": {
+                "game/bg_pmove.c:PmoveSingle": [],
+                "game/bg_pmove.c:PM_MoveForKata": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "WeaponSaber selects its MP attack before the JK3SP gate around SpecialAttackJK3 (6aba22d4c, 9fc94e01a). The campaign selection, movement and payment path cannot establish this multiplayer input transition.",
+              "evidence": "jkx-saber-source-inventory.md#review-saber-attack-motion"
+            },
             "behavior": {
               "result": "missing",
               "notes": "The AdjustAttackJK3 caller excludes multiplayer. Replaying a launch does not apply the PM_MoveForKata staff and dual command clamps.",
@@ -1209663,8 +1209790,20 @@
         "jk3mp": {
           "reference": "jkx-saber-source-inventory.md#review-saber-kata",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "PM_CanDoKata, PM_WeaponLightsaber. PM_CanDoKata rejects forward and backward input, airborne and secondary styles. PM_WeaponLightsaber selects the attack. SelectSpecial exits through multiplayer selection before the campaign kata branch. RunSaberThrow does not replace the launch with PM_CanDoKata on grounded paired input.",
+              "evidence": "jkx-saber-source-inventory.md#review-saber-kata",
+              "bindings": {
+                "game/bg_saber.c:PM_CanDoKata": [],
+                "game/bg_saber.c:PM_WeaponLightsaber": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "WeaponSaber selects its MP attack before the JK3SP gate around SpecialAttackJK3 (6aba22d4c, 9fc94e01a). The campaign selection, movement and payment path cannot establish this multiplayer input transition.",
+              "evidence": "jkx-saber-source-inventory.md#review-saber-kata"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SelectSpecial exits through multiplayer selection before the campaign kata branch. RunSaberThrow does not replace the launch with PM_CanDoKata on grounded paired input.",
@@ -1210776,8 +1210915,19 @@
         "jk2mp": {
           "reference": "jkx-saber-source-inventory.md#review-saber-style-persistence",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_WriteClientSessionData. G_WriteClientSessionData and G_ReadSessionData carry sess.saberLevel into the Force state. SpawnToPoint resets predicted.style to the default. Only Academy consumes the previous level. No Outcast G_WriteClientSessionData saber-style round trip was found.",
+              "evidence": "jkx-saber-source-inventory.md#review-saber-style-persistence",
+              "bindings": {
+                "game/g_session.c:G_WriteClientSessionData": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "An active MP selection is scoped to the current player. The reviewed userinfo and respawn paths do not realize the requested cross-client or session transfer.",
+              "evidence": "jkx-saber-source-inventory.md#review-saber-style-persistence"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SpawnToPoint resets predicted.style to the default. Only Academy consumes the previous level. No Outcast G_WriteClientSessionData saber-style round trip was found.",
@@ -1210824,8 +1210974,20 @@
         "jk3mp": {
           "reference": "jkx-saber-source-inventory.md#review-saber-style-persistence",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_WriteClientSessionData, ClientSpawn. G_ReadSessionData restores the session level and ClientSpawn constrains it for dual or staff equipment. SpawnToPoint passes the previous live style to SpawnSabersJK3MP for respawn. A new map loses predicted.life and no matching session transfer of the selected style was found.",
+              "evidence": "jkx-saber-source-inventory.md#review-saber-style-persistence",
+              "bindings": {
+                "game/g_session.c:G_WriteClientSessionData": [],
+                "game/g_client.c:ClientSpawn": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "An active MP selection is scoped to the current player. The reviewed userinfo and respawn paths do not realize the requested cross-client or session transfer.",
+              "evidence": "jkx-saber-source-inventory.md#review-saber-style-persistence"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SpawnToPoint passes the previous live style to SpawnSabersJK3MP for respawn. A new map loses predicted.life and no matching session transfer of the selected style was found.",
@@ -1210973,8 +1211135,20 @@
         "jk2sp": {
           "reference": "jkx-weapon-source-inventory.md#review-weapon-academy-melee",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "FireWeapon, WP_Melee. FireWeapon dispatches WP_MELEE to WP_Melee with player reach 32 and NPC reach 64. The Academy target does not prove Outcast dispatch in JKX. Outcast FireWeapon dispatches WP_MELEE. WeaponMelee State_Idle requires GAME_JK3 and the NPC WP_MELEE branch requires AcademyBehavior, leaving Outcast without that attack path.",
+              "evidence": "jkx-weapon-source-inventory.md#review-weapon-academy-melee",
+              "bindings": {
+                "game/g_weapon.cpp:FireWeapon": [],
+                "game/wp_melee.cpp:WP_Melee": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "NPC attack dispatch and player FireMeleeJK3MP (39664b0c2) have distinct callers. The latter cannot supply a missing SP class or equipment eligibility test.",
+              "evidence": "jkx-weapon-source-inventory.md#review-weapon-academy-melee"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Outcast FireWeapon dispatches WP_MELEE. WeaponMelee State_Idle requires GAME_JK3 and the NPC WP_MELEE branch requires AcademyBehavior, leaving Outcast without that attack path.",
@@ -1212634,8 +1212808,21 @@
         "jk2sp": {
           "reference": "jkx-weapon-source-inventory.md#review-weapon-pull-disarm",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "ForceThrow, WP_DropWeapon, TossClientItems. ForceThrow reaches WP_DropWeapon and TossClientItems on a living actor. ApplyForceThrow handles loose pickups and target reactions. No campaign pull path calls Disarm and launches the equipped weapon. Surrender drops are a separate caller.",
+              "evidence": "jkx-weapon-source-inventory.md#review-weapon-pull-disarm",
+              "bindings": {
+                "game/wp_saber.cpp:ForceThrow": [],
+                "game/wp_saber.cpp:WP_DropWeapon": [],
+                "game/g_combat.cpp:TossClientItems": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "A pull impulse by itself does not emit a weapon pickup. A successful disarm needs both a drop request and a launchable item binding for the equipped slot.",
+              "evidence": "jkx-weapon-source-inventory.md#review-weapon-pull-disarm"
+            },
             "behavior": {
               "result": "missing",
               "notes": "ApplyForceThrow handles loose pickups and target reactions. No campaign pull path calls Disarm and launches the equipped weapon. Surrender drops are a separate caller.",
@@ -1212688,8 +1212875,21 @@
         "jk3sp": {
           "reference": "jkx-weapon-source-inventory.md#review-weapon-pull-disarm",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "ForceThrow, WP_DropWeapon, TossClientItems. ForceThrow reaches WP_DropWeapon, including the thermal NPC melee fallback and model removal. ApplyForceThrow handles loose pickups and target reactions. No campaign pull path calls Disarm and launches the equipped weapon. Surrender drops are a separate caller.",
+              "evidence": "jkx-weapon-source-inventory.md#review-weapon-pull-disarm",
+              "bindings": {
+                "game/wp_saber.cpp:ForceThrow": [],
+                "game/wp_saber.cpp:WP_DropWeapon": [],
+                "game/g_combat.cpp:TossClientItems": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "A pull impulse by itself does not emit a weapon pickup. A successful disarm needs both a drop request and a launchable item binding for the equipped slot.",
+              "evidence": "jkx-weapon-source-inventory.md#review-weapon-pull-disarm"
+            },
             "behavior": {
               "result": "missing",
               "notes": "ApplyForceThrow handles loose pickups and target reactions. No campaign pull path calls Disarm and launches the equipped weapon. Surrender drops are a separate caller.",
@@ -1212715,8 +1212915,20 @@
         "jk3mp": {
           "reference": "jkx-weapon-source-inventory.md#review-weapon-pull-disarm",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "ForceThrow, TossClientWeapon. TossClientWeapon removes ammo and sets the launched count after ForceThrow selects a disarm. ApplyThrow can request TossClientWeapon, but it returns before DropItem when def_toss is empty. The slot declarations belong to player_outcast_mp and are absent from player_academy_mp and player_jaden.",
+              "evidence": "jkx-weapon-source-inventory.md#review-weapon-pull-disarm",
+              "bindings": {
+                "game/w_force.c:ForceThrow": [],
+                "game/g_combat.c:TossClientWeapon": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "A pull impulse by itself does not emit a weapon pickup. A successful disarm needs both a drop request and a launchable item binding for the equipped slot.",
+              "evidence": "jkx-weapon-source-inventory.md#review-weapon-pull-disarm"
+            },
             "behavior": {
               "result": "missing",
               "notes": "ApplyThrow can request TossClientWeapon, but it returns before DropItem when def_toss is empty. The slot declarations belong to player_outcast_mp and are absent from player_academy_mp and player_jaden.",
@@ -1494833,8 +1495045,20 @@
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-backflip-attack",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "PM_CheckBackflipAttackMove, PM_SaberBackflipAttackMove. PM_CheckBackflipAttackMove - Select a backward acrobatic attack in movement processing instead of an ordinary backward cut. SelectSpecial covers aerial flips and a strong forward leap. A backflip movement pose does not request the dedicated backward saber attack in either selection branch.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-backflip-attack",
+              "bindings": {
+                "game/bg_panimate.cpp:PM_CheckBackflipAttackMove": [],
+                "game/bg_panimate.cpp:PM_SaberBackflipAttackMove": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The attack selector reaches ordinary cuts and a limited special set. No transition from the required movement or victim state into this requested move was found. An animation identity alone cannot issue it.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-backflip-attack"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SelectSpecial covers aerial flips and a strong forward leap. A backflip movement pose does not request the dedicated backward saber attack in either selection branch.",
@@ -1494854,8 +1495078,19 @@
         "jk3mp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-backflip-attack",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "PM_SaberBackflipAttackMove. PM_SaberBackflipAttackMove - Select a backward acrobatic attack in movement processing instead of an ordinary backward cut. SelectSpecial covers aerial flips and a strong forward leap. A backflip movement pose does not request the dedicated backward saber attack in either selection branch.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-backflip-attack",
+              "bindings": {
+                "game/bg_saber.c:PM_SaberBackflipAttackMove": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The attack selector reaches ordinary cuts and a limited special set. No transition from the required movement or victim state into this requested move was found. An animation identity alone cannot issue it.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-backflip-attack"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SelectSpecial covers aerial flips and a strong forward leap. A backflip movement pose does not request the dedicated backward saber attack in either selection branch.",
@@ -1495421,8 +1495656,19 @@
         "jk3mp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-broken-knockdown",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "saberCheckKnockdown_BrokenParry. saberCheckKnockdown_BrokenParry compares saber power and recent positions before hilt loss. The MP blade contact path can request a broken reaction. It has no matching power and recent swing test that ejects the held hilt on a broken parry.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-broken-knockdown",
+              "bindings": {
+                "game/w_saber.c:saberCheckKnockdown_BrokenParry": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Thrown and held reactions change the current weapon state. MP recovery does not hand the required hilt trajectory to a discarded world entity.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-broken-knockdown"
+            },
             "behavior": {
               "result": "missing",
               "notes": "The MP blade contact path can request a broken reaction. It has no matching power and recent swing test that ejects the held hilt on a broken parry.",
@@ -1495637,8 +1495883,19 @@
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-cinematic-control",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_InCinematicSaberAnim. G_InCinematicSaberAnim - Check cinematic saber poses during animation arbitration and blade contact, including when both actors are playing cinematic moves. G_InCinematicSaberAnim checks BS_CINEMATIC and BOTH_CIN_16 or BOTH_CIN_17. Neither paired contact nor damage paths test those poses. Suppressing input is a separate rule.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-cinematic-control",
+              "bindings": {
+                "game/wp_saber.cpp:G_InCinematicSaberAnim": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Authored actor takeover gates ordinary input. The blade resolver does not compare the two participants for simultaneous cinematic saber poses.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-cinematic-control"
+            },
             "behavior": {
               "result": "missing",
               "notes": "G_InCinematicSaberAnim checks BS_CINEMATIC and BOTH_CIN_16 or BOTH_CIN_17. Neither paired contact nor damage paths test those poses. Suppressing input is a separate rule.",
@@ -1495698,8 +1495955,19 @@
         "jk2mp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-configuration-command",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "ClientUserinfoChanged. ClientUserinfoChanged reads color1 and publishes it for client presentation. The path configures color only, without selectable Academy hilts. Bot setup can write color1, but SpawnSabersJK3MP alone consumes that userinfo. The Outcast tint path uses saberColor and a saber_color spawn argument instead of publishing the selected userinfo color to peers.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-configuration-command",
+              "bindings": {
+                "game/g_client.c:ClientUserinfoChanged": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "An active MP selection is scoped to the current player. The reviewed userinfo and respawn paths do not realize the requested cross-client or session transfer.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-configuration-command"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Bot setup can write color1, but SpawnSabersJK3MP alone consumes that userinfo. The Outcast tint path uses saberColor and a saber_color spawn argument instead of publishing the selected userinfo color to peers.",
@@ -1497133,8 +1497401,21 @@
         "jk2mp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-dead-hilt",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "DeadSaberThink, MakeDeadSaber, SaberBounceSound. DeadSaberThink - Retire a discarded hilt after its corpse-like trajectory and align its resting pitch on contact. BeginMove clears predicted.flight on death and spectating. No independent bouncing dead hilt persists after that reset. Campaign LooseSaber is a separate owner.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-dead-hilt",
+              "bindings": {
+                "game/w_saber.c:DeadSaberThink": [],
+                "game/w_saber.c:MakeDeadSaber": [],
+                "game/w_saber.c:SaberBounceSound": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Thrown and held reactions change the current weapon state. MP recovery does not hand the required hilt trajectory to a discarded world entity.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-dead-hilt"
+            },
             "behavior": {
               "result": "missing",
               "notes": "BeginMove clears predicted.flight on death and spectating. No independent bouncing dead hilt persists after that reset. Campaign LooseSaber is a separate owner.",
@@ -1497164,8 +1497445,21 @@
         "jk3mp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-dead-hilt",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "DeadSaberThink, MakeDeadSaber, SaberBounceSound. DeadSaberThink - Retire a discarded hilt after its corpse-like trajectory and align its resting pitch on contact. BeginMove clears predicted.flight on death and spectating. No independent bouncing dead hilt persists after that reset. Campaign LooseSaber is a separate owner.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-dead-hilt",
+              "bindings": {
+                "game/w_saber.c:DeadSaberThink": [],
+                "game/w_saber.c:MakeDeadSaber": [],
+                "game/w_saber.c:SaberBounceSound": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Thrown and held reactions change the current weapon state. MP recovery does not hand the required hilt trajectory to a discarded world entity.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-dead-hilt"
+            },
             "behavior": {
               "result": "missing",
               "notes": "BeginMove clears predicted.flight on death and spectating. No independent bouncing dead hilt persists after that reset. Campaign LooseSaber is a separate owner.",
@@ -1497214,8 +1497508,19 @@
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-drop-command",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "Cmd_SaberDrop_f. Cmd_SaberDrop_f - Player command drops one or both equipped Academy sabers. RegisterCommands exposes saber configuration, color, blade and cycle commands, without a Cmd_SaberDrop_f entry. Combat DropHilt has no equivalent command request.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-drop-command",
+              "bindings": {
+                "game/g_cmds.cpp:Cmd_SaberDrop_f": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "SaberCommandJK3 selects equipment and RestoreEquipped restores saved state. Neither dispatches this distinct hilt lifecycle operation.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-drop-command"
+            },
             "behavior": {
               "result": "missing",
               "notes": "RegisterCommands exposes saber configuration, color, blade and cycle commands, without a Cmd_SaberDrop_f entry. Combat DropHilt has no equivalent command request.",
@@ -1497294,8 +1497599,20 @@
         "jk3mp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-dual-mirror",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "PM_CanDoDualDoubleAttacks, PM_CheckEnemyPresence. PM_CanDoDualDoubleAttacks - Check hilt permission and nearby opposing targets before substituting a dual directional attack. The dual mirror lookup is Academy SP only and scans idAI. No predicted client-pair mirror substitution exists in the MP selection path.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-dual-mirror",
+              "bindings": {
+                "game/bg_saber.c:PM_CanDoDualDoubleAttacks": [],
+                "game/bg_saber.c:PM_CheckEnemyPresence": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "WeaponSaber selects its MP attack before the JK3SP gate around SpecialAttackJK3 (6aba22d4c, 9fc94e01a). The campaign selection, movement and payment path cannot establish this multiplayer input transition.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-dual-mirror"
+            },
             "behavior": {
               "result": "missing",
               "notes": "The dual mirror lookup is Academy SP only and scans idAI. No predicted client-pair mirror substitution exists in the MP selection path.",
@@ -1499229,8 +1499546,21 @@
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-grapple",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "PM_AdjustAnglesForGrapple, PM_TryGrab, G_GrabClient. PM_AdjustAnglesForGrapple - Check and align a valid victim for the close-range grapple command. BeginKyleGrab is a named NPC action. Neither player special selection nor the MP punch path requests the player-initiated melee grapple and victim pair.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-grapple",
+              "bindings": {
+                "game/bg_pangles.cpp:PM_AdjustAnglesForGrapple": [],
+                "game/bg_pmove.cpp:PM_TryGrab": [],
+                "game/g_active.cpp:G_GrabClient": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The attack selector reaches ordinary cuts and a limited special set. No transition from the required movement or victim state into this requested move was found. An animation identity alone cannot issue it.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-grapple"
+            },
             "behavior": {
               "result": "missing",
               "notes": "BeginKyleGrab is a named NPC action. Neither player special selection nor the MP punch path requests the player-initiated melee grapple and victim pair.",
@@ -1499251,8 +1499581,21 @@
         "jk3mp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-grapple",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "TryGrapple, G_GrabSomeMofos, G_PrettyCloseIGuess. TryGrapple - Check stance, equipment and animation availability before initiating a melee grapple. BeginKyleGrab is a named NPC action. Neither player special selection nor the MP punch path requests the player-initiated melee grapple and victim pair.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-grapple",
+              "bindings": {
+                "game/g_cmds.c:TryGrapple": [],
+                "game/w_saber.c:G_GrabSomeMofos": [],
+                "game/w_saber.c:G_PrettyCloseIGuess": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The attack selector reaches ordinary cuts and a limited special set. No transition from the required movement or victim state into this requested move was found. An animation identity alone cannot issue it.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-grapple"
+            },
             "behavior": {
               "result": "missing",
               "notes": "BeginKyleGrab is a named NPC action. Neither player special selection nor the MP punch path requests the player-initiated melee grapple and victim pair.",
@@ -1502193,8 +1502536,21 @@
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-hilt-pickup",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_CopySaberItemValues, G_DropSaberItem, Pickup_Saber. G_CopySaberItemValues - Preserve the dropped saber properties and equip the selected hilt on weapon pickup. LooseSaber::Take requires the same wielder and copies flight state only. It cannot exchange dropped hilt identity, color and item values with another actor.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-hilt-pickup",
+              "bindings": {
+                "game/g_items.cpp:G_CopySaberItemValues": [],
+                "game/g_items.cpp:G_DropSaberItem": [],
+                "game/g_items.cpp:Pickup_Saber": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "SaberCommandJK3 selects equipment and RestoreEquipped restores saved state. Neither dispatches this distinct hilt lifecycle operation.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-hilt-pickup"
+            },
             "behavior": {
               "result": "missing",
               "notes": "LooseSaber::Take requires the same wielder and copies flight state only. It cannot exchange dropped hilt identity, color and item values with another actor.",
@@ -1502252,8 +1502608,19 @@
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-inverted-attack",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "PM_CheckUpsideDownAttack. PM_CheckUpsideDownAttack - PM_WeaponLightsaber can replace a ready attack with a hanging inverted special after checking style and geometry. SelectSpecial checks target and takeoff windows but has no hanging upside-down replacement attack.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-inverted-attack",
+              "bindings": {
+                "game/bg_pmove.cpp:PM_CheckUpsideDownAttack": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The attack selector reaches ordinary cuts and a limited special set. No transition from the required movement or victim state into this requested move was found. An animation identity alone cannot issue it.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-inverted-attack"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SelectSpecial checks target and takeoff windows but has no hanging upside-down replacement attack.",
@@ -1502291,8 +1502658,19 @@
         "jk2sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-kick-contact",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "PM_CheckJump. PM_CheckJump tests the entity used for a wall kick, applies melee damage and throws the victim. This is a takeoff contact without the Academy limb sweep. SP UpdateAcrobatics traces a surface and updates the jumper velocity. It never deals the 10-point melee hit or throws the entity used for takeoff. ForceKickFlip is on the separate multiplayer player.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-kick-contact",
+              "bindings": {
+                "game/bg_pmove.cpp:PM_CheckJump": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Blade damage traces follow the saber endpoints. They do not execute either the SP takeoff impact or an animation-driven limb hit on behalf of the moving actor.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-kick-contact"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SP UpdateAcrobatics traces a surface and updates the jumper velocity. It never deals the 10-point melee hit or throws the entity used for takeoff. ForceKickFlip is on the separate multiplayer player.",
@@ -1502320,8 +1502698,19 @@
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-kick-contact",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_KickTrace. G_KickTrace - Trace the current kick against a victim before choosing damage or a thrown death reaction. Kick move IDs and animation classification exist, but no G_KickSomeMofos limb contact and toss dispatcher is connected to player saber playback. Jump collisions and NPC kicks are separate.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-kick-contact",
+              "bindings": {
+                "game/g_active.cpp:G_KickTrace": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Blade damage traces follow the saber endpoints. They do not execute either the SP takeoff impact or an animation-driven limb hit on behalf of the moving actor.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-kick-contact"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Kick move IDs and animation classification exist, but no G_KickSomeMofos limb contact and toss dispatcher is connected to player saber playback. Jump collisions and NPC kicks are separate.",
@@ -1502340,8 +1502729,23 @@
         "jk3mp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-kick-contact",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_CanBeEnemy, G_KickDownable, G_KickSomeMofos, G_KickTrace, G_TossTheMofo. G_CanBeEnemy - Validate the victim and trace kick contact before applying damage, toss and knockdown during WP_SaberPositionUpdate. Kick move IDs and animation classification exist, but no G_KickSomeMofos limb contact and toss dispatcher is connected to player saber playback. Jump collisions and NPC kicks are separate.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-kick-contact",
+              "bindings": {
+                "game/w_saber.c:G_CanBeEnemy": [],
+                "game/w_saber.c:G_KickDownable": [],
+                "game/w_saber.c:G_KickSomeMofos": [],
+                "game/w_saber.c:G_KickTrace": [],
+                "game/w_saber.c:G_TossTheMofo": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Blade damage traces follow the saber endpoints. They do not execute either the SP takeoff impact or an animation-driven limb hit on behalf of the moving actor.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-kick-contact"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Kick move IDs and animation classification exist, but no G_KickSomeMofos limb contact and toss dispatcher is connected to player saber playback. Jump collisions and NPC kicks are separate.",
@@ -1502392,8 +1502796,29 @@
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-kick-selection",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "PM_AdjustAnglesForBFKick, PM_KickMove, G_CanKickEntity, G_EnemyInKickRange, G_PickAutoKick, G_PickAutoMultiKick, PM_CheckAltKickAttack, PM_CheckKick, PM_PickAutoKick, PM_PickAutoMultiKick, PM_TryAirKick. PM_AdjustAnglesForBFKick - G_CheckClampUcmd fixes orientation during the selected back-front kick. SelectSpecial includes rear, leap and flip choices, plus campaign kata and spin branches. It has no directional grounded or airborne player kick selector.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-kick-selection",
+              "bindings": {
+                "game/bg_pangles.cpp:PM_AdjustAnglesForBFKick": [],
+                "game/bg_panimate.cpp:PM_KickMove": [],
+                "game/bg_pmove.cpp:G_CanKickEntity": [],
+                "game/bg_pmove.cpp:G_EnemyInKickRange": [],
+                "game/bg_pmove.cpp:G_PickAutoKick": [],
+                "game/bg_pmove.cpp:G_PickAutoMultiKick": [],
+                "game/bg_pmove.cpp:PM_CheckAltKickAttack": [],
+                "game/bg_pmove.cpp:PM_CheckKick": [],
+                "game/bg_pmove.cpp:PM_PickAutoKick": [],
+                "game/bg_pmove.cpp:PM_PickAutoMultiKick": [],
+                "game/bg_pmove.cpp:PM_TryAirKick": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The attack selector reaches ordinary cuts and a limited special set. No transition from the required movement or victim state into this requested move was found. An animation identity alone cannot issue it.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-kick-selection"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SelectSpecial includes rear, leap and flip choices, plus campaign kata and spin branches. It has no directional grounded or airborne player kick selector.",
@@ -1502422,8 +1502847,21 @@
         "jk3mp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-kick-selection",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "BG_KickMove, PM_CheckAltKickAttack, PM_KickMoveForConditions. BG_KickMove - Check eligible opponents and choose grounded, airborne or multi-target kicks before contact timing. SelectSpecial includes rear, leap and flip choices, plus campaign kata and spin branches. It has no directional grounded or airborne player kick selector.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-kick-selection",
+              "bindings": {
+                "game/bg_panimate.c:BG_KickMove": [],
+                "game/bg_saber.c:PM_CheckAltKickAttack": [],
+                "game/bg_saber.c:PM_KickMoveForConditions": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The attack selector reaches ordinary cuts and a limited special set. No transition from the required movement or victim state into this requested move was found. An animation identity alone cannot issue it.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-kick-selection"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SelectSpecial includes rear, leap and flip choices, plus campaign kata and spin branches. It has no directional grounded or airborne player kick selector.",
@@ -1502472,8 +1502910,37 @@
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-menu-preview",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "TranslateSaberColor, TranslateSaberType, UI_CacheSaberGlowGraphics, UI_DoSaber, UI_GetSaberForMenu, UI_ParseLiteral, UI_SaberAttachToChar, UI_SaberBladeLengthForSaber, UI_SaberBladeRadiusForSaber, UI_SaberDrawBlade, UI_SaberDrawBlades, UI_SaberLoadParms, UI_SaberModelForSaber, UI_SaberNumBladesForSaber, UI_SaberParseParm, UI_SaberProperNameForSaber, UI_SaberShouldDrawBlade, UI_SaberSkinForSaber, UI_SaberTypeForSaber. TranslateSaberColor - Parse menu-facing hilt geometry and colors, attach to the preview actor and draw eligible blades. Campaign commands and MP userinfo select equipment without an interactive saber model and blade preview renderer.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-menu-preview",
+              "bindings": {
+                "ui/ui_saber.cpp:TranslateSaberColor": [],
+                "ui/ui_saber.cpp:TranslateSaberType": [],
+                "ui/ui_saber.cpp:UI_CacheSaberGlowGraphics": [],
+                "ui/ui_saber.cpp:UI_DoSaber": [],
+                "ui/ui_saber.cpp:UI_GetSaberForMenu": [],
+                "ui/ui_saber.cpp:UI_ParseLiteral": [],
+                "ui/ui_saber.cpp:UI_SaberAttachToChar": [],
+                "ui/ui_saber.cpp:UI_SaberBladeLengthForSaber": [],
+                "ui/ui_saber.cpp:UI_SaberBladeRadiusForSaber": [],
+                "ui/ui_saber.cpp:UI_SaberDrawBlade": [],
+                "ui/ui_saber.cpp:UI_SaberDrawBlades": [],
+                "ui/ui_saber.cpp:UI_SaberLoadParms": [],
+                "ui/ui_saber.cpp:UI_SaberModelForSaber": [],
+                "ui/ui_saber.cpp:UI_SaberNumBladesForSaber": [],
+                "ui/ui_saber.cpp:UI_SaberParseParm": [],
+                "ui/ui_saber.cpp:UI_SaberProperNameForSaber": [],
+                "ui/ui_saber.cpp:UI_SaberShouldDrawBlade": [],
+                "ui/ui_saber.cpp:UI_SaberSkinForSaber": [],
+                "ui/ui_saber.cpp:UI_SaberTypeForSaber": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Runtime blade drawing follows an equipped actor. The selection interface never submits an equivalent interactive preview scene.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-menu-preview"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Campaign commands and MP userinfo select equipment without an interactive saber model and blade preview renderer.",
@@ -1502510,8 +1502977,35 @@
         "jk3mp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-menu-preview",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "UI_CacheSaberGlowGraphics, UI_DoSaber, UI_GetSaberForMenu, UI_IsSaberTwoHanded, UI_SaberAttachToChar, UI_SaberBladeLengthForSaber, UI_SaberBladeRadiusForSaber, UI_SaberDrawBlade, UI_SaberDrawBlades, UI_SaberLoadParms, UI_SaberModelForSaber, UI_SaberNumBladesForSaber, UI_SaberProperNameForSaber, UI_SaberShouldDrawBlade, UI_SaberSkinForSaber, UI_SaberTypeForSaber, UI_SaberValidForPlayerInMP. UI_CacheSaberGlowGraphics - Parse menu-facing hilt geometry and colors, attach to the preview actor and draw eligible blades. Campaign commands and MP userinfo select equipment without an interactive saber model and blade preview renderer.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-menu-preview",
+              "bindings": {
+                "ui/ui_saber.c:UI_CacheSaberGlowGraphics": [],
+                "ui/ui_saber.c:UI_DoSaber": [],
+                "ui/ui_saber.c:UI_GetSaberForMenu": [],
+                "ui/ui_saber.c:UI_IsSaberTwoHanded": [],
+                "ui/ui_saber.c:UI_SaberAttachToChar": [],
+                "ui/ui_saber.c:UI_SaberBladeLengthForSaber": [],
+                "ui/ui_saber.c:UI_SaberBladeRadiusForSaber": [],
+                "ui/ui_saber.c:UI_SaberDrawBlade": [],
+                "ui/ui_saber.c:UI_SaberDrawBlades": [],
+                "ui/ui_saber.c:UI_SaberLoadParms": [],
+                "ui/ui_saber.c:UI_SaberModelForSaber": [],
+                "ui/ui_saber.c:UI_SaberNumBladesForSaber": [],
+                "ui/ui_saber.c:UI_SaberProperNameForSaber": [],
+                "ui/ui_saber.c:UI_SaberShouldDrawBlade": [],
+                "ui/ui_saber.c:UI_SaberSkinForSaber": [],
+                "ui/ui_saber.c:UI_SaberTypeForSaber": [],
+                "ui/ui_saber.c:UI_SaberValidForPlayerInMP": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Runtime blade drawing follows an equipped actor. The selection interface never submits an equivalent interactive preview scene.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-menu-preview"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Campaign commands and MP userinfo select equipment without an interactive saber model and blade preview renderer.",
@@ -1502583,8 +1503077,19 @@
         "jk3mp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-move-data-fix",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "BG_FixSaberMoveData. OpenJK BG_FixSaberMoveData responds to the legacy fix setting, beyond Raven release data. The fixed SaberMoveData table does not apply the optional OpenJK legacy correction from a replicated fixes mask. This is separate from original Raven behavior.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-move-data-fix",
+              "bindings": {
+                "game/bg_saber.c:BG_FixSaberMoveData": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "OpenJK adds a compatibility choice. The JKX table has no callback from a replicated fixes mask. This is not a Raven launch requirement.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-move-data-fix"
+            },
             "behavior": {
               "result": "missing",
               "notes": "The fixed SaberMoveData table does not apply the optional OpenJK legacy correction from a replicated fixes mask. This is separate from original Raven behavior.",
@@ -1502653,8 +1503158,20 @@
         "jk3mp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-paired-jump",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "PM_SaberDualJumpAttackMove, PM_SaberJumpAttackMove2. PM_SaberDualJumpAttackMove - Select dual or staff aerial strikes from equipment, direction and attack input. The network branch of SelectSpecial returns after rear, lunge, strong leap or flip tests, before the campaign dual or staff switch.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-paired-jump",
+              "bindings": {
+                "game/bg_saber.c:PM_SaberDualJumpAttackMove": [],
+                "game/bg_saber.c:PM_SaberJumpAttackMove2": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "WeaponSaber selects its MP attack before the JK3SP gate around SpecialAttackJK3 (6aba22d4c, 9fc94e01a). The campaign selection, movement and payment path cannot establish this multiplayer input transition.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-paired-jump"
+            },
             "behavior": {
               "result": "missing",
               "notes": "The network branch of SelectSpecial returns after rear, lunge, strong leap or flip tests, before the campaign dual or staff switch.",
@@ -1508194,8 +1508711,25 @@
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-profile-attacks",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "Saber_ParseJumpAtkBackMove, Saber_ParseJumpAtkFwdMove, Saber_ParseJumpAtkLeftMove, Saber_ParseJumpAtkRightMove, Saber_ParseJumpAtkUpMove, Saber_ParseKataMove, Saber_ParseLungeAtkMove. wp_saberLoad dispatches Saber_ParseJumpAtkBackMove and Saber_ParseLungeAtkMove through the profile keyword table. SaberCatalog copies hilt key strings. The attack selectors choose fixed clips by style and inputs without resolving the authored jump, kata or lunge move replacements.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-attacks",
+              "bindings": {
+                "game/wp_saberLoad.cpp:Saber_ParseJumpAtkBackMove": [],
+                "game/wp_saberLoad.cpp:Saber_ParseJumpAtkFwdMove": [],
+                "game/wp_saberLoad.cpp:Saber_ParseJumpAtkLeftMove": [],
+                "game/wp_saberLoad.cpp:Saber_ParseJumpAtkRightMove": [],
+                "game/wp_saberLoad.cpp:Saber_ParseJumpAtkUpMove": [],
+                "game/wp_saberLoad.cpp:Saber_ParseKataMove": [],
+                "game/wp_saberLoad.cpp:Saber_ParseLungeAtkMove": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "SpecialAttackJK3 selects moves from commands and equipped style (6aba22d4c). The move table resolves the resulting clip without a lookup for the configured replacements.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-attacks"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SaberCatalog copies hilt key strings. The attack selectors choose fixed clips by style and inputs without resolving the authored jump, kata or lunge move replacements.",
@@ -1508220,8 +1508754,25 @@
         "jk3mp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-profile-attacks",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "Saber_ParseJumpAtkBackMove, Saber_ParseJumpAtkFwdMove, Saber_ParseJumpAtkLeftMove, Saber_ParseJumpAtkRightMove, Saber_ParseJumpAtkUpMove, Saber_ParseKataMove, Saber_ParseLungeAtkMove. bg_saberLoad dispatches Saber_ParseJumpAtkBackMove and Saber_ParseLungeAtkMove through the profile keyword table. SaberCatalog copies hilt key strings. The attack selectors choose fixed clips by style and inputs without resolving the authored jump, kata or lunge move replacements.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-attacks",
+              "bindings": {
+                "game/bg_saberLoad.c:Saber_ParseJumpAtkBackMove": [],
+                "game/bg_saberLoad.c:Saber_ParseJumpAtkFwdMove": [],
+                "game/bg_saberLoad.c:Saber_ParseJumpAtkLeftMove": [],
+                "game/bg_saberLoad.c:Saber_ParseJumpAtkRightMove": [],
+                "game/bg_saberLoad.c:Saber_ParseJumpAtkUpMove": [],
+                "game/bg_saberLoad.c:Saber_ParseKataMove": [],
+                "game/bg_saberLoad.c:Saber_ParseLungeAtkMove": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "SpecialAttackJK3 selects moves from commands and equipped style (6aba22d4c). The move table resolves the resulting clip without a lookup for the configured replacements.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-attacks"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SaberCatalog copies hilt key strings. The attack selectors choose fixed clips by style and inputs without resolving the authored jump, kata or lunge move replacements.",
@@ -1509318,8 +1509869,20 @@
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-profile-break",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "Saber_ParseBrokenSaber1, Saber_ParseBrokenSaber2. wp_saberLoad assigns brokenSaber replacement names. SaberCatalog copies brokenSaber names as text. No hilt replacement follows a damageable surface hit in ApplySaberDamage.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-break",
+              "bindings": {
+                "game/wp_saberLoad.cpp:Saber_ParseBrokenSaber1": [],
+                "game/wp_saberLoad.cpp:Saber_ParseBrokenSaber2": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "A physical contact reaches ApplySaberDamage, while a broken parry changes the controller reaction. Neither routes an impact to replacement equipment by brokenSaber name.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-break"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SaberCatalog copies brokenSaber names as text. No hilt replacement follows a damageable surface hit in ApplySaberDamage.",
@@ -1509339,9 +1509902,25 @@
         "jk3mp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-profile-break",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "Saber_ParseBrokenSaber1, Saber_ParseBrokenSaber2. Saber_ParseBrokenSaber1 and 2 consume names without storing them.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-break",
+              "bindings": {
+                "game/bg_saberLoad.c:Saber_ParseBrokenSaber1": [],
+                "game/bg_saberLoad.c:Saber_ParseBrokenSaber2": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "A physical contact reaches ApplySaberDamage, while a broken parry changes the controller reaction. Neither routes an impact to replacement equipment by brokenSaber name.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-break"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "Saber_ParseBrokenSaber1 and 2 consume names without storing them. Both MP brokenSaber parsers consume tokens with the assignments commented out. SaberCatalog stores raw pairs, while the MP loadout does not apply either name. No active retail break behavior to credit.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-break"
+            }
           },
           "source": [
             "game/bg_saberLoad.c:Saber_ParseBrokenSaber1",
@@ -1509962,8 +1510541,26 @@
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-profile-damage",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "Saber_ParseDamageScale, Saber_ParseDamageScale2, Saber_ParseKnockbackScale, Saber_ParseKnockbackScale2, Saber_ParseNoDismemberment, Saber_ParseNoDismemberment2, Saber_ParseTransitionDamage, Saber_ParseTransitionDamage2. wp_saberLoad dispatches Saber_ParseDamageScale and Saber_ParseTransitionDamage2 through the profile keyword table. The converter retains raw modifiers. ApplySaberDamage uses computed contact damage without a per-group profile damageScale, knockbackScale or noDismemberment gate.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-damage",
+              "bindings": {
+                "game/wp_saberLoad.cpp:Saber_ParseDamageScale": [],
+                "game/wp_saberLoad.cpp:Saber_ParseDamageScale2": [],
+                "game/wp_saberLoad.cpp:Saber_ParseKnockbackScale": [],
+                "game/wp_saberLoad.cpp:Saber_ParseKnockbackScale2": [],
+                "game/wp_saberLoad.cpp:Saber_ParseNoDismemberment": [],
+                "game/wp_saberLoad.cpp:Saber_ParseNoDismemberment2": [],
+                "game/wp_saberLoad.cpp:Saber_ParseTransitionDamage": [],
+                "game/wp_saberLoad.cpp:Saber_ParseTransitionDamage2": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The contact controller accumulates hits before ApplySaberDamage. The nominal damage ratio in SaberDamageScale is independent of the primary or secondary .sab group and does not enqueue a splash pass.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-damage"
+            },
             "behavior": {
               "result": "missing",
               "notes": "The converter retains raw modifiers. ApplySaberDamage uses computed contact damage without a per-group profile damageScale, knockbackScale or noDismemberment gate.",
@@ -1509989,8 +1510586,26 @@
         "jk3mp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-profile-damage",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "Saber_ParseDamageScale, Saber_ParseDamageScale2, Saber_ParseKnockbackScale, Saber_ParseKnockbackScale2, Saber_ParseNoDismemberment, Saber_ParseNoDismemberment2, Saber_ParseTransitionDamage, Saber_ParseTransitionDamage2. bg_saberLoad dispatches Saber_ParseDamageScale and Saber_ParseTransitionDamage2 through the profile keyword table. The converter retains raw modifiers. ApplySaberDamage uses computed contact damage without a per-group profile damageScale, knockbackScale or noDismemberment gate.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-damage",
+              "bindings": {
+                "game/bg_saberLoad.c:Saber_ParseDamageScale": [],
+                "game/bg_saberLoad.c:Saber_ParseDamageScale2": [],
+                "game/bg_saberLoad.c:Saber_ParseKnockbackScale": [],
+                "game/bg_saberLoad.c:Saber_ParseKnockbackScale2": [],
+                "game/bg_saberLoad.c:Saber_ParseNoDismemberment": [],
+                "game/bg_saberLoad.c:Saber_ParseNoDismemberment2": [],
+                "game/bg_saberLoad.c:Saber_ParseTransitionDamage": [],
+                "game/bg_saberLoad.c:Saber_ParseTransitionDamage2": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The contact controller accumulates hits before ApplySaberDamage. The nominal damage ratio in SaberDamageScale is independent of the primary or secondary .sab group and does not enqueue a splash pass.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-damage"
+            },
             "behavior": {
               "result": "missing",
               "notes": "The converter retains raw modifiers. ApplySaberDamage uses computed contact damage without a per-group profile damageScale, knockbackScale or noDismemberment gate.",
@@ -1510044,8 +1510659,26 @@
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-profile-effects",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "Saber_ParseBladeEffect, Saber_ParseBladeEffect2, Saber_ParseBlockEffect, Saber_ParseBlockEffect2, Saber_ParseHitOtherEffect, Saber_ParseHitOtherEffect2, Saber_ParseHitPersonEffect, Saber_ParseHitPersonEffect2. wp_saberLoad dispatches Saber_ParseBladeEffect and Saber_ParseHitPersonEffect2 through the profile keyword table. SaberCatalog passes effect strings through. ApplySaberDamage uses built-in blade effect grouping without resolving profile hitPersonEffect or blockEffect replacements.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-effects",
+              "bindings": {
+                "game/wp_saberLoad.cpp:Saber_ParseBladeEffect": [],
+                "game/wp_saberLoad.cpp:Saber_ParseBladeEffect2": [],
+                "game/wp_saberLoad.cpp:Saber_ParseBlockEffect": [],
+                "game/wp_saberLoad.cpp:Saber_ParseBlockEffect2": [],
+                "game/wp_saberLoad.cpp:Saber_ParseHitOtherEffect": [],
+                "game/wp_saberLoad.cpp:Saber_ParseHitOtherEffect2": [],
+                "game/wp_saberLoad.cpp:Saber_ParseHitPersonEffect": [],
+                "game/wp_saberLoad.cpp:Saber_ParseHitPersonEffect2": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The shared contact path selects feedback by contact type (cfaa09282). It does not resolve a per-group impact override from the equipped hilt.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-effects"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SaberCatalog passes effect strings through. ApplySaberDamage uses built-in blade effect grouping without resolving profile hitPersonEffect or blockEffect replacements.",
@@ -1510071,8 +1510704,26 @@
         "jk3mp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-profile-effects",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "Saber_ParseBladeEffect, Saber_ParseBladeEffect2, Saber_ParseBlockEffect, Saber_ParseBlockEffect2, Saber_ParseHitOtherEffect, Saber_ParseHitOtherEffect2, Saber_ParseHitPersonEffect, Saber_ParseHitPersonEffect2. bg_saberLoad dispatches Saber_ParseBladeEffect and Saber_ParseHitPersonEffect2 through the profile keyword table. SaberCatalog passes effect strings through. ApplySaberDamage uses built-in blade effect grouping without resolving profile hitPersonEffect or blockEffect replacements.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-effects",
+              "bindings": {
+                "game/bg_saberLoad.c:Saber_ParseBladeEffect": [],
+                "game/bg_saberLoad.c:Saber_ParseBladeEffect2": [],
+                "game/bg_saberLoad.c:Saber_ParseBlockEffect": [],
+                "game/bg_saberLoad.c:Saber_ParseBlockEffect2": [],
+                "game/bg_saberLoad.c:Saber_ParseHitOtherEffect": [],
+                "game/bg_saberLoad.c:Saber_ParseHitOtherEffect2": [],
+                "game/bg_saberLoad.c:Saber_ParseHitPersonEffect": [],
+                "game/bg_saberLoad.c:Saber_ParseHitPersonEffect2": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The shared contact path selects feedback by contact type (cfaa09282). It does not resolve a per-group impact override from the equipped hilt.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-effects"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SaberCatalog passes effect strings through. ApplySaberDamage uses built-in blade effect grouping without resolving profile hitPersonEffect or blockEffect replacements.",
@@ -1510598,8 +1511249,27 @@
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-profile-guard",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "Saber_ParseAlwaysBlock, Saber_ParseAlwaysBlock2, Saber_ParseBlocking, Saber_ParseBreakParryBonus, Saber_ParseBreakParryBonus2, Saber_ParseDisarmBonus, Saber_ParseDisarmBonus2, Saber_ParseDisarmable, Saber_ParseParryBonus. wp_saberLoad dispatches Saber_ParseAlwaysBlock and Saber_ParseParryBonus through the profile keyword table. Guard eligibility and broken responses use actor state. No equipped-profile parryBonus or disarmBonus resolution was found in the active contact and lock paths.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-guard",
+              "bindings": {
+                "game/wp_saberLoad.cpp:Saber_ParseAlwaysBlock": [],
+                "game/wp_saberLoad.cpp:Saber_ParseAlwaysBlock2": [],
+                "game/wp_saberLoad.cpp:Saber_ParseBlocking": [],
+                "game/wp_saberLoad.cpp:Saber_ParseBreakParryBonus": [],
+                "game/wp_saberLoad.cpp:Saber_ParseBreakParryBonus2": [],
+                "game/wp_saberLoad.cpp:Saber_ParseDisarmBonus": [],
+                "game/wp_saberLoad.cpp:Saber_ParseDisarmBonus2": [],
+                "game/wp_saberLoad.cpp:Saber_ParseDisarmable": [],
+                "game/wp_saberLoad.cpp:Saber_ParseParryBonus": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Contact and SaberLockStrength consume combat state. The hilt key/value store is not consulted for authored bonuses during those contests.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-guard"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Guard eligibility and broken responses use actor state. No equipped-profile parryBonus or disarmBonus resolution was found in the active contact and lock paths.",
@@ -1510626,8 +1511296,27 @@
         "jk3mp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-profile-guard",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "Saber_ParseAlwaysBlock, Saber_ParseAlwaysBlock2, Saber_ParseBlocking, Saber_ParseBreakParryBonus, Saber_ParseBreakParryBonus2, Saber_ParseDisarmBonus, Saber_ParseDisarmBonus2, Saber_ParseDisarmable, Saber_ParseParryBonus. bg_saberLoad dispatches Saber_ParseAlwaysBlock and Saber_ParseParryBonus through the profile keyword table. Guard eligibility and broken responses use actor state. No equipped-profile parryBonus or disarmBonus resolution was found in the active contact and lock paths.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-guard",
+              "bindings": {
+                "game/bg_saberLoad.c:Saber_ParseAlwaysBlock": [],
+                "game/bg_saberLoad.c:Saber_ParseAlwaysBlock2": [],
+                "game/bg_saberLoad.c:Saber_ParseBlocking": [],
+                "game/bg_saberLoad.c:Saber_ParseBreakParryBonus": [],
+                "game/bg_saberLoad.c:Saber_ParseBreakParryBonus2": [],
+                "game/bg_saberLoad.c:Saber_ParseDisarmBonus": [],
+                "game/bg_saberLoad.c:Saber_ParseDisarmBonus2": [],
+                "game/bg_saberLoad.c:Saber_ParseDisarmable": [],
+                "game/bg_saberLoad.c:Saber_ParseParryBonus": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Contact and SaberLockStrength consume combat state. The hilt key/value store is not consulted for authored bonuses during those contests.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-guard"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Guard eligibility and broken responses use actor state. No equipped-profile parryBonus or disarmBonus resolution was found in the active contact and lock paths.",
@@ -1510682,8 +1511371,20 @@
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-profile-lock",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "Saber_ParseLockBonus, Saber_ParseLockable. wp_saberLoad dispatches Saber_ParseLockBonus and Saber_ParseLockable through the profile keyword table. The shared lock entry and pressure paths do not apply the copied hilt lockability or lockBonus values.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-lock",
+              "bindings": {
+                "game/wp_saberLoad.cpp:Saber_ParseLockBonus": [],
+                "game/wp_saberLoad.cpp:Saber_ParseLockable": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Contact and SaberLockStrength consume combat state. The hilt key/value store is not consulted for authored bonuses during those contests.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-lock"
+            },
             "behavior": {
               "result": "missing",
               "notes": "The shared lock entry and pressure paths do not apply the copied hilt lockability or lockBonus values.",
@@ -1510703,8 +1511404,20 @@
         "jk3mp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-profile-lock",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "Saber_ParseLockBonus, Saber_ParseLockable. bg_saberLoad dispatches Saber_ParseLockBonus and Saber_ParseLockable through the profile keyword table. The shared lock entry and pressure paths do not apply the copied hilt lockability or lockBonus values.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-lock",
+              "bindings": {
+                "game/bg_saberLoad.c:Saber_ParseLockBonus": [],
+                "game/bg_saberLoad.c:Saber_ParseLockable": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Contact and SaberLockStrength consume combat state. The hilt key/value store is not consulted for authored bonuses during those contests.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-lock"
+            },
             "behavior": {
               "result": "missing",
               "notes": "The shared lock entry and pressure paths do not apply the copied hilt lockability or lockBonus values.",
@@ -1510752,8 +1511465,24 @@
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-profile-marks",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "Saber_ParseG2MarksShader, Saber_ParseG2MarksShader2, Saber_ParseG2WeaponMarkShader, Saber_ParseG2WeaponMarkShader2, Saber_ParseNoWallMarks, Saber_ParseNoWallMarks2. wp_saberLoad dispatches Saber_ParseG2MarksShader and Saber_ParseNoWallMarks2 through the profile keyword table. SaberCatalog preserves mark names but the contact renderer does not resolve G2 mark shader overrides by blade group.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-marks",
+              "bindings": {
+                "game/wp_saberLoad.cpp:Saber_ParseG2MarksShader": [],
+                "game/wp_saberLoad.cpp:Saber_ParseG2MarksShader2": [],
+                "game/wp_saberLoad.cpp:Saber_ParseG2WeaponMarkShader": [],
+                "game/wp_saberLoad.cpp:Saber_ParseG2WeaponMarkShader2": [],
+                "game/wp_saberLoad.cpp:Saber_ParseNoWallMarks": [],
+                "game/wp_saberLoad.cpp:Saber_ParseNoWallMarks2": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The shared contact path selects feedback by contact type (cfaa09282). It does not resolve a per-group impact override from the equipped hilt.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-marks"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SaberCatalog preserves mark names but the contact renderer does not resolve G2 mark shader overrides by blade group.",
@@ -1510777,8 +1511506,24 @@
         "jk3mp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-profile-marks",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "Saber_ParseG2MarksShader, Saber_ParseG2MarksShader2, Saber_ParseG2WeaponMarkShader, Saber_ParseG2WeaponMarkShader2, Saber_ParseNoWallMarks, Saber_ParseNoWallMarks2. bg_saberLoad dispatches Saber_ParseG2MarksShader and Saber_ParseNoWallMarks2 through the profile keyword table. SaberCatalog preserves mark names but the contact renderer does not resolve G2 mark shader overrides by blade group.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-marks",
+              "bindings": {
+                "game/bg_saberLoad.c:Saber_ParseG2MarksShader": [],
+                "game/bg_saberLoad.c:Saber_ParseG2MarksShader2": [],
+                "game/bg_saberLoad.c:Saber_ParseG2WeaponMarkShader": [],
+                "game/bg_saberLoad.c:Saber_ParseG2WeaponMarkShader2": [],
+                "game/bg_saberLoad.c:Saber_ParseNoWallMarks": [],
+                "game/bg_saberLoad.c:Saber_ParseNoWallMarks2": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The shared contact path selects feedback by contact type (cfaa09282). It does not resolve a per-group impact override from the equipped hilt.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-marks"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SaberCatalog preserves mark names but the contact renderer does not resolve G2 mark shader overrides by blade group.",
@@ -1510830,8 +1511575,26 @@
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-profile-poses",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "Saber_ParseBowAnim, Saber_ParseDrawAnim, Saber_ParseFlourishAnim, Saber_ParseGloatAnim, Saber_ParseMeditateAnim, Saber_ParsePutawayAnim, Saber_ParseReadyAnim, Saber_ParseTauntAnim. wp_saberLoad dispatches Saber_ParseBowAnim and Saber_ParseTauntAnim through the profile keyword table. UpdateAnimState chooses the ready pose from active style. It does not apply the authored ready, draw or gesture animation overrides from a saber profile.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-poses",
+              "bindings": {
+                "game/wp_saberLoad.cpp:Saber_ParseBowAnim": [],
+                "game/wp_saberLoad.cpp:Saber_ParseDrawAnim": [],
+                "game/wp_saberLoad.cpp:Saber_ParseFlourishAnim": [],
+                "game/wp_saberLoad.cpp:Saber_ParseGloatAnim": [],
+                "game/wp_saberLoad.cpp:Saber_ParseMeditateAnim": [],
+                "game/wp_saberLoad.cpp:Saber_ParsePutawayAnim": [],
+                "game/wp_saberLoad.cpp:Saber_ParseReadyAnim": [],
+                "game/wp_saberLoad.cpp:Saber_ParseTauntAnim": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "SpecialAttackJK3 selects moves from commands and equipped style (6aba22d4c). The move table resolves the resulting clip without a lookup for the configured replacements.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-poses"
+            },
             "behavior": {
               "result": "missing",
               "notes": "UpdateAnimState chooses the ready pose from active style. It does not apply the authored ready, draw or gesture animation overrides from a saber profile.",
@@ -1510857,8 +1511620,26 @@
         "jk3mp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-profile-poses",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "Saber_ParseBowAnim, Saber_ParseDrawAnim, Saber_ParseFlourishAnim, Saber_ParseGloatAnim, Saber_ParseMeditateAnim, Saber_ParsePutawayAnim, Saber_ParseReadyAnim, Saber_ParseTauntAnim. bg_saberLoad dispatches Saber_ParseBowAnim and Saber_ParseTauntAnim through the profile keyword table. UpdateAnimState chooses the ready pose from active style. It does not apply the authored ready, draw or gesture animation overrides from a saber profile.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-poses",
+              "bindings": {
+                "game/bg_saberLoad.c:Saber_ParseBowAnim": [],
+                "game/bg_saberLoad.c:Saber_ParseDrawAnim": [],
+                "game/bg_saberLoad.c:Saber_ParseFlourishAnim": [],
+                "game/bg_saberLoad.c:Saber_ParseGloatAnim": [],
+                "game/bg_saberLoad.c:Saber_ParseMeditateAnim": [],
+                "game/bg_saberLoad.c:Saber_ParsePutawayAnim": [],
+                "game/bg_saberLoad.c:Saber_ParseReadyAnim": [],
+                "game/bg_saberLoad.c:Saber_ParseTauntAnim": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "SpecialAttackJK3 selects moves from commands and equipped style (6aba22d4c). The move table resolves the resulting clip without a lookup for the configured replacements.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-poses"
+            },
             "behavior": {
               "result": "missing",
               "notes": "UpdateAnimState chooses the ready pose from active style. It does not apply the authored ready, draw or gesture animation overrides from a saber profile.",
@@ -1510945,8 +1511726,30 @@
         "jk3mp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-profile-restrictions",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "Saber_ParseNoBackAttack, Saber_ParseNoCartwheels, Saber_ParseNoFlips, Saber_ParseNoKicks, Saber_ParseNoMirrorAttacks, Saber_ParseNoPullAttack, Saber_ParseNoRollStab, Saber_ParseNoRolls, Saber_ParseNoStabDown, Saber_ParseNoWallFlips, Saber_ParseNoWallGrab, Saber_ParseNoWallRuns. bg_saberLoad dispatches Saber_ParseNoBackAttack and Saber_ParseNoWallRuns through the profile keyword table. RestrictsMovement returns false outside JK3SP. MP BeginMove and SelectSpecial use their own movement rules without consulting the complete saber prohibition table.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-restrictions",
+              "bindings": {
+                "game/bg_saberLoad.c:Saber_ParseNoBackAttack": [],
+                "game/bg_saberLoad.c:Saber_ParseNoCartwheels": [],
+                "game/bg_saberLoad.c:Saber_ParseNoFlips": [],
+                "game/bg_saberLoad.c:Saber_ParseNoKicks": [],
+                "game/bg_saberLoad.c:Saber_ParseNoMirrorAttacks": [],
+                "game/bg_saberLoad.c:Saber_ParseNoPullAttack": [],
+                "game/bg_saberLoad.c:Saber_ParseNoRollStab": [],
+                "game/bg_saberLoad.c:Saber_ParseNoRolls": [],
+                "game/bg_saberLoad.c:Saber_ParseNoStabDown": [],
+                "game/bg_saberLoad.c:Saber_ParseNoWallFlips": [],
+                "game/bg_saberLoad.c:Saber_ParseNoWallGrab": [],
+                "game/bg_saberLoad.c:Saber_ParseNoWallRuns": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "MP replays movement and move timing from the command and chosen style. Campaign equipment accessors do not inject the full hilt movement flags or rate into replay.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-restrictions"
+            },
             "behavior": {
               "result": "missing",
               "notes": "RestrictsMovement returns false outside JK3SP. MP BeginMove and SelectSpecial use their own movement rules without consulting the complete saber prohibition table.",
@@ -1512321,8 +1513124,20 @@
         "jk3mp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-profile-speed",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "Saber_ParseAnimSpeedScale, Saber_ParseMoveSpeedScale. bg_saberLoad dispatches Saber_ParseAnimSpeedScale and Saber_ParseMoveSpeedScale through the profile keyword table. MovementSpeed applies moveSpeedScale only inside AcademySaber, which requires JK3SP. BindPose never reads MP hilt animSpeedScale. Style-based Rate cannot substitute for these fields.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-speed",
+              "bindings": {
+                "game/bg_saberLoad.c:Saber_ParseAnimSpeedScale": [],
+                "game/bg_saberLoad.c:Saber_ParseMoveSpeedScale": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "MP replays movement and move timing from the command and chosen style. Campaign equipment accessors do not inject the full hilt movement flags or rate into replay.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-speed"
+            },
             "behavior": {
               "result": "missing",
               "notes": "MovementSpeed applies moveSpeedScale only inside AcademySaber, which requires JK3SP. BindPose never reads MP hilt animSpeedScale. Style-based Rate cannot substitute for these fields.",
@@ -1512647,8 +1513462,24 @@
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-profile-splash",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "Saber_ParseSplashDamage, Saber_ParseSplashDamage2, Saber_ParseSplashKnockback, Saber_ParseSplashKnockback2, Saber_ParseSplashRadius, Saber_ParseSplashRadius2. wp_saberLoad dispatches Saber_ParseSplashDamage and Saber_ParseSplashRadius2 through the profile keyword table. SaberCatalog copies splash keys without deriving blade-group radius damage and impulse data in the runtime contact path.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-splash",
+              "bindings": {
+                "game/wp_saberLoad.cpp:Saber_ParseSplashDamage": [],
+                "game/wp_saberLoad.cpp:Saber_ParseSplashDamage2": [],
+                "game/wp_saberLoad.cpp:Saber_ParseSplashKnockback": [],
+                "game/wp_saberLoad.cpp:Saber_ParseSplashKnockback2": [],
+                "game/wp_saberLoad.cpp:Saber_ParseSplashRadius": [],
+                "game/wp_saberLoad.cpp:Saber_ParseSplashRadius2": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The contact controller accumulates hits before ApplySaberDamage. The nominal damage ratio in SaberDamageScale is independent of the primary or secondary .sab group and does not enqueue a splash pass.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-splash"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SaberCatalog copies splash keys without deriving blade-group radius damage and impulse data in the runtime contact path.",
@@ -1512672,8 +1513503,24 @@
         "jk3mp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-profile-splash",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "Saber_ParseSplashDamage, Saber_ParseSplashDamage2, Saber_ParseSplashKnockback, Saber_ParseSplashKnockback2, Saber_ParseSplashRadius, Saber_ParseSplashRadius2. bg_saberLoad dispatches Saber_ParseSplashDamage and Saber_ParseSplashRadius2 through the profile keyword table. SaberCatalog copies splash keys without deriving blade-group radius damage and impulse data in the runtime contact path.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-splash",
+              "bindings": {
+                "game/bg_saberLoad.c:Saber_ParseSplashDamage": [],
+                "game/bg_saberLoad.c:Saber_ParseSplashDamage2": [],
+                "game/bg_saberLoad.c:Saber_ParseSplashKnockback": [],
+                "game/bg_saberLoad.c:Saber_ParseSplashKnockback2": [],
+                "game/bg_saberLoad.c:Saber_ParseSplashRadius": [],
+                "game/bg_saberLoad.c:Saber_ParseSplashRadius2": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The contact controller accumulates hits before ApplySaberDamage. The nominal damage ratio in SaberDamageScale is independent of the primary or secondary .sab group and does not enqueue a splash pass.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-splash"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SaberCatalog copies splash keys without deriving blade-group radius damage and impulse data in the runtime contact path.",
@@ -1513322,8 +1514169,22 @@
         "jk3mp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-profile-throw",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "Saber_ParseBounceOnWalls, Saber_ParseReturnDamage, Saber_ParseSingleBladeThrowable, Saber_ParseThrowable. bg_saberLoad dispatches Saber_ParseBounceOnWalls and Saber_ParseThrowable through the profile keyword table. RunSaberThrow checks sab_mask1 bit 2 and power rank, without applying the authored throwable, singleBladeThrowable, returnDamage or bounceOnWalls flags. SP hilt checks do not run here.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-throw",
+              "bindings": {
+                "game/bg_saberLoad.c:Saber_ParseBounceOnWalls": [],
+                "game/bg_saberLoad.c:Saber_ParseReturnDamage": [],
+                "game/bg_saberLoad.c:Saber_ParseSingleBladeThrowable": [],
+                "game/bg_saberLoad.c:Saber_ParseThrowable": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "SubmitThrow resolves flight contacts. The MP command and recovery sequence has no matching return-flight equipment policy or defense-level hilt ejection roll.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-throw"
+            },
             "behavior": {
               "result": "missing",
               "notes": "RunSaberThrow checks sab_mask1 bit 2 and power rank, without applying the authored throwable, singleBladeThrowable, returnDamage or bounceOnWalls flags. SP hilt checks do not run here.",
@@ -1513491,8 +1514352,21 @@
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-profile-toggle",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "Saber_ParseNoManualDeactivate, Saber_ParseNoManualDeactivate2, Saber_ParseOnInWater. Saber_ParseOnInWater and the manual deactivation handlers supply blade restrictions. SaberCommandJK3 and CyclePairedSaber change blade masks without a noManualDeactivate gate. The Academy MP parser skips onInWater, unlike SP.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-toggle",
+              "bindings": {
+                "game/wp_saberLoad.cpp:Saber_ParseNoManualDeactivate": [],
+                "game/wp_saberLoad.cpp:Saber_ParseNoManualDeactivate2": [],
+                "game/wp_saberLoad.cpp:Saber_ParseOnInWater": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Activation changes the blade mask without routing a manual toggle through the authored group prohibition. Automatic water shutdown is a separate decision.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-toggle"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SaberCommandJK3 and CyclePairedSaber change blade masks without a noManualDeactivate gate. The Academy MP parser skips onInWater, unlike SP.",
@@ -1513513,8 +1514387,21 @@
         "jk3mp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-profile-toggle",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "Saber_ParseNoManualDeactivate, Saber_ParseNoManualDeactivate2, Saber_ParseOnInWater. manual deactivation flags are parsed, while Saber_ParseOnInWater only skips the line. SaberCommandJK3 and CyclePairedSaber change blade masks without a noManualDeactivate gate. The Academy MP parser skips onInWater, unlike SP.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-toggle",
+              "bindings": {
+                "game/bg_saberLoad.c:Saber_ParseNoManualDeactivate": [],
+                "game/bg_saberLoad.c:Saber_ParseNoManualDeactivate2": [],
+                "game/bg_saberLoad.c:Saber_ParseOnInWater": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Activation changes the blade mask without routing a manual toggle through the authored group prohibition. Automatic water shutdown is a separate decision.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-toggle"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SaberCommandJK3 and CyclePairedSaber change blade masks without a noManualDeactivate gate. The Academy MP parser skips onInWater, unlike SP.",
@@ -1513563,8 +1514450,20 @@
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-profile-trail",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "Saber_ParseTrailStyle, Saber_ParseTrailStyle2. wp_saberLoad dispatches Saber_ParseTrailStyle and Saber_ParseTrailStyle2 through the profile keyword table. SaberPresentation selects jkx/saber/hot_trail. Copied trailStyle values do not choose a primary or secondary trail type.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-trail",
+              "bindings": {
+                "game/wp_saberLoad.cpp:Saber_ParseTrailStyle": [],
+                "game/wp_saberLoad.cpp:Saber_ParseTrailStyle2": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The drawing path receives live blade endpoints. The copied group keys never select alternate visibility or trail behavior on submission.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-trail"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SaberPresentation selects jkx/saber/hot_trail. Copied trailStyle values do not choose a primary or secondary trail type.",
@@ -1513584,8 +1514483,20 @@
         "jk3mp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-profile-trail",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "Saber_ParseTrailStyle, Saber_ParseTrailStyle2. bg_saberLoad dispatches Saber_ParseTrailStyle and Saber_ParseTrailStyle2 through the profile keyword table. SaberPresentation selects jkx/saber/hot_trail. Copied trailStyle values do not choose a primary or secondary trail type.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-trail",
+              "bindings": {
+                "game/bg_saberLoad.c:Saber_ParseTrailStyle": [],
+                "game/bg_saberLoad.c:Saber_ParseTrailStyle2": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The drawing path receives live blade endpoints. The copied group keys never select alternate visibility or trail behavior on submission.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-trail"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SaberPresentation selects jkx/saber/hot_trail. Copied trailStyle values do not choose a primary or secondary trail type.",
@@ -1513633,8 +1514544,26 @@
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-profile-visibility",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "Saber_ParseNoBlade, Saber_ParseNoBlade2, Saber_ParseNoClashFlare, Saber_ParseNoClashFlare2, Saber_ParseNoDLight, Saber_ParseNoDLight2, Saber_ParseNoIdleEffect, Saber_ParseNoIdleEffect2. wp_saberLoad dispatches Saber_ParseNoBlade and Saber_ParseNoIdleEffect2 through the profile keyword table. PresentBlade checks active blade masks and Sith sword identity. Neither is the hilt-authored noBlade, noDLight, noClashFlare or noIdleEffect policy for either blade group.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-visibility",
+              "bindings": {
+                "game/wp_saberLoad.cpp:Saber_ParseNoBlade": [],
+                "game/wp_saberLoad.cpp:Saber_ParseNoBlade2": [],
+                "game/wp_saberLoad.cpp:Saber_ParseNoClashFlare": [],
+                "game/wp_saberLoad.cpp:Saber_ParseNoClashFlare2": [],
+                "game/wp_saberLoad.cpp:Saber_ParseNoDLight": [],
+                "game/wp_saberLoad.cpp:Saber_ParseNoDLight2": [],
+                "game/wp_saberLoad.cpp:Saber_ParseNoIdleEffect": [],
+                "game/wp_saberLoad.cpp:Saber_ParseNoIdleEffect2": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The drawing path receives live blade endpoints. The copied group keys never select alternate visibility or trail behavior on submission.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-visibility"
+            },
             "behavior": {
               "result": "missing",
               "notes": "PresentBlade checks active blade masks and Sith sword identity. Neither is the hilt-authored noBlade, noDLight, noClashFlare or noIdleEffect policy for either blade group.",
@@ -1513660,8 +1514589,26 @@
         "jk3mp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-profile-visibility",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "Saber_ParseNoBlade, Saber_ParseNoBlade2, Saber_ParseNoClashFlare, Saber_ParseNoClashFlare2, Saber_ParseNoDLight, Saber_ParseNoDLight2, Saber_ParseNoIdleEffect, Saber_ParseNoIdleEffect2. bg_saberLoad dispatches Saber_ParseNoBlade and Saber_ParseNoIdleEffect2 through the profile keyword table. PresentBlade checks active blade masks and Sith sword identity. Neither is the hilt-authored noBlade, noDLight, noClashFlare or noIdleEffect policy for either blade group.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-visibility",
+              "bindings": {
+                "game/bg_saberLoad.c:Saber_ParseNoBlade": [],
+                "game/bg_saberLoad.c:Saber_ParseNoBlade2": [],
+                "game/bg_saberLoad.c:Saber_ParseNoClashFlare": [],
+                "game/bg_saberLoad.c:Saber_ParseNoClashFlare2": [],
+                "game/bg_saberLoad.c:Saber_ParseNoDLight": [],
+                "game/bg_saberLoad.c:Saber_ParseNoDLight2": [],
+                "game/bg_saberLoad.c:Saber_ParseNoIdleEffect": [],
+                "game/bg_saberLoad.c:Saber_ParseNoIdleEffect2": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The drawing path receives live blade endpoints. The copied group keys never select alternate visibility or trail behavior on submission.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-profile-visibility"
+            },
             "behavior": {
               "result": "missing",
               "notes": "PresentBlade checks active blade masks and Sith sword identity. Neither is the hilt-authored noBlade, noDLight, noClashFlare or noIdleEffect policy for either blade group.",
@@ -1513715,8 +1514662,22 @@
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-pull-attack",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "PM_AdjustAnglesToPuller, PM_CheckPullAttack, G_PullAttack, G_TryingPullAttack. PM_AdjustAnglesToPuller - Gate the special Force pull attack and coordinate the puller and target commands during its approach. Force pull can move a target, but SelectSpecial and AdjustAttackJK3 do not coordinate a dedicated pull strike and the victim movement command.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-pull-attack",
+              "bindings": {
+                "game/bg_pangles.cpp:PM_AdjustAnglesToPuller": [],
+                "game/bg_panimate.cpp:PM_CheckPullAttack": [],
+                "game/g_active.cpp:G_PullAttack": [],
+                "game/wp_saber.cpp:G_TryingPullAttack": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The attack selector reaches ordinary cuts and a limited special set. No transition from the required movement or victim state into this requested move was found. An animation identity alone cannot issue it.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-pull-attack"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Force pull can move a target, but SelectSpecial and AdjustAttackJK3 do not coordinate a dedicated pull strike and the victim movement command.",
@@ -1521799,8 +1522760,19 @@
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-roll-stab",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "PM_WeaponLightsaber. PM_WeaponLightsaber tests both equipped hilts for SFL_NO_ROLL_STAB before setting LS_ROLL_STAB. LS_ROLL_STAB is recognized in attack classification. SelectSpecial does not convert an ongoing player roll into this move or check both hilt restrictions.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-roll-stab",
+              "bindings": {
+                "game/bg_pmove.cpp:PM_WeaponLightsaber": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The attack selector reaches ordinary cuts and a limited special set. No transition from the required movement or victim state into this requested move was found. An animation identity alone cannot issue it.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-roll-stab"
+            },
             "behavior": {
               "result": "missing",
               "notes": "LS_ROLL_STAB is recognized in attack classification. SelectSpecial does not convert an ongoing player roll into this move or check both hilt restrictions.",
@@ -1521819,8 +1522791,19 @@
         "jk3mp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-roll-stab",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "PM_CanDoRollStab. PM_CanDoRollStab - PM_WeaponLightsaber checks a rolling attack transition and equipment restrictions before interrupting the roll. LS_ROLL_STAB is recognized in attack classification. SelectSpecial does not convert an ongoing player roll into this move or check both hilt restrictions.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-roll-stab",
+              "bindings": {
+                "game/bg_saber.c:PM_CanDoRollStab": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The attack selector reaches ordinary cuts and a limited special set. No transition from the required movement or victim state into this requested move was found. An animation identity alone cannot issue it.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-roll-stab"
+            },
             "behavior": {
               "result": "missing",
               "notes": "LS_ROLL_STAB is recognized in attack classification. SelectSpecial does not convert an ongoing player roll into this move or check both hilt restrictions.",
@@ -1521867,8 +1522850,19 @@
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-scripted-drop",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "WP_SetSaberOrigin. WP_SetSaberOrigin - The Q3 script setter rejects invalid saber entities and saber droids, launches a held hilt if needed, moves its trajectory base, drops it and clears NPC attack to prevent instant recall. DropHilt handles flight and contact, but no Academy script setter launches a held saber, relocates the trajectory and clears the NPC attack button together.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-scripted-drop",
+              "bindings": {
+                "game/wp_saber.cpp:WP_SetSaberOrigin": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "SaberCommandJK3 selects equipment and RestoreEquipped restores saved state. Neither dispatches this distinct hilt lifecycle operation.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-scripted-drop"
+            },
             "behavior": {
               "result": "missing",
               "notes": "DropHilt handles flight and contact, but no Academy script setter launches a held saber, relocates the trajectory and clears the NPC attack button together.",
@@ -1521948,8 +1522942,20 @@
         "jk3mp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-special-cost",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "BG_EnoughForcePowerForMove, PM_SaberPowerCheck. BG_EnoughForcePowerForMove - Check available power and calculate the charge for a special saber move before execution. MP SelectSpecial admits rear, lunge and jump moves without a per-special Force cost check. BeginMove suspends regeneration for special moves but does not pay the action cost.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-special-cost",
+              "bindings": {
+                "game/bg_saber.c:BG_EnoughForcePowerForMove": [],
+                "game/bg_saber.c:PM_SaberPowerCheck": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "WeaponSaber selects its MP attack before the JK3SP gate around SpecialAttackJK3 (6aba22d4c, 9fc94e01a). The campaign selection, movement and payment path cannot establish this multiplayer input transition.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-special-cost"
+            },
             "behavior": {
               "result": "missing",
               "notes": "MP SelectSpecial admits rear, lunge and jump moves without a per-special Force cost check. BeginMove suspends regeneration for special moves but does not pay the action cost.",
@@ -1522554,8 +1523560,20 @@
         "jk3mp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-special-input",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "PM_CanDoKata, PM_WeaponLightsaber. PM_CanDoKata tests simultaneous attack and alternate attack. PM_WeaponLightsaber arbitrates this against the throw request. TryingKataAttackJK3 explicitly admits JK3SP only (6aba22d4c). SelectSpecial returns through the multiplayer attack branch before SpecialAttackJK3. No MP kata competes with the throw request on simultaneous buttons.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-special-input",
+              "bindings": {
+                "game/bg_saber.c:PM_CanDoKata": [],
+                "game/bg_saber.c:PM_WeaponLightsaber": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "WeaponSaber selects its MP attack before the JK3SP gate around SpecialAttackJK3 (6aba22d4c, 9fc94e01a). The campaign selection, movement and payment path cannot establish this multiplayer input transition.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-special-input"
+            },
             "behavior": {
               "result": "missing",
               "notes": "TryingKataAttackJK3 explicitly admits JK3SP only (6aba22d4c). SelectSpecial returns through the multiplayer attack branch before SpecialAttackJK3. No MP kata competes with the throw request on simultaneous buttons.",
@@ -1523092,8 +1524110,19 @@
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-splash",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "WP_SaberRadiusDamage. WP_SaberRadiusDamage - Apply optional blade-specific radius damage and knockback to nearby eligible actors in addition to the direct victim. ApplySaberDamage resolves swept victims. No separate area query applies the configured radius and splash impulse at the blade contact.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-splash",
+              "bindings": {
+                "game/wp_saber.cpp:WP_SaberRadiusDamage": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The contact controller accumulates hits before ApplySaberDamage. The nominal damage ratio in SaberDamageScale is independent of the primary or secondary .sab group and does not enqueue a splash pass.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-splash"
+            },
             "behavior": {
               "result": "missing",
               "notes": "ApplySaberDamage resolves swept victims. No separate area query applies the configured radius and splash impulse at the blade contact.",
@@ -1523112,8 +1524141,19 @@
         "jk3mp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-splash",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "WP_SaberRadiusDamage. WP_SaberRadiusDamage - Apply optional blade-specific radius damage and knockback to nearby eligible actors in addition to the direct victim. ApplySaberDamage resolves swept victims. No separate area query applies the configured radius and splash impulse at the blade contact.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-splash",
+              "bindings": {
+                "game/w_saber.c:WP_SaberRadiusDamage": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The contact controller accumulates hits before ApplySaberDamage. The nominal damage ratio in SaberDamageScale is independent of the primary or secondary .sab group and does not enqueue a splash pass.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-splash"
+            },
             "behavior": {
               "result": "missing",
               "notes": "ApplySaberDamage resolves swept victims. No separate area query applies the configured radius and splash impulse at the blade contact.",
@@ -1523185,8 +1524225,20 @@
         "jk3mp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-stab-down",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "BG_StabDownAnim, PM_CheckStabDown. BG_StabDownAnim - Test a downed target and recognize the resulting downward finisher independently of ordinary directional cuts. The network SelectSpecial path handles rear and aerial attacks before the SP-only prone-target test. No MP stab-down request follows that test.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-stab-down",
+              "bindings": {
+                "game/bg_panimate.c:BG_StabDownAnim": [],
+                "game/bg_saber.c:PM_CheckStabDown": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "WeaponSaber selects its MP attack before the JK3SP gate around SpecialAttackJK3 (6aba22d4c, 9fc94e01a). The campaign selection, movement and payment path cannot establish this multiplayer input transition.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-stab-down"
+            },
             "behavior": {
               "result": "missing",
               "notes": "The network SelectSpecial path handles rear and aerial attacks before the SP-only prone-target test. No MP stab-down request follows that test.",
@@ -1525578,8 +1526630,19 @@
         "jk3mp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-throw-knockdown",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "saberCheckKnockdown_Thrown. saberCheckKnockdown_Thrown - Compare defense and throw levels for a possible thrown-hilt knockdown. CheckThrownSaberDamage resolves BlockThrownSaber and starts return. It does not toss the hilt on higher defense or run the retail equal-rank 4-in-10 roll.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-throw-knockdown",
+              "bindings": {
+                "game/w_saber.c:saberCheckKnockdown_Thrown": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "SubmitThrow resolves flight contacts. The MP command and recovery sequence has no matching return-flight equipment policy or defense-level hilt ejection roll.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-throw-knockdown"
+            },
             "behavior": {
               "result": "missing",
               "notes": "CheckThrownSaberDamage resolves BlockThrownSaber and starts return. It does not toss the hilt on higher defense or run the retail equal-rank 4-in-10 roll.",
@@ -1531470,8 +1532533,20 @@
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-transition-damage",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "WP_SaberBladeDoTransitionDamage, WP_SaberBladeUseSecondBladeStyle. WP_SaberBladeDoTransitionDamage - Select the applicable blade group when deciding whether transitions can inflict damage. SaberBladeEffects groups selected saber types for presentation. Contact handling does not consult the secondary blade boundary and transitionDamage flags for conditional transition hits.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-transition-damage",
+              "bindings": {
+                "game/wp_saberLoad.cpp:WP_SaberBladeDoTransitionDamage": [],
+                "game/wp_saberLoad.cpp:WP_SaberBladeUseSecondBladeStyle": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The contact controller accumulates hits before ApplySaberDamage. The nominal damage ratio in SaberDamageScale is independent of the primary or secondary .sab group and does not enqueue a splash pass.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-transition-damage"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SaberBladeEffects groups selected saber types for presentation. Contact handling does not consult the secondary blade boundary and transitionDamage flags for conditional transition hits.",
@@ -1531491,8 +1532566,20 @@
         "jk3mp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-transition-damage",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "WP_SaberBladeDoTransitionDamage, WP_SaberBladeUseSecondBladeStyle. WP_SaberBladeDoTransitionDamage - Select the applicable blade group when deciding whether transitions can inflict damage. SaberBladeEffects groups selected saber types for presentation. Contact handling does not consult the secondary blade boundary and transitionDamage flags for conditional transition hits.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-transition-damage",
+              "bindings": {
+                "game/bg_saberLoad.c:WP_SaberBladeDoTransitionDamage": [],
+                "game/bg_saberLoad.c:WP_SaberBladeUseSecondBladeStyle": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The contact controller accumulates hits before ApplySaberDamage. The nominal damage ratio in SaberDamageScale is independent of the primary or secondary .sab group and does not enqueue a splash pass.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-transition-damage"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SaberBladeEffects groups selected saber types for presentation. Contact handling does not consult the secondary blade boundary and transitionDamage flags for conditional transition hits.",
@@ -1531567,8 +1532654,19 @@
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-wall-sound",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "WP_SaberBounceOnWallSound. WP_SaberBounceOnWallSound - Play the configured wall bounce sound for a hilt collision separately from hit effects. PresentContact selects saberhitwall or saberhit for a generic hit. There is no per-blade bounceSound then blockSound fallback for wall rebounds. Dropped-hilt audio is separate.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-wall-sound",
+              "bindings": {
+                "game/wp_saber.cpp:WP_SaberBounceOnWallSound": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The shared contact path selects feedback by contact type (cfaa09282). It does not resolve a per-group impact override from the equipped hilt.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-wall-sound"
+            },
             "behavior": {
               "result": "missing",
               "notes": "PresentContact selects saberhitwall or saberhit for a generic hit. There is no per-blade bounceSound then blockSound fallback for wall rebounds. Dropped-hilt audio is separate.",
@@ -1538458,8 +1539556,19 @@
         "jk2sp": {
           "reference": "jkx-weapon-source-inventory.md#implementation-weapon-bot-laser",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "WP_BotLaser. WP_BotLaser - FireWeapon selects the campaign bot laser path independently of ordinary player blaster selection. NPC_spawn assigns WP_BOT_LASER to remote, probe, seeker and Mark droids. WeaponIdentity and NPC_Weapon omit its FireWeapon dispatch. FireBlaster on the Outcast probe maps to separate ImperialProbe_FireBlaster behavior.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-bot-laser",
+              "bindings": {
+                "game/wp_bot_laser.cpp:WP_BotLaser": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The probe and sentry emit actor-specific bolts. Their fire callbacks never enter the requested independent turret or bot laser dispatch.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-bot-laser"
+            },
             "behavior": {
               "result": "missing",
               "notes": "NPC_spawn assigns WP_BOT_LASER to remote, probe, seeker and Mark droids. WeaponIdentity and NPC_Weapon omit its FireWeapon dispatch. FireBlaster on the Outcast probe maps to separate ImperialProbe_FireBlaster behavior.",
@@ -1538487,8 +1539596,19 @@
         "jk3sp": {
           "reference": "jkx-weapon-source-inventory.md#implementation-weapon-bot-laser",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "WP_BotLaser. WP_BotLaser - FireWeapon selects the campaign bot laser path independently of ordinary player blaster selection. NPC_spawn assigns WP_BOT_LASER to remote, probe, seeker and Mark droids. WeaponIdentity and NPC_Weapon omit its FireWeapon dispatch. FireBlaster on the Outcast probe maps to separate ImperialProbe_FireBlaster behavior.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-bot-laser",
+              "bindings": {
+                "game/wp_bot_laser.cpp:WP_BotLaser": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The probe and sentry emit actor-specific bolts. Their fire callbacks never enter the requested independent turret or bot laser dispatch.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-bot-laser"
+            },
             "behavior": {
               "result": "missing",
               "notes": "NPC_spawn assigns WP_BOT_LASER to remote, probe, seeker and Mark droids. WeaponIdentity and NPC_Weapon omit its FireWeapon dispatch. FireBlaster on the Outcast probe maps to separate ImperialProbe_FireBlaster behavior.",
@@ -1539604,8 +1540724,19 @@
         "jk3mp": {
           "reference": "jkx-weapon-source-inventory.md#implementation-weapon-cloak",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "ItemUse_UseCloak. ItemUse_UseCloak - Toggle the Academy cloaking device during ClientEvents. PickupArenaItem and MP holdable impulse handlers have no cloak toggle or cloak drain state. Mind Trick concealment is separate.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-cloak",
+              "bindings": {
+                "game/g_items.c:ItemUse_UseCloak": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The MP item grant and PerformImpulse paths handle a finite set of holdables. Neither pickup nor command dispatch establishes this additional item state or its use cycle.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-cloak"
+            },
             "behavior": {
               "result": "missing",
               "notes": "PickupArenaItem and MP holdable impulse handlers have no cloak toggle or cloak drain state. Mind Trick concealment is separate.",
@@ -1541677,8 +1542808,22 @@
         "jk3mp": {
           "reference": "jkx-weapon-source-inventory.md#implementation-weapon-dispenser",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_PrecacheDispensers, G_SpecialSpawnItem, ItemUse_UseDisp, SpecialItemThink. G_PrecacheDispensers - Spawn temporary supplies from the selected dispenser and expire them on the tossed-item deadline. The arena grant and use dispatch cover portable equipment but lack the health and ammo dispenser placement and SpecialItemThink supply loop.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-dispenser",
+              "bindings": {
+                "game/g_items.c:G_PrecacheDispensers": [],
+                "game/g_items.c:G_SpecialSpawnItem": [],
+                "game/g_items.c:ItemUse_UseDisp": [],
+                "game/g_items.c:SpecialItemThink": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The MP item grant and PerformImpulse paths handle a finite set of holdables. Neither pickup nor command dispatch establishes this additional item state or its use cycle.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-dispenser"
+            },
             "behavior": {
               "result": "missing",
               "notes": "The arena grant and use dispatch cover portable equipment but lack the health and ammo dispenser placement and SpecialItemThink supply loop.",
@@ -1541710,8 +1542855,19 @@
         "jk2sp": {
           "reference": "jkx-weapon-source-inventory.md#implementation-weapon-droid-melee",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "PM_DroidMelee. PM_DroidMelee - Distinguish droid melee classes when applying weapon delay and melee modifiers. PM_DroidMelee admits Probe, Seeker, Interrogator, Sentry and Remote. Only the Academy NPC attack dispatcher enters WeaponMelee for WP_MELEE and no Outcast class-to-melee predicate is present.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-droid-melee",
+              "bindings": {
+                "game/bg_pmove.cpp:PM_DroidMelee": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "NPC attack dispatch and player FireMeleeJK3MP (39664b0c2) have distinct callers. The latter cannot supply a missing SP class or equipment eligibility test.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-droid-melee"
+            },
             "behavior": {
               "result": "missing",
               "notes": "PM_DroidMelee admits Probe, Seeker, Interrogator, Sentry and Remote. Only the Academy NPC attack dispatcher enters WeaponMelee for WP_MELEE and no Outcast class-to-melee predicate is present.",
@@ -1541739,8 +1542895,19 @@
         "jk3sp": {
           "reference": "jkx-weapon-source-inventory.md#implementation-weapon-droid-melee",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "PM_DroidMelee. PM_DroidMelee - Distinguish droid melee classes when applying weapon delay and melee modifiers. The Academy NPC WP_MELEE branch reaches WeaponMelee::Melee, but droid_melee has no corresponding converted profile writer. Retail infers the exclusion from five droid classes.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-droid-melee",
+              "bindings": {
+                "game/bg_pmove.cpp:PM_DroidMelee": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "NPC attack dispatch and player FireMeleeJK3MP (39664b0c2) have distinct callers. The latter cannot supply a missing SP class or equipment eligibility test.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-droid-melee"
+            },
             "behavior": {
               "result": "missing",
               "notes": "The Academy NPC WP_MELEE branch reaches WeaponMelee::Melee, but droid_melee has no corresponding converted profile writer. Retail infers the exclusion from five droid classes.",
@@ -1541802,9 +1542969,25 @@
         "jk2mp": {
           "reference": "jkx-weapon-source-inventory.md#implementation-weapon-emplaced-damage",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "emplaced_gun_die, emplaced_gun_pain. emplaced_gun_die - Resolve stationary gun pain and destruction through its own callbacks.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-emplaced-damage",
+              "bindings": {
+                "game/g_weapon.c:emplaced_gun_die": [],
+                "game/g_weapon.c:emplaced_gun_pain": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "jkxEmplaced::Spawn rejects the variant before mounting or gun initialization (7c0f2a830). Its surviving Outcast campaign callbacks cannot run here.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-emplaced-damage"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "emplaced_gun_die - Resolve stationary gun pain and destruction through its own callbacks. jkxEmplaced::Spawn rejects multiplayer and non-Outcast worlds (7c0f2a830). No other verified emplacement owner for this variant.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-emplaced-damage"
+            }
           },
           "source": [
             "game/g_weapon.c:emplaced_gun_die",
@@ -1541819,9 +1543002,26 @@
         "jk3sp": {
           "reference": "jkx-weapon-source-inventory.md#implementation-weapon-emplaced-damage",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "emplaced_blow, emplaced_gun_die, emplaced_gun_pain. Process operator-facing gun damage and delayed explosion.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-emplaced-damage",
+              "bindings": {
+                "game/g_emplaced.cpp:emplaced_blow": [],
+                "game/g_emplaced.cpp:emplaced_gun_die": [],
+                "game/g_emplaced.cpp:emplaced_gun_pain": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "jkxEmplaced::Spawn rejects the variant before mounting or gun initialization (7c0f2a830). Its surviving Outcast campaign callbacks cannot run here.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-emplaced-damage"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "Process operator-facing gun damage and delayed explosion. jkxEmplaced::Spawn rejects multiplayer and non-Outcast worlds (7c0f2a830). No other verified emplacement owner for this variant.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-emplaced-damage"
+            }
           },
           "source": [
             "game/g_emplaced.cpp:emplaced_blow",
@@ -1541837,9 +1543037,25 @@
         "jk3mp": {
           "reference": "jkx-weapon-source-inventory.md#implementation-weapon-emplaced-damage",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "emplaced_gun_die, emplaced_gun_pain. emplaced_gun_die - Resolve stationary gun pain and destruction through its own callbacks.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-emplaced-damage",
+              "bindings": {
+                "game/g_weapon.c:emplaced_gun_die": [],
+                "game/g_weapon.c:emplaced_gun_pain": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "jkxEmplaced::Spawn rejects the variant before mounting or gun initialization (7c0f2a830). Its surviving Outcast campaign callbacks cannot run here.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-emplaced-damage"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "emplaced_gun_die - Resolve stationary gun pain and destruction through its own callbacks. jkxEmplaced::Spawn rejects multiplayer and non-Outcast worlds (7c0f2a830). No other verified emplacement owner for this variant.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-emplaced-damage"
+            }
           },
           "source": [
             "game/g_weapon.c:emplaced_gun_die",
@@ -1542031,9 +1543247,24 @@
         "jk2mp": {
           "reference": "jkx-weapon-source-inventory.md#implementation-weapon-emplaced-fire",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "WP_FireEmplaced. WP_FireEmplaced - Fire the stationary blaster through its mounted weapon path.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-emplaced-fire",
+              "bindings": {
+                "game/g_weapon.c:WP_FireEmplaced": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "jkxEmplaced::Spawn rejects the variant before mounting or gun initialization (7c0f2a830). Its surviving Outcast campaign callbacks cannot run here.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-emplaced-fire"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "WP_FireEmplaced - Fire the stationary blaster through its mounted weapon path. jkxEmplaced::Spawn rejects multiplayer and non-Outcast worlds (7c0f2a830). No other verified emplacement owner for this variant.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-emplaced-fire"
+            }
           },
           "source": [
             "game/g_weapon.c:WP_FireEmplaced"
@@ -1542047,9 +1543278,24 @@
         "jk3sp": {
           "reference": "jkx-weapon-source-inventory.md#implementation-weapon-emplaced-fire",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "WP_EmplacedFire. WP_EmplacedFire - Fire the stationary blaster through its mounted weapon path.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-emplaced-fire",
+              "bindings": {
+                "game/wp_emplaced_gun.cpp:WP_EmplacedFire": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "jkxEmplaced::Spawn rejects the variant before mounting or gun initialization (7c0f2a830). Its surviving Outcast campaign callbacks cannot run here.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-emplaced-fire"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "WP_EmplacedFire - Fire the stationary blaster through its mounted weapon path. jkxEmplaced::Spawn rejects multiplayer and non-Outcast worlds (7c0f2a830). No other verified emplacement owner for this variant.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-emplaced-fire"
+            }
           },
           "source": [
             "game/wp_emplaced_gun.cpp:WP_EmplacedFire"
@@ -1542063,9 +1543309,24 @@
         "jk3mp": {
           "reference": "jkx-weapon-source-inventory.md#implementation-weapon-emplaced-fire",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "WP_FireEmplaced. WP_FireEmplaced - Fire the stationary blaster through its mounted weapon path.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-emplaced-fire",
+              "bindings": {
+                "game/g_weapon.c:WP_FireEmplaced": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "jkxEmplaced::Spawn rejects the variant before mounting or gun initialization (7c0f2a830). Its surviving Outcast campaign callbacks cannot run here.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-emplaced-fire"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "WP_FireEmplaced - Fire the stationary blaster through its mounted weapon path. jkxEmplaced::Spawn rejects multiplayer and non-Outcast worlds (7c0f2a830). No other verified emplacement owner for this variant.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-emplaced-fire"
+            }
           },
           "source": [
             "game/g_weapon.c:WP_FireEmplaced"
@@ -1542641,9 +1543902,25 @@
         "jk3sp": {
           "reference": "jkx-weapon-source-inventory.md#implementation-weapon-eweb-damage",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "eweb_die, eweb_pain. g_emplaced.cpp installs eweb_pain and eweb_die on the deployable gun.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-eweb-damage",
+              "bindings": {
+                "game/g_emplaced.cpp:eweb_die": [],
+                "game/g_emplaced.cpp:eweb_pain": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "The Outcast stationary gun requires a preplaced entity. Neither its mount event nor the sentry use command creates a deployable E-Web with a gunner and damage callbacks.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-eweb-damage"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "g_emplaced.cpp installs eweb_pain and eweb_die on the deployable gun. An active E-Web platform with user and gun ownership is untraced. Outcast-only jkxEmplaced and portable sentries cannot stand in for it.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-eweb-damage"
+            }
           },
           "source": [
             "game/g_emplaced.cpp:eweb_die",
@@ -1542658,9 +1543935,25 @@
         "jk3mp": {
           "reference": "jkx-weapon-source-inventory.md#implementation-weapon-eweb-damage",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "EWebDie, EWebPain. EWebDie - Mounted damage and death callbacks release the user on destruction.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-eweb-damage",
+              "bindings": {
+                "game/g_items.c:EWebDie": [],
+                "game/g_items.c:EWebPain": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "The Outcast stationary gun requires a preplaced entity. Neither its mount event nor the sentry use command creates a deployable E-Web with a gunner and damage callbacks.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-eweb-damage"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "EWebDie - Mounted damage and death callbacks release the user on destruction. An active E-Web platform with user and gun ownership is untraced. Outcast-only jkxEmplaced and portable sentries cannot stand in for it.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-eweb-damage"
+            }
           },
           "source": [
             "game/g_items.c:EWebDie",
@@ -1542703,9 +1543996,24 @@
         "jk3sp": {
           "reference": "jkx-weapon-source-inventory.md#implementation-weapon-eweb-fire",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "EWebPositionUser. g_emplaced positions the E-Web operator with EWebPositionUser and maintains aiming via the mounted path.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-eweb-fire",
+              "bindings": {
+                "game/g_emplaced.cpp:EWebPositionUser": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "The Outcast stationary gun requires a preplaced entity. Neither its mount event nor the sentry use command creates a deployable E-Web with a gunner and damage callbacks.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-eweb-fire"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "g_emplaced positions the E-Web operator with EWebPositionUser and maintains aiming via the mounted path. An active E-Web platform with user and gun ownership is untraced. Outcast-only jkxEmplaced and portable sentries cannot stand in for it.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-eweb-fire"
+            }
           },
           "source": [
             "game/g_emplaced.cpp:EWebPositionUser"
@@ -1542719,9 +1544027,29 @@
         "jk3mp": {
           "reference": "jkx-weapon-source-inventory.md#implementation-weapon-eweb-fire",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "EWebFire, EWebPositionUser, EWebThink, EWebUpdateBoneAngles, EWeb_SetBoneAngles, EWeb_SetBoneAnim. EWebFire - EWebThink updates mounted aim, operator positioning and weapon discharge after deployment.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-eweb-fire",
+              "bindings": {
+                "game/g_items.c:EWebFire": [],
+                "game/g_items.c:EWebPositionUser": [],
+                "game/g_items.c:EWebThink": [],
+                "game/g_items.c:EWebUpdateBoneAngles": [],
+                "game/g_items.c:EWeb_SetBoneAngles": [],
+                "game/g_items.c:EWeb_SetBoneAnim": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "The Outcast stationary gun requires a preplaced entity. Neither its mount event nor the sentry use command creates a deployable E-Web with a gunner and damage callbacks.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-eweb-fire"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "EWebFire - EWebThink updates mounted aim, operator positioning and weapon discharge after deployment. An active E-Web platform with user and gun ownership is untraced. Outcast-only jkxEmplaced and portable sentries cannot stand in for it.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-eweb-fire"
+            }
           },
           "source": [
             "game/g_items.c:EWebFire",
@@ -1542773,9 +1544101,24 @@
         "jk2mp": {
           "reference": "jkx-weapon-source-inventory.md#implementation-weapon-explosive-destruction",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "WP_ExplosiveDie. WP_ExplosiveDie delegates to laserTrapExplode before blast evaluation.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-explosive-destruction",
+              "bindings": {
+                "game/g_weapon.c:WP_ExplosiveDie": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "A launch can schedule explosion or impact without exposing a damageable projectile to interception. Placed charges have independent callbacks.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-explosive-destruction"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "WP_ExplosiveDie delegates to laserTrapExplode before blast evaluation. WP_ExplosiveDie wraps laserTrapExplode but has no verified retail callback assignment. MP thermals disable damage on Launch. Placed pack deaths have their own active mapping.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-explosive-destruction"
+            }
           },
           "source": [
             "game/g_weapon.c:WP_ExplosiveDie"
@@ -1542812,9 +1544155,24 @@
         "jk3mp": {
           "reference": "jkx-weapon-source-inventory.md#implementation-weapon-explosive-destruction",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "WP_ExplosiveDie. WP_ExplosiveDie delegates to laserTrapExplode.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-explosive-destruction",
+              "bindings": {
+                "game/g_weapon.c:WP_ExplosiveDie": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "A launch can schedule explosion or impact without exposing a damageable projectile to interception. Placed charges have independent callbacks.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-explosive-destruction"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "WP_ExplosiveDie delegates to laserTrapExplode. Destruction triggers the explosion outside timed activation. WP_ExplosiveDie wraps laserTrapExplode but has no verified retail callback assignment. MP thermals disable damage on Launch. Placed pack deaths have their own active mapping.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-explosive-destruction"
+            }
           },
           "source": [
             "game/g_weapon.c:WP_ExplosiveDie"
@@ -1550308,9 +1551666,24 @@
         "jk3mp": {
           "reference": "jkx-weapon-source-inventory.md#implementation-weapon-immediate-fire",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "G_CheapWeaponFire. G_CheapWeaponFire - PM_Weapon forwards a fire event to immediate server weapon execution where the ordinary event path is bypassed.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-immediate-fire",
+              "bindings": {
+                "game/g_active.c:G_CheapWeaponFire": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "WriteCampaignVehicles skips multiplayerArena (ccf566867) and Mount::Spawn rejects MP. No mounted pilot input can reach this branch.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-immediate-fire"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "G_CheapWeaponFire - PM_Weapon forwards a fire event to immediate server weapon execution where the ordinary event path is bypassed. PM_Weapon dispatches G_CheapWeaponFire for occupied vehicle NPCs. WriteCampaignVehicles excludes MP, so the pilot weapon gate has no confirmed active caller.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-immediate-fire"
+            }
           },
           "source": [
             "game/g_active.c:G_CheapWeaponFire"
@@ -1553798,9 +1555171,24 @@
         "jk3mp": {
           "reference": "jkx-weapon-source-inventory.md#implementation-weapon-lob-solution",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "WP_LobFire. WP_LobFire - Choose a ballistic launch path and check its clearance before accepting the lob.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-lob-solution",
+              "bindings": {
+                "game/g_weapon.c:WP_LobFire": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "Bot aim and SP trajectory prediction have their own launch inputs. They do not establish this NPC weapon-specific pre-fire lookup or ballistic decision.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-lob-solution"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "WP_LobFire - Choose a ballistic launch path and check its clearance before accepting the lob. NPC_AI_GalakMech is the active codemp WP_LobFire consumer. No MP Galak Mech shooter was established. The SP idAI thermal aim path cannot qualify that branch.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-lob-solution"
+            }
           },
           "source": [
             "game/g_weapon.c:WP_LobFire"
@@ -1554800,8 +1556188,19 @@
         "jk3sp": {
           "reference": "jkx-weapon-source-inventory.md#implementation-weapon-missile-speed",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "WP_SpeedOfMissileForWeapon. AI_Jedi consults WP_SpeedOfMissileForWeapon using the primary or alternate weaponSpeed cell. Low-health Boba leads eligible enemy shots using missile speed by weapon and fire mode. BobaFett tactical selection and NPC_Weapon launch do not perform that pre-fire speed lookup.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-missile-speed",
+              "bindings": {
+                "game/g_weapon.cpp:WP_SpeedOfMissileForWeapon": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Bot aim and SP trajectory prediction have their own launch inputs. They do not establish this NPC weapon-specific pre-fire lookup or ballistic decision.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-missile-speed"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Low-health Boba leads eligible enemy shots using missile speed by weapon and fire mode. BobaFett tactical selection and NPC_Weapon launch do not perform that pre-fire speed lookup.",
@@ -1554820,9 +1556219,24 @@
         "jk3mp": {
           "reference": "jkx-weapon-source-inventory.md#implementation-weapon-missile-speed",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "WP_SpeedOfMissileForWeapon. NPC_AI_Jedi requests WP_SpeedOfMissileForWeapon which returns 500 for every weapon.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-missile-speed",
+              "bindings": {
+                "game/g_weapon.c:WP_SpeedOfMissileForWeapon": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "Bot aim and SP trajectory prediction have their own launch inputs. They do not establish this NPC weapon-specific pre-fire lookup or ballistic decision.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-missile-speed"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "NPC_AI_Jedi requests WP_SpeedOfMissileForWeapon which returns 500 for every weapon. NPC_AI_Jedi uses the speed table for Boba aim leading. No corresponding MP Boba NPC dispatch is established. Player bots use an independent aiming rule.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-missile-speed"
+            }
           },
           "source": [
             "game/g_weapon.c:WP_SpeedOfMissileForWeapon"
@@ -1555032,8 +1556446,20 @@
         "jk3mp": {
           "reference": "jkx-weapon-source-inventory.md#implementation-weapon-mp-concussion",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "WP_FireConcussion, WP_FireConcussionAlt. WP_FireConcussion - Dispatch Academy concussion primary projectile or alternate trace and resolve mode-specific impact. jkxWeaponConcussion::ProcessTrigger returns unless JK3SP. SiegeBrush damage keys do not expose primary or secondary MP firing.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-mp-concussion",
+              "bindings": {
+                "game/g_weapon.c:WP_FireConcussion": [],
+                "game/g_weapon.c:WP_FireConcussionAlt": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Academy SP equipment can select the rifle. The arena equipment path does not expose the corresponding MP attack request.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-mp-concussion"
+            },
             "behavior": {
               "result": "missing",
               "notes": "jkxWeaponConcussion::ProcessTrigger returns unless JK3SP. SiegeBrush damage keys do not expose primary or secondary MP firing.",
@@ -1555063,8 +1556489,19 @@
         "jk2sp": {
           "reference": "jkx-weapon-source-inventory.md#implementation-weapon-outcast-seeker",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "Cmd_UseSeeker_f. Cmd_UseSeeker_f - Choose a viable spawn point before deploying the personal seeker. Cmd_UseSeeker_f calls jkxSeeker::Use after declining the MP queue. Its JK3SP guard rejects Outcast before placement.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-outcast-seeker",
+              "bindings": {
+                "game/g_cmds.cpp:Cmd_UseSeeker_f": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "jkxSeeker::Use returns on the campaign title gate before placement (95aef4d58). The arena queue follows a separate lifecycle.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-outcast-seeker"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Cmd_UseSeeker_f calls jkxSeeker::Use after declining the MP queue. Its JK3SP guard rejects Outcast before placement.",
@@ -1559418,8 +1560855,19 @@
         "jk3mp": {
           "reference": "jkx-weapon-source-inventory.md#implementation-weapon-rocket-interception",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "RocketDie. RocketDie - Handle destruction of a damageable rocket before ordinary impact. Retail rockets set health 10, shot contents and RocketDie. Generated rocket_projectile and guided overrides set no health, inherit detonate_on_death 0 from q4base pak015 blaster.def, and lack an interception callback.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-rocket-interception",
+              "bindings": {
+                "game/g_weapon.c:RocketDie": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "A launch can schedule explosion or impact without exposing a damageable projectile to interception. Placed charges have independent callbacks.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-rocket-interception"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Retail rockets set health 10, shot contents and RocketDie. Generated rocket_projectile and guided overrides set no health, inherit detonate_on_death 0 from q4base pak015 blaster.def, and lack an interception callback.",
@@ -1563327,8 +1564775,19 @@
         "jk2sp": {
           "reference": "jkx-weapon-source-inventory.md#implementation-weapon-thermal-drop",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "WP_DropThermal. WP_DropThermal - Release a thermal with the dropped-projectile rules. Retail TossClientItems can drop a primed thermal. ProcessTrigger fires on release, CancelTrigger clears the latch, and no death-triggered low-speed throw was found.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-thermal-drop",
+              "bindings": {
+                "game/wp_thermal.cpp:WP_DropThermal": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "ThermalThink needs an active projectile. Neither a cleared attack latch nor a weapon pickup on death launches one with dropped-thermal speed.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-thermal-drop"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Retail TossClientItems can drop a primed thermal. ProcessTrigger fires on release, CancelTrigger clears the latch, and no death-triggered low-speed throw was found.",
@@ -1563347,9 +1564806,24 @@
         "jk2mp": {
           "reference": "jkx-weapon-source-inventory.md#implementation-weapon-thermal-drop",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "WP_DropThermal. WP_DropThermal - Release a thermal with the dropped-projectile rules.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-thermal-drop",
+              "bindings": {
+                "game/g_weapon.c:WP_DropThermal": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "ThermalThink needs an active projectile. Neither a cleared attack latch nor a weapon pickup on death launches one with dropped-thermal speed.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-thermal-drop"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "WP_DropThermal - Release a thermal with the dropped-projectile rules. Retail WP_DropThermal wraps normal primary fire, with no MP call site found in game sources. TossClientWeapon grants a pickup, not an active throw. Do not infer the SP death behavior.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-thermal-drop"
+            }
           },
           "source": [
             "game/g_weapon.c:WP_DropThermal"
@@ -1563363,8 +1564837,19 @@
         "jk3sp": {
           "reference": "jkx-weapon-source-inventory.md#implementation-weapon-thermal-drop",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "WP_DropThermal. WP_DropThermal - Release a thermal with the dropped-projectile rules. Retail TossClientItems can drop a primed thermal. ProcessTrigger fires on release, CancelTrigger clears the latch, and no death-triggered low-speed throw was found.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-thermal-drop",
+              "bindings": {
+                "game/wp_thermal.cpp:WP_DropThermal": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "ThermalThink needs an active projectile. Neither a cleared attack latch nor a weapon pickup on death launches one with dropped-thermal speed.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-thermal-drop"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Retail TossClientItems can drop a primed thermal. ProcessTrigger fires on release, CancelTrigger clears the latch, and no death-triggered low-speed throw was found.",
@@ -1563383,9 +1564868,24 @@
         "jk3mp": {
           "reference": "jkx-weapon-source-inventory.md#implementation-weapon-thermal-drop",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "WP_DropThermal. WP_DropThermal - Release a thermal with the dropped-projectile rules.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-thermal-drop",
+              "bindings": {
+                "game/g_weapon.c:WP_DropThermal": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "ThermalThink needs an active projectile. Neither a cleared attack latch nor a weapon pickup on death launches one with dropped-thermal speed.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-thermal-drop"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "WP_DropThermal - Release a thermal with the dropped-projectile rules. Retail WP_DropThermal wraps normal primary fire, with no MP call site found in game sources. TossClientWeapon grants a pickup, not an active throw. Do not infer the SP death behavior.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-thermal-drop"
+            }
           },
           "source": [
             "game/g_weapon.c:WP_DropThermal"
@@ -1563454,9 +1564954,24 @@
         "jk3sp": {
           "reference": "jkx-weapon-source-inventory.md#implementation-weapon-turret-missile",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "WP_FireTurboLaserMissile. WP_FireTurboLaserMissile - Emit turret and turbo laser projectiles through their own weapon-specific launch paths.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-turret-missile",
+              "bindings": {
+                "game/wp_emplaced_gun.cpp:WP_FireTurboLaserMissile": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "The probe and sentry emit actor-specific bolts. Their fire callbacks never enter the requested independent turret or bot laser dispatch.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-turret-missile"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "WP_FireTurboLaserMissile - Emit turret and turbo laser projectiles through their own weapon-specific launch paths. CeilingTurret rejects Academy at spawn. Portable sentry bolts do not supply the g_turret.cpp turbolaser launch path.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-turret-missile"
+            }
           },
           "source": [
             "game/wp_emplaced_gun.cpp:WP_FireTurboLaserMissile"
@@ -1564273,9 +1565788,24 @@
         "jk3sp": {
           "reference": "jkx-weapon-source-inventory.md#implementation-weapon-wampa-timing",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "PM_WeaponWampa. PM_WeaponWampa - PM_Weapon dispatches Wampa-specific weapon timing.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-wampa-timing",
+              "bindings": {
+                "game/bg_pmove.cpp:PM_WeaponWampa": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "No active Wampa weapon frame callback was identified. A generic player melee strike cannot establish the creature contact window.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-wampa-timing"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "PM_WeaponWampa - PM_Weapon dispatches Wampa-specific weapon timing. NPC and Force code recognize the Wampa class, but no active Wampa attack controller or PM_WeaponWampa timing path was traced.",
+              "evidence": "jkx-weapon-source-inventory.md#implementation-weapon-wampa-timing"
+            }
           },
           "source": [
             "game/bg_pmove.cpp:PM_WeaponWampa"
