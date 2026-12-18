@@ -772,3 +772,45 @@ ForceTeamPower grants resources. Recipient masks for event delivery are independ
 - **JK3MP** · applies · WP_AddToClientBitflags - Record successful recipients of team healing or Force replenishment for event delivery. `game/w_force.c:WP_AddToClientBitflags`
 
 Discovery evidence in [retail first equipment](jkx-force-source-inventory.md#retail-first-equipment).
+
+## Retail-first implementation review
+
+Source comparison against `3f31f11e2`. Each block names the primary implementation under review. The linked scope lists the retail functions and variant exclusions. A primary owner does not establish a one-to-one binding for every helper. Runtime tests and unconfirmed axes remain separate.
+
+### Implementation force-holocron-grant
+
+[Grant a campaign holocron rank](#scope-force-holocron-grant)
+
+- **JK2SP, JK3SP** · open. Arsenal pickups and Force spawn ranks do not prove an authored holocron grant. Verify map class conversion and pickup-time rank assignment.
+
+### Implementation force-lightning-pose
+
+[Choose one or two handed lightning](#scope-force-lightning-pose)
+
+- **JK3SP** · partial · `force.lightning-pose.sp.owner1` · `src/game/jkx/gamesys/PlayerAnimation.inl:idPlayer::UpdateForcePose`. UpdateForcePose chooses lightning start and hold from rank and current torso clip. It does not independently reproduce the Academy two-handed equipment predicate.
+
+### Implementation force-mp-allocation-ui
+
+[Draw Force allocation stars](#scope-force-mp-allocation-ui)
+
+- **JK2MP, JK3MP** · missing. Classic match HUD displays active powers. There is no competitive allocation star editor or per-rank star shader path.
+
+### Implementation force-mp-presets
+
+[Read and save Force presets](#scope-force-mp-presets)
+
+- **JK2MP, JK3MP** · missing. The MP userinfo request is a serialized build. No Force template browser or preset save and translation handler accompanies it.
+
+### Implementation force-mp-validation
+
+[Legalize and commit multiplayer Force settings](#scope-force-mp-validation)
+
+- **JK2MP** · missing. SpawnToPoint applies Outcast bot ranks or default spawn settings. InitForcePowersJK3 is Academy-only and does not legalize human Outcast build requests.
+- **JK3MP** · partial · `force.mp-validation.mp.owner1` · `src/game/jkx/jk3mp/ForceLoadout.inl:InitForcePowersJK3`. SpawnToPoint invokes InitForcePowersJK3 and LegalizedForcePowers with mastery cap, team side and disabled mask. Mid-session spectator updates and UI validation remain separate.
+
+### Implementation force-team-recipients
+
+[Encode team power recipients](#scope-force-team-recipients)
+
+- **JK2MP** · missing. PerformImpulse gates ForceTeamPower to JK3MP, so Outcast cannot publish recipient masks through that path.
+- **JK3MP** · missing. ForceTeamPower applies accepted grants and logs targets. It does not serialize the retail event recipient bitset alongside these changes.
