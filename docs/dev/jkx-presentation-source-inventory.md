@@ -4445,7 +4445,7 @@ Additional variants reviewed against `2909bd671`
 [Select speech and blink facial poses](#scope-presentation-actor-face)
 
 - **JK2SP, JK3SP** · partial · `presentation.actor-face.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::UpdateFace`. AI Think selects FACE_TALK levels from voice amplitude or death on compatible campaign heads. Blink coverage and head-extension skins remain separate.
-- **JK3MP** · blocked. Client prediction calls CheckBlink only on a live animation path and requires a blink clip and eyelid channel. SetupGameModelJK3MP resolves bodies and skins while jkxNPC::UpdateFace rejects MP. No network rig with a usable face and blink binding has been verified.
+- **JK3MP** · missing. The JK3MP roster binding in SetupGameModelJK3MP (571fe5c9d) supplies skin and body joints. CheckBlink requires a blink animation on ANIMCHANNEL_EYELIDS and the Academy campaign face updater declines MP. No MP speech/expression state drives that rig.
 
 ### Implementation presentation-actor-icons
 
@@ -4464,7 +4464,7 @@ Additional variants reviewed against `2909bd671`
 
 [Choose the render radius for an entity](#scope-presentation-actor-radius)
 
-- **JK3MP** · blocked. CG_RadiusForCent supplies both scene radius and radar bracket sizing. Native animated entities compute frame bounds in UpdateAnimation, but the JK3MP class and vehicle g2radius source and bracket consumer are not present in the player snapshot path.
+- **JK3MP** · missing. SetupGameModelJK3MP selects player rigs and the animator supplies frame bounds. No Academy NPC class or vehicle g2radius enters the player snapshot or the HUD bracket decision.
 
 Additional variants reviewed against `2909bd671`
 
@@ -4500,7 +4500,7 @@ Additional variants reviewed against `2909bd671`
 
 [Initialize and update animated map props](#scope-presentation-animated-prop)
 
-- **JK3MP** · blocked. ReadAcademyScenery accepts externally animated misc_model_breakable under strict flags and emits func_static plus model_frames. The frame setter in Misc.cpp requires CampaignTitle JK3, leaving no established MP playback consumer.
+- **JK3MP** · missing. ReadAcademyScenery admits frame-count metadata but Misc.cpp rejects frame selection unless CampaignTitle is GAME_JK3. Multiplayer cannot advance these props through that path.
 
 Additional variants reviewed against `2909bd671`
 
@@ -4562,7 +4562,8 @@ Additional variants reviewed against `2909bd671`
 
 [Retire an attached model surface](#scope-presentation-bolt-surface-removal)
 
-- **JK2SP, JK3SP** · blocked. OpenJK declares G_SetBoltSurfaceRemoval but the JK2 missile call is commented and neither SP game supplies a verified live registration. Verify the pinned release or indirect trigger before treating HideSurface as an equivalent.
+- **JK3SP** · inactive. In Academy d71d53e8 and OpenJK, G_SetBoltSurfaceRemoval appears only in its declaration and definition. It alone assigns thinkF_removeBoltSurface and its deadline. The dispatcher has no producer. JKX permanent walker damage masks and limb suppression are separate decisions.
+- **JK2SP** · inactive. Outcast 85f5846 code/game/g_missile.cpp:1299 and OpenJK codeJK2/game/g_missile.cpp:1338 comment out the sole G_SetBoltSurfaceRemoval invocation. Only that helper creates BoltRemoval and assigns thinkF_removeBoltSurface. THINKCASE cannot schedule it. JKX severed-limb masks have no such temporary generated-bolt lifetime.
 
 ### Implementation presentation-bot-list
 
@@ -4724,13 +4725,13 @@ Additional variants reviewed against `2909bd671`
 
 [Report connection and transfer progress](#scope-presentation-connection-progress)
 
-- **JK3SP** · blocked. AsyncClient forwards network transfer progress to DownloadProgressBox. No equivalent SP campaign connection or map-loading callback has been verified.
+- **JK3SP** · partial. `presentation.connection-progress.sp.boundary`. ExecuteMapChange selects a loading GUI and PacifierUpdate publishes smoothed monotonic map_loading progress from bytes and asset counts. The active UI_DrawConnect background branch sits outside #if 0. Q4 uses map-specific GUI imagery instead of Raven connection strings or JK2 screenshot fallback.
 - **JK2MP** · partial · `presentation.connection-progress.mp.native`. AsyncClient.cpp forwards transfer progress to idSessionLocal::DownloadProgressBox in Session_menu.cpp (c5cc2b3fe). That engine path is a concrete adapter for downloads, separate from retail map screenshots, connect pages and their cancellation keys.
 - **JK3MP** · partial · `presentation.connection-progress.mp.native`. AsyncClient.cpp forwards transfer progress to idSessionLocal::DownloadProgressBox in Session_menu.cpp (c5cc2b3fe). That engine path is a concrete adapter for downloads, separate from retail map screenshots, connect pages and their cancellation keys.
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2SP** · blocked. AsyncClient forwards network transfer progress to DownloadProgressBox. No equivalent SP campaign connection or map-loading callback has been verified.
+- **JK2SP** · partial. `presentation.connection-progress.sp.boundary`. ExecuteMapChange selects a loading GUI and PacifierUpdate publishes smoothed monotonic map_loading progress from bytes and asset counts. The active UI_DrawConnect background branch sits outside #if 0. Q4 uses map-specific GUI imagery instead of Raven connection strings or JK2 screenshot fallback.
 
 ### Implementation presentation-continuous-effects
 
@@ -4809,7 +4810,8 @@ Additional variants reviewed against `2909bd671`
 
 [Update a curved effect segment](#scope-presentation-effect-bezier)
 
-- **JK2SP, JK3SP** · blocked. Disruptor hitscans and shield beams use straight endpoints. A curved control-point velocity consumer has not been traced in converted BSE data. RenderLineSegment electricity forks cannot establish a Bezier path.
+- **JK3SP** · missing. FX_Disruptor.cpp registers a four-second smoke trail using two control points in both campaigns. ExportJK2PlayerDisruptor emits straight lines. rvElectricityParticle::RenderLineSegment subdivides jittered forks without those curve inputs, so the authored trail is lost.
+- **JK2SP** · missing. FX_Disruptor.cpp registers a four-second smoke trail using two control points in both campaigns. ExportJK2PlayerDisruptor emits straight lines. rvElectricityParticle::RenderLineSegment subdivides jittered forks without those curve inputs, so the authored trail is lost.
 
 Additional variants reviewed against `2909bd671`
 
@@ -4824,7 +4826,8 @@ Additional variants reviewed against `2909bd671`
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2MP, JK3MP** · blocked. BSE_Particle.cpp traces and bounces particles with mBounce. A multiplayer glass-break dispatch binding shard bounce, stick delay and surface collision to that engine path remains unverified.
+- **JK3MP** · missing. CG_DoGlassQuad requires pane break geometry and shard timing. ReadMultiplayerArena bypasses campaign runners and the additional Academy scenery allowlist omits func_glass. Thermal BSE bounce is unrelated to glass shard stick and delay.
+- **JK2MP** · missing. CG_DoGlassQuad requires pane break geometry and shard timing. ReadMultiplayerArena bypasses campaign runners and the additional Academy scenery allowlist omits func_glass. Thermal BSE bounce is unrelated to glass shard stick and delay.
 
 ### Implementation presentation-effect-curves
 
@@ -4841,21 +4844,25 @@ Additional variants reviewed against `2909bd671`
 
 [Draw a cylinder with varying end widths](#scope-presentation-effect-cylinder)
 
-- **JK2SP, JK3SP** · blocked. Q4 beam endpoints and width in SetBeamTarget and the disruptor line do not establish independently animated end radii. A bound cylinder segment and renderer implementation remain untraced.
+- **JK3SP** · missing. All four cg_weapons paths play thermal/shockwave, whose shipped EFX contains Cylinder. PublishThermalDefinition (d0ca926db) selects Q4 explosions/surface/medium instead. Its flat oriented ring_mark has one size envelope and no independently varying end radius or cylinder trace.
+- **JK2SP** · missing. All four cg_weapons paths play thermal/shockwave, whose shipped EFX contains Cylinder. PublishThermalDefinition (d0ca926db) selects Q4 explosions/surface/medium instead. Its flat oriented ring_mark has one size envelope and no independently varying end radius or cylinder trace.
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2MP, JK3MP** · blocked. BSE beam and line effects have endpoint and width controls. The converter lacks a traced binding of the two independently animated end radii to a cylinder renderer.
+- **JK3MP** · missing. All four cg_weapons paths play thermal/shockwave, whose shipped EFX contains Cylinder. PublishThermalDefinition (d0ca926db) selects Q4 explosions/surface/medium instead. Its flat oriented ring_mark has one size envelope and no independently varying end radius or cylinder trace.
+- **JK2MP** · missing. All four cg_weapons paths play thermal/shockwave, whose shipped EFX contains Cylinder. PublishThermalDefinition (d0ca926db) selects Q4 explosions/surface/medium instead. Its flat oriented ring_mark has one size envelope and no independently varying end radius or cylinder trace.
 
 ### Implementation presentation-effect-death
 
 [Emit child effects on expiration](#scope-presentation-effect-death)
 
-- **JK2SP, JK3SP** · blocked. BSE_Particle.cpp CheckTimeoutEffect handles particle expiry independently of impact. No bound timeout-child declaration has been verified for these JKX imports. Retiring rvClientEffect is not the trigger.
+- **JK3SP** · missing. Retail AI_ImperialProbe plays probehead or chunks/probehead with a deathFx child. JKX emits fx_probe_death directly on Outcast SP death and rejects other probe spawns. No converted timeout segment invokes the child through rvParticle::CheckTimeoutEffect.
+- **JK2SP** · missing. Retail AI_ImperialProbe plays probehead or chunks/probehead with a deathFx child. JKX emits fx_probe_death directly on Outcast SP death and rejects other probe spawns. No converted timeout segment invokes the child through rvParticle::CheckTimeoutEffect.
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2MP, JK3MP** · blocked. rvParticle::CheckTimeoutEffect can emit a child at timeout. An MP effect binding that distinguishes expiry from impact death and exercises this engine path is unverified.
+- **JK3MP** · missing. Retail AI_ImperialProbe plays probehead or chunks/probehead with a deathFx child. JKX emits fx_probe_death directly on Outcast SP death and rejects other probe spawns. No converted timeout segment invokes the child through rvParticle::CheckTimeoutEffect.
+- **JK2MP** · missing. Raven 85f5846 registers SP_fx_runner for arbitrary fxFile. EV_PLAY_EFFECT_ID reaches the FX scheduler. assets0.pk3 supplies probehead.efx with a 4–6 s emitter, r5d2headland on impact and r5headsmall_chunks on death. FX_Add clears FX_KILL_ON_IMPACT at expiry before FX_FreeMember calls CParticle::Die. JK2MP arena conversion omits this runner and timeout child, leaving BSE CheckTimeoutEffect unbound. This establishes map-author capability only, with no shipped MP placement identified.
 
 ### Implementation presentation-effect-delay
 
@@ -4883,21 +4890,25 @@ Additional variants reviewed against `2909bd671`
 
 [Emit particles along a moving trajectory](#scope-presentation-effect-emission)
 
-- **JK2SP, JK3SP** · blocked. BSE_Particle.cpp limits trail children using mLastTrailTime. The Academy jet and flame emitter conversion is interval-based. A source consuming traveled distance to set child count is still needed.
+- **JK3SP** · partial. `presentation.effect-emission.sp.boundary`. PublishThermalDefinition maps detonation to Q4 explosions/surface/medium. Its moving chunks request chunks_trail. UpdateGenericParticles calls EmitSmokeParticles to sample parent position and velocity and spawn trail children. Sampling uses time intervals with a step cap instead of Raven distance density and variance.
+- **JK2SP** · partial. `presentation.effect-emission.sp.boundary`. PublishThermalDefinition maps detonation to Q4 explosions/surface/medium. Its moving chunks request chunks_trail. UpdateGenericParticles calls EmitSmokeParticles to sample parent position and velocity and spawn trail children. Sampling uses time intervals with a step cap instead of Raven distance density and variance.
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2MP, JK3MP** · blocked. BSE trail spawning advances mLastTrailTime and samples positions since particle birth. No confirmed multiplayer emitter declaration links moving child emission to that engine path. The current bolt layers only follow the projectile.
+- **JK3MP** · partial. `presentation.effect-emission.mp.boundary`. PublishThermalDefinition maps detonation to Q4 explosions/surface/medium. Its moving chunks request chunks_trail. UpdateGenericParticles calls EmitSmokeParticles to sample parent position and velocity and spawn trail children. Sampling uses time intervals with a step cap instead of Raven distance density and variance.
+- **JK2MP** · partial. `presentation.effect-emission.mp.boundary`. PublishThermalDefinition maps detonation to Q4 explosions/surface/medium. Its moving chunks request chunks_trail. UpdateGenericParticles calls EmitSmokeParticles to sample parent position and velocity and spawn trail children. Sampling uses time intervals with a step cap instead of Raven distance density and variance.
 
 ### Implementation presentation-effect-flash
 
 [Scale a flash by visibility](#scope-presentation-effect-flash)
 
-- **JK2SP, JK3SP** · blocked. A BSE shake attenuates from the origin and vehicle or generator flashes create point lights. Neither path tests flash-sprite visibility toward the camera. A bound visibility-scaled sprite is still untraced.
+- **JK3SP** · missing. Both shipped demp2/altDetonate definitions contain Flash. jkxBoltProjectile schedules pulse damage, but the converted particle set has no viewer-to-flash visibility scaling. Q4 medium.fx flash3 is a material sprite and cannot decide line-of-sight attenuation.
+- **JK2SP** · missing. Both shipped demp2/altDetonate definitions contain Flash. jkxBoltProjectile schedules pulse damage, but the converted particle set has no viewer-to-flash visibility scaling. Q4 medium.fx flash3 is a material sprite and cannot decide line-of-sight attenuation.
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2MP, JK3MP** · blocked. WeaponPresentation::Fired emits the configured muzzle sprite and optional light. The screen-space exposure and occlusion policy for a retail flash needs an MP-bound flash primitive and renderer review.
+- **JK3MP** · missing. Both shipped demp2/altDetonate definitions contain Flash. jkxBoltProjectile schedules pulse damage, but the converted particle set has no viewer-to-flash visibility scaling. Q4 medium.fx flash3 is a material sprite and cannot decide line-of-sight attenuation.
+- **JK2MP** · missing. Both shipped demp2/altDetonate definitions contain Flash. jkxBoltProjectile schedules pulse damage, but the converted particle set has no viewer-to-flash visibility scaling. Q4 medium.fx flash3 is a material sprite and cannot decide line-of-sight attenuation.
 
 ### Implementation presentation-effect-lifetime
 
@@ -4939,33 +4950,37 @@ Additional variants reviewed against `2909bd671`
 
 [Orient particles to authored normals](#scope-presentation-effect-oriented-particle)
 
-- **JK2SP** · blocked. BSE_Particle.cpp implements rvOrientedParticle::Render. The verified Kejim trail and thermal declarations request sprites. A source normal reaching an oriented segment remains unverified.
+- **JK2SP** · partial. `presentation.effect-oriented-particle.sp.boundary`. Raven bryar/wall_impact2 uses OrientedParticle. The native thermal detonation via PlayDetonateEffect instead provides a verified oriented consumer in medium.fx ring_mark. rvOrientedParticle::Render builds a non-billboard quad from evaluated rotation and size, without the Raven normal input or a matching Bryar wall binding.
 - **JK3SP** · missing. Environment accepts OrientedParticle but forwards the same arguments as Particle. Particle emits sprite for either source, reserving line for Tail. The authored normal does not select rvOrientedParticle::Render.
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2MP, JK3MP** · blocked. rvOrientedParticle::Render supports facing vectors. An authored MP effect translating a supplied normal into this BSE particle type is unverified. Bolt beams and billboard sprites cannot establish orientation.
+- **JK3MP** · partial. `presentation.effect-oriented-particle.mp.boundary`. Raven bryar/wall_impact2 uses OrientedParticle. The native thermal detonation via PlayDetonateEffect instead provides a verified oriented consumer in medium.fx ring_mark. rvOrientedParticle::Render builds a non-billboard quad from evaluated rotation and size, without the Raven normal input or a matching Bryar wall binding.
+- **JK2MP** · partial. `presentation.effect-oriented-particle.mp.boundary`. Raven bryar/wall_impact2 uses OrientedParticle. The native thermal detonation via PlayDetonateEffect instead provides a verified oriented consumer in medium.fx ring_mark. rvOrientedParticle::Render builds a non-billboard quad from evaluated rotation and size, without the Raven normal input or a matching Bryar wall binding.
 
 ### Implementation presentation-effect-polygon
 
 [Rotate transient polygon effects](#scope-presentation-effect-polygon)
 
-- **JK2SP, JK3SP** · blocked. Runtime polygon ownership needs a particle accepting a vertex list and rotating the list over elapsed time. The converter emits sprite and line envelopes and saber geometry follows sampled endpoints instead.
+- **JK3SP** · missing. CG_DoGlassQuad submits UVs and independent glass vertices to FX_AddPoly. The converted crystal break path uses two sprite spawners and no authored vertex or angular motion inputs. The arena converter also omits breakable pane shard dispatch.
+- **JK2SP** · missing. CG_DoGlassQuad submits UVs and independent glass vertices to FX_AddPoly. The converted crystal break path uses two sprite spawners and no authored vertex or angular motion inputs. The arena converter also omits breakable pane shard dispatch.
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2MP, JK3MP** · blocked. Campaign crystal glass uses sprites. A live MP glass break binding rotating per-vertex shards and texture coordinates to native polygon rendering has not been established.
+- **JK3MP** · missing. CG_DoGlassQuad submits UVs and independent glass vertices to FX_AddPoly. The converted crystal break path uses two sprite spawners and no authored vertex or angular motion inputs. The arena converter also omits breakable pane shard dispatch.
+- **JK2MP** · missing. CG_DoGlassQuad submits UVs and independent glass vertices to FX_AddPoly. The converted crystal break path uses two sprite spawners and no authored vertex or angular motion inputs. The arena converter also omits breakable pane shard dispatch.
 
 ### Implementation presentation-effect-tail
 
 [Compute a moving tail endpoint](#scope-presentation-effect-tail)
 
-- **JK2SP** · blocked. BSE RenderMotion and trail children exist independently of the Outcast effect import. No authored moving tail with a source length and pause contract has been traced to them.
+- **JK2SP** · missing. The retail blaster/deflect and bryar/wall_impact2 effects use Tail. Q3Academy.cpp only enables Tail for the listed attached campaign effects such as boba/jetsp. The JK2 and network effects have no moving endpoint derived from last position, length and pause state.
 - **JK3SP** · partial · `presentation.effect-tail.sp.owner1` · `src/tools/q3converter/Q3Academy.cpp:Particle`. Environment recognizes Tail for attached jets and flames and emits BSE lines with linear length envelopes (a9399f8d4). This translates lengths but does not restore retail last-position endpoint history.
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2MP, JK3MP** · blocked. jkxBoltProjectile::Present updates rigid beam layers from the current velocity and profile offsets. A timed tail that advances a separate endpoint requires a verified moving-tail declaration and consumer.
+- **JK3MP** · missing. The retail blaster/deflect and bryar/wall_impact2 effects use Tail. Q3Academy.cpp only enables Tail for the listed attached campaign effects such as boba/jetsp. The JK2 and network effects have no moving endpoint derived from last position, length and pause state.
+- **JK2MP** · missing. The retail blaster/deflect and bryar/wall_impact2 effects use Tail. Q3Academy.cpp only enables Tail for the listed attached campaign effects such as boba/jetsp. The JK2 and network effects have no moving endpoint derived from last position, length and pause state.
 
 ### Implementation presentation-effect-trail
 
@@ -5025,11 +5040,11 @@ Additional variants reviewed against `2909bd671`
 
 [Position the fighter chase camera](#scope-presentation-fighter-camera)
 
-- **JK3MP** · blocked. The fighter-specific chase view requires the Academy MP fighter movement and seat implementation outside the on-foot milestone.
+- **JK3MP** · missing. Only ground vehicle profiles and Tauntauns enter jkxMount. There is no fighter driver slot or fighter orientation source for the specialized camera. Spawn additionally rejects MP.
 
 Additional variants reviewed against `2909bd671`
 
-- **JK3SP** · blocked. jkxMount currently provides campaign ground mounts. No fighter seat or flight camera is available for applying the fighter-specific chase overrides.
+- **JK3SP** · missing. Only ground vehicle profiles and Tauntauns enter jkxMount. There is no fighter driver slot or fighter orientation source for the specialized camera. Spawn additionally rejects MP.
 
 ### Implementation presentation-first-person-offset
 
@@ -5091,7 +5106,7 @@ Additional variants reviewed against `2909bd671`
 
 [Emit a trail behind fast actors](#scope-presentation-haste-trail)
 
-- **JK2MP** · blocked. The retail trail is gated by PW_HASTE. Raven movement consumes it but a grant was not established. ExportArenaItems and PickupArenaItem use Force Boon and speed is a Force action, so this cannot be judged from speed movement alone.
+- **JK2MP** · inactive. 85f5846 CG_PlayerPowerups tests PW_HASTE, but Pickup_Powerup indexes only the four IT_POWERUP tags (light and dark Enlightenment, Boon, Ysalamiri). No server write grants Haste. w_force writes PW_SPEED and PW_SPEEDBURST instead. JKX ForceSpeed (7d6d8b9c1) is separate. OpenJK has no JK2MP tree and comments out the Academy trail.
 
 Additional variants reviewed against `2909bd671`
 
@@ -5115,7 +5130,8 @@ Additional variants reviewed against `2909bd671`
 
 [Show carried holocron powers](#scope-presentation-holocron-icons)
 
-- **JK2MP, JK3MP** · blocked. The holocron possession display requires GT_HOLOCRON ownership bits outside the current supported match rules.
+- **JK3MP** · missing. Multiplayer game type dispatch has no Holocron rules or held-power ownership mask. Classic selection uses learned and active Force powers, so a held-holocron icon set cannot be derived.
+- **JK2MP** · missing. Multiplayer game type dispatch has no Holocron rules or held-power ownership mask. Classic selection uses learned and active Force powers, so a held-holocron icon set cannot be derived.
 
 ### Implementation presentation-hud-menu-data
 
@@ -5156,7 +5172,7 @@ Additional variants reviewed against `2909bd671`
 
 [Attach and release jetpack models](#scope-presentation-jetpack-model)
 
-- **JK3MP** · blocked. Academy MP inventory exposes bacta, binoculars and sentry. A dedicated client jetpack equipment lifecycle is still a dependency.
+- **JK3MP** · missing. The converter lists i_icon_jetpack.tga, but academyHoldables in jk3mp/hud/Inventory.inl omits a usable pack. SetupGameModelJK3MP has no synchronized pack attachment, fuel or equipped state.
 
 ### Implementation presentation-kothos-beam
 
@@ -5168,8 +5184,9 @@ Additional variants reviewed against `2909bd671`
 
 [Connect lightning arc endpoints](#scope-presentation-lightning-arcs)
 
-- **JK2SP** · blocked. CG_LightningBolt returns before its commented weapon trace even while firing. No active beam decision established for the Outcast SP anchor.
-- **JK2MP, JK3MP** · blocked. CG_AddLightningBeam is reached by CG_AddRandomLightning, whose active game-side caller remains unresolved. Force casting is a different path.
+- **JK2SP** · inactive. Raven 85f5846 cg_weapons.cpp:1118 and OpenJK 260c59c2:1172 call CG_LightningBolt after storing the muzzle. Both implementations return for non-firing actors, then return unconditionally for firing actors because the DEMP2 condition is commented out. The trace and beam code is also commented out. This anchor never draws an arc.
+- **JK3MP** · inactive. Raven d71d53e codemp/cgame/cg_players.c:6631 and OpenJK 260c59c2:6791 contain the sole CG_AddLightningBeam call inside CG_AddRandomLightning. Neither tree references that wrapper beyond its definition. Its 50 ms Bezier submission therefore has no active trigger. Force casting is a separate route.
+- **JK2MP** · inactive. The full 85f5846 tree has one CG_AddLightningBeam call in CG_AddRandomLightning at CODE-mp/cgame/cg_players.c:4103. Its wrapper has no caller or callback registration. The VM map lists linked symbols only. The separate cg_weapons CG_LightningBolt stub does not call either function. OpenJK codemp is Academy MP and cannot establish an Outcast trigger.
 
 ### Implementation presentation-local-announcements
 
@@ -5194,7 +5211,7 @@ Additional variants reviewed against `2909bd671`
 
 [Signal a pending network map change](#scope-presentation-map-change)
 
-- **JK3MP** · blocked. ClientProcessReliableMessage RESTART invokes MapRestart or LocalMapRestart. A pending map-load notice before teardown requires tracing the engine session map-change handshake rather than a round restart.
+- **JK3MP** · missing. AsyncClient starts ExecuteMapChange after receiving server state. The map-loading GUI is selected after teardown, so the pending map notice inside the previous live frame cannot be displayed. A local restart takes a different path.
 
 ### Implementation presentation-map-graphics
 
@@ -5248,22 +5265,24 @@ Additional variants reviewed against `2909bd671`
 
 [Play movies inside menu rectangles](#scope-presentation-menu-cinematic)
 
-- **JK2MP, JK3SP, JK3MP** · blocked. jkxCampaign draws fixed art and retained MP publishes static previews. Rectangle movie lifetime would require tracing engine GUI material playback, distinct from full-screen campaign RoQs.
+- **JK3MP** · missing. EngineHost::LoadMaterial in RetainedUI.cpp accepts direct images, additive images and leased model scenes. It explicitly requires a separate draw operation for movies. The retained menu document has no cinematic item to play and stop a window movie.
+- **JK3SP** · missing. EngineHost::LoadMaterial in RetainedUI.cpp accepts direct images, additive images and leased model scenes. It explicitly requires a separate draw operation for movies. The retained menu document has no cinematic item to play and stop a window movie.
+- **JK2MP** · missing. EngineHost::LoadMaterial in RetainedUI.cpp accepts direct images, additive images and leased model scenes. It explicitly requires a separate draw operation for movies. The retained menu document has no cinematic item to play and stop a window movie.
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2SP** · blocked. idSessionLocal::StartMenu owns the SP front end. A timed movie rectangle needs an engine GUI material lifetime review. The in-game RoQ player is not this consumer.
+- **JK2SP** · missing. EngineHost::LoadMaterial in RetainedUI.cpp accepts direct images, additive images and leased model scenes. It explicitly requires a separate draw operation for movies. The retained menu document has no cinematic item to play and stop a window movie.
 
 ### Implementation presentation-menu-conditions
 
 [Gate widget activation and visibility](#scope-presentation-menu-conditions)
 
 - **JK2MP, JK3MP** · partial · `presentation.menu-conditions.mp.owner1` · `src/game/MultiplayerGame.cpp:idMultiplayerGame::PublishRetainedSettings`. PublishRetainedMenu invokes settings publication. Model rows are gated on available retained choices and active tab. Generic retail cvar include and substring expression evaluation is outside this decision.
-- **JK3SP** · blocked. Runtime.cpp forwards state.Enabled() entries to Interaction::SetEnabled. The engine can disable individual controls, but a cvar expression and substring interpreter equivalent to retail show and enable predicates remains unverified.
+- **JK3SP** · partial. `presentation.menu-conditions.sp.boundary`. Runtime::RunEvent reads declared cvars through the host before evaluating state. ApplyControlBindings publishes enabled values to Interaction. loadgame.rui gates load_go on the selected row. This is a typed state predicate rather than Raven cvarTest lists.
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2SP** · blocked. Session_menu.cpp supplies retained control data and Runtime.cpp gates input against the enabled layout. Generic show and enable predicates need an engine UI binding.
+- **JK2SP** · partial. `presentation.menu-conditions.sp.boundary`. Runtime::RunEvent reads declared cvars through the host before evaluating state. ApplyControlBindings publishes enabled values to Interaction. loadgame.rui gates load_go on the selected row. This is a typed state predicate rather than Raven cvarTest lists.
 
 ### Implementation presentation-menu-edit
 
@@ -5292,11 +5311,13 @@ Additional variants reviewed against `2909bd671`
 
 [Apply named menu item and group changes](#scope-presentation-menu-groups)
 
-- **JK2MP, JK3SP, JK3MP** · blocked. Retained Runtime.cpp resolves canonical nodes and enables individual controls. Retail group mutation needs a named-set owner in that engine layer, beyond jkxCampaign page changes or game-published field names.
+- **JK3MP** · partial. `presentation.menu-groups.mp.boundary`. ApplyMotion publishes display changes on named parent elements. For example the retained save and multiplayer dialogs hide or expose descendants as a unit. The Rml hierarchy does not reproduce Raven loose group-name matching or per-member show scripts.
+- **JK3SP** · partial. `presentation.menu-groups.sp.boundary`. ApplyMotion publishes display changes on named parent elements. For example the retained save and multiplayer dialogs hide or expose descendants as a unit. The Rml hierarchy does not reproduce Raven loose group-name matching or per-member show scripts.
+- **JK2MP** · partial. `presentation.menu-groups.mp.boundary`. ApplyMotion publishes display changes on named parent elements. For example the retained save and multiplayer dialogs hide or expose descendants as a unit. The Rml hierarchy does not reproduce Raven loose group-name matching or per-member show scripts.
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2SP** · blocked. Retained Runtime.cpp resolves canonical nodes and enables individual controls. Retail group mutation needs a named-set owner in that engine layer, beyond jkxCampaign page changes or game-published field names.
+- **JK2SP** · partial. `presentation.menu-groups.sp.boundary`. ApplyMotion publishes display changes on named parent elements. For example the retained save and multiplayer dialogs hide or expose descendants as a unit. The Rml hierarchy does not reproduce Raven loose group-name matching or per-member show scripts.
 
 ### Implementation presentation-menu-layout
 
@@ -5359,18 +5380,19 @@ Additional variants reviewed against `2909bd671`
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2SP** · blocked. Session_menu.cpp publishes specialized state through PublishRetainedSavePage. Neither the engine list data nor Academy campaign rendering establishes an active Outcast UI_OwnerDraw dispatcher.
+- **JK2SP** · partial. `presentation.menu-override.sp.boundary`. PublishRetainedLoadSave sends load.shot from the selected slot or a generic image to the retained load browser. This covers the UI_ALLMAPS_SELECTION saved thumbnail case only, without the wider Raven owner-draw table.
 
 ### Implementation presentation-menu-paint
 
 [Paint layered menu visuals](#scope-presentation-menu-paint)
 
-- **JK2MP, JK3MP** · blocked. Retained Runtime.cpp composites layers and applies opacity and geometry clips (85411e978). Raven gradient bars, item color ranges and paint order require engine rendering evidence beyond a game-published label.
+- **JK3MP** · partial. `presentation.menu-paint.mp.boundary`. idUserInterfaceRetained::Redraw enters Runtime::Frame, which lays out the retained page and renders the Rml context including visible model elements. Native document ordering and clipping replace the individual Raven window and item painter.
+- **JK2MP** · partial. `presentation.menu-paint.mp.boundary`. idUserInterfaceRetained::Redraw enters Runtime::Frame, which lays out the retained page and renders the Rml context including visible model elements. Native document ordering and clipping replace the individual Raven window and item painter.
 - **JK3SP** · partial · `presentation.menu-paint.sp.owner1` · `src/game/jkx/jk3sp/script/Campaign.cpp:jkxCampaign::Draw`. PlayerView supplies the campaign page. It draws background and layered material artwork through selectionView_t. Generic menu paint flags remain open.
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2SP** · blocked. ui/retained/Runtime.cpp composites layers and clips geometry. Outcast does not enter the Academy page painter. Verify window and item draw order at the engine UI boundary.
+- **JK2SP** · partial. `presentation.menu-paint.sp.boundary`. idUserInterfaceRetained::Redraw enters Runtime::Frame, which lays out the retained page and renders the Rml context including visible model elements. Native document ordering and clipping replace the individual Raven window and item painter.
 
 ### Implementation presentation-menu-preview
 
@@ -5381,17 +5403,19 @@ Additional variants reviewed against `2909bd671`
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2SP** · blocked. The campaign speaker render world belongs to Academy. The Outcast SP menu uses the engine GUI, where model preview bounds and framing remain unverified.
+- **JK2SP** · missing. Runtime::Frame calls RenderModelScene only for a visible authored model node. The shipped front-end setup model belongs to multiplayer.rui. The Outcast campaign load browser publishes a static load.shot image, with no SP model preview placement or framing.
 
 ### Implementation presentation-menu-script-delay
 
 [Resume delayed menu scripts](#scope-presentation-menu-script-delay)
 
-- **JK2MP, JK3SP, JK3MP** · blocked. Session command dispatch acts on the current request. A deferred menu action needs saved continuation and timed resumption in the GUI layer. idThread waits belong to gameplay scripts and cannot establish this.
+- **JK3MP** · partial. `presentation.menu-script-delay.mp.boundary`. RunCompletions drains finished timelines and evaluates their completion programs with modal validation. loadgame.rui uses deleteModalShown and mp_escape.rui uses disconnectModalShown. This delays authored follow-up actions without retaining the Raven script cursor or defer conditions.
+- **JK3SP** · partial. `presentation.menu-script-delay.sp.boundary`. RunCompletions drains finished timelines and evaluates their completion programs with modal validation. loadgame.rui uses deleteModalShown and mp_escape.rui uses disconnectModalShown. This delays authored follow-up actions without retaining the Raven script cursor or defer conditions.
+- **JK2MP** · partial. `presentation.menu-script-delay.mp.boundary`. RunCompletions drains finished timelines and evaluates their completion programs with modal validation. loadgame.rui uses deleteModalShown and mp_escape.rui uses disconnectModalShown. This delays authored follow-up actions without retaining the Raven script cursor or defer conditions.
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2SP** · blocked. Session command dispatch acts on the current request. A deferred menu action needs saved continuation and timed resumption in the GUI layer. idThread waits belong to gameplay scripts and cannot establish this.
+- **JK2SP** · partial. `presentation.menu-script-delay.sp.boundary`. RunCompletions drains finished timelines and evaluates their completion programs with modal validation. loadgame.rui uses deleteModalShown and mp_escape.rui uses disconnectModalShown. This delays authored follow-up actions without retaining the Raven script cursor or defer conditions.
 
 ### Implementation presentation-menu-script-state
 
@@ -5426,38 +5450,43 @@ Additional variants reviewed against `2909bd671`
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2SP** · blocked. Runtime.cpp drains Interaction::TakeCues. Menu cue arbitration and voice suppression require engine coverage, separate from campaign radio playback.
+- **JK2SP** · partial. `presentation.menu-sound.sp.boundary`. PlayCues selects activation ahead of hover and calls PlayShaderDirectly on the playing sound world. This covers menu interaction cues, without Raven scripted voice suppression or per-menu looping soundtrack selection.
 
 ### Implementation presentation-menu-text
 
 [Measure and clip menu labels](#scope-presentation-menu-text)
 
-- **JK2MP, JK3MP** · blocked. Retained document geometry and clipping live in Runtime.cpp (85411e978). Localized game strings supply content, while menu-specific font measurement and wrapping require the engine layout path.
+- **JK3MP** · partial. `presentation.menu-text.mp.boundary`. ApplyMotion translates bound text and computes dp and relative typography using the viewport text ratio. Runtime::Frame renders via Rml layout and clipped geometry. This is the native font path rather than Raven width, glyph and cursor rules.
+- **JK2MP** · partial. `presentation.menu-text.mp.boundary`. ApplyMotion translates bound text and computes dp and relative typography using the viewport text ratio. Runtime::Frame renders via Rml layout and clipped geometry. This is the native font path rather than Raven width, glyph and cursor rules.
 - **JK3SP** · partial · `presentation.menu-text.sp.owner1` · `src/game/jkx/jk3sp/script/Campaign.cpp:jkxCampaign::Draw`. The Academy selection view uses translated strings, glyph metrics and authored menu text regions. Edit-cursor clipping remains unverified.
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2SP** · blocked. The general menu uses retained engine text layout. Gameplay subtitle glyph measurement cannot establish menu text width, paint and clipping.
+- **JK2SP** · partial. `presentation.menu-text.sp.boundary`. ApplyMotion translates bound text and computes dp and relative typography using the viewport text ratio. Runtime::Frame renders via Rml layout and clipped geometry. This is the native font path rather than Raven width, glyph and cursor rules.
 
 ### Implementation presentation-menu-text-scroll
 
 [Scroll wrapped text in a menu](#scope-presentation-menu-text-scroll)
 
-- **JK2MP, JK3SP, JK3MP** · blocked. Interaction::ScrollKey and MoveChoiceScroll control viewport offsets in ui/retained/Interaction.cpp. Wrapped text measurement and line clamping depend on that engine layout, beyond campaign label wrapping.
+- **JK3MP** · partial. `presentation.menu-text-scroll.mp.boundary`. Runtime::PointerWheel handles scrollbar line pulses or advances the closest permitted scroll container. MenuAction applies queued scroll commands. Retained save and MP lists use native viewports. No exact Raven line-breaking and line-index pagination is established.
+- **JK3SP** · partial. `presentation.menu-text-scroll.sp.boundary`. Runtime::PointerWheel handles scrollbar line pulses or advances the closest permitted scroll container. MenuAction applies queued scroll commands. Retained save and MP lists use native viewports. No exact Raven line-breaking and line-index pagination is established.
+- **JK2MP** · partial. `presentation.menu-text-scroll.mp.boundary`. Runtime::PointerWheel handles scrollbar line pulses or advances the closest permitted scroll container. MenuAction applies queued scroll commands. Retained save and MP lists use native viewports. No exact Raven line-breaking and line-index pagination is established.
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2SP** · blocked. Interaction::ScrollKey and MoveChoiceScroll control viewport offsets in ui/retained/Interaction.cpp. Wrapped text measurement and line clamping depend on that engine layout, beyond campaign label wrapping.
+- **JK2SP** · partial. `presentation.menu-text-scroll.sp.boundary`. Runtime::PointerWheel handles scrollbar line pulses or advances the closest permitted scroll container. MenuAction applies queued scroll commands. Retained save and MP lists use native viewports. No exact Raven line-breaking and line-index pagination is established.
 
 ### Implementation presentation-menu-transitions
 
 [Animate menu item transitions](#scope-presentation-menu-transitions)
 
-- **JK2MP, JK3SP, JK3MP** · blocked. Retained layer opacity can change over time, but no binding from a retail item script to a scheduled orbit or per-item rectangle interpolation is established. Campaign camera tracks are independent.
+- **JK3MP** · partial. `presentation.menu-transitions.mp.boundary`. Runtime::RunEvent samples motion at event time and ApplyMotion pushes changed properties to Rml. The retained load and MP modal timelines animate opacity. No Raven named-item orbit or frame-step interpolation equivalence is established.
+- **JK3SP** · partial. `presentation.menu-transitions.sp.boundary`. Runtime::RunEvent samples motion at event time and ApplyMotion pushes changed properties to Rml. The retained load and MP modal timelines animate opacity. No Raven named-item orbit or frame-step interpolation equivalence is established.
+- **JK2MP** · partial. `presentation.menu-transitions.mp.boundary`. Runtime::RunEvent samples motion at event time and ApplyMotion pushes changed properties to Rml. The retained load and MP modal timelines animate opacity. No Raven named-item orbit or frame-step interpolation equivalence is established.
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2SP** · blocked. Retained layer opacity can change over time, but no binding from a retail item script to a scheduled orbit or per-item rectangle interpolation is established. Campaign camera tracks are independent.
+- **JK2SP** · partial. `presentation.menu-transitions.sp.boundary`. Runtime::RunEvent samples motion at event time and ApplyMotion pushes changed properties to Rml. The retained load and MP modal timelines animate opacity. No Raven named-item orbit or frame-step interpolation equivalence is established.
 
 ### Implementation presentation-mod-selection
 
@@ -5475,12 +5504,12 @@ Additional variants reviewed against `2909bd671`
 
 [Constrain turret and mounted views](#scope-presentation-mounted-camera)
 
-- **JK3MP** · blocked. Campaign emplacements do not provide a replicated Academy passenger seat. Verify the MP mounted view once the corresponding controller is present.
+- **JK3MP** · missing. jkxEmplaced::Spawn (7c0f2a830) removes MP guns before control transfer. Neither the mounted muzzle nor the restricted aim origin enters the MP camera path.
 
 Additional variants reviewed against `2909bd671`
 
 - **JK2SP** · partial · `presentation.mounted-camera.sp.owner1` · `src/game/Player.cpp:idPlayer::UpdateViewAngles`. UpdateViewAngles limits jkxEmplaced turn rate and pitch to minus 35 through 30 degrees. AddDriver seeds the initial aim. Full retail constraint and camera alignment remain unverified.
-- **JK2MP** · blocked. jkxEmplaced::Spawn removes the gun in multiplayer. Mounted crosshair and muzzle constraints need an Outcast MP emplacement owner.
+- **JK2MP** · missing. jkxEmplaced::Spawn (7c0f2a830) removes MP guns before control transfer. Neither the mounted muzzle nor the restricted aim origin enters the MP camera path.
 - **JK3SP** · missing. jkxEmplaced::Spawn removes itself outside GAME_JK2, so the turret clamp in UpdateViewAngles cannot serve Academy stationary guns. Ground mount aiming is independent.
 
 ### Implementation presentation-mover-model
@@ -5503,7 +5532,7 @@ Additional variants reviewed against `2909bd671`
 
 [Manage NPC client presentation records](#scope-presentation-npc-client-lifetime)
 
-- **JK3MP** · blocked. ReadAcademyScenery accepts a limited campaign cast. SetupGameModelJK3MP requires player_academy_mp or a roster bot. An independent replicated ET_NPC producer and presentation lifetime for the Siege hazard remain unresolved.
+- **JK3MP** · missing. ReadAcademyScenery admits Siege objectives and relays but omits NPC_monster_rancor. The roster bot uses a player slot. No separate replicated NPC client record is created or retired.
 
 Additional variants reviewed against `2909bd671`
 
@@ -5580,7 +5609,7 @@ After a successful GiveToPlayer, idItem::Pickup sends EVENT_PICKUP through SendP
 
 [Store and compare tournament records](#scope-presentation-postgame-record)
 
-- **JK2MP** · blocked. PublishArenaCampaignDecidedResult requires the offline si_arenaCampaign and relays a result through ui_arenaDecidedResult. A JK2 tournament binding to persistent per-map scores outside the framework campaign remains unverified.
+- **JK2MP** · missing. PublishArenaCampaignDecidedResult returns unless IsArenaCampaignMatch is true. Ordinary JK2MP tournament results therefore do not reach ArenaCampaign persistent storage, and the JK2 per-map best score flow is absent.
 
 ### Implementation presentation-powerup-body
 
@@ -5620,19 +5649,19 @@ Additional variants reviewed against `2909bd671`
 
 [Parse Saga level and team data](#scope-presentation-saga-config)
 
-- **JK2MP** · blocked. GT_SAGA level and team groups require the Outcast Saga mode path. Academy Siege definitions cannot supply those semantics.
+- **JK2MP** · missing. The JK2MP rules dispatch has no Saga mode or team-group importer. SiegeJK3MP reads Academy map metadata only, leaving Saga level configstrings without an owner.
 
 ### Implementation presentation-saga-objective
 
 [Announce Saga objective completion](#scope-presentation-saga-objective)
 
-- **JK2MP** · blocked. Outcast objective messages require GT_SAGA objective events and team-specific message data, outside current JKX match dispatch.
+- **JK2MP** · missing. No Saga objective completion event is produced by JK2MP rules. The objective and relay dispatch in ReadAcademyScenery belongs to Academy Siege only and cannot publish Outcast team messages.
 
 ### Implementation presentation-saga-round
 
 [Announce a Saga round result](#scope-presentation-saga-round)
 
-- **JK2MP** · blocked. Round win and loss notices depend on Outcast Saga round completion and local team schema. Academy Siege uses separate data.
+- **JK2MP** · missing. Q4 match completion reports native team scores. No JK2MP Saga round winner, loser text or per-team outcome state is produced. Academy Siege executes separately.
 
 ### Implementation presentation-save-list
 
@@ -5747,7 +5776,7 @@ Additional variants reviewed against `2909bd671`
 
 [Resolve cvar-indirected menu shaders](#scope-presentation-shader-cvar)
 
-- **JK3MP** · blocked. Game-side Classic material requests resolve names through FindMaterial. A menu script substituting a star-prefixed cvar before shader registration needs a dedicated engine material consumer.
+- **JK3MP** · missing. Renderer::LoadTexture forwards the source directly to EngineHost::LoadMaterial. Only material, repeat, model and additive prefixes are handled before FindMaterial. There is no star-prefixed cvar expansion with a fallback to the original name.
 
 ### Implementation presentation-shield-surface
 
@@ -5766,7 +5795,7 @@ Additional variants reviewed against `2909bd671`
 
 [Resolve Siege portrait resources](#scope-presentation-siege-portrait)
 
-- **JK3MP** · blocked. A class portrait request depends on a working Siege class preview and class-specific assets. Campaign speaker portraits are unrelated.
+- **JK3MP** · missing. ReadAcademyScenery and SiegeSpawnRole handle team starts and objectives. The JK3MP Classic path has no Siege class preview or selected-class portrait request. Campaign dialogue heads use independent actor data.
 
 ### Implementation presentation-siege-radar
 
@@ -5805,7 +5834,7 @@ Additional variants reviewed against `2909bd671`
 
 - **JK2SP** · partial · `presentation.speech-event.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::PlayCombatVoice`. Suspicion and push reactions resolve profile cues on SND_CHANNEL_VOICE. JKX checks cinematic state and team debounce before emission. Event range coverage remains open.
 - **JK3SP** · partial · `presentation.speech-event.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::PlayCombatVoice`. AI reactions suppress chatter during cameras and reserve team time only after playback. This gate is broader than G_SpeechEvent skipping cinematics.
-- **JK3MP** · blocked. G_SpeechEvent is a network NPC voice decision. The MP player event extension handles sentry explosions and saber clashes while jkxNPC::UpdateFace is campaign-only. An Academy MP NPC speech producer has not been established.
+- **JK3MP** · missing. SetupGameModelJK3MP consumes player and bot slots, not NPC class speech events. The Siege creature spawner is omitted and jkxNPC::UpdateFace rejects MP, so neither the class cue nor a speaking NPC enters the client path.
 
 ### Implementation presentation-speech-head-bob
 
@@ -5830,7 +5859,7 @@ Additional variants reviewed against `2909bd671`
 
 [Emit smoke and debris on component loss](#scope-presentation-surface-debris)
 
-- **JK3MP** · blocked. Mounted component damage currently requires a campaign mount. JKX lacks the replicated Academy vehicle surface-loss event needed for MP debris and smoke.
+- **JK3MP** · missing. jkxMount::Spawn rejects multiplayer. Detached vehicle component and debris state (62ddccb1a) never reaches a replicated surface-loss event.
 
 ### Implementation presentation-tag-placement
 
@@ -5843,7 +5872,7 @@ Additional variants reviewed against `2909bd671`
 
 [Time the campaign speaker portrait](#scope-presentation-talk-indicator)
 
-- **JK2SP** · blocked. CG_DrawTalk depends on gameNextTextTime being in the future. The traced OpenJK assignment sets it to the current time. Verify an active retail publisher before interpreting DrawSubtitles without a speaker portrait as a regression.
+- **JK2SP** · inactive. CG_DrawTalk needs gameNextTextTime strictly later than cg.time. In 85f5846 both future writes at cg_text.cpp:132 and :180 sit inside block comments. OpenJK omits those writes. Both retain only the reset to cg.time in cg_draw.cpp. JKX Portrait is reached from Academy menu pages guarded by GAME_JK3, outside the dormant Outcast HUD condition.
 
 ### Implementation presentation-target-beam
 
@@ -5944,23 +5973,23 @@ Additional variants reviewed against `2909bd671`
 
 [Mark vehicle targets and lead points](#scope-presentation-vehicle-brackets)
 
-- **JK3MP** · blocked. The Academy MP vehicle target and replicated trajectory are prerequisites for brackets and lead dots. jkxMount::Spawn rejects network variants.
+- **JK3MP** · missing. jkxMount::Spawn rejects multiplayer. The HUD has no mounted target trajectory or vehicle aim source for brackets and lead dots.
 
 ### Implementation presentation-vehicle-droid
 
 [Place a droid on its vehicle](#scope-presentation-vehicle-droid)
 
-- **JK3MP** · blocked. The Academy campaign mount only accepts one driver slot and rejects MP. No network vehicle attachment for the auxiliary droid is established.
+- **JK3MP** · missing. The supported ground mounts only attach the driver. jkxMount has neither a fighter droidunit joint consumer nor a separate droid occupant. Spawn also rejects MP.
 
 Additional variants reviewed against `2909bd671`
 
-- **JK3SP** · blocked. The converted Academy ground mounts bind the driver in the single seat. No fighter droidunit attachment or auxiliary droid state is available in jkxMount.
+- **JK3SP** · missing. The supported ground mounts only attach the driver. jkxMount has neither a fighter droidunit joint consumer nor a separate droid occupant. Spawn also rejects MP.
 
 ### Implementation presentation-vehicle-fire
 
 [Select a vehicle muzzle effect](#scope-presentation-vehicle-fire)
 
-- **JK3MP** · blocked. Mounted MP firing requires a replicated muzzle selection. Campaign LaunchShot cannot provide this because jkxMount::Spawn rejects MP.
+- **JK3MP** · missing. jkxMount::Spawn rejects multiplayer. LaunchShot has no replicated vehicle muzzle and weapon-bank selection.
 
 Additional variants reviewed against `2909bd671`
 
@@ -5971,26 +6000,29 @@ Additional variants reviewed against `2909bd671`
 [Attach exhaust and vehicle damage cues](#scope-presentation-vehicle-fx)
 
 - **JK3SP** · partial · `presentation.vehicle-fx.sp.owner1` · `src/game/jkx/vehicle/Mount.cpp:jkxMount::UpdateExhaust`. Mount Think evaluates engine state, updates a render model at the exhaust bolts and retires it when inactive. Damage and smoke variants remain unverified.
-- **JK3MP** · blocked. UpdateExhaust is reached through the campaign mount. JK3MP lacks the replicated vehicle and damage state required to select those cues.
+- **JK3MP** · missing. jkxMount::Spawn rejects multiplayer. UpdateExhaust and damage loops cannot receive vehicle speed or damage state over the player snapshots.
 
 ### Implementation presentation-vehicle-impact
 
 [Resolve vehicle weapon impact visuals](#scope-presentation-vehicle-impact)
 
 - **JK3SP** · missing. VehicleShot emits damage, splash, velocity and hull data but inherits emplaced_projectile with empty material impact effects. LaunchShot therefore supplies no weapon-specific impact selection to PlayDetonateEffect.
-- **JK3MP** · blocked. The MP mounted weapon origin and impact identity require the deferred network vehicle system. On-foot traces do not supply those fields.
+- **JK3MP** · missing. jkxMount::Spawn rejects multiplayer. On-foot impact events do not identify a vehicle weapon or its impact binding.
 
 ### Implementation presentation-vehicle-shield
 
 [Gate vehicle shield overlays](#scope-presentation-vehicle-shield)
 
-- **JK3MP** · blocked. The vehicle-specific shield hit timer and visibility require an MP vehicle owner. Player shield feedback tracks a different object.
+- **JK3MP** · missing. jkxMount::Spawn rejects multiplayer. The player shield overlay has no per-vehicle shield timer or vehicle surface.
 
 ### Implementation presentation-view-border
 
 [Fill the unused viewport border](#scope-presentation-view-border)
 
-- **JK2SP, JK2MP, JK3SP, JK3MP** · blocked. CalculateRenderView initializes a full SCREEN_WIDTH by SCREEN_HEIGHT view. Renderer RenderSystem.cpp applies r_screenFraction as a world crop for scaling. A reduced gameplay viewport leaving an exposed border is unproven.
+- **JK3MP** · missing. Raven CG_DrawActive calls CG_TileClear for exposed viewport edges. Q4 r_screenFraction crops and rescales the world target and PopSceneResolutionScale uncrops it before overlays. No reduced in-window gameplay viewport or border tiling pass is offered.
+- **JK3SP** · missing. Raven CG_DrawActive calls CG_TileClear for exposed viewport edges. Q4 r_screenFraction crops and rescales the world target and PopSceneResolutionScale uncrops it before overlays. No reduced in-window gameplay viewport or border tiling pass is offered.
+- **JK2MP** · missing. Raven CG_DrawActive calls CG_TileClear for exposed viewport edges. Q4 r_screenFraction crops and rescales the world target and PopSceneResolutionScale uncrops it before overlays. No reduced in-window gameplay viewport or border tiling pass is offered.
+- **JK2SP** · missing. Raven CG_DrawActive calls CG_TileClear for exposed viewport edges. Q4 r_screenFraction crops and rescales the world target and PopSceneResolutionScale uncrops it before overlays. No reduced in-window gameplay viewport or border tiling pass is offered.
 
 ### Implementation presentation-view-weapon-motion
 
@@ -6016,7 +6048,7 @@ Additional variants reviewed against `2909bd671`
 [Turn walker legs toward locomotion](#scope-presentation-walker-yaw)
 
 - **JK2SP, JK3SP** · missing. DriveATST steers the entire vehicle and selects locomotion. The player_body yaw correction excludes mounted movement, leaving no independent walker leg swing toward travel.
-- **JK2MP** · blocked. The shared mount path rejects multiplayer. Applying CG_ATSTLegsYaw would require a separately animated Outcast MP walker or client prop producer, still unverified.
+- **JK2MP** · missing. Retail cg_players selects an AT-ST rig from teamowner and isATST. JK2MP model selection supplies player and bot rigs, with no walker client state or independent rotating legs. jkxMount rejects multiplayer.
 
 ### Implementation presentation-weapon-media
 
@@ -6060,7 +6092,7 @@ Additional variants reviewed against `2909bd671`
 
 [Record manual zoom transitions](#scope-presentation-zoom-command)
 
-- **JK2MP** · blocked. Outcast MP defines zoom transition handlers, but registration and an active command caller remain unverified. Inventory-driven optics are separate.
+- **JK2MP** · inactive. 85f5846 CG_ConsoleCommand has neither zoom handler and ui_shared comments out +zoom. CG_InitConsoleCommands advertises zoom separately. GENCMD_ZOOM uses ItemUse_Binoculars and playerState.zoomMode, never CG_ZoomDown_f or CG_ZoomUp_f. JKX UseBinoculars and PresentBinoculars (f18c209da) cover that separate item path. OpenJK has no JK2MP module.
 
 ### Implementation presentation-zoom-mask
 
@@ -6157,7 +6189,7 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 - **JK2SP, JK3SP** · Scale each rendered model axis independently · partial · `src/tools/q3converter/Q3Convert.cpp:ReadPlacedModel` · `presentation.model-axis.sp.review1`. ReadPlacedModel parses per-axis or uniform scale for supported scenery. Conversion applies it to model vertices. This leaves dynamic per-axis changes and collision-independent runtime scaling unverified. [Prior evidence](#scope-presentation-model-axis)
 - **JK3MP** · Scale each rendered model axis independently · partial · `src/tools/q3converter/Q3Convert.cpp:ReadPlacedModel` · `presentation.model-axis.mp.review2`. ReadPlacedModel parses per-axis or uniform scale for supported scenery. Conversion applies it to model vertices. This leaves dynamic per-axis changes and collision-independent runtime scaling unverified. [Prior evidence](#scope-presentation-model-axis)
-- **JK2MP** · Scale each rendered model axis independently · blocked. ReadMultiplayerArena and ExportArenaItems do not establish whether Outcast MP scaled entities use a model transform independent of collision. Trace a qualifying nonuniform placement through native conversion. [Prior evidence](#scope-presentation-model-axis)
+- **JK2MP** · missing. JK2MP ReadMultiplayerArena bypasses PrepareCampaignRunners and Academy scenery model placement. Arena item conversion copies angle and position, not modelscale_vec. The native transform never sees that authored nonuniform scale. [Prior evidence](#scope-presentation-model-axis)
 
 ### Review presentation-mover-view
 
@@ -6170,17 +6202,17 @@ These findings trace the remaining open outcomes to active callers or missing de
 - **JK3SP** · Start and clear class-specific movement sounds · partial · `src/game/jkx/jk3sp/ai/RocketTrooper.inl:jkxStormtrooper::FlyStartJK3`. FlyStartJK3 starts the body jet loop and FlyStopJK3 releases flight sound with the movement state. This covers rocket flight, not the full retail class and velocity switch. Bound through `presentation.moving-loops.sp.inline`. [Prior evidence](#scope-presentation-moving-loops)
   - JK3SP · split · different. The flight pair starts and stops the body loop on state changes. Raven polls movement and class, including other actors. The OpenJK default arm adds no such actor to JKX.
   - `G_CheckMovingLoopingSounds → FlyStartJK3, FlyStopJK3`
-- **JK3MP** · Start and clear class-specific movement sounds · blocked. The on-foot MP update has player sound handling but lacks the flying and ground NPC state needed to drive the Academy class-specific moving loops. [Prior evidence](#scope-presentation-moving-loops)
+- **JK3MP** · missing. The player_academy_mp and roster bot paths expose player motion. ReadAcademyScenery (09d498f34) does not spawn the Siege creature or flying NPC classes that select the dedicated loop by motion. [Prior evidence](#scope-presentation-moving-loops)
 
 ### Review presentation-npc-death-effects
 
 - **JK2SP** · Place mechanical destruction effects by NPC class · partial · `src/game/jkx/ai/MouseDroid.cpp:jkxMouseDroid::OnDeath` · `presentation.npc-death-effects.sp.review1`. Mouse droid death plays fx_death at the Q4 actor origin plus four and disables collision. Probe, Sentry and Interrogator have separate OnDeath handlers. Verify offset equivalence with Raven model origins. [Prior evidence](#scope-presentation-npc-death-effects)
-- **JK3SP** · Place mechanical destruction effects by NPC class · blocked. The converted Outcast probe, sentry and interrogator spawn paths reject Academy actors. Class-specific Academy mechanical destruction needs independent actor and FX bindings. [Prior evidence](#scope-presentation-npc-death-effects)
-- **JK3MP** · Place mechanical destruction effects by NPC class · blocked. Academy multiplayer export supplies roster players and bots without the corresponding replicated mechanical NPC class and death event. Player death effects are separate. [Prior evidence](#scope-presentation-npc-death-effects)
+- **JK3SP** · missing. jkxImperialProbe::Spawn removes Academy and MP probes before any death callback. Outcast mechanical destruction and common character death are distinct from the Academy class-selected FX branch. [Prior evidence](#scope-presentation-npc-death-effects)
+- **JK3MP** · missing. jkxImperialProbe::Spawn removes Academy and MP probes before any death callback. Outcast mechanical destruction and common character death are distinct from the Academy class-selected FX branch. [Prior evidence](#scope-presentation-npc-death-effects)
 
 ### Review presentation-proportional-text
 
-- **JK2SP** · Align and style proportional text · blocked. ClassicSelection publishes a localized selector label to the objective GUI. Proportional clipping and alignment of that SP text need the retained GUI painting owner outside the game index. [Prior evidence](#scope-presentation-proportional-text)
+- **JK2SP** · partial. `presentation.proportional-text.sp.boundary`. JK2 ClassicSelection publishes localized selector_weapon_name. remastered_objectives.rui binds selector-weapon-name in lowpixel with explicit line height and nowrap. The retained layout paints the label without Raven proportional glyph metrics and style flags. [Prior evidence](#scope-presentation-proportional-text)
 - **JK2MP, JK3MP** · Align and style proportional text · partial · `src/game/jkx/mp/hud/ClassicHud.cpp:jkxClassicMatchHud::Text` · `presentation.proportional-text.mp.review1`. Classic selectors and match text use BuildHudText glyph extents, center or right alignment, aspect correction, scale and a shadow pass. The full Raven font and style set is not reproduced. [Prior evidence](#scope-presentation-proportional-text)
 - **JK3SP** · Align and style proportional text · partial · `src/game/jkx/mp/hud/ClassicHud.cpp:jkxClassicMatchHud::Text` · `presentation.proportional-text.sp.review2`. Classic selectors and match text use BuildHudText glyph extents, center or right alignment, aspect correction, scale and a shadow pass. The full Raven font and style set is not reproduced. [Prior evidence](#scope-presentation-proportional-text)
 
@@ -6223,7 +6255,8 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 ### Review presentation-static-visibility
 
-- **JK3SP, JK3MP** · Cull client static models before submission · blocked. ReadAcademyScenery emits placed models for native rendering. Portal culling after idEntity::Present submits them lies outside the game index. Verify scene visibility and radius-adjusted distance rejection against the renderer. [Prior evidence](#scope-presentation-static-visibility)
+- **JK3MP** · partial. `presentation.static-visibility.mp.boundary`. idEntity::Present submits the static entity. AddAreaEntityRefs calls CullEntityByPortals on its reference bounds against native portal planes. This supplies area and frustum rejection without Raven radius-adjusted range checks. [Prior evidence](#scope-presentation-static-visibility)
+- **JK3SP** · partial. `presentation.static-visibility.sp.boundary`. idEntity::Present submits the static entity. AddAreaEntityRefs calls CullEntityByPortals on its reference bounds against native portal planes. This supplies area and frustum rejection without Raven radius-adjusted range checks. [Prior evidence](#scope-presentation-static-visibility)
 
 ### Review presentation-view-selection
 
@@ -6242,7 +6275,8 @@ These findings trace the remaining open outcomes to active callers or missing de
 ### Review presentation-emplaced-health
 
 - **JK2SP** · Draw mounted gun health · partial · `src/game/jkx/hud/ClassicHudJK2.cpp:jkxClassicHud::DrawClassicEmplaced` · `presentation.emplaced-health.sp.review1`. DrawHUD calls DrawClassicEmplaced for the stationary seat. It chooses the damageable gun health or the player health fallback. Authored maximum and damage updates require verification. [Prior evidence](#reverse-presentation-emplaced-health)
-- **JK3SP, JK3MP** · Draw mounted gun health · blocked. The stationary gun rejects Academy actors and MP. The E-Web and Academy SP gun health source cannot be verified through the supported walker HUD. [Prior evidence](#reverse-presentation-emplaced-health)
+- **JK3MP** · missing. jkxEmplaced::Spawn (7c0f2a830) removes non-Outcast SP or network placements before health publication. Neither the Academy gun nor the E-Web supplies the mounted health data for Classic. [Prior evidence](#reverse-presentation-emplaced-health)
+- **JK3SP** · missing. jkxEmplaced::Spawn (7c0f2a830) removes non-Outcast SP or network placements before health publication. Neither the Academy gun nor the E-Web supplies the mounted health data for Classic. [Prior evidence](#reverse-presentation-emplaced-health)
 
 ### Review presentation-inventory-command
 
@@ -6270,7 +6304,7 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 - **JK2SP** · Show vehicle condition and available resources · partial · `src/game/jkx/hud/ClassicHudJK3.cpp:jkxClassicHud::DrawVehicleHud` · `presentation.vehicle-gauges.sp.review1`. DrawHUD dispatches mounted players to DrawVehicleHud. Outcast uses combined player and walker health against their combined maxima. Verify legacy damage updates separately. [Prior evidence](#reverse-presentation-vehicle-gauges)
 - **JK3SP** · Show vehicle condition and available resources · partial · `src/game/jkx/hud/ClassicHudJK3.cpp:jkxClassicHud::DrawVehicleHud` · `presentation.vehicle-gauges.sp.review1`. DrawHUD routes mounts to a legacy health display or Academy health, speed, turbo and primary ammunition ticks. Fighter shield gauges and unsupported equipment remain outside this path. [Prior evidence](#reverse-presentation-vehicle-gauges)
-- **JK3MP** · Show vehicle condition and available resources · blocked. jkxMount rejects multiplayer. DrawVehicleHud requires a mounted actor, so linked weapon and vehicle resource feedback depend on replicated vehicle state. [Prior evidence](#reverse-presentation-vehicle-gauges)
+- **JK3MP** · missing. jkxMount::Spawn rejects multiplayer. DrawVehicleHud has no mounted driver or authoritative vehicle resources and linked weapons. [Prior evidence](#reverse-presentation-vehicle-gauges)
 
 ### Review presentation-weapon-discharge
 
