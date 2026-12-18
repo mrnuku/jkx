@@ -748,3 +748,7 @@ Distinguish spawn registration from runtime behavior. JK2MP frees light entities
 - new `vehicle.turret-aim` · JK3MP × 5 · `VEH_TurretAim`, `VEH_TurretCheckFire`, `VEH_TurretThink`. Select, track and fire at vehicle turret targets.
 - new `vehicle.turret-passenger` · JK3MP × 1 · `VEH_TurretObeyPassengerControl`. Transfer turret control to a passenger.
 - supporting `world.effects` · JK2MP × 3, JK3MP × 3 · `fx_runner_link`, `fx_runner_think`, `fx_runner_use`. Link and fire map FX runners under multiplayer callbacks.
+
+### Retail assignment corrections
+
+The two campaign SP_trigger_bidirectional callbacks free the entity. The proposed directional crossing exists only in comments. Academy MP also frees misc_model_static, terrain and misc_weather_zone on the game side. The two Academy SP eweb_pain and eweb_die definitions move from world.emplacement-damage to weapon.eweb-damage. The three remaining handlers serve the fixed gun.

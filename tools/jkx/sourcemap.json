@@ -30276,7 +30276,6 @@
       "reason": "Maintain save naming and the selected entry while rebuilding and sorting the save list.",
       "evidence": "jkx-systems-source-inventory.md#retail-first-frontend",
       "definitions": [
-        "jk3mp/ui/ui_main.c:GetMonthAbbrevString",
         "jk3sp/ui/ui_main.cpp:CreateNextSaveName",
         "jk3sp/ui/ui_main.cpp:ReadSaveDirectory",
         "jk3sp/ui/ui_main.cpp:UI_AdjustSaveGameListBox",
@@ -30284,6 +30283,15 @@
         "jk3sp/ui/ui_main.cpp:UI_SortSaveGames"
       ],
       "proposal": "presentation.save-list"
+    },
+    {
+      "disposition": "new",
+      "reason": "UI_StartServerRefresh formats the server browser refresh timestamp.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-frontend",
+      "definitions": [
+        "jk3mp/ui/ui_main.c:GetMonthAbbrevString"
+      ],
+      "proposal": "presentation.server-refresh"
     },
     {
       "disposition": "new",
@@ -54313,11 +54321,19 @@
       "definitions": [
         "jk3sp/game/g_emplaced.cpp:emplaced_blow",
         "jk3sp/game/g_emplaced.cpp:emplaced_gun_die",
-        "jk3sp/game/g_emplaced.cpp:emplaced_gun_pain",
+        "jk3sp/game/g_emplaced.cpp:emplaced_gun_pain"
+      ],
+      "proposal": "world.emplacement-damage"
+    },
+    {
+      "disposition": "new",
+      "reason": "E-Web pain and death callbacks belong to deployable damage, separate from fixed guns.",
+      "evidence": "jkx-world-source-inventory.md#retail-first-entities",
+      "definitions": [
         "jk3sp/game/g_emplaced.cpp:eweb_die",
         "jk3sp/game/g_emplaced.cpp:eweb_pain"
       ],
-      "proposal": "world.emplacement-damage"
+      "proposal": "weapon.eweb-damage"
     },
     {
       "disposition": "new",
@@ -54837,7 +54853,7 @@
     },
     {
       "disposition": "new",
-      "reason": "Apply authored model scale, orientation and offset when admitting a static model.",
+      "reason": "Academy SP sets up a static model. The MP game callback frees the entity.",
       "evidence": "jkx-world-source-inventory.md#retail-first-entities",
       "definitions": [
         "jk3mp/game/g_misc.c:SP_misc_model_static",
@@ -56041,7 +56057,7 @@
     },
     {
       "disposition": "new",
-      "reason": "Route a crossing based on direction of travel.",
+      "reason": "Both SP spawn callbacks immediately free the trigger. Directional crossing logic is commented out.",
       "evidence": "jkx-world-source-inventory.md#retail-first-entities",
       "definitions": [
         "jk2sp/game/g_trigger.cpp:SP_trigger_bidirectional",

@@ -681,3 +681,7 @@ A missing key can permit a restart while failing an existence-sensitive completi
 - **JK3MP** · applies · Distinguish a missing timer from an expired timer. Done admits absence and Done2 rejects it. Compare the strict deadline before permitting restart. `game/g_timer.c:TIMER_Done`, `game/g_timer.c:TIMER_Done2`, `game/g_timer.c:TIMER_Exists`, `game/g_timer.c:TIMER_Get`, `game/g_timer.c:TIMER_GetExisting`, `game/g_timer.c:TIMER_Set`, `game/g_timer.c:TIMER_Start`
 
 Discovery evidence in [retail first services](jkx-systems-source-inventory.md#retail-first-services).
+
+### Retail assignment corrections
+
+Academy MP UI_StartServerRefresh uses GetMonthAbbrevString to format the server browser timestamp. Move this anchor from presentation.save-list to presentation.server-refresh and keep the five campaign save handlers together.

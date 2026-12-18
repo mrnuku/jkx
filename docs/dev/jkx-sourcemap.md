@@ -79,11 +79,11 @@ Counts use the proposed decision's subsystem. A proposal with definitions in sev
 | player | 12 | 7 | 18 | 15 | 24 |
 | combat | 7 | 7 | 9 | 9 | 13 |
 | world | 80 | 40 | 94 | 70 | 108 |
-| presentation | 84 | 118 | 122 | 149 | 205 |
+| presentation | 84 | 118 | 122 | 148 | 205 |
 | npc | 90 | 0 | 129 | 104 | 145 |
 | jedi | 0 | 0 | 7 | 1 | 7 |
 | saber | 1 | 3 | 46 | 43 | 56 |
-| weapon | 24 | 21 | 25 | 30 | 42 |
+| weapon | 24 | 21 | 26 | 30 | 42 |
 | force | 1 | 4 | 2 | 4 | 6 |
 | mission | 62 | 1 | 62 | 42 | 67 |
 | network | 1 | 5 | 1 | 7 | 8 |
