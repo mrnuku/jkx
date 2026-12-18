@@ -372,9 +372,9 @@ The three columns partition the unmapped total above. Pending means at least one
 | Variant | Reviewed missing | Reviewed blocked | Pending |
 |---|---:|---:|---:|
 | jk2mp | 26 | 3 | 166 |
-| jk2sp | 12 | 1 | 223 |
-| jk3mp | 132 | 26 | 481 |
-| jk3sp | 37 | 10 | 329 |
+| jk2sp | 45 | 22 | 169 |
+| jk3mp | 178 | 121 | 340 |
+| jk3sp | 95 | 30 | 251 |
 
 
 ## Source reconciliation
@@ -383,10 +383,10 @@ Schema 4 tracks three independent reviews per variant. Counts below are pending 
 
 | Variant | Structure | Call tree | Behavior | Any pending | Of which excluded |
 |---|---:|---:|---:|---:|---:|
-| JK2SP | 950 | 949 | 484 | 951 | 396 |
+| JK2SP | 897 | 895 | 463 | 897 | 396 |
 | JK2MP | 958 | 956 | 688 | 958 | 601 |
-| JK3SP | 917 | 913 | 320 | 917 | 220 |
-| JK3MP | 934 | 933 | 443 | 935 | 231 |
+| JK3SP | 839 | 835 | 300 | 839 | 220 |
+| JK3MP | 794 | 792 | 348 | 794 | 231 |
 
 Use `python tools/jkx/sourcemap.py --audit` for the queue keyed by variant and responsibility. Each axis starts as `pending`. Replace only reviewed axes with an object containing `result`, `notes` and an `evidence` report heading (file.md#anchor). For excluded rows confirm the exclusion with result `excluded`. Reopen a review by resetting that axis to `pending`. For an ownerless blocked outcome, use `blocked` only on axes with an evidenced dependency preventing comparison. Identify the dependency and the unavailable decision in the notes. Leave uninvestigated axes pending.
 
