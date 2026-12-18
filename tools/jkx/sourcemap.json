@@ -26849,6 +26849,62 @@
       "decision": "Clamp initial ammunition and gate post-physics fire processing on active occupied weapon state."
     }
   ],
+  "reverseConsolidation": {
+    "player.kick-flip-contact": {
+      "target": "player.kick-flip-contact",
+      "reference": "jkx-player-source-inventory.md#reverse-player-kick-flip-contact",
+      "definitions": [
+        "src/game/jkx/jk2mp/Movement.h:KickFlipDamage",
+        "src/game/jkx/jk2mp/Movement.h:KickFlipKnockdown",
+        "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ForceKickFlip"
+      ]
+    },
+    "player.saber-gait": {
+      "target": "player.saber-gait",
+      "reference": "jkx-player-source-inventory.md#reverse-player-saber-gait",
+      "definitions": [
+        "src/game/jkx/jk3sp/Movement.h:SaberGaitJK3"
+      ]
+    },
+    "player.saber-speed": {
+      "target": "player.saber-speed",
+      "reference": "jkx-player-source-inventory.md#reverse-player-saber-speed",
+      "definitions": [
+        "src/game/jkx/jk3sp/weapon/Saber.inl:LeapingSaberAnim",
+        "src/game/jkx/jk3sp/weapon/Saber.inl:SpinningTransitionJK3",
+        "src/game/jkx/sp/MovementSpeed.h:ClientAlterSpeed",
+        "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::MovementSpeed"
+      ]
+    },
+    "vehicle.pilot-traffic": {
+      "target": "vehicle.pilot",
+      "reference": "jkx-vehicle-source-inventory.md#reverse-vehicle-pilot-traffic",
+      "definitions": [
+        "src/game/jkx/jk3sp/vehicle/Movement.h:PilotBrakeForTurn",
+        "src/game/jkx/jk3sp/vehicle/Movement.h:PilotFollowSpeed",
+        "src/game/jkx/jk3sp/vehicle/Pilot.inl:PilotAvoidObstacles",
+        "src/game/jkx/jk3sp/vehicle/Pilot.inl:PilotCrossingTraffic",
+        "src/game/jkx/jk3sp/vehicle/Pilot.inl:PilotPassOpposing"
+      ]
+    },
+    "vehicle.strafe-ram": {
+      "target": "vehicle.strafe-ram",
+      "reference": "jkx-vehicle-source-inventory.md#reverse-vehicle-strafe-ram",
+      "definitions": [
+        "src/game/jkx/jk3sp/vehicle/Movement.h:CanStrafeRam",
+        "src/game/jkx/jk3sp/vehicle/Speeder.inl:jkxMount::StartStrafeRam",
+        "src/game/jkx/jk3sp/vehicle/Speeder.inl:jkxMount::StrafeRam"
+      ]
+    },
+    "vehicle.weapon-recharge": {
+      "target": "vehicle.weapon-recharge",
+      "reference": "jkx-vehicle-source-inventory.md#reverse-vehicle-weapon-recharge",
+      "definitions": [
+        "src/game/jkx/vehicle/Mount.cpp:jkxMount::FireVehicleWeapon",
+        "src/game/jkx/vehicle/Mount.cpp:jkxMount::UpdateWeapons"
+      ]
+    }
+  },
   "responsibilities": [
     {
       "id": "network.academy-owner",
@@ -982283,6 +982339,346 @@
           "status": {
             "rule": "open"
           }
+        }
+      }
+    },
+    {
+      "id": "player.kick-flip-contact",
+      "area": "player",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Resolve kick-flip impact damage and eligible knockdown after movement"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-player-source-inventory.md#reverse-player-kick-flip-contact",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Campaign acrobatics do not use the network forceKickFlip consumer."
+        },
+        "jk2mp": {
+          "reference": "jkx-player-source-inventory.md#reverse-player-kick-flip-contact",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.c:ClientThink_real"
+          ],
+          "notes": "Consume the one-based victim and resolve the impact on the server.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_active.c:ClientThink_real"
+          ]
+        },
+        "jk3sp": {
+          "reference": "jkx-player-source-inventory.md#reverse-player-kick-flip-contact",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy campaign kick traces have their own combat owner."
+        },
+        "jk3mp": {
+          "reference": "jkx-player-source-inventory.md#reverse-player-kick-flip-contact",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.c:ClientThink_real"
+          ],
+          "notes": "Resolve the queued contact against a valid opponent and clear the pending victim.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_active.c:ClientThink_real"
+          ]
+        }
+      }
+    },
+    {
+      "id": "player.saber-gait",
+      "area": "player",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Select Academy dual and staff locomotion clips from active blade configuration"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-player-source-inventory.md#reverse-player-saber-gait",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Single-hilt gait has no dual or staff branch."
+        },
+        "jk2mp": {
+          "reference": "jkx-player-source-inventory.md#reverse-player-saber-gait",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast prediction lacks Academy styles."
+        },
+        "jk3sp": {
+          "reference": "jkx-player-source-inventory.md#reverse-player-saber-gait",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.cpp:PM_Footsteps"
+          ],
+          "notes": "Select dual or staff movement according to the active saber state.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/bg_pmove.cpp:PM_Footsteps"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-player-source-inventory.md#reverse-player-saber-gait",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.c:PM_Footsteps"
+          ],
+          "notes": "Prediction uses style and holster state to choose ordinary or extended gait.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/bg_pmove.c:PM_Footsteps"
+          ]
+        }
+      }
+    },
+    {
+      "id": "player.saber-speed",
+      "area": "player",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Apply saber attack and direction restrictions to movement speed"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-player-source-inventory.md#reverse-player-saber-speed",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.cpp:ClientThink_real"
+          ],
+          "notes": "Scale backward strikes and saber attack movement before simulation.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_active.cpp:ClientThink_real"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-player-source-inventory.md#reverse-player-saber-speed",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.c:BG_AdjustClientSpeed"
+          ],
+          "notes": "Apply attack slowdown to the command using shared prediction state.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/bg_pmove.c:BG_AdjustClientSpeed"
+          ]
+        },
+        "jk3sp": {
+          "reference": "jkx-player-source-inventory.md#reverse-player-saber-speed",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.cpp:ClientAlterSpeed"
+          ],
+          "notes": "Include extended styles and special transition restrictions.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_active.cpp:ClientAlterSpeed"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-player-source-inventory.md#reverse-player-saber-speed",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.c:BG_AdjustClientSpeed"
+          ],
+          "notes": "Apply attack limits and per-hilt movement scaling.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/bg_pmove.c:BG_AdjustClientSpeed"
+          ]
+        }
+      }
+    },
+    {
+      "id": "vehicle.strafe-ram",
+      "area": "vehicle",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Turn a brief lateral input into a speeder ram"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-vehicle-source-inventory.md#reverse-vehicle-strafe-ram",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "No rideable speeder."
+        },
+        "jk2mp": {
+          "reference": "jkx-vehicle-source-inventory.md#reverse-vehicle-strafe-ram",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "No speeder command path."
+        },
+        "jk3sp": {
+          "reference": "jkx-vehicle-source-inventory.md#reverse-vehicle-strafe-ram",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/SpeederNPC.cpp:VEH_StartStrafeRam@1"
+          ],
+          "notes": "Test approach speed and start the requested directional ram.",
+          "classification": "exclusive",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/SpeederNPC.cpp:VEH_StartStrafeRam@1"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-vehicle-source-inventory.md#reverse-vehicle-strafe-ram",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "SpeederNPC.c retains a VEH_StartStrafeRam stub returning qfalse with no game caller."
+        }
+      }
+    },
+    {
+      "id": "vehicle.weapon-recharge",
+      "area": "vehicle",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Replenish mounted ammunition on the weapon recharge deadline"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-vehicle-source-inventory.md#reverse-vehicle-weapon-recharge",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Fixed AT-ST weapons have no configurable vehicle recharge bank."
+        },
+        "jk2mp": {
+          "reference": "jkx-vehicle-source-inventory.md#reverse-vehicle-weapon-recharge",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Emplacements use separate ammunition policy."
+        },
+        "jk3sp": {
+          "reference": "jkx-vehicle-source-inventory.md#reverse-vehicle-weapon-recharge",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_vehicles.cpp:Update"
+          ],
+          "notes": "Advance ammunition when the configured recharge interval elapses.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_vehicles.cpp:Update"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-vehicle-source-inventory.md#reverse-vehicle-weapon-recharge",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_vehicles.c:Update"
+          ],
+          "notes": "Compare server command time with the weapon bank deadline and enforce the profile cap.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_vehicles.c:Update"
+          ]
         }
       }
     }
