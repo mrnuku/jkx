@@ -48,9 +48,44 @@ class DashboardTest(unittest.TestCase):
         self.assertIn(".tmp/sourcemap/", compact)
 
     def approve(self):
+        self.row["reviewed"] = self.row["source"].copy()
         audit = {}
         self.evaluate(audit)
         self.data["approvedScope"]["jk2sp"] = audit["jk2sp"]["scope"]
+
+    def test_discovery_separates_candidates_helpers_and_proposals(self):
+        variant = "jk2sp"
+        root = sourcemap.ROOTS[variant]
+        for name in ("Helper", "New", "Unused", "Engine", "Inactive"):
+            self.records[variant][root + "jump", 1, name] = ("player", "X" if name == "Inactive" else "U")
+        base = dict(evidence="jkx-player-source-inventory.md#outcast-single-player-reconciliation",
+                    reason="Checked caller and state.")
+        rules = self.data["discovery"] = {variant: {
+            "jump:Helper": dict(base, disposition="supporting", parent="player.jump"),
+            "jump:New": dict(base, disposition="new", proposal="player.wall"),
+            "jump:Unused": dict(base, disposition="excluded"),
+            "jump:Engine": dict(base, disposition="native", owner="src/player:Jump")}}
+        mapped, reviewed, scores, *_ = self.evaluate()
+        found = sourcemap.discovery.classify(sourcemap, self.data, {}, self.records, mapped, reviewed)
+        calls = {(root + "jump", 1, "Check"): {"New"}}
+        report = sourcemap.discovery.export(sourcemap, self.data, found, {}, calls)
+        self.assertEqual(report["summary"][variant], dict.fromkeys(sourcemap.discovery.DISPOSITIONS, 1)
+                         | {"total": 6, "resolved": 4})
+        self.assertTrue(report["queue"][0]["proposed"])
+        self.assertEqual(report["queue"][0]["related"], ["player.jump"])
+        self.assertEqual(report["definitions"]["jk2sp/jump:New"]["assigned"], [])
+        self.assertEqual(report["queue"][1]["variants"], 4)
+        self.assertEqual(scores[variant]["player"]["total"], 3)
+        self.approve()
+        with self.assertRaisesRegex(ValueError, "unresolved"):
+            self.evaluate()
+        rules[variant]["jump:Helper"]["parent"] = "player.unknown"
+        with self.assertRaisesRegex(ValueError, "Invalid parent"):
+            self.evaluate()
+        del rules[variant]["jump:Helper"]
+        rules[variant]["jump:Move"] = dict(base, disposition="excluded")
+        with self.assertRaisesRegex(ValueError, "Conflicting"):
+            self.evaluate()
 
     def test_independent_reviews_do_not_change_scores_or_scope(self):
         before, after = {}, {}
