@@ -3044,7 +3044,7 @@ Discovery evidence in [retail first frontend](jkx-systems-source-inventory.md#re
 
 ### Scope presentation-matrix-trail
 
-**Blend action afterimages over time** · `presentation.matrix-trail`
+**Stage a timed combat camera orbit** · `presentation.matrix-trail`
 
 A timed sequence of model poses differs from changing simulation speed.
 
@@ -4123,7 +4123,7 @@ Discovery evidence in [retail first presentation](jkx-presentation-source-invent
 
 ### Scope presentation-transport-shell
 
-**Draw a pulsating transport shell** · `presentation.transport-shell`
+**Pulse an unlit returning player saber** · `presentation.transport-shell`
 
 A conditional overlay follows base submission independently of powerup icons or actual transport.
 
@@ -4419,3 +4419,1332 @@ Magnification changes visible overlays independently of accepting a zoom request
 - **JK3MP** · applies · CG_DrawZoomMask - Render scope or binocular overlays by active zoom state and magnification, distinct from goggles inventory ownership. `cgame/cg_draw.c:CG_DrawZoomMask`
 
 Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+## Retail-first implementation review
+
+Source comparison against `3f31f11e2`. Each block names the primary implementation under review. The linked scope lists the retail functions and variant exclusions. A primary owner does not establish a one-to-one binding for every helper. Runtime tests and unconfirmed axes remain separate.
+
+### Implementation presentation-action-camera
+
+[Frame special attacks in third person](#scope-presentation-action-camera)
+
+- **JK3MP** · missing. CalculateRenderView chooses the ordinary third-person offset. Its chase branch does not try a saber-special action viewpoint first.
+
+### Implementation presentation-action-timer
+
+[Display a timed local action bar](#scope-presentation-action-timer)
+
+- **JK3MP** · missing. DrawHUDJK3 and DrawMatch display meters and match deadlines without the local event-driven generic action timer.
+
+### Implementation presentation-actor-face
+
+[Select speech and blink facial poses](#scope-presentation-actor-face)
+
+- **JK2SP, JK3SP** · partial · `presentation.actor-face.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::UpdateFace`. AI Think selects FACE_TALK levels from voice amplitude or death on compatible campaign heads. Blink coverage and head-extension skins remain separate.
+- **JK3MP** · blocked. Client prediction calls CheckBlink only on a live animation path and requires a blink clip and eyelid channel. SetupGameModelJK3MP resolves bodies and skins while jkxNPC::UpdateFace rejects MP. No network rig with a usable face and blink binding has been verified.
+
+### Implementation presentation-actor-icons
+
+[Place player status sprites](#scope-presentation-actor-icons)
+
+- **JK2MP, JK3MP** · missing. Network isLagged is read into the player and drives local HUD feedback. idActor::Present draws shock and glow and the player model, and DrawMatch renders team rows. Neither places a talk or connection sprite over the remote head.
+
+### Implementation presentation-actor-lerp
+
+[Seed and advance actor animation interpolation](#scope-presentation-actor-lerp)
+
+- **JK2SP, JK3SP** · partial · `presentation.actor-lerp.sp.owner1` · `src/game/anim/Anim_Blend.cpp:idAnimator::CreateFrame`. UpdateAnimation samples and blends active channels on the native animator. Raven discontinuity resets and first-frame conditions remain unverified.
+- **JK2MP, JK3MP** · partial · `presentation.actor-lerp.mp.owner2` · `src/game/anim/Anim_Blend.cpp:idAnimator::CreateFrame`. UpdateAnimation samples and blends active channels on the native animator. Raven discontinuity resets and first-frame conditions remain unverified.
+
+### Implementation presentation-actor-radius
+
+[Choose the render radius for an entity](#scope-presentation-actor-radius)
+
+- **JK3MP** · blocked. CG_RadiusForCent supplies both scene radius and radar bracket sizing. Native animated entities compute frame bounds in UpdateAnimation, but the JK3MP class and vehicle g2radius source and bracket consumer are not present in the player snapshot path.
+
+### Implementation presentation-actor-shadow
+
+[Choose actor shadow projection](#scope-presentation-actor-shadow)
+
+- **JK2SP, JK3SP** · partial · `presentation.actor-shadow.sp.owner1` · `src/game/Player.cpp:idPlayer::DrawShadow`. Think and MP prediction select player and head shadow suppression by view and settings. Native light shadows replace Raven ground projection.
+- **JK2MP, JK3MP** · partial · `presentation.actor-shadow.mp.owner2` · `src/game/Player.cpp:idPlayer::DrawShadow`. Think and MP prediction select player and head shadow suppression by view and settings. Native light shadows replace Raven ground projection.
+
+### Implementation presentation-actor-shock
+
+[Attach electric arcs to the victim](#scope-presentation-actor-shock)
+
+- **JK2SP, JK3SP** · partial · `presentation.actor-shock.sp.owner1` · `src/game/jkx/ai/ActorShock.h:PresentActorShock@1`. idActor::Present consumes shockedUntil through the shared helper and randomizes electric overlays and crackle. Bolt-sampled arcs remain unconfirmed.
+- **JK3MP** · partial · `presentation.actor-shock.mp.owner2` · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::PresentShock`. Present deduplicates electrification per frame, uses predicted life and deadline and applies an overlay. This does not establish Raven skeleton bolt arcs.
+
+### Implementation presentation-actor-splash
+
+[Place a wake at the water surface](#scope-presentation-actor-splash)
+
+- **JK2SP, JK3SP** · partial · `presentation.actor-splash.sp.owner1` · `src/game/Player.cpp:idPlayer::UpdateLiquid`. Crossing into or out of liquid requests fx_splash at the surface. Continuous wading ripples and the cue definition still need comparison.
+- **JK2MP, JK3MP** · partial · `presentation.actor-splash.mp.owner2` · `src/game/Player.cpp:idPlayer::UpdateLiquid`. Think compares water-level transitions server-side and requests broadcast fx_splash near body mid-height on entry or exit (22159d559). Availability depends on liquid declarations. Continuous surface wake placement differs.
+
+### Implementation presentation-animated-prop
+
+[Initialize and update animated map props](#scope-presentation-animated-prop)
+
+- **JK3MP** · blocked. ReadAcademyScenery accepts externally animated misc_model_breakable under strict flags and emits func_static plus model_frames. The frame setter in Misc.cpp requires CampaignTitle JK3, leaving no established MP playback consumer.
+
+### Implementation presentation-animation-cues
+
+[Resolve frame-triggered animation cues](#scope-presentation-animation-cues)
+
+- **JK2SP, JK3SP** · partial · `presentation.animation-cues.sp.owner1` · `src/game/anim/Anim_Blend.cpp:idAnimator::ServiceAnims`. UpdateAnimation runs frame commands between two simulation times. Which imported animation events survive per rig needs review.
+- **JK3MP** · partial · `presentation.animation-cues.mp.owner2` · `src/game/anim/Anim_Blend.cpp:idAnimator::ServiceAnims`. UpdateAnimation runs frame commands between two simulation times. Which imported animation events survive per rig needs review.
+
+### Implementation presentation-arena-list
+
+[Filter selectable arenas by game type](#scope-presentation-arena-list)
+
+- **JK2MP, JK3MP** · partial · `presentation.arena-list.mp.owner1` · `src/game/MultiplayerGame.cpp:idMultiplayerGame::RetainedVoteChoices`. The vote draft filters available map declarations with mapDatabase.Supports. Local arena preview eligibility remains separate.
+
+### Implementation presentation-attack-camera
+
+[Adjust camera distance and orbit for leg moves](#scope-presentation-attack-camera)
+
+- **JK3SP** · missing. CalculateRenderView uses fixed chase distance and angle controls. Academy leg-clip orbit and pullback are absent from this path.
+
+### Implementation presentation-auto-switch
+
+[Configure pickup auto-switch preference](#scope-presentation-auto-switch)
+
+- **JK2MP, JK3MP** · blocked. Q4 exposes ui_autoSwitch values 0–2 in src/ui/UserInterfaceRetained.cpp and idPlayer::AutoSwitchOnPickup consumes them. Menu cycling and labels belong to the unindexed engine control, separate from pickup policy.
+
+### Implementation presentation-beam-render
+
+[Submit an entity beam from its endpoints](#scope-presentation-beam-render)
+
+- **JK2SP, JK3SP** · partial · `presentation.beam-render.sp.owner1` · `src/game/jkx/weapon/DeployedCharge.cpp:jkxDeployedCharge::Present`. TraceLaserTrap updates beamEnd. Present emits an active deployment beam with endpoint shader parameters and removes stale handles. This is a concrete entity beam producer, not general acceptance of all map beam classes.
+- **JK2MP, JK3MP** · partial · `presentation.beam-render.mp.owner2` · `src/game/jkx/weapon/DeployedCharge.cpp:jkxDeployedCharge::Present`. TraceLaserTrap updates beamEnd. Present emits an active deployment beam with endpoint shader parameters and removes stale handles. This is a concrete entity beam producer, not general acceptance of all map beam classes.
+
+### Implementation presentation-blood-effects
+
+[Gate gibs on the blood setting](#scope-presentation-blood-effects)
+
+- **JK2MP** · missing. ReadFromSnapshot calls ClientGib for overkill. ClientGib checks a per-entity gib key and freeze mode. That is not the blood preference gate and player_outcast_mp supplies no such selection.
+
+### Implementation presentation-bolt-surface-removal
+
+[Retire an attached model surface](#scope-presentation-bolt-surface-removal)
+
+- **JK2SP, JK3SP** · blocked. OpenJK declares G_SetBoltSurfaceRemoval but the JK2 missile call is commented and neither SP game supplies a verified live registration. Verify the pinned release or indirect trigger before treating HideSurface as an equivalent.
+
+### Implementation presentation-bot-list
+
+[Resolve selectable bots by name or number](#scope-presentation-bot-list)
+
+- **JK2MP, JK3MP** · missing. Session_menu.cpp publishes count and createBotSkill for hosting. PublishRetainedPlayers enumerates connected clients and rvBotManager picks names at spawn. Neither menu offers retail roster selection by name or number.
+
+### Implementation presentation-breath-puff
+
+[Emit visible breath under actor conditions](#scope-presentation-breath-puff)
+
+- **JK3SP** · partial · `presentation.breath-puff.sp.owner1` · `src/game/Player.cpp:idPlayer::SetLiquidBubbles`. UpdateLiquid enters and leaves head-deep water and requests a looping effect on a head joint with a body fallback. This covers submerged bubbles if the liquid declaration supplies them, not timed cold breath or the retail head-front tag.
+
+### Implementation presentation-camera-shake
+
+[Broadcast local camera shake](#scope-presentation-camera-shake)
+
+- **JK2MP, JK3MP** · missing. StartCameraShake is local to the charging weapon or a campaign script. ClientProcessReliableMessage handles damage and sounds without a matching radius-based camera shake request. Sound shake is a separate path.
+
+### Implementation presentation-campaign-active-powers
+
+[Draw campaign power activity](#scope-presentation-campaign-active-powers)
+
+- **JK3SP** · missing. DrawHUDJK3 draws Force reserves and a transient power selector. The sustained campaign active-power icon list is absent.
+
+### Implementation presentation-campaign-ammo-warning
+
+[Trigger campaign ammunition warnings](#scope-presentation-campaign-ammo-warning)
+
+- **JK2SP** · missing. DrawHUDJK2 changes number color when empty. The standalone campaign warning text and cg_drawAmmoWarning gate are absent.
+- **JK3SP** · missing. Classic meters show current ammunition but do not evaluate the SP lowAmmoWarning text gate or its warning setting.
+
+### Implementation presentation-campaign-binocular-toggle
+
+[Arbitrate campaign binocular toggling](#scope-presentation-campaign-binocular-toggle)
+
+- **JK2SP, JK3SP** · implemented · `presentation.campaign-binocular-toggle.sp.owner1` · `src/game/gamesys/SysCmds.cpp:Cmd_AdjustOptics_f`. Registered use_electrobinoculars rejects cinematic, active camera and vehicle states, clears competing optics and initializes FOV on toggle.
+
+### Implementation presentation-campaign-item-pose
+
+[Orient world pickups in campaign play](#scope-presentation-campaign-item-pose)
+
+- **JK2SP, JK3SP** · partial · `presentation.campaign-item-pose.sp.owner1` · `src/game/Item.cpp:idItem::GetPhysicsToVisualTransform`. Item presentation offsets and rotates spinning models by native time. Check per-definition spin flags and authored weapon orientation.
+
+### Implementation presentation-campaign-model-media
+
+[Register campaign character render media](#scope-presentation-campaign-model-media)
+
+- **JK2SP** · partial · `presentation.campaign-model-media.sp.owner1` · `src/tools/q3converter/Q3Convert.cpp:ExportJK2KylePresentation`. player_kyle inherits kyle_presentation plus player_humanoid. The exporter binds animation channels and a hand tag, and player initialization consumes the model and head data. Runtime registration of arbitrary client skins is distinct.
+- **JK3SP** · partial · `presentation.campaign-model-media.sp.owner2` · `src/game/jkx/jk3sp/Character.cpp:characterSelection_t::Apply`. Campaign Jaden initialization writes model, selected skin and voice definitions. It does not cover every independently loaded NPC render record.
+
+### Implementation presentation-campaign-result
+
+[Select mission failure and intermission screens](#scope-presentation-campaign-result)
+
+- **JK2SP, JK3SP** · partial · `presentation.campaign-result.sp.owner1` · `src/game/jkx/sp/script/Objectives.inl:idPlayer::SetObjective`. Translated mission failure resolves a localized reason and calls FailObjective. It marks failure, publishes objective UI state and sets a session command. The retail intermission scoreboard priority is not reproduced by that branch.
+
+### Implementation presentation-campaign-rocket-lock
+
+[Scan and display campaign rocket locks](#scope-presentation-campaign-rocket-lock)
+
+- **JK2SP, JK3SP** · partial · `presentation.campaign-rocket-lock.sp.owner1` · `src/game/jkx/weapon/WeaponRocket.cpp:jkxWeaponRocket::UpdateLock`. Non-network Think traces the candidate, preserves brief target loss and accumulates dwell. The MP indicator does not establish an SP acquisition display.
+
+### Implementation presentation-center-print
+
+[Time centered messages](#scope-presentation-center-print)
+
+- **JK2SP, JK3SP** · missing. Q3Icarus FormatPrint emits sys.println to the console and DrawSubtitles takes sound cues. Neither schedules a non-dialogue cp message at quarter-screen with a hold and fade.
+- **JK2MP, JK3MP** · partial · `presentation.center-print.mp.owner1` · `src/game/MultiplayerGame.cpp:idMultiplayerGame::ReceiveCenterPrint`. ClientProcessReliableMessage decodes localized center-print parameters and posts a GUI notice. Check Classic fading and duration.
+
+### Implementation presentation-character-choice
+
+[Build character and skin choices](#scope-presentation-character-choice)
+
+- **JK2MP, JK3MP** · partial · `presentation.character-choice.mp.owner1` · `src/game/MultiplayerGame.cpp:idMultiplayerGame::RetainedModelChoiceCached`. The retained appearance tab rebuilds allowable model rows for team and slot. The JKX roster, skin tint and voice bindings need separate review.
+- **JK3SP** · missing. Campaign character settings resolve through console commands and cvars. The Academy character creation list and color controls are deferred.
+
+### Implementation presentation-chat-stack
+
+[Maintain team and system chat lines](#scope-presentation-chat-stack)
+
+- **JK2MP, JK3MP** · partial · `presentation.chat-stack.mp.owner1` · `src/game/jkx/mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawMatch`. DrawHUD displays four live chat rows from oq4_chat fields. Team versus system filtering and line wrapping need comparison.
+
+### Implementation presentation-client-command-dispatch
+
+[Resolve local console commands](#scope-presentation-client-command-dispatch)
+
+- **JK2SP, JK3SP** · partial · `presentation.client-command-dispatch.sp.owner1` · `src/game/gamesys/SysCmds.cpp:idGameLocal::InitConsoleCommands`. Game initialization installs gameplay commands in the native console. Raven registration and server fallback order need a command audit.
+- **JK2MP, JK3MP** · partial · `presentation.client-command-dispatch.mp.owner2` · `src/game/gamesys/SysCmds.cpp:idGameLocal::InitConsoleCommands`. Game initialization installs gameplay commands in the native console. Raven registration and server fallback order need a command audit.
+
+### Implementation presentation-client-config
+
+[Apply client configuration updates](#scope-presentation-client-config)
+
+- **JK2SP, JK3SP** · partial · `presentation.client-config.sp.owner1` · `src/game/Game_local.cpp:idGameLocal::SetUserInfo`. The offline Session.cpp frame sends CVAR_USERINFO changes to SetUserInfo, which replaces the dictionary and calls UserInfoChanged for an existing player. This does not cover the retail cs media, light-style and world FX range.
+- **JK2MP, JK3MP** · partial · `presentation.client-config.mp.owner2` · `src/game/Game_local.cpp:idGameLocal::SetServerInfo`. Client server-info changes update native match settings with restart-sensitive rules. Per-configstring presentation invalidation remains untraced.
+
+### Implementation presentation-client-notetrack
+
+[Dispatch client track markers](#scope-presentation-client-notetrack)
+
+- **JK2MP, JK3MP** · missing. idWorldspawn::Spawn returns for MP JK titles before campaign script execution. The converter emits ROFF waits to owner.jkxRoffStatus for campaign tasks, with no MP track marker delivery via ClientProcessReliableMessage.
+
+### Implementation presentation-client-ragdoll
+
+[Position client ragdolls from physics feedback](#scope-presentation-client-ragdoll)
+
+- **JK3MP** · partial · `presentation.client-ragdoll.mp.owner1` · `src/game/Actor.cpp:idActor::StartRagdoll`. Player snapshot death can start an articulated figure using the current pose. Callback-specific positioning and trace policy remain open.
+
+### Implementation presentation-client-reset
+
+[Initialize and reset client presentation](#scope-presentation-client-reset)
+
+- **JK2SP, JK3SP** · partial · `presentation.client-reset.sp.owner1` · `src/game/Game_local.cpp:idGameLocal::InitFromNewMap`. Map startup resets map-local client state and begins precaching. Verify separate animation and HUD lifetime on campaign transitions.
+- **JK2MP, JK3MP** · partial · `presentation.client-reset.mp.owner2` · `src/game/Game_local.cpp:idGameLocal::LocalMapRestart`. MapRestart repopulates client map entities and resets instance state. Per-model cache cleanup on reconnect remains unverified.
+
+### Implementation presentation-client-world
+
+[Apply client worldspawn defaults](#scope-presentation-client-world)
+
+- **JK3MP** · missing. SP_worldspawn in Academy cgame reads fogstart and radarrange. Q3Map emits separate fog volumes and idWorldspawn::Spawn returns early on a JK multiplayer map without passing those client overrides.
+
+### Implementation presentation-cloak-fuel
+
+[Draw cloak energy](#scope-presentation-cloak-fuel)
+
+- **JK3MP** · missing. DrawHUDJK3 and DrawMatch have no conditional cloak reserve bar. Cloak state and availability must be established separately.
+
+### Implementation presentation-cloud-layer
+
+[Submit world cloud layers](#scope-presentation-cloud-layer)
+
+- **JK2SP, JK3SP** · missing. Raven fx_cloudlayer creates ET_CLOUD with radius and edge curvature. PrepareCampaignRunners and ReadAcademyScenery omit this entity class. Sky material conversion does not preserve that actor's origin or layer parameters.
+
+### Implementation presentation-concussion-beam
+
+[Render the alternate concussion shot](#scope-presentation-concussion-beam)
+
+- **JK3SP** · partial · `presentation.concussion-beam.sp.owner1` · `src/game/Game_local.cpp:idGameLocal::HitScan`. jkxWeaponConcussion::ProcessTrigger reaches concussion_alt_hitscan. It inherits the disruptor tracer with segmented penetration in blaster.def, so the endpoint can be drawn but the shot lacks a dedicated concussion visual.
+- **JK3MP** · missing. jkxWeaponConcussion::ProcessTrigger returns unless JK3SP. The player_academy_mp weapon list does not supply an equivalent alternate concussion presentation request.
+
+### Implementation presentation-connection-progress
+
+[Report connection and transfer progress](#scope-presentation-connection-progress)
+
+- **JK2MP, JK3SP, JK3MP** · blocked. AsyncClient.cpp hands transfers to idSessionLocal::DownloadProgressBox in framework/Session_menu.cpp. The progress and connect screen owners are outside the gameplay source index.
+
+### Implementation presentation-continuous-effects
+
+[Refresh continuous entity effects](#scope-presentation-continuous-effects)
+
+- **JK2SP, JK3SP** · partial · `presentation.continuous-effects.sp.owner1` · `src/game/client/ClientEffect.cpp:rvClientEffect::Think`. The native update follows an attached effect, suppresses hidden masters, starts pending effects and refreshes the render definition. Looping emitter position is also updated by idEntity::UpdateSound. Retail packed lights remain a distinct path.
+- **JK2MP, JK3MP** · partial · `presentation.continuous-effects.mp.owner2` · `src/game/client/ClientEffect.cpp:rvClientEffect::Think`. The native update follows an attached effect, suppresses hidden masters, starts pending effects and refreshes the render definition. Looping emitter position is also updated by idEntity::UpdateSound. Retail packed lights remain a distinct path.
+
+### Implementation presentation-corpse-pose
+
+[Preserve a multiplayer corpse pose](#scope-presentation-corpse-pose)
+
+- **JK2MP, JK3MP** · partial · `presentation.corpse-pose.mp.owner1` · `src/game/Player.cpp:idPlayer::UpdateDeathSkin`. ReadFromSnapshot transitions the dying player to native corpse handling and suppresses stale deaths. Sink and removal use that player's death skin. A separate pose copy surviving the player's respawn is not established.
+
+### Implementation presentation-crosshair-choice
+
+[Select the crosshair graphic](#scope-presentation-crosshair-choice)
+
+- **JK2MP, JK3MP** · partial · `presentation.crosshair-choice.mp.owner1` · `src/game/MultiplayerGame.cpp:idMultiplayerGame::HandleRetainedMenuCommand`. PublishRetainedSettings lists crosshair materials. The crosshair command validates the index, uses zero for weapon defaults and updates g_crosshairCustomFile for the selected art. Classic rendering may substitute title art.
+- **JK3SP** · blocked. Session_menu.cpp MainMenuFindCrosshair wraps stock material keys and MainMenuPublishCrosshair sets the preview and g_crosshairCustomFile (5db388656). This SP picker is outside the indexed game module.
+
+### Implementation presentation-demo-list
+
+[Enumerate and select recorded demos](#scope-presentation-demo-list)
+
+- **JK2MP, JK3MP** · blocked. Session_menu.cpp routes selected demo rows to PlayDemoLibraryEntry. Catalog filtering and playback belong to the engine demo library, outside this game index.
+
+### Implementation presentation-direct-chat
+
+[Address chat to attacker or target](#scope-presentation-direct-chat)
+
+- **JK2MP, JK3MP** · missing. ServerProcessReliableMessage routes CHAT and TCHAT through ProcessChatMessage with all, spectator and team audiences. No attacker or crosshair recipient is transmitted by these commands.
+
+### Implementation presentation-disintegration
+
+[Stage model disintegration](#scope-presentation-disintegration)
+
+- **JK3MP** · missing. PrepareHitscan marks full charge hide_killed and HitScan immediately hides a slain entity. The snapshot death skin handles generic corpse removal without a directional disintegration progression.
+
+### Implementation presentation-display-input
+
+[Route match display input](#scope-presentation-display-input)
+
+- **JK2MP, JK3MP** · partial · `presentation.display-input.mp.owner1` · `src/game/MultiplayerGame.cpp:idMultiplayerGame::StartMenu`. idGameLocal::StartMenu hands match UI ownership to the MP menu. Key and pointer handling still depend on the active GUI.
+
+### Implementation presentation-disruptor-beam
+
+[Draw the primary disruptor beam](#scope-presentation-disruptor-beam)
+
+- **JK2SP** · partial · `presentation.disruptor-beam.sp.owner1` · `src/game/Game_local.cpp:idGameLocal::HitScan`. rvWeapon::Hitscan resolves the tracer between muzzle and collision point. Converter output selects the disruptor beam. Verify each local and remote shot path.
+- **JK2MP, JK3MP** · partial · `presentation.disruptor-beam.mp.owner2` · `src/game/Game_local.cpp:idGameLocal::HitScan`. The weapon_disruptor definition resolves disruptor_hitscan with tracerchance 1. HitScan passes muzzle and collision endpoints to fx_tracer, also used in client replay. Verify exact beam lifetime and layers separately.
+- **JK3SP** · partial · `presentation.disruptor-beam.sp.owner1` · `src/game/Game_local.cpp:idGameLocal::HitScan`. The weapon_disruptor definition resolves disruptor_hitscan with tracerchance 1. HitScan passes muzzle and collision endpoints to fx_tracer, also used in client replay. Verify exact beam lifetime and layers separately.
+
+### Implementation presentation-duel-opponent
+
+[Show the current duel opponent](#scope-presentation-duel-opponent)
+
+- **JK2MP** · partial · `presentation.duel-opponent.mp.owner1` · `src/game/jkx/mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawMatch`. DrawHUD supplies the two ranked names and scores. No separately framed opponent vitality comparison yet.
+- **JK3MP** · partial · `presentation.duel-opponent.mp.owner1` · `src/game/jkx/mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawMatch`. The live Academy duel view selects the other ranked row outside Power Duel. Opponent health presentation is unconfirmed.
+
+### Implementation presentation-effect-bezier
+
+[Update a curved effect segment](#scope-presentation-effect-bezier)
+
+- **JK2SP, JK3SP** · blocked. Disruptor hitscans and shield beams use straight endpoints. A curved control-point velocity consumer has not been traced in converted BSE data. RenderLineSegment electricity forks cannot establish a Bezier path.
+
+### Implementation presentation-effect-collision
+
+[Resolve particle impacts and rebound](#scope-presentation-effect-collision)
+
+- **JK2SP, JK3SP** · blocked. BSE_Particle.cpp Bounce uses particle elasticity and ParseImpact accepts child effects. A time-stepped impact binding in a shipped JKX declaration is still required. Gameplay projectile collisions bypass those particle parameters.
+
+### Implementation presentation-effect-curves
+
+[Evaluate particle color and size envelopes](#scope-presentation-effect-curves)
+
+- **JK2SP** · partial · `presentation.effect-curves.sp.owner1` · `src/tools/q3converter/Q3Convert.cpp:ExportJK2PostHallExplosions`. Native conversion writes time-varying sprite size and fade for Kejim hall blasts. General RGB interpolation and waveform flags remain open.
+- **JK3SP** · partial · `presentation.effect-curves.sp.owner2` · `src/tools/q3converter/Q3Academy.cpp:Particle`. Q3Academy Environment routes fire, mist, splash and attached effects through Particle. It emits start and end size and fade, wave tables and conditional tint envelopes (6c8e892d9). Arbitrary retail curve flags are not retained.
+
+### Implementation presentation-effect-cylinder
+
+[Draw a cylinder with varying end widths](#scope-presentation-effect-cylinder)
+
+- **JK2SP, JK3SP** · blocked. Q4 beam endpoints and width in SetBeamTarget and the disruptor line do not establish independently animated end radii. A bound cylinder segment and renderer implementation remain untraced.
+
+### Implementation presentation-effect-death
+
+[Emit child effects on expiration](#scope-presentation-effect-death)
+
+- **JK2SP, JK3SP** · blocked. BSE_Particle.cpp CheckTimeoutEffect handles particle expiry independently of impact. No bound timeout-child declaration has been verified for these JKX imports. Retiring rvClientEffect is not the trigger.
+
+### Implementation presentation-effect-delay
+
+[Schedule delayed effect instances](#scope-presentation-effect-delay)
+
+- **JK2SP** · partial · `presentation.effect-delay.sp.owner1` · `src/tools/q3converter/Q3Convert.cpp:ExportJK2PostHallExplosions`. Hall explosion export assigns spawner start ranges and counts to blast and smoke segments. No general Raven scheduler comparison.
+- **JK3SP** · partial · `presentation.effect-delay.sp.owner2` · `src/tools/q3converter/Q3Academy.cpp:Particle`. Environment passes authored delays to spawner start for pulses. Attached effects use emitter intervals instead. Portal queues, delayed bolts and their cancellation are not covered by this subset.
+
+### Implementation presentation-effect-electricity
+
+[Vary electrical effect segments](#scope-presentation-effect-electricity)
+
+- **JK2SP, JK3SP** · partial · `presentation.effect-electricity.sp.owner1` · `src/game/jkx/weapon/ForcePresentation.h:PresentForceArc`. PresentPlayerArc and Jedi casting supply endpoints to force_arc.fx, whose BSE electricity declaration sets four forks, jitter and width. Native RenderBranch supplies variation. Full general primitive flags remain unverified.
+
+### Implementation presentation-effect-emission
+
+[Emit particles along a moving trajectory](#scope-presentation-effect-emission)
+
+- **JK2SP, JK3SP** · blocked. BSE_Particle.cpp limits trail children using mLastTrailTime. The Academy jet and flame emitter conversion is interval-based. A source consuming traveled distance to set child count is still needed.
+
+### Implementation presentation-effect-flash
+
+[Scale a flash by visibility](#scope-presentation-effect-flash)
+
+- **JK2SP, JK3SP** · blocked. A BSE shake attenuates from the origin and vehicle or generator flashes create point lights. Neither path tests flash-sprite visibility toward the camera. A bound visibility-scaled sprite is still untraced.
+
+### Implementation presentation-effect-lifetime
+
+[Allocate and retire transient effect slots](#scope-presentation-effect-lifetime)
+
+- **JK2SP, JK3SP** · partial · `presentation.effect-lifetime.sp.owner1` · `src/game/client/ClientEffect.cpp:rvClientEffect::Think`. PlayEffect creates a native client effect and Think handles hidden bindings and render handle lifetime. Pool overflow and recycle order are unverified.
+- **JK2MP, JK3MP** · partial · `presentation.effect-lifetime.mp.owner2` · `src/game/client/ClientEffect.cpp:rvClientEffect::Think`. PlayEffect creates a native client effect and Think handles hidden bindings and render handle lifetime. Pool overflow and recycle order are unverified.
+
+### Implementation presentation-effect-light
+
+[Animate transient effect lights](#scope-presentation-effect-light)
+
+- **JK2SP** · partial · `presentation.effect-light.sp.owner1` · `src/tools/q3converter/Q3Convert.cpp:ExportJK2PostHallTrail`. The converted Kejim trail requests a short BSE light with randomized initial radius and white tint. InitLight handles its lifetime, but this declaration does not animate an end color or radius.
+- **JK3SP** · partial · `presentation.effect-light.sp.owner2` · `src/tools/q3converter/Q3VehicleEffects.inl:VehicleFlash`. The Academy vehicle effect importer emits a transient BSE light with authored lifetime and linear radius and tint changes (7f37e1eb9). Tint is fixed to white fading to black, limiting arbitrary RGB.
+
+### Implementation presentation-effect-line
+
+[Size and orient finite effect lines](#scope-presentation-effect-line)
+
+- **JK2SP** · partial · `presentation.effect-line.sp.owner1` · `src/tools/q3converter/Q3Convert.cpp:ExportJK2PlayerDisruptor`. Player disruptor conversion emits a timed beam line used by the HitScan tracer. Oriented lines and arbitrary width curves remain open.
+- **JK2MP, JK3MP** · partial · `presentation.effect-line.mp.owner2` · `src/tools/q3converter/Q3Convert.cpp:ExportJK2PlayerDisruptor`. The shared disruptor_hitscan used by weapon_disruptor supplies a finite BSE line to HitScan with explicit size, tint and endpoint. This covers a weapon line, not all retail primitive culling and width envelopes.
+- **JK3SP** · partial · `presentation.effect-line.sp.owner3` · `src/tools/q3converter/Q3Convert.cpp:ExportJK2PlayerDisruptor`. The shared disruptor_hitscan used by weapon_disruptor supplies a finite BSE line to HitScan with explicit size, tint and endpoint. This covers a weapon line, not all retail primitive culling and width envelopes.
+
+### Implementation presentation-effect-loop
+
+[Repeat and cancel scheduled effects](#scope-presentation-effect-loop)
+
+- **JK3SP** · partial · `presentation.effect-loop.sp.owner1` · `src/game/Effect.cpp:rvEffect::Event_FuelPulse`. ReadAcademyEffect emits visual pulses. Event_Activate toggles the emitter and cancels pending EV_FuelPulse, while RetireFuelPulses prevents rescheduling. This is entity-owned rather than a global effect and bolt key registry.
+
+### Implementation presentation-effect-oriented-particle
+
+[Orient particles to authored normals](#scope-presentation-effect-oriented-particle)
+
+- **JK2SP** · blocked. BSE_Particle.cpp implements rvOrientedParticle::Render. The verified Kejim trail and thermal declarations request sprites. A source normal reaching an oriented segment remains unverified.
+- **JK3SP** · missing. Environment accepts OrientedParticle but forwards the same arguments as Particle. Particle emits sprite for either source, reserving line for Tail. The authored normal does not select rvOrientedParticle::Render.
+
+### Implementation presentation-effect-polygon
+
+[Rotate transient polygon effects](#scope-presentation-effect-polygon)
+
+- **JK2SP, JK3SP** · blocked. Runtime polygon ownership needs a particle accepting a vertex list and rotating the list over elapsed time. The converter emits sprite and line envelopes and saber geometry follows sampled endpoints instead.
+
+### Implementation presentation-effect-tail
+
+[Compute a moving tail endpoint](#scope-presentation-effect-tail)
+
+- **JK2SP** · blocked. BSE RenderMotion and trail children exist independently of the Outcast effect import. No authored moving tail with a source length and pause contract has been traced to them.
+- **JK3SP** · partial · `presentation.effect-tail.sp.owner1` · `src/tools/q3converter/Q3Academy.cpp:Particle`. Environment recognizes Tail for attached jets and flames and emits BSE lines with linear length envelopes (a9399f8d4). This translates lengths but does not restore retail last-position endpoint history.
+
+### Implementation presentation-effect-trail
+
+[Submit a fading trail strip](#scope-presentation-effect-trail)
+
+- **JK2SP, JK3SP** · partial · `presentation.effect-trail.sp.owner1` · `src/game/jkx/weapon/SaberPresentation.cpp:jkxSaberPresentation::PresentTrail`. Saber playback samples base and tip at 16 ms, cuts discontinuities and builds a tapered fading strip over 20 ms. This covers the blade use case only, not a generic trail for arbitrary effects.
+
+### Implementation presentation-entity-events
+
+[Filter repeated entity events](#scope-presentation-entity-events)
+
+- **JK2SP, JK3SP** · partial · `presentation.entity-events.sp.owner1` · `src/game/anim/Anim_Blend.cpp:idAnimator::ServiceAnims`. idAnimatedEntity::UpdateAnimation submits the previous-to-current time interval. Each active blend dispatches crossed frame commands. This replaces a subset of one-shot entity feedback without implementing general event-number deduplication.
+- **JK2MP, JK3MP** · partial · `presentation.entity-events.mp.owner2` · `src/game/Game_network.cpp:idGameLocal::ClientProcessEntityNetworkEventQueue`. ClientPrediction and ClientReadSnapshot dequeue events and check entity lifetime before ClientReceiveEvent. Compare repeat suppression separately.
+
+### Implementation presentation-entity-interpolation
+
+[Interpolate entity poses](#scope-presentation-entity-interpolation)
+
+- **JK2SP, JK3SP** · partial · `presentation.entity-interpolation.sp.owner1` · `src/game/Entity.cpp:idEntity::SamplePresentationPose`. SamplePresentationEntityPoses interpolates eligible native entity and animator state. Snapshot discontinuities and special movers still need comparison.
+- **JK2MP, JK3MP** · partial · `presentation.entity-interpolation.mp.owner2` · `src/game/Entity.cpp:idEntity::SamplePresentationPose`. SamplePresentationEntityPoses interpolates eligible native entity and animator state. Snapshot discontinuities and special movers still need comparison.
+
+### Implementation presentation-entity-light
+
+[Cycle authored light fades](#scope-presentation-entity-light)
+
+- **JK2SP, JK3SP** · missing. Q3Lights reads light entities. The SP entity importers do not create the separate misc_dlight pulser. Native idLight fade events lack the retail direction changes and independent waits without an authored controller.
+
+### Implementation presentation-explosion-sprite
+
+[Spawn timed explosion sprites](#scope-presentation-explosion-sprite)
+
+- **JK2MP, JK3MP** · partial · `presentation.explosion-sprite.mp.owner1` · `src/tools/q3converter/Q3Convert.cpp:ExportJK2PlayerRepeater`. The shared weapon_repeater alternate projectile binds fx_impact to repeater_concussion. The generated BSE spawner expands a shock sprite from 28 to 84 units and fades over 350 ms. Other explosion profiles differ.
+
+### Implementation presentation-explosion-view
+
+[Scale blast feedback by distance](#scope-presentation-explosion-view)
+
+- **JK2SP** · partial · `presentation.explosion-view.sp.owner1` · `src/tools/q3converter/Q3Convert.cpp:ExportJK2PostHallTrail`. The converted hall trail adds 50 ms of attenuated shake over 200 units. BSE SEG_SHAKE forwards origin attenuation to StartViewEffect. This concrete blast path does not cover every weapon explosion.
+- **JK2MP, JK3MP** · blocked. StartViewEffect handles BSE attenuation and CalculateShake mixes audible sources, but the verified repeater impact is a sprite. An MP blast declaration emitting a distance-attenuated view segment is still required.
+- **JK3SP** · partial · `presentation.explosion-view.sp.owner2` · `src/tools/q3converter/Q3VehicleEffects.inl:VehicleFlash`. The vehicle death effect converts CameraShake life, radius and bounce to attenuated BSE shake. SEG_SHAKE passes the resulting scale to StartViewEffect. The importer averages endpoint ranges and is vehicle-specific.
+
+### Implementation presentation-fall-audio
+
+[Select landing impact audio](#scope-presentation-fall-audio)
+
+- **JK2MP, JK3MP** · partial · `presentation.fall-audio.mp.owner1` · `src/game/Player.cpp:idPlayer::CrashLand`. Player landing resolves hard and soft sound cues after fall evaluation. Death-event thresholds and remote playback remain unverified.
+
+### Implementation presentation-fighter-camera
+
+[Position the fighter chase camera](#scope-presentation-fighter-camera)
+
+- **JK3MP** · blocked. The fighter-specific chase view requires the Academy MP fighter movement and seat implementation outside the on-foot milestone.
+
+### Implementation presentation-first-person-offset
+
+[Offset the first-person eye](#scope-presentation-first-person-offset)
+
+- **JK2SP, JK3SP** · partial · `presentation.first-person-offset.sp.owner1` · `src/game/Player.cpp:idPlayer::BobCycle`. Move updates view bob, stair displacement and timed landing response consumed by the eye camera. Damage kicks are a separate view path.
+- **JK2MP, JK3MP** · partial · `presentation.first-person-offset.mp.owner2` · `src/game/Player.cpp:idPlayer::BobCycle`. Move updates view bob, stair displacement and timed landing response consumed by the eye camera. Damage kicks are a separate view path.
+
+### Implementation presentation-footstep-material
+
+[Choose footfall sounds by surface](#scope-presentation-footstep-material)
+
+- **JK2MP, JK3MP** · partial · `presentation.footstep-material.mp.owner1` · `src/game/Actor.cpp:idActor::FootStep`. Event_Footstep falls through from idPlayer in MP. Native water and material shader selection works by actor keys, with roster bindings unverified.
+- **JK3SP** · partial · `presentation.footstep-material.sp.owner2` · `src/game/jkx/gamesys/PlayerAnimation.inl:idPlayer::FootStep`. Event_Footstep selects Academy step or run audio by current clip and water height. Dry surfaces default to stone rather than full material coverage. See 4d59dcc09.
+
+### Implementation presentation-force-presets
+
+[Filter Force presets and mastery](#scope-presentation-force-presets)
+
+- **JK2MP** · missing. PublishRetainedSettings chooses models and crosshairs, and the vote presets select match rules. Neither enumerates JK2 Force builds by alignment and mastery.
+- **JK3MP** · missing. ForceLoadout reads forcepowers and rank settings, but the JKX Classic inventory and match screens do not offer Raven preset browsing or mastery controls.
+
+### Implementation presentation-force-rank-event
+
+[Respond to a Force rank change](#scope-presentation-force-rank-event)
+
+- **JK3MP** · missing. The Academy server rank cvar constrains gameplay. No Classic menu-opening or team response for CG_NewForceRank_f was found in the HUD dispatch.
+
+### Implementation presentation-general-model
+
+[Bind general entity models](#scope-presentation-general-model)
+
+- **JK2SP, JK3SP** · partial · `presentation.general-model.sp.owner1` · `src/game/Entity.cpp:idEntity::Present`. Think and prediction submit changed render models through the native render world. Secondary models and entity-specific flags remain distinct.
+- **JK2MP, JK3MP** · partial · `presentation.general-model.mp.owner2` · `src/game/Entity.cpp:idEntity::Present`. Think and prediction submit changed render models through the native render world. Secondary models and entity-specific flags remain distinct.
+
+### Implementation presentation-glass-shards
+
+[Subdivide breakable glass into shards](#scope-presentation-glass-shards)
+
+- **JK2SP** · missing. PrepareCampaignRunners recognizes supported single-brush func_glass. Q3Map emits breakable_glass and fx_break. Misc.cpp plays a single effect at the break center without subdividing the source pane into delayed shards.
+- **JK2MP** · missing. The MP arena import bypasses PrepareCampaignRunners and its glass handling. Native item and spawn conversion does not construct an authored glass pane or shard event for the client.
+- **JK3SP, JK3MP** · missing. ReadAcademyScenery dispatches func_breakable and movers but omits func_glass. Generic break effects have no pane corner geometry to drive retail shard subdivision.
+
+### Implementation presentation-hack-progress
+
+[Display hacking progress](#scope-presentation-hack-progress)
+
+- **JK3MP** · missing. DrawHUDJK3 and DrawMatch contain no hacking interval or crosshair progress widget.
+
+### Implementation presentation-haste-trail
+
+[Emit a trail behind fast actors](#scope-presentation-haste-trail)
+
+- **JK2MP** · blocked. The retail trail is gated by PW_HASTE. Raven movement consumes it but a grant was not established. ExportArenaItems and PickupArenaItem use Force Boon and speed is a Force action, so this cannot be judged from speed movement alone.
+
+### Implementation presentation-health-color
+
+[Choose a status color from effective health](#scope-presentation-health-color)
+
+- **JK2MP, JK3MP** · missing. Classic MP meters draw channel-specific artwork. Neither title derives the displayed tint from a combined health and armor color function.
+
+### Implementation presentation-hilt-choice
+
+[Rebuild hilt and style choices](#scope-presentation-hilt-choice)
+
+- **JK3SP** · missing. jkxCampaign records saber_menu on exit but Draw and HandleInput select missions, Force and weapons without hilt or fighting-style rows. Console equipment changes bypass this menu.
+- **JK3MP** · missing. SaberLoadout reads hilt userinfo. DrawHUDJK3 shows a resolved style and supplies no hilt editor with dependent choices.
+
+### Implementation presentation-holocron-icons
+
+[Show carried holocron powers](#scope-presentation-holocron-icons)
+
+- **JK2MP, JK3MP** · blocked. The holocron possession display requires GT_HOLOCRON ownership bits outside the current supported match rules.
+
+### Implementation presentation-hud-menu-data
+
+[Load HUD menu definitions](#scope-presentation-hud-menu-data)
+
+- **JK2SP** · partial · `presentation.hud-menu-data.sp.owner1` · `src/tools/q3converter/Q3Convert.cpp:ExportClassicHud`. Native export provides Outcast Classic artwork used by DrawHUDJK2. Dynamic HUD menu parsing and reload are separate.
+- **JK2MP** · partial · `presentation.hud-menu-data.mp.owner2` · `src/tools/q3converter/Q3Convert.cpp:ExportClassicHud`. Native export provides Outcast Classic artwork used by DrawHUDJK2. Dynamic HUD menu parsing and reload are separate.
+- **JK3SP** · partial · `presentation.hud-menu-data.sp.owner3` · `src/tools/q3converter/Q3Convert.cpp:ExportAcademyHud`. Native export selects Academy HUD assets for DrawHUDJK3. Loading the fixed Classic layout does not provide generic retail menu reloading.
+- **JK3MP** · partial · `presentation.hud-menu-data.mp.owner4` · `src/tools/q3converter/Q3Convert.cpp:ExportAcademyHud`. Native export selects Academy HUD assets for DrawHUDJK3. Loading the fixed Classic layout does not provide generic retail menu reloading.
+
+### Implementation presentation-hud-model
+
+[Draw a model in a HUD rectangle](#scope-presentation-hud-model)
+
+- **JK2SP, JK2MP, JK3MP** · missing. Classic HUD draw dispatch uses ClassicPic and text for meters, inventory and player status. It never frames an independent 3D icon scene. Retained appearance previews are separate.
+
+### Implementation presentation-inventory-strip
+
+[Lay out the campaign inventory strip](#scope-presentation-inventory-strip)
+
+- **JK2SP** · missing. DrawHUDJK2 runs DrawClassicSelector for weapon and Force changes. The SP path never adds the inventory neighbors or selected item label.
+- **JK3SP** · partial · `presentation.inventory-strip.sp.owner1` · `src/game/jkx/hud/ClassicHudJK3.cpp:DrawSelection`. DrawHUDJK3 prioritizes the latest selector deadline, filters owned campaign items and centers the current icon. All retail item tags need comparison.
+
+### Implementation presentation-item-use-cue
+
+[Present holdable activation](#scope-presentation-item-use-cue)
+
+- **JK2SP, JK3SP** · partial · `presentation.item-use-cue.sp.owner1` · `src/game/gamesys/SysCmds.cpp:Cmd_UseBacta_f`. Successful use_bacta removes the consumed item and plays one of four health sounds on the item channel. Other item cues remain separate.
+- **JK2MP, JK3MP** · partial · `presentation.item-use-cue.mp.owner2` · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::UseMedPack`. ApplyImpulseCommand invokes medpac use and broadcasts snd_medpac on accepted healing. Other holdable cues remain separate.
+
+### Implementation presentation-jetpack-fuel
+
+[Draw remaining jetpack fuel](#scope-presentation-jetpack-fuel)
+
+- **JK3MP** · missing. The Academy Classic meter pass draws health, armor, Force and ammunition without a player jetpack fuel bar.
+
+### Implementation presentation-jetpack-model
+
+[Attach and release jetpack models](#scope-presentation-jetpack-model)
+
+- **JK3MP** · blocked. Academy MP inventory exposes bacta, binoculars and sentry. A dedicated client jetpack equipment lifecycle is still a dependency.
+
+### Implementation presentation-kothos-beam
+
+[Show linked Kothos energy transfer](#scope-presentation-kothos-beam)
+
+- **JK3SP** · missing. Kothos HEAL faces the partner and starts the two-handed pose, then updates health. The branch omits the hand-to-partner beam request.
+
+### Implementation presentation-lightning-arcs
+
+[Connect lightning arc endpoints](#scope-presentation-lightning-arcs)
+
+- **JK2SP** · blocked. CG_LightningBolt returns before its commented weapon trace even while firing. No active beam decision established for the Outcast SP anchor.
+- **JK2MP, JK3MP** · blocked. CG_AddLightningBeam is reached by CG_AddRandomLightning, whose active game-side caller remains unresolved. Force casting is a different path.
+
+### Implementation presentation-local-announcements
+
+[Select local state-change sounds](#scope-presentation-local-announcements)
+
+- **JK2MP, JK3MP** · partial · `presentation.local-announcements.mp.owner1` · `src/game/Player.cpp:idPlayer::ReadFromSnapshot`. Health transitions invoke ClientDamageEffects or snd_death and skip stale feedback after snapshot gaps (22159d559). Team and personal score cues require separate comparison.
+
+### Implementation presentation-locked-weapon-voice
+
+[Throttle weapon-lock refusal speech](#scope-presentation-locked-weapon-voice)
+
+- **JK2SP, JK3SP** · missing. NextWeapon, PrevWeapon and SelectWeapon return immediately on lock_player_weapons. They neither request a refusal voice nor update its debounce time.
+
+### Implementation presentation-map-audio
+
+[Precache world and item sounds](#scope-presentation-map-audio)
+
+- **JK2SP, JK3SP** · partial · `presentation.map-audio.sp.owner1` · `src/game/Game_local.cpp:idGameLocal::CacheDictionaryMedia`. Definition precaching resolves sound keys via FindSound. Completeness of per-item audio and title-specific channels is unverified.
+- **JK2MP, JK3MP** · partial · `presentation.map-audio.mp.owner2` · `src/game/Game_local.cpp:idGameLocal::CacheDictionaryMedia`. Definition precaching resolves sound keys via FindSound. Completeness of per-item audio and title-specific channels is unverified.
+
+### Implementation presentation-map-change
+
+[Signal a pending network map change](#scope-presentation-map-change)
+
+- **JK3MP** · blocked. ClientProcessReliableMessage RESTART invokes MapRestart or LocalMapRestart. A pending map-load notice before teardown requires tracing the engine session map-change handshake rather than a round restart.
+
+### Implementation presentation-map-graphics
+
+[Prepare scene graphics for a level](#scope-presentation-map-graphics)
+
+- **JK2SP, JK3SP** · partial · `presentation.map-graphics.sp.owner1` · `src/game/Game_local.cpp:idGameLocal::CacheDictionaryMedia`. Map precaching resolves model and animation dependencies and remembers repeated requests. Per-level visual registration coverage is unverified.
+- **JK2MP, JK3MP** · partial · `presentation.map-graphics.mp.owner2` · `src/game/Game_local.cpp:idGameLocal::CacheDictionaryMedia`. Map precaching resolves model and animation dependencies and remembers repeated requests. Per-level visual registration coverage is unverified.
+
+### Implementation presentation-match-clock
+
+[Display elapsed campaign time](#scope-presentation-match-clock)
+
+- **JK2SP, JK3SP** · missing. Both Classic campaign paths draw resource meters without an elapsed-level-time readout. The MP oq4_clock belongs to DrawMatch.
+
+### Implementation presentation-match-setup
+
+[Choose local match setup options](#scope-presentation-match-setup)
+
+- **JK2MP, JK3MP** · partial · `presentation.match-setup.mp.owner1` · `src/game/MultiplayerGame.cpp:idMultiplayerGame::RetainedDraftFieldShown`. Vote and admin drafts select limit fields by game-type flags. Initial local match setup options still require comparison.
+
+### Implementation presentation-matrix-trail
+
+[Stage a timed combat camera orbit](#scope-presentation-matrix-trail)
+
+- **JK2SP, JK3SP** · missing. CG_MatrixEffect manages timed chase angle, range and timescale overrides from a combat thinker. JKX slowMoFall affects jump state and Force time scale is independent. CalculateRenderView has no corresponding timed combat orbit or reset.
+
+### Implementation presentation-menu-actions
+
+[Dispatch menu scripts and keys](#scope-presentation-menu-actions)
+
+- **JK2MP, JK3MP** · partial · `presentation.menu-actions.mp.owner1` · `src/game/MultiplayerGame.cpp:idMultiplayerGame::HandleRetainedMenuCommand`. Game GUI dispatch validates team and welcome slot requests, then routes actions. It covers a subset of Raven menu scripting.
+- **JK3SP** · partial · `presentation.menu-actions.sp.owner2` · `src/game/jkx/jk3sp/script/Campaign.cpp:jkxCampaign::HandleInput`. Player input dispatches selection actions by mission page and accept or back. It does not interpret arbitrary item script chains.
+
+### Implementation presentation-menu-bind
+
+[Capture and update input bindings](#scope-presentation-menu-bind)
+
+- **JK2MP, JK3SP, JK3MP** · blocked. Session_menu.cpp controlsBind and controlsResetKeyboard update idKeyInput and refresh GUI binding names. Conflict and default policy are engine-side outside the gameplay index.
+
+### Implementation presentation-menu-cinematic
+
+[Play movies inside menu rectangles](#scope-presentation-menu-cinematic)
+
+- **JK2MP, JK3SP, JK3MP** · blocked. jkxCampaign draws fixed art and retained MP publishes static previews. Rectangle movie lifetime would require tracing engine GUI material playback, distinct from full-screen campaign RoQs.
+
+### Implementation presentation-menu-conditions
+
+[Gate widget activation and visibility](#scope-presentation-menu-conditions)
+
+- **JK2MP, JK3MP** · partial · `presentation.menu-conditions.mp.owner1` · `src/game/MultiplayerGame.cpp:idMultiplayerGame::PublishRetainedSettings`. PublishRetainedMenu invokes settings publication. Model rows are gated on available retained choices and active tab. Generic retail cvar include and substring expression evaluation is outside this decision.
+- **JK3SP** · blocked. jkxCampaign uses page conditions rather than general menu predicates. Native control enablement runs in ui/retained/Runtime.cpp through Interaction::SetEnabled, outside this gameplay index.
+
+### Implementation presentation-menu-edit
+
+[Limit and commit editable menu fields](#scope-presentation-menu-edit)
+
+- **JK2MP, JK3MP** · partial · `presentation.menu-edit.mp.owner1` · `src/game/MultiplayerGame.cpp:idMultiplayerGame::DisableMenu`. Stock menu close conditionally commits gui_ui_name and gui_ui_clan. Retained controls write directly and skip this copy. PublishRetainedSettings bounds displayed text. General edit limits and IME behavior remain engine-side.
+- **JK3SP** · blocked. The SP campaign page handles action buttons. Editable fields run through ui/retained/Interaction.cpp editing buffers and focus transitions outside the gameplay index.
+
+### Implementation presentation-menu-focus
+
+[Transfer menu focus and pointer capture](#scope-presentation-menu-focus)
+
+- **JK2MP, JK3MP** · blocked. ui/retained/Interaction.cpp Input, ResolvePendingFocus and CancelGesture own control focus and pointer capture. The game receives commands after dispatch, so the control owner is outside the gameplay index.
+- **JK3SP** · partial · `presentation.menu-focus.sp.owner1` · `src/game/jkx/jk3sp/script/Campaign.cpp:UpdatePointer`. HandleInput updates the campaign cursor and hit-tests the active page. General key binding and drag capture are separate.
+
+### Implementation presentation-menu-groups
+
+[Apply named menu item and group changes](#scope-presentation-menu-groups)
+
+- **JK2MP, JK3SP, JK3MP** · blocked. Retained Runtime.cpp resolves canonical nodes and enables individual controls. Retail group mutation needs a named-set owner in that engine layer, beyond jkxCampaign page changes or game-published field names.
+
+### Implementation presentation-menu-layout
+
+[Position typed menu controls](#scope-presentation-menu-layout)
+
+- **JK2MP, JK3MP** · blocked. ui/retained/Runtime.cpp uses Rml boxes and bounds passed into Interaction::SetBounds. Parent and child control positioning is an engine UI decision outside the gameplay index.
+- **JK3SP** · partial · `presentation.menu-layout.sp.owner1` · `src/game/jkx/jk3sp/script/Campaign.cpp:MenuQuad`. Campaign::Draw routes selected menu graphics through a scaled 640 by 480 rectangle transform. Generic typed item parsing remains separate.
+
+### Implementation presentation-menu-lifecycle
+
+[Open and close menu contexts](#scope-presentation-menu-lifecycle)
+
+- **JK2MP, JK3MP** · partial · `presentation.menu-lifecycle.mp.owner1` · `src/game/MultiplayerGame.cpp:idMultiplayerGame::StartMenu`. idGameLocal::StartMenu delegates to the multiplayer current and next menu state. Native dismissal and reopening differ from the Raven menu stack.
+- **JK3SP** · partial · `presentation.menu-lifecycle.sp.owner2` · `src/game/jkx/jk3sp/script/Campaign.cpp:jkxCampaign::Open`. Campaign entry restores pending tier and selection data into a page. Arbitrary UI menu activation remains outside this flow.
+
+### Implementation presentation-menu-list
+
+[Bind list rows to feed data](#scope-presentation-menu-list)
+
+- **JK2MP, JK3MP** · partial · `presentation.menu-list.mp.owner1` · `src/game/MultiplayerGame.cpp:idMultiplayerGame::RetainedModelChoiceCached`. Appearance menu list rows carry display names, values and selected cvar index. Other Raven feeder types need separate mapping.
+- **JK3SP** · partial · `presentation.menu-list.sp.owner2` · `src/game/jkx/jk3sp/script/Campaign.cpp:jkxCampaign::HandleInput`. Mission selection consumes row and pointer changes per page. General menu feeder image and text callbacks remain separate.
+
+### Implementation presentation-menu-model-choice
+
+[Commit scripted model selection](#scope-presentation-menu-model-choice)
+
+- **JK2MP, JK3MP** · partial · `presentation.menu-model-choice.mp.owner1` · `src/game/MultiplayerGame.cpp:idMultiplayerGame::HandleRetainedMenuCommand`. Appearance commands validate a cached slot and row before writing its model cvar. Verify separate Outcast head settings and userinfo activation.
+
+### Implementation presentation-menu-option
+
+[Cycle discrete menu options](#scope-presentation-menu-option)
+
+- **JK2MP, JK3SP, JK3MP** · blocked. Interaction::ChoiceKey and OpenChoicePopup in ui/retained/Interaction.cpp own selection over enabled options. The game receives the resulting index and cannot establish inverse or wrapping semantics.
+
+### Implementation presentation-menu-override
+
+[Resolve owner-drawn menu content](#scope-presentation-menu-override)
+
+- **JK2MP, JK3MP** · partial · `presentation.menu-override.mp.owner1` · `src/game/MultiplayerGame.cpp:idMultiplayerGame::PublishRetainedMenu`. The active match card delegates player, summary and team panels to specialized publishers. This resolves changing content but leaves generic owner-drawn width and paint callbacks to the engine.
+- **JK3SP** · partial · `presentation.menu-override.sp.owner2` · `src/game/jkx/jk3sp/script/Campaign.cpp:jkxCampaign::Draw`. Campaign pages dispatch mission, Force and weapon panels from state with named layout data. No arbitrary retail owner identifier or generic width callback is interpreted.
+
+### Implementation presentation-menu-paint
+
+[Paint layered menu visuals](#scope-presentation-menu-paint)
+
+- **JK2MP, JK3MP** · blocked. ui/retained/Runtime.cpp composites layers with clip and opacity and transforms colored vertices. Menu paint policy is outside the game source index.
+- **JK3SP** · partial · `presentation.menu-paint.sp.owner1` · `src/game/jkx/jk3sp/script/Campaign.cpp:jkxCampaign::Draw`. PlayerView supplies the campaign page. It draws background and layered material artwork through selectionView_t. Generic menu paint flags remain open.
+
+### Implementation presentation-menu-preview
+
+[Frame and animate a menu model](#scope-presentation-menu-preview)
+
+- **JK2MP, JK3MP** · partial · `presentation.menu-preview.mp.owner1` · `src/game/MultiplayerGame.cpp:ApplyMPMenuModelPreview`. ResolveAndApplyMPMenuModelSelection publishes model, head and skin fields. Verify native preview framing and JKX hilt rendering separately.
+- **JK3SP** · partial · `presentation.menu-preview.sp.owner2` · `src/game/jkx/jk3sp/script/Campaign.cpp:Portrait`. Mission and summary pages frame an animated speaker from a converted model in a private render world. This is a limited preview path, not a character editor. See 6f39875b5.
+
+### Implementation presentation-menu-script-delay
+
+[Resume delayed menu scripts](#scope-presentation-menu-script-delay)
+
+- **JK2MP, JK3SP, JK3MP** · blocked. HandleRetainedMenuCommand and jkxCampaign::HandleInput dispatch immediate actions. A deferred continuation needs an engine menu scheduler, distinct from ICARUS task waits. Engine GUI scripts are outside this review index.
+
+### Implementation presentation-menu-script-state
+
+[Apply menu command and cvar writes](#scope-presentation-menu-script-state)
+
+- **JK2MP, JK3MP** · partial · `presentation.menu-script-state.mp.owner1` · `src/game/MultiplayerGame.cpp:idMultiplayerGame::HandleRetainedMenuCommand`. The retained command dispatcher applies validated appearance, color and crosshair choices through cvars and routes buy and vote actions. It does not interpret arbitrary retail command scripts.
+- **JK3SP** · blocked. Session_menu.cpp commits game options including g_crosshairCustomFile and previews. General cvar command execution belongs to the engine GUI, separate from the campaign selection state.
+
+### Implementation presentation-menu-slider
+
+[Map slider input to a bounded value](#scope-presentation-menu-slider)
+
+- **JK2MP, JK3SP, JK3MP** · blocked. ui/retained/Interaction.cpp Input routes directional controls to SliderKey and tracks pointer fractions and drag previews. Slider bounds and quantization belong to this unindexed engine UI layer.
+
+### Implementation presentation-menu-sound
+
+[Control menu speech and loops](#scope-presentation-menu-sound)
+
+- **JK2MP, JK3MP** · blocked. Interaction::Cue and TakeCues in ui/retained/Interaction.cpp enqueue control feedback. Menu voice channels and looping playback require the engine audio consumer outside the gameplay index.
+- **JK3SP** · partial · `presentation.menu-sound.sp.owner1` · `src/game/jkx/jk3sp/script/Campaign.cpp:jkxCampaign::HandleInput`. Accepting a mission plays the selected voice on the radio channel. Rejection, focus and looping menu cues remain separate.
+
+### Implementation presentation-menu-text
+
+[Measure and clip menu labels](#scope-presentation-menu-text)
+
+- **JK2MP, JK3MP** · blocked. PublishRetainedSettings supplies strings and lengths. Pixel widths and clipping depend on Rml layout and retained/Runtime.cpp geometry clipping, outside the indexed game sources.
+- **JK3SP** · partial · `presentation.menu-text.sp.owner1` · `src/game/jkx/jk3sp/script/Campaign.cpp:jkxCampaign::Draw`. The Academy selection view uses translated strings, glyph metrics and authored menu text regions. Edit-cursor clipping remains unverified.
+
+### Implementation presentation-menu-text-scroll
+
+[Scroll wrapped text in a menu](#scope-presentation-menu-text-scroll)
+
+- **JK2MP, JK3SP, JK3MP** · blocked. Interaction::ScrollKey and MoveChoiceScroll control viewport offsets in ui/retained/Interaction.cpp. Wrapped text measurement and line clamping depend on that engine layout, beyond campaign label wrapping.
+
+### Implementation presentation-menu-transitions
+
+[Animate menu item transitions](#scope-presentation-menu-transitions)
+
+- **JK2MP, JK3SP, JK3MP** · blocked. Runtime.cpp composites timed presentation layers and opacity. Retail orbit, rectangle transition and fade semantics require engine UI animation evidence outside the game index.
+
+### Implementation presentation-mod-selection
+
+[Enumerate installed mods](#scope-presentation-mod-selection)
+
+- **JK2MP, JK3SP, JK3MP** · blocked. Session_menu.cpp enumerates fileSystem->ListMods and updates the mods GUI. This installed-mod chooser is outside game ownership and distinct from BuildModList server filtering.
+
+### Implementation presentation-mounted-camera
+
+[Constrain turret and mounted views](#scope-presentation-mounted-camera)
+
+- **JK3MP** · blocked. Campaign emplacements do not provide a replicated Academy passenger seat. Verify the MP mounted view once the corresponding controller is present.
+
+### Implementation presentation-mover-model
+
+[Render a moving model at its evaluated pose](#scope-presentation-mover-model)
+
+- **JK2SP, JK3SP** · partial · `presentation.mover-model.sp.owner1` · `src/game/Entity.cpp:idEntity::Present`. Mover updates flow through native entity presentation. Rendering consumes world transforms independently of the server trajectory. Secondary models remain open.
+- **JK2MP, JK3MP** · partial · `presentation.mover-model.mp.owner2` · `src/game/Entity.cpp:idEntity::Present`. Mover updates flow through native entity presentation. Rendering consumes world transforms independently of the server trajectory. Secondary models remain open.
+
+### Implementation presentation-network-model-reset
+
+[Discard and rebuild replicated model instances](#scope-presentation-network-model-reset)
+
+- **JK2MP** · partial · `presentation.network-model-reset.mp.owner1` · `src/game/Player.cpp:idPlayer::ClientUnstale`. ClientStale frees the render definition, removes head and powerup effects and hides the player. On snapshot re-entry the player restores placement, effects and weapon. UpdateModelSetup delegates to an Academy-only branch, so full Outcast model recreation is unverified.
+- **JK3MP** · partial · `src/game/jkx/jk3mp/Character.inl:jkxMultiplayerPlayer::SetupGameModelJK3MP`. Snapshot re-entry calls ClientUnstale and UpdateModelSetup. Academy resolves a team or roster model, checks compatible joint parents and names and replaces a changed body and sounds. Explicit server removal and nonplayer reset remain unverified. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+
+### Implementation presentation-npc-client-lifetime
+
+[Manage NPC client presentation records](#scope-presentation-npc-client-lifetime)
+
+- **JK3MP** · blocked. ReadAcademyScenery accepts a limited campaign cast. SetupGameModelJK3MP requires player_academy_mp or a roster bot. An independent replicated ET_NPC producer and presentation lifetime for the Siege hazard remain unresolved.
+
+### Implementation presentation-obituary
+
+[Format multiplayer death and rank notices](#scope-presentation-obituary)
+
+- **JK2MP, JK3MP** · partial · `presentation.obituary.mp.owner1` · `src/game/jkx/mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawMatch`. DrawHUD renders live attacker and victim feed rows from native match state. Weapon-specific text and local killer placement differ.
+
+### Implementation presentation-overlay-fade
+
+[Fade expiring overlay messages](#scope-presentation-overlay-fade)
+
+- **JK2SP** · partial · `presentation.overlay-fade.sp.owner1` · `src/game/jkx/hud/ClassicHudJK2.cpp:jkxClassicHud::DrawHUDJK2`. Classic campaign pickup opacity falls during the last 200 ms. Other centered or timed notices have separate laws.
+- **JK2MP** · missing. Classic DrawMatch tests oq4_feed and oq4_chat live flags and draws with fixed gold, cyan or white. Those rows disappear at expiry without applying the retail end-of-life alpha curve.
+- **JK3SP** · partial · `presentation.overlay-fade.sp.owner2` · `src/game/jkx/hud/ClassicHudJK3.cpp:jkxClassicHud::DrawHUDJK3`. DrawClassicHud uses separate pickup and battery expiration ramps. MP pickup publication and generalized message fading remain unverified.
+- **JK3MP** · partial · `presentation.overlay-fade.mp.owner3` · `src/game/jkx/hud/ClassicHudJK3.cpp:jkxClassicHud::DrawHUDJK3`. DrawClassicHud uses separate pickup and battery expiration ramps. MP pickup publication and generalized message fading remain unverified.
+
+### Implementation presentation-overlay-order
+
+[Order HUD and scoreboard layers](#scope-presentation-overlay-order)
+
+- **JK2SP, JK3SP** · partial · `presentation.overlay-order.sp.owner1` · `src/game/Player.cpp:idPlayer::DrawHUD`. Native cinematic and mounted gates precede Classic drawing. MP also dispatches DrawMatch. Full scoreboard and spectator precedence requires comparison.
+- **JK2MP, JK3MP** · partial · `presentation.overlay-order.mp.owner2` · `src/game/Player.cpp:idPlayer::DrawHUD`. Native cinematic and mounted gates precede Classic drawing. MP also dispatches DrawMatch. Full scoreboard and spectator precedence requires comparison.
+
+### Implementation presentation-pain-twitch
+
+[Apply transient torso recoil after pain](#scope-presentation-pain-twitch)
+
+- **JK2MP** · missing. ReadFromSnapshot invokes ClientDamageEffects after health loss. The separate AdjustBodyAngles MP pass controls hip, chest and neck from locomotion and view and does not apply the timed torso pain impulse.
+
+### Implementation presentation-particle-area
+
+[Populate snow and bubble areas](#scope-presentation-particle-area)
+
+- **JK2MP** · missing. ReadMultiplayerArena and ExportArenaItems emit the supported arena dependencies without CS_PARTICLES area definitions. UpdateLiquid triggers head bubbles on actors, not authored snow and bubble volumes.
+
+### Implementation presentation-pickup-notice
+
+[Display newly acquired items](#scope-presentation-pickup-notice)
+
+- **JK2SP** · partial · `presentation.pickup-notice.sp.owner1` · `src/game/jkx/hud/ClassicHudJK2.cpp:jkxClassicHud::DrawHUDJK2`. Arsenal pickup populates itemicon and pickup_until. Classic draws and fades the item independently of grant eligibility.
+- **JK2MP** · missing. DrawHUDJK2 explicitly returns after DrawPlayer in MP, before the itemicon notice. DrawPlayer has no equivalent pickup notice.
+- **JK3SP** · partial · `presentation.pickup-notice.sp.owner2` · `src/game/jkx/hud/ClassicHudJK3.cpp:jkxClassicHud::DrawHUDJK3`. SP ArsenalPickup supplies a timed icon. Classic reads the HUD state and fades the final 200 ms.
+- **JK3MP** · missing. DrawHUDJK3 expects pickup_until and itemicon. jkxArenaPickup::GiveToPlayer ignores updateHud and calls PickupArenaItem directly. That grant changes inventory without publishing the campaign pickup timer.
+
+### Implementation presentation-player-events
+
+[Replay changed player feedback events](#scope-presentation-player-events)
+
+- **JK2SP** · partial · `presentation.player-events.sp.owner1` · `src/game/Actor.cpp:idActor::FootStep`. Player frame-command dispatch forwards Outcast steps to idActor, which chooses wading or ground material sounds. These are direct local cues and do not replay arbitrary player-state or external event histories.
+- **JK2MP, JK3MP** · partial · `presentation.player-events.mp.owner2` · `src/game/Player.cpp:idPlayer::ReadFromSnapshot`. Client snapshot application compares old and new health and suppresses stale death and damage cues using feedbackHitch. This covers changed-state events, not a replay of every external or predictable event.
+- **JK3SP** · partial · `presentation.player-events.sp.owner3` · `src/game/jkx/gamesys/PlayerAnimation.inl:idPlayer::FootStep`. Academy frame commands suppress duplicate full-body steps at last_step_time and choose gait and water feedback. This covers a player-event family without replaying arbitrary external event histories.
+
+### Implementation presentation-portal-surface
+
+[Render an oriented portal surface](#scope-presentation-portal-surface)
+
+- **JK2SP, JK3SP** · partial · `presentation.portal-surface.sp.owner1` · `src/tools/q3converter/Q3Convert.cpp:BindWorldMirror`. The world-material conversion validates coplanarity and one untargeted misc_portal_surface within 64 units before selecting a native mirror. A target explicitly fails validation, so remote camera axes do not transfer.
+- **JK2MP, JK3MP** · partial · `presentation.portal-surface.mp.owner2` · `src/tools/q3converter/Q3Convert.cpp:BindWorldMirror`. The world-material conversion validates coplanarity and one untargeted misc_portal_surface within 64 units before selecting a native mirror. A target explicitly fails validation, so remote camera axes do not transfer.
+
+### Implementation presentation-pose-aim
+
+[Distribute aim over actor joints](#scope-presentation-pose-aim)
+
+- **JK2SP, JK3SP** · partial · `presentation.pose-aim.sp.owner1` · `src/game/Player.cpp:idPlayer::AdjustBodyAngles`. On both SP titles the player_body branch turns the root from grounded velocity, samples Motion on split clips and distributes corrected aim across lumbar and thoracic joints (be116263f). Independent NPC look targets remain separate.
+- **JK2MP, JK3MP** · partial · `presentation.pose-aim.mp.owner2` · `src/game/Player.cpp:idPlayer::AdjustBodyAngles`. UsesJediMovementBounds excludes MP. Prediction uses the native command-direction hip yaw and pitch or lean poses with rig-dependent chest and neck joints. This is not the SP lumbar correction.
+
+### Implementation presentation-postgame-record
+
+[Store and compare tournament records](#scope-presentation-postgame-record)
+
+- **JK2MP** · blocked. PublishArenaCampaignDecidedResult requires the offline si_arenaCampaign and relays a result through ui_arenaDecidedResult. A JK2 tournament binding to persistent per-map scores outside the framework campaign remains unverified.
+
+### Implementation presentation-powerup-body
+
+[Layer powerup effects on rendered models](#scope-presentation-powerup-body)
+
+- **JK2MP, JK3MP** · partial · `presentation.powerup-body.mp.owner1` · `src/game/Player.cpp:idPlayer::StartPowerUpEffect`. Powerup activation attaches CTF flag models and effects using the player joint. Remaining shell and weapon overlay types need comparison.
+
+### Implementation presentation-powerup-icons
+
+[Show powerup icons and duration](#scope-presentation-powerup-icons)
+
+- **JK2MP, JK3MP** · missing. UpdateHudPowerUps publishes native GUI end times. DrawHUDJK2 and DrawHUDJK3 and their Classic match paths do not consume them as timed powerup icons. Active Force and holdable widgets are separate.
+
+### Implementation presentation-quick-chat
+
+[Send the selected quick chat order](#scope-presentation-quick-chat)
+
+- **JK3MP** · blocked. idPlayer::UpdateQuickChat in src/game/QuickChat.inl sends sayTeam or say on selection release. That inline command owner is absent from the source index and Academy order-category routing is unverified.
+
+### Implementation presentation-radar
+
+[Project nearby contacts on radar](#scope-presentation-radar)
+
+- **JK3MP** · missing. DrawHUDJK3 and DrawMatch contain no contact collection and range-relative radar projection.
+
+### Implementation presentation-repeater-distortion
+
+[Gate alternate repeater distortion](#scope-presentation-repeater-distortion)
+
+- **JK3MP** · missing. The converted repeater_alt_projectile uses repeater_alt_bolt layers and a concussion impact. No camera-distance refraction orb is selected on that projectile presentation path.
+
+### Implementation presentation-saga-config
+
+[Parse Saga level and team data](#scope-presentation-saga-config)
+
+- **JK2MP** · blocked. GT_SAGA level and team groups require the Outcast Saga mode path. Academy Siege definitions cannot supply those semantics.
+
+### Implementation presentation-saga-objective
+
+[Announce Saga objective completion](#scope-presentation-saga-objective)
+
+- **JK2MP** · blocked. Outcast objective messages require GT_SAGA objective events and team-specific message data, outside current JKX match dispatch.
+
+### Implementation presentation-saga-round
+
+[Announce a Saga round result](#scope-presentation-saga-round)
+
+- **JK2MP** · blocked. Round win and loss notices depend on Outcast Saga round completion and local team schema. Academy Siege uses separate data.
+
+### Implementation presentation-save-list
+
+[Name and select campaign saves](#scope-presentation-save-list)
+
+- **JK3SP** · blocked. idSessionLocal::GetSaveGameList enumerates .save files and Session_menu.cpp refreshSaveGameList and updateSaveGameInfo bind rows to previews. The save chooser is engine-side outside the game index.
+
+### Implementation presentation-scene-dispatch
+
+[Dispatch scene entities by type](#scope-presentation-scene-dispatch)
+
+- **JK2SP, JK3SP** · partial · `presentation.scene-dispatch.sp.owner1` · `src/game/Entity.cpp:idEntity::Present`. Native Think and prediction dispatch presentation through entity types and render handles. Compare special client-only callbacks individually.
+- **JK2MP, JK3MP** · partial · `presentation.scene-dispatch.mp.owner2` · `src/game/Entity.cpp:idEntity::Present`. Native Think and prediction dispatch presentation through entity types and render handles. Compare special client-only callbacks individually.
+
+### Implementation presentation-score-plum
+
+[Show nonoverlapping score popups](#scope-presentation-score-plum)
+
+- **JK2MP, JK3MP** · missing. Classic match score updates feed fixed ranking, scoreboard and feed rows. They do not spawn world-positioned score digits or offset overlapping awards.
+
+### Implementation presentation-screen-tint
+
+[Combine status screen tints](#scope-presentation-screen-tint)
+
+- **JK3SP** · partial · `presentation.screen-tint.sp.owner1` · `src/game/PlayerView.cpp:idPlayerView::LiquidOverlay`. RenderPlayerView checks eye contents and draws the native liquid wash and tint. The player view does not combine it with the Academy Rage, Absorb and Protect screen envelopes. Sight markers are separate.
+- **JK3MP** · partial · `presentation.screen-tint.mp.owner2` · `src/game/PlayerView.cpp:idPlayerView::LiquidOverlay`. RenderPlayerView checks eye contents and draws the native liquid wash and tint. The player view does not combine it with the Academy Rage, Absorb and Protect screen envelopes. Sight markers are separate.
+
+### Implementation presentation-screenshot-format
+
+[Select screenshot encoding](#scope-presentation-screenshot-format)
+
+- **JK3SP, JK3MP** · blocked. ui/UserInterfaceRetained.cpp whitelists r_screenshotFormat indices 0–2. Label-to-encoding mapping is an engine setting outside this gameplay inventory.
+
+### Implementation presentation-script-input-lock
+
+[Release scripted input lock](#scope-presentation-script-input-lock)
+
+- **JK2SP, JK3SP** · partial · `presentation.script-input-lock.sp.owner1` · `src/game/jkx/sp/script/PlayerEvents.inl:idPlayer::Event_SetActor`. SET_PLAYER_LOCKED with zero clears script_player_locked. SP movement, Force and animation gates read the same state (cb9f684d8). The standalone lock_disable console route is separate.
+
+### Implementation presentation-scroll-text
+
+[Present timed scrolling campaign text](#scope-presentation-scroll-text)
+
+- **JK2SP, JK3SP** · missing. WriteIcarusBody handles printed text and voice waits. DrawSubtitles queries playback timing and the campaign HUD handles objectives, but no st message starts an independently timed scrolling text block.
+
+### Implementation presentation-server-bone-pose
+
+[Apply replicated bone angles](#scope-presentation-server-bone-pose)
+
+- **JK3MP** · missing. Player snapshots supply view, equipment and animation state. AdjustBodyAngles computes local pose corrections rather than consuming replicated named joint angles. No equivalent command is transmitted on this actor path.
+
+### Implementation presentation-server-command-dispatch
+
+[Route received server commands](#scope-presentation-server-command-dispatch)
+
+- **JK2SP, JK3SP** · partial · `presentation.server-command-dispatch.sp.owner1` · `src/tools/q3converter/Q3Icarus.cpp:WriteIcarusBody`. The SP adapter emits direct calls for supported cues, camera actions, messages and waits. The retail command table also accepts cp, st, cs and clientLevelShot, which are not covered by this subset.
+- **JK2MP, JK3MP** · partial · `presentation.server-command-dispatch.mp.owner2` · `src/game/Game_network.cpp:idGameLocal::ClientProcessReliableMessage`. Reliable server delivery dispatches typed messages including center notices and entity events. Raven textual command coverage remains incomplete.
+
+### Implementation presentation-server-filter
+
+[Sort and filter available servers](#scope-presentation-server-filter)
+
+- **JK2MP, JK3MP** · partial · `presentation.server-filter.mp.owner1` · `src/game/Game_local.cpp:idGameLocal::BuildModList`. HandleMainMenuCommands builds the selectable mod filter from scanned servers. Other source, validity and sorting predicates remain engine-side.
+
+### Implementation presentation-server-join
+
+[Submit a connection request for a selected server](#scope-presentation-server-join)
+
+- **JK2MP, JK3MP** · blocked. Session_menu.cpp joinServer checks selection and retainedJoinAddress, sets ui_spectate and submits connect with the selected address. That engine owner is outside this gameplay index.
+
+### Implementation presentation-server-print
+
+[Print server feedback to the console](#scope-presentation-server-print)
+
+- **JK2SP, JK3SP** · partial · `presentation.server-print.sp.owner1` · `src/tools/q3converter/Q3Icarus.cpp:FormatPrint`. WriteIcarusBody sends supported text through sys.println. idThread::Event_PrintLn forwards it to gameLocal.Printf. This reaches the console for translated script prints, not unrestricted retail server chat and print commands.
+- **JK3MP** · implemented · `presentation.server-print.mp.owner2` · `src/game/MultiplayerGame.cpp:idMultiplayerGame::PrintMessage`. ClientProcessReliableMessage receives GAME_RELIABLE_MESSAGE_PRINT and forwards bounded text through AddChatLine to PrintChatLine and gameLocal.Printf.
+
+### Implementation presentation-server-refresh
+
+[Schedule server list refreshes](#scope-presentation-server-refresh)
+
+- **JK2MP, JK3MP** · blocked. framework/async/ServerScan.cpp StartServers, UpdateBrowserStatus and UpdateLoadProgress drive list refresh. This engine browser is outside the game index and independent of connected-match state.
+
+### Implementation presentation-server-status
+
+[Display server details and player search](#scope-presentation-server-status)
+
+- **JK2MP, JK3MP** · blocked. Session_menu.cpp maps retained join rows to the selected server and idServerScan::SetPlayerSearch filters by player. Both browser owners are outside the game inventory.
+
+### Implementation presentation-shader-cvar
+
+[Resolve cvar-indirected menu shaders](#scope-presentation-shader-cvar)
+
+- **JK3MP** · blocked. The retained picker passes material names directly to FindMaterial. General star-prefixed menu shader substitution must be checked in the engine UI material adapter outside the game inventory.
+
+### Implementation presentation-shield-surface
+
+[Draw the portable shield surface](#scope-presentation-shield-surface)
+
+- **JK2MP** · partial · `presentation.shield-surface.mp.owner1` · `src/game/jkx/jk2mp/PortableShield.cpp:jkxPortableShield::BuildField`. ApplyImpulseCommand deploys the shield. CreateShield and ReadFromSnapshot build the oriented field from traced bounds using an Outcast material. Team tint needs comparison. See 174c3f398.
+- **JK3MP** · partial · `presentation.shield-surface.mp.owner2` · `src/game/jkx/jk2mp/PortableShield.cpp:jkxPortableShield::BuildField`. PickupArenaItem grants item_shield, ApplyImpulseCommand accepts impulse 53 and CreateShield or ReadFromSnapshot builds the native field using jk2mp/portable_shield. The Academy Classic selector omits this item and the retail line effect differs.
+
+### Implementation presentation-siege-class
+
+[Refresh Siege class and objective choices](#scope-presentation-siege-class)
+
+- **JK3MP** · missing. The Academy Classic HUD draws gameplay meters without a Siege class preview or team-to-class selection flow. Team spawn filtering does not supply these screens.
+
+### Implementation presentation-siege-portrait
+
+[Resolve Siege portrait resources](#scope-presentation-siege-portrait)
+
+- **JK3MP** · blocked. A class portrait request depends on a working Siege class preview and class-specific assets. Campaign speaker portraits are unrelated.
+
+### Implementation presentation-siege-radar
+
+[Toggle authored Siege radar markers](#scope-presentation-siege-radar)
+
+- **JK3MP** · missing. ReadAcademyScenery accepts info_siege_objective and target_relay for Siege (09d498f34). The allowlist drops info_siege_radaricon before an activatable marker can be emitted.
+
+### Implementation presentation-sight-reveal
+
+[Reveal actors through Force Sight](#scope-presentation-sight-reveal)
+
+- **JK3SP** · implemented · `presentation.sight-reveal.sp.owner1` · `src/game/jkx/weapon/ForcePresentation.h:PresentSight`. idActor::Present reaches the local campaign viewer through PresentForceGlow. It filters visible candidates by rank, distance and hint, then submits a shader projection spanning portal areas. See 52cc70a0f.
+
+### Implementation presentation-smoke-puff
+
+[Initialize moving smoke puffs](#scope-presentation-smoke-puff)
+
+- **JK2MP, JK3MP** · blocked. The authored thermal smoke declaration grows and fades static sprites. The actual MP thermal projectile sets fx_detonate to effects/explosions/surface/medium.fx. Velocity and radius require inspecting that inherited asset before credit.
+
+### Implementation presentation-speaker-origin
+
+[Locate sound emitters on brush models](#scope-presentation-speaker-origin)
+
+- **JK2SP, JK3SP** · implemented · `presentation.speaker-origin.sp.owner1` · `src/game/Entity.cpp:idEntity::UpdateSound`. StartSoundShader and UpdateVisuals update the native emitter with the physics transform. The default transform uses the clip center and honors actor overrides.
+- **JK2MP, JK3MP** · implemented · `presentation.speaker-origin.mp.owner2` · `src/game/Entity.cpp:idEntity::UpdateSound`. StartSoundShader and UpdateVisuals update the native emitter with the physics transform. The default transform uses the clip center and honors actor overrides.
+
+### Implementation presentation-speech-event
+
+[Suppress or forward speech events](#scope-presentation-speech-event)
+
+- **JK2SP** · partial · `presentation.speech-event.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::PlayCombatVoice`. Suspicion and push reactions resolve profile cues on SND_CHANNEL_VOICE. JKX checks cinematic state and team debounce before emission. Event range coverage remains open.
+- **JK3SP** · partial · `presentation.speech-event.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::PlayCombatVoice`. AI reactions suppress chatter during cameras and reserve team time only after playback. This gate is broader than G_SpeechEvent skipping cinematics.
+- **JK3MP** · blocked. G_SpeechEvent is a network NPC voice decision. The MP player event extension handles sentry explosions and saber clashes while jkxNPC::UpdateFace is campaign-only. An Academy MP NPC speech producer has not been established.
+
+### Implementation presentation-speech-head-bob
+
+[Move the speaking head while looking](#scope-presentation-speech-head-bob)
+
+- **JK2SP, JK3SP** · missing. jkxNPC::UpdateFace samples voice amplitude for FACE_TALK animation. idAI focus computes eyes and head from the focus point without applying an independent speech-driven angle offset.
+
+### Implementation presentation-step-camera
+
+[Smooth the camera after a stair step](#scope-presentation-step-camera)
+
+- **JK2SP, JK3SP** · implemented · `presentation.step-camera.sp.owner1` · `src/game/Player.cpp:idPlayer::BobCycle`. Move accumulates native step displacement and decays its contribution to viewBob over STEPUP_TIME. This does not claim matching stair collision or identical constants.
+- **JK2MP, JK3MP** · implemented · `presentation.step-camera.mp.owner2` · `src/game/Player.cpp:idPlayer::BobCycle`. Move accumulates native step displacement and decays its contribution to viewBob over STEPUP_TIME. This does not claim matching stair collision or identical constants.
+
+### Implementation presentation-stick-sound
+
+[Choose missile attachment sound](#scope-presentation-stick-sound)
+
+- **JK2SP, JK3SP** · missing. The converter binds the stick cue to snd_bounce. DeployedCharge::Collide takes the direct Stick branch and schedules arming without playing that key. The sound alert for AI does not play an attachment cue.
+
+### Implementation presentation-surface-debris
+
+[Emit smoke and debris on component loss](#scope-presentation-surface-debris)
+
+- **JK3MP** · blocked. Mounted component damage currently requires a campaign mount. JKX lacks the replicated Academy vehicle surface-loss event needed for MP debris and smoke.
+
+### Implementation presentation-tag-placement
+
+[Compose an attachment transform](#scope-presentation-tag-placement)
+
+- **JK2SP, JK3SP** · partial · `presentation.tag-placement.sp.owner1` · `src/game/Entity.cpp:idEntity::GetMasterPosition`. Bound physics evaluates the master animator joint in world space. Tag interpolation and child-local rotation across all converted rigs still require review.
+- **JK2MP, JK3MP** · partial · `presentation.tag-placement.mp.owner2` · `src/game/Entity.cpp:idEntity::GetMasterPosition`. Bound physics evaluates the master animator joint in world space. Tag interpolation and child-local rotation across all converted rigs still require review.
+
+### Implementation presentation-talk-indicator
+
+[Time the campaign speaker portrait](#scope-presentation-talk-indicator)
+
+- **JK2SP** · blocked. CG_DrawTalk depends on gameNextTextTime being in the future. The traced OpenJK assignment sets it to the current time. Verify an active retail publisher before interpreting DrawSubtitles without a speaker portrait as a regression.
+
+### Implementation presentation-target-beam
+
+[Override authored beam effect endpoints](#scope-presentation-target-beam)
+
+- **JK2SP** · partial · `presentation.target-beam.sp.owner1` · `src/game/jkx/entity/FixedBeam.cpp:jkxFixedBeam::Think`. The fixed_beam converter records a target alias or position. Think traces to the active endpoint, updates SetBeamTarget and can override the native electrical effect endpoint. Only supported beam profiles are imported.
+- **JK3SP** · missing. Academy uses ReadAcademyScenery instead of PrepareCampaignRunners. The former accepts fx_runner but omits fx_target_beam, and jkxFixedBeam::Event_Toggle is explicitly Outcast-only.
+
+### Implementation presentation-target-command
+
+[Send a command to the crosshair target](#scope-presentation-target-command)
+
+- **JK2SP, JK2MP, JK3SP, JK3MP** · missing. Crosshair tracing feeds local feedback. SP campaign input and MP ServerProcessReliableMessage do not submit a tcmd payload pairing a traced client number with a command.
+
+### Implementation presentation-team-orders
+
+[Issue and acknowledge timed team tasks](#scope-presentation-team-orders)
+
+- **JK2MP** · missing. ProcessVoiceChat routes a phrase into ProcessChatMessage. The recipient receives text or audio without an order identity, acceptance deadline or refusal response.
+
+### Implementation presentation-team-overlay
+
+[Show teammate locations and status](#scope-presentation-team-overlay)
+
+- **JK2MP, JK3MP** · partial · `presentation.team-overlay.mp.owner1` · `src/game/jkx/mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawMatch`. DrawHUD displays up to five native teammate rows with name, health and armor. Raven location data and row eligibility need comparison.
+
+### Implementation presentation-team-selection
+
+[Select team members and display team identities](#scope-presentation-team-selection)
+
+- **JK2MP, JK3MP** · partial · `presentation.team-selection.mp.owner1` · `src/game/MultiplayerGame.cpp:idMultiplayerGame::PublishRetainedPlayers`. PublishRetainedMenu groups players by team and tracks the selected client by identity for stats and team scores. This differs from a persistent order recipient, clan or opponent selection.
+
+### Implementation presentation-third-person-alpha
+
+[Fade a model obstructing the chase view](#scope-presentation-third-person-alpha)
+
+- **JK3MP** · missing. OffsetThirdPersonView traces the chase path and DrawShadow controls view suppression. The visible player model receives no camera-obstruction alpha ramp. Vehicle visibility cannot be checked without an MP mount.
+
+### Implementation presentation-third-person-camera
+
+[Clip and damp the third-person camera](#scope-presentation-third-person-camera)
+
+- **JK2SP, JK3SP** · partial · `presentation.third-person-camera.sp.owner1` · `src/game/Player.cpp:idPlayer::OffsetThirdPersonView`. CalculateRenderView chooses chase offsets and uses hull traces to clip the eye behind the focus point. Raven target damping and reset rules remain open.
+- **JK2MP, JK3MP** · partial · `presentation.third-person-camera.mp.owner2` · `src/game/Player.cpp:idPlayer::OffsetThirdPersonView`. CalculateRenderView chooses chase offsets and uses hull traces to clip the eye behind the focus point. Raven target damping and reset rules remain open.
+
+### Implementation presentation-transient-fade
+
+[Animate transient models and puffs](#scope-presentation-transient-fade)
+
+- **JK2SP, JK3SP** · partial · `presentation.transient-fade.sp.owner1` · `src/tools/q3converter/Q3Convert.cpp:ExportJK2PlayerRepeater`. Repeater alternate impact requests a BSE shock sprite with a finite size and fade envelope consumed by the client effect update. Moving model fragments and specialized puff trajectories remain separate.
+- **JK2MP, JK3MP** · partial · `presentation.transient-fade.mp.owner2` · `src/tools/q3converter/Q3Convert.cpp:ExportJK2PlayerRepeater`. Repeater alternate impact requests a BSE shock sprite with a finite size and fade envelope consumed by the client effect update. Moving model fragments and specialized puff trajectories remain separate.
+
+### Implementation presentation-transport-shell
+
+[Pulse an unlit returning player saber](#scope-presentation-transport-shell)
+
+- **JK2SP, JK3SP** · missing. Despite the helper name, RF_PULSATE highlights a living player's unlit returning saber. SaberFlightModel copies the hilt entity and updates its transform. PresentFlyingHilt submits it without the second yellow pulse pass.
+
+### Implementation presentation-turret-aim
+
+[Smooth turret orientation on the client](#scope-presentation-turret-aim)
+
+- **JK2MP, JK3MP** · partial · `presentation.turret-aim.mp.owner1` · `src/game/jkx/ai/PortableSentry.cpp:jkxPortableSentry::ReadFromSnapshot`. The portable sentry reads server yaw and pitch and calls ApplyAim for hinge and barrel joints. This is direct pose application, not the retail client creep toward target angles or the full map turret roster.
+
+### Implementation presentation-ui-settings
+
+[Apply staged UI settings](#scope-presentation-ui-settings)
+
+- **JK2MP, JK3SP, JK3MP** · blocked. ui/SettingsService.cpp stages a settings transaction, rejects renderer restart with unapplied changes and handles restartRenderer. The transaction and restart policy are outside this gameplay index.
+
+### Implementation presentation-unavailable-pickup
+
+[Desaturate unusable pickups](#scope-presentation-unavailable-pickup)
+
+- **JK2MP, JK3MP** · missing. jkxArenaPickup rotates its model and selects a pose. InhibitArenaPickup and PickupArenaItem reject disallowed grants but neither feeds a per-viewer greyscale choice into that draw path.
+
+### Implementation presentation-use-hint
+
+[Indicate an available interaction](#scope-presentation-use-hint)
+
+- **JK3SP** · partial · `presentation.use-hint.sp.owner1` · `src/game/Player.cpp:idPlayer::UpdateFocus`. A visible player_use_brush can win a flush world collision check. SetFocus issues showCrossUsable to the cursor. Exact Academy icon gates remain open.
+
+### Implementation presentation-vehicle-brackets
+
+[Mark vehicle targets and lead points](#scope-presentation-vehicle-brackets)
+
+- **JK3MP** · blocked. The Academy MP vehicle target and replicated trajectory are prerequisites for brackets and lead dots. jkxMount::Spawn rejects network variants.
+
+### Implementation presentation-vehicle-droid
+
+[Place a droid on its vehicle](#scope-presentation-vehicle-droid)
+
+- **JK3MP** · blocked. The Academy campaign mount only accepts one driver slot and rejects MP. No network vehicle attachment for the auxiliary droid is established.
+
+### Implementation presentation-vehicle-fire
+
+[Select a vehicle muzzle effect](#scope-presentation-vehicle-fire)
+
+- **JK3MP** · blocked. Mounted MP firing requires a replicated muzzle selection. Campaign LaunchShot cannot provide this because jkxMount::Spawn rejects MP.
+
+### Implementation presentation-vehicle-fx
+
+[Attach exhaust and vehicle damage cues](#scope-presentation-vehicle-fx)
+
+- **JK3SP** · partial · `presentation.vehicle-fx.sp.owner1` · `src/game/jkx/vehicle/Mount.cpp:jkxMount::UpdateExhaust`. Mount Think evaluates engine state, updates a render model at the exhaust bolts and retires it when inactive. Damage and smoke variants remain unverified.
+- **JK3MP** · blocked. UpdateExhaust is reached through the campaign mount. JK3MP lacks the replicated vehicle and damage state required to select those cues.
+
+### Implementation presentation-vehicle-impact
+
+[Resolve vehicle weapon impact visuals](#scope-presentation-vehicle-impact)
+
+- **JK3SP** · missing. VehicleShot emits damage, splash, velocity and hull data but inherits emplaced_projectile with empty material impact effects. LaunchShot therefore supplies no weapon-specific impact selection to PlayDetonateEffect.
+- **JK3MP** · blocked. The MP mounted weapon origin and impact identity require the deferred network vehicle system. On-foot traces do not supply those fields.
+
+### Implementation presentation-vehicle-shield
+
+[Gate vehicle shield overlays](#scope-presentation-vehicle-shield)
+
+- **JK3MP** · blocked. The vehicle-specific shield hit timer and visibility require an MP vehicle owner. Player shield feedback tracks a different object.
+
+### Implementation presentation-view-border
+
+[Fill the unused viewport border](#scope-presentation-view-border)
+
+- **JK2SP, JK2MP, JK3SP, JK3MP** · blocked. CalculateRenderView initializes a full SCREEN_WIDTH by SCREEN_HEIGHT view. Renderer RenderSystem.cpp applies r_screenFraction as a world crop for scaling. A reduced gameplay viewport leaving an exposed border is unproven.
+
+### Implementation presentation-view-weapon-motion
+
+[Offset the first-person weapon model](#scope-presentation-view-weapon-motion)
+
+- **JK2SP, JK3SP** · partial · `presentation.view-weapon-motion.sp.owner1` · `src/game/Player.cpp:idPlayer::CalculateViewWeaponPos`. CalculateViewModelTransform applies native weapon motion from turning, acceleration and landing. Verify per-weapon overrides and remote clients.
+- **JK2MP, JK3MP** · partial · `presentation.view-weapon-motion.mp.owner2` · `src/game/Player.cpp:idPlayer::CalculateViewWeaponPos`. CalculateViewModelTransform applies native weapon motion from turning, acceleration and landing. Verify per-weapon overrides and remote clients.
+
+### Implementation presentation-voice-menu-timeout
+
+[Expire the voice response menu](#scope-presentation-voice-menu-timeout)
+
+- **JK2MP, JK3MP** · missing. UpdateQuickChat sends on release and ProcessVoiceChat throttles the sender. These paths do not open a timed voice-response menu or restore a console offset on timeout.
+
+### Implementation presentation-voice-taunt
+
+[Choose praise and insult voice commands](#scope-presentation-voice-taunt)
+
+- **JK2MP** · missing. VoiceChat sends an explicit phrase index subject to a throttle. ProcessVoiceChat plays the selected declaration without contextual praise, killer or last-victim insult selection.
+
+### Implementation presentation-walker-yaw
+
+[Turn walker legs toward locomotion](#scope-presentation-walker-yaw)
+
+- **JK2SP, JK3SP** · missing. DriveATST steers the entire vehicle and selects locomotion. The player_body yaw correction excludes mounted movement, leaving no independent walker leg swing toward travel.
+- **JK2MP** · blocked. The shared mount path rejects multiplayer. Applying CG_ATSTLegsYaw would require a separately animated Outcast MP walker or client prop producer, still unverified.
+
+### Implementation presentation-weapon-media
+
+[Bind weapon visuals and effect callbacks](#scope-presentation-weapon-media)
+
+- **JK2SP, JK3SP** · partial · `presentation.weapon-media.sp.owner1` · `src/game/Weapon.cpp:rvWeapon::CacheWeapon`. SpawnToPoint and loadout grants call CacheWeapons. Native precaching follows weapon dictionaries and related definitions. Compare per-title effect callbacks separately.
+- **JK2MP, JK3MP** · partial · `presentation.weapon-media.mp.owner2` · `src/game/Weapon.cpp:rvWeapon::CacheWeapon`. SpawnToPoint and loadout grants call CacheWeapons. Native precaching follows weapon dictionaries and related definitions. Compare per-title effect callbacks separately.
+
+### Implementation presentation-weapon-pose
+
+[Translate torso frames into weapon poses](#scope-presentation-weapon-pose)
+
+- **JK2SP, JK3SP** · partial · `presentation.weapon-pose.sp.owner1` · `src/game/jkx/weapon/Weapon.cpp:jkxWeapon::PlayShot`. The shared firing path selects fire or altfire on the view weapon independently of the torso. Raise and putaway have their own clips and rvWeapon::Think updates the view model. Retail torso-to-hand frame remapping is absent.
+- **JK2MP, JK3MP** · partial · `presentation.weapon-pose.mp.owner2` · `src/game/jkx/weapon/Weapon.cpp:jkxWeapon::PlayShot`. The shared firing path selects fire or altfire on the view weapon independently of the torso. Raise and putaway have their own clips and rvWeapon::Think updates the view model. Retail torso-to-hand frame remapping is absent.
+
+### Implementation presentation-weather-command
+
+[Forward authored weather commands](#scope-presentation-weather-command)
+
+- **JK3MP** · missing. ReadAcademyScenery filters the MP scene to supported actors, brushes, runners and Siege entities. Its FX path accepts a small environment list. No weather zone or world effect command passes through to the MP client.
+
+### Implementation presentation-world-sound
+
+[Emit sound at a fixed world point](#scope-presentation-world-sound)
+
+- **JK2SP, JK3SP** · partial · `presentation.world-sound.sp.owner1` · `src/game/jkx/weapon/SaberBlade.h:PlayHiltSound`. LooseSaber and WeaponSaber provide the hilt position. A dedicated emitter is placed there, started and freed without stopping playback. This covers fixed hilt sounds, not generic event broadcast selection.
+- **JK2MP, JK3MP** · partial · `presentation.world-sound.mp.owner2` · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::SentryExplosion`. ClientReceiveEvent supplies an explicit origin and spawn ID. SentryExplosion deduplicates the event and releases a stationary sound emitter after starting the sample (87ca3c616). General channel selection remains separate.
+
+### Implementation presentation-world-speaker
+
+[Randomize speaker retrigger times](#scope-presentation-world-speaker)
+
+- **JK2SP, JK3SP** · partial · `presentation.world-speaker.sp.owner1` · `src/game/Sound.cpp:idSound::Event_Timer`. Native activation schedules wait plus symmetric random variation after DoSound. Q4 gates on positive wait and clamps excessive variance. Raven CG_Speaker uses nonzero clientNum for auto-trigger.
+- **JK2MP, JK3MP** · partial · `presentation.world-speaker.mp.owner2` · `src/game/Sound.cpp:idSound::Event_Timer`. Native activation schedules wait plus symmetric random variation after DoSound. Q4 gates on positive wait and clamps excessive variance. Raven CG_Speaker uses nonzero clientNum for auto-trigger.
+
+### Implementation presentation-zoom-command
+
+[Record manual zoom transitions](#scope-presentation-zoom-command)
+
+- **JK2MP** · blocked. Outcast MP defines zoom transition handlers, but registration and an active command caller remain unverified. Inventory-driven optics are separate.
+
+### Implementation presentation-zoom-mask
+
+[Draw active scopes and binocular masks](#scope-presentation-zoom-mask)
+
+- **JK2SP, JK3SP** · partial · `presentation.zoom-mask.sp.owner1` · `src/game/jkx/gamesys/LightAmpGoggles.inl:idPlayerView::DrawGoggles`. PlayerView selects the scope or binocular mask, accounts for aspect and rotates scope scale by optics FOV. Both titles currently use jk2 optics assets. See f18c209da.
+- **JK2MP, JK3MP** · partial · `presentation.zoom-mask.mp.owner2` · `src/game/jkx/gamesys/LightAmpGoggles.inl:idPlayerView::DrawGoggles`. PlayerView selects the scope or binocular mask, accounts for aspect and rotates scope scale by optics FOV. Both titles currently use jk2 optics assets. See f18c209da.
