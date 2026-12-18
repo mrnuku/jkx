@@ -92,7 +92,25 @@ class DefinitionIndex(defaultdict):
         self.calls = defaultdict(set)
 
 
-def source_index(data):
+# OpenJK code/CMakeLists.txt compiles the same UI sources into both SP
+# engines. Only explicitly traced JK2_MODE entry points belong to JK2SP.
+SHARED_UI = frozenset(f"ui/ui_{name}.cpp" for name in
+                      ("atoms", "connect", "main", "saber", "shared", "syscalls"))
+
+
+def retail_root(variant, symbol):
+    if variant == "jk2sp" and symbol.partition(":")[0] in SHARED_UI:
+        return ROOTS["jk3sp"]
+    return ROOTS[variant]
+
+
+def retail_path(variant, file):
+    if variant == "jk2sp" and file.removeprefix(ROOTS["jk3sp"]) in SHARED_UI:
+        return file.removeprefix(ROOTS["jk3sp"])
+    return file.removeprefix(ROOTS[variant])
+
+
+def source_index(data, register=None):
     areas = {}
     cited = Counter()
     coverage = json.loads(mp.INDEX.with_suffix(".coverage.json").read_text(encoding="utf8"))
@@ -135,6 +153,13 @@ def source_index(data):
             definitions[path + ":" + name].append(key)
             if variant:
                 records[variant][key] = (areas[path], decisions.get((path, line), "U"))
+    if register:
+        for parent in register["responsibilities"]:
+            for name in parent["variants"]["jk2sp"].get("source", []):
+                root = retail_root("jk2sp", name)
+                if root != ROOTS["jk2sp"]:
+                    key = resolve(definitions, root + name)
+                    records["jk2sp"][key] = records["jk3sp"][key]
     require(all(records.values()), "Missing retail definitions")
     return definitions, records, artifacts, cited, report_pairs(data, rows)
 
@@ -241,7 +266,7 @@ def function_links(parent, index):
                 else:
                     variant = side + mode
                     require(name in parent["variants"][variant].get("source", []), f"Unregistered {name}")
-                    name = ROOTS[variant] + name
+                    name = retail_root(variant, name) + name
                 key = resolve(index, name)
                 path, start, _ = key
                 block_range(source_lines(path)[start - 1:index.ends[key]], endpoint, start)
@@ -336,13 +361,13 @@ def evaluate(register, index, records, audit=None, *, discovery_rows=None):
                 details.append(f"{prefix} · Pending source identification. {row['notes']}")
                 continue
             require(row["source"] and len(set(row["source"])) == len(row["source"]), "Duplicate or absent source")
-            sources = [resolve(index, ROOTS[v] + name) for name in row["source"]]
+            sources = [resolve(index, retail_root(v, name) + name) for name in row["source"]]
             for source in sources:
                 require(source in records[v] and key not in mapped[v][source], "Duplicate mapping")
                 mapped[v][source].append(key)
             for name in row.get("reviewed", []):
                 require(name in row["source"] and row["classification"] != "unresolved", "Invalid review")
-                reviewed[v].add(resolve(index, ROOTS[v] + name))
+                reviewed[v].add(resolve(index, retail_root(v, name) + name))
             scores[v][area].update(score(parent, row, register["baseline"]))
             owner = "unassigned"
             if row.get("owner"):
@@ -658,7 +683,7 @@ def main():
         text = blocks.migrate(text)
     register = json.loads(text, object_pairs_hook=unique)
     blocks.validate_names(register)
-    index, records, artifacts, cited, pairs = source_index(json.loads(mp.INDEX.read_text(encoding="utf8")))
+    index, records, artifacts, cited, pairs = source_index(json.loads(mp.INDEX.read_text(encoding="utf8")), register)
     if args.migrate:
         blocks.seed(sys.modules[__name__], register, index)
         evaluate(register, index, records)

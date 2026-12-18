@@ -73,7 +73,7 @@ def generate(sm, register, index):
     rows = []
     for parent in register["responsibilities"]:
         for v, record in parent["variants"].items():
-            sources = [sm.ROOTS[v] + name for name in record.get("source", [])]
+            sources = [sm.retail_root(v, name) + name for name in record.get("source", [])]
             owner = record.get("owner")
             explicit = [m["id"] for m in parent.get("blockMap", []) if v[:3] in m and v.endswith(m["mode"])
                         and v in m.get("variants", [v])]

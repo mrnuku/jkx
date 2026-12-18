@@ -127,7 +127,7 @@ def compare(a, b):
 
 def dashboard():
     register = json.loads(sourcemap.REGISTER.read_text(encoding="utf8"), object_pairs_hook=sourcemap.unique)
-    index, records, _, _, pairs = sourcemap.source_index(json.loads(sourcemap.mp.INDEX.read_text(encoding="utf8")))
+    index, records, _, _, pairs = sourcemap.source_index(json.loads(sourcemap.mp.INDEX.read_text(encoding="utf8")), register)
     register = sourcemap.blocks.prepare(sourcemap, register, index)
     mapped, reviewed, *_ = sourcemap.evaluate(register, index, records)
     for item in register["responsibilities"]:
@@ -141,7 +141,7 @@ def dashboard():
         cache = {}
         for key, (area, _) in definitions.items():
             filename, line, name = key
-            path = filename.removeprefix(sourcemap.ROOTS[variant])
+            path = sourcemap.retail_path(variant, filename)
             if filename not in cache:
                 cache[filename] = {(f["line"], f["name"]): f for f in parse(path, Path(filename).read_bytes())}
             f = cache[filename].get((line, name), dict(path=path, name=name, line=line, fp=None))
@@ -158,7 +158,7 @@ def implementation_maps(register, index, rows, code):
 
     def endpoint(spec, variant=None):
         symbol = spec["symbol"]
-        path, start, name = key = sourcemap.resolve(index, (sourcemap.ROOTS[variant] if variant else "") + symbol)
+        path, start, name = key = sourcemap.resolve(index, (sourcemap.retail_root(variant, symbol) if variant else "") + symbol)
         location = f"{path}#L{start}"
         if location not in code:
             lines = sourcemap.source_lines(path)[start - 1:index.ends[key]]
@@ -245,22 +245,34 @@ def catalog(variant, repo, local, code):
     base_dir = Path(sourcemap.ROOTS[variant])
     blobs = dict(archive(repo, revision, root) if variant == "jk2mp" else
                  archive("references/OpenJK", OPENJK, base_dir.name))
-    identical = {path for path, blob in blobs.items() if (base_dir / path).is_file()
-                 and (base_dir / path).read_bytes().replace(b"\r\n", b"\n") == blob.replace(b"\r\n", b"\n")}
+    if variant == "jk2sp":
+        shared = {item["path"] for item in local} & sourcemap.SHARED_UI
+        if shared:
+            blobs.update((path, data) for path, data in archive("references/OpenJK", OPENJK, "code")
+                         if path in shared)
+
+    def directory(path):
+        return Path(sourcemap.retail_root(variant, path))
+
+    identical = {path for path, blob in blobs.items() if (directory(path) / path).is_file()
+                 and (directory(path) / path).read_bytes().replace(b"\r\n", b"\n") == blob.replace(b"\r\n", b"\n")}
     clean = release if variant == "jk2mp" else [
         f for path, data in blobs.items() for f in parse(path, data)]
+    if variant == "jk2sp" and shared:
+        selected = {(f["path"], f["name"]) for f in local}
+        clean = [f for f in clean if f["path"] not in shared or (f["path"], f["name"]) in selected]
     extras = []
     for base, current, match in matches(clean, local, snapshot=True, identical=identical):
         if not current:
             base["local"] = "unmatched"
             continue
-        link = dict(working=sourcemap.ROOTS[variant] + current["path"] + "#L" + str(current["line"]),
+        link = dict(working=sourcemap.retail_root(variant, current["path"]) + current["path"] + "#L" + str(current["line"]),
                     **{k: current[k] for k in ("area", "ids", "reviewed", "pairs")})
         if base:
             base.update(link)
             if current["ids"]:
                 url = base["url"] if variant == "jk2mp" else (
-                    f"https://github.com/JACoders/OpenJK/blob/{OPENJK}/{base_dir.name}/{base['path']}#L{base['line']}")
+                    f"https://github.com/JACoders/OpenJK/blob/{OPENJK}/{directory(base['path']).name}/{base['path']}#L{base['line']}")
                 code[link["working"]] = dict(start=base.get("textLine", base["line"]), text=base["text"], url=url,
                                              origin="Raven" if variant == "jk2mp" else "OpenJK")
             if base["text"] != current.get("text"):
@@ -279,7 +291,7 @@ def catalog(variant, repo, local, code):
             if not base:
                 raw["drift"] = match
                 continue
-            url = f"https://github.com/JACoders/OpenJK/blob/{OPENJK}/{Path(sourcemap.ROOTS[variant]).name}/{base['path']}#L{base['line']}"
+            url = f"https://github.com/JACoders/OpenJK/blob/{OPENJK}/{directory(base['path']).name}/{base['path']}#L{base['line']}"
             if not raw:
                 extras.append(dict(variant=variant, clean=url, drift=match,
                                    **{k: v for k, v in base.items() if k not in ("fp", "text")}))
@@ -351,7 +363,8 @@ def annotate(rows, report, candidates):
                     continue
                 owner = candidates["locations"][state["owner"]]
                 for match in state["matches"]:
-                    if match["symbol"] != sourcemap.ROOTS[variant] + side["sourceSymbols"][link["id"]]:
+                    symbol = side["sourceSymbols"][link["id"]]
+                    if match["symbol"] != sourcemap.retail_root(variant, symbol) + symbol:
                         continue
                     src = candidates["locations"][match["symbol"]]["blocks"][match["block"]]
                     for score, idx in match["targets"]:
@@ -372,7 +385,7 @@ def main():
     for item in register:
         for variant, record in item["variants"].items():
             for symbol in record.get("source", []):
-                path, start, _ = sourcemap.resolve(index, sourcemap.ROOTS[variant] + symbol)
+                path, start, _ = sourcemap.resolve(index, sourcemap.retail_root(variant, symbol) + symbol)
                 source_symbols[item["id"], f"{path}#L{start}"] = symbol
     sources, rows = {}, []
     for variant in TREES:
