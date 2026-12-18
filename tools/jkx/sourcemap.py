@@ -25,7 +25,7 @@ ROOTS = {"jk2sp": "references/OpenJK/codeJK2/", "jk2mp": mp.BASE,
          "jk3sp": "references/OpenJK/code/", "jk3mp": "references/OpenJK/codemp/"}
 AREAS = "player combat world presentation systems npc jedi saber weapon force mission network modes bots vehicle".split()
 CLASSES = {"common", "parameterized", "specialized", "exclusive", "native", "unresolved"}
-STATES = {"implemented", "partial", "missing", "blocked", "open"}
+STATES = {"implemented", "partial", "missing", "blocked", "inactive", "open"}
 AXES = {
     "structure": {"direct", "split", "merged", "mixed", "native", "missing"},
     "callTree": {"matched", "adapted", "different", "missing"},
@@ -295,6 +295,9 @@ def reconciliation(row, index, label):
         if not row.get("owner") and "blocked" in row.get("status", {}).values() and (
                 set(row["status"].values()) <= {"blocked", "missing"}):
             allowed = allowed | {"blocked"}
+        if not row.get("owner") and "inactive" in row.get("status", {}).values() and (
+                set(row["status"].values()) <= {"inactive", "missing"}):
+            allowed = allowed | {"inactive"}
         require(isinstance(entry, dict) and entry.get("result") in allowed, f"Invalid {axis} result {label}")
         fields = {"result", "notes", "evidence"}
         if axis == "structure" and "excluded" not in row:
@@ -313,12 +316,15 @@ def reconciliation(row, index, label):
             shape = ("missing" if not targets else "mixed" if (split and merged) or not all(bindings.values())
                      else "split" if split else "merged" if merged else "direct")
             require(entry["result"] == shape or (entry["result"] == "native" and all(bindings.values()))
-                    or (entry["result"] == "blocked" and not targets),
+                    or (entry["result"] in {"blocked", "inactive"} and not targets),
                     f"Binding shape mismatch {label}")
         require(entry.keys() == fields and isinstance(entry["notes"], str) and entry["notes"].strip()
                 and isinstance(entry["evidence"], str) and "#" in entry["evidence"], f"Missing {axis} evidence {label}")
         reference(entry["evidence"])
         results[axis] = entry["result"]
+    if "inactive" in row.get("status", {}).values():
+        require(results["callTree"] == "inactive" and results["behavior"] == "inactive",
+                f"Inactive outcomes need retail caller and behavior evidence {label}")
     return results
 
 
@@ -499,7 +505,7 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
                   "## Subsystems", "",
                   "Each cell shows raw citations · reviewed / eligible definitions by primary source file · implemented / "
                   "registered outcome weight by responsibility. A dash means no budget registered. "
-                  "Partial, missing, blocked and open outcomes earn no implementation credit. "
+                  "Partial, missing, blocked, inactive and open outcomes earn no implementation credit. "
                   "A narrow pilot can cover its entire budget while most of a subsystem remains unreviewed.", "",
                   "| Subsystem | Responsibilities | JK2SP | JK2MP | JK3SP | JK3MP |", "|---|---:|---:|---:|---:|---:|"])
     areas = Counter(p["area"] for p in register["responsibilities"])
@@ -527,12 +533,14 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
                   *pairing_coverage(records, pairs, mapped, reviewed), "",
                   "## Registered outcome weight", "",
                   "Recorded evidence comes from earlier reports. Only a passing run for the review baseline "
-                  "counts as verified. Fixture links identify available checks.", "",
-                  "| Variant | Budget | Implemented | Partial | Missing | Blocked | Open | Recorded | Verified | Failed | Stale |",
-                  "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"])
+                  "counts as verified. Inactive identifies a source branch with no operative caller or no effect in "
+                  "the pinned variant. It stays in the denominator without credit. Use blocked when reachability "
+                  "is uncertain. An absent JKX prerequisite alone does not make retail behavior inactive.", "",
+                  "| Variant | Budget | Implemented | Partial | Missing | Blocked | Inactive | Open | Recorded | Verified | Failed | Stale |",
+                  "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"])
     for v in ROOTS:
         totals = sum(scores[v].values(), Counter())
-        keys = "total implemented partial missing blocked open recorded passed failed stale".split()
+        keys = "total implemented partial missing blocked inactive open recorded passed failed stale".split()
         lines.append(f"| {v.upper()} | " + " | ".join(weight(totals[k]) for k in keys) + " |")
     for v in ROOTS:
         game = "Outcast" if v.startswith("jk2") else "Academy"
@@ -540,8 +548,8 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
                       f"These are unweighted counts of individual {v.upper()} outcomes. Open means the comparison is "
                       "unresolved. Recorded and verified are evidence counts within the implemented column. "
                       "Neither adds implementation credit. Exclusions and multiplayer forecasts are omitted.", "",
-                      "| Subsystem | Implemented | Partial | Missing | Blocked | Open | Recorded | Verified |",
-                      "|---|---:|---:|---:|---:|---:|---:|---:|"])
+                      "| Subsystem | Implemented | Partial | Missing | Blocked | Inactive | Open | Recorded | Verified |",
+                      "|---|---:|---:|---:|---:|---:|---:|---:|---:|"])
         audit_counts = defaultdict(Counter)
         for parent in register["responsibilities"]:
             entry = parent["variants"][v]
@@ -553,7 +561,7 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
                     counts[result] += 1
         for area in [a for a in AREAS if a in audit_counts] + ["total"]:
             counts = sum(audit_counts.values(), Counter()) if area == "total" else audit_counts[area]
-            columns = ("implemented", "partial", "missing", "blocked", "open", "recorded", "passed")
+            columns = ("implemented", "partial", "missing", "blocked", "inactive", "open", "recorded", "passed")
             lines.append(f"| {area.title()} | " + " | ".join(str(counts[k]) for k in columns) + " |")
     lines.extend(["", *ownership.summary(list(ownership.inventory(register)))])
     lines.extend(["", *blocks.summary(register), "## Source reconciliation", "",

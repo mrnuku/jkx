@@ -317,6 +317,24 @@ class DashboardTest(unittest.TestCase):
         sourcemap.reconciliation(row, {}, "jump")
         self.assertEqual(sourcemap.blocks.unmapped_review(row), "missing")
 
+    def test_inactive_retail_path_needs_evidence_and_keeps_budget(self):
+        row = self.row
+        del row["owner"]
+        row["status"] = {"a": "inactive", "b": "inactive"}
+        with self.assertRaisesRegex(ValueError, "Inactive outcomes"):
+            self.evaluate()
+        review = row["reconciliation"]
+        for axis in review:
+            review[axis] = dict(result="inactive", notes="The only call is commented out in both pins.",
+                                evidence="jkx-sourcemap.md#source-reconciliation")
+        review["structure"]["bindings"] = {name: [] for name in row["source"]}
+        self.evaluate()
+        self.assertEqual(sourcemap.blocks.unmapped_review(row), "inactive")
+        score = sourcemap.score(self.parent, row, self.data["baseline"])
+        self.assertEqual((score["total"], score["inactive"], score["implemented"]), (3, 3, 0))
+        row["status"]["b"] = "missing"
+        self.assertEqual(sourcemap.blocks.unmapped_review(row), "missing")
+
     def test_require_every_axis_and_evidence(self):
         for value in (None, {}, {"structure": "pending"}, dict.fromkeys(sourcemap.AXES, "done"),
                       dict.fromkeys(sourcemap.AXES, {"result": "excluded"})):
@@ -329,19 +347,19 @@ class DashboardTest(unittest.TestCase):
     def test_academy_mp_audit_uses_only_multiplayer_outcomes(self):
         self.parent["variants"]["jk3mp"]["status"] = {"a": "open", "b": "missing"}
         audit = self.report().split("## Academy MP outcome audit")[1].split("## Decision ownership")[0]
-        self.assertIn("| Total | 0 | 0 | 1 | 0 | 1 | 0 | 0 |", audit)
+        self.assertIn("| Total | 0 | 0 | 1 | 0 | 0 | 1 | 0 | 0 |", audit)
 
     def test_academy_audit_counts_outcomes_without_promoting_old_runs(self):
         row = self.parent["variants"]["jk3sp"]
         row.update(revision="def5678", evidence="jkx-sp-sourcemap.md",
                    gameplay={"a": "recorded", "b": "recorded"})
         audit = self.report().split("## Academy SP outcome audit")[1].split("## Academy MP outcome audit")[0]
-        self.assertIn("| Player | 1 | 1 | 0 | 0 | 0 | 1 | 0 |", audit)
+        self.assertIn("| Player | 1 | 1 | 0 | 0 | 0 | 0 | 1 | 0 |", audit)
         row.update(revision=self.data["baseline"], gameplay={"a": "passed"})
-        self.assertIn("| Total | 1 | 1 | 0 | 0 | 0 | 0 | 1 |", self.report())
+        self.assertIn("| Total | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 1 |", self.report())
         self.parent["variants"]["jk3sp"] = {"excluded": "No Academy jump", "reference": "jkx-sp-sourcemap.md",
                                             "reconciliation": dict.fromkeys(sourcemap.AXES, "pending")}
-        self.assertIn("| Total | 0 | 0 | 0 | 0 | 0 | 0 | 0 |", self.report())
+        self.assertIn("| Total | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |", self.report())
 
     def test_forecast_does_not_change_coverage(self):
         row = self.parent["variants"]["jk3mp"]

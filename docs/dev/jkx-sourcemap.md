@@ -63,14 +63,14 @@ Each independent responsibility counts once per variant. Pending scope stays in 
 
 #### Implementation of consolidated proposals
 
-Only source-identified outcomes enter this table. It includes both native-first and retail-first proposals. A partial match identifies a working subset. Blocked outcomes depend on another system or an inactive path. Runtime verification is counted separately.
+Only source-identified outcomes enter this table. It includes both native-first and retail-first proposals. A partial match identifies a working subset. Blocked outcomes need additional evidence. Inactive retail branches remain uncredited.
 
-| Variant | Sourced outcomes | Implemented | Partial | Missing | Blocked | Open |
-|---|---:|---:|---:|---:|---:|---:|
-| JK2SP | 507 | 19 | 292 | 149 | 47 | 0 |
-| JK2MP | 336 | 8 | 188 | 81 | 59 | 0 |
-| JK3SP | 663 | 15 | 335 | 242 | 71 | 0 |
-| JK3MP | 673 | 7 | 222 | 261 | 183 | 0 |
+| Variant | Sourced outcomes | Implemented | Partial | Missing | Blocked | Inactive | Open |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| JK2SP | 507 | 19 | 292 | 149 | 47 | 0 | 0 |
+| JK2MP | 336 | 8 | 188 | 81 | 59 | 0 | 0 |
+| JK3SP | 663 | 15 | 335 | 242 | 71 | 0 | 0 |
+| JK3MP | 673 | 7 | 222 | 261 | 183 | 0 | 0 |
 
 ### Pending source review
 
@@ -164,7 +164,7 @@ JKX decisions touch 296 registered responsibilities and 0 proposals outside the 
 
 ## Subsystems
 
-Each cell shows raw citations · reviewed / eligible definitions by primary source file · implemented / registered outcome weight by responsibility. A dash means no budget registered. Partial, missing, blocked and open outcomes earn no implementation credit. A narrow pilot can cover its entire budget while most of a subsystem remains unreviewed.
+Each cell shows raw citations · reviewed / eligible definitions by primary source file · implemented / registered outcome weight by responsibility. A dash means no budget registered. Partial, missing, blocked, inactive and open outcomes earn no implementation credit. A narrow pilot can cover its entire budget while most of a subsystem remains unreviewed.
 
 | Subsystem | Responsibilities | JK2SP | JK2MP | JK3SP | JK3MP |
 |---|---:|---:|---:|---:|---:|
@@ -207,104 +207,104 @@ Each row counts distinct retail definitions paired with JKX in that report. A fu
 
 ## Registered outcome weight
 
-Recorded evidence comes from earlier reports. Only a passing run for the review baseline counts as verified. Fixture links identify available checks.
+Recorded evidence comes from earlier reports. Only a passing run for the review baseline counts as verified. Inactive identifies a source branch with no operative caller or no effect in the pinned variant. It stays in the denominator without credit. Use blocked when reachability is uncertain. An absent JKX prerequisite alone does not make retail behavior inactive.
 
-| Variant | Budget | Implemented | Partial | Missing | Blocked | Open | Recorded | Verified | Failed | Stale |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| JK2SP | 933 | 313.83 | 390.67 | 172 | 56.5 | 0 | 56.5 | 0 | 0 | 0 |
-| JK2MP | 643 | 133 | 313 | 128.33 | 68.67 | 0 | 57.5 | 0 | 0 | 0 |
-| JK3SP | 1166 | 259.24 | 521.92 | 299.83 | 85 | 0 | 46.43 | 0 | 0 | 0 |
-| JK3MP | 1180 | 91.67 | 414.67 | 459 | 214.67 | 0 | 39.83 | 0 | 0 | 0 |
+| Variant | Budget | Implemented | Partial | Missing | Blocked | Inactive | Open | Recorded | Verified | Failed | Stale |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| JK2SP | 933 | 313.83 | 390.67 | 172 | 56.5 | 0 | 0 | 56.5 | 0 | 0 | 0 |
+| JK2MP | 643 | 133 | 313 | 128.33 | 68.67 | 0 | 0 | 57.5 | 0 | 0 | 0 |
+| JK3SP | 1166 | 259.24 | 521.92 | 299.83 | 85 | 0 | 0 | 46.43 | 0 | 0 | 0 |
+| JK3MP | 1180 | 91.67 | 414.67 | 459 | 214.67 | 0 | 0 | 39.83 | 0 | 0 | 0 |
 
 ## Outcast SP outcome audit
 
 These are unweighted counts of individual JK2SP outcomes. Open means the comparison is unresolved. Recorded and verified are evidence counts within the implemented column. Neither adds implementation credit. Exclusions and multiplayer forecasts are omitted.
 
-| Subsystem | Implemented | Partial | Missing | Blocked | Open | Recorded | Verified |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Player | 29 | 18 | 10 | 2 | 0 | 5 | 0 |
-| Combat | 6 | 12 | 4 | 0 | 0 | 0 | 0 |
-| World | 29 | 45 | 46 | 4 | 0 | 2 | 0 |
-| Presentation | 16 | 101 | 32 | 25 | 0 | 2 | 0 |
-| Systems | 13 | 12 | 2 | 0 | 0 | 2 | 0 |
-| Npc | 55 | 69 | 44 | 22 | 0 | 13 | 0 |
-| Jedi | 41 | 5 | 0 | 0 | 0 | 9 | 0 |
-| Saber | 50 | 23 | 1 | 2 | 0 | 15 | 0 |
-| Weapon | 30 | 30 | 7 | 0 | 0 | 5 | 0 |
-| Force | 10 | 15 | 1 | 0 | 0 | 1 | 0 |
-| Mission | 46 | 58 | 27 | 0 | 0 | 1 | 0 |
-| Network | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
-| Modes | 0 | 2 | 0 | 0 | 0 | 0 | 0 |
-| Vehicle | 1 | 3 | 0 | 1 | 0 | 0 | 0 |
-| Total | 326 | 393 | 174 | 57 | 0 | 55 | 0 |
+| Subsystem | Implemented | Partial | Missing | Blocked | Inactive | Open | Recorded | Verified |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Player | 29 | 18 | 10 | 2 | 0 | 0 | 5 | 0 |
+| Combat | 6 | 12 | 4 | 0 | 0 | 0 | 0 | 0 |
+| World | 29 | 45 | 46 | 4 | 0 | 0 | 2 | 0 |
+| Presentation | 16 | 101 | 32 | 25 | 0 | 0 | 2 | 0 |
+| Systems | 13 | 12 | 2 | 0 | 0 | 0 | 2 | 0 |
+| Npc | 55 | 69 | 44 | 22 | 0 | 0 | 13 | 0 |
+| Jedi | 41 | 5 | 0 | 0 | 0 | 0 | 9 | 0 |
+| Saber | 50 | 23 | 1 | 2 | 0 | 0 | 15 | 0 |
+| Weapon | 30 | 30 | 7 | 0 | 0 | 0 | 5 | 0 |
+| Force | 10 | 15 | 1 | 0 | 0 | 0 | 1 | 0 |
+| Mission | 46 | 58 | 27 | 0 | 0 | 0 | 1 | 0 |
+| Network | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |
+| Modes | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Vehicle | 1 | 3 | 0 | 1 | 0 | 0 | 0 | 0 |
+| Total | 326 | 393 | 174 | 57 | 0 | 0 | 55 | 0 |
 
 ## Outcast MP outcome audit
 
 These are unweighted counts of individual JK2MP outcomes. Open means the comparison is unresolved. Recorded and verified are evidence counts within the implemented column. Neither adds implementation credit. Exclusions and multiplayer forecasts are omitted.
 
-| Subsystem | Implemented | Partial | Missing | Blocked | Open | Recorded | Verified |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Player | 21 | 21 | 10 | 4 | 0 | 2 | 0 |
-| Combat | 1 | 16 | 1 | 2 | 0 | 0 | 0 |
-| World | 5 | 8 | 40 | 19 | 0 | 0 | 0 |
-| Presentation | 9 | 127 | 34 | 27 | 0 | 2 | 0 |
-| Systems | 6 | 9 | 1 | 0 | 0 | 1 | 0 |
-| Npc | 1 | 2 | 0 | 0 | 0 | 0 | 0 |
-| Jedi | 0 | 0 | 1 | 0 | 0 | 0 | 0 |
-| Saber | 30 | 36 | 4 | 3 | 0 | 15 | 0 |
-| Weapon | 34 | 33 | 2 | 4 | 0 | 17 | 0 |
-| Force | 9 | 13 | 14 | 0 | 0 | 9 | 0 |
-| Mission | 0 | 1 | 3 | 0 | 0 | 0 | 0 |
-| Network | 8 | 9 | 2 | 0 | 0 | 1 | 0 |
-| Modes | 3 | 20 | 12 | 7 | 0 | 1 | 0 |
-| Bots | 9 | 22 | 6 | 3 | 0 | 2 | 0 |
-| Vehicle | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
-| Total | 136 | 317 | 130 | 70 | 0 | 50 | 0 |
+| Subsystem | Implemented | Partial | Missing | Blocked | Inactive | Open | Recorded | Verified |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Player | 21 | 21 | 10 | 4 | 0 | 0 | 2 | 0 |
+| Combat | 1 | 16 | 1 | 2 | 0 | 0 | 0 | 0 |
+| World | 5 | 8 | 40 | 19 | 0 | 0 | 0 | 0 |
+| Presentation | 9 | 127 | 34 | 27 | 0 | 0 | 2 | 0 |
+| Systems | 6 | 9 | 1 | 0 | 0 | 0 | 1 | 0 |
+| Npc | 1 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Jedi | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 |
+| Saber | 30 | 36 | 4 | 3 | 0 | 0 | 15 | 0 |
+| Weapon | 34 | 33 | 2 | 4 | 0 | 0 | 17 | 0 |
+| Force | 9 | 13 | 14 | 0 | 0 | 0 | 9 | 0 |
+| Mission | 0 | 1 | 3 | 0 | 0 | 0 | 0 | 0 |
+| Network | 8 | 9 | 2 | 0 | 0 | 0 | 1 | 0 |
+| Modes | 3 | 20 | 12 | 7 | 0 | 0 | 1 | 0 |
+| Bots | 9 | 22 | 6 | 3 | 0 | 0 | 2 | 0 |
+| Vehicle | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |
+| Total | 136 | 317 | 130 | 70 | 0 | 0 | 50 | 0 |
 
 ## Academy SP outcome audit
 
 These are unweighted counts of individual JK3SP outcomes. Open means the comparison is unresolved. Recorded and verified are evidence counts within the implemented column. Neither adds implementation credit. Exclusions and multiplayer forecasts are omitted.
 
-| Subsystem | Implemented | Partial | Missing | Blocked | Open | Recorded | Verified |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Player | 28 | 33 | 15 | 4 | 0 | 9 | 0 |
-| Combat | 3 | 18 | 2 | 2 | 0 | 0 | 0 |
-| World | 11 | 28 | 84 | 18 | 0 | 4 | 0 |
-| Presentation | 13 | 116 | 43 | 21 | 0 | 2 | 0 |
-| Systems | 11 | 13 | 3 | 0 | 0 | 3 | 0 |
-| Npc | 49 | 96 | 81 | 20 | 0 | 2 | 0 |
-| Jedi | 21 | 32 | 4 | 0 | 0 | 0 | 0 |
-| Saber | 30 | 61 | 30 | 3 | 0 | 3 | 0 |
-| Weapon | 34 | 32 | 6 | 6 | 0 | 6 | 0 |
-| Force | 13 | 18 | 1 | 0 | 0 | 5 | 0 |
-| Mission | 62 | 67 | 33 | 1 | 0 | 14 | 0 |
-| Network | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
-| Modes | 0 | 2 | 0 | 0 | 0 | 0 | 0 |
-| Vehicle | 7 | 14 | 1 | 10 | 0 | 1 | 0 |
-| Total | 282 | 530 | 303 | 86 | 0 | 49 | 0 |
+| Subsystem | Implemented | Partial | Missing | Blocked | Inactive | Open | Recorded | Verified |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Player | 28 | 33 | 15 | 4 | 0 | 0 | 9 | 0 |
+| Combat | 3 | 18 | 2 | 2 | 0 | 0 | 0 | 0 |
+| World | 11 | 28 | 84 | 18 | 0 | 0 | 4 | 0 |
+| Presentation | 13 | 116 | 43 | 21 | 0 | 0 | 2 | 0 |
+| Systems | 11 | 13 | 3 | 0 | 0 | 0 | 3 | 0 |
+| Npc | 49 | 96 | 81 | 20 | 0 | 0 | 2 | 0 |
+| Jedi | 21 | 32 | 4 | 0 | 0 | 0 | 0 | 0 |
+| Saber | 30 | 61 | 30 | 3 | 0 | 0 | 3 | 0 |
+| Weapon | 34 | 32 | 6 | 6 | 0 | 0 | 6 | 0 |
+| Force | 13 | 18 | 1 | 0 | 0 | 0 | 5 | 0 |
+| Mission | 62 | 67 | 33 | 1 | 0 | 0 | 14 | 0 |
+| Network | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |
+| Modes | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Vehicle | 7 | 14 | 1 | 10 | 0 | 0 | 1 | 0 |
+| Total | 282 | 530 | 303 | 86 | 0 | 0 | 49 | 0 |
 
 ## Academy MP outcome audit
 
 These are unweighted counts of individual JK3MP outcomes. Open means the comparison is unresolved. Recorded and verified are evidence counts within the implemented column. Neither adds implementation credit. Exclusions and multiplayer forecasts are omitted.
 
-| Subsystem | Implemented | Partial | Missing | Blocked | Open | Recorded | Verified |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Player | 18 | 27 | 17 | 8 | 0 | 0 | 0 |
-| Combat | 2 | 16 | 3 | 2 | 0 | 1 | 0 |
-| World | 7 | 19 | 63 | 20 | 0 | 3 | 0 |
-| Presentation | 6 | 135 | 51 | 41 | 0 | 1 | 0 |
-| Systems | 6 | 9 | 1 | 4 | 0 | 1 | 0 |
-| Npc | 0 | 2 | 110 | 89 | 0 | 0 | 0 |
-| Jedi | 0 | 0 | 40 | 6 | 0 | 0 | 0 |
-| Saber | 6 | 71 | 44 | 3 | 0 | 2 | 0 |
-| Weapon | 24 | 42 | 12 | 9 | 0 | 3 | 0 |
-| Force | 7 | 21 | 11 | 0 | 0 | 5 | 0 |
-| Mission | 0 | 2 | 70 | 2 | 0 | 0 | 0 |
-| Network | 5 | 16 | 5 | 0 | 0 | 1 | 0 |
-| Modes | 8 | 33 | 19 | 5 | 0 | 5 | 0 |
-| Bots | 6 | 27 | 7 | 3 | 0 | 3 | 0 |
-| Vehicle | 0 | 0 | 6 | 24 | 0 | 0 | 0 |
-| Total | 95 | 420 | 459 | 216 | 0 | 25 | 0 |
+| Subsystem | Implemented | Partial | Missing | Blocked | Inactive | Open | Recorded | Verified |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Player | 18 | 27 | 17 | 8 | 0 | 0 | 0 | 0 |
+| Combat | 2 | 16 | 3 | 2 | 0 | 0 | 1 | 0 |
+| World | 7 | 19 | 63 | 20 | 0 | 0 | 3 | 0 |
+| Presentation | 6 | 135 | 51 | 41 | 0 | 0 | 1 | 0 |
+| Systems | 6 | 9 | 1 | 4 | 0 | 0 | 1 | 0 |
+| Npc | 0 | 2 | 110 | 89 | 0 | 0 | 0 | 0 |
+| Jedi | 0 | 0 | 40 | 6 | 0 | 0 | 0 | 0 |
+| Saber | 6 | 71 | 44 | 3 | 0 | 0 | 2 | 0 |
+| Weapon | 24 | 42 | 12 | 9 | 0 | 0 | 3 | 0 |
+| Force | 7 | 21 | 11 | 0 | 0 | 0 | 5 | 0 |
+| Mission | 0 | 2 | 70 | 2 | 0 | 0 | 0 | 0 |
+| Network | 5 | 16 | 5 | 0 | 0 | 0 | 1 | 0 |
+| Modes | 8 | 33 | 19 | 5 | 0 | 0 | 5 | 0 |
+| Bots | 6 | 27 | 7 | 3 | 0 | 0 | 3 | 0 |
+| Vehicle | 0 | 0 | 6 | 24 | 0 | 0 | 0 | 0 |
+| Total | 95 | 420 | 459 | 216 | 0 | 0 | 25 | 0 |
 
 ## Decision ownership
 
@@ -367,14 +367,14 @@ Each row counts responsibilities once. An explicit range can cover only part of 
 
 ### Unmapped review
 
-The three columns partition the unmapped total above. Pending means at least one axis still needs review. Reviewed rows with any blocked outcome count once under blocked. Neither category of completed review gives implementation credit.
+The four columns partition the unmapped total above. Pending means at least one axis still needs review. Reviewed rows with any blocked outcome count once under blocked. Mixed missing and inactive rows count under missing. No unmapped row earns implementation credit.
 
-| Variant | Reviewed missing | Reviewed blocked | Pending |
-|---|---:|---:|---:|
-| jk2mp | 113 | 65 | 0 |
-| jk2sp | 166 | 53 | 0 |
-| jk3mp | 408 | 212 | 0 |
-| jk3sp | 282 | 82 | 0 |
+| Variant | Reviewed missing | Reviewed blocked | Retail inactive | Pending |
+|---|---:|---:|---:|---:|
+| jk2mp | 113 | 65 | 0 | 0 |
+| jk2sp | 166 | 53 | 0 | 0 |
+| jk3mp | 408 | 212 | 0 | 0 |
+| jk3sp | 282 | 82 | 0 | 0 |
 
 
 ## Source reconciliation
