@@ -79,3 +79,9 @@ The MP overlap review follows live clangd ranges at `7b8015bef` on 2026-12-18. E
 - After interception the MP resolver skips the campaign guard-break roll. The shared skip is active in both titles. The mapped Academy knockaway transition itself is inactive.
 - Both players check binocular readiness. Only Outcast rejects a drawn saber here (`e09a8af62`). The toggle comparison follows the MP flight and prediction gates inside the broader activation helper.
 - Projectile explosion, muzzle placement and projectile preparation also have campaign callers. That wider execution does not extend MP balance rules to SP.
+
+## Multiplayer bots and modes
+
+- Both bot controllers scan, prioritize commands and limit turns. Outcast uses its simple throw branch. Academy selects stance and guard in `SaberCombatHandlingJK3` and extends bot userinfo with hilts, colors and Force choices (`1a8d7ea07`, `1b686ad6b`).
+- The match loop checks ordinary limits and ties in both titles. Power Duel termination and the casual Duel score adjustment are Academy decisions (`3e60a72df`, `b4001b700`).
+- Native flag handling admits either title under the flag game type. Only the Academy converter advertises CTF here. Shared runtime handling does not establish a playable Outcast CTF map or the Academy pickup bonus in Outcast.
