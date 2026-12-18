@@ -1010,13 +1010,13 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Choose the intermission camera and facing](#scope-modes-intermission-camera)
 
-- **JK2MP, JK3MP** · open. Check the active intermission camera and fallback target orientation. Scoreboard state and spectator origin alone are insufficient.
+- **JK2MP, JK3MP** · missing. Arena conversion omits info_player_intermission and the match interface supplies no target-facing intermission camera selection. Ordinary spectator spawns do not implement FindIntermissionPoint.
 
 ### Implementation modes-map-rotation
 
 [Choose a compatible next map](#scope-modes-map-rotation)
 
-- **JK2MP, JK3MP** · partial · `modes.map-rotation.mp.owner1` · `src/game/MultiplayerGame.cpp:idMultiplayerGame::PickMap`. Native rotation selects a next map from server settings. Verify retail arena eligibility and nextmap handling separately.
+- **JK2MP, JK3MP** · partial · `modes.map-rotation.mp.owner1` · `src/game/MultiplayerGame.cpp:idMultiplayerGame::PickMap`. Server setup calls PickMap to validate si_map against the requested gametype via native map declarations, retaining supported maps. The retail nextmap rotation sequence remains unverified.
 
 ### Implementation modes-master-saber
 
@@ -1028,7 +1028,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Cache level and game type identity](#scope-modes-match-identity)
 
-- **JK3MP** · partial · `modes.match-identity.mp.owner1` · `src/game/Game_local.cpp:idGameLocal::SetGameType`. Game setup resolves the server game type into native state alongside level identity. Compare display name caching separately from the Academy mode selector.
+- **JK3MP** · partial · `modes.match-identity.mp.owner1` · `src/game/Game_local.cpp:idGameLocal::SetGameType`. SetGameType resets to GAME_SP and delegates non-singleplayer serverInfo types to mpGame.SetGameType. No equivalent map display-name cache established.
 
 ### Implementation modes-match-vote
 
@@ -1072,7 +1072,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Load Siege teams and class equipment](#scope-modes-siege-definitions)
 
-- **JK3MP** · open. SiegeSpawnRole uses team starts and SiegeTarget reads objective metadata. Check the native converter for team themes and class files before mapping class equipment lookup.
+- **JK3MP** · partial · `modes.siege-definitions.mp.owner1` · `src/tools/q3converter/Q3Convert.cpp:PublishMultiplayerArena`. PublishMultiplayerArena writes Siege theme names and objective counts. Reading a theme does not yet resolve .team or .scl class equipment.
 
 ### Implementation modes-siege-item-damage
 
@@ -1133,7 +1133,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Select and replace a team leader](#scope-modes-team-leader)
 
-- **JK2MP, JK3MP** · open. rvBotManager leader chat and native team balancing do not establish persistent team leader replacement. Trace human team authority separately.
+- **JK2MP, JK3MP** · missing. idMultiplayerGame::TeamLeader returns the leading side by score. No elected team member or automatic replacement for a departing leader is maintained.
 
 ### Implementation modes-team-spawn
 
@@ -1146,7 +1146,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Publish Outcast team task changes](#scope-modes-team-task)
 
-- **JK2MP** · open. Native team commands require a confirmed userinfo task consumer. No task assignment follows simply from changing teams.
+- **JK2MP** · missing. Cmd_TeamTask_f writes the teamtask userinfo key. Native team changes and bot orders do not publish or consume a player task key.
 
 ### Implementation modes-voice-command
 

@@ -784,7 +784,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Initialize and release bot library state](#scope-bots-library-lifetime)
 
-- **JK2MP, JK3MP** · partial · `bots.library-lifetime.mp.owner1` · `src/game/bots/Bot.cpp:rvBotManager::Init`. Map setup and shutdown allocate and release native bot resources. This replaces the active library lifetime, without reproducing unused AAS exports.
+- **JK2MP, JK3MP** · partial · `bots.library-lifetime.mp.owner1` · `src/game/bots/Bot.cpp:rvBotManager::Init`. Game initialization calls botManager.Init, resetting bot slots, loaded characters and navigation flags. Shutdown releases the manager. No equivalence claimed for individual botlib AAS exports.
 
 ### Implementation bots-mass-removal
 
@@ -808,7 +808,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Coordinate team leaders and followers](#scope-bots-team-squad)
 
-- **JK2MP, JK3MP** · open. rvBotManager exposes team orders and BotFlag handles flag objectives. Trace consumption by StandardBotAI before treating either as leader election or commander assignment.
+- **JK2MP, JK3MP** · missing. rvBotManager invokes StandardBotAI for target scanning and weapon choice. BotRoute assigns CTF orders, but no team leader scan or teamplay commander squad assignment runs in that branch.
 
 ### Implementation bots-trap-placement
 

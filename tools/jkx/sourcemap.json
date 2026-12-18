@@ -1192262,10 +1192262,10 @@
           "source": [
             "game/bg_pmove.cpp:PM_FlyVehicleMove"
           ],
-          "notes": "Pmove routes FLY_VEHICLE to PM_FlyVehicleMove from vehicleModel. Academy hover support is a separate extension. DriveATST walks the legacy mount. Reachability of the separate PM_FlyVehicleMove vehicleModel path in Outcast remains untraced.",
+          "notes": "Pmove routes FLY_VEHICLE to PM_FlyVehicleMove from vehicleModel. Academy hover support is a separate extension. The vehicleModel writer is G_PilotXWing, guarded by CheatsOk. The legacy AT-ST path does not create that experimental spacecraft, so PM_FlyVehicleMove has no supported vehicle owner.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "blocked"
           }
         },
         "jk2mp": {
@@ -1196372,10 +1196372,10 @@
           "source": [
             "game/g_vehicles.cpp:G_VehUpdateShields"
           ],
-          "notes": "G_VehUpdateShields - Translate current vehicle shield strength into presentation state at initialization and after damage. Mount health and walker armDamage do not show G_VehUpdateShields shield fractions. Need a supported authored shield-bearing profile.",
+          "notes": "G_VehUpdateShields - Translate current vehicle shield strength into presentation state at initialization and after damage. G_VehUpdateShields requires positive configured shields and transmits remaining tenths. The ground vehicle import and Mount state do not supply a shield capacity. Fighter profiles are deferred.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "blocked"
           }
         },
         "jk3mp": {
@@ -1198315,7 +1198315,7 @@
             "callTree": "pending",
             "behavior": {
               "result": "partial",
-              "notes": "Map setup and shutdown allocate and release native bot resources. This replaces the active library lifetime, without reproducing unused AAS exports.",
+              "notes": "Game initialization calls botManager.Init, resetting bot slots, loaded characters and navigation flags. Shutdown releases the manager. No equivalence claimed for individual botlib AAS exports.",
               "evidence": "jkx-bots-source-inventory.md#implementation-bots-library-lifetime"
             }
           },
@@ -1198366,7 +1198366,7 @@
             "game/ai_util.c:B_Free",
             "game/ai_util.c:B_InitAlloc"
           ],
-          "notes": "Export_BotLibSetup initializes slot capacity and shutdown releases AAS data. No tactical routing inferred. Map setup and shutdown allocate and release native bot resources. This replaces the active library lifetime, without reproducing unused AAS exports.",
+          "notes": "Export_BotLibSetup initializes slot capacity and shutdown releases AAS data. No tactical routing inferred. Game initialization calls botManager.Init, resetting bot slots, loaded characters and navigation flags. Shutdown releases the manager. No equivalence claimed for individual botlib AAS exports.",
           "classification": "native",
           "status": {
             "rule": "partial"
@@ -1198390,7 +1198390,7 @@
             "callTree": "pending",
             "behavior": {
               "result": "partial",
-              "notes": "Map setup and shutdown allocate and release native bot resources. This replaces the active library lifetime, without reproducing unused AAS exports.",
+              "notes": "Game initialization calls botManager.Init, resetting bot slots, loaded characters and navigation flags. Shutdown releases the manager. No equivalence claimed for individual botlib AAS exports.",
               "evidence": "jkx-bots-source-inventory.md#implementation-bots-library-lifetime"
             }
           },
@@ -1198441,7 +1198441,7 @@
             "game/ai_util.c:B_Free",
             "game/ai_util.c:B_InitAlloc"
           ],
-          "notes": "Export_BotLibSetup installs tables and initializes AAS capacity even though StandardBotAI navigates waypoint trails. Map setup and shutdown allocate and release native bot resources. This replaces the active library lifetime, without reproducing unused AAS exports.",
+          "notes": "Export_BotLibSetup installs tables and initializes AAS capacity even though StandardBotAI navigates waypoint trails. Game initialization calls botManager.Init, resetting bot slots, loaded characters and navigation flags. Shutdown releases the manager. No equivalence claimed for individual botlib AAS exports.",
           "classification": "native",
           "status": {
             "rule": "partial"
@@ -1199230,7 +1199230,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "missing",
+              "notes": "rvBotManager invokes StandardBotAI for target scanning and weapon choice. BotRoute assigns CTF orders, but no team leader scan or teamplay commander squad assignment runs in that branch.",
+              "evidence": "jkx-bots-source-inventory.md#implementation-bots-team-squad"
+            }
           },
           "source": [
             "game/ai_main.c:BotDoTeamplayAI",
@@ -1199238,10 +1199242,10 @@
             "game/ai_main.c:CommanderBotAI",
             "game/ai_main.c:CommanderBotTeamplayAI"
           ],
-          "notes": "BotDoTeamplayAI - StandardBotAI elects or follows a squad leader. rvBotManager exposes team orders and BotFlag handles flag objectives. Trace consumption by StandardBotAI before treating either as leader election or commander assignment.",
+          "notes": "BotDoTeamplayAI - StandardBotAI elects or follows a squad leader. rvBotManager invokes StandardBotAI for target scanning and weapon choice. BotRoute assigns CTF orders, but no team leader scan or teamplay commander squad assignment runs in that branch.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "missing"
           }
         },
         "jk3sp": {
@@ -1199258,7 +1199262,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "missing",
+              "notes": "rvBotManager invokes StandardBotAI for target scanning and weapon choice. BotRoute assigns CTF orders, but no team leader scan or teamplay commander squad assignment runs in that branch.",
+              "evidence": "jkx-bots-source-inventory.md#implementation-bots-team-squad"
+            }
           },
           "source": [
             "game/ai_main.c:BotDoTeamplayAI",
@@ -1199266,10 +1199274,10 @@
             "game/ai_main.c:CommanderBotAI",
             "game/ai_main.c:CommanderBotTeamplayAI"
           ],
-          "notes": "BotDoTeamplayAI - StandardBotAI elects or follows a squad leader. rvBotManager exposes team orders and BotFlag handles flag objectives. Trace consumption by StandardBotAI before treating either as leader election or commander assignment.",
+          "notes": "BotDoTeamplayAI - StandardBotAI elects or follows a squad leader. rvBotManager invokes StandardBotAI for target scanning and weapon choice. BotRoute assigns CTF orders, but no team leader scan or teamplay commander squad assignment runs in that branch.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "missing"
           }
         }
       }
@@ -1201053,15 +1201061,19 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "missing",
+              "notes": "Arena conversion omits info_player_intermission and the match interface supplies no target-facing intermission camera selection. Ordinary spectator spawns do not implement FindIntermissionPoint.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-intermission-camera"
+            }
           },
           "source": [
             "game/g_main.c:FindIntermissionPoint"
           ],
-          "notes": "FindIntermissionPoint - Choose intermission origin, fallback spawn and target-facing view before applying the player pose. Check the active intermission camera and fallback target orientation. Scoreboard state and spectator origin alone are insufficient.",
+          "notes": "FindIntermissionPoint - Choose intermission origin, fallback spawn and target-facing view before applying the player pose. Arena conversion omits info_player_intermission and the match interface supplies no target-facing intermission camera selection. Ordinary spectator spawns do not implement FindIntermissionPoint.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "missing"
           }
         },
         "jk3sp": {
@@ -1201078,15 +1201090,19 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "missing",
+              "notes": "Arena conversion omits info_player_intermission and the match interface supplies no target-facing intermission camera selection. Ordinary spectator spawns do not implement FindIntermissionPoint.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-intermission-camera"
+            }
           },
           "source": [
             "game/g_main.c:FindIntermissionPoint"
           ],
-          "notes": "FindIntermissionPoint - Choose intermission origin, fallback spawn and target-facing view before applying the player pose. Check the active intermission camera and fallback target orientation. Scoreboard state and spectator origin alone are insufficient.",
+          "notes": "FindIntermissionPoint - Choose intermission origin, fallback spawn and target-facing view before applying the player pose. Arena conversion omits info_player_intermission and the match interface supplies no target-facing intermission camera selection. Ordinary spectator spawns do not implement FindIntermissionPoint.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "missing"
           }
         }
       }
@@ -1201115,7 +1201131,7 @@
             "callTree": "pending",
             "behavior": {
               "result": "partial",
-              "notes": "Native rotation selects a next map from server settings. Verify retail arena eligibility and nextmap handling separately.",
+              "notes": "Server setup calls PickMap to validate si_map against the requested gametype via native map declarations, retaining supported maps. The retail nextmap rotation sequence remains unverified.",
               "evidence": "jkx-modes-source-inventory.md#implementation-modes-map-rotation"
             }
           },
@@ -1201127,7 +1201143,7 @@
             "game/g_bot.c:G_LoadArenasFromFile",
             "game/g_bot.c:G_RefreshNextMap"
           ],
-          "notes": "G_DoesMapSupportGametype - Parse arena mode eligibility and choose a compatible next map for rotation or a vote. Native rotation selects a next map from server settings. Verify retail arena eligibility and nextmap handling separately.",
+          "notes": "G_DoesMapSupportGametype - Parse arena mode eligibility and choose a compatible next map for rotation or a vote. Server setup calls PickMap to validate si_map against the requested gametype via native map declarations, retaining supported maps. The retail nextmap rotation sequence remains unverified.",
           "classification": "native",
           "status": {
             "rule": "partial"
@@ -1201151,7 +1201167,7 @@
             "callTree": "pending",
             "behavior": {
               "result": "partial",
-              "notes": "Native rotation selects a next map from server settings. Verify retail arena eligibility and nextmap handling separately.",
+              "notes": "Server setup calls PickMap to validate si_map against the requested gametype via native map declarations, retaining supported maps. The retail nextmap rotation sequence remains unverified.",
               "evidence": "jkx-modes-source-inventory.md#implementation-modes-map-rotation"
             }
           },
@@ -1201164,7 +1201180,7 @@
             "game/g_bot.c:G_LoadArenasFromFile",
             "game/g_bot.c:G_RefreshNextMap"
           ],
-          "notes": "BG_GetGametypeForString - Convert an arena mode string for game-type caching and vote validation. Native rotation selects a next map from server settings. Verify retail arena eligibility and nextmap handling separately.",
+          "notes": "BG_GetGametypeForString - Convert an arena mode string for game-type caching and vote validation. Server setup calls PickMap to validate si_map against the requested gametype via native map declarations, retaining supported maps. The retail nextmap rotation sequence remains unverified.",
           "classification": "native",
           "status": {
             "rule": "partial"
@@ -1201769,7 +1201785,7 @@
             "callTree": "pending",
             "behavior": {
               "result": "partial",
-              "notes": "Game setup resolves the server game type into native state alongside level identity. Compare display name caching separately from the Academy mode selector.",
+              "notes": "SetGameType resets to GAME_SP and delegates non-singleplayer serverInfo types to mpGame.SetGameType. No equivalent map display-name cache established.",
               "evidence": "jkx-modes-source-inventory.md#implementation-modes-match-identity"
             }
           },
@@ -1201777,7 +1201793,7 @@
             "game/g_main.c:G_CacheGametype",
             "game/g_main.c:G_CacheMapname"
           ],
-          "notes": "G_CacheGametype - Resolve level and gametype strings for match consumers before mode-specific checks. Game setup resolves the server game type into native state alongside level identity. Compare display name caching separately from the Academy mode selector.",
+          "notes": "G_CacheGametype - Resolve level and gametype strings for match consumers before mode-specific checks. SetGameType resets to GAME_SP and delegates non-singleplayer serverInfo types to mpGame.SetGameType. No equivalent map display-name cache established.",
           "classification": "native",
           "status": {
             "rule": "partial"
@@ -1204740,7 +1204756,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "partial",
+              "notes": "PublishMultiplayerArena writes Siege theme names and objective counts. Reading a theme does not yet resolve .team or .scl class equipment.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-siege-definitions"
+            }
           },
           "source": [
             "game/bg_saga.c:BG_PrecacheSabersForSiegeTeam",
@@ -1204756,13 +1204776,662 @@
             "game/bg_saga.c:BG_SiegeTranslateForcePowers",
             "game/bg_saga.c:BG_SiegeTranslateGenericTable"
           ],
-          "notes": "BG_PrecacheSabersForSiegeTeam - Parse class files, team themes, Force selections and equipment tables before validating a client class. SiegeSpawnRole uses team starts and SiegeTarget reads objective metadata. Check the native converter for team themes and class files before mapping class equipment lookup.",
-          "classification": "unresolved",
+          "notes": "BG_PrecacheSabersForSiegeTeam - Parse class files, team themes, Force selections and equipment tables before validating a client class. PublishMultiplayerArena writes Siege theme names and objective counts. Reading a theme does not yet resolve .team or .scl class equipment.",
+          "classification": "specialized",
           "status": {
-            "rule": "open"
-          }
+            "rule": "partial"
+          },
+          "owner": "src/tools/q3converter/Q3Convert.cpp:PublishMultiplayerArena",
+          "decisionOwner": "JKX"
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "modes",
+          "responsibility": "siege-definitions",
+          "id": "modes.siege-definitions.mp.owner1",
+          "mode": "mp",
+          "label": "Load Siege teams and class equipment in PublishMultiplayerArena (JK3MP)",
+          "relationship": "specialized",
+          "jkx": [
+            {
+              "symbol": "src/tools/q3converter/Q3Convert.cpp:PublishMultiplayerArena",
+              "descriptor": {
+                "file": "src/tools/q3converter/Q3Convert.cpp",
+                "function": "q3converter::PublishMultiplayerArena",
+                "usr": "c:Q3Convert.cpp@N@q3converter@F@PublishMultiplayerArena#&1$@N@q3converter@S@arena_t#*1C#&$@S@idList>#$@S@idStr#",
+                "kind": "Function",
+                "context": [],
+                "line": 12149,
+                "column": 1,
+                "endLine": 12206,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "095b466770ac8cb0e5a9deea2d755b3d405c3ce085eb757917a2a18c3b81db2d",
+                "structure": "0acba28ab3fc585a585ceceb891a0adc933e0033ce53beed1421f191b89acc32",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+",
+                    "usr": "c:@F@operator+#&1$@S@idStr#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+",
+                    "usr": "c:@F@operator+#&1$@S@idStr#*1C#"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idStr",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "maps",
+                    "usr": "c:@N@q3converter@S@outputNamespace_t@FI@maps"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "outputNamespace",
+                    "usr": "c:Q3Convert.cpp@N@q3converter@outputNamespace"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idStr",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "maps",
+                    "usr": "c:@N@q3converter@S@outputNamespace_t@FI@maps"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "outputNamespace",
+                    "usr": "c:Q3Convert.cpp@N@q3converter@outputNamespace"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "stem",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c_str",
+                    "usr": "c:@S@idStr@F@c_str#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "longName",
+                    "usr": "c:@N@q3converter@S@arena_t@FI@longName"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "arena",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "deathmatch",
+                    "usr": "c:@N@q3converter@S@arena_t@FI@deathmatch"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "arena",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+=",
+                    "usr": "c:@S@idStr@F@operator+=#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "decl",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "duel",
+                    "usr": "c:@N@q3converter@S@arena_t@FI@duel"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "arena",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+=",
+                    "usr": "c:@S@idStr@F@operator+=#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "decl",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "academy",
+                    "usr": "c:@N@q3converter@S@outputNamespace_t@FI@academy"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "outputNamespace",
+                    "usr": "c:Q3Convert.cpp@N@q3converter@outputNamespace"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ctf",
+                    "usr": "c:@N@q3converter@S@arena_t@FI@ctf"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "arena",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+=",
+                    "usr": "c:@S@idStr@F@operator+=#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "decl",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "academy",
+                    "usr": "c:@N@q3converter@S@outputNamespace_t@FI@academy"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "outputNamespace",
+                    "usr": "c:Q3Convert.cpp@N@q3converter@outputNamespace"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "siege",
+                    "usr": "c:@N@q3converter@S@arena_t@FI@siege"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "arena",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+=",
+                    "usr": "c:@S@idStr@F@operator+=#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "decl",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "sides",
+                    "usr": "c:@N@q3converter@S@arena_t@FI@sides"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "arena",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+=",
+                    "usr": "c:@S@idStr@F@operator+=#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "decl",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c_str",
+                    "usr": "c:@S@idStr@F@c_str#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "theme",
+                    "usr": "c:@N@q3converter@S@siegeSide_t@FI@theme"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "side",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "required",
+                    "usr": "c:@N@q3converter@S@siegeSide_t@FI@required"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "side",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "timed",
+                    "usr": "c:@N@q3converter@S@siegeSide_t@FI@timed"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "side",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsEmpty",
+                    "usr": "c:@S@idStr@F@IsEmpty#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "roundTarget",
+                    "usr": "c:@N@q3converter@S@siegeSide_t@FI@roundTarget"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "side",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+=",
+                    "usr": "c:@S@idStr@F@operator+=#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "decl",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c_str",
+                    "usr": "c:@S@idStr@F@c_str#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "roundTarget",
+                    "usr": "c:@N@q3converter@S@siegeSide_t@FI@roundTarget"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "side",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "j",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "j",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "objectives",
+                    "usr": "c:@N@q3converter@S@siegeSide_t@FI@objectives"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "side",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "j",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "present",
+                    "usr": "c:@N@q3converter@S@siegeObjective_t@FI@present"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "objective",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+=",
+                    "usr": "c:@S@idStr@F@operator+=#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "decl",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "j",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "final",
+                    "usr": "c:@N@q3converter@S@siegeObjective_t@FI@final"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "objective",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsEmpty",
+                    "usr": "c:@S@idStr@F@IsEmpty#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "target",
+                    "usr": "c:@N@q3converter@S@siegeObjective_t@FI@target"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "objective",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+=",
+                    "usr": "c:@S@idStr@F@operator+=#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "decl",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "j",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c_str",
+                    "usr": "c:@S@idStr@F@c_str#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "target",
+                    "usr": "c:@N@q3converter@S@siegeObjective_t@FI@target"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "objective",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@N@q3converter@S@arena_t@FI@team"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "arena",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "academy",
+                    "usr": "c:@N@q3converter@S@outputNamespace_t@FI@academy"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "outputNamespace",
+                    "usr": "c:Q3Convert.cpp@N@q3converter@outputNamespace"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "siege",
+                    "usr": "c:@N@q3converter@S@arena_t@FI@siege"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "arena",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+=",
+                    "usr": "c:@S@idStr@F@operator+=#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "decl",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+=",
+                    "usr": "c:@S@idStr@F@operator+=#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "decl",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "PublishArenaDecl",
+                    "usr": "c:Q3Convert.cpp@N@q3converter@F@PublishArenaDecl#&1$@S@idStr#S0_#&$@S@idList>#S1_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+",
+                    "usr": "c:@F@operator+#&1$@S@idStr#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+",
+                    "usr": "c:@F@operator+#&1$@S@idStr#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "prefix",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "stem",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "decl",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "owned",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "pointCount",
+                    "usr": "c:@N@q3converter@S@arena_t@FI@pointCount"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "arena",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idStr",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "PublishArenaDecl",
+                    "usr": "c:Q3Convert.cpp@N@q3converter@F@PublishArenaDecl#&1$@S@idStr#S0_#&$@S@idList>#S1_#"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idStr",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "waypoint",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "owned",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idCommon@F@Printf#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "common",
+                    "usr": "c:@common"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "stem",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "pointCount",
+                    "usr": "c:@N@q3converter@S@arena_t@FI@pointCount"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "arena",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/bg_saga.c:BG_PrecacheSabersForSiegeTeam"
+            },
+            {
+              "symbol": "game/bg_saga.c:BG_SiegeFindTeamForTheme"
+            },
+            {
+              "symbol": "game/bg_saga.c:BG_SiegeFindThemeForTeam"
+            },
+            {
+              "symbol": "game/bg_saga.c:BG_SiegeGetPairedValue"
+            },
+            {
+              "symbol": "game/bg_saga.c:BG_SiegeLoadClasses"
+            },
+            {
+              "symbol": "game/bg_saga.c:BG_SiegeLoadTeams"
+            },
+            {
+              "symbol": "game/bg_saga.c:BG_SiegeParseClassFile"
+            },
+            {
+              "symbol": "game/bg_saga.c:BG_SiegeParseTeamFile"
+            },
+            {
+              "symbol": "game/bg_saga.c:BG_SiegeSetTeamTheme"
+            },
+            {
+              "symbol": "game/bg_saga.c:BG_SiegeStripTabs"
+            },
+            {
+              "symbol": "game/bg_saga.c:BG_SiegeTranslateForcePowers"
+            },
+            {
+              "symbol": "game/bg_saga.c:BG_SiegeTranslateGenericTable"
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "modes.siege-item-damage",
@@ -1206528,7 +1207197,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "missing",
+              "notes": "idMultiplayerGame::TeamLeader returns the leading side by score. No elected team member or automatic replacement for a departing leader is maintained.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-team-leader"
+            }
           },
           "source": [
             "game/g_client.c:TeamLeader",
@@ -1206536,10 +1207209,10 @@
             "game/g_main.c:PrintTeam",
             "game/g_main.c:SetLeader"
           ],
-          "notes": "TeamLeader - SetTeam searches current team leadership before transferring leader status. rvBotManager leader chat and native team balancing do not establish persistent team leader replacement. Trace human team authority separately.",
+          "notes": "TeamLeader - SetTeam searches current team leadership before transferring leader status. idMultiplayerGame::TeamLeader returns the leading side by score. No elected team member or automatic replacement for a departing leader is maintained.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "missing"
           }
         },
         "jk3sp": {
@@ -1206556,7 +1207229,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "missing",
+              "notes": "idMultiplayerGame::TeamLeader returns the leading side by score. No elected team member or automatic replacement for a departing leader is maintained.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-team-leader"
+            }
           },
           "source": [
             "game/g_client.c:TeamLeader",
@@ -1206564,10 +1207241,10 @@
             "game/g_main.c:PrintTeam",
             "game/g_main.c:SetLeader"
           ],
-          "notes": "TeamLeader - SetTeam searches current team leadership before transferring leader status. rvBotManager leader chat and native team balancing do not establish persistent team leader replacement. Trace human team authority separately.",
+          "notes": "TeamLeader - SetTeam searches current team leadership before transferring leader status. idMultiplayerGame::TeamLeader returns the leading side by score. No elected team member or automatic replacement for a departing leader is maintained.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "missing"
           }
         }
       }
@@ -1207055,15 +1207732,19 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "missing",
+              "notes": "Cmd_TeamTask_f writes the teamtask userinfo key. Native team changes and bot orders do not publish or consume a player task key.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-team-task"
+            }
           },
           "source": [
             "game/g_cmds.c:Cmd_TeamTask_f"
           ],
-          "notes": "Cmd_TeamTask_f - Store the Outcast team task in userinfo and notify the client-info consumer. Native team commands require a confirmed userinfo task consumer. No task assignment follows simply from changing teams.",
+          "notes": "Cmd_TeamTask_f - Store the Outcast team task in userinfo and notify the client-info consumer. Cmd_TeamTask_f writes the teamtask userinfo key. Native team changes and bot orders do not publish or consume a player task key.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "missing"
           }
         },
         "jk3sp": {
@@ -1215447,10 +1216128,10 @@
             "cgame/cg_snapshot.cpp:CG_SetInitialSnapshot",
             "cgame/cg_snapshot.cpp:CG_SetNextSnap"
           ],
-          "notes": "CG_ReadNextSnapshot - CG_ProcessSnapshots consumes campaign frame states and resets interpolation on restart. Q4 single-player entities run locally. Verify discontinuity handling on level restart independently of MP snapshot interpolation.",
+          "notes": "CG_ReadNextSnapshot - CG_ProcessSnapshots consumes campaign frame states and resets interpolation on restart. SP runs local entities in one game module. There is no separate cgame snapshot stream to read or relink. LocalMapRestart clears entities, but its MP caller cannot establish campaign snapshot discontinuity handling.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "blocked"
           }
         },
         "jk2mp": {
@@ -1215477,10 +1216158,10 @@
             "cgame/cg_snapshot.cpp:CG_SetInitialSnapshot",
             "cgame/cg_snapshot.cpp:CG_SetNextSnap"
           ],
-          "notes": "CG_ReadNextSnapshot - CG_ProcessSnapshots consumes campaign frame states and resets interpolation on restart. Q4 single-player entities run locally. Verify discontinuity handling on level restart independently of MP snapshot interpolation.",
+          "notes": "CG_ReadNextSnapshot - CG_ProcessSnapshots consumes campaign frame states and resets interpolation on restart. SP runs local entities in one game module. There is no separate cgame snapshot stream to read or relink. LocalMapRestart clears entities, but its MP caller cannot establish campaign snapshot discontinuity handling.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "blocked"
           }
         },
         "jk3mp": {
@@ -1216090,18 +1216771,98 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "partial",
+              "notes": "SiegeBrush transmits nonnegative health in 16 bits and ReadFromSnapshot restores the absolute value. This replaces scaling for breakables only, without the retail normalized max/current pair.",
+              "evidence": "jkx-network-source-inventory.md#implementation-network-scaled-health"
+            }
           },
           "source": [
             "game/g_utils.c:G_ScaleNetHealth"
           ],
-          "notes": "G_ScaleNetHealth updates entity display health from damage and spawn paths. SiegeBrush publishes broken state. Check high-health entity serializers and HUD consumers before assigning scaled display health.",
-          "classification": "unresolved",
+          "notes": "G_ScaleNetHealth updates entity display health from damage and spawn paths. SiegeBrush transmits nonnegative health in 16 bits and ReadFromSnapshot restores the absolute value. This replaces scaling for breakables only, without the retail normalized max/current pair.",
+          "classification": "specialized",
           "status": {
-            "rule": "open"
-          }
+            "rule": "partial"
+          },
+          "owner": "src/game/jkx/jk3mp/SiegeBrush.cpp:jkxSiegeBrush::WriteToSnapshot",
+          "decisionOwner": "JKX"
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "network",
+          "responsibility": "scaled-health",
+          "id": "network.scaled-health.mp.owner1",
+          "mode": "mp",
+          "label": "Compress entity health for display in jkxSiegeBrush::WriteToSnapshot (JK3MP)",
+          "relationship": "specialized",
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/jk3mp/SiegeBrush.cpp:jkxSiegeBrush::WriteToSnapshot",
+              "descriptor": {
+                "file": "src/game/jkx/jk3mp/SiegeBrush.cpp",
+                "function": "jkxSiegeBrush::WriteToSnapshot",
+                "usr": "c:@S@jkxSiegeBrush@F@WriteToSnapshot#&$@S@idBitMsgDelta#1",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 130,
+                "column": 1,
+                "endLine": 133,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "6dc71f45521ee68a1d5bf26bfa3490ac76d5b1381087eebae2b429bb5b5e9de8",
+                "structure": "5c0693aa52ae384ee223e6729f5ab07f88340e82c283aa54e9a9f8c87574b348",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "WriteBits",
+                    "usr": "c:@S@idBitMsgDelta@F@WriteBits#I#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "msg",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Max",
+                    "usr": "c:@FT@>1#TMax#t0.0#S0_#S0_#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "WriteBits",
+                    "usr": "c:@S@idBitMsgDelta@F@WriteBits#I#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "msg",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsHidden",
+                    "usr": "c:@S@idEntity@F@IsHidden#1"
+                  }
+                ]
+              }
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/g_utils.c:G_ScaleNetHealth"
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "network.scoreboard-rows",
@@ -1216875,18 +1217636,1503 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "partial",
+              "notes": "DrawReticle uses MASK_SHOT_RENDERMODEL for an unmounted 4096-unit trace and resolves the hit actor. This covers crosshair refinement only, not every CG_G2Trace camera and event consumer.",
+              "evidence": "jkx-network-source-inventory.md#implementation-network-skeletal-trace"
+            }
           },
           "source": [
             "cgame/cg_predict.c:CG_G2Trace"
           ],
-          "notes": "CG_G2Trace - Ghoul2 refinement in crosshair scans and third-person occlusion checks supplements the client collision trace. Movement traces and the saber resolver are separate from targeting and camera model refinement. Confirm a posed-body trace caller on the client.",
-          "classification": "unresolved",
+          "notes": "CG_G2Trace - Ghoul2 refinement in crosshair scans and third-person occlusion checks supplements the client collision trace. DrawReticle uses MASK_SHOT_RENDERMODEL for an unmounted 4096-unit trace and resolves the hit actor. This covers crosshair refinement only, not every CG_G2Trace camera and event consumer.",
+          "classification": "specialized",
           "status": {
-            "rule": "open"
-          }
+            "rule": "partial"
+          },
+          "owner": "src/game/jkx/gamesys/Crosshair.inl:idPlayer::DrawReticle",
+          "decisionOwner": "JKX"
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "network",
+          "responsibility": "skeletal-trace",
+          "id": "network.skeletal-trace.mp.owner1",
+          "mode": "mp",
+          "label": "Refine client traces against posed bodies in idPlayer::DrawReticle (JK3MP)",
+          "relationship": "specialized",
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/gamesys/Crosshair.inl:idPlayer::DrawReticle",
+              "descriptor": {
+                "file": "src/game/jkx/gamesys/Crosshair.inl",
+                "function": "idPlayer::DrawReticle",
+                "usr": "c:@S@idPlayer@F@DrawReticle#&1$@S@renderView_s#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 43,
+                "column": 1,
+                "endLine": 181,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "25d90caf0f19a83cd03c5324451ef7370279942833f985ef5fce0c54deb32b7c",
+                "structure": "c82f95ecaea3d8cc1a3980fb3260f442268aa159d2792f35686771d5a29fe709",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idCVar@F@GetBool#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cg_crosshairDebug",
+                    "usr": "c:Crosshair.inl@cg_crosshairDebug"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "debug",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetBool",
+                    "usr": "c:@S@idDict@F@SetBool#*1C#b#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetVehicle",
+                    "usr": "c:@S@rvVehicleController@F@GetVehicle#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "vehicleController",
+                    "usr": "c:@S@idActor@FI@vehicleController"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "vehicle",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "vehicle",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "vehicle",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInteger",
+                    "usr": "c:@S@idCVar@F@GetInteger#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cg_drawCrosshair",
+                    "usr": "c:Crosshair.inl@cg_drawCrosshair"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "disableHud",
+                    "usr": "c:@S@idPlayer@FI@disableHud"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idCVar@F@GetBool#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "g_showHud",
+                    "usr": "c:@g_showHud"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spectating",
+                    "usr": "c:@S@idPlayer@FI@spectating"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "influenceActive",
+                    "usr": "c:@S@idPlayer@FI@influenceActive"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "INFLUENCE_NONE",
+                    "usr": "c:@Ea@INFLUENCE_NONE@INFLUENCE_NONE"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "objectiveSystemOpen",
+                    "usr": "c:@S@idPlayer@FI@objectiveSystemOpen"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsHudActive",
+                    "usr": "c:@S@rvGameDebug@F@IsHudActive#i#*1$@S@idEntity#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameDebug",
+                    "usr": "c:@gameDebug"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GuiActive",
+                    "usr": "c:@S@idPlayer@F@GuiActive#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "privateCameraView",
+                    "usr": "c:@S@idPlayer@FI@privateCameraView"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetCamera",
+                    "usr": "c:@S@idGameLocal@F@GetCamera#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "inCinematic",
+                    "usr": "c:@S@idGameLocal@FI@inCinematic"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsVRHandAiming",
+                    "usr": "c:@S@idPlayer@F@IsVRHandAiming#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "weaponWheelBlend",
+                    "usr": "c:@S@idPlayer@FI@weaponWheelBlend"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "seated",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsDriving",
+                    "usr": "c:@S@rvVehicleController@F@IsDriving#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "vehicleController",
+                    "usr": "c:@S@idActor@FI@vehicleController"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "zoomed",
+                    "usr": "c:@S@idPlayer@FI@zoomed"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "weapon",
+                    "usr": "c:@S@idPlayer@FI@weapon"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "weaponEnabled",
+                    "usr": "c:@S@idPlayer@FI@weaponEnabled"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "hiddenWeapon",
+                    "usr": "c:@S@idPlayer@FI@hiddenWeapon"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ReticleMaterial",
+                    "usr": "c:Crosshair.inl@F@ReticleMaterial#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "material",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetEntityClipWorld",
+                    "usr": "c:@S@idGameLocal@F@GetEntityClipWorld#*1$@S@idEntity#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "clip",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "start",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "direction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "start",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "direction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetNominalShotRay",
+                    "usr": "c:@S@rvWeapon@F@GetNominalShotRay#&$@S@idVec3#S0_#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "weapon",
+                    "usr": "c:@S@idPlayer@FI@weapon"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "start",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "direction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hasShotRay",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "seated",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "seated",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "vehicle",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "seated",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "trace_s",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Translation",
+                    "usr": "c:@S@idClip@F@Translation#&$@S@trace_s#&1$@S@idVec3#S2_#*1$@S@idClipModel#&1$@S@idMat3#I#*1$@S@idEntity#S8_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "clip",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hit",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "start",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+",
+                    "usr": "c:@S@idVec3@F@operator+#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "start",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@S@idVec3@F@operator*#f#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "direction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mat3_identity",
+                    "usr": "c:@mat3_identity"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mask",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "passEntity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "secondPassEntity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fraction",
+                    "usr": "c:@S@trace_s@FI@fraction"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hit",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNum",
+                    "usr": "c:@S@contactInfo_t@FI@entityNum"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c",
+                    "usr": "c:@S@trace_s@FI@c"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hit",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNum",
+                    "usr": "c:@S@contactInfo_t@FI@entityNum"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c",
+                    "usr": "c:@S@trace_s@FI@c"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hit",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetTraceEntity",
+                    "usr": "c:@S@idGameLocal@F@GetTraceEntity#&1$@S@trace_s#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hit",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "seated",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fraction",
+                    "usr": "c:@S@trace_s@FI@fraction"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hit",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "trace_s",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Translation",
+                    "usr": "c:@S@idClip@F@Translation#&$@S@trace_s#&1$@S@idVec3#S2_#*1$@S@idClipModel#&1$@S@idMat3#I#*1$@S@idEntity#S8_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "clip",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "bodyHit",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "start",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "endpos",
+                    "usr": "c:@S@trace_s@FI@endpos"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hit",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mat3_identity",
+                    "usr": "c:@mat3_identity"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "CONTENTS_BODY",
+                    "usr": "c:@EA@contentsFlags_t@CONTENTS_BODY"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "passEntity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "secondPassEntity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fraction",
+                    "usr": "c:@S@trace_s@FI@fraction"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "bodyHit",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNum",
+                    "usr": "c:@S@contactInfo_t@FI@entityNum"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c",
+                    "usr": "c:@S@trace_s@FI@c"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "bodyHit",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNum",
+                    "usr": "c:@S@contactInfo_t@FI@entityNum"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c",
+                    "usr": "c:@S@trace_s@FI@c"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "bodyHit",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetTraceEntity",
+                    "usr": "c:@S@idGameLocal@F@GetTraceEntity#&1$@S@trace_s#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "bodyHit",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "body",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "body",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Icmp",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetEntityDefName",
+                    "usr": "c:@S@idEntity@F@GetEntityDefName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "body",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@S@trace_s@F@operator=#&1$@S@trace_s#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hit",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "bodyHit",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "body",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fraction",
+                    "usr": "c:@S@trace_s@FI@fraction"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hit",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "trace_s",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Translation",
+                    "usr": "c:@S@idClip@F@Translation#&$@S@trace_s#&1$@S@idVec3#S2_#*1$@S@idClipModel#&1$@S@idMat3#I#*1$@S@idEntity#S8_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "clip",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mineHit",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "start",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "endpos",
+                    "usr": "c:@S@trace_s@FI@endpos"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hit",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mat3_identity",
+                    "usr": "c:@mat3_identity"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "CONTENTS_PROJECTILECLIP",
+                    "usr": "c:@EA@contentsFlags_t@CONTENTS_PROJECTILECLIP"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "passEntity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "secondPassEntity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fraction",
+                    "usr": "c:@S@trace_s@FI@fraction"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mineHit",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNum",
+                    "usr": "c:@S@contactInfo_t@FI@entityNum"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c",
+                    "usr": "c:@S@trace_s@FI@c"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mineHit",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNum",
+                    "usr": "c:@S@contactInfo_t@FI@entityNum"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c",
+                    "usr": "c:@S@trace_s@FI@c"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mineHit",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetTraceEntity",
+                    "usr": "c:@S@idGameLocal@F@GetTraceEntity#&1$@S@trace_s#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mineHit",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mine",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mine",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@jkxTripMine"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "CanTakeDamage",
+                    "usr": "c:@S@idEntity@F@CanTakeDamage#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mine",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mine",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@S@trace_s@F@operator=#&1$@S@trace_s#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hit",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mineHit",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mine",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec2",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "WorldCoordToScreenCoordFloat",
+                    "usr": "c:Crosshair.inl@F@WorldCoordToScreenCoordFloat#&1$@S@renderView_s#&1$@S@idVec3#&$@S@idVec2#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "view",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "endpos",
+                    "usr": "c:@S@trace_s@FI@endpos"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hit",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "screen",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec4",
+                    "usr": "c:@colorWhite"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "colorWhite",
+                    "usr": "c:@colorWhite"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "color",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsTeamGame",
+                    "usr": "c:@S@idGameLocal@F@IsTeamGame#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetUseUIViewportFor2D",
+                    "usr": "c:@S@idRenderSystem@F@GetUseUIViewportFor2D#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "renderSystem",
+                    "usr": "c:@renderSystem"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetUseUIViewportFor2D",
+                    "usr": "c:@S@idRenderSystem@F@SetUseUIViewportFor2D#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "renderSystem",
+                    "usr": "c:@renderSystem"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetUseUIViewportFor2D",
+                    "usr": "c:@S@idRenderSystem@F@SetUseUIViewportFor2D#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "renderSystem",
+                    "usr": "c:@renderSystem"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "oldViewport",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@jkxTripMine"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Set",
+                    "usr": "c:@S@idVec4@F@Set#f#f#f#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "color",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Icmp",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetEntityDefName",
+                    "usr": "c:@S@idEntity@F@GetEntityDefName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Set",
+                    "usr": "c:@S@idVec4@F@Set#f#f#f#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "color",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Set",
+                    "usr": "c:@S@idVec4@F@Set#f#f#f#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "color",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@idAI"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Set",
+                    "usr": "c:@S@idVec4@F@Set#f#f#f#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "color",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Set",
+                    "usr": "c:@S@idVec4@F@Set#f#f#f#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "color",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetScreenWidth",
+                    "usr": "c:@S@idRenderSystem@F@GetScreenWidth#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "renderSystem",
+                    "usr": "c:@renderSystem"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetScreenHeight",
+                    "usr": "c:@S@idRenderSystem@F@GetScreenHeight#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "renderSystem",
+                    "usr": "c:@renderSystem"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "screenWidth",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "screenHeight",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetFloat",
+                    "usr": "c:@S@idCVar@F@GetFloat#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cg_crosshairSize",
+                    "usr": "c:Crosshair.inl@cg_crosshairSize"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "height",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SCREEN_WIDTH",
+                    "usr": "c:RenderSystem.h@SCREEN_WIDTH"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "screenHeight",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SCREEN_HEIGHT",
+                    "usr": "c:RenderSystem.h@SCREEN_HEIGHT"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "screenWidth",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetUseUIViewportFor2D",
+                    "usr": "c:@S@idRenderSystem@F@GetUseUIViewportFor2D#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "renderSystem",
+                    "usr": "c:@renderSystem"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetUseUIViewportFor2D",
+                    "usr": "c:@S@idRenderSystem@F@SetUseUIViewportFor2D#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "renderSystem",
+                    "usr": "c:@renderSystem"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetColor",
+                    "usr": "c:@S@idRenderSystem@F@SetColor#&1$@S@idVec4#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "renderSystem",
+                    "usr": "c:@renderSystem"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "color",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "DrawStretchPic",
+                    "usr": "c:@S@idRenderSystem@F@DrawStretchPic#f#f#f#f#f#f#f#f#*1$@S@idMaterial#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "renderSystem",
+                    "usr": "c:@renderSystem"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "x",
+                    "usr": "c:@S@idVec2@FI@x"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "screen",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "width",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "y",
+                    "usr": "c:@S@idVec2@FI@y"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "screen",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "height",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "width",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "height",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "material",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetColor",
+                    "usr": "c:@S@idRenderSystem@F@SetColor#&1$@S@idVec4#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "renderSystem",
+                    "usr": "c:@renderSystem"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "colorWhite",
+                    "usr": "c:@colorWhite"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetUseUIViewportFor2D",
+                    "usr": "c:@S@idRenderSystem@F@SetUseUIViewportFor2D#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "renderSystem",
+                    "usr": "c:@renderSystem"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "viewport",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "debug",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ride",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetMSec",
+                    "usr": "c:@S@idGameLocal@F@GetMSec#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ToString",
+                    "usr": "c:@S@idVec3@F@ToString#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "start",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ToString",
+                    "usr": "c:@S@idVec3@F@ToString#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "direction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "x",
+                    "usr": "c:@S@idVec2@FI@x"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "screen",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "y",
+                    "usr": "c:@S@idVec2@FI@y"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "screen",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetBool",
+                    "usr": "c:@S@idDict@F@SetBool#*1C#b#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetVector",
+                    "usr": "c:@S@idDict@F@SetVector#*1C#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "endpos",
+                    "usr": "c:@S@trace_s@FI@endpos"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hit",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetVector",
+                    "usr": "c:@S@idDict@F@SetVector#*1C#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "x",
+                    "usr": "c:@S@idVec2@FI@x"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "screen",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "y",
+                    "usr": "c:@S@idVec2@FI@y"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "screen",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetVector",
+                    "usr": "c:@S@idDict@F@SetVector#*1C#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "start",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetVector",
+                    "usr": "c:@S@idDict@F@SetVector#*1C#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "direction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetVector",
+                    "usr": "c:@S@idDict@F@SetVector#*1C#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ToVec3",
+                    "usr": "c:@S@idVec4@F@ToVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "color",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "cgame/cg_predict.c:CG_G2Trace"
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "network.team-command",
@@ -1216910,15 +1219156,19 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "missing",
+              "notes": "Retail target_print sends team-filtered center prints through G_TeamCommand. No corresponding converted target_print or team center-print path exists. ProcessChatMessage filters chat alone.",
+              "evidence": "jkx-network-source-inventory.md#implementation-network-team-command"
+            }
           },
           "source": [
             "game/g_utils.c:G_TeamCommand"
           ],
-          "notes": "G_TeamCommand - Team filter selects the recipients of a server command before transport. ProcessChatMessage filters team text. Determine whether arbitrary team-only server commands use a matching recipient filter.",
+          "notes": "G_TeamCommand - Team filter selects the recipients of a server command before transport. Retail target_print sends team-filtered center prints through G_TeamCommand. No corresponding converted target_print or team center-print path exists. ProcessChatMessage filters chat alone.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "missing"
           }
         },
         "jk3sp": {
@@ -1216935,15 +1219185,19 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "missing",
+              "notes": "Retail target_print sends team-filtered center prints through G_TeamCommand. No corresponding converted target_print or team center-print path exists. ProcessChatMessage filters chat alone.",
+              "evidence": "jkx-network-source-inventory.md#implementation-network-team-command"
+            }
           },
           "source": [
             "game/g_utils.c:G_TeamCommand"
           ],
-          "notes": "G_TeamCommand - Team filter selects the recipients of a server command before transport. ProcessChatMessage filters team text. Determine whether arbitrary team-only server commands use a matching recipient filter.",
+          "notes": "G_TeamCommand - Team filter selects the recipients of a server command before transport. Retail target_print sends team-filtered center prints through G_TeamCommand. No corresponding converted target_print or team center-print path exists. ProcessChatMessage filters chat alone.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "missing"
           }
         }
       }

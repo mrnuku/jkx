@@ -960,7 +960,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Process vehicle flight and hover commands](#scope-vehicle-flight-control)
 
-- **JK2SP** · open. DriveATST walks the legacy mount. Reachability of the separate PM_FlyVehicleMove vehicleModel path in Outcast remains untraced.
+- **JK2SP** · blocked. The vehicleModel writer is G_PilotXWing, guarded by CheatsOk. The legacy AT-ST path does not create that experimental spacecraft, so PM_FlyVehicleMove has no supported vehicle owner.
 - **JK3SP** · partial · `vehicle.flight-control.sp.owner1` · `src/game/jkx/vehicle/Mount.cpp:jkxMount::HoverSupport`. ProcessMoveCommandsJK3 probes speeder support and slope before MoveSpeeder. This covers hover steering, not general spacecraft flight.
 - **JK3MP** · blocked. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for flight-control.
 
@@ -1002,7 +1002,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Publish vehicle shield state](#scope-vehicle-shield-state)
 
-- **JK3SP** · open. Mount health and walker armDamage do not show G_VehUpdateShields shield fractions. Need a supported authored shield-bearing profile.
+- **JK3SP** · blocked. G_VehUpdateShields requires positive configured shields and transmits remaining tenths. The ground vehicle import and Mount state do not supply a shield capacity. Fighter profiles are deferred.
 - **JK3MP** · blocked. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for shield-state.
 
 ### Implementation vehicle-spawn-activation
