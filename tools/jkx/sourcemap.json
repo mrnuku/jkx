@@ -851,10 +851,10 @@
         "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
       },
       "game/g_active.cpp:G_CheckClampUcmd": {
-        "disposition": "supporting",
-        "parent": "player.commands",
-        "reason": "Modify player commands and angle ownership for locked poses before movement. Academy has additional class and attack gates.",
-        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+        "disposition": "mapped",
+        "parent": "presentation.attack-camera",
+        "reason": "Back attacks change third-person distance during command clamping without the later general leg-animation circle helper. Also supports player.commands. Modify player commands and angle ownership for locked poses before movement. Academy has additional class and attack gates.",
+        "evidence": "jkx-presentation-source-inventory.md#scope-presentation-attack-camera"
       },
       "game/g_active.cpp:G_ControlledByPlayer": {
         "disposition": "supporting",
@@ -45750,12 +45750,10 @@
       "evidence": "jkx-presentation-source-inventory.md#retail-first-presentation",
       "definitions": [
         "jk2mp/cgame/fx_disruptor.c:FX_DisruptorAltHit",
-        "jk2mp/cgame/fx_disruptor.c:FX_DisruptorAltMiss",
         "jk2mp/cgame/fx_disruptor.c:FX_DisruptorHitPlayer",
         "jk2mp/cgame/fx_disruptor.c:FX_DisruptorHitWall",
         "jk2sp/cgame/FX_Disruptor.cpp:FX_DisruptorAltMiss",
         "jk3mp/cgame/fx_disruptor.c:FX_DisruptorAltHit",
-        "jk3mp/cgame/fx_disruptor.c:FX_DisruptorAltMiss",
         "jk3mp/cgame/fx_disruptor.c:FX_DisruptorHitPlayer",
         "jk3mp/cgame/fx_disruptor.c:FX_DisruptorHitWall",
         "jk3sp/cgame/FX_Disruptor.cpp:FX_DisruptorAltMiss"
@@ -46372,16 +46370,6 @@
         "jk2sp/cgame/cg_ents.cpp:CG_CalcEntityLerpPositions@2",
         "jk3sp/cgame/cg_ents.cpp:CG_CalcEntityLerpPositions@2"
       ]
-    },
-    {
-      "disposition": "supporting",
-      "reason": "Parse client notetrack commands and offsets for the current ROFF path.",
-      "evidence": "jkx-presentation-source-inventory.md#retail-first-presentation",
-      "definitions": [
-        "jk2sp/cgame/cg_ents.cpp:CG_ROFF_NotetrackCallback",
-        "jk3sp/cgame/cg_ents.cpp:CG_ROFF_NotetrackCallback"
-      ],
-      "parent": "mission.roff"
     },
     {
       "disposition": "unresolved",
@@ -56445,6 +56433,42 @@
         "jk3mp/game/g_misc.c:fx_runner_use"
       ],
       "parent": "world.effects"
+    },
+    {
+      "disposition": "mapped",
+      "parent": "presentation.effect-bezier",
+      "reason": "Disruptor miss submits smoke control points to FX_AddBezier for client CBezier::Draw. Also supports weapon.terminal-fx. Select disruptor hit or alternate miss feedback from the terminal event.",
+      "evidence": "jkx-presentation-source-inventory.md#scope-presentation-effect-bezier",
+      "definitions": [
+        "jk2mp/cgame/fx_disruptor.c:FX_DisruptorAltMiss"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "parent": "presentation.effect-bezier",
+      "reason": "Disruptor miss submits smoke control points to FX_AddBezier for client CBezier::Draw. Also supports weapon.terminal-fx. Select disruptor hit or alternate miss feedback from the terminal event.",
+      "evidence": "jkx-presentation-source-inventory.md#scope-presentation-effect-bezier",
+      "definitions": [
+        "jk3mp/cgame/fx_disruptor.c:FX_DisruptorAltMiss"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "parent": "presentation.client-notetrack",
+      "reason": "SP ROFF playback forwards embedded notes to the client callback. Also supports mission.roff. Parse client notetrack commands and offsets for the current ROFF path.",
+      "evidence": "jkx-presentation-source-inventory.md#scope-presentation-client-notetrack",
+      "definitions": [
+        "jk2sp/cgame/cg_ents.cpp:CG_ROFF_NotetrackCallback"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "parent": "presentation.client-notetrack",
+      "reason": "SP ROFF playback forwards embedded notes to the client callback. Also supports mission.roff. Parse client notetrack commands and offsets for the current ROFF path.",
+      "evidence": "jkx-presentation-source-inventory.md#scope-presentation-client-notetrack",
+      "definitions": [
+        "jk3sp/cgame/cg_ents.cpp:CG_ROFF_NotetrackCallback"
+      ]
     }
   ],
   "responsibilities": [
@@ -1362659,9 +1362683,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_CalcViewValues and camera overrides to establish whether it can frame special attacks in third person.",
+          "source": [
+            "cgame/cg_view.cpp:CG_OffsetThirdPersonView"
+          ],
+          "notes": "SP uses saber-move camera overrides on the local player. The MP blade trail trace is a different framing method.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1362674,13 +1362699,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_CalcViewValues and camera overrides to establish whether it can frame special attacks in third person.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_OffsetThirdPersonView follows view angles, death yaw and orbit settings without an attack framing branch."
         },
         "jk3sp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-action-camera",
@@ -1362689,9 +1362708,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_CalcViewValues and camera overrides to establish whether it can frame special attacks in third person.",
+          "source": [
+            "game/g_active.cpp:G_CheckClampUcmd",
+            "cgame/cg_view.cpp:CG_OffsetThirdPersonView"
+          ],
+          "notes": "SP uses saber-move camera overrides on the local player. The MP blade trail trace is a different framing method.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1362734,13 +1362755,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check CG_Draw2D for a timed action event independent of weapon charge.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_Draw2D has no generic local action countdown. Academy MP consumes CG_LocalTimingBar state separately from health and resource drawing."
         },
         "jk2mp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-action-timer",
@@ -1362749,13 +1362764,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check CG_Draw2D for a timed action event independent of weapon charge.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_Draw2D has no generic local action countdown. Academy MP consumes CG_LocalTimingBar state separately from health and resource drawing."
         },
         "jk3sp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-action-timer",
@@ -1362764,13 +1362773,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check CG_Draw2D for a timed action event independent of weapon charge.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_Draw2D has no generic local action countdown. Academy MP consumes CG_LocalTimingBar state separately from health and resource drawing."
         },
         "jk3mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-action-timer",
@@ -1362835,13 +1362838,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Player and model attachment paths to establish whether it can select speech and blink facial poses.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_Player poses the body through Ghoul2 but has no facial talk or blink channel update."
         },
         "jk3sp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-actor-face",
@@ -1363676,13 +1363673,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Player and model attachment paths to establish whether it can place player status sprites.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_Player emits status effects directly. The floating MP connection, voice and team sprite dispatch is outside campaign play."
         },
         "jk2mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-actor-icons",
@@ -1363711,13 +1363702,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Player and model attachment paths to establish whether it can place player status sprites.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_Player emits status effects directly. The floating MP connection, voice and team sprite dispatch is outside campaign play."
         },
         "jk3mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-actor-icons",
@@ -1368477,9 +1368462,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "compare class bounds before entity culling.",
+          "source": [
+            "cgame/cg_players.cpp:CG_Player"
+          ],
+          "notes": "Player and prop rendering copy the published entity radius onto the render model.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1368492,9 +1368478,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "compare class bounds before entity culling.",
+          "source": [
+            "cgame/cg_players.c:CG_Player",
+            "cgame/cg_ents.c:CG_General"
+          ],
+          "notes": "Player rendering overrides the copied radius for walker scale. General models read g2radius.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1368507,9 +1368495,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "compare class bounds before entity culling.",
+          "source": [
+            "cgame/cg_players.cpp:CG_Player"
+          ],
+          "notes": "Player and prop rendering copy the published entity radius onto the render model.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1369072,9 +1369061,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Player and model attachment paths to establish whether it can attach electric arcs to the victim.",
+          "source": [
+            "cgame/cg_players.c:CG_Player"
+          ],
+          "notes": "CG_Player reads emplacedOwner as the victim shock deadline and selects an electric body overlay with occasional crackle. Compare this variant with PresentActorShock (9df065ccc) separately from bolt-to-bolt arcs.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1371494,9 +1371484,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace animated generic models through CG_AddCEntity.",
+          "source": [
+            "cgame/cg_ents.cpp:CG_General"
+          ],
+          "notes": "Map models use entity frames, wrap flags and root-bone playback on the SP game entity.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1371509,13 +1371500,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace animated generic models through CG_AddCEntity.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_General handles Ghoul2 body fragments with frozen dismember animations. The packet dispatcher lacks the Academy animated prop event path."
         },
         "jk3sp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-animated-prop",
@@ -1371524,9 +1371509,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace animated generic models through CG_AddCEntity.",
+          "source": [
+            "cgame/cg_ents.cpp:CG_General"
+          ],
+          "notes": "Map models use entity frames, wrap flags and root-bone playback on the SP game entity.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1371593,9 +1371579,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Player and model attachment paths to establish whether it can resolve frame-triggered animation cues.",
+          "source": [
+            "cgame/cg_players.c:CG_RunLerpFrame",
+            "cgame/cg_players.c:CG_FootStep"
+          ],
+          "notes": "Animation advancement triggers footstep cues at selected frames rather than loading Academy animation events.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1372897,9 +1372885,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_CalcViewValues and camera overrides to establish whether it can adjust camera distance and orbit for leg moves.",
+          "source": [
+            "game/g_active.cpp:G_CheckClampUcmd"
+          ],
+          "notes": "Back attacks change third-person distance during command clamping without the later general leg-animation circle helper.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1372912,13 +1372901,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_CalcViewValues and camera overrides to establish whether it can adjust camera distance and orbit for leg moves.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_OffsetThirdPersonView uses the configured angle and range without leg-animation orbit adjustments."
         },
         "jk3sp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-attack-camera",
@@ -1372948,13 +1372931,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_CalcViewValues and camera overrides to establish whether it can adjust camera distance and orbit for leg moves.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_ThirdPersonActionCam targets a recent saber trail. It does not consume leg duration for the SP circle and range overrides."
         }
       }
     },
@@ -1372973,9 +1372950,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect weapon preferences for a controllable pickup-switch setting.",
+          "source": [
+            "cgame/cg_event.cpp:CG_ItemPickup"
+          ],
+          "notes": "The SP pickup event consults cg_autoswitch 0, 1 or 2 for prior ownership and weapon changes. This anchors the preference consumer, independent of the MP menu key handler.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1373005,9 +1372983,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect weapon preferences for a controllable pickup-switch setting.",
+          "source": [
+            "cgame/cg_event.cpp:CG_ItemPickup"
+          ],
+          "notes": "The SP pickup event consults cg_autoswitch 0, 1 or 2 for prior ownership and weapon changes. This anchors the preference consumer, independent of the MP menu key handler.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1374071,13 +1374050,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check EV_GIB_PLAYER delivery and client blood settings.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP dismemberment and disruption effects are driven by hit and damage state. Neither dispatches MP EV_GIB_PLAYER through a blood setting."
         },
         "jk2mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-blood-effects",
@@ -1374106,13 +1374079,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check EV_GIB_PLAYER delivery and client blood settings.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP dismemberment and disruption effects are driven by hit and damage state. Neither dispatches MP EV_GIB_PLAYER through a blood setting."
         },
         "jk3mp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-blood-effects",
@@ -1374121,13 +1374088,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check EV_GIB_PLAYER delivery and client blood settings.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_BloodTrail gates fragment trails separately. The Academy event switch omits the Outcast gib-player spawn."
         }
       }
     },
@@ -1374163,13 +1374124,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Player and model attachment paths to establish whether it can retire an attached model surface.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_General and CG_ReattachLimb change limb visibility directly without scheduling a BoltRemoval thinker."
         },
         "jk3sp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-bolt-surface-removal",
@@ -1374195,13 +1374150,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Player and model attachment paths to establish whether it can retire an attached model surface.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "NPC_SetSurfaceOnOff and G_Dismember change equipment and limb visibility directly without a timed BoltRemoval helper entity."
         }
       }
     },
@@ -1374310,13 +1374259,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Player and model attachment paths to establish whether it can emit visible breath under actor conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Player weather effects lack the Academy SP head-bolt breath timer and the corresponding cold-air and underwater emissions."
         },
         "jk2mp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-breath-puff",
@@ -1374325,13 +1374268,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Player and model attachment paths to establish whether it can emit visible breath under actor conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Player weather effects lack the Academy SP head-bolt breath timer and the corresponding cold-air and underwater emissions."
         },
         "jk3sp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-breath-puff",
@@ -1374362,13 +1374299,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Player and model attachment paths to establish whether it can emit visible breath under actor conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Player weather effects lack the Academy SP head-bolt breath timer and the corresponding cold-air and underwater emissions."
         }
       },
       "blockMap": [
@@ -1374561,9 +1374492,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "compare scripted camera shake with an area broadcast of shake intensity.",
+          "source": [
+            "cgame/cg_effects.cpp:CG_ExplosionEffects",
+            "cgame/cg_camera.cpp:CGCam_Shake"
+          ],
+          "notes": "SP scales shake against the local camera and updates that view directly rather than broadcasting a client event.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1374596,9 +1374529,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "compare scripted camera shake with an area broadcast of shake intensity.",
+          "source": [
+            "cgame/cg_effects.cpp:CG_ExplosionEffects",
+            "cgame/cg_camera.cpp:CGCam_Shake"
+          ],
+          "notes": "SP scales shake against the local camera and updates that view directly rather than broadcasting a client event.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1374641,13 +1374576,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Draw2D and actor submission to establish whether it can draw campaign power activity.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_Draw2D has power selection and resource feedback but no list of active buffs and Rage recovery."
         },
         "jk2mp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-campaign-active-powers",
@@ -1378578,9 +1378507,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check campaign UI callbacks to establish whether it can build character and skin choices.",
+          "source": [
+            "ui/ui_main.cpp:UI_BuildPlayerModel_List",
+            "ui/ui_main.cpp:UI_UpdateCharacterCvars"
+          ],
+          "notes": "OpenJK builds code/ui under JK2_MODE. Shared OpenJK UI_Init builds the species list even in JK2_MODE and registers a character cvar action. Count the compiled menu adapter only. Outcast's fixed Kyle campaign does not imply Academy customization.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1396322,9 +1396253,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "compare mission ROFF callback effect parsing and client event ownership.",
+          "source": [
+            "cgame/cg_ents.cpp:CG_ROFF_NotetrackCallback"
+          ],
+          "notes": "SP ROFF playback forwards embedded notes to the client callback.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1396357,9 +1396289,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "compare mission ROFF callback effect parsing and client event ownership.",
+          "source": [
+            "cgame/cg_ents.cpp:CG_ROFF_NotetrackCallback"
+          ],
+          "notes": "SP ROFF playback forwards embedded notes to the client callback.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1396403,13 +1396336,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Player and model attachment paths to establish whether it can position client ragdolls from physics feedback.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP uses death poses and limb handling in CG_Player without the Academy postmortem Ghoul2 simulation."
         },
         "jk2mp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-client-ragdoll",
@@ -1396418,13 +1396345,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Player and model attachment paths to establish whether it can position client ragdolls from physics feedback.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_Player freezes corpse frames through bone animation overrides and does not apply the Academy ragdoll callbacks."
         },
         "jk3sp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-client-ragdoll",
@@ -1396433,9 +1396354,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Player and model attachment paths to establish whether it can position client ragdolls from physics feedback.",
+          "source": [
+            "cgame/cg_players.cpp:CG_Player",
+            "game/g_main.cpp:G_RagDoll"
+          ],
+          "notes": "CG_Player passes the shared game entity to G_RagDoll for eligible corpses under g_broadsword.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1399016,13 +1398939,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check level defaults in the client entity parser rather than game-side worldspawn.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP_worldspawn runs in game. Clients use configstrings in CG_ParseServerinfo and CG_RegisterEffects rather than parsing separate fogstart and radarrange defaults."
         },
         "jk2mp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-client-world",
@@ -1399031,13 +1398948,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check level defaults in the client entity parser rather than game-side worldspawn.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_Init consumes game state and serverinfo without an Academy client worldspawn parse for radar and fog."
         },
         "jk3sp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-client-world",
@@ -1399046,13 +1398957,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check level defaults in the client entity parser rather than game-side worldspawn.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP_worldspawn runs in game. Clients use configstrings in CG_ParseServerinfo and CG_RegisterEffects rather than parsing separate fogstart and radarrange defaults."
         },
         "jk3mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-client-world",
@@ -1399091,13 +1398996,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Draw2D and actor submission to establish whether it can draw cloak energy.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Actor cloaking and visibility are distinct from the Academy MP cloakFuel meter. No such resource reaches these CG_Draw2D paths."
         },
         "jk2mp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-cloak-fuel",
@@ -1399106,13 +1399005,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Draw2D and actor submission to establish whether it can draw cloak energy.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Actor cloaking and visibility are distinct from the Academy MP cloakFuel meter. No such resource reaches these CG_Draw2D paths."
         },
         "jk3sp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-cloak-fuel",
@@ -1399121,13 +1399014,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Draw2D and actor submission to establish whether it can draw cloak energy.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Actor cloaking and visibility are distinct from the Academy MP cloakFuel meter. No such resource reaches these CG_Draw2D paths."
         },
         "jk3mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-cloak-fuel",
@@ -1399186,13 +1399073,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect cloud entity dispatch separately from static sky textures.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Neither packet-entity switch submits the SP cloud-layer entity. Map sky rendering is separate."
         },
         "jk3sp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-cloud-layer",
@@ -1399221,13 +1399102,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect cloud entity dispatch separately from static sky textures.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Neither packet-entity switch submits the SP cloud-layer entity. Map sky rendering is separate."
         }
       }
     },
@@ -1403544,9 +1403419,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "the shared OpenJK UI_DrawConnect has a JK2_MODE thumbnail branch outside the codeJK2 source index. Verify Outcast release wiring.",
+          "source": [
+            "ui/ui_connect.cpp:UI_DrawConnect",
+            "ui/ui_connect.cpp:UI_DrawThumbNail"
+          ],
+          "notes": "OpenJK builds code/ui under JK2_MODE. SCR_DrawScreenField routes connecting states to the shared screen. Only a legacy transition guard is disabled. JK2_MODE uses a save thumbnail or fallback background, not MP download counters.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1404500,13 +1404377,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Player and model attachment paths to establish whether it can preserve a multiplayer corpse pose.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP retains the actual dead actor and poses it from its game entity. There is no network body queue copy."
         },
         "jk2mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-corpse-pose",
@@ -1404537,13 +1404408,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Player and model attachment paths to establish whether it can preserve a multiplayer corpse pose.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP retains the actual dead actor and poses it from its game entity. There is no network body queue copy."
         },
         "jk3mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-corpse-pose",
@@ -1405008,9 +1404873,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check campaign UI callbacks to establish whether it can select the crosshair graphic.",
+          "source": [
+            "ui/ui_main.cpp:UI_Crosshair_HandleKey",
+            "ui/ui_main.cpp:UI_DrawCrosshair"
+          ],
+          "notes": "OpenJK builds code/ui under JK2_MODE. UI_OwnerDrawHandleKey wraps the current index and updates cg_drawCrosshair. UI_OwnerDraw paints the selected shader in the JK2_MODE build too.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1407351,13 +1407218,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect UI command registration to establish whether it can enumerate and select recorded demos.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The SP feeder selection branch for FEEDER_DEMOS is commented out. ReadSaveDirectory selects saved games and the MP demo catalog action is not part of this menu path."
         },
         "jk2mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-demo-list",
@@ -1407383,13 +1407244,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect UI command registration to establish whether it can enumerate and select recorded demos.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The SP feeder selection branch for FEEDER_DEMOS is commented out. ReadSaveDirectory selects saved games and the MP demo catalog action is not part of this menu path."
         },
         "jk3mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-demo-list",
@@ -1407498,9 +1407353,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Player and model attachment paths to establish whether it can stage model disintegration.",
+          "source": [
+            "cgame/cg_event.cpp:CG_EntityEvent",
+            "cgame/cg_players.cpp:CG_AddRefEntityWithPowerups"
+          ],
+          "notes": "Disruption events set timed powerup state for the render passes that dissolve the model.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1407513,9 +1407370,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Player and model attachment paths to establish whether it can stage model disintegration.",
+          "source": [
+            "cgame/cg_players.c:CG_Player",
+            "cgame/cg_ents.c:CG_General"
+          ],
+          "notes": "Player and general model rendering handle disruption flags inline before submission.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1407528,9 +1407387,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Player and model attachment paths to establish whether it can stage model disintegration.",
+          "source": [
+            "cgame/cg_event.cpp:CG_EntityEvent",
+            "cgame/cg_players.cpp:CG_AddRefEntityWithPowerups"
+          ],
+          "notes": "Disruption events set timed powerup state for the render passes that dissolve the model.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1407573,9 +1407434,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect UI command registration to establish whether it can route match display input.",
+          "source": [
+            "ui/ui_main.cpp:_UI_KeyEvent",
+            "ui/ui_main.cpp:_UI_MouseEvent"
+          ],
+          "notes": "OpenJK builds code/ui under JK2_MODE. Shared SP UI captures key and mouse events through its menu input callbacks instead of a separate MP cgame event handler.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1407613,9 +1407476,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect UI command registration to establish whether it can route match display input.",
+          "source": [
+            "ui/ui_main.cpp:_UI_KeyEvent",
+            "ui/ui_main.cpp:_UI_MouseEvent"
+          ],
+          "notes": "Academy menu key and pointer events reach the active menu through UI callbacks rather than an MP cgame event mode.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1419991,9 +1419856,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace trap_FX beyond cgame to establish whether it can update a curved effect segment.",
+          "source": [
+            "cgame/fx_disruptor.c:FX_DisruptorAltMiss"
+          ],
+          "notes": "Disruptor miss submits smoke control points to FX_AddBezier for client CBezier::Draw.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1420029,9 +1419895,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace trap->FX beyond cgame to establish whether it can update a curved effect segment.",
+          "source": [
+            "cgame/fx_disruptor.c:FX_DisruptorAltMiss"
+          ],
+          "notes": "Disruptor miss submits smoke control points to FX_AddBezier for client CBezier::Draw.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1420086,9 +1419953,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace trap_FX beyond cgame to establish whether it can resolve particle impacts and rebound.",
+          "source": [
+            "cgame/cg_effects.c:CG_DoGlassQuad"
+          ],
+          "notes": "Glass shards supply bounce and delayed motion to FX_AddPoly. Client CParticle::UpdateOrigin owns collision checks.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1420134,9 +1420002,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace trap->FX beyond cgame to establish whether it can resolve particle impacts and rebound.",
+          "source": [
+            "cgame/cg_effects.c:CG_DoGlassQuad"
+          ],
+          "notes": "Glass shards supply bounce and delayed motion to FX_AddPoly. Client CParticle::UpdateOrigin owns collision checks.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1420214,9 +1420083,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace trap_FX beyond cgame to establish whether it can evaluate particle color and size envelopes.",
+          "source": [
+            "cgame/cg_effects.c:CG_DoGlassQuad"
+          ],
+          "notes": "Beam smoke and glass feed size, RGB and alpha endpoints to client particle interpolation.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1420284,9 +1420154,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace trap->FX beyond cgame to establish whether it can evaluate particle color and size envelopes.",
+          "source": [
+            "cgame/cg_effects.c:CG_DoGlassQuad"
+          ],
+          "notes": "Beam smoke and glass feed size, RGB and alpha endpoints to client particle interpolation.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1423047,9 +1422918,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace trap_FX beyond cgame to establish whether it can draw a cylinder with varying end widths.",
+          "source": [
+            "cgame/cg_view.c:CG_DrawActiveFrame"
+          ],
+          "notes": "The scheduled FX pass reaches CFxScheduler::CreateEffect and FX_AddCylinder. CCylinder interpolates the second radius before drawing.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1423091,9 +1422963,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace trap->FX beyond cgame to establish whether it can draw a cylinder with varying end widths.",
+          "source": [
+            "cgame/cg_view.c:CG_DrawActiveFrame"
+          ],
+          "notes": "The scheduled FX pass reaches CFxScheduler::CreateEffect and FX_AddCylinder. CCylinder interpolates the second radius before drawing.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1423134,9 +1423007,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace trap_FX beyond cgame to establish whether it can emit child effects on expiration.",
+          "source": [
+            "cgame/cg_view.c:CG_DrawActiveFrame"
+          ],
+          "notes": "The client FX pass retires particles. CParticle::Die runs FX_DEATH_RUNS_FX except for kill-on-impact.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1423167,9 +1423041,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace trap->FX beyond cgame to establish whether it can emit child effects on expiration.",
+          "source": [
+            "cgame/cg_view.c:CG_DrawActiveFrame"
+          ],
+          "notes": "The client FX pass retires particles. CParticle::Die runs FX_DEATH_RUNS_FX except for kill-on-impact.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1423217,9 +1423092,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace trap_FX beyond cgame to establish whether it can schedule delayed effect instances.",
+          "source": [
+            "cgame/cg_view.c:CG_DrawActiveFrame"
+          ],
+          "notes": "The frame invokes trap_FX_AddScheduledEffects and the client scheduler services delayed effects.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1423257,9 +1423133,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace trap->FX beyond cgame to establish whether it can schedule delayed effect instances.",
+          "source": [
+            "cgame/cg_view.c:CG_DrawActiveFrame",
+            "cgame/cg_view.c:CG_DrawSkyBoxPortal"
+          ],
+          "notes": "Client scheduler receives separate portal and ordinary frame passes for due effects.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1425839,9 +1425717,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace trap_FX beyond cgame to establish whether it can vary electrical effect segments.",
+          "source": [
+            "cgame/cg_view.c:CG_DrawActiveFrame"
+          ],
+          "notes": "The scheduled pass reaches FX_AddElectricity through CFxScheduler::CreateEffect and draws client CElectricity.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1425882,9 +1425761,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace trap->FX beyond cgame to establish whether it can vary electrical effect segments.",
+          "source": [
+            "cgame/cg_players.c:CG_ForceElectrocution"
+          ],
+          "notes": "Electrocution chooses bolt endpoints and submits timed electricity through FX_AddElectricity.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1426708,9 +1426588,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace trap_FX beyond cgame to establish whether it can emit particles along a moving trajectory.",
+          "source": [
+            "cgame/cg_view.c:CG_DrawActiveFrame"
+          ],
+          "notes": "The scheduled pass emits FX_AddEmitter primitives. Client CEmitter::Draw drives further emission.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1426754,9 +1426635,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace trap->FX beyond cgame to establish whether it can emit particles along a moving trajectory.",
+          "source": [
+            "cgame/cg_view.c:CG_DrawActiveFrame"
+          ],
+          "notes": "The scheduled pass emits FX_AddEmitter primitives. Client CEmitter::Draw drives further emission.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1426800,9 +1426682,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace trap_FX beyond cgame to establish whether it can scale a flash by visibility.",
+          "source": [
+            "cgame/cg_view.c:CG_DrawActiveFrame"
+          ],
+          "notes": "Scheduled flash primitives reach client CFlash::Draw via CFxScheduler::CreateEffect and FX_AddFlash.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1426836,9 +1426719,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace trap->FX beyond cgame to establish whether it can scale a flash by visibility.",
+          "source": [
+            "cgame/cg_view.c:CG_DrawActiveFrame"
+          ],
+          "notes": "Scheduled flash primitives reach client CFlash::Draw via CFxScheduler::CreateEffect and FX_AddFlash.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1427836,9 +1427720,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace trap_FX beyond cgame to establish whether it can animate transient effect lights.",
+          "source": [
+            "cgame/cg_view.c:CG_DrawActiveFrame",
+            "cgame/cg_localents.c:CG_AddExplosion"
+          ],
+          "notes": "Client FX_AddLight reaches CLight size and color updates. Local explosions also vary light intensity with elapsed life.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1427880,9 +1427766,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace trap->FX beyond cgame to establish whether it can animate transient effect lights.",
+          "source": [
+            "cgame/cg_view.c:CG_DrawActiveFrame",
+            "cgame/cg_localents.c:CG_AddExplosion"
+          ],
+          "notes": "Client FX_AddLight reaches CLight size and color updates. Local explosions also vary light intensity with elapsed life.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1431850,13 +1431738,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect local effects and renderer callbacks to establish whether it can repeat and cancel scheduled effects.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Outcast schedulers play delayed primitives and retire one-shot records without the Academy bolted replay list or its repeat deadline."
         },
         "jk2mp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-effect-loop",
@@ -1431865,13 +1431747,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace trap_FX beyond cgame to establish whether it can repeat and cancel scheduled effects.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Outcast schedulers play delayed primitives and retire one-shot records without the Academy bolted replay list or its repeat deadline."
         },
         "jk3sp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-effect-loop",
@@ -1431904,9 +1431780,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace trap->FX beyond cgame to establish whether it can repeat and cancel scheduled effects.",
+          "source": [
+            "cgame/cg_view.c:CG_DrawActiveFrame",
+            "cgame/cg_players.c:CG_AddSaberBlade"
+          ],
+          "notes": "Blade effects pass loop time -1 to FX_PlayBoltedEffectID. Nonportal scheduled FX service AddLoopedEffects.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1432503,9 +1432381,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace trap_FX beyond cgame to establish whether it can orient particles to authored normals.",
+          "source": [
+            "cgame/cg_view.c:CG_DrawActiveFrame"
+          ],
+          "notes": "Scheduled FX_AddOrientedParticle creates client COrientedParticle with separate facing, cull and draw decisions.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1432547,9 +1432426,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace trap->FX beyond cgame to establish whether it can orient particles to authored normals.",
+          "source": [
+            "cgame/cg_view.c:CG_DrawActiveFrame"
+          ],
+          "notes": "Scheduled FX_AddOrientedParticle creates client COrientedParticle with separate facing, cull and draw decisions.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1432600,9 +1432480,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace trap_FX beyond cgame to establish whether it can rotate transient polygon effects.",
+          "source": [
+            "cgame/cg_effects.c:CG_DoGlassQuad"
+          ],
+          "notes": "Glass breakage supplies rotating textured vertices to FX_AddPoly. Client CPoly handles draw and cull.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1432643,9 +1432524,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace trap->FX beyond cgame to establish whether it can rotate transient polygon effects.",
+          "source": [
+            "cgame/cg_effects.c:CG_DoGlassQuad"
+          ],
+          "notes": "Glass breakage supplies rotating textured vertices to FX_AddPoly. Client CPoly handles draw and cull.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1432700,9 +1432582,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace trap_FX beyond cgame to establish whether it can compute a moving tail endpoint.",
+          "source": [
+            "cgame/cg_view.c:CG_DrawActiveFrame"
+          ],
+          "notes": "Scheduled FX_AddTail reaches client CTail::CalcNewEndpoint as the trail advances.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1432752,9 +1432635,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace trap->FX beyond cgame to establish whether it can compute a moving tail endpoint.",
+          "source": [
+            "cgame/cg_view.c:CG_DrawActiveFrame"
+          ],
+          "notes": "Scheduled FX_AddTail reaches client CTail::CalcNewEndpoint as the trail advances.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1434626,9 +1434510,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace trap_FX beyond cgame to establish whether it can submit a fading trail strip.",
+          "source": [
+            "cgame/cg_players.c:CG_AddSaberBlade"
+          ],
+          "notes": "Blade sample positions feed FX_AddPrimitive for fading strips rendered by client CTrail.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1434666,9 +1434551,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace trap->FX beyond cgame to establish whether it can submit a fading trail strip.",
+          "source": [
+            "cgame/cg_players.c:CG_AddSaberBlade"
+          ],
+          "notes": "Blade sample positions feed FX_AddPrimitive for fading strips rendered by client CTrail.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1438692,13 +1438578,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace entity fade state independently of global CG_RunLightStyles patterns.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_RunLightStyles advances global RGB styles under presentation.light-styles. There is no separate per-entity CG_DLightThink fade callback."
         },
         "jk3sp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-entity-light",
@@ -1438727,13 +1438607,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace entity fade state independently of global CG_RunLightStyles patterns.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_RunLightStyles advances global RGB styles under presentation.light-styles. There is no separate per-entity CG_DLightThink fade callback."
         }
       }
     },
@@ -1438752,13 +1438626,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect local effects and renderer callbacks to establish whether it can spawn timed explosion sprites.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP CG_ExplosionEffects drives shake and model explosions use authored FX. There is no MP local sprite explosion constructor and lifespan record."
         },
         "jk2mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-explosion-sprite",
@@ -1438791,13 +1438659,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect local effects and renderer callbacks to establish whether it can spawn timed explosion sprites.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP CG_ExplosionEffects drives shake and model explosions use authored FX. There is no MP local sprite explosion constructor and lifespan record."
         },
         "jk3mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-explosion-sprite",
@@ -1440928,9 +1440790,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "follow landing events through fall threshold and voice selection.",
+          "source": [
+            "cgame/cg_event.cpp:CG_EntityEvent"
+          ],
+          "notes": "The short, medium and far fall cases choose the landing sample or custom voice and update local landing feedback.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1440965,9 +1440828,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "follow landing events through fall threshold and voice selection.",
+          "source": [
+            "cgame/cg_event.cpp:CG_EntityEvent"
+          ],
+          "notes": "The short, medium and far fall cases choose the landing sample or custom voice and update local landing feedback.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1442634,9 +1442498,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_CalcViewValues and camera overrides to establish whether it can position the fighter chase camera.",
+          "source": [
+            "game/g_active.cpp:ClientThink_real",
+            "cgame/cg_view.cpp:CG_OffsetThirdPersonView"
+          ],
+          "notes": "The SP mount path reads vehicle cameraOverride, range, vertical and pitch offsets for the local chase view. A separate MP fighter offset routine is not used.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1445159,9 +1445025,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Player and model attachment paths to establish whether it can choose footfall sounds by surface.",
+          "source": [
+            "cgame/cg_event.cpp:CG_EntityEvent"
+          ],
+          "notes": "SP emits a normal or metal footstep event from ground flags. Client event dispatch selects a sample from the matching bank.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1446144,9 +1446011,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check server-issued rank configuration events against menu-only mastery changes.",
+          "source": [
+            "cgame/cg_servercmds.c:CG_ServerCommand"
+          ],
+          "notes": "The newForceRank command validates arguments and updates ui_rankChange inside the server command switch.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1446961,13 +1446829,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Draw2D and actor submission to establish whether it can display hacking progress.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_DrawCrosshair does not have the Siege hacking timer input or the progress overlay used by Academy MP."
         },
         "jk2mp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-hack-progress",
@@ -1446976,13 +1446838,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Draw2D and actor submission to establish whether it can display hacking progress.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_DrawCrosshair does not have the Siege hacking timer input or the progress overlay used by Academy MP."
         },
         "jk3sp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-hack-progress",
@@ -1446991,13 +1446847,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Draw2D and actor submission to establish whether it can display hacking progress.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_DrawCrosshair does not have the Siege hacking timer input or the progress overlay used by Academy MP."
         },
         "jk3mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-hack-progress",
@@ -1447036,13 +1446886,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Player and model attachment paths to establish whether it can emit a trail behind fast actors.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_Player and its powerup pass do not emit the MP Haste puffs or the Academy afterimage trail."
         },
         "jk2mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-haste-trail",
@@ -1447067,9 +1446911,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Player and model attachment paths to establish whether it can emit a trail behind fast actors.",
+          "source": [
+            "cgame/cg_players.cpp:CG_AddRefEntityWithPowerups"
+          ],
+          "notes": "The active Speed and cg_speedTrail branch adds a body trail instead of the MP Haste puff.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1447082,9 +1446927,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Player and model attachment paths to establish whether it can emit a trail behind fast actors.",
+          "source": [
+            "cgame/cg_players.c:CG_Player"
+          ],
+          "notes": "PW_SPEED with cg_speedTrail retains previous poses and clears them for translucent actors. This is separate from the removed Haste puff.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1447107,13 +1446953,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Draw2D and actor submission to establish whether it can choose a status color from effective health.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Campaign HUD draws health and armor separately with HUD palette colors rather than combining armor and health into an effective-health gradient."
         },
         "jk2mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-health-color",
@@ -1447144,13 +1446984,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Draw2D and actor submission to establish whether it can choose a status color from effective health.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Campaign HUD draws health and armor separately with HUD palette colors rather than combining armor and health into an effective-health gradient."
         },
         "jk3mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-health-color",
@@ -1449347,13 +1449181,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Draw2D and actor submission to establish whether it can draw a model in a hud rectangle.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_DrawActive renders the world then CG_Draw2D uses HUD assets. Item_Model_Paint renders menu models in rectangles separately from the removed in-game model pass."
         },
         "jk3mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-hud-model",
@@ -1451215,13 +1451043,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Draw2D and actor submission to establish whether it can draw remaining jetpack fuel.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Outcast has no controllable jetpack fuel resource for CG_Draw2D."
         },
         "jk2mp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-jetpack-fuel",
@@ -1451230,13 +1451052,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Draw2D and actor submission to establish whether it can draw remaining jetpack fuel.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Outcast has no controllable jetpack fuel resource for CG_Draw2D."
         },
         "jk3sp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-jetpack-fuel",
@@ -1451245,13 +1451061,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Draw2D and actor submission to establish whether it can draw remaining jetpack fuel.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Boba and rocket troopers manage flight timers as NPCs. Player HUD drawing does not track their fuel."
         },
         "jk3mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-jetpack-fuel",
@@ -1451290,13 +1451100,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Draw2D and actor submission to establish whether it can attach and release jetpack models.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "No jetpack equipment slot is attached or released in the Outcast player Ghoul2 path."
         },
         "jk2mp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-jetpack-model",
@@ -1451305,13 +1451109,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Draw2D and actor submission to establish whether it can attach and release jetpack models.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "No jetpack equipment slot is attached or released in the Outcast player Ghoul2 path."
         },
         "jk3sp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-jetpack-model",
@@ -1451320,13 +1451118,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Draw2D and actor submission to establish whether it can attach and release jetpack models.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Q3_SetBobaJetPack drives exhaust and sound at existing bolts on Boba. It does not install a separate player pack model."
         },
         "jk3mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-jetpack-model",
@@ -1451486,13 +1451278,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_TransitionPlayerState sound selection apart from damage feedback.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP routes pain and pickup audio through CG_EntityEvent without comparing network team, lead or time-limit transitions."
         },
         "jk2mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-local-announcements",
@@ -1451523,13 +1451309,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_TransitionPlayerState sound selection apart from damage feedback.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP routes pain and pickup audio through CG_EntityEvent without comparing network team, lead or time-limit transitions."
         },
         "jk3mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-local-announcements",
@@ -1459782,13 +1459562,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace pending map transition notifications through CG_ServerCommand.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP map changes use campaign transitions and local loading, without a network map-change announcement."
         },
         "jk2mp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-map-change",
@@ -1459797,13 +1459571,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace pending map transition notifications through CG_ServerCommand.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_ServerCommand processes map_restart by resetting the current map. It does not notify the client of an upcoming map change."
         },
         "jk3sp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-map-change",
@@ -1459812,13 +1459580,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace pending map transition notifications through CG_ServerCommand.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP map changes use campaign transitions and local loading, without a network map-change announcement."
         },
         "jk3mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-map-change",
@@ -1464537,13 +1464299,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect local effects and renderer callbacks to establish whether it can blend action afterimages over time.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_Player retains two Speed trail poses. Neither MP view runs the SP matrix thinker changing time and camera overrides."
         },
         "jk3sp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-matrix-trail",
@@ -1464572,13 +1464328,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect local effects and renderer callbacks to establish whether it can blend action afterimages over time.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_Player retains two Speed trail poses. Neither MP view runs the SP matrix thinker changing time and camera overrides."
         }
       }
     },
@@ -1464597,9 +1464347,12 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check campaign UI callbacks to establish whether it can dispatch menu scripts and keys.",
+          "source": [
+            "ui/ui_main.cpp:UI_RunMenuScript",
+            "ui/ui_shared.cpp:Item_Action",
+            "ui/ui_shared.cpp:Item_HandleKey"
+          ],
+          "notes": "OpenJK builds code/ui under JK2_MODE. Shared display callbacks dispatch item keys and action scripts. JK2_MODE changes available actions, not the handler contract.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1468676,9 +1468429,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check campaign UI callbacks to establish whether it can capture and update input bindings.",
+          "source": [
+            "ui/ui_shared.cpp:Item_Bind_HandleKey",
+            "ui/ui_shared.cpp:Controls_SetConfig"
+          ],
+          "notes": "OpenJK builds code/ui under JK2_MODE. Bind control key capture updates the binding table and applies the resulting assignments through shared controls code.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1468774,9 +1468529,12 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check campaign UI callbacks to establish whether it can play movies inside menu rectangles.",
+          "source": [
+            "ui/ui_shared.cpp:MenuParse_cinematic",
+            "ui/ui_shared.cpp:Window_CloseCinematic",
+            "ui/ui_main.cpp:UI_StopCinematic"
+          ],
+          "notes": "OpenJK builds code/ui under JK2_MODE. The SP menu parser accepts a cinematic name and closing an active movie window stops the handle. Menu rectangle playback remains separate from the full-screen client command.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1468886,9 +1468644,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check campaign UI callbacks to establish whether it can gate widget activation and visibility.",
+          "source": [
+            "ui/ui_shared.cpp:Item_EnableShowViaCvar",
+            "ui/ui_shared.cpp:ItemParse_cvarTest"
+          ],
+          "notes": "OpenJK builds code/ui under JK2_MODE. Shared menu predicates test cvar values before enabling or showing configured controls.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1469873,9 +1469633,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check campaign UI callbacks to establish whether it can limit and commit editable menu fields.",
+          "source": [
+            "ui/ui_shared.cpp:Item_TextField_HandleKey",
+            "ui/ui_shared.cpp:Item_TextField_Paint"
+          ],
+          "notes": "OpenJK builds code/ui under JK2_MODE. The shared text field key handler edits cvar-backed input while painting uses the visible field limits.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1470512,9 +1470274,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check campaign UI callbacks to establish whether it can transfer menu focus and pointer capture.",
+          "source": [
+            "ui/ui_shared.cpp:Item_SetFocus",
+            "ui/ui_shared.cpp:Display_MouseMove"
+          ],
+          "notes": "OpenJK builds code/ui under JK2_MODE. Pointer traversal and item focus updates apply to the JK2_MODE menu tree, including enter and leave callbacks.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1471190,9 +1470954,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check campaign UI callbacks to establish whether it can apply named menu item and group changes.",
+          "source": [
+            "ui/ui_shared.cpp:Menu_ItemsMatchingGroup",
+            "ui/ui_shared.cpp:Menu_ShowItemByName"
+          ],
+          "notes": "OpenJK builds code/ui under JK2_MODE. Named show and hide commands match item names or groups before updating visibility and active cinematics.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1471315,9 +1471081,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check campaign UI callbacks to establish whether it can position typed menu controls.",
+          "source": [
+            "ui/ui_shared.cpp:Item_SetScreenCoords",
+            "ui/ui_shared.cpp:Item_UpdatePosition"
+          ],
+          "notes": "OpenJK builds code/ui under JK2_MODE. The shared parser and position update translate item rectangles relative to their containing menu.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1471650,9 +1471418,12 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check campaign UI callbacks to establish whether it can open and close menu contexts.",
+          "source": [
+            "ui/ui_atoms.cpp:UI_SetActiveMenu",
+            "ui/ui_main.cpp:UI_LoadMenus",
+            "ui/ui_shared.cpp:Menus_CloseAll"
+          ],
+          "notes": "OpenJK builds code/ui under JK2_MODE. The SP client opens mainMenu via UI_SetActiveMenu. Shared menu loading and closing are compiled for the JK2_MODE executable.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1474432,9 +1474203,12 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check campaign UI callbacks to establish whether it can bind list rows to feed data.",
+          "source": [
+            "ui/ui_main.cpp:UI_FeederCount",
+            "ui/ui_main.cpp:UI_FeederSelection",
+            "ui/ui_shared.cpp:Item_ListBox_Paint"
+          ],
+          "notes": "OpenJK builds code/ui under JK2_MODE. The shared list control asks feeder callbacks for rows and forwards selection. Save entries provide an Outcast consumer.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1477218,13 +1476992,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check campaign UI callbacks to establish whether it can commit scripted model selection.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP character setup and campaign render media do not choose an MP team member's independent head and model through Script_SetPlayerHead. Outcast uses Kyle and Academy uses a species and part selector."
         },
         "jk2mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-menu-model-choice",
@@ -1477256,13 +1477024,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check campaign UI callbacks to establish whether it can commit scripted model selection.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP character setup and campaign render media do not choose an MP team member's independent head and model through Script_SetPlayerHead. Outcast uses Kyle and Academy uses a species and part selector."
         },
         "jk3mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-menu-model-choice",
@@ -1479555,9 +1479317,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check campaign UI callbacks to establish whether it can cycle discrete menu options.",
+          "source": [
+            "ui/ui_shared.cpp:Item_Multi_HandleKey",
+            "ui/ui_shared.cpp:Item_YesNo_HandleKey"
+          ],
+          "notes": "OpenJK builds code/ui under JK2_MODE. Shared item dispatch cycles discrete cvar choices or toggles yes and no according to the item type.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1479657,9 +1479421,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check campaign UI callbacks to establish whether it can resolve owner-drawn menu content.",
+          "source": [
+            "ui/ui_main.cpp:UI_OwnerDraw",
+            "ui/ui_shared.cpp:Item_OwnerDraw_Paint"
+          ],
+          "notes": "OpenJK builds code/ui under JK2_MODE. Owner-drawn controls call the registered SP draw function, including the crosshair preview. The visibility helper alone does not establish that dispatch.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1482870,9 +1482636,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check campaign UI callbacks to establish whether it can paint layered menu visuals.",
+          "source": [
+            "ui/ui_shared.cpp:Window_Paint",
+            "ui/ui_shared.cpp:Item_Paint"
+          ],
+          "notes": "OpenJK builds code/ui under JK2_MODE. Shared window and item rendering order draws backgrounds and borders before type-specific content in JK2_MODE.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1483631,9 +1483399,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check campaign UI callbacks to establish whether it can frame and animate a menu model.",
+          "source": [
+            "ui/ui_shared.cpp:Item_Model_Paint",
+            "ui/ui_shared.cpp:ItemParse_asset_model"
+          ],
+          "notes": "OpenJK builds code/ui under JK2_MODE. Shared menu parsing accepts a model and the model control paints a framed preview. This concerns model display, not Academy saber customization.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1485138,9 +1484908,12 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check campaign UI callbacks to establish whether it can resume delayed menu scripts.",
+          "source": [
+            "ui/ui_shared.cpp:Script_Delay",
+            "ui/ui_shared.cpp:Script_Defer",
+            "ui/ui_shared.cpp:Script_RunDeferred"
+          ],
+          "notes": "OpenJK builds code/ui under JK2_MODE. The registered delay action suspends the item and defer retains a script for subsequent execution. Their shared command table is compiled for Outcast.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1485215,9 +1484988,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check campaign UI callbacks to establish whether it can apply menu command and cvar writes.",
+          "source": [
+            "ui/ui_shared.cpp:Script_Exec",
+            "ui/ui_shared.cpp:Script_SetCvar"
+          ],
+          "notes": "OpenJK builds code/ui under JK2_MODE. The item script dispatcher routes exec and setcvar to command and variable callbacks.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1487566,9 +1487341,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check campaign UI callbacks to establish whether it can map slider input to a bounded value.",
+          "source": [
+            "ui/ui_shared.cpp:Item_Slider_HandleKey",
+            "ui/ui_shared.cpp:Item_Slider_ThumbPosition"
+          ],
+          "notes": "OpenJK builds code/ui under JK2_MODE. The shared slider maps keys and pointer position to its cvar range and derives the thumb location from that value.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1487654,9 +1487431,12 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check campaign UI callbacks to establish whether it can control menu speech and loops.",
+          "source": [
+            "ui/ui_shared.cpp:Script_Play",
+            "ui/ui_shared.cpp:Script_PlayVoice",
+            "ui/ui_shared.cpp:MenuParse_soundLoop"
+          ],
+          "notes": "OpenJK builds code/ui under JK2_MODE. Shared menu scripts expose sound and voice commands and parse the looping track on menu activation.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1489344,9 +1489124,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check campaign UI callbacks to establish whether it can measure and clip menu labels.",
+          "source": [
+            "ui/ui_shared.cpp:Item_Text_Paint",
+            "ui/ui_main.cpp:Text_Width"
+          ],
+          "notes": "OpenJK builds code/ui under JK2_MODE. Text painting consumes measured labels. JK2_MODE includes the JK2 string-table lookup for SP labels.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1490123,9 +1489905,12 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check campaign UI callbacks to establish whether it can scroll wrapped text in a menu.",
+          "source": [
+            "ui/ui_shared.cpp:Item_TextScroll_BuildLines",
+            "ui/ui_shared.cpp:Item_TextScroll_HandleKey",
+            "ui/ui_shared.cpp:Item_TextScroll_Paint"
+          ],
+          "notes": "OpenJK builds code/ui under JK2_MODE. Shared text-scroll controls build lines and clamp input-driven scrolling before painting the visible range.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1490228,9 +1490013,12 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check campaign UI callbacks to establish whether it can animate menu item transitions.",
+          "source": [
+            "ui/ui_shared.cpp:Menu_TransitionItemByName",
+            "ui/ui_shared.cpp:Menu_OrbitItemByName",
+            "ui/ui_shared.cpp:Fade"
+          ],
+          "notes": "OpenJK builds code/ui under JK2_MODE. The shared menu dispatcher schedules rectangle, orbit and fade changes. This does not rely on the optional _TRANS3 path.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1490347,9 +1490135,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check campaign UI callbacks to establish whether it can enumerate installed mods.",
+          "source": [
+            "ui/ui_main.cpp:UI_LoadMods"
+          ],
+          "notes": "OpenJK builds code/ui under JK2_MODE. UI_RunMenuScript invokes the shared mod-directory listing action under JK2_MODE. This is separate from MP server filtering.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1490421,9 +1490210,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_CalcViewValues and camera overrides to establish whether it can constrain turret and mounted views.",
+          "source": [
+            "game/bg_pangles.cpp:PM_UpdateViewAngles",
+            "cgame/cg_view.cpp:CG_RunEmplacedWeapon"
+          ],
+          "notes": "Locked-weapon angle handling and the mounted view use the shared game entity instead of the MP passenger turret record.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1490436,9 +1490227,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_CalcViewValues and camera overrides to establish whether it can constrain turret and mounted views.",
+          "source": [
+            "cgame/cg_draw.c:CG_ScanForCrosshairEntity"
+          ],
+          "notes": "The emplaced weapon path clamps pitch to 40 for the crosshair and muzzle, without the Academy vehicle passenger view override.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1490451,9 +1490243,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_CalcViewValues and camera overrides to establish whether it can constrain turret and mounted views.",
+          "source": [
+            "game/bg_pangles.cpp:PM_UpdateViewAngles",
+            "cgame/cg_view.cpp:CG_RunEmplacedWeapon"
+          ],
+          "notes": "Locked-weapon angle handling and the mounted view use the shared game entity instead of the MP passenger turret record.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1491417,9 +1491211,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "verify whether NPC presentation allocates a separate client record.",
+          "source": [
+            "cgame/cg_players.cpp:CG_Player"
+          ],
+          "notes": "SP reads each NPC clientInfo directly from the game entity rather than allocating separate snapshot records.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1491432,13 +1491227,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "verify whether NPC presentation allocates a separate client record.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_Player looks up client slots for active MP players. The Academy ET_NPC clientInfo allocation path is absent."
         },
         "jk3sp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-npc-client-lifetime",
@@ -1491447,9 +1491236,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "verify whether NPC presentation allocates a separate client record.",
+          "source": [
+            "cgame/cg_players.cpp:CG_Player"
+          ],
+          "notes": "SP reads each NPC clientInfo directly from the game entity rather than allocating separate snapshot records.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1504192,13 +1503982,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Player and model attachment paths to establish whether it can apply transient torso recoil after pain.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "EV_PAIN toggles painDirection and updates painTime for sound debounce. The SP pose path does not consume them for a timed torso twitch."
         },
         "jk2mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-pain-twitch",
@@ -1504227,13 +1504011,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Player and model attachment paths to establish whether it can apply transient torso recoil after pain.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "EV_PAIN toggles painDirection and updates painTime for sound debounce. The SP pose path does not consume them for a timed torso twitch."
         },
         "jk3mp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-pain-twitch",
@@ -1504242,13 +1504020,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Player and model attachment paths to establish whether it can apply transient torso recoil after pain.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "P_SetTwitchInfo updates painDirection and painTime. The MP Ghoul2 angles path lacks the active Outcast torso offset consumer."
         }
       }
     },
@@ -1504267,13 +1504039,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect local effects and renderer callbacks to establish whether it can populate snow and bubble areas.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Campaign weather is forwarded from CS_WORLD_FX to renderer commands without cgame snow or bubble particle pools."
         },
         "jk2mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-particle-area",
@@ -1504306,13 +1504072,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect local effects and renderer callbacks to establish whether it can populate snow and bubble areas.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Campaign weather is forwarded from CS_WORLD_FX to renderer commands without cgame snow or bubble particle pools."
         },
         "jk3mp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-particle-area",
@@ -1504321,13 +1504081,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect local effects and renderer callbacks to establish whether it can populate snow and bubble areas.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP_misc_weather_zone registers renderer-owned weather bounds instead of the Outcast particle area population loop."
         }
       }
     },
@@ -1517863,13 +1517617,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "UI_DrawTier only paints the arena tier. Verify any persisted best-score path independently.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "UI_SetActiveMenu retains the postgame menu case without the Outcast game record comparison and best-score file update."
         }
       }
     },
@@ -1517888,9 +1517636,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "CG_AddRefEntityWithPowerups contains shield feedback. Compare remaining active shell gates.",
+          "source": [
+            "cgame/cg_players.cpp:CG_AddRefEntityWithPowerups"
+          ],
+          "notes": "CG_Player layers timed disruption and other body effects from powerup state.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1517928,9 +1517677,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "CG_AddRefEntityWithPowerups contains shield feedback. Compare remaining active shell gates.",
+          "source": [
+            "cgame/cg_players.cpp:CG_AddRefEntityWithPowerups"
+          ],
+          "notes": "CG_Player layers timed disruption and other body effects from powerup state.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1518925,13 +1518675,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Draw2D and actor submission to establish whether it can show powerup icons and duration.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Campaign HUD power selection and CG_PowerupTimerSounds do not draw a sorted MP list of timed powerup icons."
         },
         "jk2mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-powerup-icons",
@@ -1518960,13 +1518704,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Draw2D and actor submission to establish whether it can show powerup icons and duration.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Campaign HUD power selection and CG_PowerupTimerSounds do not draw a sorted MP list of timed powerup icons."
         },
         "jk3mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-powerup-icons",
@@ -1519014,13 +1518752,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect UI command registration to establish whether it can send the selected quick chat order.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_TaskOffense_f and voice orders are console actions. UI_OwnerDrawHandleKey lacks the Academy attack quick-chat menu selection."
         },
         "jk3sp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-quick-chat",
@@ -1519070,13 +1518802,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Draw2D and actor submission to establish whether it can project nearby contacts on radar.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_Draw2D lacks Academy MP contact projection and the radar entity list. Force Sight and targeting use different views."
         },
         "jk2mp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-radar",
@@ -1519085,13 +1518811,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Draw2D and actor submission to establish whether it can project nearby contacts on radar.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_Draw2D lacks Academy MP contact projection and the radar entity list. Force Sight and targeting use different views."
         },
         "jk3sp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-radar",
@@ -1519100,13 +1518820,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Draw2D and actor submission to establish whether it can project nearby contacts on radar.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_Draw2D lacks Academy MP contact projection and the radar entity list. Force Sight and targeting use different views."
         },
         "jk3mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-radar",
@@ -1519146,13 +1518860,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect local effects and renderer callbacks to establish whether it can gate alternate repeater distortion.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "FX_RepeaterAltProjectileThink schedules repeater/alt_projectile along the velocity without testing or rendering a distortion orb."
         },
         "jk2mp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-repeater-distortion",
@@ -1519161,13 +1518869,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect local effects and renderer callbacks to establish whether it can gate alternate repeater distortion.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "FX_RepeaterAltProjectileThink sends the registered projectile effect through the FX trap without a distortion gate."
         },
         "jk3sp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-repeater-distortion",
@@ -1519176,13 +1518878,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect local effects and renderer callbacks to establish whether it can gate alternate repeater distortion.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "FX_RepeaterAltProjectileThink schedules repeater/alt_projectile along the velocity without testing or rendering a distortion orb."
         },
         "jk3mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-repeater-distortion",
@@ -1519382,9 +1519078,12 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check campaign UI callbacks to establish whether it can name and select campaign saves.",
+          "source": [
+            "ui/ui_main.cpp:ReadSaveDirectory",
+            "ui/ui_main.cpp:UI_HandleLoadSelection",
+            "ui/ui_main.cpp:CreateNextSaveName"
+          ],
+          "notes": "OpenJK builds code/ui under JK2_MODE. Shared SP menu actions enumerate saves, update load selection and choose the next available save name for the active title.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1520187,13 +1519886,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check CG_Draw2D for status-dependent blends outside damage feedback.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_Draw2D draws optics and normal status graphics without the active power and recovery screen tint accumulator."
         },
         "jk2mp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-screen-tint",
@@ -1520202,9 +1519895,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check CG_Draw2D for status-dependent blends outside damage feedback.",
+          "source": [
+            "cgame/cg_draw.c:CG_Draw2D"
+          ],
+          "notes": "MP keeps Rage, recovery, Absorb, Protect and Ysalamiri tint timers inline in the HUD draw path.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1520937,9 +1520631,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check campaign UI callbacks to establish whether it can select screenshot encoding.",
+          "source": [
+            "ui/ui_main.cpp:UI_UpdateScreenshot",
+            "ui/ui_main.cpp:UI_GetScreenshotFormatForString"
+          ],
+          "notes": "OpenJK builds code/ui under JK2_MODE. UI_RegisterCvars includes the ui_screenshotType update callback in the shared SP client. It translates the format token to a selection index.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1520952,13 +1520648,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check match UI callbacks to establish whether it can select screenshot encoding.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Menu_HandleKey can request a screenshot but does not select an encoder or translate the screenshot format cvar."
         },
         "jk3sp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-screenshot-format",
@@ -1522006,13 +1521696,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_ServerCommand for scripted timed text outside chat.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "MP server commands support printing and chat. They do not schedule the campaign scroll text command. UI scroll controls are separate."
         },
         "jk3sp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-scroll-text",
@@ -1522043,13 +1521727,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_ServerCommand for scripted timed text outside chat.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "MP server commands support printing and chat. They do not schedule the campaign scroll text command. UI scroll controls are separate."
         }
       }
     },
@@ -1522068,13 +1521746,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace server-authored bone overrides into client pose setup.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP shares game Ghoul2 models with the client. Pose changes do not use the replicated boneIndex and CS_G2BONES override array."
         },
         "jk2mp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-server-bone-pose",
@@ -1522083,13 +1521755,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace server-authored bone overrides into client pose setup.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_G2PlayerAngles and TurretClientRun calculate poses locally without decoding four indexed server bone angle overrides."
         },
         "jk3sp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-server-bone-pose",
@@ -1522098,13 +1521764,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace server-authored bone overrides into client pose setup.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP shares game Ghoul2 models with the client. Pose changes do not use the replicated boneIndex and CS_G2BONES override array."
         },
         "jk3mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-server-bone-pose",
@@ -1534231,9 +1533891,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check print routing inside CG_ServerCommand for an inline console path.",
+          "source": [
+            "cgame/cg_servercmds.c:CG_ServerCommand"
+          ],
+          "notes": "The print command resolves the message then calls CG_Printf inline.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1534789,13 +1534450,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check campaign UI callbacks to establish whether it can resolve cvar-indirected menu shaders.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The shared SP cl_ui import assigns re.RegisterShaderNoMip directly. It does not interpret a leading star as a cvar before shader registration."
         },
         "jk2mp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-shader-cvar",
@@ -1534804,13 +1534459,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check match UI callbacks to establish whether it can resolve cvar-indirected menu shaders.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The UI shader trap directly passes its name to UI_R_REGISTERSHADERNOMIP without dereferencing a menu cvar."
         },
         "jk3sp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-shader-cvar",
@@ -1534819,13 +1534468,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check campaign UI callbacks to establish whether it can resolve cvar-indirected menu shaders.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The shared SP cl_ui import assigns re.RegisterShaderNoMip directly. It does not interpret a leading star as a cvar before shader registration."
         },
         "jk3mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-shader-cvar",
@@ -1534860,13 +1534503,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "verify portable shield presentation beyond deployed collision geometry.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP has no HI_SHIELD placement and CG_Special portable barrier dispatch. Personal armor and shield stations draw separately."
         },
         "jk2mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-shield-surface",
@@ -1534899,13 +1534536,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "verify portable shield presentation beyond deployed collision geometry.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP has no HI_SHIELD placement and CG_Special portable barrier dispatch. Personal armor and shield stations draw separately."
         },
         "jk3mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-shield-surface",
@@ -1536235,13 +1535866,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Draw2D and actor submission to establish whether it can reveal actors through force sight.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The Outcast campaign uses targeting hints and goggles without the FP_SEE actor reveal pass."
         },
         "jk2mp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-sight-reveal",
@@ -1536250,9 +1535875,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Draw2D and actor submission to establish whether it can reveal actors through force sight.",
+          "source": [
+            "cgame/cg_players.c:CG_Player"
+          ],
+          "notes": "MP tests local FP_SEE for other players, including the aura shell depth rule and Mind Trick visibility.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1536284,9 +1535910,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Draw2D and actor submission to establish whether it can reveal actors through force sight.",
+          "source": [
+            "cgame/cg_players.c:CG_Player"
+          ],
+          "notes": "MP tests local FP_SEE for other players, including the aura shell depth rule and Mind Trick visibility.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1537176,13 +1536803,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect local effects and renderer callbacks to establish whether it can initialize moving smoke puffs.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The local LE_PUFF producer CG_ForcePushBlur emits Force distortion instead of initializing the MP smoke puff lifetime and velocity."
         },
         "jk2mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-smoke-puff",
@@ -1537207,13 +1536828,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect local effects and renderer callbacks to establish whether it can initialize moving smoke puffs.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The local LE_PUFF producer CG_ForcePushBlur emits Force distortion instead of initializing the MP smoke puff lifetime and velocity."
         },
         "jk3mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-smoke-puff",
@@ -1537828,13 +1537443,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "compare NPC speech event dispatch with generic entity sounds.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Player taunts enter the event stream directly from movement. The campaign and Academy MP NPC speech gate has no NPC voice queue in Outcast MP."
         },
         "jk3sp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-speech-event",
@@ -1538490,13 +1538099,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Player and model attachment paths to establish whether it can move the speaking head while looking.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "MP buffers voice chats for playback. The Outcast player angles path has no speech-driven look or nod update."
         },
         "jk3sp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-speech-head-bob",
@@ -1538525,13 +1538128,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Player and model attachment paths to establish whether it can move the speaking head while looking.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_G2PlayerHeadAnims selects FACE_TALK from voice volume but does not add a spoken head bob offset to look angles."
         }
       }
     },
@@ -1541038,13 +1540635,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check missile stick event dispatch separately from ordinary impact audio.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The MP EV_MISSILE_STICK case only issues DEBUGNAME and breaks without selecting an attachment sound."
         },
         "jk3sp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-stick-sound",
@@ -1541073,13 +1540664,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check missile stick event dispatch separately from ordinary impact audio.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The MP EV_MISSILE_STICK case only issues DEBUGNAME and breaks without selecting an attachment sound."
         }
       }
     },
@@ -1541116,13 +1540701,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect vehicle component removal events for independent debris cues.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "G_FlyVehicleDestroySurface hides parts and records removed surfaces. The client does not compare the MP surface masks to emit smoke and debris on changes."
         },
         "jk3mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-surface-debris",
@@ -1542338,13 +1541917,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Player and model attachment paths to establish whether it can time the campaign speaker portrait.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "MP response heads belong to voice commands. The MP draw loop does not advance the SP speaker portrait deadline."
         },
         "jk3sp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-talk-indicator",
@@ -1542353,13 +1541926,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Player and model attachment paths to establish whether it can time the campaign speaker portrait.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Academy campaign CG_Draw2D omits the Outcast timed speaking portrait while caption text is handled independently."
         },
         "jk3mp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-talk-indicator",
@@ -1542368,13 +1541935,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Player and model attachment paths to establish whether it can time the campaign speaker portrait.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "MP response heads belong to voice commands. The MP draw loop does not advance the SP speaker portrait deadline."
         }
       }
     },
@@ -1542415,13 +1541976,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace target beam events for authored endpoint overrides.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_Beam passes entity positions to an RT_BEAM refEntity without overriding primitives on a copied beam FX template and playing its impact effect."
         },
         "jk3sp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-target-beam",
@@ -1542450,13 +1542005,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace target beam events for authored endpoint overrides.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_Beam passes entity positions to an RT_BEAM refEntity without overriding primitives on a copied beam FX template and playing its impact effect."
         }
       },
       "blockMap": [
@@ -1543810,13 +1543359,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect UI command registration to establish whether it can issue and acknowledge timed team tasks.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Cmd_TeamTask_f accepts direct changes. The Academy console table omits the Outcast pending order cycle and timed confirmation."
         }
       }
     },
@@ -1549399,9 +1548942,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_CalcViewValues and camera overrides to establish whether it can fade a model obstructing the chase view.",
+          "source": [
+            "cgame/cg_players.cpp:CG_Player"
+          ],
+          "notes": "The local character uses third-person alpha overrides or cg_thirdPersonAlpha directly rather than tracing vehicle camera obstruction.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1549414,13 +1548958,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_CalcViewValues and camera overrides to establish whether it can fade a model obstructing the chase view.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_Player uses trickAlpha for Mind Trick and suppresses Speed trails. This is unrelated to camera obstruction."
         },
         "jk3sp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-third-person-alpha",
@@ -1549429,9 +1548967,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_CalcViewValues and camera overrides to establish whether it can fade a model obstructing the chase view.",
+          "source": [
+            "cgame/cg_players.cpp:CG_Player"
+          ],
+          "notes": "The local character uses third-person alpha overrides or cg_thirdPersonAlpha directly rather than tracing vehicle camera obstruction.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1553096,9 +1552635,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect local effects and renderer callbacks to establish whether it can draw a pulsating transport shell.",
+          "source": [
+            "cgame/cg_players.c:CG_Player",
+            "cgame/cg_ents.c:CG_General"
+          ],
+          "notes": "The owner marks its returning saber with bolt3 equal to 999 during manual rendering. CG_General tints the hilt and submits pulsing yellow sprites.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1553131,9 +1552672,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect local effects and renderer callbacks to establish whether it can draw a pulsating transport shell.",
+          "source": [
+            "cgame/cg_players.c:CG_Player",
+            "cgame/cg_ents.c:CG_General"
+          ],
+          "notes": "The owner marks its returning saber with bolt3 equal to 999 during manual rendering. CG_General tints the hilt and submits pulsing yellow sprites.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1553156,13 +1552699,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check visible turret angle interpolation independently of server tracking.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP turret_aim advances the turret on the game entity. CG_General consumes its pose rather than smoothing target angles in a separate MP client thinker."
         },
         "jk2mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-turret-aim",
@@ -1553194,13 +1552731,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check visible turret angle interpolation independently of server tracking.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP turret_aim advances the turret on the game entity. CG_General consumes its pose rather than smoothing target angles in a separate MP client thinker."
         },
         "jk3mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-turret-aim",
@@ -1553502,9 +1553033,12 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check campaign UI callbacks to establish whether it can apply staged ui settings.",
+          "source": [
+            "ui/ui_main.cpp:UI_GetVideoSetup",
+            "ui/ui_main.cpp:UI_UpdateVideoSetup",
+            "ui/ui_main.cpp:UI_ResetDefaults"
+          ],
+          "notes": "OpenJK builds code/ui under JK2_MODE. The shared SP script dispatch stages and applies video settings and exposes reset-default commands. JK2_MODE selects its own HUD file.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1553592,13 +1553126,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Item for viewer-dependent pickup desaturation.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_Item rejects hidden pickups and draws icon or model effects without the MP inventory eligibility desaturation pass."
         },
         "jk2mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-unavailable-pickup",
@@ -1553627,13 +1553155,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Item for viewer-dependent pickup desaturation.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_Item rejects hidden pickups and draws icon or model effects without the MP inventory eligibility desaturation pass."
         },
         "jk3mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-unavailable-pickup",
@@ -1553672,13 +1553194,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Draw2D and actor submission to establish whether it can indicate an available interaction.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The Outcast HUD draws targeting and lock feedback without the Academy SP interaction availability icon."
         },
         "jk2mp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-use-hint",
@@ -1553687,13 +1553203,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Draw2D and actor submission to establish whether it can indicate an available interaction.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The MP crosshair and status paths do not consume the SP local player interaction availability flag for a use prompt."
         },
         "jk3sp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-use-hint",
@@ -1553728,13 +1553238,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Draw2D and actor submission to establish whether it can indicate an available interaction.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The MP crosshair and status paths do not consume the SP local player interaction availability flag for a use prompt."
         }
       },
       "blockMap": [
@@ -1557925,13 +1557429,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace vehicle targeting in CG_Draw2D separately from ordinary reticle projection.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The SP crosshair and rocket lock are separate. CG_Draw2D does not project the MP bracket entity list or lead markers."
         },
         "jk3mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-vehicle-brackets",
@@ -1557988,9 +1557486,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Player and model attachment paths to establish whether it can place a droid on its vehicle.",
+          "source": [
+            "game/g_client.cpp:G_SetG2PlayerModelInfo",
+            "game/g_vehicles.cpp:AttachRiders"
+          ],
+          "notes": "The game binds *droidunit and moves the attached droid from the vehicle bolt in AttachRiders.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1558047,9 +1557547,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Player and model attachment paths to establish whether it can select a vehicle muzzle effect.",
+          "source": [
+            "game/g_weapon.cpp:FireVehicleWeapon",
+            "cgame/cg_players.cpp:CG_Player"
+          ],
+          "notes": "Firing selects ready muzzle tags. Client vehicle rendering resolves the configured muzzle weapon to its effect.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1559561,13 +1559063,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Player and model attachment paths to establish whether it can gate vehicle shield overlays.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "G_VehUpdateShields exposes shield amount through activeForcePass. The cgame damage blend is player feedback rather than a vehicle damageTime overlay."
         },
         "jk3mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-vehicle-shield",
@@ -1561526,13 +1561022,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect UI command registration to establish whether it can choose praise and insult voice commands.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Cmd_VoiceCommand_f transmits an explicit Siege voice sound and G_SetTauntAnim selects gestures. Neither selects contextual praise or death insults."
         }
       }
     },
@@ -1561607,13 +1561097,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect CG_Player and model attachment paths to establish whether it can turn walker legs toward locomotion.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_G2PlayerAngles does not consume the Outcast AT-ST player override. Academy walkers use vehicle orientation instead."
         }
       }
     },
@@ -1562966,9 +1562450,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect weather configstrings and renderer command dispatch.",
+          "source": [
+            "cgame/cg_servercmds.cpp:CG_ConfigStringModified"
+          ],
+          "notes": "Initial registration and later CS_WORLD_FX updates feed authored commands to the SP renderer.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1562981,13 +1562466,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect weather configstrings and renderer command dispatch.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_SnowLink operates on client weather particles without forwarding global world effect commands to the renderer."
         },
         "jk3sp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-weather-command",
@@ -1562996,9 +1562475,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect weather configstrings and renderer command dispatch.",
+          "source": [
+            "cgame/cg_servercmds.cpp:CG_ConfigStringModified"
+          ],
+          "notes": "Initial registration and later CS_WORLD_FX updates feed authored commands to the SP renderer.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1563840,13 +1563320,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "verify manual zoom command registration independently from optics toggling.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_ZoomDown_f and CG_ZoomUp_f are commented out. Binocular toggles and field of view interpolation belong to the separate optics and view decisions."
         },
         "jk2mp": {
           "reference": "jkx-presentation-source-inventory.md#implementation-presentation-zoom-command",
@@ -1563872,13 +1563346,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "verify manual zoom command registration independently from optics toggling.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The header declarations provide no active press and release handlers. Binocular toggles and field of view interpolation belong to the separate optics and view decisions."
         },
         "jk3mp": {
           "reference": "jkx-presentation-source-inventory.md#scope-presentation-zoom-command",
@@ -1563887,13 +1563355,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "verify manual zoom command registration independently from optics toggling.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The header declarations provide no active press and release handlers. Binocular toggles and field of view interpolation belong to the separate optics and view decisions."
         }
       }
     },
