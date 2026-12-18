@@ -1140,10 +1140,10 @@ Follow the behavior entry, movement request and actor-specific override. Separat
 
 Jedi::ThinkNPC requests attacks separately from saber controller admission.
 
-- **JK2SP** · uncertain · compare Outcast Jedi combat decisions against Jedi_CheckKataAttack.
+- **JK2SP** · excluded · Outcast Jedi_AttackDecide issues weapon input after saber checks. PM_SaberKataDone limits a chain and does not request an Academy kata special.
 - **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
 - **JK3SP** · applies · AI_Jedi.cpp Jedi_CheckKataAttack. Gate kata initiation separately from ordinary attacks. `game/AI_Jedi.cpp:Jedi_CheckKataAttack`
-- **JK3MP** · uncertain · compare NPC_AI_Jedi combat gates against Jedi_CheckKataAttack.
+- **JK3MP** · excluded · NPC_AI_Jedi uses WeaponThink in Jedi_AttackDecide. PM_CanDoKata handles input in bg_saber, not an autonomous pre-strike kata choice.
 
 Discovery evidence in [retail first actors](jkx-jedi-source-inventory.md#retail-first-actors).
 
@@ -1153,10 +1153,10 @@ Discovery evidence in [retail first actors](jkx-jedi-source-inventory.md#retail-
 
 Jedi::ThinkNPC requests attacks, while kick eligibility precedes controller playback.
 
-- **JK2SP** · uncertain · compare Outcast Jedi combat decisions against Jedi_DecideKick.
+- **JK2SP** · excluded · Jedi_CombatDistance chooses advance, retreat and saber throw. Outcast lacks the Academy directional kick selection in this duel path.
 - **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
 - **JK3SP** · applies · AI_Jedi.cpp Jedi_DecideKick. Evaluate a kick opportunity before requesting melee playback. `game/AI_Jedi.cpp:Jedi_DecideKick`
-- **JK3MP** · uncertain · compare NPC_AI_Jedi combat gates against Jedi_DecideKick.
+- **JK3MP** · excluded · Server Jedi_AttackDecide has no contextual kick choice. PM_CheckAltKickAttack and PM_KickMoveForConditions are command consumers, not that decision.
 
 Discovery evidence in [retail first actors](jkx-jedi-source-inventory.md#retail-first-actors).
 
@@ -1166,10 +1166,10 @@ Discovery evidence in [retail first actors](jkx-jedi-source-inventory.md#retail-
 
 Jedi::Pain classifies hits, apart from preventing the fall.
 
-- **JK2SP** · uncertain · compare Outcast Jedi combat decisions against Jedi_StopKnockdown.
+- **JK2SP** · excluded · G_Knockdown suppresses incompatible spin, flip and roll animations. No Jedi rank or levitation decision converts the impulse into an evasive recovery.
 - **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
 - **JK3SP** · applies · AI_Jedi.cpp Jedi_StopKnockdown. Decide whether a Jedi avoids falling after an incoming impulse. `game/AI_Jedi.cpp:Jedi_StopKnockdown`
-- **JK3MP** · uncertain · compare NPC_AI_Jedi combat gates against Jedi_StopKnockdown.
+- **JK3MP** · excluded · G_Knockdown uses BG_KnockDownable and a hand-extension timer. Boba_StopKnockdown is a distinct bounty-hunter helper without a Jedi interception caller.
 
 Discovery evidence in [retail first actors](jkx-jedi-source-inventory.md#retail-first-actors).
 
@@ -1195,7 +1195,7 @@ InSpecialMoveJK3 transitions into hold before sustained contact.
 - **JK2SP** · excluded · Outcast Jedi do not have Academy Rage or Tavion artifact loadouts.
 - **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
 - **JK3SP** · applies · AI_Jedi.cpp Tavion_StartScepterBeam. Prepare the beam warmup before the held contact window opens. `game/AI_Jedi.cpp:Tavion_StartScepterBeam`
-- **JK3MP** · uncertain · verify Tavion-specific equipment in the server Jedi controller.
+- **JK3MP** · excluded · SP_NPC_Tavion_New selects tavion_scepter, but d71d53e has no beam startup and the OpenJK Jedi_InSpecialMove SCEPTER_HOLD branch is commented out.
 
 Discovery evidence in [retail first actors](jkx-jedi-source-inventory.md#retail-first-actors).
 
@@ -1208,7 +1208,7 @@ InSpecialMoveJK3 gates ScepterDamageJK3 with the slam latch independently of bea
 - **JK2SP** · excluded · Outcast Jedi do not have Academy Rage or Tavion artifact loadouts.
 - **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
 - **JK3SP** · applies · AI_Jedi.cpp Tavion_ScepterSlam. Start the slam and resolve its area attack independently from held beam contact. `game/AI_Jedi.cpp:Tavion_ScepterSlam`, `game/AI_Jedi.cpp:Tavion_StartScepterSlam`
-- **JK3MP** · uncertain · verify Tavion-specific equipment in the server Jedi controller.
+- **JK3MP** · excluded · The server spawner names the scepter variant, but d71d53e has no slam request and OpenJK comments out the SCEPTERGROUND damage branch.
 
 Discovery evidence in [retail first actors](jkx-jedi-source-inventory.md#retail-first-actors).
 
@@ -1221,7 +1221,7 @@ TrySpecialJK3 is the equipment-specific gate, separate from ordinary Force choic
 - **JK2SP** · excluded · Outcast Jedi do not have Academy Rage or Tavion artifact loadouts.
 - **JK2MP** · excluded · Outcast MP bots use StandardBotAI rather than the NPC behavior controller.
 - **JK3SP** · applies · AI_Jedi.cpp NPC_TavionSithSword_Precache. Prepare Sith sword effects and choose the autonomous recharge window. `game/AI_Jedi.cpp:NPC_TavionSithSword_Precache`, `game/AI_Jedi.cpp:Tavion_SithSwordRecharge`
-- **JK3MP** · uncertain · verify Tavion-specific equipment in the server Jedi controller.
+- **JK3MP** · excluded · SP_NPC_Tavion_New selects a Sith sword profile in d71d53e without an autonomous recharge window. OpenJK af116f2d adds healing during an existing SWORDPOWER pose, not the recharge decision.
 
 Discovery evidence in [retail first actors](jkx-jedi-source-inventory.md#retail-first-actors).
 
