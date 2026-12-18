@@ -45671,6 +45671,544 @@
         "jk3sp/game/WalkerNPC.cpp:AnimateVehicle"
       ],
       "proposal": "vehicle.rider-pose"
+    },
+    {
+      "disposition": "new",
+      "reason": "Team changes reassign leadership and tell teammates who leads. Membership and scoring alone do not decide succession.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk2mp/game/g_main.c:CheckTeamLeader",
+        "jk2mp/game/g_main.c:PrintTeam",
+        "jk2mp/game/g_main.c:SetLeader",
+        "jk3mp/game/g_main.c:CheckTeamLeader",
+        "jk3mp/game/g_main.c:PrintTeam",
+        "jk3mp/game/g_main.c:SetLeader"
+      ],
+      "proposal": "modes.team-leader"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Tournament intermission moves the loser to spectator before the next challenger takes a slot.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk2mp/game/g_main.c:RemoveTournamentLoser",
+        "jk3mp/game/g_main.c:RemoveTournamentLoser"
+      ],
+      "parent": "modes.duel-rotation"
+    },
+    {
+      "disposition": "unresolved",
+      "reason": "Both MP games define winner removal. No live call located alongside loser rotation. Confirm alternate entry before mapping.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk2mp/game/g_main.c:RemoveTournamentWinner",
+        "jk3mp/game/g_main.c:RemoveTournamentWinner"
+      ]
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Disabled team shader remap body provides no active gameplay policy.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk2mp/game/g_main.c:G_RemapTeamShaders"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Slot clearing, availability and capacity checks condition allocation before an entity starts thinking.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk2mp/game/g_utils.c:G_EntitiesFree",
+        "jk2sp/game/g_main.cpp:ClearAllInUse",
+        "jk2sp/game/g_main.cpp:PInUse2",
+        "jk3mp/game/g_utils.c:G_EntitiesFree",
+        "jk3sp/game/g_main.cpp:ClearAllInUse"
+      ],
+      "proposal": "systems.entity-occupancy"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Time, model storage, process cleanup and game export glue. Follow dispatched game functions for decisions.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk2mp/game/g_main.c:vmMain",
+        "jk2sp/game/g_main.cpp:TheGameGhoul2InfoArray",
+        "jk2sp/game/g_main.cpp:game_export_t* QDECL GetGameAPI( game_import_t *import )",
+        "jk2sp/game/g_main.cpp:~CGEntCleaner",
+        "jk3mp/game/g_main.c:BG_GetTime",
+        "jk3mp/game/g_main.c:vmMain",
+        "jk3sp/game/g_main.cpp:TheGameGhoul2InfoArray",
+        "jk3sp/game/g_main.cpp:game_export_t* QDECL GetGameAPI( game_import_t *import )"
+      ]
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Empty ragdoll callbacks leave positioning and impact responses to the active handlers.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk3sp/game/g_main.cpp:Collision",
+        "jk3sp/game/g_main.cpp:RagDollBegin",
+        "jk3sp/game/g_main.cpp:RagDollSettled"
+      ]
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Diagnostic lines, entity descriptions and security logs expose state without deciding the result.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk2mp/game/g_utils.c:DebugLine",
+        "jk2sp/game/g_main.cpp:PrintEntClassname",
+        "jk3mp/game/g_main.c:G_SecurityLogPrintf",
+        "jk3mp/game/g_utils.c:DebugLine",
+        "jk3sp/game/g_main.cpp:DebugLine",
+        "jk3sp/game/g_utils.cpp:DebugTraceForNPC"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Ragdoll update checks the grab distance and breaks the victim link outside reach.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk3sp/game/g_main.cpp:G_BodyDragUpdate"
+      ],
+      "proposal": "combat.body-drag"
+    },
+    {
+      "disposition": "new",
+      "reason": "Rig eligibility, pose preparation and effector correction determine the transition from animated body to simulation.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk3sp/game/g_main.cpp:EffectorCollision",
+        "jk3sp/game/g_main.cpp:G_RagAnimForPositioning",
+        "jk3sp/game/g_main.cpp:G_RagDoll",
+        "jk3sp/game/g_main.cpp:G_RagWantsHumanoidsOnly"
+      ],
+      "proposal": "combat.ragdoll-response"
+    },
+    {
+      "disposition": "new",
+      "reason": "Map navigation setup binds authored combat points and paths before NPC route selection.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk3sp/game/g_main.cpp:G_ConnectNavs"
+      ],
+      "proposal": "npc.navigation-bootstrap"
+    },
+    {
+      "disposition": "new",
+      "reason": "Level setup chains same-team movers and assigns their master before coordinated movement.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk2mp/game/g_main.c:G_FindTeams",
+        "jk2sp/game/g_main.cpp:G_FindTeams",
+        "jk3mp/game/g_main.c:G_FindTeams",
+        "jk3sp/game/g_main.cpp:G_FindTeams"
+      ],
+      "proposal": "world.mover-teams"
+    },
+    {
+      "disposition": "new",
+      "reason": "Random mission generation sends additional entity strings through spawn dispatch after ordinary map setup.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk3mp/game/g_main.c:G_SpawnRMGEntity",
+        "jk3sp/game/g_main.cpp:G_GameSpawnRMGEntity"
+      ],
+      "proposal": "world.random-map-spawn"
+    },
+    {
+      "disposition": "new",
+      "reason": "Game initialization orders level state setup and world population before the frame loop.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk2mp/game/g_main.c:G_InitGame",
+        "jk2sp/game/g_main.cpp:InitGame",
+        "jk3mp/game/g_main.c:G_InitGame",
+        "jk3sp/game/g_main.cpp:InitGame"
+      ],
+      "proposal": "systems.level-startup"
+    },
+    {
+      "disposition": "new",
+      "reason": "Shutdown releases level state and runs mode-specific cleanup independently of next-map selection.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk2mp/game/g_main.c:G_ShutdownGame",
+        "jk2sp/game/g_main.cpp:ShutdownGame",
+        "jk3mp/game/g_main.c:G_ShutdownGame",
+        "jk3sp/game/g_main.cpp:ShutdownGame"
+      ],
+      "proposal": "systems.level-shutdown"
+    },
+    {
+      "disposition": "new",
+      "reason": "Game startup installs defaults and flags before later changes are observed.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk2mp/game/g_main.c:G_RegisterCvars",
+        "jk2sp/game/g_main.cpp:G_Cvar_Create",
+        "jk2sp/game/g_main.cpp:G_InitCvars",
+        "jk3mp/game/g_cvar.c:G_RegisterCvars",
+        "jk3sp/game/g_main.cpp:G_Cvar_Create",
+        "jk3sp/game/g_main.cpp:G_InitCvars"
+      ],
+      "proposal": "systems.cvar-registration"
+    },
+    {
+      "disposition": "new",
+      "reason": "OpenJK compatibility callbacks change shared animation or saber data and advertise fix settings. Compare separately with release defaults.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk3mp/game/g_cvar.c:CVU_FixRunWalkAnims",
+        "jk3mp/game/g_cvar.c:CVU_FixSaberMoveData",
+        "jk3mp/game/g_cvar.c:CVU_FixWeaponAttackAnim",
+        "jk3mp/game/g_cvar.c:UpdateLegacyFixesConfigstring"
+      ],
+      "proposal": "systems.legacy-fix-switches"
+    },
+    {
+      "disposition": "new",
+      "reason": "Resolve level and gametype strings for match consumers before mode-specific checks.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk3mp/game/g_main.c:G_CacheGametype",
+        "jk3mp/game/g_main.c:G_CacheMapname"
+      ],
+      "proposal": "modes.match-identity"
+    },
+    {
+      "disposition": "new",
+      "reason": "Server issues kick commands for bot slots as a group rather than choosing an individual replacement.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk3mp/game/g_main.c:G_KickAllBots"
+      ],
+      "proposal": "bots.mass-removal"
+    },
+    {
+      "disposition": "new",
+      "reason": "Choose intermission origin, fallback spawn and target-facing view before applying the player pose.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk2mp/game/g_main.c:FindIntermissionPoint",
+        "jk3mp/game/g_main.c:FindIntermissionPoint"
+      ],
+      "proposal": "modes.intermission-camera"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Campaign guilt deadline resolves delayed player death independently of the original friendly damage.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk2sp/game/g_main.cpp:G_PlayerGuiltDeath",
+        "jk3sp/game/g_main.cpp:G_PlayerGuiltDeath"
+      ],
+      "parent": "mission.guilt-deadline"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Academy MP shared-buffer exports forward engine requests. Evaluate gameplay in the dispatched script, navigation and notetrack handlers.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk3mp/game/g_main.c:G_ICARUS_GetFloat",
+        "jk3mp/game/g_main.c:G_ICARUS_GetSetIDForString",
+        "jk3mp/game/g_main.c:G_ICARUS_GetString",
+        "jk3mp/game/g_main.c:G_ICARUS_GetTag",
+        "jk3mp/game/g_main.c:G_ICARUS_GetVector",
+        "jk3mp/game/g_main.c:G_ICARUS_Kill",
+        "jk3mp/game/g_main.c:G_ICARUS_Lerp2Angles",
+        "jk3mp/game/g_main.c:G_ICARUS_Lerp2End",
+        "jk3mp/game/g_main.c:G_ICARUS_Lerp2Origin",
+        "jk3mp/game/g_main.c:G_ICARUS_Lerp2Pos",
+        "jk3mp/game/g_main.c:G_ICARUS_Lerp2Start",
+        "jk3mp/game/g_main.c:G_ICARUS_Play",
+        "jk3mp/game/g_main.c:G_ICARUS_PlaySound",
+        "jk3mp/game/g_main.c:G_ICARUS_Remove",
+        "jk3mp/game/g_main.c:G_ICARUS_Set",
+        "jk3mp/game/g_main.c:G_ICARUS_SoundIndex",
+        "jk3mp/game/g_main.c:G_ICARUS_Use",
+        "jk3mp/game/g_main.c:G_NAV_CheckNodeFailedForEnt",
+        "jk3mp/game/g_main.c:G_NAV_ClearPathToPoint",
+        "jk3mp/game/g_main.c:G_NPC_ClearLOS2",
+        "jk3mp/game/g_main.c:_G_ROFF_NotetrackCallback"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Dispatch authored cues at a motion track frame independently of loading the path.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk2mp/game/g_utils.c:G_ROFF_NotetrackCallback",
+        "jk3mp/game/g_utils.c:G_ROFF_NotetrackCallback"
+      ],
+      "proposal": "mission.roff-event"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Stub query supplies no per-model skeleton selection.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk3mp/game/g_utils.c:G_PlayerHasCustomSkeleton"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Check recipient eligibility and grant health or ammunition on dispenser use.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk3mp/game/g_utils.c:G_CanUseDispOn",
+        "jk3mp/game/g_utils.c:G_UseDispenserOn"
+      ],
+      "proposal": "modes.dispenser-transfer"
+    },
+    {
+      "disposition": "new",
+      "reason": "Siege use checks which damaged targets the acting class can repair before restoring health.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk3mp/game/g_utils.c:TryHeal"
+      ],
+      "proposal": "modes.siege-repair"
+    },
+    {
+      "disposition": "new",
+      "reason": "Scale high health totals for replicated display independently of authoritative damage.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk3mp/game/g_utils.c:G_ScaleNetHealth"
+      ],
+      "proposal": "network.scaled-health"
+    },
+    {
+      "disposition": "new",
+      "reason": "Compare cinematic skip suppression with MP event forwarding before treating speech as ordinary sound.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk2sp/game/g_utils.cpp:G_SpeechEvent",
+        "jk3mp/game/g_utils.c:G_SpeechEvent",
+        "jk3sp/game/g_utils.cpp:G_SpeechEvent"
+      ],
+      "proposal": "presentation.speech-event"
+    },
+    {
+      "disposition": "new",
+      "reason": "Overlap and teleport checks adjust placement or reject an obstructed hull.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk2sp/game/g_utils.cpp:G_CheckInSolid",
+        "jk2sp/game/g_utils.cpp:G_ExpandPointToBBox",
+        "jk3mp/game/g_utils.c:G_CheckInSolid",
+        "jk3mp/game/g_utils.c:G_ExpandPointToBBox",
+        "jk3sp/game/g_utils.cpp:G_CheckInSolid",
+        "jk3sp/game/g_utils.cpp:G_CheckInSolidTeleport",
+        "jk3sp/game/g_utils.cpp:G_ExpandPointToBBox"
+      ],
+      "proposal": "world.hull-clearance"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Use dispatch checks facing, trigger flags and valid activation scripts before firing a target.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk2mp/game/g_utils.c:ValidUseTarget",
+        "jk2sp/game/g_utils.cpp:ValidUseTarget",
+        "jk3mp/game/g_utils.c:ValidUseTarget",
+        "jk3sp/game/g_utils.cpp:CanUseInfrontOf",
+        "jk3sp/game/g_utils.cpp:CanUseInfrontOfPartOfLevel",
+        "jk3sp/game/g_utils.cpp:G_IsTriggerUsable",
+        "jk3sp/game/g_utils.cpp:G_ValidActivateBehavior",
+        "jk3sp/game/g_utils.cpp:ValidUseTarget"
+      ],
+      "parent": "world.use-trace"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Queue a predictable event on player state before client event consumption.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk2mp/game/g_utils.c:G_AddPredictableEvent",
+        "jk3mp/game/g_utils.c:G_AddPredictableEvent"
+      ],
+      "parent": "network.command-events"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Effect requests select origins, directions or attached instances and stop matching playback.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk2mp/game/g_utils.c:G_PlayEffect",
+        "jk2sp/game/g_utils.cpp:G_PlayEffect@1",
+        "jk2sp/game/g_utils.cpp:G_PlayEffect@2",
+        "jk2sp/game/g_utils.cpp:G_PlayEffect@3",
+        "jk2sp/game/g_utils.cpp:G_PlayEffect@4",
+        "jk2sp/game/g_utils.cpp:G_PlayEffect@5",
+        "jk2sp/game/g_utils.cpp:G_PlayEffect@6",
+        "jk2sp/game/g_utils.cpp:G_PlayEffect@7",
+        "jk2sp/game/g_utils.cpp:G_PlayEffect@8",
+        "jk2sp/game/g_utils.cpp:G_PlayEffect@9",
+        "jk3mp/game/g_utils.c:G_PlayEffect",
+        "jk3sp/game/g_utils.cpp:G_PlayEffect@1",
+        "jk3sp/game/g_utils.cpp:G_PlayEffect@2",
+        "jk3sp/game/g_utils.cpp:G_PlayEffect@3",
+        "jk3sp/game/g_utils.cpp:G_PlayEffect@4",
+        "jk3sp/game/g_utils.cpp:G_PlayEffect@5",
+        "jk3sp/game/g_utils.cpp:G_PlayEffect@6",
+        "jk3sp/game/g_utils.cpp:G_PlayEffect@7",
+        "jk3sp/game/g_utils.cpp:G_PlayEffect@8",
+        "jk3sp/game/g_utils.cpp:G_PlayEffect@9",
+        "jk3sp/game/g_utils.cpp:G_StopEffect@1",
+        "jk3sp/game/g_utils.cpp:G_StopEffect@2"
+      ],
+      "parent": "presentation.effect-player"
+    },
+    {
+      "disposition": "new",
+      "reason": "World-space sounds use the supplied origin independently of moving actor emitters.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk2mp/game/g_utils.c:G_SoundAtLoc",
+        "jk2sp/game/g_utils.cpp:G_SoundAtSpot",
+        "jk3mp/game/g_utils.c:G_SoundAtLoc",
+        "jk3sp/game/g_utils.cpp:G_SoundAtSpot"
+      ],
+      "proposal": "presentation.world-sound"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Sound dispatch selects positional events or tracking entities for playback and lifetime control.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk2mp/game/g_utils.c:G_SoundTempEntity",
+        "jk2mp/game/g_utils.c:GetTrackerEnt",
+        "jk3mp/game/g_utils.c:G_SoundTempEntity"
+      ],
+      "parent": "presentation.sound-tracking"
+    },
+    {
+      "disposition": "new",
+      "reason": "Emit shake intensity and duration for affected views independently of damage.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk2mp/game/g_utils.c:G_ScreenShake",
+        "jk3mp/game/g_utils.c:G_ScreenShake"
+      ],
+      "proposal": "presentation.camera-shake"
+    },
+    {
+      "disposition": "new",
+      "reason": "Team filter selects the recipients of a server command before transport.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk2mp/game/g_utils.c:G_TeamCommand",
+        "jk3mp/game/g_utils.c:G_TeamCommand"
+      ],
+      "proposal": "network.team-command"
+    },
+    {
+      "disposition": "new",
+      "reason": "Activation and deactivation targets toggle named entities for later use.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk2sp/game/g_utils.cpp:G_SetActiveState",
+        "jk2sp/game/g_utils.cpp:SP_target_activate",
+        "jk2sp/game/g_utils.cpp:SP_target_deactivate",
+        "jk2sp/game/g_utils.cpp:target_activate_use",
+        "jk2sp/game/g_utils.cpp:target_deactivate_use",
+        "jk3sp/game/g_utils.cpp:G_SetActiveState",
+        "jk3sp/game/g_utils.cpp:SP_target_activate",
+        "jk3sp/game/g_utils.cpp:SP_target_deactivate",
+        "jk3sp/game/g_utils.cpp:target_activate_use",
+        "jk3sp/game/g_utils.cpp:target_deactivate_use"
+      ],
+      "proposal": "world.activation-state"
+    },
+    {
+      "disposition": "new",
+      "reason": "Choose among matching target names and handle missing destinations before entity-specific activation.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk2mp/game/g_utils.c:G_PickTarget",
+        "jk2sp/game/g_utils.cpp:G_PickTarget",
+        "jk3mp/game/g_utils.c:G_PickTarget",
+        "jk3sp/game/g_utils.cpp:G_PickTarget"
+      ],
+      "proposal": "world.random-target"
+    },
+    {
+      "disposition": "new",
+      "reason": "Attachment removal updates model surface visibility separately from the damage decision.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk2sp/game/g_utils.cpp:G_SetBoltSurfaceRemoval",
+        "jk2sp/game/g_utils.cpp:removeBoltSurface",
+        "jk3sp/game/g_utils.cpp:G_SetBoltSurfaceRemoval",
+        "jk3sp/game/g_utils.cpp:removeBoltSurface"
+      ],
+      "proposal": "presentation.bolt-surface-removal"
+    },
+    {
+      "disposition": "new",
+      "reason": "Manage backing client and vehicle objects for non-player entities across allocation and teardown.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk3mp/game/g_utils.c:G_AllocateVehicleObject",
+        "jk3mp/game/g_utils.c:G_CleanAllFakeClients",
+        "jk3mp/game/g_utils.c:G_CreateFakeClient"
+      ],
+      "proposal": "systems.npc-client-storage"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Resource name indexing and configstring lookup provide handles to gameplay callers.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk2mp/game/g_utils.c:G_FindConfigstringIndex",
+        "jk2mp/game/g_utils.c:G_ModelIndex",
+        "jk2mp/game/g_utils.c:G_SkinIndex",
+        "jk2sp/game/g_utils.cpp:G_FindConfigstringIndex",
+        "jk2sp/game/g_utils.cpp:G_ModelIndex",
+        "jk2sp/game/g_utils.cpp:G_SkinIndex",
+        "jk3mp/game/g_utils.c:G_BSPIndex",
+        "jk3mp/game/g_utils.c:G_BoneIndex",
+        "jk3mp/game/g_utils.c:G_FindConfigstringIndex",
+        "jk3mp/game/g_utils.c:G_IconIndex",
+        "jk3mp/game/g_utils.c:G_ModelIndex",
+        "jk3mp/game/g_utils.c:G_SoundSetIndex",
+        "jk3sp/game/g_utils.cpp:G_BSPIndex",
+        "jk3sp/game/g_utils.cpp:G_FindConfigstringIndex",
+        "jk3sp/game/g_utils.cpp:G_ModelIndex",
+        "jk3sp/game/g_utils.cpp:G_SkinIndex"
+      ]
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Reusable trace, spatial query and vector helpers supply inputs. Consumers set the action and thresholds.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk2mp/game/g_utils.c:G_ClearTrace",
+        "jk2mp/game/g_utils.c:G_RadiusList",
+        "jk2mp/game/g_utils.c:tv",
+        "jk2sp/game/g_utils.cpp:G_ClearTrace",
+        "jk2sp/game/g_utils.cpp:G_RadiusList",
+        "jk2sp/game/g_utils.cpp:infront",
+        "jk2sp/game/g_utils.cpp:tv",
+        "jk3mp/game/g_utils.c:G_ClearTrace",
+        "jk3mp/game/g_utils.c:G_RadiusList",
+        "jk3mp/game/g_utils.c:ShortestLineSegBewteen2LineSegs",
+        "jk3mp/game/g_utils.c:tv",
+        "jk3sp/game/g_utils.cpp:G_ClearTrace",
+        "jk3sp/game/g_utils.cpp:G_RadiusList",
+        "jk3sp/game/g_utils.cpp:infront"
+      ]
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Developer console activation entry bypasses ordinary player interaction selection.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
+      "definitions": [
+        "jk2sp/game/g_utils.cpp:Svcmd_Use_f",
+        "jk3sp/game/g_utils.cpp:Svcmd_Use_f"
+      ]
     }
   ],
   "responsibilities": [
