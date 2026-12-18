@@ -1012,6 +1012,196 @@
         "reason": "Actor damage dispatches a typed pain callback. Individual reactions depend on the receiving class.",
         "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
         "parent": "combat.pain"
+      },
+      "game/g_active.cpp:ClientEndFrame": {
+        "disposition": "new",
+        "proposal": "systems.client-end-frame",
+        "reason": "World effects, damage feedback and the final health view have observable ordering. MP adds a spectator branch before player updates.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.cpp:ClientEvents": {
+        "disposition": "new",
+        "proposal": "player.local-events",
+        "reason": "Consume events after the previous sequence including weapon requests. Trace old sequence handling across frame boundaries.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.cpp:ClientImpacts": {
+        "disposition": "new",
+        "proposal": "player.touch-dedup",
+        "reason": "Suppress duplicate touch targets within the movement result before delivering impact callbacks. Distinguish solid contacts from trigger volumes.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.cpp:ClientThink": {
+        "disposition": "supporting",
+        "parent": "mission.remote-view",
+        "reason": "Redirect commands while a remote actor owns the view. Review exit button handling, expiry and restoration of the saved command.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.cpp:ClientTimerActions": {
+        "disposition": "new",
+        "proposal": "systems.weapon-use-time",
+        "reason": "Accumulate elapsed milliseconds and count equipped weapon seconds in mission statistics. Academy additionally handles overcharged health.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.cpp:ClientInactivityTimer": {
+        "disposition": "unresolved",
+        "reason": "Outcast SP tests pers.localClient before warning or dropping. Establish whether the installed SP host can ever take the nonlocal branch.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.cpp:G_CheckClientIdle": {
+        "disposition": "new",
+        "proposal": "player.idle-variation",
+        "reason": "Select idle animations only after inactivity. SP camera and zoom restrictions differ from Academy MP spectator eligibility.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/bg_misc.cpp:PlayerStateToEntityState": {
+        "disposition": "supporting",
+        "parent": "systems.client-frame",
+        "reason": "Share presented state from local simulation. Verify SP visibility flags independently from the MP snapshot payload.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.cpp:ClientCinematicThink": {
+        "disposition": "supporting",
+        "parent": "mission.skip",
+        "reason": "Cinematic input, authored callback consumption and restoration of skip state bracket fast-forward. Check cancellation without assuming identical time scaling.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.cpp:G_StartCinematicSkip": {
+        "disposition": "supporting",
+        "parent": "mission.skip",
+        "reason": "Cinematic input, authored callback consumption and restoration of skip state bracket fast-forward. Check cancellation without assuming identical time scaling.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.cpp:G_StopCinematicSkip": {
+        "disposition": "supporting",
+        "parent": "mission.skip",
+        "reason": "Cinematic input, authored callback consumption and restoration of skip state bracket fast-forward. Check cancellation without assuming identical time scaling.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.cpp:ClientEndPowerUps": {
+        "disposition": "native",
+        "owner": "src/game/Player.cpp:idPlayer::UpdatePowerUps",
+        "reason": "Expire active timed slots using the simulation clock. Individual power effects and the exact expiry boundary need their own checks.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.cpp:G_CheckClampUcmd": {
+        "disposition": "supporting",
+        "parent": "player.commands",
+        "reason": "Modify player commands and angle ownership for locked poses before movement. Academy has additional class and attack gates.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.cpp:G_ControlledByPlayer": {
+        "disposition": "supporting",
+        "parent": "mission.remote-view",
+        "reason": "Match the controlled actor to the current player view target and an unexpired control deadline.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.cpp:G_FindLookItem": {
+        "disposition": "new",
+        "proposal": "player.item-gaze",
+        "reason": "Rank nearby visible items independently of automatic facing toward enemies.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.cpp:G_ValidateLookEnemy": {
+        "disposition": "supporting",
+        "parent": "player.look",
+        "reason": "Validate target identity, team and corpse eligibility before automatic facing. Academy also rejects hidden targets.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_items.cpp:G_RunItem": {
+        "disposition": "new",
+        "proposal": "world.dropped-item-motion",
+        "reason": "A loose item can fall, bounce or be removed at a no-drop surface. Verify the actual converted pickup class before assigning Q4 rigid motion.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/bg_misc.cpp:EvaluateTrajectory": {
+        "disposition": "new",
+        "proposal": "systems.trajectory-sampling",
+        "reason": "Evaluate position and derivative at a requested time, including gravity and bounded motion. Check each Q4 consumer before assuming one physics path replaces all trajectory types.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/bg_misc.cpp:EvaluateTrajectoryDelta": {
+        "disposition": "new",
+        "proposal": "systems.trajectory-sampling",
+        "reason": "Evaluate position and derivative at a requested time, including gravity and bounded motion. Check each Q4 consumer before assuming one physics path replaces all trajectory types.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_active.cpp:DoImpact": {
+        "disposition": "new",
+        "proposal": "player.collision-impact",
+        "reason": "Use mass and velocity to decide collision damage and response. Academy SP also handles vehicle and thrown actors.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_active.cpp:G_MoverTouchPushTriggers": {
+        "disposition": "supporting",
+        "parent": "world.jump-pad",
+        "reason": "Sample the moving object path for push volumes. SP missile callers also use this path. Walking onto a pad cannot qualify a fast crossing.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_active.cpp:G_TouchTriggers": {
+        "disposition": "excluded",
+        "reason": "The active SP movement caller uses G_TouchTriggersLerped. No current-position G_TouchTriggers call appears in the SP C or C++ trees.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_items.cpp:Drop_Item": {
+        "disposition": "new",
+        "proposal": "world.item-launch",
+        "reason": "Launch a dropped pickup relative to actor yaw with a random vertical contribution. Q4 accepts explicit velocity or chooses a random throw.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_active.cpp:G_CheckMovingLoopingSounds": {
+        "disposition": "new",
+        "proposal": "presentation.moving-loops",
+        "reason": "Set or clear class-specific movement sounds from movement intent or flight velocity. Footstep cadence is a separate decision.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_active.cpp:NPC_Accelerate": {
+        "disposition": "new",
+        "proposal": "npc.desired-speed",
+        "reason": "Derive desired walk or run speed from NPC stats and class, then approach it with authored acceleration. Keep gait clip selection separate.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_active.cpp:NPC_GetRunSpeed": {
+        "disposition": "new",
+        "proposal": "npc.desired-speed",
+        "reason": "Derive desired walk or run speed from NPC stats and class, then approach it with authored acceleration. Keep gait clip selection separate.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_active.cpp:NPC_GetWalkSpeed": {
+        "disposition": "new",
+        "proposal": "npc.desired-speed",
+        "reason": "Derive desired walk or run speed from NPC stats and class, then approach it with authored acceleration. Keep gait clip selection separate.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/bg_misc.cpp:FindItemForAmmo": {
+        "disposition": "supporting",
+        "parent": "weapon.pickup",
+        "reason": "Map an ammunition identifier to its item definition. Compare missing-definition behavior against the arsenal policy.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_active.cpp:BG_AddPushVecToUcmd": {
+        "disposition": "new",
+        "proposal": "player.push-command",
+        "reason": "Project pending push into local command components and expire the push vector. A world-space impulse alone does not establish equivalent control.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_active.cpp:G_TouchTriggersLerped": {
+        "disposition": "new",
+        "proposal": "world.swept-triggers",
+        "reason": "SP checks intermediate positions between the old and new origins. Test crossing an entire narrow trigger within one frame.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_active.cpp:G_NPCMunroMatchPlayerWeapon": {
+        "disposition": "new",
+        "proposal": "npc.match-player-weapon",
+        "reason": "A flagged companion mirrors the player weapon outside camera ownership. Verify which authored profiles set the flag.",
+        "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
+      },
+      "game/g_active.cpp:G_UpdateEmplacedWeaponData": {
+        "disposition": "supporting",
+        "parent": "world.emplacement",
+        "reason": "Update the seated actor from chair waypoint and attachment orientation while alive.",
+        "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
       }
     },
     "jk2mp": {
@@ -2103,6 +2293,155 @@
         "reason": "Level allocations support entity and script state. Retail pool limits and allocator alignment are outside gameplay scoring.",
         "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
         "parent": "systems.lifetime"
+      },
+      "game/g_active.c:ClientEndFrame": {
+        "disposition": "new",
+        "proposal": "systems.client-end-frame",
+        "reason": "World effects, damage feedback and the final health view have observable ordering. MP adds a spectator branch before player updates.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/bg_misc.c:BG_PlayerStateToEntityState": {
+        "disposition": "supporting",
+        "parent": "network.snapshot",
+        "reason": "Translate simulated player state for observers. Q4 writes the player payload and JKX appends variant fields.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.c:G_CheckClientTimeouts": {
+        "disposition": "new",
+        "proposal": "network.stale-commands",
+        "reason": "The timeout-to-spectator switch tests command timestamp age independently of input changes. Verify delayed packets separately from inactivity.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.c:G_RunClient": {
+        "disposition": "supporting",
+        "parent": "systems.frame",
+        "reason": "Queue bot or synchronous simulation once per server tick. Academy also forces a command after a configured stale interval.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.c:ClientEvents": {
+        "disposition": "supporting",
+        "parent": "network.command-events",
+        "reason": "Follow event production, sequence consumption and delivery outside the predicting client. Native entity events replace the retail ring without guaranteeing every payload.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/bg_misc.c:BG_AddPredictableEventToPlayerstate": {
+        "disposition": "supporting",
+        "parent": "network.command-events",
+        "reason": "Follow event production, sequence consumption and delivery outside the predicting client. Native entity events replace the retail ring without guaranteeing every payload.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.c:SendPendingPredictableEvents": {
+        "disposition": "supporting",
+        "parent": "network.command-events",
+        "reason": "Follow event production, sequence consumption and delivery outside the predicting client. Native entity events replace the retail ring without guaranteeing every payload.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.c:ClientImpacts": {
+        "disposition": "new",
+        "proposal": "player.touch-dedup",
+        "reason": "Suppress duplicate touch targets within the movement result before delivering impact callbacks. Distinguish solid contacts from trigger volumes.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.c:ClientThink": {
+        "disposition": "supporting",
+        "parent": "network.command-phases",
+        "reason": "Asynchronous human commands enter simulation immediately. Bots and synchronous clients enter through the frame path.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.c:ClientTimerActions": {
+        "disposition": "new",
+        "proposal": "combat.overmax-decay",
+        "reason": "Reduce excess health and armor once per whole second and retain the millisecond remainder. Test a stalled frame spanning multiple seconds.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.c:ClientInactivityTimer": {
+        "disposition": "native",
+        "owner": "src/game/Player.cpp:idPlayer::CheckInactivity",
+        "reason": "Native server inactivity warning and enforcement use command changes and may spectate instead of kicking. Held movement differs from changing movement.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/bg_misc.c:BG_PlayerStateToEntityStateExtraPolate": {
+        "disposition": "supporting",
+        "parent": "network.remote-pose",
+        "reason": "The extrapolated entity-state path extends movement for observers. Compare the Q4 remote prediction policy under sparse commands.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.c:ClientIntermissionThink": {
+        "disposition": "new",
+        "proposal": "modes.intermission-ready",
+        "reason": "Clear speech and firing, then latch ready on the attack or holdable button edge. Entering intermission does not establish exit readiness.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.c:G_UpdateClientBroadcasts": {
+        "disposition": "new",
+        "proposal": "network.special-broadcast",
+        "reason": "Jedi Master and Force Sight can require recipients outside normal PVS. Test distance and field of view before treating native snapshot filtering as sufficient.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.c:SpectatorThink": {
+        "disposition": "native",
+        "owner": "src/game/Player.cpp:idPlayer::UpdateSpectating",
+        "reason": "Native follow cycling and free camera transitions own spectator input. Check jump release, trigger eligibility and tournament restrictions separately.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_items.c:G_RunItem": {
+        "disposition": "new",
+        "proposal": "world.dropped-item-motion",
+        "reason": "A loose item can fall, bounce or be removed at a no-drop surface. Verify the actual converted pickup class before assigning Q4 rigid motion.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/bg_misc.c:BG_EvaluateTrajectory": {
+        "disposition": "new",
+        "proposal": "systems.trajectory-sampling",
+        "reason": "Evaluate position and derivative at a requested time, including gravity and bounded motion. Check each Q4 consumer before assuming one physics path replaces all trajectory types.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/bg_misc.c:BG_EvaluateTrajectoryDelta": {
+        "disposition": "new",
+        "proposal": "systems.trajectory-sampling",
+        "reason": "Evaluate position and derivative at a requested time, including gravity and bounded motion. Check each Q4 consumer before assuming one physics path replaces all trajectory types.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_active.c:DoImpact": {
+        "disposition": "new",
+        "proposal": "player.collision-impact",
+        "reason": "Use mass and velocity to decide collision damage and response. Academy SP also handles vehicle and thrown actors.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_active.c:G_MoverTouchPushTriggers": {
+        "disposition": "supporting",
+        "parent": "world.jump-pad",
+        "reason": "Sample the moving object path for push volumes. SP missile callers also use this path. Walking onto a pad cannot qualify a fast crossing.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_active.c:G_TouchTriggers": {
+        "disposition": "native",
+        "owner": "src/game/Entity.cpp:idEntity::TouchTriggers",
+        "reason": "Native trigger candidates, overlap and touch dispatch use current clip bounds. MP spectator and item eligibility remain caller-specific.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_items.c:Drop_Item": {
+        "disposition": "new",
+        "proposal": "world.item-launch",
+        "reason": "Launch a dropped pickup relative to actor yaw with a random vertical contribution. Q4 accepts explicit velocity or chooses a random throw.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/bg_misc.c:vectoyaw": {
+        "disposition": "unresolved",
+        "reason": "The yaw helper is shared by multiple steering and combat callers. Resolve the zero-vector and wrap conventions per consumer before selecting a specific SDK anchor.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_items.c:ItemUse_Seeker": {
+        "disposition": "supporting",
+        "parent": "weapon.seeker",
+        "reason": "Activate a personal seeker and set its lifetime. Academy Siege also allows a remote NPC branch.",
+        "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
+      },
+      "game/g_items.c:ItemUse_Shield": {
+        "disposition": "new",
+        "proposal": "weapon.portable-shield",
+        "reason": "Delegate shield placement to the deployment path. Compare blocked placement and retention on failure.",
+        "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
       }
     },
     "jk3sp": {
@@ -3254,6 +3593,238 @@
         "reason": "Academy updates rail tracks on independent deadlines and gates passing sounds by active movement and exterior exposure.",
         "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
         "proposal": "world.rail-schedule"
+      },
+      "game/g_active.cpp:ClientEndFrame": {
+        "disposition": "new",
+        "proposal": "systems.client-end-frame",
+        "reason": "World effects, damage feedback and the final health view have observable ordering. MP adds a spectator branch before player updates.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.cpp:ClientEvents": {
+        "disposition": "new",
+        "proposal": "player.local-events",
+        "reason": "Consume events after the previous sequence including weapon requests. Trace old sequence handling across frame boundaries.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.cpp:ClientImpacts": {
+        "disposition": "new",
+        "proposal": "player.touch-dedup",
+        "reason": "Suppress duplicate touch targets within the movement result before delivering impact callbacks. Distinguish solid contacts from trigger volumes.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.cpp:ClientThink": {
+        "disposition": "supporting",
+        "parent": "mission.remote-view",
+        "reason": "Redirect commands while a remote actor owns the view. Review exit button handling, expiry and restoration of the saved command.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.cpp:ClientTimerActions": {
+        "disposition": "new",
+        "proposal": "systems.weapon-use-time",
+        "reason": "Accumulate elapsed milliseconds and count equipped weapon seconds in mission statistics. Academy additionally handles overcharged health.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.cpp:G_CheckClientIdle": {
+        "disposition": "new",
+        "proposal": "player.idle-variation",
+        "reason": "Select idle animations only after inactivity. SP camera and zoom restrictions differ from Academy MP spectator eligibility.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/bg_misc.cpp:PlayerStateToEntityState": {
+        "disposition": "supporting",
+        "parent": "systems.client-frame",
+        "reason": "Share presented state from local simulation. Verify SP visibility flags independently from the MP snapshot payload.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.cpp:ClientCinematicThink": {
+        "disposition": "supporting",
+        "parent": "mission.skip",
+        "reason": "Cinematic input, authored callback consumption and restoration of skip state bracket fast-forward. Check cancellation without assuming identical time scaling.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.cpp:G_StartCinematicSkip": {
+        "disposition": "supporting",
+        "parent": "mission.skip",
+        "reason": "Cinematic input, authored callback consumption and restoration of skip state bracket fast-forward. Check cancellation without assuming identical time scaling.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.cpp:G_StopCinematicSkip": {
+        "disposition": "supporting",
+        "parent": "mission.skip",
+        "reason": "Cinematic input, authored callback consumption and restoration of skip state bracket fast-forward. Check cancellation without assuming identical time scaling.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.cpp:ClientEndPowerUps": {
+        "disposition": "native",
+        "owner": "src/game/Player.cpp:idPlayer::UpdatePowerUps",
+        "reason": "Expire active timed slots using the simulation clock. Individual power effects and the exact expiry boundary need their own checks.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.cpp:G_CheckClampUcmd": {
+        "disposition": "supporting",
+        "parent": "player.commands",
+        "reason": "Modify player commands and angle ownership for locked poses before movement. Academy has additional class and attack gates.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.cpp:G_ControlledByPlayer": {
+        "disposition": "supporting",
+        "parent": "mission.remote-view",
+        "reason": "Match the controlled actor to the current player view target and an unexpired control deadline.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.cpp:G_FindLookItem": {
+        "disposition": "new",
+        "proposal": "player.item-gaze",
+        "reason": "Rank nearby visible items independently of automatic facing toward enemies.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.cpp:G_ValidateLookEnemy": {
+        "disposition": "supporting",
+        "parent": "player.look",
+        "reason": "Validate target identity, team and corpse eligibility before automatic facing. Academy also rejects hidden targets.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.cpp:ProcessGenericCmd": {
+        "disposition": "supporting",
+        "parent": "force.button",
+        "reason": "Route generic command identifiers to supported Academy actions. The Force dispatch comparison covers power requests only.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_items.cpp:G_RunItem": {
+        "disposition": "new",
+        "proposal": "world.dropped-item-motion",
+        "reason": "A loose item can fall, bounce or be removed at a no-drop surface. Verify the actual converted pickup class before assigning Q4 rigid motion.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/bg_misc.cpp:EvaluateTrajectory": {
+        "disposition": "new",
+        "proposal": "systems.trajectory-sampling",
+        "reason": "Evaluate position and derivative at a requested time, including gravity and bounded motion. Check each Q4 consumer before assuming one physics path replaces all trajectory types.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/bg_misc.cpp:EvaluateTrajectoryDelta": {
+        "disposition": "new",
+        "proposal": "systems.trajectory-sampling",
+        "reason": "Evaluate position and derivative at a requested time, including gravity and bounded motion. Check each Q4 consumer before assuming one physics path replaces all trajectory types.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_active.cpp:G_GetMassAndVelocityForEnt": {
+        "disposition": "new",
+        "proposal": "player.collision-impact",
+        "reason": "Resolve client or trajectory mass and velocity before the Academy impact calculation, including vehicle contacts.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_active.cpp:DoImpact": {
+        "disposition": "new",
+        "proposal": "player.collision-impact",
+        "reason": "Use mass and velocity to decide collision damage and response. Academy SP also handles vehicle and thrown actors.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_active.cpp:G_MoverTouchPushTriggers": {
+        "disposition": "supporting",
+        "parent": "world.jump-pad",
+        "reason": "Sample the moving object path for push volumes. SP missile callers also use this path. Walking onto a pad cannot qualify a fast crossing.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_active.cpp:G_TouchTriggers": {
+        "disposition": "excluded",
+        "reason": "The active SP movement caller uses G_TouchTriggersLerped. No current-position G_TouchTriggers call appears in the SP C or C++ trees.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_items.cpp:Drop_Item": {
+        "disposition": "new",
+        "proposal": "world.item-launch",
+        "reason": "Launch a dropped pickup relative to actor yaw with a random vertical contribution. Q4 accepts explicit velocity or chooses a random throw.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_active.cpp:G_CheckMovingLoopingSounds": {
+        "disposition": "new",
+        "proposal": "presentation.moving-loops",
+        "reason": "Set or clear class-specific movement sounds from movement intent or flight velocity. Footstep cadence is a separate decision.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_active.cpp:NPC_Accelerate": {
+        "disposition": "new",
+        "proposal": "npc.desired-speed",
+        "reason": "Derive desired walk or run speed from NPC stats and class, then approach it with authored acceleration. Keep gait clip selection separate.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_active.cpp:NPC_GetRunSpeed": {
+        "disposition": "new",
+        "proposal": "npc.desired-speed",
+        "reason": "Derive desired walk or run speed from NPC stats and class, then approach it with authored acceleration. Keep gait clip selection separate.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_active.cpp:NPC_GetWalkSpeed": {
+        "disposition": "new",
+        "proposal": "npc.desired-speed",
+        "reason": "Derive desired walk or run speed from NPC stats and class, then approach it with authored acceleration. Keep gait clip selection separate.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/bg_misc.cpp:FindItemForAmmo": {
+        "disposition": "supporting",
+        "parent": "weapon.pickup",
+        "reason": "Map an ammunition identifier to its item definition. Compare missing-definition behavior against the arsenal policy.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_active.cpp:BG_AddPushVecToUcmd": {
+        "disposition": "new",
+        "proposal": "player.push-command",
+        "reason": "Project pending push into local command components and expire the push vector. A world-space impulse alone does not establish equivalent control.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_active.cpp:G_TouchTriggersLerped": {
+        "disposition": "new",
+        "proposal": "world.swept-triggers",
+        "reason": "SP checks intermediate positions between the old and new origins. Test crossing an entire narrow trigger within one frame.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_active.cpp:ClientAlterSpeed": {
+        "disposition": "new",
+        "proposal": "npc.desired-speed",
+        "reason": "Academy branches on NPC and vehicle movement before scaling desired speed. Player-specific restrictions need a separate comparison.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_vehicles.cpp:G_IsRidingVehicle": {
+        "disposition": "supporting",
+        "parent": "vehicle.boarding",
+        "reason": "Resolve rider linkage and vehicle spawn separately from occupancy. SP uses the pilot while MP also counts passengers.",
+        "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
+      },
+      "game/g_vehicles.cpp:Inhabited": {
+        "disposition": "supporting",
+        "parent": "vehicle.boarding",
+        "reason": "Resolve rider linkage and vehicle spawn separately from occupancy. SP uses the pilot while MP also counts passengers.",
+        "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
+      },
+      "game/g_vehicles.cpp:G_VehicleSpawn": {
+        "disposition": "supporting",
+        "parent": "vehicle.boarding",
+        "reason": "Resolve rider linkage and vehicle spawn separately from occupancy. SP uses the pilot while MP also counts passengers.",
+        "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
+      },
+      "game/g_active.cpp:G_HeldByMonster": {
+        "disposition": "supporting",
+        "parent": "npc.specialist-rancor",
+        "reason": "Maintain a held actor through the captor reference. SP uses an activator and MP uses a look target. Check other captors and invalidation separately.",
+        "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
+      },
+      "game/g_active.cpp:G_NPCMunroMatchPlayerWeapon": {
+        "disposition": "new",
+        "proposal": "npc.match-player-weapon",
+        "reason": "A flagged companion mirrors the player weapon outside camera ownership. Verify which authored profiles set the flag.",
+        "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
+      },
+      "game/g_vehicles.cpp:StartDeathDelay": {
+        "disposition": "new",
+        "proposal": "vehicle.death-delay",
+        "reason": "Schedule destruction from an override or profile delay. JKX SP has immediate animal and legacy walker branches.",
+        "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
+      },
+      "game/g_vehicles.cpp:G_DrivableATSTDie": {
+        "disposition": "excluded",
+        "reason": "The Academy SP G_DrivableATSTDie body is empty. The caller and actual walker destruction remain in scope.",
+        "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
       }
     },
     "jk3mp": {
@@ -4446,6 +5017,269 @@
         "disposition": "unresolved",
         "reason": "Direct cvar reads do not cover on-change callbacks or replicated server change announcements.",
         "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery"
+      },
+      "game/g_active.c:ClientEndFrame": {
+        "disposition": "new",
+        "proposal": "systems.client-end-frame",
+        "reason": "World effects, damage feedback and the final health view have observable ordering. MP adds a spectator branch before player updates.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/bg_misc.c:BG_PlayerStateToEntityState": {
+        "disposition": "supporting",
+        "parent": "network.snapshot",
+        "reason": "Translate simulated player state for observers. Q4 writes the player payload and JKX appends variant fields.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.c:G_CheckClientTimeouts": {
+        "disposition": "new",
+        "proposal": "network.stale-commands",
+        "reason": "The timeout-to-spectator switch tests command timestamp age independently of input changes. Verify delayed packets separately from inactivity.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.c:G_RunClient": {
+        "disposition": "supporting",
+        "parent": "systems.frame",
+        "reason": "Queue bot or synchronous simulation once per server tick. Academy also forces a command after a configured stale interval.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/bg_misc.c:BG_GetGametypeString": {
+        "disposition": "supporting",
+        "parent": "presentation.loading",
+        "reason": "The Academy MP loading screen and width calculation consume a gametype label. Verify local strings for unsupported modes separately.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.c:ClientEvents": {
+        "disposition": "supporting",
+        "parent": "network.command-events",
+        "reason": "Follow event production, sequence consumption and delivery outside the predicting client. Native entity events replace the retail ring without guaranteeing every payload.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/bg_misc.c:BG_AddPredictableEventToPlayerstate": {
+        "disposition": "supporting",
+        "parent": "network.command-events",
+        "reason": "Follow event production, sequence consumption and delivery outside the predicting client. Native entity events replace the retail ring without guaranteeing every payload.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.c:SendPendingPredictableEvents": {
+        "disposition": "supporting",
+        "parent": "network.command-events",
+        "reason": "Follow event production, sequence consumption and delivery outside the predicting client. Native entity events replace the retail ring without guaranteeing every payload.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.c:ClientImpacts": {
+        "disposition": "new",
+        "proposal": "player.touch-dedup",
+        "reason": "Suppress duplicate touch targets within the movement result before delivering impact callbacks. Distinguish solid contacts from trigger volumes.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.c:ClientThink": {
+        "disposition": "supporting",
+        "parent": "network.command-phases",
+        "reason": "Asynchronous human commands enter simulation immediately. Bots and synchronous clients enter through the frame path.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.c:ClientTimerActions": {
+        "disposition": "new",
+        "proposal": "combat.overmax-decay",
+        "reason": "Reduce excess health and armor once per whole second and retain the millisecond remainder. Test a stalled frame spanning multiple seconds.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.c:ClientInactivityTimer": {
+        "disposition": "native",
+        "owner": "src/game/Player.cpp:idPlayer::CheckInactivity",
+        "reason": "Native server inactivity warning and enforcement use command changes and may spectate instead of kicking. Held movement differs from changing movement.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.c:G_CheckClientIdle": {
+        "disposition": "new",
+        "proposal": "player.idle-variation",
+        "reason": "Select idle animations only after inactivity. SP camera and zoom restrictions differ from Academy MP spectator eligibility.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/bg_misc.c:BG_PlayerStateToEntityStateExtraPolate": {
+        "disposition": "supporting",
+        "parent": "network.remote-pose",
+        "reason": "The extrapolated entity-state path extends movement for observers. Compare the Q4 remote prediction policy under sparse commands.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.c:ClientIntermissionThink": {
+        "disposition": "new",
+        "proposal": "modes.intermission-ready",
+        "reason": "Clear speech and firing, then latch ready on the attack or holdable button edge. Entering intermission does not establish exit readiness.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.c:G_UpdateClientBroadcasts": {
+        "disposition": "new",
+        "proposal": "network.special-broadcast",
+        "reason": "Jedi Master and Force Sight can require recipients outside normal PVS. Test distance and field of view before treating native snapshot filtering as sufficient.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.c:SpectatorThink": {
+        "disposition": "native",
+        "owner": "src/game/Player.cpp:idPlayer::UpdateSpectating",
+        "reason": "Native follow cycling and free camera transitions own spectator input. Check jump release, trigger eligibility and tournament restrictions separately.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/bg_misc.c:BG_ValidateSkinForTeam": {
+        "disposition": "supporting",
+        "parent": "player.network-appearance",
+        "reason": "Validate the team skin independently of requested appearance. Academy custom Jedi colors need a separate comparison.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_active.c:G_SetTauntAnim": {
+        "disposition": "new",
+        "proposal": "player.mp-taunt",
+        "reason": "Movement rejects a taunt. Duel and Power Duel admit additional gestures beyond the ordinary taunt.",
+        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
+      },
+      "game/g_items.c:G_RunItem": {
+        "disposition": "new",
+        "proposal": "world.dropped-item-motion",
+        "reason": "A loose item can fall, bounce or be removed at a no-drop surface. Verify the actual converted pickup class before assigning Q4 rigid motion.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/bg_misc.c:BG_EvaluateTrajectory": {
+        "disposition": "new",
+        "proposal": "systems.trajectory-sampling",
+        "reason": "Evaluate position and derivative at a requested time, including gravity and bounded motion. Check each Q4 consumer before assuming one physics path replaces all trajectory types.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/bg_misc.c:BG_EvaluateTrajectoryDelta": {
+        "disposition": "new",
+        "proposal": "systems.trajectory-sampling",
+        "reason": "Evaluate position and derivative at a requested time, including gravity and bounded motion. Check each Q4 consumer before assuming one physics path replaces all trajectory types.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_active.c:DoImpact": {
+        "disposition": "new",
+        "proposal": "player.collision-impact",
+        "reason": "Use mass and velocity to decide collision damage and response. Academy SP also handles vehicle and thrown actors.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_active.c:G_MoverTouchPushTriggers": {
+        "disposition": "supporting",
+        "parent": "world.jump-pad",
+        "reason": "Sample the moving object path for push volumes. SP missile callers also use this path. Walking onto a pad cannot qualify a fast crossing.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_active.c:G_TouchTriggers": {
+        "disposition": "native",
+        "owner": "src/game/Entity.cpp:idEntity::TouchTriggers",
+        "reason": "Native trigger candidates, overlap and touch dispatch use current clip bounds. MP spectator and item eligibility remain caller-specific.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_items.c:Drop_Item": {
+        "disposition": "new",
+        "proposal": "world.item-launch",
+        "reason": "Launch a dropped pickup relative to actor yaw with a random vertical contribution. Q4 accepts explicit velocity or chooses a random throw.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_active.c:G_CheckMovingLoopingSounds": {
+        "disposition": "new",
+        "proposal": "presentation.moving-loops",
+        "reason": "Set or clear class-specific movement sounds from movement intent or flight velocity. Footstep cadence is a separate decision.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_active.c:NPC_Accelerate": {
+        "disposition": "new",
+        "proposal": "npc.desired-speed",
+        "reason": "Derive desired walk or run speed from NPC stats and class, then approach it with authored acceleration. Keep gait clip selection separate.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_active.c:NPC_GetRunSpeed": {
+        "disposition": "new",
+        "proposal": "npc.desired-speed",
+        "reason": "Derive desired walk or run speed from NPC stats and class, then approach it with authored acceleration. Keep gait clip selection separate.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_active.c:NPC_GetWalkSpeed": {
+        "disposition": "new",
+        "proposal": "npc.desired-speed",
+        "reason": "Derive desired walk or run speed from NPC stats and class, then approach it with authored acceleration. Keep gait clip selection separate.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/bg_misc.c:vectoyaw": {
+        "disposition": "unresolved",
+        "reason": "The yaw helper is shared by multiple steering and combat callers. Resolve the zero-vector and wrap conventions per consumer before selecting a specific SDK anchor.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_active.c:G_AddPushVecToUcmd": {
+        "disposition": "new",
+        "proposal": "player.push-command",
+        "reason": "Project pending push into local command components and expire the push vector. A world-space impulse alone does not establish equivalent control.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/bg_misc.c:BG_GiveMeVectorFromMatrix": {
+        "disposition": "native",
+        "owner": "src/game/Entity.cpp:idAnimatedEntity::GetJointWorldTransform",
+        "reason": "Native animation supplies world-space joint origin and basis. Equipment-specific axis selection and sign remain caller decisions.",
+        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
+      },
+      "game/g_vehicles.c:G_IsRidingVehicle": {
+        "disposition": "supporting",
+        "parent": "vehicle.boarding",
+        "reason": "Resolve rider linkage and vehicle spawn separately from occupancy. SP uses the pilot while MP also counts passengers.",
+        "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
+      },
+      "game/g_vehicles.c:Inhabited": {
+        "disposition": "supporting",
+        "parent": "vehicle.boarding",
+        "reason": "Resolve rider linkage and vehicle spawn separately from occupancy. SP uses the pilot while MP also counts passengers.",
+        "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
+      },
+      "game/g_vehicles.c:G_VehicleSpawn": {
+        "disposition": "supporting",
+        "parent": "vehicle.boarding",
+        "reason": "Resolve rider linkage and vehicle spawn separately from occupancy. SP uses the pilot while MP also counts passengers.",
+        "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
+      },
+      "game/g_items.c:Jetpack_Off": {
+        "disposition": "new",
+        "proposal": "weapon.mp-jetpack",
+        "reason": "Toggle and force off jetpack flight with command deadlines, health and resource checks. NPC flight cannot establish player holdable support.",
+        "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
+      },
+      "game/g_items.c:ItemUse_Jetpack": {
+        "disposition": "new",
+        "proposal": "weapon.mp-jetpack",
+        "reason": "Toggle and force off jetpack flight with command deadlines, health and resource checks. NPC flight cannot establish player holdable support.",
+        "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
+      },
+      "game/g_active.c:G_HeldByMonster": {
+        "disposition": "supporting",
+        "parent": "npc.specialist-rancor",
+        "reason": "Maintain a held actor through the captor reference. SP uses an activator and MP uses a look target. Check other captors and invalidation separately.",
+        "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
+      },
+      "game/g_items.c:ItemUse_Seeker": {
+        "disposition": "supporting",
+        "parent": "weapon.seeker",
+        "reason": "Activate a personal seeker and set its lifetime. Academy Siege also allows a remote NPC branch.",
+        "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
+      },
+      "game/g_items.c:ItemUse_Shield": {
+        "disposition": "new",
+        "proposal": "weapon.portable-shield",
+        "reason": "Delegate shield placement to the deployment path. Compare blocked placement and retention on failure.",
+        "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
+      },
+      "game/g_vehicles.c:StartDeathDelay": {
+        "disposition": "new",
+        "proposal": "vehicle.death-delay",
+        "reason": "Schedule destruction from an override or profile delay. JKX SP has immediate animal and legacy walker branches.",
+        "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
+      },
+      "game/g_items.c:ItemUse_MedPack_Big": {
+        "disposition": "new",
+        "proposal": "weapon.large-medpack",
+        "reason": "The Academy large medpack requests 50 health. Compare the separate 25-health standard MP medpack and cap both at maximum health.",
+        "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
+      },
+      "game/g_items.c:ItemUse_UseEWeb": {
+        "disposition": "new",
+        "proposal": "weapon.mp-eweb",
+        "reason": "Deployment and retrieval depend on E-Web cooldown, weapon time and Force hand state. Existing map emplacements cannot qualify the holdable.",
+        "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
       }
     }
   },
