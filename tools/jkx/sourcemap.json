@@ -817,6 +817,101 @@
         "reason": "Resolve an explicit reference or retry the caption token with each level prefix.",
         "evidence": "jkx-presentation-source-inventory.md#client-camera-and-effect-discovery",
         "parent": "mission.captions"
+      },
+      "game/g_main.cpp:Com_Printf": {
+        "reason": "Native game output formats bounded text and dispatches to common console printing.",
+        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
+        "disposition": "native",
+        "owner": "src/game/Game_local.cpp:idGameLocal::Printf"
+      },
+      "game/g_main.cpp:G_Error": {
+        "reason": "Native errors route through common or the active script thread. Validation warnings and error levels differ.",
+        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
+        "disposition": "native",
+        "owner": "src/game/Game_local.cpp:idGameLocal::Error"
+      },
+      "game/g_main.cpp:Com_Error": {
+        "reason": "Native errors route through common or the active script thread. Validation warnings and error levels differ.",
+        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
+        "disposition": "native",
+        "owner": "src/game/Game_local.cpp:idGameLocal::Error"
+      },
+      "game/g_main.cpp:SetInUse": {
+        "reason": "Spawn registers the entity in the active slot table and assigns its generation.",
+        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
+        "disposition": "native",
+        "owner": "src/game/Game_local.cpp:idGameLocal::RegisterEntity"
+      },
+      "game/g_main.cpp:ClearInUse": {
+        "reason": "Destruction removes the spawn node and clears the entity slot and generation.",
+        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
+        "disposition": "native",
+        "owner": "src/game/Game_local.cpp:idGameLocal::UnregisterEntity"
+      },
+      "game/g_main.cpp:PInUse": {
+        "reason": "A live slot replaces the parallel occupancy bit queried by frame iteration.",
+        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
+        "disposition": "supporting",
+        "parent": "systems.lifetime"
+      },
+      "game/g_main.cpp:ValidateInUseBits": {
+        "reason": "Debug assertion of consistency between two retail occupancy representations has no independent gameplay output.",
+        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
+        "disposition": "excluded"
+      },
+      "game/g_main.cpp:ReadInUseBits": {
+        "reason": "Q4 writes and reconstructs occupied entity slots with object references and spawn IDs.",
+        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
+        "disposition": "supporting",
+        "parent": "systems.save"
+      },
+      "game/g_main.cpp:WriteInUseBits": {
+        "reason": "Q4 writes and reconstructs occupied entity slots with object references and spawn IDs.",
+        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
+        "disposition": "supporting",
+        "parent": "systems.save"
+      },
+      "game/g_main.cpp:G_LoadSave_ReadMiscData": {
+        "reason": "The player lock travels with serialized entity spawn arguments instead of a separate LCKD chunk.",
+        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
+        "disposition": "supporting",
+        "parent": "systems.save"
+      },
+      "game/g_main.cpp:G_LoadSave_WriteMiscData": {
+        "reason": "The player lock travels with serialized entity spawn arguments instead of a separate LCKD chunk.",
+        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
+        "disposition": "supporting",
+        "parent": "systems.save"
+      },
+      "game/g_main.cpp:G_CheckTasksCompleted": {
+        "reason": "Voice silence and location arrival can finish outstanding tasks. Both callbacks require independent tests.",
+        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
+        "disposition": "supporting",
+        "parent": "mission.wait"
+      },
+      "game/g_main.cpp:G_Animate": {
+        "reason": "Frame advance and completion depend on the shader-animation flag and model playback state.",
+        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
+        "disposition": "supporting",
+        "parent": "mission.model-frames"
+      },
+      "game/g_main.cpp:G_CheckEndLevelTimers": {
+        "reason": "Expired guilt timer can kill the player, stop scripting, delay respawn and expose the team.",
+        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
+        "disposition": "new",
+        "proposal": "mission.guilt-deadline"
+      },
+      "game/g_main.cpp:G_CheckSpecialPersistentEvents": {
+        "reason": "Danger from a settled thermal, pushed objects and active saber sight must survive clearing the alert pool.",
+        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
+        "disposition": "new",
+        "proposal": "npc.alert-renewal"
+      },
+      "game/g_main.cpp:NAV_CheckCalcPaths": {
+        "reason": "Q4 loads precompiled AAS during map loading in place of deferred path construction. Actor route policy stays separate.",
+        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
+        "disposition": "native",
+        "owner": "src/game/Game_local.cpp:idGameLocal::LoadMap"
       }
     },
     "jk2mp": {
@@ -1544,6 +1639,252 @@
         "reason": "Read the indexed text argument for client command handlers. It does not own command semantics.",
         "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
         "parent": "systems.client-frame"
+      },
+      "game/g_main.c:Com_Printf": {
+        "reason": "Native game output formats bounded text and dispatches to common console printing.",
+        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
+        "disposition": "native",
+        "owner": "src/game/Game_local.cpp:idGameLocal::Printf"
+      },
+      "game/g_main.c:G_Printf": {
+        "reason": "Native game output formats bounded text and dispatches to common console printing.",
+        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
+        "disposition": "native",
+        "owner": "src/game/Game_local.cpp:idGameLocal::Printf"
+      },
+      "game/g_main.c:G_Error": {
+        "reason": "Native errors route through common or the active script thread. Validation warnings and error levels differ.",
+        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
+        "disposition": "native",
+        "owner": "src/game/Game_local.cpp:idGameLocal::Error"
+      },
+      "game/g_main.c:Com_Error": {
+        "reason": "Native errors route through common or the active script thread. Validation warnings and error levels differ.",
+        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
+        "disposition": "native",
+        "owner": "src/game/Game_local.cpp:idGameLocal::Error"
+      },
+      "game/g_log.c:G_LogWeaponDamage": {
+        "reason": "Diagnostic weapon statistics and client log clearing do not assign player score or modify combat.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "excluded"
+      },
+      "game/g_log.c:G_LogWeaponDeath": {
+        "reason": "Diagnostic weapon statistics and client log clearing do not assign player score or modify combat.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "excluded"
+      },
+      "game/g_log.c:G_LogWeaponFrag": {
+        "reason": "Diagnostic weapon statistics and client log clearing do not assign player score or modify combat.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "excluded"
+      },
+      "game/g_log.c:G_LogWeaponKill": {
+        "reason": "Diagnostic weapon statistics and client log clearing do not assign player score or modify combat.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "excluded"
+      },
+      "game/g_log.c:G_ClearClientLog": {
+        "reason": "Diagnostic weapon statistics and client log clearing do not assign player score or modify combat.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "excluded"
+      },
+      "game/g_main.c:G_LogPrintf": {
+        "reason": "Dedicated timestamped server log output is operational diagnostics outside match rules.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "excluded"
+      },
+      "game/g_main.c:G_GetStripEdString": {
+        "reason": "Reference markers carry localized server notifications. Q4 uses localized identifiers at display time.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "supporting",
+        "parent": "presentation.match-summary"
+      },
+      "game/g_main.c:CheckCvars": {
+        "reason": "Password changes update public server requirements. Academy also sanitizes password text.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "new",
+        "proposal": "network.password-advertisement"
+      },
+      "game/g_main.c:G_UpdateCvars": {
+        "reason": "Modification counts trigger change announcements and team shader remapping independently of cvar storage.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "new",
+        "proposal": "systems.server-cvar-change"
+      },
+      "game/g_main.c:CheckVote": {
+        "reason": "Server poll owns vote expiry, pass or fail and delayed execution. Frozen electorate and kick validation differ.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "native",
+        "owner": "src/game/MultiplayerGame.cpp:idMultiplayerGame::CheckVote"
+      },
+      "game/g_main.c:CheckTeamVote": {
+        "reason": "Per-team deadlines and leader election require a separate electorate from global voting.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "new",
+        "proposal": "modes.team-vote"
+      },
+      "game/g_main.c:SortRanks": {
+        "reason": "Ranking sorts active scores and orders connecting and spectating clients separately.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "supporting",
+        "parent": "modes.scoring"
+      },
+      "game/g_main.c:CalculateRanks": {
+        "reason": "Rebuilding ranks also updates follow slots, electorate counts and ties. Native score sorting alone cannot establish those side effects.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "new",
+        "proposal": "modes.rank-refresh"
+      },
+      "game/g_cmds.c:Cmd_Score_f": {
+        "reason": "The scoreboard consumes replicated match rows in place of individual or broadcast score commands.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "supporting",
+        "parent": "presentation.match-board"
+      },
+      "game/g_main.c:SendScoreboardMessageToAllClients": {
+        "reason": "The scoreboard consumes replicated match rows in place of individual or broadcast score commands.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "supporting",
+        "parent": "presentation.match-board"
+      },
+      "game/g_main.c:ScoreIsTied": {
+        "reason": "The native match state queries team totals or the top active score directly. Check fewer than two players separately.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "native",
+        "owner": "src/game/MultiplayerGame.cpp:idMultiplayerGame::ScoreIsTied"
+      },
+      "game/g_main.c:BeginIntermission": {
+        "reason": "Match exit schedules review, handles duel results and advances after the review deadline. Readiness timing differs.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "supporting",
+        "parent": "modes.exit"
+      },
+      "game/g_main.c:CheckIntermissionExit": {
+        "reason": "Match exit schedules review, handles duel results and advances after the review deadline. Readiness timing differs.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "supporting",
+        "parent": "modes.exit"
+      },
+      "game/g_main.c:LogExit": {
+        "reason": "Match exit schedules review, handles duel results and advances after the review deadline. Readiness timing differs.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "supporting",
+        "parent": "modes.exit"
+      },
+      "game/g_main.c:MoveClientToIntermission": {
+        "reason": "Relocation, follow release and transient state cleanup are distinct from the timer that advances review.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "new",
+        "proposal": "modes.intermission-pose"
+      },
+      "game/g_cmds.c:StopFollowing": {
+        "reason": "Return to free flight after following a client. Academy additionally handles vehicle exit.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "supporting",
+        "parent": "presentation.spectate"
+      },
+      "game/g_main.c:AddTournamentPlayer": {
+        "reason": "Q4 maintains an ordered challenger queue with open-seat promotion. Retail spectator ordering and admission gates still apply to review.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "supporting",
+        "parent": "modes.duel-rotation"
+      },
+      "game/g_cmds.c:Cmd_EngageDuel_f": {
+        "reason": "A traced challenge and acceptance operate inside an eligible ordinary match independently of tournament rotation.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "new",
+        "proposal": "modes.private-duel"
+      },
+      "game/g_cmds.c:Cmd_ToggleSaber_f": {
+        "reason": "Holster input has flight, grip and weapon gates independent of replicating saber visibility.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "new",
+        "proposal": "saber.mp-toggle"
+      },
+      "game/g_cmds.c:G_ItemUsable": {
+        "reason": "Equipment use checks player eligibility and placement. Selector availability does not prove deployment clearance.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "supporting",
+        "parent": "presentation.mp-holdables"
+      },
+      "game/g_team.c:OnSameTeam": {
+        "reason": "Filtering team targets uses team equality for Outcast. Academy has an additional paired-duelist branch.",
+        "evidence": "jkx-modes-source-inventory.md#team-and-flag-discovery",
+        "disposition": "supporting",
+        "parent": "bots.perception"
+      },
+      "game/g_team.c:OtherTeam": {
+        "reason": "Opposing team selection supports carrier defense and flag scoring.",
+        "evidence": "jkx-modes-source-inventory.md#team-and-flag-discovery",
+        "disposition": "supporting",
+        "parent": "modes.ctf"
+      },
+      "game/g_team.c:TeamName": {
+        "reason": "Red, blue, free and spectator labels support match display and diagnostic messages.",
+        "evidence": "jkx-modes-source-inventory.md#team-and-flag-discovery",
+        "disposition": "supporting",
+        "parent": "presentation.match-board"
+      },
+      "game/g_team.c:CheckTeamStatus": {
+        "reason": "A timed teammate location and status update is distinct from scoreboard ranking.",
+        "evidence": "jkx-modes-source-inventory.md#team-and-flag-discovery",
+        "disposition": "new",
+        "proposal": "modes.team-status"
+      },
+      "game/g_team.c:PrintCTFMessage": {
+        "reason": "Capture and recovery notices include actor and team identities beyond a flag-state icon.",
+        "evidence": "jkx-modes-source-inventory.md#team-and-flag-discovery",
+        "disposition": "new",
+        "proposal": "presentation.flag-messages"
+      },
+      "game/g_team.c:Team_CaptureFlagSound": {
+        "reason": "Native state changes schedule local or spectator flag announcements. Retail team events and repeat gates differ.",
+        "evidence": "jkx-modes-source-inventory.md#team-and-flag-discovery",
+        "disposition": "native",
+        "owner": "src/game/mp/GameState.cpp:rvCTFGameState::GameStateChanged"
+      },
+      "game/g_team.c:Team_ReturnFlagSound": {
+        "reason": "Native state changes schedule local or spectator flag announcements. Retail team events and repeat gates differ.",
+        "evidence": "jkx-modes-source-inventory.md#team-and-flag-discovery",
+        "disposition": "native",
+        "owner": "src/game/mp/GameState.cpp:rvCTFGameState::GameStateChanged"
+      },
+      "game/g_team.c:Team_TakeFlagSound": {
+        "reason": "Native state changes schedule local or spectator flag announcements. Retail team events and repeat gates differ.",
+        "evidence": "jkx-modes-source-inventory.md#team-and-flag-discovery",
+        "disposition": "native",
+        "owner": "src/game/mp/GameState.cpp:rvCTFGameState::GameStateChanged"
+      },
+      "game/g_team.c:Team_ResetFlag": {
+        "reason": "Native reset clears the carrier, removes drops and restores the base token.",
+        "evidence": "jkx-modes-source-inventory.md#team-and-flag-discovery",
+        "disposition": "native",
+        "owner": "src/game/Item.cpp:rvItemCTFFlag::ResetFlag"
+      },
+      "game/g_team.c:Team_ResetFlags": {
+        "reason": "The retail pair reset calls the per-flag operation twice. Native per-token reset does not prove simultaneous two-flag reset.",
+        "evidence": "jkx-modes-source-inventory.md#team-and-flag-discovery",
+        "disposition": "supporting",
+        "parent": "modes.ctf"
+      },
+      "game/g_team.c:Team_SetFlagStatus": {
+        "reason": "Q4 stores authoritative flag status and publishes changes through match state instead of config strings.",
+        "evidence": "jkx-modes-source-inventory.md#team-and-flag-discovery",
+        "disposition": "native",
+        "owner": "src/game/mp/GameState.cpp:rvCTFGameState::SetFlagState"
+      },
+      "game/g_team.c:Team_CheckHurtCarrier": {
+        "reason": "ClassicRules records the last attacker time against a carrier when classic CTF or Academy CTF is active.",
+        "evidence": "jkx-modes-source-inventory.md#team-and-flag-discovery",
+        "disposition": "supporting",
+        "parent": "modes.ctf"
+      },
+      "game/g_team.c:AddTeamScore": {
+        "reason": "Team capture points feed both totals and lead or tie feedback. Verify changes in lead separately.",
+        "evidence": "jkx-modes-source-inventory.md#team-and-flag-discovery",
+        "disposition": "supporting",
+        "parent": "modes.ctf"
       }
     },
     "jk3sp": {
@@ -2494,6 +2835,95 @@
         "reason": "Preserve Academy SP looping effects and their source names for registration on restore.",
         "evidence": "jkx-presentation-source-inventory.md#client-camera-and-effect-discovery",
         "proposal": "presentation.looped-fx-restore"
+      },
+      "game/g_main.cpp:Com_Printf": {
+        "reason": "Native game output formats bounded text and dispatches to common console printing.",
+        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
+        "disposition": "native",
+        "owner": "src/game/Game_local.cpp:idGameLocal::Printf"
+      },
+      "game/g_main.cpp:G_Error": {
+        "reason": "Native errors route through common or the active script thread. Validation warnings and error levels differ.",
+        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
+        "disposition": "native",
+        "owner": "src/game/Game_local.cpp:idGameLocal::Error"
+      },
+      "game/g_main.cpp:Com_Error": {
+        "reason": "Native errors route through common or the active script thread. Validation warnings and error levels differ.",
+        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
+        "disposition": "native",
+        "owner": "src/game/Game_local.cpp:idGameLocal::Error"
+      },
+      "game/g_main.cpp:SetInUse": {
+        "reason": "Spawn registers the entity in the active slot table and assigns its generation.",
+        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
+        "disposition": "native",
+        "owner": "src/game/Game_local.cpp:idGameLocal::RegisterEntity"
+      },
+      "game/g_main.cpp:ClearInUse": {
+        "reason": "Destruction removes the spawn node and clears the entity slot and generation.",
+        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
+        "disposition": "native",
+        "owner": "src/game/Game_local.cpp:idGameLocal::UnregisterEntity"
+      },
+      "game/g_main.cpp:PInUse": {
+        "reason": "A live slot replaces the parallel occupancy bit queried by frame iteration.",
+        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
+        "disposition": "supporting",
+        "parent": "systems.lifetime"
+      },
+      "game/g_main.cpp:ValidateInUseBits": {
+        "reason": "Debug assertion of consistency between two retail occupancy representations has no independent gameplay output.",
+        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
+        "disposition": "excluded"
+      },
+      "game/g_main.cpp:ReadInUseBits": {
+        "reason": "Q4 writes and reconstructs occupied entity slots with object references and spawn IDs.",
+        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
+        "disposition": "supporting",
+        "parent": "systems.save"
+      },
+      "game/g_main.cpp:WriteInUseBits": {
+        "reason": "Q4 writes and reconstructs occupied entity slots with object references and spawn IDs.",
+        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
+        "disposition": "supporting",
+        "parent": "systems.save"
+      },
+      "game/g_main.cpp:G_LoadSave_ReadMiscData": {
+        "reason": "The player lock travels with serialized entity spawn arguments instead of a separate LCKD chunk.",
+        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
+        "disposition": "supporting",
+        "parent": "systems.save"
+      },
+      "game/g_main.cpp:G_LoadSave_WriteMiscData": {
+        "reason": "The player lock travels with serialized entity spawn arguments instead of a separate LCKD chunk.",
+        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
+        "disposition": "supporting",
+        "parent": "systems.save"
+      },
+      "game/g_main.cpp:G_CheckTasksCompleted": {
+        "reason": "Voice silence and location arrival can finish outstanding tasks. Both callbacks require independent tests.",
+        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
+        "disposition": "supporting",
+        "parent": "mission.wait"
+      },
+      "game/g_main.cpp:G_Animate": {
+        "reason": "Frame advance and completion depend on the shader-animation flag and model playback state.",
+        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
+        "disposition": "supporting",
+        "parent": "mission.model-frames"
+      },
+      "game/g_main.cpp:G_CheckEndLevelTimers": {
+        "reason": "Expired guilt timer can kill the player, stop scripting, delay respawn and expose the team.",
+        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
+        "disposition": "new",
+        "proposal": "mission.guilt-deadline"
+      },
+      "game/g_main.cpp:G_CheckSpecialPersistentEvents": {
+        "reason": "Danger from a settled thermal, pushed objects and active saber sight must survive clearing the alert pool.",
+        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
+        "disposition": "new",
+        "proposal": "npc.alert-renewal"
       }
     },
     "jk3mp": {
@@ -3447,6 +3877,228 @@
         "reason": "Read the indexed text argument for client command handlers. It does not own command semantics.",
         "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
         "parent": "systems.client-frame"
+      },
+      "game/g_main.c:NAV_CheckCalcPaths": {
+        "reason": "Q4 loads precompiled AAS during map loading in place of deferred path construction. Actor route policy stays separate.",
+        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
+        "disposition": "native",
+        "owner": "src/game/Game_local.cpp:idGameLocal::LoadMap"
+      },
+      "game/g_log.c:G_LogWeaponDamage": {
+        "reason": "Diagnostic weapon statistics and client log clearing do not assign player score or modify combat.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "excluded"
+      },
+      "game/g_log.c:G_LogWeaponDeath": {
+        "reason": "Diagnostic weapon statistics and client log clearing do not assign player score or modify combat.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "excluded"
+      },
+      "game/g_log.c:G_LogWeaponFrag": {
+        "reason": "Diagnostic weapon statistics and client log clearing do not assign player score or modify combat.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "excluded"
+      },
+      "game/g_log.c:G_LogWeaponKill": {
+        "reason": "Diagnostic weapon statistics and client log clearing do not assign player score or modify combat.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "excluded"
+      },
+      "game/g_log.c:G_ClearClientLog": {
+        "reason": "Diagnostic weapon statistics and client log clearing do not assign player score or modify combat.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "excluded"
+      },
+      "game/g_main.c:G_LogPrintf": {
+        "reason": "Dedicated timestamped server log output is operational diagnostics outside match rules.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "excluded"
+      },
+      "game/g_main.c:G_GetStringEdString": {
+        "reason": "Reference markers carry localized server notifications. Q4 uses localized identifiers at display time.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "supporting",
+        "parent": "presentation.match-summary"
+      },
+      "game/g_main.c:CheckCvars": {
+        "reason": "Password changes update public server requirements. Academy also sanitizes password text.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "new",
+        "proposal": "network.password-advertisement"
+      },
+      "game/g_main.c:CheckVote": {
+        "reason": "Server poll owns vote expiry, pass or fail and delayed execution. Frozen electorate and kick validation differ.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "native",
+        "owner": "src/game/MultiplayerGame.cpp:idMultiplayerGame::CheckVote"
+      },
+      "game/g_main.c:CheckTeamVote": {
+        "reason": "Per-team deadlines and leader election require a separate electorate from global voting.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "new",
+        "proposal": "modes.team-vote"
+      },
+      "game/g_main.c:CalculateRanks": {
+        "reason": "Rebuilding ranks also updates follow slots, electorate counts and ties. Native score sorting alone cannot establish those side effects.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "new",
+        "proposal": "modes.rank-refresh"
+      },
+      "game/g_cmds.c:Cmd_Score_f": {
+        "reason": "The scoreboard consumes replicated match rows in place of individual or broadcast score commands.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "supporting",
+        "parent": "presentation.match-board"
+      },
+      "game/g_main.c:SendScoreboardMessageToAllClients": {
+        "reason": "The scoreboard consumes replicated match rows in place of individual or broadcast score commands.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "supporting",
+        "parent": "presentation.match-board"
+      },
+      "game/g_main.c:ScoreIsTied": {
+        "reason": "The native match state queries team totals or the top active score directly. Check fewer than two players separately.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "native",
+        "owner": "src/game/MultiplayerGame.cpp:idMultiplayerGame::ScoreIsTied"
+      },
+      "game/g_main.c:BeginIntermission": {
+        "reason": "Match exit schedules review, handles duel results and advances after the review deadline. Readiness timing differs.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "supporting",
+        "parent": "modes.exit"
+      },
+      "game/g_main.c:CheckIntermissionExit": {
+        "reason": "Match exit schedules review, handles duel results and advances after the review deadline. Readiness timing differs.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "supporting",
+        "parent": "modes.exit"
+      },
+      "game/g_main.c:LogExit": {
+        "reason": "Match exit schedules review, handles duel results and advances after the review deadline. Readiness timing differs.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "supporting",
+        "parent": "modes.exit"
+      },
+      "game/g_main.c:MoveClientToIntermission": {
+        "reason": "Relocation, follow release and transient state cleanup are distinct from the timer that advances review.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "new",
+        "proposal": "modes.intermission-pose"
+      },
+      "game/g_cmds.c:StopFollowing": {
+        "reason": "Return to free flight after following a client. Academy additionally handles vehicle exit.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "supporting",
+        "parent": "presentation.spectate"
+      },
+      "game/g_main.c:AddTournamentQueue": {
+        "reason": "Q4 maintains an ordered challenger queue with open-seat promotion. Retail spectator ordering and admission gates still apply to review.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "supporting",
+        "parent": "modes.duel-rotation"
+      },
+      "game/g_main.c:G_RemoveDuelist": {
+        "reason": "Retail removes members of an overfilled role. JKX normally enforces seat limits at admission.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "supporting",
+        "parent": "modes.power-duel"
+      },
+      "game/g_team.c:SelectSiegeSpawnPoint": {
+        "reason": "Team and class selection precedes the ordinary spawn fallback. Verify height offset separately.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "supporting",
+        "parent": "modes.siege-round"
+      },
+      "game/g_cmds.c:G_LeaveVehicle": {
+        "reason": "Academy ejects mounted clients during follow or intermission changes. Multiplayer vehicle handoff remains unported.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "supporting",
+        "parent": "network.vehicle-replay"
+      },
+      "game/g_cmds.c:Cmd_EngageDuel_f": {
+        "reason": "A traced challenge and acceptance operate inside an eligible ordinary match independently of tournament rotation.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "new",
+        "proposal": "modes.private-duel"
+      },
+      "game/g_cmds.c:Cmd_ToggleSaber_f": {
+        "reason": "Holster input has flight, grip and weapon gates independent of replicating saber visibility.",
+        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
+        "disposition": "new",
+        "proposal": "saber.mp-toggle"
+      },
+      "game/g_team.c:OtherTeam": {
+        "reason": "Opposing team selection supports carrier defense and flag scoring.",
+        "evidence": "jkx-modes-source-inventory.md#team-and-flag-discovery",
+        "disposition": "supporting",
+        "parent": "modes.ctf"
+      },
+      "game/g_team.c:TeamName": {
+        "reason": "Red, blue, free and spectator labels support match display and diagnostic messages.",
+        "evidence": "jkx-modes-source-inventory.md#team-and-flag-discovery",
+        "disposition": "supporting",
+        "parent": "presentation.match-board"
+      },
+      "game/g_team.c:CheckTeamStatus": {
+        "reason": "A timed teammate location and status update is distinct from scoreboard ranking.",
+        "evidence": "jkx-modes-source-inventory.md#team-and-flag-discovery",
+        "disposition": "new",
+        "proposal": "modes.team-status"
+      },
+      "game/g_team.c:PrintCTFMessage": {
+        "reason": "Capture and recovery notices include actor and team identities beyond a flag-state icon.",
+        "evidence": "jkx-modes-source-inventory.md#team-and-flag-discovery",
+        "disposition": "new",
+        "proposal": "presentation.flag-messages"
+      },
+      "game/g_team.c:Team_CaptureFlagSound": {
+        "reason": "Native state changes schedule local or spectator flag announcements. Retail team events and repeat gates differ.",
+        "evidence": "jkx-modes-source-inventory.md#team-and-flag-discovery",
+        "disposition": "native",
+        "owner": "src/game/mp/GameState.cpp:rvCTFGameState::GameStateChanged"
+      },
+      "game/g_team.c:Team_ReturnFlagSound": {
+        "reason": "Native state changes schedule local or spectator flag announcements. Retail team events and repeat gates differ.",
+        "evidence": "jkx-modes-source-inventory.md#team-and-flag-discovery",
+        "disposition": "native",
+        "owner": "src/game/mp/GameState.cpp:rvCTFGameState::GameStateChanged"
+      },
+      "game/g_team.c:Team_TakeFlagSound": {
+        "reason": "Native state changes schedule local or spectator flag announcements. Retail team events and repeat gates differ.",
+        "evidence": "jkx-modes-source-inventory.md#team-and-flag-discovery",
+        "disposition": "native",
+        "owner": "src/game/mp/GameState.cpp:rvCTFGameState::GameStateChanged"
+      },
+      "game/g_team.c:Team_ResetFlag": {
+        "reason": "Native reset clears the carrier, removes drops and restores the base token.",
+        "evidence": "jkx-modes-source-inventory.md#team-and-flag-discovery",
+        "disposition": "native",
+        "owner": "src/game/Item.cpp:rvItemCTFFlag::ResetFlag"
+      },
+      "game/g_team.c:Team_ResetFlags": {
+        "reason": "The retail pair reset calls the per-flag operation twice. Native per-token reset does not prove simultaneous two-flag reset.",
+        "evidence": "jkx-modes-source-inventory.md#team-and-flag-discovery",
+        "disposition": "supporting",
+        "parent": "modes.ctf"
+      },
+      "game/g_team.c:Team_SetFlagStatus": {
+        "reason": "Q4 stores authoritative flag status and publishes changes through match state instead of config strings.",
+        "evidence": "jkx-modes-source-inventory.md#team-and-flag-discovery",
+        "disposition": "native",
+        "owner": "src/game/mp/GameState.cpp:rvCTFGameState::SetFlagState"
+      },
+      "game/g_team.c:Team_CheckHurtCarrier": {
+        "reason": "ClassicRules records the last attacker time against a carrier when classic CTF or Academy CTF is active.",
+        "evidence": "jkx-modes-source-inventory.md#team-and-flag-discovery",
+        "disposition": "supporting",
+        "parent": "modes.ctf"
+      },
+      "game/g_team.c:AddTeamScore": {
+        "reason": "Team capture points feed both totals and lead or tie feedback. Verify changes in lead separately.",
+        "evidence": "jkx-modes-source-inventory.md#team-and-flag-discovery",
+        "disposition": "supporting",
+        "parent": "modes.ctf"
       }
     }
   },
