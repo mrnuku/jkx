@@ -1026747,9 +1026747,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Compare actor backing storage with Academy MP fake clients before attributing the same lifecycle.",
+          "source": [
+            "game/NPC_spawn.cpp:NPC_Spawn_Go"
+          ],
+          "notes": "NPC_Spawn_Go allocates a gclient_t through G_Alloc for the new entity. This is level-owned backing storage, independent of connected slots.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1026762,13 +1026763,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Compare actor backing storage with Academy MP fake clients before attributing the same lifecycle.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "ClientConnect and bot allocation consume real player slots. The Outcast server has no Academy NPC or vehicle fake-client store."
         },
         "jk3sp": {
           "reference": "jkx-systems-source-inventory.md#scope-systems-npc-client-storage",
@@ -1026777,9 +1026772,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Compare actor backing storage with Academy MP fake clients before attributing the same lifecycle.",
+          "source": [
+            "game/NPC_spawn.cpp:NPC_Spawn_Do"
+          ],
+          "notes": "NPC_Spawn_Do allocates the client under TAG_G_ALLOC. The walker factory allocates Vehicle_t separately from the network-only fake-client pool.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1040240,13 +1040236,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Verify equivalent per-entity timer cleanup in the Outcast server independently of client respawn time.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "G_InitGame resets level data and ClientSpawn resets client state. There is no per-entity named timer pool to unlink or clear."
         },
         "jk3sp": {
           "reference": "jkx-systems-source-inventory.md#implementation-systems-timer-cleanup",
@@ -1040574,13 +1040564,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Trace Outcast server deadline checks before assigning equivalent missing-key behavior.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Outcast MP compares dedicated fields against level.time and pmove command time. It has no TIMER_Start or remove-on-expiry key lookup."
         },
         "jk3sp": {
           "reference": "jkx-systems-source-inventory.md#implementation-systems-timer-expiry",
@@ -1176740,13 +1176724,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "verify body drag reach after selection independently from ordinary Force pull or push.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Corpse movement from damage or Force impulses has no retained drag target whose distance triggers release."
         },
         "jk2mp": {
           "reference": "jkx-combat-source-inventory.md#scope-combat-body-drag",
@@ -1176755,13 +1176733,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers release a dragged body outside reach under campaign conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Corpse movement from damage or Force impulses has no retained drag target whose distance triggers release."
         },
         "jk3sp": {
           "reference": "jkx-combat-source-inventory.md#implementation-combat-body-drag",
@@ -1176786,13 +1176758,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "verify actual MP drag input, victim link and ragdoll release distance.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "ClientThink_real retains a distance check, but TryUse compiles out the ET_BODY acquisition under #if 0. No active drag establishes the index."
         }
       }
     },
@@ -1181837,9 +1181803,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether server callers initiate knockdown on qualifying impact under the same conditions.",
+          "source": [
+            "game/w_force.c:ForceThrow"
+          ],
+          "notes": "ForceThrow gates entry into HANDEXTEND_KNOCKDOWN by proximity and target state. The independent kick-flip case belongs to player.kick-flip-contact.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1182708,13 +1182675,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers choose NPC pain animation by hit region under campaign conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The server has no campaign NPC pain selector. PM_PainAnim classifies poses and G_GetHitLocation feeds death and dismemberment."
         },
         "jk3sp": {
           "reference": "jkx-combat-source-inventory.md#implementation-combat-npc-pain-pose",
@@ -1183326,13 +1183287,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether campaign callers switch a body to ragdoll simulation under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Death uses selected animations and corpse physics. Neither path switches the Ghoul2 skeleton to a simulated ragdoll."
         },
         "jk2mp": {
           "reference": "jkx-combat-source-inventory.md#scope-combat-ragdoll-response",
@@ -1183341,13 +1183296,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers switch a body to ragdoll simulation under campaign conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Death uses selected animations and corpse physics. Neither path switches the Ghoul2 skeleton to a simulated ragdoll."
         },
         "jk3sp": {
           "reference": "jkx-combat-source-inventory.md#implementation-combat-ragdoll-response",
@@ -1183381,13 +1183330,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers switch a body to ragdoll simulation under campaign conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Server combat does not initiate a campaign ragdoll. CG_RagDoll selects client physics under presentation.client-ragdoll."
         }
       },
       "blockMap": [
@@ -1184231,13 +1184174,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether server callers scale damage by hit region under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "G_Damage does not apply the campaign region multiplier. G_GetHitLocation supplies death, dismemberment and disruptor hit handling."
         },
         "jk3sp": {
           "reference": "jkx-combat-source-inventory.md#implementation-combat-region-multiplier",
@@ -1184901,13 +1184838,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether campaign callers bind animation events to frames under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_ParseAnimationSndFile binds sounds only, already covered by presentation.animation-cues. There is no separate player animation event parser."
         },
         "jk2mp": {
           "reference": "jkx-player-source-inventory.md#scope-player-animation-events",
@@ -1184916,13 +1184847,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether server callers bind animation events to frames under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "BG_ParseAnimationFile loads clip timing. CG_FootStep and predictable events do not parse a frame-event binding library."
         },
         "jk3sp": {
           "reference": "jkx-player-source-inventory.md#scope-player-animation-events",
@@ -1184931,9 +1184856,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether campaign callers bind animation events to frames under the same conditions.",
+          "source": [
+            "game/NPC_stats.cpp:G_ParseAnimationEvtFile",
+            "game/NPC_stats.cpp:ParseAnimationEvtBlock"
+          ],
+          "notes": "G_ParseAnimationEvtFile delegates upper and lower animation blocks to ParseAnimationEvtBlock for frame-relative event binding.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1187425,13 +1187352,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers scale campaign animation time under campaign conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Network animation follows command time and replicated power state. Force Speed and Rage playback modifiers do not compensate for campaign slow motion."
         },
         "jk3sp": {
           "reference": "jkx-player-source-inventory.md#implementation-player-animation-timescale",
@@ -1187462,13 +1187383,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers scale campaign animation time under campaign conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Network animation follows command time and replicated power state. Force Speed and Rage playback modifiers do not compensate for campaign slow motion."
         }
       },
       "blockMap": [
@@ -1188376,13 +1188291,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether campaign callers refresh equipment after changing character under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The only player swap in G_DriveATST restores Kyle on exit under vehicle.legacy. G_SetG2PlayerModel does not provide a general campaign character change."
         },
         "jk2mp": {
           "reference": "jkx-player-source-inventory.md#scope-player-campaign-model-swap",
@@ -1189065,13 +1188974,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers admit campaign taunts and victory gestures under campaign conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "PM_Animate consumes BUTTON_GESTURE. It does not evaluate campaign taunt and post-victory requests."
         },
         "jk3sp": {
           "reference": "jkx-player-source-inventory.md#implementation-player-campaign-taunt",
@@ -1189102,13 +1189005,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers admit campaign taunts and victory gestures under campaign conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "G_SetTauntAnim selects multiplayer gestures under match and equipment rules. Campaign victory AI is a separate caller."
         }
       }
     },
@@ -1190304,13 +1190201,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether campaign callers recognize cartwheel requests under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "PM_CheckJump can choose a forward aerial. Lateral cartwheels belong to Jedi evasion, without a dedicated player cartwheel request."
         },
         "jk2mp": {
           "reference": "jkx-player-source-inventory.md#scope-player-cartwheel-input",
@@ -1190319,13 +1190210,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers recognize cartwheel requests under campaign conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "BG_FlippingAnim recognizes clips, but PM_CheckJump has no lateral cartwheel attack request."
         },
         "jk3sp": {
           "reference": "jkx-player-source-inventory.md#implementation-player-cartwheel-input",
@@ -1190356,9 +1190241,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers recognize cartwheel requests under campaign conditions.",
+          "source": [
+            "game/bg_saber.c:PM_SaberAttackForMovement"
+          ],
+          "notes": "PM_SaberAttackForMovement tests lateral input and equipment restrictions before selecting the left or right aerial attack.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1190450,13 +1190336,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether campaign callers select and release a draggable body under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Use and Force acquisition do not establish a persistent dragged-body link. There is no grab/release body command pair."
         },
         "jk2mp": {
           "reference": "jkx-player-source-inventory.md#scope-player-drag-target",
@@ -1190465,13 +1190345,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers select and release a draggable body under campaign conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Use and Force acquisition do not establish a persistent dragged-body link. There is no grab/release body command pair."
         },
         "jk3sp": {
           "reference": "jkx-player-source-inventory.md#implementation-player-drag-target",
@@ -1190502,13 +1190376,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers select and release a draggable body under campaign conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "TryUse retains cleanup but its bodyGrabIndex assignment for ET_BODY is under #if 0. ClientSpawn initializes the index to ENTITYNUM_NONE."
         }
       }
     },
@@ -1190549,9 +1190417,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether server callers choose ground, flight or hover movement under the same conditions.",
+          "source": [
+            "game/bg_pmove.c:PmoveSingle",
+            "game/bg_pmove.c:PM_FlyMove"
+          ],
+          "notes": "PmoveSingle dispatches PM_FLOAT to PM_FlyMove before ordinary ground or air integration. There is no configurable vehicle hover path.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1192385,13 +1192255,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether campaign callers drive a limb to a constrained target under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Ghoul2 pose overrides and bolt lookups do not run the Academy limb-target IK solve or its release path."
         },
         "jk2mp": {
           "reference": "jkx-player-source-inventory.md#scope-player-limb-ik",
@@ -1192400,13 +1192264,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether server callers drive a limb to a constrained target under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Ghoul2 pose overrides and bolt lookups do not run the Academy limb-target IK solve or its release path."
         },
         "jk3sp": {
           "reference": "jkx-player-source-inventory.md#implementation-player-limb-ik",
@@ -1192526,9 +1192384,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether server callers filter server movement traces under the same conditions.",
+          "source": [
+            "game/g_active.c:ClientThink_real"
+          ],
+          "notes": "ClientThink_real assigns trap_Trace and varies the solid mask for dead players and bots. SpectatorThink removes body collisions separately.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1196687,13 +1196546,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether server callers direct Academy wall traversal in multiplayer under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Side runs and dismounts belong to player.force-jump and player.wall-facing. Outcast lacks the Academy rebound, release and vertical traversal path."
         },
         "jk3sp": {
           "reference": "jkx-player-source-inventory.md#scope-player-mp-wall-traversal",
@@ -1199648,9 +1199501,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers set the campaign posture hull under campaign conditions.",
+          "source": [
+            "game/bg_pmove.c:PM_CheckDuck"
+          ],
+          "notes": "PM_CheckDuck selects fixed dead, duck and standing bounds and checks the expanded hull before standing.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1199689,9 +1199543,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers set the campaign posture hull under campaign conditions.",
+          "source": [
+            "game/bg_pmove.c:PM_CheckDuck"
+          ],
+          "notes": "PM_CheckDuck uses standheight and crouchheight plus the dead and roll cases to set the player hull.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1204193,13 +1204048,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers select matching turn poses under campaign conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_PlayerAnimation guards the LEGS_TURN1 shuffle with if (0). The live path plays the replicated legsAnim."
         },
         "jk3sp": {
           "reference": "jkx-player-source-inventory.md#implementation-player-turn-pose",
@@ -1204230,13 +1204079,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers select matching turn poses under campaign conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Player yaw uses Ghoul2 angle adjustment. R2D2_TurnAnims is an NPC-specific selector and cannot supply a player turn pose."
         }
       }
     },
@@ -1205670,9 +1205513,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "verify walking pose predicates in Outcast torso animation before grouping with PM_WalkingAnim.",
+          "source": [
+            "game/bg_saber.c:PM_WeaponLightsaber"
+          ],
+          "notes": "PM_WeaponLightsaber tests the masked BOTH_WALK1 clip when matching torso and leg playback. CG_InWalkingAnim is a separate presentation predicate.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1211029,13 +1210873,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether server callers break wall attachment on impact under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Side runs end through contact and dismount handling. No held wall attachment exists for a damage-driven G_LetGoOfWall release."
         },
         "jk3sp": {
           "reference": "jkx-player-source-inventory.md#scope-player-wall-interruption",
@@ -1212883,13 +1212721,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether campaign callers brace the torso against environmental wind under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Locomotion and torso weapon selection have no wind-exposure branch that requests a bracing pose. A world wind effect does not select torso animation."
         },
         "jk2mp": {
           "reference": "jkx-player-source-inventory.md#scope-player-wind-pose",
@@ -1212898,13 +1212730,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers brace the torso against environmental wind under campaign conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Locomotion and torso weapon selection have no wind-exposure branch that requests a bracing pose. A world wind effect does not select torso animation."
         },
         "jk3sp": {
           "reference": "jkx-player-source-inventory.md#implementation-player-wind-pose",
@@ -1212933,13 +1212759,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers brace the torso against environmental wind under campaign conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Locomotion and torso weapon selection have no wind-exposure branch that requests a bracing pose. A world wind effect does not select torso animation."
         }
       }
     },
@@ -1218411,13 +1218231,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "g_weapon retains ATST constants but the configurable gun dispatch needs a separate trace.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "FireWeapon delegates configured shots to FireVehicleWeapon under vehicle.mounted-fire. Retained AT-ST constants have no separate main or side walker gun dispatch."
         }
       }
     },
@@ -1220810,13 +1220624,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether server callers generate procedural bot trails under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "LoadPath_ThisLevel consumes a stored waypoint file. Outcast does not build an automatic random-map trail from generated landmarks."
         },
         "jk3sp": {
           "reference": "jkx-bots-source-inventory.md#scope-bots-rmg-trail",
@@ -1223413,13 +1223221,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether server callers cache level and game type identity under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "G_RegisterCvars validates g_gametype and G_InitBots reads mapname from server information. No Academy level-wide map name and game type cache is populated."
         },
         "jk3sp": {
           "reference": "jkx-modes-source-inventory.md#scope-modes-match-identity",
@@ -1238401,13 +1238203,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether server callers compress entity health for display under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "ClientUserinfoChanged and ClientSpawn use maxHealth for players. They do not compress entity health into a scaled display field."
         },
         "jk3sp": {
           "reference": "jkx-network-source-inventory.md#scope-network-scaled-health",
@@ -1239266,13 +1239062,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether server callers refine client traces against posed bodies under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_Trace clips against collision models and snapshots. No client Ghoul2 mesh refinement follows the coarse hit."
         },
         "jk3sp": {
           "reference": "jkx-network-source-inventory.md#scope-network-skeletal-trace",
@@ -1242106,13 +1241896,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether campaign callers choose one or two handed lightning under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "WP_ForcePowerRun maintains BOTH_FORCELIGHTNING_HOLD. It does not select between one- and two-handed casting."
         },
         "jk2mp": {
           "reference": "jkx-force-source-inventory.md#scope-force-lightning-pose",
@@ -1242121,13 +1241905,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers choose one or two handed lightning under campaign conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The server requests hand extension for lightning. Outcast prediction lacks the equipment-dependent two-handed pose branch."
         },
         "jk3sp": {
           "reference": "jkx-force-source-inventory.md#implementation-force-lightning-pose",
@@ -1242159,9 +1241937,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers choose one or two handed lightning under campaign conditions.",
+          "source": [
+            "game/bg_pmove.c:PM_Weapon"
+          ],
+          "notes": "PM_Weapon selects BOTH_FORCE_2HANDEDLIGHTNING_HOLD or BOTH_FORCELIGHTNING_HOLD during the active lightning phase.",
           "classification": "unresolved",
           "status": {
             "rule": "open"

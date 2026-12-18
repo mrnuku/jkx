@@ -698,7 +698,7 @@ Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retai
 JKX title dispatch derives a variant. Match name and game type caching has separate consumers.
 
 - **JK2SP** · excluded · campaign scripts and objectives do not use team match rules.
-- **JK2MP** · uncertain · check whether server callers cache level and game type identity under the same conditions.
+- **JK2MP** · excluded · G_RegisterCvars validates g_gametype and G_InitBots reads mapname from server information. No Academy level-wide map name and game type cache is populated.
 - **JK3SP** · excluded · campaign scripts and objectives do not use team match rules.
 - **JK3MP** · applies · G_CacheGametype - Resolve level and gametype strings for match consumers before mode-specific checks. `game/g_main.c:G_CacheGametype`, `game/g_main.c:G_CacheMapname`
 

@@ -623,9 +623,9 @@ Discovery evidence in [retail first lifecycle](jkx-systems-source-inventory.md#r
 
 Check ownership of fake client slots through cleanup separately from player connection state and rider input.
 
-- **JK2SP** · uncertain · Compare actor backing storage with Academy MP fake clients before attributing the same lifecycle.
-- **JK2MP** · uncertain · Compare actor backing storage with Academy MP fake clients before attributing the same lifecycle.
-- **JK3SP** · uncertain · Compare actor backing storage with Academy MP fake clients before attributing the same lifecycle.
+- **JK2SP** · applies · NPC_Spawn_Go allocates a gclient_t through G_Alloc for the new entity. This is level-owned backing storage, independent of connected slots. `game/NPC_spawn.cpp:NPC_Spawn_Go`
+- **JK2MP** · excluded · ClientConnect and bot allocation consume real player slots. The Outcast server has no Academy NPC or vehicle fake-client store.
+- **JK3SP** · applies · NPC_Spawn_Do allocates the client under TAG_G_ALLOC. The walker factory allocates Vehicle_t separately from the network-only fake-client pool. `game/NPC_spawn.cpp:NPC_Spawn_Do`
 - **JK3MP** · applies · Manage backing client and vehicle objects for non-player entities across allocation and teardown. `game/g_utils.c:G_AllocateVehicleObject`, `game/g_utils.c:G_CleanAllFakeClients`, `game/g_utils.c:G_CreateFakeClient`
 
 Discovery evidence in [retail first lifecycle](jkx-systems-source-inventory.md#retail-first-lifecycle).
@@ -663,7 +663,7 @@ Discovery evidence in [retail first netplay](jkx-network-source-inventory.md#ret
 Trace explicit removal, pooled entries and level reset. Reusing an entity slot must not revive an old deadline.
 
 - **JK2SP** · applies · Remove per-entity timer entries on explicit removal or slot reset so a later occupant cannot inherit a deadline. `game/G_Timer.cpp:TIMER_Clear@1`, `game/G_Timer.cpp:TIMER_Clear@2`, `game/G_Timer.cpp:TIMER_Clear@3`, `game/G_Timer.cpp:TIMER_GetNew`, `game/G_Timer.cpp:TIMER_Remove`, `game/G_Timer.cpp:TIMER_RemoveHelper`
-- **JK2MP** · uncertain · Verify equivalent per-entity timer cleanup in the Outcast server independently of client respawn time.
+- **JK2MP** · excluded · G_InitGame resets level data and ClientSpawn resets client state. There is no per-entity named timer pool to unlink or clear.
 - **JK3SP** · applies · Remove per-entity timer entries on explicit removal or slot reset so a later occupant cannot inherit a deadline. `game/G_Timer.cpp:TIMER_Clear@1`, `game/G_Timer.cpp:TIMER_Clear@2`, `game/G_Timer.cpp:TIMER_GetNew`, `game/G_Timer.cpp:TIMER_Remove`, `game/G_Timer.cpp:TIMER_RemoveHelper`
 - **JK3MP** · applies · Remove per-entity timer entries on explicit removal or slot reset so a later occupant cannot inherit a deadline. `game/g_timer.c:TIMER_Clear`, `game/g_timer.c:TIMER_GetNew`, `game/g_timer.c:TIMER_Remove`, `game/g_timer.c:TIMER_RemoveHelper`
 
@@ -676,7 +676,7 @@ Discovery evidence in [retail first services](jkx-systems-source-inventory.md#re
 A missing key can permit a restart while failing an existence-sensitive completion query. Compare these callers separately from timer storage cleanup.
 
 - **JK2SP** · applies · Distinguish a missing timer from an expired timer. Done admits absence and Done2 rejects it. Compare the strict deadline before permitting restart. `game/G_Timer.cpp:TIMER_Done`, `game/G_Timer.cpp:TIMER_Done2`, `game/G_Timer.cpp:TIMER_Exists`, `game/G_Timer.cpp:TIMER_Get`, `game/G_Timer.cpp:TIMER_GetExisting`, `game/G_Timer.cpp:TIMER_Set`, `game/G_Timer.cpp:TIMER_Start`
-- **JK2MP** · uncertain · Trace Outcast server deadline checks before assigning equivalent missing-key behavior.
+- **JK2MP** · excluded · Outcast MP compares dedicated fields against level.time and pmove command time. It has no TIMER_Start or remove-on-expiry key lookup.
 - **JK3SP** · applies · Distinguish a missing timer from an expired timer. Done admits absence and Done2 rejects it. Compare the strict deadline before permitting restart. `game/G_Timer.cpp:TIMER_Done`, `game/G_Timer.cpp:TIMER_Done2`, `game/G_Timer.cpp:TIMER_Exists`, `game/G_Timer.cpp:TIMER_Get`, `game/G_Timer.cpp:TIMER_GetExisting`, `game/G_Timer.cpp:TIMER_Set`, `game/G_Timer.cpp:TIMER_Start`
 - **JK3MP** · applies · Distinguish a missing timer from an expired timer. Done admits absence and Done2 rejects it. Compare the strict deadline before permitting restart. `game/g_timer.c:TIMER_Done`, `game/g_timer.c:TIMER_Done2`, `game/g_timer.c:TIMER_Exists`, `game/g_timer.c:TIMER_Get`, `game/g_timer.c:TIMER_GetExisting`, `game/g_timer.c:TIMER_Set`, `game/g_timer.c:TIMER_Start`
 

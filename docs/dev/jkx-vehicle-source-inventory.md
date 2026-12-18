@@ -880,7 +880,7 @@ FireATST executes a selected weapon. AI attack choice and player switching are s
 - **JK2SP** · applies · WP_ATSTMainFire - FireWeapon dispatches the main AT-ST weapon and the side weapon primary or alternate shot. `game/wp_atst.cpp:WP_ATSTMainFire`, `game/wp_atst.cpp:WP_ATSTSideAltFire`, `game/wp_atst.cpp:WP_ATSTSideFire`
 - **JK2MP** · excluded · Outcast MP uses emplaced guns outside the SP walker fire command.
 - **JK3SP** · applies · WP_ATSTMainFire - FireWeapon dispatches the main AT-ST weapon and the side weapon primary or alternate shot. `game/wp_atst.cpp:WP_ATSTMainFire`, `game/wp_atst.cpp:WP_ATSTSideAltFire`, `game/wp_atst.cpp:WP_ATSTSideFire`
-- **JK3MP** · uncertain · g_weapon retains ATST constants but the configurable gun dispatch needs a separate trace.
+- **JK3MP** · excluded · FireWeapon delegates configured shots to FireVehicleWeapon under vehicle.mounted-fire. Retained AT-ST constants have no separate main or side walker gun dispatch.
 
 Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
 

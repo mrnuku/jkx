@@ -486,7 +486,7 @@ Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retai
 SiegeBrush replication is one consumer. A display scale cannot be inferred from damage calculation.
 
 - **JK2SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
-- **JK2MP** · uncertain · check whether server callers compress entity health for display under the same conditions.
+- **JK2MP** · excluded · ClientUserinfoChanged and ClientSpawn use maxHealth for players. They do not compress entity health into a scaled display field.
 - **JK3SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
 - **JK3MP** · applies · G_ScaleNetHealth updates entity display health from damage and spawn paths. `game/g_utils.c:G_ScaleNetHealth`
 
@@ -512,7 +512,7 @@ Discovery evidence in [retail first netplay](jkx-network-source-inventory.md#ret
 Q4 native traces need separate scrutiny for model refinement in targeting and camera obstruction.
 
 - **JK2SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
-- **JK2MP** · uncertain · check whether server callers refine client traces against posed bodies under the same conditions.
+- **JK2MP** · excluded · CG_Trace clips against collision models and snapshots. No client Ghoul2 mesh refinement follows the coarse hit.
 - **JK3SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
 - **JK3MP** · applies · CG_G2Trace - Ghoul2 refinement in crosshair scans and third-person occlusion checks supplements the client collision trace. `cgame/cg_predict.c:CG_G2Trace`
 
