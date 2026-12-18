@@ -1150,7 +1150,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", type=Path, required=True, help="GameData/base")
-    parser.add_argument("step", choices=("sight-grid", "vegetation", "score", "selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "refresh-script", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
+    parser.add_argument("step", choices=("duelist-profiles", "sight-grid", "vegetation", "score", "selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "refresh-script", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
@@ -1319,6 +1319,19 @@ def main():
         return
     if args.step == "arsenal":
         publish_campaign(base, run, "arsenal", "jk3-arsenal.json")
+        return
+    if args.step == "duelist-profiles":
+        # Refresh native declarations and voice jobs without exporting unchanged meshes.
+        plan, = campaign_assets(base, run, "duelists-plan")
+        path = PROFILE / "jkx" / plan
+        try:
+            for job in read_jobs(path, {"skeletal-skin", "sound", "skeletal-clip", "voice"}):
+                if job[0] == "voice":
+                    publish_character_voice(base, run, job[1])
+        finally:
+            path.unlink(missing_ok=True)
+        publish_campaign(base, run, "duelists", "yavin-duelists.json")
+        publish_campaign(base, run, "academy_reborn", "yavin1-published.json")
         return
     if args.step == "movies":
         publish_movies(base, run)

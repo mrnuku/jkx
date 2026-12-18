@@ -813,6 +813,8 @@ N14. d32e61552 adds the callback order. aa6289e47 records the shared chance help
 
 ### Npc voice
 
+2026-12-18. The Academy duelist plan now imports the saber cultist voice (53 samples). The Academy humanoid duelist definitions select the native figure generated from their GLA. Triggering spawner 196 on a Yavin1b save and killing the actor loaded voice_cultist1, its death shader and jk3_humanoid without missing joint warnings. Sound output was muted.
+
 **JK2SP, JK3SP** Raven invokes speech directly to avoid dropped events and blocks the next line for five seconds by default. JKX filters cue type and camera state before checking the actor, team and voice channel. JKX addresses Raven’s overlapping teammate concern. Successful playback starts a default ten-to-fifteen-second actor delay and a team delay of at least four seconds or the clip length. These are separate from pain debounce.
 
 **JK3MP** Codemp calls G_SpeechEvent directly with a per-NPC deadline and script talk filters. No corresponding multiplayer NPC cue dispatcher. Player bot text chat has a different lifetime.

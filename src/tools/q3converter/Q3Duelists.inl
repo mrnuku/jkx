@@ -54,6 +54,8 @@ static void DuelistDefinition( const char *role, const idStr &mesh, const idDict
 "terrain_foot_placement" "1"
 "ik_numLegs" "0"
 "ragdoll" ""
+"death_af" "jk3_humanoid"
+"bleed" "1"
 "snd_swing" "saber_swing"
 "snd_saber_block" "saber_block"
 "snd_saber_on" "saber_on"
@@ -347,8 +349,8 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 		if ( infantry && idStr::Icmpn( profile.GetString( "weapon" ), "wp_", 3 ) ) {
 			return false;
 		}
-		if ( plan && ( infantry || !idStr::Icmp( role, "rosh_dark" ) || !idStr::Icmp( role, "dkothos" ) ||
-					   !idStr::Icmp( role, "vkothos" ) ) ) {
+		if ( plan && ( infantry || !idStr::Icmp( role, "cultist_saber" ) || !idStr::Icmp( role, "rosh_dark" ) ||
+					   !idStr::Icmp( role, "dkothos" ) || !idStr::Icmp( role, "vkothos" ) ) ) {
 			const idStr speaker = profile.GetString( "snd" );
 			if ( !idGameDirPolicy::IsPortableSegment( speaker ) ) {
 				return false;
