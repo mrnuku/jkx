@@ -174,6 +174,25 @@ All 23 newly reviewed outcomes remain partial. Structure is direct in two, split
 - [Walker pursuit](../jkx-npc-source-inventory.md#implementation-npc-walker-pursuit) enforces an advance flag ignored by both retail SP implementations. [Vehicle transfer](../jkx-vehicle-source-inventory.md#implementation-vehicle-transfer) lacks the safe-side grace period.
 - [Troop targeting](../jkx-npc-source-inventory.md#implementation-npc-troop-target), [scepter attacks](../jkx-jedi-source-inventory.md#implementation-jedi-scepter-slam) and [MP model reset](../jkx-presentation-source-inventory.md#implementation-presentation-network-model-reset) document where JKX diverges in selection, execution or lifecycle.
 
+#### Unmapped source review, 2026-12-18
+
+The [dashboard](../jkx-sourcemap.md#unmapped-review) now separates a reviewed absence from an outstanding comparison. At `5cd67c8a1`, 844 responsibilities had 1,448 applicable variant assignments without a target. Of those, 210 already had all three reviews. The other 1,238 required 2,947 individual axis decisions. All prior completed assignments and unrelated variant records were checked against that revision.
+
+| Variant | Starting assignments | Newly mapped partial | Reviewed missing | Reviewed blocked | Still pending in this set |
+|---|---:|---:|---:|---:|---:|
+| JK2SP | 236 | 17 | 166 | 53 | 0 |
+| JK2MP | 196 | 18 | 113 | 65 | 0 |
+| JK3SP | 376 | 12 | 282 | 82 | 0 |
+| JK3MP | 640 | 20 | 408 | 212 | 0 |
+| Total | 1,448 | 67 | 969 | 412 | 0 |
+
+Counts use one assignment per responsibility and variant. A blocked outcome places the assignment in the blocked column even if another outcome is missing. The 1,381 assignments without targets stay visible. A new implementation or newly available dependency requires revisiting these negative findings. With no executable target they have no target fingerprint to invalidate automatically.
+
+- The 38 new mappings contain 82 target references to 57 distinct functions. Clangd 23.1.7 resolved all new references. The dashboard check reused previous results for unchanged sources. The register keeps a separate retail scope and indexes native files referenced by reviewed blocks, including inherited SDK, UI and BSE code.
+- Four prior missing assessments and 63 prior blockers have partial execution. Both multiplayer titles receive [pickup timing](../jkx-presentation-source-inventory.md#implementation-presentation-pickup-notice) and [score popups](../jkx-presentation-source-inventory.md#implementation-presentation-score-plum). The retained [quick chat wheel](../jkx-presentation-source-inventory.md#implementation-presentation-quick-chat) provides message selection without the Academy category menus.
+- Two [MP explosion feedback](../jkx-presentation-source-inventory.md#implementation-presentation-explosion-view) blockers became confirmed gaps. Thermal effects request attenuated shake, but the view callback only enables screen shake in SP. The MP controller pulse has a different result.
+- Other dependency examples include unsupported fighter profiles and absent server NPC activation. The review grants no full implementation or live qualification. Earlier runtime records retain their original scope.
+
 For JKX-first proposals retain the complete original `reverseDiscovery` evidence. Record the original ID in `reverseConsolidation` with its sorted decision definitions, four-variant crosswalk reference and canonical responsibility. Use `extension` only for additions with no retail decision to score. Link narrower adaptations to the existing decision they implement. Recheck the target when the definition set changes. A consolidated proposal retains its original name for traceability. The dashboard resolves it before counting pending proposals and registered decisions.
 
 Compare the observable decision with existing outcomes before adding weight. Preserve each original proposal in the register's `consolidation` index with its final target, crosswalk heading and original source definitions. A supporting definition may join an existing decision without changing that decision's reviewed blocks. Every original definition must remain connected to its target. Preserve variant differences and source evidence in the owning crosswalk.
