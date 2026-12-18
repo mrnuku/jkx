@@ -3854,7 +3854,9 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Choose a herd leader for free animals](#scope-npc-animal-herd)
 
-- **JK3SP** · partial · `src/game/jkx/jk3sp/vehicle/Animal.inl:jkxMount::AnimalUpdateLeader`. Unmounted AnimalDefault calls AnimalUpdateLeader, joining inside 800 units and retaining through 1000, then follows a shared trailing point (22410ad55). The retail global pack cap and full split logic differ. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+- **JK3SP** · partial · `src/game/jkx/jk3sp/vehicle/Animal.inl:jkxMount::AnimalUpdateLeader`. Unmounted AnimalDefault calls AnimalUpdateLeader, joining inside 800 units and retaining through 1000, then follows a shared trailing point (22410ad55). The retail global pack cap and full split logic differ. Bound through `npc.animal-herd.sp.candidate`.
+  - Direct structure, adapted call tree. Raven d71d53e and OpenJK maintain pack leaders, following a reassigned leader up the chain. RunPrePhysics calls AnimalDefault when unoccupied (22410ad55). AnimalUpdateLeader scans living free animals within 800 and retains a prior leader through 1000, skipping scripted, ridden or already following candidates instead of maintaining the retail pack list.
+  - `NPC_AnimalUpdateLeader → AnimalUpdateLeader / NPC_BSAnimal_Default → AnimalDefault`
 
 ### Implementation npc-animal-player-readiness
 
@@ -4655,7 +4657,9 @@ Additional variants reviewed against `2909bd671`
 
 [Combine local steering and formation movement](#scope-npc-steering)
 
-- **JK3SP** · partial · `src/game/jkx/jk3sp/vehicle/Animal.inl:jkxMount::AnimalDefault`. AnimalDefault combines leader seek, local separation, threat reactions and fallback AAS steering (22410ad55). This covers pack movement, not the full STEER actor context or all specialist forces. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+- **JK3SP** · partial · `src/game/jkx/jk3sp/vehicle/Animal.inl:jkxMount::AnimalDefault`. AnimalDefault combines leader seek, local separation, threat reactions and fallback AAS steering (22410ad55). This covers pack movement, not the full STEER actor context or all specialist forces. Bound through `npc.steering.sp.candidate`.
+  - Mixed structure, different call tree. Raven d71d53e and OpenJK wrap animal commands in STEER activation and deactivation. AnimalDefault (22410ad55, d7b1f6448) directly combines a cached leader point, speed-scaled seek, separation, flight from threats and stopping. Distant following uses WalkPathToGoal and local clearance checks. No generic steering context, cohesion or blocked-duration equivalence is established. SelectLeader is distinct from pack membership.
+  - `ClearActor → no equivalent identified / GetActor → no equivalent identified / Activate → no equivalent identified / Active → no equivalent identified / Blocked@1 → no equivalent identified / Blocked@2 → no equivalent identified / Cohesion → no equivalent identified / DeActivate → no equivalent identified / Evade → no equivalent identified / Flee → AnimalDefault / FollowLeader → AnimalFollowPoint, AnimalDefault / GoTo@1 → no equivalent identified / GoTo@2 → no equivalent identified / HasBeenBlockedFor → no equivalent identified / MatchSpeed → no equivalent identified / Path → AnimalDefault / Persue@1 → no equivalent identified / Persue@2 → no equivalent identified / Reached@1 → no equivalent identified / Reached@2 → no equivalent identified / Reached@3 → no equivalent identified / Seek → AnimalDefault / SelectLeader → no equivalent identified / Separation → AnimalSeparation / Stop → AnimalDefault / SetActor → no equivalent identified`
 
 Additional variants reviewed against `2909bd671`
 
@@ -4828,7 +4832,10 @@ Additional variants reviewed against `2909bd671`
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2SP, JK3SP** · partial · `src/game/jkx/sp/vehicle/Walker.inl:jkxMount::ATSTAttack`. ATSTAttack follows chaseEnemies beyond 128 units and routes toward the target via walker AAS (fe9822df5). No-target patrol uses a scripted goal rather than the full SCF_LOOK_FOR_ENEMIES branch. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+- **JK2SP, JK3SP** · partial · `src/game/jkx/sp/vehicle/Walker.inl:jkxMount::ATSTAttack`. ATSTAttack follows chaseEnemies beyond 128 units and routes toward the target via walker AAS (fe9822df5). No-target patrol uses a scripted goal rather than the full SCF_LOOK_FOR_ENEMIES branch. Bound through `npc.walker-pursuit.sp.candidate`.
+  - Split structure, adapted call tree. Raven 85f5846 and OpenJK compute advance outside 128 units but ATST_Hunt ignores that parameter and calls NPC_MoveToGoal. RunPrePhysics lets ATSTAttack scan on look_for_enemies, delegate empty targets to ATSTPatrol and route chaseEnemies via walker AAS (fe9822df5). JKX gates forward pursuit on the 128-unit test and shares scripted patrol goals with idle.
+  - JK3SP. Raven d71d53e and OpenJK compute advance outside 128 units but ATST_Hunt ignores that parameter and calls NPC_MoveToGoal. RunPrePhysics lets ATSTAttack scan on look_for_enemies, delegate empty targets to ATSTPatrol and route chaseEnemies via walker AAS (fe9822df5). JKX gates forward pursuit on the 128-unit test and shares scripted patrol goals with idle.
+  - `NPC_BSATST_Default → ATSTAttack, ATSTPatrol`
 
 ### Implementation npc-wampa-attack
 
