@@ -21,14 +21,14 @@ Excluded parser captures named `if` in column order: 0, 3, 1, 9. Inactive defini
 
 ## Responsibility discovery
 
-Discovery counts eligible retail definitions with a reviewed mapping, a supporting role, a verified native owner or a justified exclusion. New proposals and unresolved definitions stay in scope. Assigned but unreviewed sources remain unresolved. Each definition counts once.
+Discovery counts eligible retail definitions with a reviewed mapping, a supporting role, a verified native owner or a justified exclusion. New proposals and unresolved definitions stay in scope. Assigned but unreviewed sources remain unresolved. Each definition counts once. Native here counts standalone replacements only. Mapped Q4 and mixed decisions appear under [decision ownership](#decision-ownership).
 
 | Variant | Eligible | Mapped | Supporting | Native | Excluded | New | Unresolved | Discovery |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| JK2SP | 3,504 | 536 | 1 | 0 | 0 | 1 | 2,966 | 15.3% |
-| JK2MP | 3,382 | 375 | 1 | 7 | 0 | 1 | 2,998 | 11.3% |
-| JK3SP | 4,675 | 566 | 1 | 0 | 0 | 1 | 4,107 | 12.1% |
-| JK3MP | 6,006 | 618 | 1 | 0 | 0 | 1 | 5,386 | 10.3% |
+| JK2SP | 3,504 | 536 | 2 | 4 | 0 | 2 | 2,960 | 15.5% |
+| JK2MP | 3,382 | 375 | 4 | 4 | 0 | 1 | 2,998 | 11.3% |
+| JK3SP | 4,675 | 566 | 2 | 4 | 1 | 2 | 4,100 | 12.3% |
+| JK3MP | 6,006 | 618 | 5 | 3 | 0 | 1 | 5,379 | 10.4% |
 
 ### Registered progress by subsystem
 
@@ -47,11 +47,11 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 | Weapon | 25.9% · 83.3% · 0.0% | 49.2% · 71.7% · 0.0% | 24.7% · 75.0% · 0.0% | 39.0% · 50.0% · 0.0% |
 | Force | N/A · 43.5% · 0.0% | 69.4% · 30.0% · 0.0% | N/A · 46.4% · 0.0% | 64.2% · 18.8% · 0.0% |
 | Mission | 6.6% · 79.6% · 0.0% | N/A · 0.0% · N/A | 8.8% · 69.0% · 0.0% | 2.7% · 0.0% · N/A |
-| Network | 4.5% · N/A · N/A | 14.1% · 72.7% · 0.0% | 5.0% · N/A · N/A | 13.4% · 33.3% · 0.0% |
+| Network | 11.9% · N/A · N/A | 14.1% · 72.7% · 0.0% | 12.5% · N/A · N/A | 13.4% · 33.3% · 0.0% |
 | Modes | 40.0% · N/A · N/A | 19.5% · 23.1% · 0.0% | 40.0% · N/A · N/A | 25.0% · 30.8% · 0.0% |
-| Bots | N/A · N/A · N/A | 6.6% · 33.3% · 0.0% | N/A · N/A · N/A | 5.9% · 20.7% · 0.0% |
+| Bots | N/A · N/A · N/A | 6.6% · 33.3% · 0.0% | N/A · N/A · N/A | 6.7% · 20.7% · 0.0% |
 | Vehicle | 10.0% · 50.0% · 0.0% | N/A · N/A · N/A | 6.3% · 75.0% · 0.0% | 5.1% · 0.0% · N/A |
-| All | 15.3% · 75.8% · 0.0% | 11.3% · 42.4% · 0.0% | 12.1% · 54.7% · 0.0% | 10.3% · 18.8% · 0.0% |
+| All | 15.5% · 75.8% · 0.0% | 11.3% · 42.4% · 0.0% | 12.3% · 54.7% · 0.0% | 10.4% · 18.8% · 0.0% |
 
 ## Subsystems
 
@@ -300,7 +300,7 @@ Shared edit means identical SP bodies changed to another identical pair. Diverge
 
 The detailed function indexes, source links, ownership tables and per-outcome evidence are local reports in `.tmp/sourcemap/`. The two campaign and multiplayer logs preserve historical observations. Record new evidence by responsibility in the register and the affected subsystem.
 
-Run `--discover` to refresh `.tmp/sourcemap/discovery.json` and the linked review queue in `.tmp/sourcemap/discovery.md` independently of the live block check. The local file lists every eligible definition by variant, path, symbol and overload. Its queue groups pending definitions by file stem and function name. Candidate callers use unambiguous lexical names within one variant. Review the actual dispatch before assigning credit.
+Run `--discover` to refresh `.tmp/sourcemap/discovery.json` and the linked review queue in `.tmp/sourcemap/discovery.md` independently of the live block check. Start with `.tmp/sourcemap/native.md` for direct Q4 and mixed ownership leads, then caller leads. The local file lists every eligible definition by variant, path, symbol and overload. Its queue groups pending definitions by file stem and function name. Candidate callers use unambiguous lexical names within one variant. Review the actual dispatch before assigning credit.
 
 Edit the [register](../../tools/jkx/sourcemap.json). From the repository root with the local reference trees and inventory parser dependencies installed, run
 
