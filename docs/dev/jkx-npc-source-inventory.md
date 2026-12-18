@@ -977,7 +977,7 @@ OpenJK Academy SP discards the unused normalization result. The source comment c
 
 ### Npc galak
 
-**JK2SP** Spawn initializes armor. AdjustHealthByDamage consumes the shield-breaking strike and Think requires clearance before recharge. The depletion hit cannot spill into health. Generator damage can prevent a new shield. Campaign attack sequencing remains blocked.
+**JK2SP** Spawn initializes armor. AdjustHealthByDamage consumes the shield-breaking strike and Think requires clearance before recharge. The depletion hit cannot spill into health. Generator damage can prevent a new shield. The full campaign outcome is separate from the verified shield. Raven 85f5846 and OpenJK codeJK2 NPC_BSGM_Attack switch to beam or lob based on generator damage, range and noLob timing. jkxGalakMech::Think (1ec7b49d0) only restores the shield on clearance and calls jkxNPC::Think. The dedicated attack loop and doom_shields encounter chain are absent.
 
 **JK3MP** The d71d53e dispatcher asserts on GALAKMECH. OpenJK calls NPC_BSGM_Default. Missing relative to OpenJK. An Outcast shield implementation does not supply an Academy MP encounter.
 

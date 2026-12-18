@@ -4655,8 +4655,8 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 ### Review saber-throw
 
-- **JK2MP** · Reject active optical zoom · blocked. RunSaberThrow lacks an explicit optics predicate. Outcast BinocularWeaponAllowed disallows a drawn saber and weapon switching clears scope. Establish a reachable overlap before requiring a separate launch rejection. [Prior evidence](../../tools/jkx/jk2mp_crosswalk.txt)
 - **JK3MP** · Reject active optical zoom · missing. BinocularWeaponAllowed permits the Academy saber. RunSaberThrow processes BUTTON_ZOOM and the blade mask without checking predicted.usingBinoculars, leaving active optics outside its rejection conditions. [Prior evidence](#saber-throw)
+- **JK2MP** · Reject active optical zoom · implemented. Raven 85f5846 ItemUse_Binoculars rejects WP_SABER or an unready weapon and PM_Weapon clears zoom for a saber. bg_saber.c checks throw eligibility without another zoom test. JKX 819742df6 enforces the exclusion in UseBinoculars and ScopeZoom via BinocularWeaponAllowed. Disruptor scope resets on other weapons and ReadFromSnapshot discards stale outgoing binoculars. RunSaberThrow requires a ready saber. This is upstream mutual exclusion on ordinary inputs, not an explicit throw veto or network interruption test. [Prior evidence](../../tools/jkx/jk2mp_crosswalk.txt)
 
 ### Review saber-clash
 

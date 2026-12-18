@@ -132,6 +132,8 @@ Academy SP uses the map title to select Mission, Weapons and Force. Tab opens an
 
 ### Deferred Academy Moves page
 
+The fourth page is absent by design in 54e09ae3c. Raven d71d53e code/ui/ui_main.cpp and OpenJK 260c59c2 find datapadMovesMenu and bind the selected move animation. jkxDatapad::UpdateDatapadSelection redirects page 2 to Mission and blanks its tab, navigation skips it, and DrawJK3 has no preview. Existing three-page evidence remains valid. [Original qualification](jkx-sp-sourcemap.md#academy-classic-datapad)
+
 With Academy saber support, restore the Moves tab for Acrobatics, Fast, Medium, Strong, Dual and Staff. Check learned-style availability, localized instructions, preview model and animation, hilt and blade attachments, and jump, roll and saber sounds. Until then neither mouse nor keyboard selects that page.
 
 ### Classic HUD qualification on 12 December 2026
