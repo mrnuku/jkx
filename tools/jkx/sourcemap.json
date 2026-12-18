@@ -76524,7 +76524,7 @@
             "game/NPC_behavior.cpp:NPC_BSFollowLeader"
           ],
           "classification": "specialized",
-          "notes": "N03 separates follow, back-away, visibility and opponent decisions for Jan. This does not establish obstacle recovery.",
+          "notes": "N03 separates follow, back-away, visibility and opponent decisions for Jan. Kejim reassignment steering, holding above a ravine and resuming follow verified on Vulkan 2026-12-18. General obstacle recovery remains open.",
           "status": {
             "distance": "implemented",
             "alert": "implemented",
@@ -76593,7 +76593,7 @@
           "reviewed": [
             "game/NPC_behavior.cpp:NPC_BSFollowLeader"
           ],
-          "notes": "N03 Mixed escort spacing and repeated alerts verified. Ranged follower timing and saber pursuit have separate dispatch. Kothos actor hooks pending.",
+          "notes": "N03 Mixed escort spacing and repeated alerts verified. Yavin1b bridge save verified the shared step-limited AAS descent on Vulkan 2026-12-18. Ranged follower timing and saber pursuit have separate dispatch. Kothos actor hooks pending.",
           "status": {
             "distance": "implemented",
             "alert": "implemented",
