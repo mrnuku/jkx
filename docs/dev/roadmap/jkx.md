@@ -28,13 +28,30 @@ The third pass brings the register to 210 responsibilities. It expands squad and
 
 The fourth pass reaches 330 responsibilities. The [Outcast crosswalk coverage table](../jkx-sourcemap.md#outcast-crosswalk-coverage) tracks assignments for each numbered SP report and the MP semantic crosswalk. All 497 distinct paired SP definitions and 175 mapped MP definitions have assignments. The network, match rules and bot reports also supply unnumbered findings on replay, respawn, scoring and route choices. Use the audit export to review unassigned definitions outside the structured pairings. Keep Academy name matches unresolved until their callers and decisions have been compared.
 
-For each new entry, give the parent a stable ID and every variant the same outcome keys. Record retail definitions as `relative/path:symbol` and the implementation as `src/path:Class::Method`. Append `@line` only for ambiguous definitions. List explicitly reviewed symbols in `reviewed`. A candidate link alone earns no review credit. Use `recorded` for historical gameplay, `passed` for a verified baseline, and `failed` or `stale` when evidence no longer holds.
+### Responsibility discovery
+
+The first four-variant discovery pass expands 420 entries to 426. Starting shields, Howler pursuit, Howler leaps, blast exposure and falloff, jump pads and teleporters add previously unscored decisions. The new denominator reflects scope discovery. No gameplay changed during this pass.
+
+Refresh the [source index and discovery queue](../jkx-sourcemap.md#reproduction). Start with `queue` in `.tmp/sourcemap/discovery.json`. Look up each member in `definitions` for its source file, line, variant, subsystem, existing assignments, crosswalk pairings and candidate callers. The queue prioritizes proposals and multi-variant groups. Grouping by file stem and name can miss renamed or split counterparts. Lexical callers omit ambiguous names and indirect dispatch. Check both the retail caller and the actual JKX consumer before deciding.
+
+For each new entry, give the parent a stable ID and every variant the same outcome keys. Record retail definitions as `relative/path:symbol` and the implementation as `src/path:Class::Method`. Append a one-based overload ordinal such as `@2` for ambiguous definitions. List explicitly reviewed symbols in `reviewed`. A candidate link alone earns no review credit. Use `recorded` for historical gameplay, `passed` for a verified baseline, and `failed` or `stale` when evidence no longer holds.
+
+Each active definition has one discovery disposition. A reviewed assignment is mapped even when its gameplay is missing. Import reviewed JK2MP native replacements from the crosswalk when no assignment exists. Other functions default to unresolved. For an unassigned definition use `discovery[variant]["relative/path:symbol"]` in the register. Each rule requires `disposition`, a nonempty `reason` and a report `evidence` link with a heading.
+
+| Disposition | Additional field | Review action |
+|---|---|---|
+| supporting | `parent` | Identify the applicable responsibility that consumes this helper. |
+| native | `owner` | Resolve a concrete Q4 symbol and document why the engine owns this decision. |
+| excluded | None | Explain why this definition lies outside the variant's intended scope. |
+| new | `proposal` | Suggest a subsystem-qualified ID. Replace the rule with a scored assignment after review. |
+
+Discovery credit accounts for definitions only. A helper, exclusion or native disposition adds no outcome weight. Keep independently observable native decisions in the responsibility register. An unreviewed assignment or new proposal blocks scope approval. Historical evidence and forecasts cannot establish current verification.
 
 After reviewing every assignment and exclusion, copy the variant's audit scope hash into `approvedScope`. For the next comparison retain the old hash and exact implemented weight in `previous` under that variant as `scope` and `implemented`. A changed denominator requires a fresh review. The dashboard suppresses the delta across different scopes.
 
 1. **Define the input.** Maintain a versioned responsibility register under `tools/jkx/` keyed by stable behavior ID and variant. Record subsystem, parent weight, applicability and reason, retail revision and pairing references, JKX owner, ownership classification, required outcomes, implementation status, remaining branches, fixture and gameplay evidence with revision. Preserve historical IDs across file moves.
 2. **Pilot the mapping.** Start with bot navigation, Force jump and saber contact. Include a shared decision, a title override and a native Q4 service. Map many functions to one outcome or one function to multiple outcomes as appropriate. Reconcile overlapping scopes in the JK2MP report. Its 141 counterparts among 360 selected definitions measure source relationships only.
-3. **Establish scope.** Extend the inventory tooling to associate every indexed retail gameplay definition with a responsibility or a reviewed exclusion. Track inactive code, duplicate definitions and unknown ownership separately. Review all four variants before freezing weights and scope. Publish counts and gaps while a baseline is incomplete. Withhold percentages for incomplete variants.
+3. **Establish scope.** Associate every indexed retail gameplay definition with a responsibility or a reviewed disposition. Track inactive code, duplicate definitions and unknown ownership separately. Review all four variants before freezing weights and scope. Publish counts and provisional registered rates while a baseline is incomplete. Withhold milestone percentages for incomplete variants.
 4. **Generate the view.** Render `docs/dev/jkx-sourcemap.md` from the register in a maintained Python command with write and check modes. Show JK2SP, JK2MP, JK3SP and JK3MP side by side for each subsystem. Include denominators, open weight, blocked items, evidence links, baseline revision and change since the previous baseline. Link the generated view from the gameplay inventory once available.
 5. **Validate.** Check duplicate credit, invalid statuses, unassigned definitions, broken references, unsupported exclusions, missing evidence, stale output and weight drift. Test split and merged responsibilities, a native implementation, a partial port, an unresolved branch, a zero denominator and a regression. Regeneration from identical inputs must produce identical output.
 
