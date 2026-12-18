@@ -339,8 +339,10 @@ void jkxNPC::ApplyScriptMoveSpeed( idVec3 &delta ) const {
 	}
 	// NPC_BSFollowLeader uses NPC_SlideMoveToGoal: view yaw can track an
 	// opponent while the legs carry the actor along the avoidance path.
-	const bool escort =
-		FollowingLeader( ) && move.moveCommand == MOVE_TO_ENTITY && move.goalEntity == leader && !aifl.scripted;
+	// Reassigning a leader during temporary stand guard also starts a follow
+	// move. Keep its root motion on the path while the actor turns around.
+	const bool escort	= move.moveCommand == MOVE_TO_ENTITY && move.goalEntity == leader && !aifl.scripted &&
+						  ( FollowingLeader( ) || DefaultLeaderIdle( ) );
 	const bool watching = CinematicOrder( ) && aifl.scripted && spawnArgs.GetInt( "watch_target_id" );
 	// Infantry can keep aiming at an enemy while moving to a squad combat point.
 	const bool movingToCover =

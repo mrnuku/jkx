@@ -1169,6 +1169,11 @@ def main() -> None:
             """script 'sys.println("REASSIGNED_GUARD " + $escort.getFloatKey("temporaryStandGuard"))'""",
             """script '$escort.jkxSetActor("SET_BEHAVIOR_STATE", 2)'""", "waitMsec 500",
             """script 'sys.println("FOLLOW_ORDER " + $escort.getKey("behavior") + " " + $escort.getFloatKey("temporaryStandGuard"))'""",
+            # Kyle is still in noclip. Leave the platform horizontally, then return
+            # on its opposite side so a permanently stalled follower cannot pass.
+            "echo ESCORT_ABYSS", "setviewpos 74 -2108 8 60", "waitMsec 200", "testMission player1",
+            *(["waitMsec 500", "testMission escort"] * 12),
+            "setviewpos 500 -1796 8 180", "waitMsec 4500", "testMission escort",
         ]
     if args.search_reload:
         label = "kejim-search-reload"
@@ -1689,7 +1694,8 @@ void startRaisedJump() {
                          ["+set", "com_showFPS", "1", "+set", "com_showLightCount", "1",
                           "+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                           "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
-                          "+exec", "configs/" + config.name], 340 if args.lost_enemy or args.exterior_alarm_generator else 180, visible=True)
+                          "+exec", "configs/" + config.name], 340 if args.lost_enemy or args.exterior_alarm_generator else 180,
+                         visible=True, render_api="vulkan" if args.escort else "gl")
     if args.escort_protection:
         protected, marker, released = log.partition("\nRELEASED")
         if args.academy_escort and "name=escort mission=jk2 effective=jk3" not in protected:
@@ -2502,6 +2508,7 @@ void startRaisedJump() {
             print(f"{clip} channel {channel}: {during:.1f} units during attack, {after:.1f} after leg release")
         return
     if args.escort:
+        log, _, abyss = log.partition("ESCORT_ABYSS")
         origins = [tuple(map(float, xyz.split())) for xyz in re.findall(
             r"testMission: name=escort health=[1-9]\d* .*? origin=\(([^)]+)\)", log)]
         player = re.search(r"testMission: name=player1 .*? origin=\(([^)]+)\)", log)
@@ -2518,6 +2525,14 @@ void startRaisedJump() {
                 or "REASSIGNED_GUARD 1" not in log or math.dist(origins[6], origins[7]) > 2
                 or math.dist(origins[7], origins[8]) < 100):
             raise RuntimeError(f"Follower did not guard after leader loss and clear the temporary state on reorder: {origins[6:]}")
+        hover = re.search(r"testMission: name=player1 .*? contents=0 origin=\(([^)]+)\)", abyss)
+        samples = [tuple(map(float, xyz.split())) for xyz in re.findall(
+            r"testMission: name=escort health=[1-9]\d* .*? origin=\(([^)]+)\)", abyss)]
+        if not hover or math.dist(tuple(map(float, hover[1].split())), (74, -2108, -59.5)) > 4:
+            raise RuntimeError("Kyle did not reach the noclip position over the drop")
+        if len(samples) != 13 or min(p[2] for p in samples) < -80 or math.dist(samples[-1], (500, -1796, -64)) > 110:
+            raise RuntimeError(f"Jan fell or failed to follow Kyle back on the platform: {samples}")
+        print(f"Jan stayed on the platform during noclip and returned to {samples[-1]}.")
         print(f"Jan resumed following for {math.dist(origins[4], origins[5]):.1f} units after the wait order.")
         print(f"Jan approached {math.dist(origins[0], origins[1]):.1f} units and held below Kyle.")
         return

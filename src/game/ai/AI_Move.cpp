@@ -1424,6 +1424,44 @@ bool idAI::MoveToEnemy( void ) {
 	return StartMove ( MOVE_TO_ENEMY, moveTarget, areaNum, enemy.ent, NULL, 8.0f );
 }
 
+// AAS can classify a step down onto a slope as a ledge. Check the entire
+// fallback route before sending a follower towards a potentially unsafe drop.
+static bool FollowStepPath( const idAAS *aas, aasPath_t &path, int areaNum, const idVec3 &origin, int goalAreaNum,
+							const idVec3 &goal, int travelFlags, float stepHeight ) {
+	if ( !areaNum || !goalAreaNum || stepHeight <= 0.0f || ( travelFlags & ( TFL_WALKOFFLEDGE | TFL_FLY ) ) ) {
+		return false;
+	}
+	travelFlags |= TFL_WALKOFFLEDGE;
+	idVec3 start = origin;
+	aas->PushPointIntoAreaNum( areaNum, start );
+	int	   current = areaNum;
+	idVec3 point   = start;
+	// Bound work on disconnected or cyclic routes during a follow update.
+	for ( int i = 0; i < 128 && current != goalAreaNum; i++ ) {
+		idReachability *reach = NULL;
+		int				time;
+		if ( !aas->RouteToGoalArea( current, point, goalAreaNum, travelFlags, time, &reach ) || !reach ) {
+			return false;
+		}
+		if ( reach->travelType == TFL_WALKOFFLEDGE ) {
+			const idVec3 step = reach->start - reach->end;
+			if ( step.z < 0.0f || step.z > stepHeight || step.ToVec2( ).LengthSqr( ) > Square( stepHeight ) ) {
+				return false;
+			}
+		}
+		current = reach->toAreaNum;
+		point	= reach->end;
+	}
+	if ( current != goalAreaNum || !aas->WalkPathToGoal( path, areaNum, start, goalAreaNum, goal, travelFlags ) ) {
+		return false;
+	}
+	// Once at the edge, steer onto the support below instead of stopping at the lip.
+	if ( path.type == PATHTYPE_WALKOFFLEDGE && ( path.moveGoal - origin ).ToVec2( ).LengthSqr( ) < Square( 32.0f ) ) {
+		path.moveGoal = path.secondaryGoal;
+	}
+	return true;
+}
+
 /*
 =====================
 idAI::MoveToEntity
@@ -1467,8 +1505,13 @@ bool idAI::MoveToEntity( idEntity *ent, float range ) {
 		}
 		aas->PushPointIntoAreaNum( areaNum, pos );
 
-		if ( !PathToGoal( path, PointReachableAreaNum( myOrigin ), myOrigin, areaNum, pos ) ) {
-			return false;
+		const int fromArea = PointReachableAreaNum( myOrigin );
+		if ( !PathToGoal( path, fromArea, myOrigin, areaNum, pos ) ) {
+			if ( ent != leader.GetEntity( ) || aifl.scripted || FollowDistance( ) <= 0.0f ||
+				 !FollowStepPath( aas, path, fromArea, myOrigin, areaNum, pos, move.travelFlags,
+								  physicsObj.GetMaxStepHeight( ) ) ) {
+				return false;
+			}
 		}
 		cachedMovePathTime = gameLocal.time;
 		cachedMovePathToArea = areaNum;
@@ -2296,6 +2339,11 @@ bool idAI::GetMovePos( idVec3 &seekPos, idReachability** seekReach ) {
 		} else {
 			areaNum	= PointReachableAreaNum( org );
 			hasPath = PathToGoal( path, areaNum, org, move.toAreaNum, move.moveDest );
+			if ( !hasPath && move.moveCommand == MOVE_TO_ENTITY && leader && move.goalEntity == leader &&
+				 !aifl.scripted && FollowDistance( ) > 0.0f ) {
+				hasPath = FollowStepPath( aas, path, areaNum, org, move.toAreaNum, move.moveDest, move.travelFlags,
+										  physicsObj.GetMaxStepHeight( ) );
+			}
 		}
 		if ( hasPath ) {
 			seekPos = path.moveGoal;
