@@ -7759,6 +7759,578 @@
       "decision": "Outside a crossing conflict JKX releases throttle and turbo for a destination behind the pilot unless holding direction, flanking, avoiding, flying or ramming. This is a native-navigation adaptation of Pilot_Steer_Vehicle.",
       "proposal": true,
       "digest": "3296ba49728ea5bfd6c8db3aff4e7731e67233d2367d545db6b545084d054013"
+    },
+    {
+      "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::BindVoiceProfile",
+      "responsibility": "presentation.custom-sound",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "27578ecdcd30",
+      "caller": "idAI::Spawn",
+      "decision": "Resolve voice_profile into pain, death and chatter cue bindings before playback. The campaign path substitutes converted profiles for CG_RegisterCustomSounds and skips MP.",
+      "digest": "4aff3fa82c70825edc97be27ac4d20d5c39060915cb2ba7c7af730d0fb74473b"
+    },
+    {
+      "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::PlayNumberedVoice",
+      "responsibility": "presentation.custom-sound",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "42a4c33cc4f7",
+      "caller": "jkxJedi::VictorySpeech",
+      "decision": "Resolve numbered lines against the converted sound shader, falling back to its first sample. Unlike CG_RegisterCustomSounds this decision happens after chatter suppression.",
+      "digest": "d36db5661ba7be23fc362954ef364dda04c0cfed9733f6436ead3c39434bda9f"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/Character.cpp:CharacterSound",
+      "responsibility": "presentation.custom-sound",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "dd9d65f364fe",
+      "caller": "idEntity::Event_StartSoundShader",
+      "decision": "Remap sound/jk3 paths through the speaking Jaden or local player voice profile, retaining unmatched names. This extends CG_CustomSound-style model resolution to script sound paths.",
+      "digest": "8d1241fb5bbc529447c2dee4614aa7d87a81dd69567d8f4965c214cca658ee49"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/script/Campaign.cpp:Label",
+      "responsibility": "presentation.proportional-text",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "2a39232e5304",
+      "caller": "selectionView_t::Statistics",
+      "decision": "Center measured glyph advances or shrink them to fit the selection rectangle. A menu-specific alternative to CG_DrawProportionalString, limited to converted byte glyphs.",
+      "digest": "6a16b97dfd6be25f9db4e6641ceede681b1c0be06bbde0145db20612f32d69bc"
+    },
+    {
+      "target": "src/game/jkx/mp/hud/HudState.cpp:jkxHudState::jkxHudState",
+      "responsibility": "presentation.reticle",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "8fb24a07ea63",
+      "caller": "idPlayer::DrawReticle",
+      "decision": "Combine the target’s active trick deadline and the local client bit before allowing a name and team tint, matching the role of CG_IsMindTricked. No claim about snapshot completeness.",
+      "digest": "efa2dafcf4ec11238412e1290ce15800c9fc2d60b4d0b01ae4901c5419d88393"
+    },
+    {
+      "target": "src/game/jkx/sp/script/Score.cpp:StartMapScore",
+      "responsibility": "mission.score-start",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "e8c93c1036ea",
+      "caller": "idWorldspawn::Event_StartScore",
+      "decision": "Select an authored score_map or normalized map name and spawn one controller only when a title-qualified profile exists. This precedes G_DynamicMusicUpdate and ignores MP.",
+      "proposal": true,
+      "digest": "4498d03ae69d092ec340db377fa61e52967b3cdb3f549967dc5543e46b9839a1"
+    },
+    {
+      "target": "src/game/jkx/sp/script/Score.cpp:jkxScore::HostileThreat",
+      "responsibility": "mission.score-threat",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "e8c93c1036ea",
+      "caller": "jkxScore::DynamicMusicUpdate",
+      "decision": "Poll live enemy AI within 2048 units and in player PVS for combat against player or ally. G_DynamicMusicUpdate has more threat tests. This automatic choice is independent of forced music.",
+      "proposal": true,
+      "digest": "7019ed0af4631201573826b59a96c787bb79dd5a072b9915554b3f714f4b62c5"
+    },
+    {
+      "target": "src/game/jkx/sp/script/Score.cpp:jkxScore::PassedExit",
+      "responsibility": "mission.score-exit",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "e8c93c1036ea",
+      "caller": "jkxScore::DynamicMusicUpdate",
+      "decision": "Choose the closest passed music marker within 300 ms across a loop wrap, excluding markers from before playback. Compare Music_AllowedToTransition rather than forced ICARUS requests.",
+      "proposal": true,
+      "digest": "7845336ef24c77847032a351fd3c46999cfba93fa08399ad92b8f251ef03c5a2"
+    },
+    {
+      "target": "src/game/jkx/sp/script/Score.cpp:jkxScore::Play",
+      "responsibility": "mission.score-crossfade",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "e8c93c1036ea",
+      "caller": "jkxScore::PlayLoop",
+      "decision": "Seek converted loop cues with sound diversity and crossfade native channels only after successful start. Missing or silent shaders defer retry for one second. This executes dynamic track transitions.",
+      "proposal": true,
+      "digest": "7299f44ff58ced2ff7bea96549757e9c53ffdb6eee40ee1b07bd7e336711249d"
+    },
+    {
+      "target": "src/game/jkx/hud/ClassicHud.cpp:jkxClassicHud::DrawClassicHud",
+      "responsibility": "presentation.classic-dispatch",
+      "variants": [
+        "jk2sp",
+        "jk3sp",
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "827730f2258c",
+      "caller": "idPlayer::DrawHUD",
+      "decision": "Route Classic drawing by campaign or match variant. Reject datapad requests in MP and pass no boss there. This is JKX policy around the separate retail CG_DrawHUD paths.",
+      "proposal": true,
+      "digest": "4e9465d8faddfe5664519c332009e5c781a510c952bfadbc9c738688afbe564f"
+    },
+    {
+      "target": "src/game/jkx/hud/ClassicHud.cpp:jkxClassicHud::DrawClassicHealthMeter",
+      "responsibility": "presentation.boss-frame",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "006df8bd24a2",
+      "caller": "jkxClassicHud::DrawHUDJK2",
+      "decision": "Draw a clamped, inverted top-center AT-ST frame for a designated boss. Both SP HUDs call this branch. It does not implement Academy CG_DrawHealthBars over world actors.",
+      "proposal": true,
+      "digest": "dda0d9a195d5beeda13907d4e6e521fc9a206a4eac8f0eb41fcb97e6410998d7"
+    },
+    {
+      "target": "src/game/jkx/hud/ClassicHud.cpp:jkxClassicHud::MissionInfoFlashTime",
+      "responsibility": "presentation.objective-notice",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "37369158b0c6",
+      "caller": "UpdateObjectiveNotice",
+      "decision": "Clamp the cg_missionInfoFlashTime duration to nonnegative milliseconds for the SP objective notice. Both retail cg_draw implementations set an independent mission flash deadline.",
+      "proposal": true,
+      "digest": "9c6af2d96bfb2e027b6dbbeaf7ff769951263d5cec5fd264708b18434ad86bfb"
+    },
+    {
+      "target": "src/game/jkx/hud/ClassicHudJK3.cpp:SaberStyleIcon",
+      "responsibility": "presentation.dials",
+      "variants": [
+        "jk3sp",
+        "jk3mp"
+      ],
+      "commit": "827730f2258c",
+      "caller": "jkxClassicHud::DrawHUDJK3",
+      "decision": "Group Tavion with fast, dual and staff with medium, Desann with strong. CG_DrawSaberStyle chooses the icon independently of style legality.",
+      "digest": "cf65aed810423553928b1b91caef3e7bb23be978f7d4ef0ff55328a28189bd79"
+    },
+    {
+      "target": "src/game/jkx/hud/ClassicHudJK3.cpp:jkxClassicHud::InventoryCommand",
+      "responsibility": "presentation.inventory-command",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "006df8bd24a2",
+      "caller": "idGameLocal::InitConsoleCommands",
+      "decision": "Restrict campaign invuse and cycling to a living Academy Classic player outside cinematics and the datapad. Skip unavailable items and dispatch the selected command. MP delegates to its own handlers.",
+      "proposal": true,
+      "digest": "6d7c4677950dd04343c436164356b36a5d4ca8f248f89358897d34afc0029eed"
+    },
+    {
+      "target": "src/game/jkx/hud/ClassicHudJK3.cpp:jkxClassicHud::DrawVehicleHud",
+      "responsibility": "presentation.vehicle-gauges",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "6d87023fa240",
+      "caller": "idPlayer::DrawHUD",
+      "decision": "Use the mount title for the combined rider and AT-ST health fraction or Academy vehicle gauges. The Academy turbo strip tests elapsed recharge. Compare CG_DrawVehicleHud separately from driver physics.",
+      "proposal": true,
+      "digest": "6d1d69f55445c39e98bb00a72fc3b0944ce55afcc7d34016c2c9bd69f2ce3953"
+    },
+    {
+      "target": "src/game/jkx/hud/ClassicHudJK2.cpp:jkxClassicHud::DrawClassicEmplaced",
+      "responsibility": "presentation.emplaced-health",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "362895d1ab0c",
+      "caller": "idPlayer::DrawHUD",
+      "decision": "Choose gun health for a damageable emplacement and rider health otherwise. Compare Outcast EF_LOCKED_TO_WEAPON and Academy CG_DrawEmplacedGunHealth independently of gun camera positioning.",
+      "proposal": true,
+      "digest": "9c83da262b5fd298029f4c7421d5417ef544d91920549aa52b2c7426b40998a2"
+    },
+    {
+      "target": "src/game/jkx/sp/hud/Datapad.cpp:jkxDatapad::UpdateMissionPage",
+      "responsibility": "presentation.datapad",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "0386afd17c4a",
+      "caller": "idPlayer::UpdateObjectiveInfo",
+      "decision": "Clamp a three-row mission list and place active objectives before completed entries. The datapad receives native inventory and retained screenshots, independently of objective mutation.",
+      "digest": "fa18aa4dd08dcc26a5adc78bb759ca437100b0b8381b2d042ad1b8690bdd0644"
+    },
+    {
+      "target": "src/game/jkx/jk2sp/camera/SecurityViewCamera.cpp:jkxSecurityViewCamera::NextCamera",
+      "responsibility": "mission.security-view",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "23a03b78d2a7",
+      "caller": "idPlayer::ApplySecurityCameraInput",
+      "decision": "Follow only a named available security camera. Invalid targets end the chain and the input owner handles self-links by resetting the delay. Compare camera_use.",
+      "digest": "2afd109295476f3cab0ae0c62aa27e3b45d3cc2115487c50fc6212e4fa4682b0"
+    },
+    {
+      "target": "src/game/jkx/jk2sp/camera/SecurityViewCamera.cpp:jkxSecurityViewCamera::Killed",
+      "responsibility": "mission.camera-destruction",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "23a03b78d2a7",
+      "caller": "idEntity::ApplyDamage",
+      "decision": "On lethal damage disable further hits, release the private view and activate the authored close target with the attacker. Compare camera_die separately from a voluntary exit.",
+      "proposal": true,
+      "digest": "7546caaab8a56f2732c61b18303b600f90742b451a352736ca0e6ca193dd11a0"
+    },
+    {
+      "target": "src/game/jkx/jk2sp/camera/MouseCamera.cpp:jkxMouseCamera::UpdateCommand",
+      "responsibility": "mission.remote-view",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "23a03b78d2a7",
+      "caller": "idPlayer::ApplyRemoteMouseInput",
+      "decision": "Consume signed command-angle deltas and clamp pitch to 75 degrees either side of level. Timed control forwards NPC commands while the ground droid receives yaw, forward speed and run state.",
+      "digest": "43c55e6bf1830b22b65246dc6cbea7fb645eadbb9c73cd85b53e0ce29bd79daa"
+    },
+    {
+      "target": "src/game/jkx/sp/script/ScriptRunner.cpp:jkxScriptRunner::Event_SetUseScript",
+      "responsibility": "mission.runner-switch",
+      "variants": [
+        "jk2sp"
+      ],
+      "commit": "23a03b78d2a7",
+      "caller": "FormatUseScriptSwitch → jkxSetUseScript",
+      "decision": "Restrict SET_USESCRIPT to converter-enabled crystal callbacks and a validated alternate function or disable request. This does not support arbitrary replacement of BSET_USE.",
+      "proposal": true,
+      "digest": "4ff2cc804ae05b1d8035bd659523c1a8816348c3ed4d24775ba1e839c7b4f02a"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/script/Campaign.cpp:ForceStatus",
+      "responsibility": "mission.alignment-summary",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "2f656ea6c93c",
+      "caller": "SummaryPage",
+      "decision": "Default to neutral with no allocated powers, otherwise bin the light share of eight powers into five ranges for the Kyle or Luke line. UI_CalcForceStatus supplies the comparison, independent of scripted allegiance changes.",
+      "proposal": true,
+      "digest": "448611118708838d321d060def97406c3e4d32c243c03532e0542e1090dbbd36"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/script/Campaign.cpp:SummaryPage",
+      "responsibility": "mission.summary-speaker",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "2f656ea6c93c",
+      "caller": "jkxCampaign::Open",
+      "decision": "Choose the story or victory speaker from mission and tier metadata, then play the authored radio line unless suppressed. This affects the selection summary independently of map confirmation.",
+      "proposal": true,
+      "digest": "67f88090a1d93237f41e8b42d0938ec18bf4222e97ebed00174da046659908ea"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/script/Campaign.cpp:Portrait",
+      "responsibility": "presentation.selection-portrait",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "6f39875b5020",
+      "caller": "selectionView_t::Summary",
+      "decision": "Reuse the speaker preview until the speaker changes. Require talk and cranium before displaying the animated portrait in a private render world. This is a campaign menu, separate from in-world facial animation.",
+      "proposal": true,
+      "digest": "0a81246ae301d978cc6ae46c7fc011f7e3115538fb9888af067f9c160c638ce8"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/script/Campaign.cpp:Statistics",
+      "responsibility": "presentation.tier-statistics",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "2f656ea6c93c",
+      "caller": "selectionView_t::Summary",
+      "decision": "Display mission counts and Force use, omitting secret totals when no secrets exist. This consumes Academy set_mission_stats_cvars-style data in the tier interface, separate from Outcast CG_MissionCompletion.",
+      "proposal": true,
+      "digest": "553742f2e24577aadb831f54dac1734fec76c36f2d3ce59144c6a0826a2990de"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/script/Campaign.cpp:jkxCampaign::RecordPower",
+      "responsibility": "systems.force-use-stats",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "2f656ea6c93c",
+      "caller": "idPlayer::ForceHeal",
+      "decision": "Count named Force uses only for the Academy campaign local player. The tier statistics page reads forceUsed keys independently of equipped seconds and damage credited to weapons.",
+      "proposal": true,
+      "digest": "e2ab70ac73512d55c518a8367229fbe12ca533912262bb14f00c2e821e29452a"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/script/Campaign.cpp:jkxCampaign::Store",
+      "responsibility": "systems.travel",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "65087a93361d",
+      "caller": "idPlayer::SavePersistantInfo",
+      "decision": "Preserve tier metadata and rebuild owned slot bindings. A committed loadout suppresses the default weapon grant, selects the saber and resets ammunition before applying chosen quantities. Compare UI_RecordWeapons.",
+      "digest": "a39237bd4a88124eebc6d18d744ded190fa7fd4015b6139c8ce21be8ab6a40c4"
+    },
+    {
+      "target": "src/game/jkx/GameTitle.h:ParseGameTitle",
+      "responsibility": "systems.map-title",
+      "variants": [
+        "jk2sp",
+        "jk3sp",
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "99c8e9553e6d",
+      "caller": "idGameLocal::LoadMap",
+      "decision": "Read jk2 or jk3 case-insensitively and leave other values unset. JKX selects from world data where retail used distinct game modules.",
+      "proposal": true,
+      "digest": "dc31e907340b5fa8a2d7aa2259d72e000d307dae84ec482bf1a8d1074fd5ec0f"
+    },
+    {
+      "target": "src/game/jkx/GameVariant.h:EffectiveTitle",
+      "responsibility": "systems.actor-title",
+      "variants": [
+        "jk2sp",
+        "jk3sp",
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "dc505dc904cb",
+      "caller": "idEntity::GetGameTitle",
+      "decision": "Honor an actor override only on a recognized mission. Otherwise inherit the map, including its unset state. This is JKX mixed-title policy.",
+      "proposal": true,
+      "digest": "88b0a0ee33f46756a036949589db3bf4c6c73efbad80057f97266465b0f6fcf1"
+    },
+    {
+      "target": "src/game/jkx/GameVariant.h:GameVariant",
+      "responsibility": "systems.variant-dispatch",
+      "variants": [
+        "jk2sp",
+        "jk3sp",
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "dc505dc904cb",
+      "caller": "idGameLocal::GameVariant",
+      "decision": "Combine the effective title with native multiplayer mode on demand. An unset title cannot enter either retail rule family.",
+      "proposal": true,
+      "digest": "dec8b1992ed28a97ff2789aaf347dcebd181654b743dd1d1dc83c4749d85c468"
+    },
+    {
+      "target": "src/game/jkx/GameVariant.h:CampaignTitle",
+      "responsibility": "systems.campaign-boundary",
+      "variants": [
+        "jk2sp",
+        "jk3sp",
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "dc505dc904cb",
+      "caller": "idGameLocal::CampaignTitle",
+      "decision": "Return unset in multiplayer even on a recognized JK map. This blocks campaign consumers such as StartMapScore without discarding multiplayer identity.",
+      "proposal": true,
+      "digest": "59f2242b9e74fae654c4827439292589ac657825f182adc3cde88d9dee4521f0"
+    },
+    {
+      "target": "src/game/jkx/sp/script/TargetEvents.inl:idEntity::Event_RemoveNamedTarget",
+      "responsibility": "mission.named-removal",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "23a03b78d2a7",
+      "caller": "WriteIcarusBody → removeNamedTarget",
+      "decision": "REMOVE resolves self or every matching source_targetname, protects player and world, disables AAS obstacles and hides actors before delayed removal. The translator rejects Raven enemy removal.",
+      "proposal": true,
+      "digest": "1fa6822efbbe445fd045d1740dcd7851f7876612492c118f1381257e849db4f0"
+    },
+    {
+      "target": "src/game/jkx/sp/script/TargetEvents.inl:idEntity::Event_Kill",
+      "responsibility": "mission.named-kill",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "23a03b78d2a7",
+      "caller": "WriteIcarusBody → jkxKill",
+      "decision": "Resolve self, current AI enemy or first named victim. A live actor receives authored_kill and suppressed knockback before Killed. Compare Q3_Kill and CQuake3GameInterface::Kill separately from REMOVE.",
+      "proposal": true,
+      "digest": "2b74ffdb1f4c56750a0722908d71f5762e75d777cd02c43bb102b24ca2e81043"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/script/ForceRanks.h:ForceRankJK3",
+      "responsibility": "mission.academy-force-ranks",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "1234f879f993",
+      "caller": "idPlayer::Event_SetActor",
+      "decision": "Map Academy SET_FORCE fields for Absorb, Drain, Protect, Rage and Sight. The player setter checks integral ranks zero through three and stops the corresponding sustained power at zero.",
+      "proposal": true,
+      "digest": "6463cc4209123d353718559aa34458a39dd85a455063c127ab9530dcf536ce5c"
+    },
+    {
+      "target": "src/game/jkx/jk2sp/script/CinematicMusic.cpp:jkxCinematicMusic::Event_Activate",
+      "responsibility": "mission.music",
+      "variants": [
+        "jk2sp"
+      ],
+      "commit": "e8c93c1036ea",
+      "caller": "EV_Activate on jkxCinematicMusic",
+      "decision": "Validate the authored sound for target_play_music_use. The Outcast adapter restores automatic selection for restart_music02 and falls back to direct playback without a score controller.",
+      "digest": "6ef089c917a8dc6d2d4eb1eb1e7a616cce643a79c31d44e5df9af285812a2776"
+    },
+    {
+      "target": "src/game/jkx/sp/Vegetation.inl:SubmitVegetationMovement",
+      "responsibility": "presentation.actor-wind",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "0a452145ca56",
+      "caller": "idGameLocal::RunFrame",
+      "decision": "Submit horizontal gusts from visible live actors or vehicles moving at least 24 units per second. Skip mounted actors to avoid double impulses. This JKX rendering addition has no movement authority.",
+      "proposal": true,
+      "digest": "77ddde2a55e606b85c53339a33b7cd723fd2986bfd1c20d1ba04f612b7ef5a4b"
+    },
+    {
+      "target": "src/game/jkx/sp/Vegetation.inl:SubmitVegetationBlast",
+      "responsibility": "presentation.blast-wind",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "0a452145ca56",
+      "caller": "idGameLocal::RadiusDamage",
+      "decision": "Submit a clamped visual impulse for positive damaging blasts except gas and DEMP. This JKX addition is independent of retail radial damage and knockback.",
+      "proposal": true,
+      "digest": "8e58b9b3a205b9cd309750d2e494c8be81cd7708b852a3ab25c113bfd1581dc5"
+    },
+    {
+      "target": "src/game/jkx/gamesys/ShieldImpact.inl:idPlayerView::AddShieldHit",
+      "responsibility": "presentation.shield-impact",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "aeffa5110eb7",
+      "caller": "idPlayer::DamageAtContact",
+      "decision": "After armor absorption attach the hit to the supplied or nearest animated joint and replace the older of two slots. This JKX feedback is independent of the shield damage split.",
+      "proposal": true,
+      "digest": "9080240163e510056817d457fad6cdd72460d57c393bbb64dffb72f453a5004c"
+    },
+    {
+      "target": "src/game/jkx/gamesys/ShieldImpact.inl:idPlayerView::PresentShieldShell",
+      "responsibility": "presentation.shield-impact",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "aeffa5110eb7",
+      "caller": "idPlayerView::SingleView",
+      "decision": "Reconstruct each active shield center in the current pose and retire the shell after 500 ms or loss of the visible body. Native rendering does not alter damage.",
+      "proposal": true,
+      "digest": "dec8c11d4a98ee6fee55c47b0c2317e85b25f6891c5fa2b1226a5c6f22d0ed43"
+    },
+    {
+      "target": "src/game/jkx/weapon/WeaponPresentation.cpp:jkxWeaponPresentation::PresentCharge",
+      "responsibility": "presentation.muzzle-charge",
+      "variants": [
+        "jk2sp",
+        "jk3sp",
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "e4998693fb75",
+      "caller": "rvWeapon::PresentCharge",
+      "decision": "Select the muzzle sprite for Bryar, Bowcaster or DEMP2 and clear unsupported or hidden charge states. Compare cg_weapons before launch, independently of moving bolt layers. No separate WP_BRYAR_OLD branch here.",
+      "proposal": true,
+      "digest": "293c8a0c365c5532ace5cc517344080da83f27a174b2f696518749e3b63d3b99"
+    },
+    {
+      "target": "src/game/jkx/weapon/WeaponPresentation.cpp:jkxWeaponPresentation::PresentChargeLight",
+      "responsibility": "presentation.charge-light",
+      "variants": [
+        "jk2sp",
+        "jk3sp",
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "e4998693fb75",
+      "caller": "jkxWeaponPresentation::PresentCharge",
+      "decision": "Ramp optional local illumination over 800 ms for Bowcaster or 1000 ms otherwise and trace from the eye to prevent wall bleed. This JKX addition does not change aim or charge cost.",
+      "proposal": true,
+      "digest": "17e4ab672354e4e710451b99b2c75bac5f0eef42f041ebeb0f9e92610bd11fca"
+    },
+    {
+      "target": "src/game/jkx/weapon/WeaponPresentation.cpp:jkxWeaponPresentation::Fired",
+      "responsibility": "presentation.weapon-discharge",
+      "variants": [
+        "jk2sp",
+        "jk3sp",
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "e4998693fb75",
+      "caller": "rvWeapon::AttackWithAmmoCost",
+      "decision": "Clear charging and fall back from alternate to primary sound and muzzle cues. The baton and no-FX setting suppress visual feedback after sound. Compare cg_weapons independently of projectile flight.",
+      "proposal": true,
+      "digest": "843a4a9c69fa1c826101e1d9ddd0e55fbb79b326b5a6dd2a74acf127bcf96c44"
+    },
+    {
+      "target": "src/game/jkx/sp/hud/DatapadJK2.cpp:jkxDatapad::ClickJK2",
+      "responsibility": "presentation.datapad",
+      "variants": [
+        "jk2sp"
+      ],
+      "commit": "54e09ae3c542",
+      "caller": "jkxDatapad::HandleDatapadInput",
+      "decision": "Use the Outcast two-row hit regions for all four pages, cycling and exit. The caller consumes only a fresh attack press.",
+      "digest": "2fa7bef054d5c244672c48b5df7be967186c1847eda47f2f370ffa5fdba34beb"
+    },
+    {
+      "target": "src/game/jkx/sp/hud/DatapadJK3.cpp:jkxDatapad::ClickJK3",
+      "responsibility": "presentation.datapad",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "54e09ae3c542",
+      "caller": "jkxDatapad::HandleDatapadInput",
+      "decision": "Map Academy tabs to shared indices 0, 1 and 3. Scrolling arrows operate outside the mission page. Moves has no selectable tab.",
+      "digest": "6c1cd29c8e2496b3058300853b82b1094d86dceab983aaf4ca735fc6e29304d1"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/script/Campaign.cpp:Weapons",
+      "responsibility": "mission.selection",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "2a39232e5304",
+      "caller": "jkxCampaign::Draw",
+      "decision": "Render the fixed saber and pistol plus two gun slots and one explosive slot. Confirm mode replaces focus feedback with mission briefing text. Compare UI_AddWeaponSelection independently of committing the loadout.",
+      "digest": "24631826d521c77846231b25809d4e54c0798b8af26138f08503fcd8a958b77e"
     }
   ],
   "responsibilities": [
