@@ -14417,6 +14417,644 @@
       "kind": "decision",
       "caller": "DrawMatch and DrawScoreboard",
       "decision": "Interpret team zero as red for Academy and one for Outcast when drawing team standings."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/script/Campaign.cpp:Button",
+          "commit": "2a39232e5304",
+          "digest": "3c28cf43f3eaa98f0d91af879ca8d98c413797b7e3b2dfb80bf68ddcb2193254"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/script/Campaign.cpp:Item",
+          "commit": "2a39232e5304",
+          "digest": "bc854ddddbbe2a58408534283e50f4d33cad2d1d025a6ce07aa4f1102cd0a5ae"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/script/Campaign.cpp:Localized",
+          "commit": "2a39232e5304",
+          "digest": "0295c969298312fd6a82728a568cd557e4c6a4bccb399c57fb3012f0d73f4051"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/script/Campaign.cpp:MenuQuad",
+          "commit": "2a39232e5304",
+          "digest": "022395d65ec8ee3939809d2b24063d71a154554c03c1e70e6481172f91d72aa0"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/script/Campaign.cpp:Picture",
+          "commit": "2a39232e5304",
+          "digest": "1aa8702cedd1c9a22ec7693a44eefef3ae82447d9fe8a0faf7db4ef66c006a45"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "mission.selection",
+      "caller": "Missions, Force and Help",
+      "decision": "Resolve localized labels, draw authored rectangles and scale page artwork to the viewport."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/script/Campaign.cpp:Glyph",
+          "commit": "2a39232e5304",
+          "digest": "11971ea3c009727a3b4603e8cfd1d768f7b68d80fea71553e6849b8d8d6444b0"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/script/Campaign.cpp:Paragraph",
+          "commit": "2a39232e5304",
+          "digest": "b9cf3ef53cbcb0f9a43e81ea872900f456a391a627ed6bc1d37467aaed705210"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/script/Campaign.cpp:Width",
+          "commit": "2a39232e5304",
+          "digest": "cca493701ed635b7da7ffe8d87e6f1fb644c3a588054f7c8ad721595b062b4d3"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "mission.selection",
+      "caller": "Label and Help",
+      "decision": "Cache glyph advances and fit wrapped paragraphs within selection panels."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/script/Campaign.cpp:CanAllocate",
+          "commit": "65087a93361d",
+          "digest": "0a0a2736defd73d466c6968a0ad7f58eede8c04672997cd1388dc90786e8e37e"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "mission.selection",
+      "caller": "HandleInput",
+      "decision": "Check power ranks for available allocation before requiring a Force choice."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/script/Campaign.cpp:ClearSelection",
+          "commit": "65087a93361d",
+          "digest": "0e02a40a3f6feeb3ec80a3b8d64e2d42193c4c4c56b8611bdce2ea2c465ac92a"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/script/Campaign.cpp:SetPage",
+          "commit": "65087a93361d",
+          "digest": "d01a8284416d0f326e138df7dea77891eb406598f43cf86b4f0988483f1468ab"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "mission.selection",
+      "caller": "Open and HandleInput",
+      "decision": "Remove selection-prefixed transient keys and reset help and cursor state on page entry."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/script/Campaign.cpp:Completed",
+          "commit": "65087a93361d",
+          "digest": "4871c91725d57f3c4d52ff08bf6166aaf370cf53a26de693791425cf9fb0b62d"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "mission.selection",
+      "caller": "RecordExit and HandleInput",
+      "decision": "Look up a whole mission token in tiers_complete to prevent duplicate selection."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/script/Campaign.cpp:Force",
+          "commit": "2a39232e5304",
+          "digest": "d356d20ce32bf89d75fa8282bfa57d0d91456812b44c2faa4731028c5d00c3b3"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/script/Campaign.cpp:Missions",
+          "commit": "2a39232e5304",
+          "digest": "f918d2e08588e31df36412617c30abf688fd2cf42ab830cefdf706c79c3b5d24"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "mission.selection",
+      "caller": "Draw",
+      "decision": "Present the tier and allocation pages according to the active selection and current ranks."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/script/Campaign.cpp:Help",
+          "commit": "641a732a0609",
+          "digest": "6efb1c013313b7276f6783f39bd5194943076ef91db87fc7e40beb954db1ab0b"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/script/Campaign.cpp:HelpRect",
+          "commit": "641a732a0609",
+          "digest": "f5efcad803dd12c087a3ccafaa93f2b48be430f211096104c99097c4497d0c53"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/script/Campaign.cpp:Hit",
+          "commit": "2a39232e5304",
+          "digest": "6f1e33079c050ab0b7a975895a0a003c2e43ced49e53b6aea55b853cd26ff759"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "mission.selection",
+      "caller": "Help, UpdatePointer and MenuHit",
+      "decision": "Resolve help bounds from the active page and test pointer coordinates against half-open rectangles."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/script/Campaign.cpp:MenuHit",
+          "commit": "2a39232e5304",
+          "digest": "9af0c1f52c8c6d45e5c99d7651508117baacc449260d58f1566d472f44dd0b84"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/script/Campaign.cpp:Rows",
+          "commit": "65087a93361d",
+          "digest": "cfaa8bfaf9ff81779bcee132e7537ab845c8d0ed38569d70bf5064c0ba862f70"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/script/Campaign.cpp:UpdatePointer",
+          "commit": "2a39232e5304",
+          "digest": "85880ad94d210f0b29bf3abc2b1ca13f25c9ace3db616bfbd8c1b11aaa513e65"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "mission.selection",
+      "caller": "HandleInput",
+      "decision": "Constrain selectable rows and mouse hits by tier and active page before applying pointer focus."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/script/Campaign.cpp:Statistic",
+          "commit": "2f656ea6c93c",
+          "digest": "824a076d895877802221a98f52c62b7766b3a17c61f8243434e497660b9ebee7"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "presentation.tier-statistics",
+      "caller": "Statistics",
+      "decision": "Format the localized heading and value for each summary row."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/script/Campaign.cpp:Summary",
+          "commit": "2f656ea6c93c",
+          "digest": "7eeed54ab49a06961c030580e8a9696bc3d7775174bff9dad59a6394752861f9"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "mission.summary-speaker",
+      "caller": "Draw",
+      "decision": "Read selection_speaker and presentation state to show the campaign debrief."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/script/Campaign.cpp:jkxCampaign::Draw",
+          "commit": "2a39232e5304",
+          "digest": "f25019d96a59c7d54852b8e2b71eee2b10d7d711f701fa22a99bf8ec1eaede13"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "mission.selection",
+      "caller": "RenderPlayerView",
+      "decision": "Dispatch selection overlays by page from the campaign player's transient state."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/script/Campaign.cpp:jkxCampaign::FreePortrait",
+          "commit": "6f39875b5020",
+          "digest": "43e0a0e2f7c0f56814af09f1bc60ef461ea677f0ab2491a6c56fa9c03971a711"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "presentation.selection-portrait",
+      "caller": "MapShutdown and Draw",
+      "decision": "Release the portrait render world at shutdown or after the portrait is no longer needed."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/vehicle/Animal.inl:AnimalFollowPoint",
+          "commit": "d7b1f6448c83",
+          "digest": "9d1100d2b13e43a538ffb9d48684ef53a38b4dcf46f700be7d462d944d863794"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/vehicle/Animal.inl:AnimalSeparation",
+          "commit": "d7b1f6448c83",
+          "digest": "be1334026017ce300e95d6ceaefd2135a525f1e4d6a144b21ab7bfe540f52794"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.animal",
+      "caller": "AnimalDefault",
+      "decision": "Refresh the leader-relative destination on its deadline and separate nearby animals."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/vehicle/Animal.inl:AnimalNeighbor",
+          "commit": "22410ad553a4",
+          "digest": "70e8bffbbd51e2265fd86b8b0b124daf331ecda5abe4ffe5e6c8d3cc1301f57a"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.animal",
+      "caller": "AnimalDefault",
+      "decision": "Select a wandering destination from reachable neighboring areas."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/vehicle/Animal.inl:jkxMount::AnimalDefault",
+          "commit": "22410ad553a4",
+          "digest": "1957122a4d3beb2efc645eb3e27979590aeb645a2ec912d6b1f8eb93a16f7680"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/vehicle/Movement.h:AnimalReaction",
+          "commit": "d7b1f6448c83",
+          "digest": "9f1ecb3558f5654ac0cdbdd1f752c280f9e1fd90f3c1de9aba14f63ff6954939"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.animal",
+      "caller": "RunPrePhysics",
+      "decision": "Choose unmounted animal responses with charm taking precedence over confusion before ordinary herd movement."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/vehicle/Movement.h:BoardingAnimJK3",
+          "commit": "7e8a952d30e0",
+          "digest": "b6faafdd9dfaea1d364515985b3089a45b99587537279ddd1521a59d2ae4c8ea"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/vehicle/Movement.h:BoardingDurationJK3",
+          "commit": "7e8a952d30e0",
+          "digest": "e81caf70f5893bae24f95096c26f45e8651d4f5378faf08bd99ebf79c73e52ae"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.boarding",
+      "caller": "AddDriver",
+      "decision": "Select mount side from approach dot and retain seven tenths of animal or four tenths of speeder boarding time."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/vehicle/Movement.h:CanJumpToEnemyVeh",
+          "commit": "8cf49b7ee8bf",
+          "digest": "601ef2b5e7b2c11e247f86a1fde03e22bcc5783e47d99d903b409acf6324664d"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/vehicle/Transfer.inl:jkxMount::Event_Transfer",
+          "commit": "8cf49b7ee8bf",
+          "digest": "e5c994760009aeffbb564033ff65747cc00e3d980553c93c071fce556490cc62"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.boarding",
+      "caller": "JumpToEnemyVeh and EV_MountTransfer",
+      "decision": "Gate moving seat theft by separation and speed then recheck living rider and pilot at deferred transfer."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/vehicle/Movement.h:CanStrafeRam",
+          "commit": "7b203b0fca82",
+          "digest": "8c37cafff7ff9e2f195a94912afdba7fb60df831c21b9d335688b91bb390a6b1"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/vehicle/Speeder.inl:jkxMount::StartStrafeRam",
+          "commit": "7b203b0fca82",
+          "digest": "52cbe2cfaa4cb4222946f81ccccee005659cdef6c4291724588dc8ffcca8016f"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.strafe-ram",
+      "caller": "StrafeRam and PilotSteerVehicle",
+      "decision": "Require a short strafe tap and speed above 400 before applying a lateral ram."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/vehicle/Movement.h:PilotAccelerate",
+          "commit": "67af848fa0b1",
+          "digest": "43ea4f11061e978c097ccc41f44b33c7715b951516b0eae5f88b73fc5c302827"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/vehicle/Movement.h:PilotTurbo",
+          "commit": "67af848fa0b1",
+          "digest": "fb2f5e60cea9304481e1266a1082b995234075609950de6d30c14f6e84a71d6b"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.pilot",
+      "caller": "PilotSteerVehicle",
+      "decision": "Choose acceleration from aim and range and reserve turbo pursuit for a moving enemy beyond 3000."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/vehicle/Movement.h:PilotAttack",
+          "commit": "e03bc3ddb743",
+          "digest": "969b4203da55ea47d43f954b0588d4b0920cd65051723e3692dd8132b580f3fd"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/vehicle/Pilot.inl:jkxNPC::FinishPilotSidearm",
+          "commit": "e03bc3ddb743",
+          "digest": "c6d268b0f8ea9a76149b36f585a63ca371e26be28e29bda015599c4c9459909a"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.pilot",
+      "caller": "PilotSteerVehicle and RemoveDriver",
+      "decision": "Reject fire beyond the attack envelope and clear temporary sidearm state when leaving the tactic."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/vehicle/Movement.h:PilotFlankSpeed",
+          "commit": "d3bad74a70fd",
+          "digest": "60df8276bd5b308429e2b86ea1c3997e62900ad24ed699b3b11d8041948e99f6"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/vehicle/Movement.h:PilotHoldDirection",
+          "commit": "561f52496e19",
+          "digest": "69b9f0866e8e5ae753a75b63b3416c4fd88da51cffb836a2251319100979e518"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.pilot",
+      "caller": "PilotSteerVehicle",
+      "decision": "Adjust flanking speed by distance and turbo and preserve a short steering deadline after an enemy slide brake."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/vehicle/Movement.h:PilotFollowSpeed",
+          "commit": "4a7388cde1dd",
+          "digest": "5d3424c03b3596c272b79979a899be7f623d9f7471cef45182d659039455ecc1"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.pilot-traffic",
+      "caller": "PilotCrossingTraffic",
+      "decision": "Use actual room behind the nearest leader to limit pursuit speed and restart in a queue."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/vehicle/Movement.h:VehicleBankRoll",
+          "commit": "d84615123b49",
+          "digest": "32dc78edc98de4aa951ac6428c7d06877fdb89748ad3746e2b664992aa4fb58b"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/vehicle/Speeder.inl:jkxMount::SetVehicleAngles",
+          "commit": "d84615123b49",
+          "digest": "365e20873a7144c8cba008f3cb5670a3c2eb47d105932120f6688469c52b323f"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.speeder",
+      "caller": "ProcessMoveCommandsJK3",
+      "decision": "Combine terrain and lateral motion for banking with separate airborne orientation handling."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/vehicle/Movement.h:VehicleSpeedJK3",
+          "commit": "c301ff1c09ea",
+          "digest": "ee6d8981526171fc23158eb82cd566aad5a823b8026eb5d7af3ec56ca8f336b0"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.speeder",
+      "caller": "ProcessMoveCommandsJK3",
+      "decision": "Integrate signed throttle and braking increments before movement execution."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/vehicle/Pilot.inl:PilotAvoidObstacles",
+          "commit": "4f0a66f2ad65",
+          "digest": "47a8afee7a564966dd0976f27c2173ce8942b45418f555a8bd696478a49b0749"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.pilot-traffic",
+      "caller": "PilotSteerVehicle",
+      "decision": "Probe obstructions along the ride's route before committing steering intent."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/vehicle/Pilot.inl:jkxNPC::GetMasterPosition",
+          "commit": "67af848fa0b1",
+          "digest": "dc04bc0f7cb50a3c5c6fb328ba59233a1f86666264b1a8436906461b58779f6b"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.pilot",
+      "caller": "idEntity bound transform queries",
+      "decision": "Return the mount transform when driving a JKX mount and defer other bindings to idAI."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/vehicle/Pilot.inl:jkxNPC::PilotSteerVehicle",
+          "commit": "e03bc3ddb743",
+          "digest": "2a5bb94bcac608ff62bd5297dd459317679b3514bb9a59cdeec1cf8f63d9a36e"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.pilot",
+      "caller": "PilotMasterUpdate",
+      "decision": "Arbitrate pursuit, avoidance and attacks for the current vehicle and target."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/vehicle/Pilot.inl:jkxNPC::PilotThrown",
+          "commit": "8cf49b7ee8bf",
+          "digest": "42e37784b88dec359753b0ac71311ad361a205a707c9d97ce00fd2ecc91ae5ab"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.boarding",
+      "caller": "jkxNPC::Think",
+      "decision": "Resolve a thrown pilot's attachment to the mount before releasing control."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/vehicle/Pilot.inl:jkxNPC::State_PilotApproach",
+          "commit": "67af848fa0b1",
+          "digest": "31c5afa6eae783ce5779d924d87c13c73112d9e88592b1c51c072fd8aed7f471"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.pilot",
+      "caller": "PilotMasterUpdate via State_PilotApproach registration",
+      "decision": "Leave approach for combat when the pilot no longer holds a vehicle target."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/vehicle/Speeder.inl:FlyBySound",
+          "commit": "724df65052eb",
+          "digest": "b7ba98ddd93b8821111dbf3e35ce0a1c6c66e69be6c6827be2cc9251c1976246"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.speeder",
+      "caller": "PilotFlyBy and PilotUpdateFlyBy",
+      "decision": "Resolve the available fly-by sound keys."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/vehicle/Speeder.inl:PilotUpdateFlyBy",
+          "commit": "724df65052eb",
+          "digest": "63b0a6a2208d7f37ca87ef2765a13dd41cfa7d5694565b7c85cb943aa0d26f82"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/vehicle/Speeder.inl:jkxMount::PilotFlyBy",
+          "commit": "724df65052eb",
+          "digest": "8cc9638b7b5c02046d10104212eceee38d0d465c7cb4a76ef1cb692a3d18232e"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.speeder",
+      "caller": "ProcessMoveCommandsJK3 and PilotSteerVehicle",
+      "decision": "Gate pass-by feedback by proximity, speed and driver sound deadline."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/vehicle/Speeder.inl:VehicleShiftSound",
+          "commit": "724df65052eb",
+          "digest": "c4afc68162daf3e022ab87b5f6c292d0d8ee8095bed531ac853c8448eb59b9e6"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.speeder",
+      "caller": "StartStrafeRam and ProcessMoveCommandsJK3",
+      "decision": "Resolve randomized shift sound for accepted movement changes."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/vehicle/Speeder.inl:jkxMount::Collide",
+          "commit": "5607f1365148",
+          "digest": "e65fd072aec85280b0ee1562568ffadbb688f2613382ed8097c6bb818eab6aa6"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "vehicle.mp-impact",
+      "caller": "Physics collision callback on jkxMount",
+      "decision": "Evaluate world impact from pre-step momentum and closing speed with a 200 ms debounce to avoid repeated wall damage."
     }
   ],
   "responsibilities": [
