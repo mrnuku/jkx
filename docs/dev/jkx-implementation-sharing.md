@@ -105,3 +105,9 @@ The remaining reviews start at `64a3652d1` on 2026-12-18 and cover individual ti
 - Both campaigns apply scripted movement speed in `AnimMove` and `RVMasterMove` (`654019771`). The native AAS hull check also has callers in both campaigns. Its mapped route-size requirement covers Academy actors.
 - A shared rifle clearance query supplies several infantry paths. Only Academy consumes the result for formation kneeling (`e4998693f`).
 - The Outcast probe, interrogator, sentry and Gonk spawn paths exclude Academy. Shared flight or navigation facilities alone cannot establish Academy dispatch.
+
+## Combat and equipment boundaries
+
+- Academy hilt slot resolution admits both campaign equipment and multiplayer loadouts. Campaign restoration remains SP only (`62ee35f4154`).
+- MP contact processing continues before either `CanDropHeldSaber` call. The mapped MP disarm velocity helper is inactive even though campaign contacts reach the same function (`b0e0bdd2b83`).
+- Shared per-victim contact storage has wider callers than the accumulation comparison. The register keeps the applicable variants of each responsibility separate from the broader helper (`7d05a5d0b5f`).
