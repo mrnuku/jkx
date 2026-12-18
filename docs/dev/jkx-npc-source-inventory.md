@@ -1292,3 +1292,7 @@ An actor can reconsider a route as its danger memory fades even if collision is 
 - **JK3MP** · uncertain · Trace MP path cost consumers for retained danger per actor.
 
 Discovery evidence in [native npc context discovery](jkx-npc-source-inventory.md#native-npc-context-discovery).
+
+## JKX reverse discovery of companion and seeker targeting
+
+[FindEnemy](../../src/game/jkx/jk3sp/ai/Seeker.cpp "jkxSeeker::FindEnemy") compares squared 3D distances with a strict less-than test. Academy Seeker_FindEnemy uses horizontal distance and replaces on ties. Test two visible enemies with different elevations and a second pair at equal horizontal range. This affects target choice independently of navigation. The campaign NPC path is distinct from the multiplayer device. The [reverse register](../../tools/jkx/sourcemap.json) also separates the scout arrival decision from the delay before scouting.

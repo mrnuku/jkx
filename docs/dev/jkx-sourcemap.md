@@ -95,18 +95,18 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 
 ## JKX reverse discovery
 
-Of 2,313 indexed functions under `src/game/jkx/`, 680 have an owner or block link. Reverse review covers 140 functions, including 139 without those links. 1,494 have neither. A function can contain several decisions. These figures describe traceability only.
+Of 2,313 indexed functions under `src/game/jkx/`, 680 have an owner or block link. Reverse review covers 180 functions, including 179 without those links. 1,454 have neither. A function can contain several decisions. These figures describe traceability only.
 
 | Variant | Linked functions | Reverse reviewed functions | Registered decisions | Proposed decisions |
 |---|---:|---:|---:|---:|
-| JK2SP | 442 | 46 | 13 | 28 |
+| JK2SP | 442 | 69 | 21 | 40 |
 | JK2MP | 221 | 42 | 17 | 11 |
-| JK3SP | 448 | 80 | 30 | 38 |
+| JK3SP | 448 | 113 | 39 | 53 |
 | JK3MP | 262 | 63 | 27 | 14 |
 
 Run `--discover-jkx` for the local function inventory, Git line attribution and caller leads. Only explicit review records identify JKX policy. Links, file locations and lexical calls do not establish ownership or behavior. Unlisted variants remain unassessed by this pass.
 
-Pending JKX-first proposals outside the scored register include `bots.camp-hold`, `bots.team-aid`, `force.hold-immunity`, `mission.academy-force-ranks`, `mission.alignment-summary`, `mission.camera-destruction`, `mission.named-kill`, `mission.named-removal`, `mission.runner-switch`, `mission.score-crossfade`, `mission.score-exit`, `mission.score-start`, `mission.score-threat`, `mission.summary-speaker`, `modes.siege-brush-damage`, `modes.siege-pain-trigger`, `player.kick-flip-contact`, `player.saber-gait`, `presentation.actor-wind`, `presentation.blast-wind`, `presentation.boss-frame`, `presentation.charge-light`, `presentation.classic-dispatch`, `presentation.emplaced-health`, `presentation.inventory-command`, `presentation.muzzle-charge`, `presentation.objective-notice`, `presentation.selection-portrait`, `presentation.shield-impact`, `presentation.tier-statistics`, `presentation.vehicle-gauges`, `presentation.weapon-discharge`, `saber.flight-gesture`, `saber.hilt-swat`, `saber.style-persistence`, `systems.actor-title`, `systems.campaign-boundary`, `systems.force-use-stats`, `systems.map-title`, `systems.variant-dispatch`, `vehicle.pilot-traffic`, `vehicle.strafe-ram`, `vehicle.weapon-recharge`, `world.beam-train`, `world.maglock`, `world.weapon-toss`.
+Pending JKX-first proposals outside the scored register include `bots.camp-hold`, `bots.team-aid`, `force.hold-immunity`, `jedi.pursuit-speech`, `mission.academy-force-ranks`, `mission.alignment-summary`, `mission.camera-destruction`, `mission.named-kill`, `mission.named-removal`, `mission.runner-switch`, `mission.score-crossfade`, `mission.score-exit`, `mission.score-start`, `mission.score-threat`, `mission.summary-speaker`, `modes.siege-brush-damage`, `modes.siege-pain-trigger`, `npc.boba-flame`, `npc.boba-knockdown`, `npc.boba-survival`, `npc.footstep-alert`, `npc.howler-contact`, `npc.howler-pain`, `npc.howler-sonic`, `npc.howler-voice`, `npc.mouse-death`, `npc.mouse-motor`, `npc.mouse-remote`, `npc.opponent-memory`, `npc.probe-route-height`, `npc.saber-flight-alert`, `npc.scout-arrival`, `npc.seeker-acquisition`, `npc.seeker-fire`, `player.kick-flip-contact`, `player.saber-gait`, `presentation.actor-wind`, `presentation.blast-wind`, `presentation.boss-frame`, `presentation.charge-light`, `presentation.classic-dispatch`, `presentation.emplaced-health`, `presentation.inventory-command`, `presentation.muzzle-charge`, `presentation.objective-notice`, `presentation.selection-portrait`, `presentation.shield-impact`, `presentation.tier-statistics`, `presentation.vehicle-gauges`, `presentation.weapon-discharge`, `saber.flight-gesture`, `saber.hilt-swat`, `saber.lock-loss-voice`, `saber.style-persistence`, `systems.actor-title`, `systems.campaign-boundary`, `systems.force-use-stats`, `systems.map-title`, `systems.variant-dispatch`, `vehicle.pilot-traffic`, `vehicle.strafe-ram`, `vehicle.weapon-recharge`, `world.beam-train`, `world.maglock`, `world.turret-disruption`, `world.turret-splash`, `world.weapon-toss`.
 
 ## Subsystems
 
