@@ -79,6 +79,22 @@ The pass added 466 block mappings covering 296 distinct target symbols. Behavior
 
 The 31 open outcomes concern NPC source scope. For example, [ally defense](../jkx-npc-source-inventory.md#implementation-npc-defend-ally) groups a disabled greeting with a live self-defense decision. Resolve the caller or split the scope before counting these as gameplay omissions. Blocked findings include unavailable server NPC dispatch, unported vehicle dependencies and inactive retail paths.
 
+#### Retail-first variant scope review, 2026-12-18
+
+The [dashboard](../jkx-sourcemap.md#responsibility-discovery) now accounts for all 2,948 variant assignments in the 737 retail-first responsibilities. Compared with `bee732eac`, 176 pending assignments gained source anchors and 369 gained exclusion reasons. Each subsystem inventory records the decision under the corresponding scope heading.
+
+| Variant | Pending at baseline | Newly sourced | Newly excluded | Total sourced | Total excluded |
+|---|---:|---:|---:|---:|---:|
+| JK2SP | 164 | 69 | 95 | 440 | 297 |
+| JK2MP | 178 | 38 | 140 | 275 | 462 |
+| JK3SP | 86 | 33 | 53 | 573 | 164 |
+| JK3MP | 117 | 36 | 81 | 573 | 164 |
+| Total | 545 | 176 | 369 | 1,861 | 1,087 |
+
+Of the 69 new JK2SP assignments, 29 trace into OpenJK's shared `code/ui` build. The index admits explicitly traced functions under the Outcast build configuration. This preserves the physical Academy-tree path without assuming that every Academy UI decision exists in Outcast.
+
+The 176 newly sourced outcomes remain open for implementation comparison. Structure, call tree and behavior retain their independent review states. No gameplay verification was added. The earlier 646 responsibilities are unchanged and still contain 34 pending scope assignments.
+
 For JKX-first proposals retain the complete original `reverseDiscovery` evidence. Record the original ID in `reverseConsolidation` with its sorted decision definitions, four-variant crosswalk reference and canonical responsibility. Use `extension` only for additions with no retail decision to score. Link narrower adaptations to the existing decision they implement. Recheck the target when the definition set changes. A consolidated proposal retains its original name for traceability. The dashboard resolves it before counting pending proposals and registered decisions.
 
 Compare the observable decision with existing outcomes before adding weight. Preserve each original proposal in the register's `consolidation` index with its final target, crosswalk heading and original source definitions. A supporting definition may join an existing decision without changing that decision's reviewed blocks. Every original definition must remain connected to its target. Preserve variant differences and source evidence in the owning crosswalk.
