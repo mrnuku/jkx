@@ -46209,6 +46209,3722 @@
         "jk2sp/game/g_utils.cpp:Svcmd_Use_f",
         "jk3sp/game/g_utils.cpp:Svcmd_Use_f"
       ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Manage camera distance and stop entity tracking or following without ending the shot.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/cgame/cg_camera.cpp:CGCam_Distance",
+        "jk2sp/cgame/cg_camera.cpp:CGCam_DistanceDisable",
+        "jk2sp/cgame/cg_camera.cpp:CGCam_FollowDisable",
+        "jk2sp/cgame/cg_camera.cpp:CGCam_TrackDisable",
+        "jk2sp/cgame/cg_camera.cpp:CGCam_TrackEntUpdate",
+        "jk3sp/cgame/cg_camera.cpp:CGCam_Distance",
+        "jk3sp/cgame/cg_camera.cpp:CGCam_DistanceDisable",
+        "jk3sp/cgame/cg_camera.cpp:CGCam_FollowDisable",
+        "jk3sp/cgame/cg_camera.cpp:CGCam_TrackDisable",
+        "jk3sp/cgame/cg_camera.cpp:CGCam_TrackEntUpdate"
+      ],
+      "parent": "mission.camera-follow"
+    },
+    {
+      "disposition": "new",
+      "reason": "Update and draw the widescreen bars independently of a camera color fade.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/cgame/cg_camera.cpp:CGCam_DrawWideScreen",
+        "jk2sp/cgame/cg_camera.cpp:CGCam_UpdateBarFade",
+        "jk3sp/cgame/cg_camera.cpp:CGCam_DrawWideScreen",
+        "jk3sp/cgame/cg_camera.cpp:CGCam_UpdateBarFade"
+      ],
+      "proposal": "mission.letterbox"
+    },
+    {
+      "disposition": "new",
+      "reason": "Initialize camera state and transfer active view control when cinematics begin or end.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/cgame/cg_camera.cpp:CGCam_Init",
+        "jk2sp/cgame/cg_camera.cpp:CMD_CGCam_Disable",
+        "jk3sp/cgame/cg_camera.cpp:CGCam_Init",
+        "jk3sp/cgame/cg_camera.cpp:CMD_CGCam_Disable"
+      ],
+      "proposal": "mission.camera-ownership"
+    },
+    {
+      "disposition": "new",
+      "reason": "Change scripted roll independently of position and pan.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/cgame/cg_camera.cpp:CGCam_Roll",
+        "jk2sp/cgame/cg_camera.cpp:CGCam_SetRoll",
+        "jk3sp/cgame/cg_camera.cpp:CGCam_Roll",
+        "jk3sp/cgame/cg_camera.cpp:CGCam_SetRoll"
+      ],
+      "proposal": "mission.camera-roll"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Initialize and update camera pose, roll and lens interpolation and process manual release.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/cgame/cg_camera.cpp:CGCam_SetAngles",
+        "jk2sp/cgame/cg_camera.cpp:CGCam_SetPosition",
+        "jk2sp/cgame/cg_camera.cpp:CGCam_Update",
+        "jk3sp/cgame/cg_camera.cpp:CGCam_SetAngles",
+        "jk3sp/cgame/cg_camera.cpp:CGCam_SetPosition",
+        "jk3sp/cgame/cg_camera.cpp:CGCam_Update"
+      ],
+      "parent": "mission.camera"
+    },
+    {
+      "disposition": "new",
+      "reason": "Change scripted field of view, including accelerated zoom and direct FOV updates.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/cgame/cg_camera.cpp:CGCam_SetFOV",
+        "jk3sp/cgame/cg_camera.cpp:CGCam_SetFOV",
+        "jk3sp/cgame/cg_camera.cpp:CGCam_Zoom2",
+        "jk3sp/cgame/cg_camera.cpp:CGCam_ZoomAccel"
+      ],
+      "proposal": "mission.camera-zoom"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Camera track start and stop surround ROFF notetrack dispatch for lens changes.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/cgame/cg_camera.cpp:CGCam_Roff",
+        "jk2sp/cgame/cg_camera.cpp:CGCam_StartRoff",
+        "jk2sp/cgame/cg_camera.cpp:CGCam_StopRoff",
+        "jk3sp/cgame/cg_camera.cpp:CGCam_NotetrackProcessFov",
+        "jk3sp/cgame/cg_camera.cpp:CGCam_NotetrackProcessFovAccel",
+        "jk3sp/cgame/cg_camera.cpp:CGCam_NotetrackProcessFovZoom",
+        "jk3sp/cgame/cg_camera.cpp:CGCam_Roff",
+        "jk3sp/cgame/cg_camera.cpp:CGCam_StartRoff",
+        "jk3sp/cgame/cg_camera.cpp:CGCam_StopRoff",
+        "jk3sp/cgame/cg_camera.cpp:CG_RoffNotetrackCallback"
+      ],
+      "parent": "mission.roff"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Install the camera fade values used by the interpolator.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/cgame/cg_camera.cpp:CGCam_SetFade",
+        "jk3sp/cgame/cg_camera.cpp:CGCam_SetFade"
+      ],
+      "parent": "mission.fade"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Apply the active camera shake during shot updates.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/cgame/cg_camera.cpp:CGCam_UpdateShake",
+        "jk3sp/cgame/cg_camera.cpp:CGCam_UpdateShake"
+      ],
+      "parent": "mission.shake"
+    },
+    {
+      "disposition": "new",
+      "reason": "Filter camera movement over the requested smoothing interval.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/cgame/cg_camera.cpp:CGCam_UpdateSmooth",
+        "jk3sp/cgame/cg_camera.cpp:CGCam_UpdateSmooth"
+      ],
+      "proposal": "mission.camera-smoothing"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Auto aim and auto track contain no executable decisions in the two campaign trees.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/cgame/cg_camera.cpp:CG_CameraAutoAim",
+        "jk2sp/cgame/cg_camera.cpp:CG_CameraAutoTrack",
+        "jk3sp/cgame/cg_camera.cpp:CG_CameraAutoAim",
+        "jk3sp/cgame/cg_camera.cpp:CG_CameraAutoTrack"
+      ]
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The legacy camera point linking callbacks have no executable bodies.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/g_camera.cpp:SP_cam_point",
+        "jk2sp/game/g_camera.cpp:cam_ctrl_point_link",
+        "jk2sp/game/g_camera.cpp:cam_point_link",
+        "jk3sp/game/g_camera.cpp:SP_cam_point",
+        "jk3sp/game/g_camera.cpp:cam_ctrl_point_link",
+        "jk3sp/game/g_camera.cpp:cam_point_link"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Validate named camera focus and tracking targets.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/g_camera.cpp:SP_misc_camera_focus",
+        "jk2sp/game/g_camera.cpp:SP_misc_camera_track",
+        "jk3sp/game/g_camera.cpp:SP_misc_camera_focus",
+        "jk3sp/game/g_camera.cpp:SP_misc_camera_track"
+      ],
+      "parent": "mission.camera-follow"
+    },
+    {
+      "disposition": "new",
+      "reason": "Bind a game entity to the interpreter and maintain its association on removal.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/g_ICARUS.cpp:ICARUS_AssociateEnt",
+        "jk2sp/game/g_ICARUS.cpp:ICARUS_LinkEntity"
+      ],
+      "proposal": "mission.script-association"
+    },
+    {
+      "disposition": "new",
+      "reason": "Register and retrieve compiled scripts and precache dependencies before execution. Actor-runner limits apply later.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/g_ICARUS.cpp:ICARUS_GetScript",
+        "jk2sp/game/g_ICARUS.cpp:ICARUS_InterrogateScript",
+        "jk2sp/game/g_ICARUS.cpp:ICARUS_PrecacheEnt",
+        "jk2sp/game/g_ICARUS.cpp:ICARUS_RegisterScript",
+        "jk2sp/game/g_ICARUS.cpp:ICARUS_Shutdown"
+      ],
+      "proposal": "mission.script-registry"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The log subcommand only changes ICARUS tracing verbosity and the debug entity filter.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/g_ICARUS.cpp:Svcmd_ICARUS_f"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Manage cached authored motion tracks across initialization and saves.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/g_roff.cpp:G_InitRoff",
+        "jk2sp/game/g_roff.cpp:G_LoadCachedRoffs",
+        "jk2sp/game/g_roff.cpp:G_SaveCachedRoffs",
+        "jk2sp/game/g_roff.cpp:G_ValidRoff",
+        "jk3sp/game/g_roff.cpp:G_FreeRoff",
+        "jk3sp/game/g_roff.cpp:G_FreeRoffs",
+        "jk3sp/game/g_roff.cpp:G_InitRoff",
+        "jk3sp/game/g_roff.cpp:G_LoadCachedRoffs",
+        "jk3sp/game/g_roff.cpp:G_SaveCachedRoffs",
+        "jk3sp/game/g_roff.cpp:G_ValidRoff"
+      ],
+      "parent": "mission.roff"
+    },
+    {
+      "disposition": "new",
+      "reason": "MOVE and ROTATE interpolate position and angles, handle blocked travel and release the corresponding navigation and facing tasks.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Blocked_Mover",
+        "jk3mp/game/g_ICARUScb.c:Q3_Lerp2Angles",
+        "jk3mp/game/g_ICARUScb.c:Q3_Lerp2End",
+        "jk3mp/game/g_ICARUScb.c:Q3_Lerp2Origin",
+        "jk3mp/game/g_ICARUScb.c:Q3_Lerp2Pos",
+        "jk3mp/game/g_ICARUScb.c:Q3_Lerp2Start",
+        "jk3mp/game/g_ICARUScb.c:anglerCallback",
+        "jk3mp/game/g_ICARUScb.c:moveAndRotateCallback",
+        "jk3mp/game/g_ICARUScb.c:moverCallback"
+      ],
+      "proposal": "mission.mover-interpolation"
+    },
+    {
+      "disposition": "new",
+      "reason": "Relocate to a specified position or another entity. The deferred MoveOwner callback retries occupied destinations.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:MoveOwner"
+      ],
+      "proposal": "mission.actor-relocation"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "G_DebugPrint reports script diagnostics only.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:G_DebugPrint"
+      ]
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The Academy MP camera, hand prop, face and text callbacks explicitly warn that the feature is unsupported.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_AddLHandModel",
+        "jk3mp/game/g_ICARUScb.c:Q3_AddRHandModel",
+        "jk3mp/game/g_ICARUScb.c:Q3_CameraGroup",
+        "jk3mp/game/g_ICARUScb.c:Q3_CameraGroupTag",
+        "jk3mp/game/g_ICARUScb.c:Q3_CameraGroupZOfs",
+        "jk3mp/game/g_ICARUScb.c:Q3_Face",
+        "jk3mp/game/g_ICARUScb.c:Q3_LCARSText",
+        "jk3mp/game/g_ICARUScb.c:Q3_RemoveLHandModel",
+        "jk3mp/game/g_ICARUScb.c:Q3_RemoveRHandModel",
+        "jk3mp/game/g_ICARUScb.c:Q3_ScrollText"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Propagate typed ICARUS values through the server register and game callback path. Campaign save restoration is separate.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_GameSideCheckStringCounterIncrement",
+        "jk3mp/game/g_ICARUScb.c:Q3_GetFloat",
+        "jk3mp/game/g_ICARUScb.c:Q3_GetString",
+        "jk3mp/game/g_ICARUScb.c:Q3_GetVector"
+      ],
+      "proposal": "mission.server-variables"
+    },
+    {
+      "disposition": "new",
+      "reason": "Read active upper or lower animation state for script expressions.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_GetAnimBoth",
+        "jk3mp/game/g_ICARUScb.c:Q3_GetAnimLower",
+        "jk3mp/game/g_ICARUScb.c:Q3_GetAnimUpper"
+      ],
+      "proposal": "mission.animation-query"
+    },
+    {
+      "disposition": "new",
+      "reason": "Schedule a legs animation with its own completion task.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_SetAnimLower",
+        "jk3mp/game/g_ICARUScb.c:SetLowerAnim"
+      ],
+      "proposal": "mission.lower-animation"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Query and set supported actor animation channels through the server script bridge.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:SetUpperAnim"
+      ],
+      "parent": "mission.animation"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Read the named tag transform through the MP callback.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_GetTag"
+      ],
+      "parent": "mission.mover-tags"
+    },
+    {
+      "disposition": "new",
+      "reason": "Server script setter overrides combat aggression in NPC stats.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_SetAggression"
+      ],
+      "proposal": "mission.server-aggression"
+    },
+    {
+      "disposition": "new",
+      "reason": "Set weapon aim, shooting distance or shot spacing through the command interface.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_SetAim",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetShootDist",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetShotSpacing"
+      ],
+      "proposal": "mission.aim-parameters"
+    },
+    {
+      "disposition": "new",
+      "reason": "Change current health or armor through script commands, separate from undying and threshold policy.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_SetArmor",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetHealth"
+      ],
+      "proposal": "mission.actor-vitals"
+    },
+    {
+      "disposition": "new",
+      "reason": "Write hearing, field-of-view, vigilance and sight thresholds used by NPC detection.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_SetEarshot",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetHFOV",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetVFOV",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetVigilance",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetVisrange"
+      ],
+      "proposal": "mission.actor-senses"
+    },
+    {
+      "disposition": "new",
+      "reason": "Set the display name independently of targetname or script lookup.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_SetFullName"
+      ],
+      "proposal": "mission.actor-name"
+    },
+    {
+      "disposition": "new",
+      "reason": "Set authored run, walk and turn rates rather than issuing a new movement goal.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_SetRunSpeed",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetWalkSpeed",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetYawSpeed"
+      ],
+      "proposal": "mission.actor-gait"
+    },
+    {
+      "disposition": "new",
+      "reason": "Enable or suppress alert chatter, combat speech, greetings and responses per actor before squad debouncing.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_SetAlertTalk",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetCombatTalk",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetGreetAllies",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetNoResponse"
+      ],
+      "proposal": "mission.speech-policy"
+    },
+    {
+      "disposition": "new",
+      "reason": "Set fire mode, forced shooting and restrictions on firing or being shot.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_SetAltFire",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetDontFire",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetDontShoot",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetFireWeapon"
+      ],
+      "proposal": "mission.fire-policy"
+    },
+    {
+      "disposition": "new",
+      "reason": "Set actor facing, desired pitch or yaw and control facing locks independently of translation.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_SetAngles",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetDPitch",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetDYaw",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetFaceMoveDir",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetLockAngle"
+      ],
+      "proposal": "mission.actor-heading"
+    },
+    {
+      "disposition": "new",
+      "reason": "Relocate to a specified position or another entity. The deferred MoveOwner callback retries occupied destinations.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_SetCopyOrigin",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetOrigin",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetOriginOffset",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetTeleportDest"
+      ],
+      "proposal": "mission.actor-relocation"
+    },
+    {
+      "disposition": "new",
+      "reason": "Write forced movement input or velocity directly rather than authoring a navigation goal.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_SetVelocity"
+      ],
+      "proposal": "mission.motion-input"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The server logs unsupported animation, skip, cleanup or timed property requests without applying them.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_SetAnimFrame",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetAnimHoldTime",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetCinematicSkipScript",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetCleanDamagingEnts",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetDelayScriptTime",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetDisableShaderAnims",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetDismemberable",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetEndFrame",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetEvent",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetForceInvincible"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Set default, current or temporary NPC behavior from a script.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_SetBState",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetDefaultBState",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetTempBState"
+      ],
+      "parent": "npc.orders"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Caption, center and scroll colors forward to the unsupported MP text color stub.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_SetCaptionTextColor",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetCenterTextColor",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetScrollTextColor",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetTextColor"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Resolve the requested capture destination.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_SetCaptureGoal"
+      ],
+      "parent": "mission.navigation"
+    },
+    {
+      "disposition": "new",
+      "reason": "Change chase, flee, stance, march, route preference and avoidance flags.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_SetChaseEnemies",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetCrouched",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetDontFlee",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetForcedMarch",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetNoAvoid",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetRunning",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetUseCpNearest",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetWalking"
+      ],
+      "proposal": "mission.movement-orders"
+    },
+    {
+      "disposition": "new",
+      "reason": "SET_COUNT changes the entity counter rather than a script parameter slot.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_SetCount"
+      ],
+      "proposal": "mission.entity-count"
+    },
+    {
+      "disposition": "new",
+      "reason": "Alter wait or delayed-script timing on the entity independently of ICARUS WAIT.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_SetWait"
+      ],
+      "proposal": "mission.entity-delay"
+    },
+    {
+      "disposition": "new",
+      "reason": "Assign a target or change perception and targeting permissions.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_SetEnemy",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetIgnoreAlerts",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetLookForEnemies",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetNoTarget"
+      ],
+      "proposal": "mission.enemy-orders"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Assign leader identity and preferred following distance.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_SetFollowDist",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetLeader"
+      ],
+      "parent": "npc.leader"
+    },
+    {
+      "disposition": "new",
+      "reason": "Set available power rank and actor movement or Force restrictions.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_SetForcePowerLevel",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetNoAcrobatics",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetNoForce"
+      ],
+      "proposal": "mission.power-limits"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Forward movement, lateral movement and friction validate the target then report unsupported MP operations.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_SetForwardMove",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetFriction",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetRightMove"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "SetFuncUsableVisible controls display independently of the retry timer for restoring solid contents.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_SetFuncUsableVisible"
+      ],
+      "proposal": "world.usable-visibility"
+    },
+    {
+      "disposition": "new",
+      "reason": "Set gravity on a script-selected entity.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_SetGravity"
+      ],
+      "proposal": "mission.actor-gravity"
+    },
+    {
+      "disposition": "new",
+      "reason": "Suspend and resume a named script owner.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_SetICARUSFreeze"
+      ],
+      "proposal": "mission.freeze"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "These MP entity setters only warn that enemy, inventory, location, presentation or control overrides are unsupported.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_SetIgnoreEnemies",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetItem",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetLocation",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetLockPlayerWeapons",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetLockedEnemy",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetLoopAnim",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetMoreLight",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetMusicState",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetNoImpactDamage",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetNoMindTrick",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetPainTarget",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetPlayerLocked"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Apply entity damage, death, pain and knockback restrictions.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_SetIgnorePain",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetInvincible",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetNoFallToDeath",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetNoKnockback",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetUndying"
+      ],
+      "proposal": "mission.damage-guards"
+    },
+    {
+      "disposition": "new",
+      "reason": "SET_INACTIVE changes the activation gate rather than forwarding a use request.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_SetInactive"
+      ],
+      "proposal": "world.activation-state"
+    },
+    {
+      "disposition": "new",
+      "reason": "SET_PLAYER_USABLE changes whether direct player interaction is allowed.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_SetPlayerUsable"
+      ],
+      "proposal": "world.player-use-gate"
+    },
+    {
+      "disposition": "new",
+      "reason": "Replace a script recipient, removal target or lookup name.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_SetRemoveTarget",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetTarget",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetTargetName"
+      ],
+      "proposal": "mission.retarget"
+    },
+    {
+      "disposition": "new",
+      "reason": "Resolve explicit saber activation or automatic enemy acquisition through server saber state checks.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_SetSaberActive"
+      ],
+      "proposal": "npc.server-saber-toggle"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "MP warnings reject shader, shield, frame, target2, subtitles, vampire, view or width changes without implementing those actions.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_SetShaderAnim",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetShields",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetStartFrame",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetTarget2",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetUseSubtitles",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetVampire",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetViewEntity",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetWidth"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Set the simulation timescale through script.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_SetTimeScale"
+      ],
+      "proposal": "mission.time-scale"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Resolve script-requested facing and persistent watch targets.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_SetViewTarget",
+        "jk3mp/game/g_ICARUScb.c:Q3_SetWatchTarget"
+      ],
+      "parent": "mission.look"
+    },
+    {
+      "disposition": "new",
+      "reason": "Equip an actor through a script-driven weapon assignment.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_SetWeapon"
+      ],
+      "proposal": "mission.equip-weapon"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Clear a server task identifier when the owner releases the wait.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:Q3_TaskIDClear"
+      ],
+      "parent": "mission.wait"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Retry actor solidification after obstruction.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/game/g_ICARUScb.c:SolidifyOwner"
+      ],
+      "parent": "mission.solidity"
+    },
+    {
+      "disposition": "new",
+      "reason": "MOVE and ROTATE interpolate position and angles, handle blocked travel and release the corresponding navigation and facing tasks.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Blocked_Mover",
+        "jk2sp/game/Q3_Interface.cpp:Q3_Lerp2Angles",
+        "jk2sp/game/Q3_Interface.cpp:Q3_Lerp2End",
+        "jk2sp/game/Q3_Interface.cpp:Q3_Lerp2Origin",
+        "jk2sp/game/Q3_Interface.cpp:Q3_Lerp2Pos",
+        "jk2sp/game/Q3_Interface.cpp:Q3_Lerp2Start",
+        "jk2sp/game/Q3_Interface.cpp:anglerCallback",
+        "jk2sp/game/Q3_Interface.cpp:moveAndRotateCallback",
+        "jk2sp/game/Q3_Interface.cpp:moverCallback",
+        "jk3sp/game/Q3_Interface.cpp:Blocked_Mover",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::Lerp2Angles",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::Lerp2Pos",
+        "jk3sp/game/Q3_Interface.cpp:Q3_Lerp2Origin",
+        "jk3sp/game/Q3_Interface.cpp:anglerCallback",
+        "jk3sp/game/Q3_Interface.cpp:moveAndRotateCallback",
+        "jk3sp/game/Q3_Interface.cpp:moverCallback"
+      ],
+      "proposal": "mission.mover-interpolation"
+    },
+    {
+      "disposition": "new",
+      "reason": "Relocate to a specified position or another entity. The deferred MoveOwner callback retries occupied destinations.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:MoveOwner",
+        "jk3sp/game/Q3_Interface.cpp:MoveOwner"
+      ],
+      "proposal": "mission.actor-relocation"
+    },
+    {
+      "disposition": "new",
+      "reason": "Create the game interface and own interpreter context, sequence IDs, allocation and shutdown separately from entity runner activation.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:ICARUS_Free",
+        "jk2sp/game/Q3_Interface.cpp:ICARUS_Malloc",
+        "jk2sp/game/Q3_Interface.cpp:Interface_Init",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::CQuake3GameInterface",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::CreateIcarus",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::Free",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::GetFlavor",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::LinkGame",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::Malloc",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::~CQuake3GameInterface",
+        "jk3sp/game/Q3_Interface.cpp:IGameInterface::Destroy",
+        "jk3sp/game/Q3_Interface.cpp:IGameInterface::GetGame",
+        "jk3sp/game/Q3_Interface.cpp:IGameInterface::~IGameInterface"
+      ],
+      "proposal": "mission.interpreter-lifetime"
+    },
+    {
+      "disposition": "new",
+      "reason": "Register and retrieve compiled scripts and precache dependencies before execution. Actor-runner limits apply later.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_ReadScript",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::LoadFile",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::MakeValidScriptName",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::PrecacheEntity",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::PrecacheFromSet",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::PrecacheScript",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::PrecacheSound",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::RegisterScript"
+      ],
+      "proposal": "mission.script-registry"
+    },
+    {
+      "disposition": "new",
+      "reason": "The game interface delegates entity activation and deactivation to the inactive flag setter.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::Activate",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::Deactivate"
+      ],
+      "proposal": "world.activation-state"
+    },
+    {
+      "disposition": "new",
+      "reason": "Bind a game entity to the interpreter and maintain its association on removal.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::AssociateEntity",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::FreeEntity",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::InitEntity",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::ValidEntity"
+      ],
+      "proposal": "mission.script-association"
+    },
+    {
+      "disposition": "new",
+      "reason": "Provide the numeric bound requested by interpreter logic.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::MaxFloat"
+      ],
+      "proposal": "mission.interpreter-lifetime"
+    },
+    {
+      "disposition": "new",
+      "reason": "Start or update a registered program through the interpreter independently of map-trigger cooldowns.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::RunScript"
+      ],
+      "proposal": "mission.sequence-dispatch"
+    },
+    {
+      "disposition": "new",
+      "reason": "Initialize camera state and transfer active view control when cinematics begin or end.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::CameraDisable",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::CameraEnable"
+      ],
+      "proposal": "mission.camera-ownership"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Dispatch Academy camera activation, translation, pan, roll and lens changes.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::CameraMove",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::CameraPan"
+      ],
+      "parent": "mission.camera"
+    },
+    {
+      "disposition": "new",
+      "reason": "Change scripted roll independently of position and pan.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::CameraRoll"
+      ],
+      "proposal": "mission.camera-roll"
+    },
+    {
+      "disposition": "new",
+      "reason": "Change scripted field of view, including accelerated zoom and direct FOV updates.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::CameraZoom"
+      ],
+      "proposal": "mission.camera-zoom"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Bind camera group, tracking distance, offset and requested tracking point.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_CameraGroup",
+        "jk2sp/game/Q3_Interface.cpp:Q3_CameraGroupTag",
+        "jk2sp/game/Q3_Interface.cpp:Q3_CameraGroupZOfs",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::CameraDistance",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::CameraFollow",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::CameraTrack",
+        "jk3sp/game/Q3_Interface.cpp:Q3_CameraGroup",
+        "jk3sp/game/Q3_Interface.cpp:Q3_CameraGroupTag",
+        "jk3sp/game/Q3_Interface.cpp:Q3_CameraGroupZOfs"
+      ],
+      "parent": "mission.camera-follow"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Send the requested cinematic color and fade duration to camera execution.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_CameraFade",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::CameraFade"
+      ],
+      "parent": "mission.fade"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Resolve camera paths and preload or play authored motion.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_CameraPath",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::CameraPath",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::Play",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::PrecacheRoff"
+      ],
+      "parent": "mission.roff"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Forward camera shake amplitude and duration.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::CameraShake"
+      ],
+      "parent": "mission.shake"
+    },
+    {
+      "disposition": "new",
+      "reason": "Send centered or scrolling messages and select separate script text colors.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_CenterPrint",
+        "jk2sp/game/Q3_Interface.cpp:Q3_LCARSText",
+        "jk2sp/game/Q3_Interface.cpp:Q3_ScrollText",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetCaptionTextColor",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetCenterTextColor",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetScrollTextColor",
+        "jk2sp/game/Q3_Interface.cpp:SetTextColor",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::CenterPrint",
+        "jk3sp/game/Q3_Interface.cpp:Q3_LCARSText",
+        "jk3sp/game/Q3_Interface.cpp:Q3_ScrollText",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetCaptionTextColor",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetCenterTextColor",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetScrollTextColor",
+        "jk3sp/game/Q3_Interface.cpp:SetTextColor"
+      ],
+      "proposal": "mission.text-display"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Developer print and ICARUS console entry points do not choose ordinary mission outcomes.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_DebugPrint",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::DebugPrint",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::Svcmd"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Evaluate typed operands and comparison operators before branching.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_Evaluate",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::Evaluate"
+      ],
+      "proposal": "mission.condition"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Resolve typed data, declaration state, relative increments and script variable assignment.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_CheckStringCounterIncrement",
+        "jk2sp/game/Q3_Interface.cpp:Q3_GetFloat",
+        "jk2sp/game/Q3_Interface.cpp:Q3_GetVector",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetVar",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::FreeVariable",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::GetFloat",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::GetStringVariable",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::GetVector",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::GetVectorVariable",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::InitVariables",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::SetStringVariable",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::SetVar",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::SetVectorVariable",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::VariableDeclared",
+        "jk3sp/game/Q3_Interface.cpp:Q3_CheckStringCounterIncrement"
+      ],
+      "parent": "mission.variables"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Resolve an entity by script identity before applying a remote sequence.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_GetEntityByName",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::GetByName"
+      ],
+      "parent": "mission.affect"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Read the position or angle associated with a named reference tag.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_GetTag",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::GetTag"
+      ],
+      "parent": "mission.mover-tags"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Provide the simulation clock and time scale to timed requests.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_GetTime",
+        "jk2sp/game/Q3_Interface.cpp:Q3_GetTimeScale",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::GetTime"
+      ],
+      "parent": "mission.wait"
+    },
+    {
+      "disposition": "new",
+      "reason": "Inspect or change the execution freeze state of an ICARUS owner.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetICARUSFreeze",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::IsFrozen",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetICARUSFreeze"
+      ],
+      "proposal": "mission.freeze"
+    },
+    {
+      "disposition": "new",
+      "reason": "Update the prisoner objective counter on a matching script variable change.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::PrisonerObjCheck"
+      ],
+      "proposal": "mission.prisoner-count"
+    },
+    {
+      "disposition": "new",
+      "reason": "Draw script-requested random values from the gameplay generator.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::Random"
+      ],
+      "proposal": "mission.random"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Hide or safely remove a named recipient and release the temporary removal helper.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:MakeOwnerInvis",
+        "jk2sp/game/Q3_Interface.cpp:RemoveOwner",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::Remove",
+        "jk3sp/game/Q3_Interface.cpp:MakeOwnerInvis",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetSafeRemove",
+        "jk3sp/game/Q3_Interface.cpp:RemoveOwner"
+      ],
+      "parent": "mission.named-removal"
+    },
+    {
+      "disposition": "new",
+      "reason": "ICARUS USE resolves a target operand and issues activation as the script owner, including the SP walker handling where available. Touch gating is separate.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::Use"
+      ],
+      "proposal": "mission.named-use"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Persist the script variable tables and access the active game save stream. STL_ITERATE represents a serialization loop.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::VariableLoad",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::VariableLoadFloats",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::VariableLoadStrings",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::VariableSave",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::VariableSaveFloats",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::VariableSaveStrings",
+        "jk3sp/game/Q3_Interface.cpp:CQuake3GameInterface::get_saved_game_file"
+      ],
+      "parent": "mission.task-save"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The index captured a loop macro inside variable serialization. It is not a separate callable definition.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3sp/game/Q3_Interface.cpp:STL_ITERATE@1",
+        "jk3sp/game/Q3_Interface.cpp:STL_ITERATE@2"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Translate requested campaign weapon identifiers before changing an actor's equipment.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetWeapon",
+        "jk3sp/game/Q3_Interface.cpp:G_SetWeapon",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetWeapon"
+      ],
+      "proposal": "mission.equip-weapon"
+    },
+    {
+      "disposition": "new",
+      "reason": "Resize the hull through SET_WIDTH and retry expansion while occupied.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:InflateOwner",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetWidth",
+        "jk3sp/game/Q3_Interface.cpp:InflateOwner",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetWidth"
+      ],
+      "proposal": "mission.actor-width"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "MakeOwnerEnergy frees the temporary helper without applying an energy effect.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:MakeOwnerEnergy",
+        "jk3sp/game/Q3_Interface.cpp:MakeOwnerEnergy"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Add or remove a model on the actor's left or right hand.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_AddLHandModel",
+        "jk2sp/game/Q3_Interface.cpp:Q3_AddRHandModel",
+        "jk2sp/game/Q3_Interface.cpp:Q3_RemoveLHandModel",
+        "jk2sp/game/Q3_Interface.cpp:Q3_RemoveRHandModel",
+        "jk3sp/game/Q3_Interface.cpp:Q3_AddLHandModel",
+        "jk3sp/game/Q3_Interface.cpp:Q3_AddRHandModel",
+        "jk3sp/game/Q3_Interface.cpp:Q3_RemoveLHandModel",
+        "jk3sp/game/Q3_Interface.cpp:Q3_RemoveRHandModel"
+      ],
+      "proposal": "mission.hand-props"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Translate a script-selected hit location into a sever request.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3sp/game/Q3_Interface.cpp:Q3_DismemberLimb"
+      ],
+      "parent": "combat.detach"
+    },
+    {
+      "disposition": "new",
+      "reason": "Request an actor-specific facial expression and hold.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_Face",
+        "jk3sp/game/Q3_Interface.cpp:Q3_Face"
+      ],
+      "proposal": "mission.face-expression"
+    },
+    {
+      "disposition": "new",
+      "reason": "Read active upper or lower animation state for script expressions.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_GetAnimBoth",
+        "jk2sp/game/Q3_Interface.cpp:Q3_GetAnimLower",
+        "jk2sp/game/Q3_Interface.cpp:Q3_GetAnimUpper",
+        "jk3sp/game/Q3_Interface.cpp:Q3_GetAnimBoth",
+        "jk3sp/game/Q3_Interface.cpp:Q3_GetAnimLower",
+        "jk3sp/game/Q3_Interface.cpp:Q3_GetAnimUpper"
+      ],
+      "proposal": "mission.animation-query"
+    },
+    {
+      "disposition": "new",
+      "reason": "Extend or alter scripted animation hold time independently of animation selection.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetAnimHoldTime",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetAnimHoldTime"
+      ],
+      "proposal": "mission.animation-hold"
+    },
+    {
+      "disposition": "new",
+      "reason": "Schedule a legs animation with its own completion task.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetAnimLower",
+        "jk2sp/game/Q3_Interface.cpp:SetLowerAnim",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetAnimLower",
+        "jk3sp/game/Q3_Interface.cpp:SetLowerAnim"
+      ],
+      "proposal": "mission.lower-animation"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Read current clips, apply channel changes and establish hold deadlines.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:SetUpperAnim",
+        "jk3sp/game/Q3_Interface.cpp:SetUpperAnim"
+      ],
+      "parent": "mission.animation"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Give the campaign key through script inventory.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3sp/game/Q3_Interface.cpp:Q3_GiveSecurityKey"
+      ],
+      "parent": "world.security-key"
+    },
+    {
+      "disposition": "new",
+      "reason": "Clear objective state en masse apart from the display and completion operations.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_ObjectiveClearAll",
+        "jk3sp/game/Q3_Interface.cpp:Q3_ObjectiveClearAll"
+      ],
+      "proposal": "mission.objective-reset"
+    },
+    {
+      "disposition": "new",
+      "reason": "Set scripted area portal adjustment policy.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetAdjustAreaPortals",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetAdjustAreaPortals"
+      ],
+      "proposal": "mission.area-portal"
+    },
+    {
+      "disposition": "new",
+      "reason": "Set weapon aim, shooting distance or shot spacing through the command interface.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetAim",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetShootDist",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetShotSpacing",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetAim",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetShootDist",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetShotSpacing"
+      ],
+      "proposal": "mission.aim-parameters"
+    },
+    {
+      "disposition": "new",
+      "reason": "Change current health or armor through script commands, separate from undying and threshold policy.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetArmor",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetHealth",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetArmor",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetHealth"
+      ],
+      "proposal": "mission.actor-vitals"
+    },
+    {
+      "disposition": "new",
+      "reason": "Write hearing, field-of-view, vigilance and sight thresholds used by NPC detection.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetEarshot",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetHFOV",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetVFOV",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetVigilance",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetVisrange",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetEarshot",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetHFOV",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetVFOV",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetVigilance",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetVisrange"
+      ],
+      "proposal": "mission.actor-senses"
+    },
+    {
+      "disposition": "new",
+      "reason": "Set the display name independently of targetname or script lookup.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetFullName"
+      ],
+      "proposal": "mission.actor-name"
+    },
+    {
+      "disposition": "new",
+      "reason": "Set authored run, walk and turn rates rather than issuing a new movement goal.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetRunSpeed",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetWalkSpeed",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetYawSpeed",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetRunSpeed",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetWalkSpeed",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetYawSpeed"
+      ],
+      "proposal": "mission.actor-gait"
+    },
+    {
+      "disposition": "new",
+      "reason": "Enable or suppress alert chatter, combat speech, greetings and responses per actor before squad debouncing.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetAlertTalk",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetCombatTalk",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetGreetAllies",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetNoResponse",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetAlertTalk",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetCombatTalk",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetGreetAllies",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetNoResponse"
+      ],
+      "proposal": "mission.speech-policy"
+    },
+    {
+      "disposition": "new",
+      "reason": "Select alternate or forced fire and independent fire or targeting restrictions.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetAltFire",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetDontFire",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetDontShoot",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetFireWeapon",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetAltFire",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetDontFire",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetDontShoot",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetFireWeapon"
+      ],
+      "proposal": "mission.fire-policy"
+    },
+    {
+      "disposition": "new",
+      "reason": "Set actor facing, desired pitch or yaw and control facing locks independently of translation.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetAngles",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetDPitch",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetDYaw",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetFaceMoveDir",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetLockAngle",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetAngles",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetDPitch",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetDYaw",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetFaceMoveDir",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetLockAngle"
+      ],
+      "proposal": "mission.actor-heading"
+    },
+    {
+      "disposition": "new",
+      "reason": "Relocate to a specified position or another entity. The deferred MoveOwner callback retries occupied destinations.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetCopyOrigin",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetOrigin",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetOriginOffset",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetTeleportDest",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetCopyOrigin",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetOrigin",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetOriginOffset",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetTeleportDest"
+      ],
+      "proposal": "mission.actor-relocation"
+    },
+    {
+      "disposition": "new",
+      "reason": "Write forced movement input or velocity directly rather than authoring a navigation goal.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetForwardMove",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetRightMove",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetVelocity",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetForwardMove",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetRightMove",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetVelocity"
+      ],
+      "proposal": "mission.motion-input"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Override active, default or temporary behavior.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetBState",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetDefaultBState",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetTempBState",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetBState",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetDefaultBState",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetTempBState"
+      ],
+      "parent": "npc.orders"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Explicitly request Boba jetpack activation from a campaign script.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetBobaJetPack"
+      ],
+      "parent": "npc.jet-cycle"
+    },
+    {
+      "disposition": "new",
+      "reason": "Set broadcast, extra lighting and cinematic cull radius independently of gameplay targeting.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetMoreLight",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetBroadcast",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetMoreLight",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetRenderCullRadius"
+      ],
+      "proposal": "mission.render-flags"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Set the actor's capture goal through its script interface.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetCaptureGoal",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetCaptureGoal"
+      ],
+      "parent": "mission.navigation"
+    },
+    {
+      "disposition": "new",
+      "reason": "Modify march, stance, movement speed mode, chase and routing preferences.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetChaseEnemies",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetCrouched",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetDontFlee",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetForcedMarch",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetLean",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetNoAvoid",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetRunning",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetUseCpNearest",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetWalking",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetChaseEnemies",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetCrouched",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetDontFlee",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetForcedMarch",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetLean",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetNoAvoid",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetRunning",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetUseCpNearest",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetWalking"
+      ],
+      "proposal": "mission.movement-orders"
+    },
+    {
+      "disposition": "new",
+      "reason": "Remove existing threats at a scripted cleanup boundary.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetCleanDamagingEnts",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetCleanDamagingEnts"
+      ],
+      "proposal": "mission.cleanup-damage"
+    },
+    {
+      "disposition": "new",
+      "reason": "SET_COUNT changes the entity counter rather than a script parameter slot.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetCount",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetCount"
+      ],
+      "proposal": "mission.entity-count"
+    },
+    {
+      "disposition": "new",
+      "reason": "Alter wait or delayed-script timing on the entity independently of ICARUS WAIT.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetDelayScriptTime",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetWait",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetDelayScriptTime",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetWait"
+      ],
+      "proposal": "mission.entity-delay"
+    },
+    {
+      "disposition": "new",
+      "reason": "Enable or suppress shader playback and looping separately from explicit frame assignment.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetDisableShaderAnims",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetLoopAnim",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetShaderAnim",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetDisableShaderAnims",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetLoopAnim",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetShaderAnim"
+      ],
+      "proposal": "mission.model-playback"
+    },
+    {
+      "disposition": "new",
+      "reason": "Apply script-driven vulnerability, dismemberment, impact, shield or vampire policies.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetDismemberable",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetDmgByHeavyWeapOnly",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetForceInvincible",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetIgnorePain",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetInvincible",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetNoImpactDamage",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetShielded",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetShields",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetVampire",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetDismemberable",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetDmgByHeavyWeapOnly",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetForceInvincible",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetIgnorePain",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetInvincible",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetNoImpactDamage",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetShielded",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetShields",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetVampire"
+      ],
+      "proposal": "mission.damage-guards"
+    },
+    {
+      "disposition": "new",
+      "reason": "Assign, ignore or lock enemies and change actor scan and target permissions.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetEnemy",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetIgnoreAlerts",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetIgnoreEnemies",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetLockedEnemy",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetLookForEnemies",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetNoTarget",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetEnemy",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetIgnoreAlerts",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetIgnoreEnemies",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetLockedEnemy",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetLookForEnemies",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetNoTarget"
+      ],
+      "proposal": "mission.enemy-orders"
+    },
+    {
+      "disposition": "new",
+      "reason": "Change the actor's own or hostile team through an ICARUS assignment.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetEnemyTeam",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetPlayerTeam",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetEnemyTeam",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetPlayerTeam"
+      ],
+      "proposal": "mission.allegiance"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The SP event-name switch retains only EV_BAD and default return. The former disintegration event case is commented out.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetEvent",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetEvent"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Resolve scripted follow ownership and stand-off distance.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetFollowDist",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetLeader",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetFollowDist",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetLeader"
+      ],
+      "parent": "npc.leader"
+    },
+    {
+      "disposition": "new",
+      "reason": "Set Force power ranks and restrictions on Force use, mind tricks or acrobatics.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetForcePowerLevel",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetNoAcrobatics",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetNoForce",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetNoMindTrick",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetNoAcrobatics",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetNoForce",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetNoMindTrick"
+      ],
+      "proposal": "mission.power-limits"
+    },
+    {
+      "disposition": "new",
+      "reason": "Override local friction or gravity for subsequent motion.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetFriction",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetGravity",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetFriction",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetGravity"
+      ],
+      "proposal": "mission.actor-gravity"
+    },
+    {
+      "disposition": "new",
+      "reason": "SetFuncUsableVisible controls display independently of the retry timer for restoring solid contents.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetFuncUsableVisible",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetFuncUsableVisible"
+      ],
+      "proposal": "world.usable-visibility"
+    },
+    {
+      "disposition": "new",
+      "reason": "SET_INACTIVE changes the activation gate rather than forwarding a use request.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetInactive",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetInactive"
+      ],
+      "proposal": "world.activation-state"
+    },
+    {
+      "disposition": "new",
+      "reason": "SET_PLAYER_USABLE changes whether direct player interaction is allowed.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetPlayerUsable",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetPlayerUsable"
+      ],
+      "proposal": "world.player-use-gate"
+    },
+    {
+      "disposition": "new",
+      "reason": "Set cg_drawStatus through the campaign interface command.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetInterface",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetInterface"
+      ],
+      "proposal": "mission.interface"
+    },
+    {
+      "disposition": "new",
+      "reason": "Grant a script-selected inventory item.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetItem",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetItem"
+      ],
+      "proposal": "mission.equip-item"
+    },
+    {
+      "disposition": "new",
+      "reason": "Compare the current location and leave a pending task when the requested location has not been reached.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetLocation",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetLocation"
+      ],
+      "proposal": "mission.location-wait"
+    },
+    {
+      "disposition": "new",
+      "reason": "Restrict player command or weapon input during scripted control.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetLockPlayerWeapons",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetPlayerLocked",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetLockPlayerWeapons",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetPlayerLocked"
+      ],
+      "proposal": "mission.player-lock"
+    },
+    {
+      "disposition": "new",
+      "reason": "Register the failure state and associated mission status message.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetMissionFailed",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetStatusText",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetMissionFailed",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetStatusText"
+      ],
+      "proposal": "mission.failure"
+    },
+    {
+      "disposition": "new",
+      "reason": "Apply the Outcast SCF_NO_GROUPS flag without inferring the Academy Hazard troop controller.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetNoGroups"
+      ],
+      "proposal": "mission.squad-permission"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Set the grouping flag consumed by specialized troop dispatch.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetNoGroups"
+      ],
+      "parent": "npc.specialist-troop"
+    },
+    {
+      "disposition": "new",
+      "reason": "Replace pain and removal recipients, trigger targets or lookup identity.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetPainTarget",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetRemoveTarget",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetTarget",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetTarget2",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetTargetName",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetPainTarget",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetRemoveTarget",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetTarget",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetTarget2",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetTargetName"
+      ],
+      "proposal": "mission.retarget"
+    },
+    {
+      "disposition": "new",
+      "reason": "Change the game time scale during scripted execution.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetTimeScale",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetTimeScale"
+      ],
+      "proposal": "mission.time-scale"
+    },
+    {
+      "disposition": "new",
+      "reason": "Override the actor subtitle policy before deciding whether to show a cue.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetUseSubtitles",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetUseSubtitles"
+      ],
+      "proposal": "mission.subtitle-policy"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Resolve view and watch targets during scripted actor control.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetViewTarget",
+        "jk2sp/game/Q3_Interface.cpp:Q3_SetWatchTarget",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetViewTarget",
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetWatchTarget"
+      ],
+      "parent": "mission.look"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Manage declared variables, typed string and vector storage and removal.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Registers.cpp:Q3_FreeVariable",
+        "jk2sp/game/Q3_Registers.cpp:Q3_GetStringVariable",
+        "jk2sp/game/Q3_Registers.cpp:Q3_GetVectorVariable",
+        "jk2sp/game/Q3_Registers.cpp:Q3_InitVariables",
+        "jk2sp/game/Q3_Registers.cpp:Q3_SetStringVariable",
+        "jk2sp/game/Q3_Registers.cpp:Q3_SetVectorVariable",
+        "jk2sp/game/Q3_Registers.cpp:Q3_VariableDeclared"
+      ],
+      "parent": "mission.variables"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Persist the campaign ICARUS variable tables. STL_ITERATE is the inlined table traversal.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Registers.cpp:Q3_VariableLoadFloats",
+        "jk2sp/game/Q3_Registers.cpp:Q3_VariableLoadStrings",
+        "jk2sp/game/Q3_Registers.cpp:Q3_VariableSaveFloats",
+        "jk2sp/game/Q3_Registers.cpp:Q3_VariableSaveStrings"
+      ],
+      "parent": "mission.task-save"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The index captured a loop macro inside variable save loops. It is not a separate callable definition.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/game/Q3_Registers.cpp:STL_ITERATE@1",
+        "jk2sp/game/Q3_Registers.cpp:STL_ITERATE@2"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Read the compiled IBI stream and own decoded typed command blocks, member payloads and flags for sequence dispatch.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/BlockStream.cpp:CBlock::AddMember",
+        "jk2sp/icarus/BlockStream.cpp:CBlock::CBlock",
+        "jk2sp/icarus/BlockStream.cpp:CBlock::Create",
+        "jk2sp/icarus/BlockStream.cpp:CBlock::Duplicate",
+        "jk2sp/icarus/BlockStream.cpp:CBlock::Free",
+        "jk2sp/icarus/BlockStream.cpp:CBlock::GetMember",
+        "jk2sp/icarus/BlockStream.cpp:CBlock::GetMemberData",
+        "jk2sp/icarus/BlockStream.cpp:CBlock::Init",
+        "jk2sp/icarus/BlockStream.cpp:CBlock::Write@1",
+        "jk2sp/icarus/BlockStream.cpp:CBlock::Write@2",
+        "jk2sp/icarus/BlockStream.cpp:CBlock::Write@3",
+        "jk2sp/icarus/BlockStream.cpp:CBlock::Write@4",
+        "jk2sp/icarus/BlockStream.cpp:CBlock::Write@5",
+        "jk2sp/icarus/BlockStream.cpp:CBlock::~CBlock",
+        "jk2sp/icarus/BlockStream.cpp:CBlockMember::CBlockMember",
+        "jk2sp/icarus/BlockStream.cpp:CBlockMember::Duplicate",
+        "jk2sp/icarus/BlockStream.cpp:CBlockMember::Free",
+        "jk2sp/icarus/BlockStream.cpp:CBlockMember::GetInfo",
+        "jk2sp/icarus/BlockStream.cpp:CBlockMember::SetData@1",
+        "jk2sp/icarus/BlockStream.cpp:CBlockMember::SetData@2",
+        "jk2sp/icarus/BlockStream.cpp:CBlockMember::SetData@3",
+        "jk2sp/icarus/BlockStream.cpp:CBlockMember::~CBlockMember",
+        "jk2sp/icarus/blockstream.h:GetBlockID",
+        "jk2sp/icarus/blockstream.h:GetData",
+        "jk2sp/icarus/blockstream.h:GetFlags",
+        "jk2sp/icarus/blockstream.h:GetID",
+        "jk2sp/icarus/blockstream.h:GetNumMembers",
+        "jk2sp/icarus/blockstream.h:GetSize",
+        "jk2sp/icarus/blockstream.h:HasFlag",
+        "jk2sp/icarus/blockstream.h:SetFlag",
+        "jk2sp/icarus/blockstream.h:SetFlags",
+        "jk2sp/icarus/blockstream.h:SetID",
+        "jk2sp/icarus/blockstream.h:SetSize",
+        "jk3mp/icarus/BlockStream.cpp:CBlock::AddMember",
+        "jk3mp/icarus/BlockStream.cpp:CBlock::CBlock",
+        "jk3mp/icarus/BlockStream.cpp:CBlock::Create",
+        "jk3mp/icarus/BlockStream.cpp:CBlock::Duplicate",
+        "jk3mp/icarus/BlockStream.cpp:CBlock::Free",
+        "jk3mp/icarus/BlockStream.cpp:CBlock::GetMember",
+        "jk3mp/icarus/BlockStream.cpp:CBlock::GetMemberData",
+        "jk3mp/icarus/BlockStream.cpp:CBlock::Init",
+        "jk3mp/icarus/BlockStream.cpp:CBlock::Write@1",
+        "jk3mp/icarus/BlockStream.cpp:CBlock::Write@2",
+        "jk3mp/icarus/BlockStream.cpp:CBlock::Write@3",
+        "jk3mp/icarus/BlockStream.cpp:CBlock::Write@4",
+        "jk3mp/icarus/BlockStream.cpp:CBlock::Write@5",
+        "jk3mp/icarus/BlockStream.cpp:CBlock::~CBlock",
+        "jk3mp/icarus/BlockStream.cpp:CBlockMember::CBlockMember",
+        "jk3mp/icarus/BlockStream.cpp:CBlockMember::Duplicate",
+        "jk3mp/icarus/BlockStream.cpp:CBlockMember::Free",
+        "jk3mp/icarus/BlockStream.cpp:CBlockMember::GetInfo",
+        "jk3mp/icarus/BlockStream.cpp:CBlockMember::SetData@1",
+        "jk3mp/icarus/BlockStream.cpp:CBlockMember::SetData@2",
+        "jk3mp/icarus/BlockStream.cpp:CBlockMember::SetData@3",
+        "jk3mp/icarus/BlockStream.cpp:CBlockMember::~CBlockMember",
+        "jk3mp/icarus/blockstream.h:GetBlockID",
+        "jk3mp/icarus/blockstream.h:GetData",
+        "jk3mp/icarus/blockstream.h:GetFlags",
+        "jk3mp/icarus/blockstream.h:GetID",
+        "jk3mp/icarus/blockstream.h:GetNumMembers",
+        "jk3mp/icarus/blockstream.h:GetSize",
+        "jk3mp/icarus/blockstream.h:HasFlag",
+        "jk3mp/icarus/blockstream.h:SetFlag",
+        "jk3mp/icarus/blockstream.h:SetFlags",
+        "jk3mp/icarus/blockstream.h:SetID",
+        "jk3mp/icarus/blockstream.h:SetSize",
+        "jk3mp/icarus/blockstream.h:operator delete",
+        "jk3mp/icarus/blockstream.h:operator new",
+        "jk3sp/icarus/BlockStream.cpp:CBlock::AddMember",
+        "jk3sp/icarus/BlockStream.cpp:CBlock::Create",
+        "jk3sp/icarus/BlockStream.cpp:CBlock::Duplicate",
+        "jk3sp/icarus/BlockStream.cpp:CBlock::Free",
+        "jk3sp/icarus/BlockStream.cpp:CBlock::GetMember",
+        "jk3sp/icarus/BlockStream.cpp:CBlock::GetMemberData",
+        "jk3sp/icarus/BlockStream.cpp:CBlock::Init",
+        "jk3sp/icarus/BlockStream.cpp:CBlock::Write@1",
+        "jk3sp/icarus/BlockStream.cpp:CBlock::Write@2",
+        "jk3sp/icarus/BlockStream.cpp:CBlock::Write@3",
+        "jk3sp/icarus/BlockStream.cpp:CBlock::Write@4",
+        "jk3sp/icarus/BlockStream.cpp:CBlock::Write@5",
+        "jk3sp/icarus/BlockStream.cpp:CBlockMember::CBlockMember",
+        "jk3sp/icarus/BlockStream.cpp:CBlockMember::Duplicate",
+        "jk3sp/icarus/BlockStream.cpp:CBlockMember::Free",
+        "jk3sp/icarus/BlockStream.cpp:CBlockMember::GetInfo",
+        "jk3sp/icarus/BlockStream.cpp:CBlockMember::SetData@1",
+        "jk3sp/icarus/BlockStream.cpp:CBlockMember::SetData@2",
+        "jk3sp/icarus/BlockStream.cpp:CBlockMember::SetData@3",
+        "jk3sp/icarus/BlockStream.cpp:CBlockMember::~CBlockMember",
+        "jk3sp/icarus/blockstream.h:CBlock",
+        "jk3sp/icarus/blockstream.h:GetBlockID",
+        "jk3sp/icarus/blockstream.h:GetData",
+        "jk3sp/icarus/blockstream.h:GetFlags",
+        "jk3sp/icarus/blockstream.h:GetID",
+        "jk3sp/icarus/blockstream.h:GetNumMembers",
+        "jk3sp/icarus/blockstream.h:GetSize",
+        "jk3sp/icarus/blockstream.h:HasFlag",
+        "jk3sp/icarus/blockstream.h:SetFlag",
+        "jk3sp/icarus/blockstream.h:SetFlags",
+        "jk3sp/icarus/blockstream.h:SetID",
+        "jk3sp/icarus/blockstream.h:SetSize",
+        "jk3sp/icarus/blockstream.h:operator delete@1",
+        "jk3sp/icarus/blockstream.h:operator delete@2",
+        "jk3sp/icarus/blockstream.h:operator delete@3",
+        "jk3sp/icarus/blockstream.h:operator new@1",
+        "jk3sp/icarus/blockstream.h:operator new@2",
+        "jk3sp/icarus/blockstream.h:operator new@3",
+        "jk3sp/icarus/blockstream.h:~CBlock"
+      ],
+      "proposal": "mission.ibi-decoding"
+    },
+    {
+      "disposition": "new",
+      "reason": "Read the compiled IBI stream and own decoded typed command blocks, member payloads and flags for sequence dispatch.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/BlockStream.cpp:CBlockMember::ReadMember",
+        "jk2sp/icarus/BlockStream.cpp:CBlockStream::BlockAvailable",
+        "jk2sp/icarus/BlockStream.cpp:CBlockStream::CBlockStream",
+        "jk2sp/icarus/BlockStream.cpp:CBlockStream::Create",
+        "jk2sp/icarus/BlockStream.cpp:CBlockStream::Free",
+        "jk2sp/icarus/BlockStream.cpp:CBlockStream::GetChar",
+        "jk2sp/icarus/BlockStream.cpp:CBlockStream::GetFloat",
+        "jk2sp/icarus/BlockStream.cpp:CBlockStream::GetInteger",
+        "jk2sp/icarus/BlockStream.cpp:CBlockStream::GetLong",
+        "jk2sp/icarus/BlockStream.cpp:CBlockStream::GetUnsignedInteger",
+        "jk2sp/icarus/BlockStream.cpp:CBlockStream::Init",
+        "jk2sp/icarus/BlockStream.cpp:CBlockStream::Open",
+        "jk2sp/icarus/BlockStream.cpp:CBlockStream::ReadBlock",
+        "jk2sp/icarus/BlockStream.cpp:CBlockStream::~CBlockStream",
+        "jk3mp/icarus/BlockStream.cpp:CBlockMember::ReadMember",
+        "jk3mp/icarus/BlockStream.cpp:CBlockStream::BlockAvailable",
+        "jk3mp/icarus/BlockStream.cpp:CBlockStream::CBlockStream",
+        "jk3mp/icarus/BlockStream.cpp:CBlockStream::Create",
+        "jk3mp/icarus/BlockStream.cpp:CBlockStream::Free",
+        "jk3mp/icarus/BlockStream.cpp:CBlockStream::GetChar",
+        "jk3mp/icarus/BlockStream.cpp:CBlockStream::GetFloat",
+        "jk3mp/icarus/BlockStream.cpp:CBlockStream::GetInteger",
+        "jk3mp/icarus/BlockStream.cpp:CBlockStream::GetLong",
+        "jk3mp/icarus/BlockStream.cpp:CBlockStream::GetUnsignedInteger",
+        "jk3mp/icarus/BlockStream.cpp:CBlockStream::Init",
+        "jk3mp/icarus/BlockStream.cpp:CBlockStream::Open",
+        "jk3mp/icarus/BlockStream.cpp:CBlockStream::ReadBlock",
+        "jk3mp/icarus/BlockStream.cpp:CBlockStream::~CBlockStream",
+        "jk3sp/icarus/BlockStream.cpp:CBlockMember::ReadMember",
+        "jk3sp/icarus/BlockStream.cpp:CBlockStream::BlockAvailable",
+        "jk3sp/icarus/BlockStream.cpp:CBlockStream::Create",
+        "jk3sp/icarus/BlockStream.cpp:CBlockStream::Free",
+        "jk3sp/icarus/BlockStream.cpp:CBlockStream::Init",
+        "jk3sp/icarus/BlockStream.cpp:CBlockStream::Open",
+        "jk3sp/icarus/BlockStream.cpp:CBlockStream::ReadBlock",
+        "jk3sp/icarus/blockstream.h:CBlockStream",
+        "jk3sp/icarus/blockstream.h:~CBlockStream"
+      ],
+      "proposal": "mission.ibi-decoding"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Writing a standalone IBI stream is compiler output. Runtime sequence save uses its separate typed serializer.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/BlockStream.cpp:CBlockMember::WriteMember",
+        "jk2sp/icarus/BlockStream.cpp:CBlockStream::WriteBlock",
+        "jk3mp/icarus/BlockStream.cpp:CBlockMember::WriteMember",
+        "jk3mp/icarus/BlockStream.cpp:CBlockStream::WriteBlock",
+        "jk3sp/icarus/BlockStream.cpp:CBlockMember::WriteMember",
+        "jk3sp/icarus/BlockStream.cpp:CBlockStream::WriteBlock"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Read the compiled IBI stream and own decoded typed command blocks, member payloads and flags for sequence dispatch.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/blockstream.h:WriteData",
+        "jk2sp/icarus/blockstream.h:WriteDataPointer",
+        "jk3mp/icarus/blockstream.h:WriteData",
+        "jk3mp/icarus/blockstream.h:WriteDataPointer",
+        "jk3sp/icarus/blockstream.h:WriteData",
+        "jk3sp/icarus/blockstream.h:WriteDataPointer"
+      ],
+      "proposal": "mission.ibi-decoding"
+    },
+    {
+      "disposition": "new",
+      "reason": "Bind a game entity to the interpreter and maintain its association on removal.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/icarus/GameInterface.cpp:ICARUS_AssociateEnt",
+        "jk3mp/icarus/GameInterface.cpp:ICARUS_LinkEntity"
+      ],
+      "proposal": "mission.script-association"
+    },
+    {
+      "disposition": "new",
+      "reason": "Register and retrieve compiled scripts and precache dependencies before execution. Actor-runner limits apply later.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/icarus/GameInterface.cpp:ICARUS_GetIDForString",
+        "jk3mp/icarus/GameInterface.cpp:ICARUS_GetScript",
+        "jk3mp/icarus/GameInterface.cpp:ICARUS_Init",
+        "jk3mp/icarus/GameInterface.cpp:ICARUS_InterrogateScript",
+        "jk3mp/icarus/GameInterface.cpp:ICARUS_PrecacheEnt",
+        "jk3mp/icarus/GameInterface.cpp:ICARUS_RegisterScript",
+        "jk3mp/icarus/GameInterface.cpp:ICARUS_Shutdown",
+        "jk3mp/icarus/GameInterface.cpp:ICARUS_SoundPrecache"
+      ],
+      "proposal": "mission.script-registry"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The server ICARUS console entry returns immediately.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/icarus/GameInterface.cpp:Svcmd_ICARUS_f"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Buffer script state and restore sequence IDs, owners and pending signals.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3sp/icarus/IcarusImplementation.cpp:CIcarus::AllocateSequences",
+        "jk3sp/icarus/IcarusImplementation.cpp:CIcarus::BufferRead",
+        "jk3sp/icarus/IcarusImplementation.cpp:CIcarus::BufferWrite",
+        "jk3sp/icarus/IcarusImplementation.cpp:CIcarus::CreateBuffer",
+        "jk3sp/icarus/IcarusImplementation.cpp:CIcarus::DestroyBuffer",
+        "jk3sp/icarus/IcarusImplementation.cpp:CIcarus::Load",
+        "jk3sp/icarus/IcarusImplementation.cpp:CIcarus::LoadSequence",
+        "jk3sp/icarus/IcarusImplementation.cpp:CIcarus::LoadSequencers",
+        "jk3sp/icarus/IcarusImplementation.cpp:CIcarus::LoadSequences",
+        "jk3sp/icarus/IcarusImplementation.cpp:CIcarus::LoadSignals",
+        "jk3sp/icarus/IcarusImplementation.cpp:CIcarus::Save",
+        "jk3sp/icarus/IcarusImplementation.cpp:CIcarus::SaveSequenceIDTable",
+        "jk3sp/icarus/IcarusImplementation.cpp:CIcarus::SaveSequencers",
+        "jk3sp/icarus/IcarusImplementation.cpp:CIcarus::SaveSequences",
+        "jk3sp/icarus/IcarusImplementation.cpp:CIcarus::SaveSignals"
+      ],
+      "parent": "mission.task-save"
+    },
+    {
+      "disposition": "new",
+      "reason": "Acquire, track and release interpreter instances, actor sequencers and sequence handles.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3sp/icarus/IcarusImplementation.cpp:CIcarus::CIcarus",
+        "jk3sp/icarus/IcarusImplementation.cpp:CIcarus::Delete",
+        "jk3sp/icarus/IcarusImplementation.cpp:CIcarus::DeleteIcarusID",
+        "jk3sp/icarus/IcarusImplementation.cpp:CIcarus::DeleteSequence",
+        "jk3sp/icarus/IcarusImplementation.cpp:CIcarus::FindSequencer",
+        "jk3sp/icarus/IcarusImplementation.cpp:CIcarus::Free",
+        "jk3sp/icarus/IcarusImplementation.cpp:CIcarus::GetFlavor",
+        "jk3sp/icarus/IcarusImplementation.cpp:CIcarus::GetIcarusID",
+        "jk3sp/icarus/IcarusImplementation.cpp:CIcarus::GetSequence@1",
+        "jk3sp/icarus/IcarusImplementation.cpp:CIcarus::GetSequence@2",
+        "jk3sp/icarus/IcarusImplementation.cpp:CIcarus::Precache",
+        "jk3sp/icarus/IcarusImplementation.cpp:CIcarus::~CIcarus",
+        "jk3sp/icarus/IcarusImplementation.cpp:IIcarusInterface::DestroyIcarus",
+        "jk3sp/icarus/IcarusImplementation.cpp:IIcarusInterface::~IIcarusInterface",
+        "jk3sp/icarus/IcarusImplementation.h:operator delete",
+        "jk3sp/icarus/IcarusImplementation.h:operator new"
+      ],
+      "proposal": "mission.interpreter-lifetime"
+    },
+    {
+      "disposition": "new",
+      "reason": "Start or update a registered program through the interpreter independently of map-trigger cooldowns.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3sp/icarus/IcarusImplementation.cpp:CIcarus::Run",
+        "jk3sp/icarus/IcarusImplementation.cpp:CIcarus::Update"
+      ],
+      "proposal": "mission.sequence-dispatch"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The index captured a loop macro inside sequence lifecycle and save operations. It is not a separate callable definition.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3sp/icarus/IcarusImplementation.cpp:STL_ITERATE@1",
+        "jk3sp/icarus/IcarusImplementation.cpp:STL_ITERATE@2",
+        "jk3sp/icarus/IcarusImplementation.cpp:STL_ITERATE@3",
+        "jk3sp/icarus/IcarusImplementation.cpp:STL_ITERATE@4",
+        "jk3sp/icarus/IcarusImplementation.cpp:STL_ITERATE@5",
+        "jk3sp/icarus/IcarusImplementation.cpp:STL_ITERATE@6",
+        "jk3sp/icarus/IcarusImplementation.cpp:STL_ITERATE@7"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Set, inspect and clear a named signal.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3sp/icarus/IcarusImplementation.cpp:CIcarus::CheckSignal",
+        "jk3sp/icarus/IcarusImplementation.cpp:CIcarus::ClearSignal",
+        "jk3sp/icarus/IcarusImplementation.cpp:CIcarus::Signal"
+      ],
+      "parent": "mission.signal"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Inspect whether an owned sequence remains active or has completed.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3sp/icarus/IcarusImplementation.cpp:CIcarus::Completed",
+        "jk3sp/icarus/IcarusImplementation.cpp:CIcarus::IsRunning"
+      ],
+      "parent": "mission.wait"
+    },
+    {
+      "disposition": "new",
+      "reason": "Acquire, track and release interpreter instances, actor sequencers and sequence handles.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/Instance.cpp:ICARUS_Instance::Delete",
+        "jk2sp/icarus/Instance.cpp:ICARUS_Instance::DeleteSequence",
+        "jk2sp/icarus/Instance.cpp:ICARUS_Instance::DeleteSequencer",
+        "jk2sp/icarus/Instance.cpp:ICARUS_Instance::Free",
+        "jk2sp/icarus/Instance.cpp:ICARUS_Instance::GetSequence@1",
+        "jk2sp/icarus/Instance.cpp:ICARUS_Instance::GetSequence@2",
+        "jk2sp/icarus/Instance.cpp:ICARUS_Instance::GetSequencer",
+        "jk2sp/icarus/Instance.cpp:ICARUS_Instance::ICARUS_Instance",
+        "jk2sp/icarus/Instance.cpp:ICARUS_Instance::~ICARUS_Instance",
+        "jk2sp/icarus/instance.h:GetInterface",
+        "jk3mp/icarus/Instance.cpp:ICARUS_Instance::Delete",
+        "jk3mp/icarus/Instance.cpp:ICARUS_Instance::DeleteSequence",
+        "jk3mp/icarus/Instance.cpp:ICARUS_Instance::DeleteSequencer",
+        "jk3mp/icarus/Instance.cpp:ICARUS_Instance::Free",
+        "jk3mp/icarus/Instance.cpp:ICARUS_Instance::GetSequence@1",
+        "jk3mp/icarus/Instance.cpp:ICARUS_Instance::GetSequence@2",
+        "jk3mp/icarus/Instance.cpp:ICARUS_Instance::GetSequencer",
+        "jk3mp/icarus/Instance.cpp:ICARUS_Instance::ICARUS_Instance",
+        "jk3mp/icarus/Instance.cpp:ICARUS_Instance::~ICARUS_Instance",
+        "jk3mp/icarus/instance.h:GetInterface"
+      ],
+      "proposal": "mission.interpreter-lifetime"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The index captured a loop macro inside sequence ownership and persistence. It is not a separate callable definition.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/Instance.cpp:STL_ITERATE@1",
+        "jk2sp/icarus/Instance.cpp:STL_ITERATE@2",
+        "jk2sp/icarus/Instance.cpp:STL_ITERATE@3",
+        "jk2sp/icarus/Instance.cpp:STL_ITERATE@4",
+        "jk2sp/icarus/Instance.cpp:STL_ITERATE@5",
+        "jk2sp/icarus/Instance.cpp:STL_ITERATE@6",
+        "jk2sp/icarus/Instance.cpp:STL_ITERATE@7",
+        "jk3mp/icarus/Instance.cpp:STL_ITERATE@1",
+        "jk3mp/icarus/Instance.cpp:STL_ITERATE@2",
+        "jk3mp/icarus/Instance.cpp:STL_ITERATE@3",
+        "jk3mp/icarus/Instance.cpp:STL_ITERATE@4",
+        "jk3mp/icarus/Instance.cpp:STL_ITERATE@5",
+        "jk3mp/icarus/Instance.cpp:STL_ITERATE@6",
+        "jk3mp/icarus/Instance.cpp:STL_ITERATE@7"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Serialize and reconstruct the instance's sequence IDs, sequencers and signals. Server save entry points are stubs.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/Instance.cpp:ICARUS_Instance::AllocateSequences",
+        "jk2sp/icarus/Instance.cpp:ICARUS_Instance::Load",
+        "jk2sp/icarus/Instance.cpp:ICARUS_Instance::LoadSequence",
+        "jk2sp/icarus/Instance.cpp:ICARUS_Instance::LoadSequencers",
+        "jk2sp/icarus/Instance.cpp:ICARUS_Instance::LoadSequences",
+        "jk2sp/icarus/Instance.cpp:ICARUS_Instance::LoadSignals",
+        "jk2sp/icarus/Instance.cpp:ICARUS_Instance::Save",
+        "jk2sp/icarus/Instance.cpp:ICARUS_Instance::SaveSequenceIDTable",
+        "jk2sp/icarus/Instance.cpp:ICARUS_Instance::SaveSequencers",
+        "jk2sp/icarus/Instance.cpp:ICARUS_Instance::SaveSequences",
+        "jk2sp/icarus/Instance.cpp:ICARUS_Instance::SaveSignals"
+      ],
+      "parent": "mission.task-save"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The server save bridge is disabled. Save and load routines in the MP sequence and task graph have no working persistence consumer.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/icarus/Instance.cpp:ICARUS_Instance::AllocateSequences",
+        "jk3mp/icarus/Instance.cpp:ICARUS_Instance::Load",
+        "jk3mp/icarus/Instance.cpp:ICARUS_Instance::LoadSequence",
+        "jk3mp/icarus/Instance.cpp:ICARUS_Instance::LoadSequencers",
+        "jk3mp/icarus/Instance.cpp:ICARUS_Instance::LoadSequences",
+        "jk3mp/icarus/Instance.cpp:ICARUS_Instance::LoadSignals",
+        "jk3mp/icarus/Instance.cpp:ICARUS_Instance::Save",
+        "jk3mp/icarus/Instance.cpp:ICARUS_Instance::SaveSequenceIDTable",
+        "jk3mp/icarus/Instance.cpp:ICARUS_Instance::SaveSequencers",
+        "jk3mp/icarus/Instance.cpp:ICARUS_Instance::SaveSequences",
+        "jk3mp/icarus/Instance.cpp:ICARUS_Instance::SaveSignals"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Maintain signal state across commands.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/Instance.cpp:ICARUS_Instance::CheckSignal",
+        "jk2sp/icarus/Instance.cpp:ICARUS_Instance::ClearSignal",
+        "jk2sp/icarus/Instance.cpp:ICARUS_Instance::Signal",
+        "jk3mp/icarus/Instance.cpp:ICARUS_Instance::CheckSignal",
+        "jk3mp/icarus/Instance.cpp:ICARUS_Instance::ClearSignal",
+        "jk3mp/icarus/Instance.cpp:ICARUS_Instance::Signal"
+      ],
+      "parent": "mission.signal"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The indexed Outcast interface initializer has no executable body.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/Interface.cpp:Interface_Init"
+      ]
+    },
+    {
+      "disposition": "excluded",
+      "reason": "ICARUS source compiler setup and token lookahead are outside the compiled IBI runtime. The game build does not link Interpreter.cpp.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::AddVar",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::CInterpreter",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::Error",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::FindSymbol",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::FindVar",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::FreeVars",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::InitVars",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::Interpret",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::LookAhead",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::Match",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::MatchGet",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::MatchRandom",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::MatchTag",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::~CInterpreter",
+        "jk2sp/icarus/interpreter.h:GetIDs",
+        "jk2sp/icarus/interpreter.h:GetSymbols",
+        "jk2sp/icarus/interpreter.h:GetTypes",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::AddVar",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::CInterpreter",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::Error",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::FindSymbol",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::FindVar",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::FreeVars",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::InitVars",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::Interpret",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::LookAhead",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::Match",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::MatchGet",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::MatchRandom",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::MatchTag",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::~CInterpreter",
+        "jk3mp/icarus/interpreter.h:GetIDs",
+        "jk3mp/icarus/interpreter.h:GetSymbols",
+        "jk3mp/icarus/interpreter.h:GetTypes"
+      ]
+    },
+    {
+      "disposition": "excluded",
+      "reason": "These grammar actions compile variables, conditions and task structure to IBI. Runtime CSequencer reads those blocks separately.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetAffect",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetAny",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetCamera",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetDeclare",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetDo",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetDoWait",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetElse",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetEvaluator",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetFloat",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetFree",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetGet",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetID",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetIdentifier",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetIf",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetInteger",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetLoop",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetNextType",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetRandom",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetString",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetTag",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetTask",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetTokenName",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetType",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetVariable",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetVector",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetWait",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetWaitSignal",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetAffect",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetAny",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetCamera",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetDeclare",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetDo",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetDoWait",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetElse",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetEvaluator",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetFloat",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetFree",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetGet",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetID",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetIdentifier",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetIf",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetInteger",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetLoop",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetNextType",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetRandom",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetString",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetTag",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetTask",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetTokenName",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetType",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetVariable",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetVector",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetWait",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetWaitSignal"
+      ]
+    },
+    {
+      "disposition": "excluded",
+      "reason": "These parser functions emit command blocks for the script compiler. CTaskManager owns the gameplay effects.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetFlush",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetKill",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetMove",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetPlay",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetPrint",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetRem",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetRemove",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetRotate",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetRun",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetSet",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetSignal",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetSound",
+        "jk2sp/icarus/Interpreter.cpp:CInterpreter::GetUse",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetFlush",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetKill",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetMove",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetPlay",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetPrint",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetRem",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetRemove",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetRotate",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetRun",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetSet",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetSignal",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetSound",
+        "jk3mp/icarus/Interpreter.cpp:CInterpreter::GetUse"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Create the game interface and own interpreter context, sequence IDs, allocation and shutdown separately from entity runner activation.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/icarus/Memory.cpp:ICARUS_Free",
+        "jk3mp/icarus/Memory.cpp:ICARUS_Malloc"
+      ],
+      "proposal": "mission.interpreter-lifetime"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The MP save bridge returns success without storing or reading data.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/icarus/Q3_Interface.cpp:AppendToSaveGame",
+        "jk3mp/icarus/Q3_Interface.cpp:ReadFromSaveGame"
+      ]
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The MP camera callbacks emit warnings, either directly or through CGCam_Anything.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/icarus/Q3_Interface.cpp:CGCam_Anything",
+        "jk3mp/icarus/Q3_Interface.cpp:CGCam_Disable",
+        "jk3mp/icarus/Q3_Interface.cpp:CGCam_Distance",
+        "jk3mp/icarus/Q3_Interface.cpp:CGCam_Enable",
+        "jk3mp/icarus/Q3_Interface.cpp:CGCam_Follow",
+        "jk3mp/icarus/Q3_Interface.cpp:CGCam_Move",
+        "jk3mp/icarus/Q3_Interface.cpp:CGCam_Pan",
+        "jk3mp/icarus/Q3_Interface.cpp:CGCam_Roll",
+        "jk3mp/icarus/Q3_Interface.cpp:CGCam_Shake",
+        "jk3mp/icarus/Q3_Interface.cpp:CGCam_Track",
+        "jk3mp/icarus/Q3_Interface.cpp:CGCam_Zoom",
+        "jk3mp/icarus/Q3_Interface.cpp:Q3_CameraFade",
+        "jk3mp/icarus/Q3_Interface.cpp:Q3_CameraPath"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Register and retrieve compiled scripts and precache dependencies before execution. Actor-runner limits apply later.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/icarus/Q3_Interface.cpp:Interface_Init",
+        "jk3mp/icarus/Q3_Interface.cpp:Q3_ReadScript"
+      ],
+      "proposal": "mission.script-registry"
+    },
+    {
+      "disposition": "new",
+      "reason": "Dispatch a script-requested server center print.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/icarus/Q3_Interface.cpp:Q3_CenterPrint"
+      ],
+      "proposal": "mission.text-display"
+    },
+    {
+      "disposition": "new",
+      "reason": "Propagate typed ICARUS values through the server register and game callback path. Campaign save restoration is separate.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/icarus/Q3_Interface.cpp:Q3_CheckStringCounterIncrement",
+        "jk3mp/icarus/Q3_Interface.cpp:Q3_GetFloat",
+        "jk3mp/icarus/Q3_Interface.cpp:Q3_GetString",
+        "jk3mp/icarus/Q3_Interface.cpp:Q3_GetVector",
+        "jk3mp/icarus/Q3_Interface.cpp:Q3_SetVar"
+      ],
+      "proposal": "mission.server-variables"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Developer-only script diagnostics do not execute a task.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/icarus/Q3_Interface.cpp:Q3_DebugPrint"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Evaluate server script conditions before the sequencer branches.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/icarus/Q3_Interface.cpp:Q3_Evaluate"
+      ],
+      "proposal": "mission.condition"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Resolve an entity by script identity on the server.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/icarus/Q3_Interface.cpp:Q3_GetEntityByName"
+      ],
+      "parent": "mission.affect"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Forward a reference tag query to game code.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/icarus/Q3_Interface.cpp:Q3_GetTag"
+      ],
+      "parent": "mission.mover-tags"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Supply server simulation time and timescale for timed tasks.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/icarus/Q3_Interface.cpp:Q3_GetTime",
+        "jk3mp/icarus/Q3_Interface.cpp:Q3_GetTimeScale"
+      ],
+      "parent": "mission.wait"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Marshal scripted kill data to the server game receiver.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/icarus/Q3_Interface.cpp:Q3_Kill"
+      ],
+      "parent": "mission.named-kill"
+    },
+    {
+      "disposition": "new",
+      "reason": "MOVE and ROTATE interpolate position and angles, handle blocked travel and release the corresponding navigation and facing tasks.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/icarus/Q3_Interface.cpp:Q3_Lerp2Angles",
+        "jk3mp/icarus/Q3_Interface.cpp:Q3_Lerp2End",
+        "jk3mp/icarus/Q3_Interface.cpp:Q3_Lerp2Origin",
+        "jk3mp/icarus/Q3_Interface.cpp:Q3_Lerp2Pos",
+        "jk3mp/icarus/Q3_Interface.cpp:Q3_Lerp2Start"
+      ],
+      "proposal": "mission.mover-interpolation"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Forward the authored motion request to the server game callback.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/icarus/Q3_Interface.cpp:Q3_Play"
+      ],
+      "parent": "mission.roff"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Marshal named removal to server game code.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/icarus/Q3_Interface.cpp:Q3_Remove"
+      ],
+      "parent": "mission.named-removal"
+    },
+    {
+      "disposition": "new",
+      "reason": "SET resolves property and value operands and forwards the command to the game-side setter. Parameter slots are only one property family.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/icarus/Q3_Interface.cpp:Q3_Set"
+      ],
+      "proposal": "mission.property-dispatch"
+    },
+    {
+      "disposition": "new",
+      "reason": "ICARUS USE resolves a target operand and issues activation as the script owner, including the SP walker handling where available. Touch gating is separate.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/icarus/Q3_Interface.cpp:Q3_Use"
+      ],
+      "proposal": "mission.named-use"
+    },
+    {
+      "disposition": "new",
+      "reason": "Propagate typed ICARUS values through the server register and game callback path. Campaign save restoration is separate.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/icarus/Q3_Registers.cpp:Q3_DeclareVariable",
+        "jk3mp/icarus/Q3_Registers.cpp:Q3_FreeVariable",
+        "jk3mp/icarus/Q3_Registers.cpp:Q3_GetFloatVariable",
+        "jk3mp/icarus/Q3_Registers.cpp:Q3_GetStringVariable",
+        "jk3mp/icarus/Q3_Registers.cpp:Q3_GetVectorVariable",
+        "jk3mp/icarus/Q3_Registers.cpp:Q3_InitVariables",
+        "jk3mp/icarus/Q3_Registers.cpp:Q3_SetFloatVariable",
+        "jk3mp/icarus/Q3_Registers.cpp:Q3_SetStringVariable",
+        "jk3mp/icarus/Q3_Registers.cpp:Q3_SetVectorVariable",
+        "jk3mp/icarus/Q3_Registers.cpp:Q3_VariableDeclared"
+      ],
+      "proposal": "mission.server-variables"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "MP variable load and save hooks immediately return.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/icarus/Q3_Registers.cpp:Q3_VariableLoadFloats",
+        "jk3mp/icarus/Q3_Registers.cpp:Q3_VariableLoadStrings",
+        "jk3mp/icarus/Q3_Registers.cpp:Q3_VariableSaveFloats",
+        "jk3mp/icarus/Q3_Registers.cpp:Q3_VariableSaveStrings"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Order commands in child sequences, route nested runs and restore the return sequence on completion.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/Sequence.cpp:CSequence::AddChild",
+        "jk2sp/icarus/Sequence.cpp:CSequence::CSequence",
+        "jk2sp/icarus/Sequence.cpp:CSequence::Create",
+        "jk2sp/icarus/Sequence.cpp:CSequence::Delete",
+        "jk2sp/icarus/Sequence.cpp:CSequence::GetChild",
+        "jk2sp/icarus/Sequence.cpp:CSequence::HasChild",
+        "jk2sp/icarus/Sequence.cpp:CSequence::HasFlag",
+        "jk2sp/icarus/Sequence.cpp:CSequence::PopCommand",
+        "jk2sp/icarus/Sequence.cpp:CSequence::PushCommand",
+        "jk2sp/icarus/Sequence.cpp:CSequence::RemoveChild",
+        "jk2sp/icarus/Sequence.cpp:CSequence::RemoveFlag",
+        "jk2sp/icarus/Sequence.cpp:CSequence::SetFlag",
+        "jk2sp/icarus/Sequence.cpp:CSequence::SetParent",
+        "jk2sp/icarus/Sequence.cpp:CSequence::SetReturn",
+        "jk2sp/icarus/Sequence.cpp:CSequence::~CSequence",
+        "jk2sp/icarus/sequence.h:GetFlags",
+        "jk2sp/icarus/sequence.h:GetID",
+        "jk2sp/icarus/sequence.h:GetIterations",
+        "jk2sp/icarus/sequence.h:GetNumChildren",
+        "jk2sp/icarus/sequence.h:GetNumCommands",
+        "jk2sp/icarus/sequence.h:GetParent",
+        "jk2sp/icarus/sequence.h:GetReturn",
+        "jk2sp/icarus/sequence.h:SetFlags",
+        "jk2sp/icarus/sequence.h:SetID",
+        "jk2sp/icarus/sequence.h:SetIterations",
+        "jk2sp/icarus/sequence.h:SetOwner",
+        "jk3mp/icarus/Sequence.cpp:CSequence::AddChild",
+        "jk3mp/icarus/Sequence.cpp:CSequence::CSequence",
+        "jk3mp/icarus/Sequence.cpp:CSequence::Create",
+        "jk3mp/icarus/Sequence.cpp:CSequence::Delete",
+        "jk3mp/icarus/Sequence.cpp:CSequence::GetChildByIndex",
+        "jk3mp/icarus/Sequence.cpp:CSequence::HasChild",
+        "jk3mp/icarus/Sequence.cpp:CSequence::HasFlag",
+        "jk3mp/icarus/Sequence.cpp:CSequence::PopCommand",
+        "jk3mp/icarus/Sequence.cpp:CSequence::PushCommand",
+        "jk3mp/icarus/Sequence.cpp:CSequence::RemoveChild",
+        "jk3mp/icarus/Sequence.cpp:CSequence::RemoveFlag",
+        "jk3mp/icarus/Sequence.cpp:CSequence::SetFlag",
+        "jk3mp/icarus/Sequence.cpp:CSequence::SetParent",
+        "jk3mp/icarus/Sequence.cpp:CSequence::SetReturn",
+        "jk3mp/icarus/Sequence.cpp:CSequence::~CSequence",
+        "jk3mp/icarus/sequence.h:GetFlags",
+        "jk3mp/icarus/sequence.h:GetID",
+        "jk3mp/icarus/sequence.h:GetIterations",
+        "jk3mp/icarus/sequence.h:GetNumChildren",
+        "jk3mp/icarus/sequence.h:GetNumCommands",
+        "jk3mp/icarus/sequence.h:GetParent",
+        "jk3mp/icarus/sequence.h:GetReturn",
+        "jk3mp/icarus/sequence.h:SetFlags",
+        "jk3mp/icarus/sequence.h:SetID",
+        "jk3mp/icarus/sequence.h:SetIterations",
+        "jk3mp/icarus/sequence.h:SetOwner",
+        "jk3mp/icarus/sequence.h:operator delete",
+        "jk3mp/icarus/sequence.h:operator new",
+        "jk3sp/icarus/Sequence.cpp:CSequence::AddChild",
+        "jk3sp/icarus/Sequence.cpp:CSequence::CSequence",
+        "jk3sp/icarus/Sequence.cpp:CSequence::Create",
+        "jk3sp/icarus/Sequence.cpp:CSequence::Delete",
+        "jk3sp/icarus/Sequence.cpp:CSequence::GetChildByID",
+        "jk3sp/icarus/Sequence.cpp:CSequence::GetChildByIndex",
+        "jk3sp/icarus/Sequence.cpp:CSequence::HasChild",
+        "jk3sp/icarus/Sequence.cpp:CSequence::HasFlag",
+        "jk3sp/icarus/Sequence.cpp:CSequence::PopCommand",
+        "jk3sp/icarus/Sequence.cpp:CSequence::PushCommand",
+        "jk3sp/icarus/Sequence.cpp:CSequence::RemoveChild",
+        "jk3sp/icarus/Sequence.cpp:CSequence::RemoveFlag",
+        "jk3sp/icarus/Sequence.cpp:CSequence::SetFlag",
+        "jk3sp/icarus/Sequence.cpp:CSequence::SetParent",
+        "jk3sp/icarus/Sequence.cpp:CSequence::SetReturn",
+        "jk3sp/icarus/Sequence.cpp:CSequence::~CSequence",
+        "jk3sp/icarus/sequence.h:GetFlags",
+        "jk3sp/icarus/sequence.h:GetID",
+        "jk3sp/icarus/sequence.h:GetIterations",
+        "jk3sp/icarus/sequence.h:GetNumChildren",
+        "jk3sp/icarus/sequence.h:GetNumCommands",
+        "jk3sp/icarus/sequence.h:GetParent",
+        "jk3sp/icarus/sequence.h:GetReturn",
+        "jk3sp/icarus/sequence.h:SetFlags",
+        "jk3sp/icarus/sequence.h:SetID",
+        "jk3sp/icarus/sequence.h:SetIterations",
+        "jk3sp/icarus/sequence.h:operator delete",
+        "jk3sp/icarus/sequence.h:operator new"
+      ],
+      "proposal": "mission.sequence-dispatch"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Store command blocks and child references. The macro traversal writes child IDs rather than defining another task.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/Sequence.cpp:CSequence::Load",
+        "jk2sp/icarus/Sequence.cpp:CSequence::Save",
+        "jk2sp/icarus/Sequence.cpp:CSequence::SaveCommand",
+        "jk3sp/icarus/Sequence.cpp:CSequence::Load",
+        "jk3sp/icarus/Sequence.cpp:CSequence::LoadCommand",
+        "jk3sp/icarus/Sequence.cpp:CSequence::Save",
+        "jk3sp/icarus/Sequence.cpp:CSequence::SaveCommand"
+      ],
+      "parent": "mission.task-save"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The index captured a loop macro inside child sequence iteration. It is not a separate callable definition.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/Sequence.cpp:STL_ITERATE@1",
+        "jk2sp/icarus/Sequence.cpp:STL_ITERATE@2",
+        "jk3sp/icarus/Sequence.cpp:STL_ITERATE@1",
+        "jk3sp/icarus/Sequence.cpp:STL_ITERATE@2",
+        "jk3sp/icarus/Sequence.cpp:STL_ITERATE@3"
+      ]
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The server save bridge is disabled. Save and load routines in the MP sequence and task graph have no working persistence consumer.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/icarus/Sequence.cpp:CSequence::Load",
+        "jk3mp/icarus/Sequence.cpp:CSequence::Save",
+        "jk3mp/icarus/Sequence.cpp:CSequence::SaveCommand"
+      ]
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The index captured a loop macro inside child sequence iteration. It is not a separate callable definition.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/icarus/Sequence.cpp:STL_ITERATE@1",
+        "jk3mp/icarus/Sequence.cpp:STL_ITERATE@2"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Apply a sequence to another entity and track pending cross-owner execution.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::AddAffect",
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::CheckAffect",
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::ParseAffect",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::AddAffect",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::CheckAffect",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::ParseAffect",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::AddAffect",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::CheckAffect",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::ParseAffect"
+      ],
+      "parent": "mission.affect"
+    },
+    {
+      "disposition": "new",
+      "reason": "Order commands in child sequences, route nested runs and restore the return sequence on completion.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::AddSequence@1",
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::AddSequence@2",
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::AddStream",
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::CSequencer",
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::CheckRun",
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::Create",
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::DeleteStream",
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::DestroySequence",
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::Free",
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::GetSequence",
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::Init",
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::ParseRun",
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::PopCommand",
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::Prep",
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::Prime",
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::PushCommand",
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::RemoveSequence",
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::ReturnSequence",
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::Route",
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::~CSequencer",
+        "jk2sp/icarus/sequencer.h:GetInterface",
+        "jk2sp/icarus/sequencer.h:GetOwner",
+        "jk2sp/icarus/sequencer.h:GetOwnerID",
+        "jk2sp/icarus/sequencer.h:GetTaskManager",
+        "jk2sp/icarus/sequencer.h:SetOwnerID",
+        "jk2sp/icarus/sequencer.h:SetTaskManager",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::AddSequence@1",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::AddSequence@2",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::AddStream",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::CSequencer",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::CheckRun",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::Create",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::DeleteStream",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::DestroySequence",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::Free",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::GetSequence",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::Init",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::ParseRun",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::PopCommand",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::Prep",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::Prime",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::PushCommand",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::RemoveSequence",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::ReturnSequence",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::Route",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::~CSequencer",
+        "jk3mp/icarus/sequencer.h:GetInterface",
+        "jk3mp/icarus/sequencer.h:GetOwner",
+        "jk3mp/icarus/sequencer.h:GetOwnerID",
+        "jk3mp/icarus/sequencer.h:GetTaskManager",
+        "jk3mp/icarus/sequencer.h:SetOwnerID",
+        "jk3mp/icarus/sequencer.h:SetTaskManager",
+        "jk3mp/icarus/sequencer.h:operator delete",
+        "jk3mp/icarus/sequencer.h:operator new",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::AddSequence@1",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::AddSequence@2",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::AddStream",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::CSequencer",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::CheckRun",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::Create",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::DeleteStream",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::DestroySequence",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::Free",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::GetSequence",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::Init",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::ParseRun",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::PopCommand",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::Prep",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::Prime",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::PushCommand",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::RemoveSequence",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::ReturnSequence",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::Route",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::~CSequencer",
+        "jk3sp/icarus/sequencer.h:GetID",
+        "jk3sp/icarus/sequencer.h:GetOwnerID",
+        "jk3sp/icarus/sequencer.h:GetTaskManager",
+        "jk3sp/icarus/sequencer.h:SetOwnerID",
+        "jk3sp/icarus/sequencer.h:SetTaskManager",
+        "jk3sp/icarus/sequencer.h:operator delete",
+        "jk3sp/icarus/sequencer.h:operator new"
+      ],
+      "proposal": "mission.sequence-dispatch"
+    },
+    {
+      "disposition": "new",
+      "reason": "Resolve declared tasks by name and route DO callbacks through the selected sequence.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::AddTaskSequence",
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::Callback",
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::CheckDo",
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::GetTaskSequence",
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::ParseTask",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::AddTaskSequence",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::Callback",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::CheckDo",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::GetTaskSequence",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::ParseTask",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::AddTaskSequence",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::Callback",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::CheckDo",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::GetTaskSequence",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::ParseTask"
+      ],
+      "proposal": "mission.named-task"
+    },
+    {
+      "disposition": "new",
+      "reason": "Process an explicit ID_FLUSH by dropping pending sequences. This can occur independently of campaign cinematic skip.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::CheckFlush",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::CheckFlush",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::CheckFlush"
+      ],
+      "proposal": "mission.sequence-flush"
+    },
+    {
+      "disposition": "new",
+      "reason": "Parse conditional branches, evaluate comparison results and select the alternative.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::CheckIf",
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::EvaluateConditional",
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::ParseElse",
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::ParseIf",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::CheckIf",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::EvaluateConditional",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::ParseElse",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::ParseIf",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::CheckIf",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::EvaluateConditional",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::ParseElse",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::ParseIf"
+      ],
+      "proposal": "mission.condition"
+    },
+    {
+      "disposition": "new",
+      "reason": "Execute counted or indefinite script repetitions.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::CheckLoop",
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::ParseLoop",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::CheckLoop",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::ParseLoop",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::CheckLoop",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::ParseLoop"
+      ],
+      "proposal": "mission.loop"
+    },
+    {
+      "disposition": "new",
+      "reason": "Recall the current task and preserve pending commands for resumed execution.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::Interrupt",
+        "jk2sp/icarus/Sequencer.cpp:CSequencer::Recall",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::Interrupt",
+        "jk3mp/icarus/Sequencer.cpp:CSequencer::Recall",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::Interrupt",
+        "jk3sp/icarus/Sequencer.cpp:CSequencer::Recall"
+      ],
+      "proposal": "mission.interrupt"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The index captured a loop macro inside sequencer references. It is not a separate callable definition.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/Sequencer.cpp:STL_ITERATE@1",
+        "jk2sp/icarus/Sequencer.cpp:STL_ITERATE@2",
+        "jk3sp/icarus/Sequencer.cpp:STL_ITERATE@1",
+        "jk3sp/icarus/Sequencer.cpp:STL_ITERATE@2",
+        "jk3sp/icarus/Sequencer.cpp:STL_ITERATE@3"
+      ]
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The index captured a loop macro inside sequencer references. It is not a separate callable definition.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/icarus/Sequencer.cpp:STL_ITERATE@1",
+        "jk3mp/icarus/Sequencer.cpp:STL_ITERATE@2",
+        "jk3mp/icarus/Sequencer.cpp:STL_ITERATE@3"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Queue executable commands under their task IDs, run the current task and deliver its callback to the sequencer.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/TaskManager.cpp:CTask::CTask",
+        "jk2sp/icarus/TaskManager.cpp:CTask::Create",
+        "jk2sp/icarus/TaskManager.cpp:CTask::Free",
+        "jk2sp/icarus/TaskManager.cpp:CTask::~CTask",
+        "jk2sp/icarus/TaskManager.cpp:CTaskManager::CTaskManager",
+        "jk2sp/icarus/TaskManager.cpp:CTaskManager::CallbackCommand",
+        "jk2sp/icarus/TaskManager.cpp:CTaskManager::Create",
+        "jk2sp/icarus/TaskManager.cpp:CTaskManager::Free",
+        "jk2sp/icarus/TaskManager.cpp:CTaskManager::GetCurrentTask",
+        "jk2sp/icarus/TaskManager.cpp:CTaskManager::Init",
+        "jk2sp/icarus/TaskManager.cpp:CTaskManager::IsRunning",
+        "jk2sp/icarus/TaskManager.cpp:CTaskManager::PopTask",
+        "jk2sp/icarus/TaskManager.cpp:CTaskManager::PushTask",
+        "jk2sp/icarus/TaskManager.cpp:CTaskManager::Update",
+        "jk2sp/icarus/TaskManager.cpp:CTaskManager::~CTaskManager",
+        "jk2sp/icarus/taskmanager.h:GetGUID@1",
+        "jk2sp/icarus/taskmanager.h:GetGUID@2",
+        "jk2sp/icarus/taskmanager.h:GetID",
+        "jk2sp/icarus/taskmanager.h:SetBlock",
+        "jk2sp/icarus/taskmanager.h:SetGUID",
+        "jk3mp/icarus/TaskManager.cpp:CTask::CTask",
+        "jk3mp/icarus/TaskManager.cpp:CTask::Create",
+        "jk3mp/icarus/TaskManager.cpp:CTask::Free",
+        "jk3mp/icarus/TaskManager.cpp:CTask::~CTask",
+        "jk3mp/icarus/TaskManager.cpp:CTaskManager::CTaskManager",
+        "jk3mp/icarus/TaskManager.cpp:CTaskManager::CallbackCommand",
+        "jk3mp/icarus/TaskManager.cpp:CTaskManager::Create",
+        "jk3mp/icarus/TaskManager.cpp:CTaskManager::Free",
+        "jk3mp/icarus/TaskManager.cpp:CTaskManager::GetCurrentTask",
+        "jk3mp/icarus/TaskManager.cpp:CTaskManager::Init",
+        "jk3mp/icarus/TaskManager.cpp:CTaskManager::IsRunning",
+        "jk3mp/icarus/TaskManager.cpp:CTaskManager::PopTask",
+        "jk3mp/icarus/TaskManager.cpp:CTaskManager::PushTask",
+        "jk3mp/icarus/TaskManager.cpp:CTaskManager::Update",
+        "jk3mp/icarus/TaskManager.cpp:CTaskManager::~CTaskManager",
+        "jk3mp/icarus/taskmanager.h:GetGUID@1",
+        "jk3mp/icarus/taskmanager.h:GetGUID@2",
+        "jk3mp/icarus/taskmanager.h:GetID",
+        "jk3mp/icarus/taskmanager.h:SetBlock",
+        "jk3mp/icarus/taskmanager.h:SetGUID",
+        "jk3sp/icarus/TaskManager.cpp:CTask::CTask",
+        "jk3sp/icarus/TaskManager.cpp:CTask::Create",
+        "jk3sp/icarus/TaskManager.cpp:CTask::Free",
+        "jk3sp/icarus/TaskManager.cpp:CTask::~CTask",
+        "jk3sp/icarus/TaskManager.cpp:CTaskManager::CTaskManager",
+        "jk3sp/icarus/TaskManager.cpp:CTaskManager::CallbackCommand",
+        "jk3sp/icarus/TaskManager.cpp:CTaskManager::Create",
+        "jk3sp/icarus/TaskManager.cpp:CTaskManager::Free",
+        "jk3sp/icarus/TaskManager.cpp:CTaskManager::GetCurrentTask",
+        "jk3sp/icarus/TaskManager.cpp:CTaskManager::GetID",
+        "jk3sp/icarus/TaskManager.cpp:CTaskManager::Init",
+        "jk3sp/icarus/TaskManager.cpp:CTaskManager::PopTask",
+        "jk3sp/icarus/TaskManager.cpp:CTaskManager::PushTask",
+        "jk3sp/icarus/TaskManager.cpp:CTaskManager::Update",
+        "jk3sp/icarus/TaskManager.cpp:CTaskManager::~CTaskManager",
+        "jk3sp/icarus/taskmanager.h:GetGUID@1",
+        "jk3sp/icarus/taskmanager.h:GetGUID@2",
+        "jk3sp/icarus/taskmanager.h:GetID",
+        "jk3sp/icarus/taskmanager.h:IsResident",
+        "jk3sp/icarus/taskmanager.h:IsRunning",
+        "jk3sp/icarus/taskmanager.h:SetBlock",
+        "jk3sp/icarus/taskmanager.h:SetGUID",
+        "jk3sp/icarus/taskmanager.h:operator delete@1",
+        "jk3sp/icarus/taskmanager.h:operator delete@2",
+        "jk3sp/icarus/taskmanager.h:operator delete@3",
+        "jk3sp/icarus/taskmanager.h:operator new@1",
+        "jk3sp/icarus/taskmanager.h:operator new@2",
+        "jk3sp/icarus/taskmanager.h:operator new@3"
+      ],
+      "proposal": "mission.task-dispatch"
+    },
+    {
+      "disposition": "new",
+      "reason": "Track task group membership, parentage and completion by GUID.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/TaskManager.cpp:CTaskGroup::Add",
+        "jk2sp/icarus/TaskManager.cpp:CTaskGroup::CTaskGroup",
+        "jk2sp/icarus/TaskManager.cpp:CTaskGroup::Init",
+        "jk2sp/icarus/TaskManager.cpp:CTaskGroup::MarkTaskComplete",
+        "jk2sp/icarus/TaskManager.cpp:CTaskGroup::SetGUID",
+        "jk2sp/icarus/TaskManager.cpp:CTaskGroup::~CTaskGroup",
+        "jk2sp/icarus/TaskManager.cpp:CTaskManager::AddTaskGroup",
+        "jk2sp/icarus/TaskManager.cpp:CTaskManager::GetTaskGroup@1",
+        "jk2sp/icarus/TaskManager.cpp:CTaskManager::GetTaskGroup@2",
+        "jk2sp/icarus/TaskManager.cpp:CTaskManager::MarkTask",
+        "jk2sp/icarus/taskmanager.h:GetParent",
+        "jk2sp/icarus/taskmanager.h:SetParent",
+        "jk3mp/icarus/TaskManager.cpp:CTaskGroup::Add",
+        "jk3mp/icarus/TaskManager.cpp:CTaskGroup::CTaskGroup",
+        "jk3mp/icarus/TaskManager.cpp:CTaskGroup::Init",
+        "jk3mp/icarus/TaskManager.cpp:CTaskGroup::MarkTaskComplete",
+        "jk3mp/icarus/TaskManager.cpp:CTaskGroup::SetGUID",
+        "jk3mp/icarus/TaskManager.cpp:CTaskGroup::~CTaskGroup",
+        "jk3mp/icarus/TaskManager.cpp:CTaskManager::AddTaskGroup",
+        "jk3mp/icarus/TaskManager.cpp:CTaskManager::GetTaskGroup@1",
+        "jk3mp/icarus/TaskManager.cpp:CTaskManager::GetTaskGroup@2",
+        "jk3mp/icarus/TaskManager.cpp:CTaskManager::MarkTask",
+        "jk3mp/icarus/taskmanager.h:GetParent",
+        "jk3mp/icarus/taskmanager.h:SetParent",
+        "jk3sp/icarus/TaskManager.cpp:CTaskGroup::Add",
+        "jk3sp/icarus/TaskManager.cpp:CTaskGroup::CTaskGroup",
+        "jk3sp/icarus/TaskManager.cpp:CTaskGroup::Init",
+        "jk3sp/icarus/TaskManager.cpp:CTaskGroup::MarkTaskComplete",
+        "jk3sp/icarus/TaskManager.cpp:CTaskGroup::SetGUID",
+        "jk3sp/icarus/TaskManager.cpp:CTaskGroup::~CTaskGroup",
+        "jk3sp/icarus/TaskManager.cpp:CTaskManager::AddTaskGroup",
+        "jk3sp/icarus/TaskManager.cpp:CTaskManager::GetTaskGroup@1",
+        "jk3sp/icarus/TaskManager.cpp:CTaskManager::GetTaskGroup@2",
+        "jk3sp/icarus/TaskManager.cpp:CTaskManager::MarkTask",
+        "jk3sp/icarus/taskmanager.h:GetParent",
+        "jk3sp/icarus/taskmanager.h:SetParent"
+      ],
+      "proposal": "mission.named-task"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Decode camera commands and route them through the selected game interface.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/TaskManager.cpp:CTaskManager::Camera",
+        "jk3sp/icarus/TaskManager.cpp:CTaskManager::Camera"
+      ],
+      "parent": "mission.camera"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The server camera task decodes commands but all MP camera callbacks report unsupported.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/icarus/TaskManager.cpp:CTaskManager::Camera"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Read typed task members and dispatch variable declaration or release.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/TaskManager.cpp:CTaskManager::Check",
+        "jk2sp/icarus/TaskManager.cpp:CTaskManager::DeclareVariable",
+        "jk2sp/icarus/TaskManager.cpp:CTaskManager::FreeVariable",
+        "jk2sp/icarus/TaskManager.cpp:CTaskManager::Get",
+        "jk2sp/icarus/TaskManager.cpp:CTaskManager::GetFloat",
+        "jk2sp/icarus/TaskManager.cpp:CTaskManager::GetVector",
+        "jk3sp/icarus/TaskManager.cpp:CTaskManager::Check",
+        "jk3sp/icarus/TaskManager.cpp:CTaskManager::DeclareVariable",
+        "jk3sp/icarus/TaskManager.cpp:CTaskManager::FreeVariable",
+        "jk3sp/icarus/TaskManager.cpp:CTaskManager::Get",
+        "jk3sp/icarus/TaskManager.cpp:CTaskManager::GetFloat",
+        "jk3sp/icarus/TaskManager.cpp:CTaskManager::GetVector"
+      ],
+      "parent": "mission.variables"
+    },
+    {
+      "disposition": "new",
+      "reason": "Propagate typed ICARUS values through the server register and game callback path. Campaign save restoration is separate.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/icarus/TaskManager.cpp:CTaskManager::Check",
+        "jk3mp/icarus/TaskManager.cpp:CTaskManager::DeclareVariable",
+        "jk3mp/icarus/TaskManager.cpp:CTaskManager::FreeVariable",
+        "jk3mp/icarus/TaskManager.cpp:CTaskManager::Get",
+        "jk3mp/icarus/TaskManager.cpp:CTaskManager::GetFloat",
+        "jk3mp/icarus/TaskManager.cpp:CTaskManager::GetVector"
+      ],
+      "proposal": "mission.server-variables"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The task manager flush body returns success only. Sequence flushing is handled separately.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/TaskManager.cpp:CTaskManager::Flush",
+        "jk3mp/icarus/TaskManager.cpp:CTaskManager::Flush",
+        "jk3sp/icarus/TaskManager.cpp:CTaskManager::Flush"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Resolve the named victim from the task operand before requesting a kill.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/TaskManager.cpp:CTaskManager::Kill",
+        "jk3mp/icarus/TaskManager.cpp:CTaskManager::Kill",
+        "jk3sp/icarus/TaskManager.cpp:CTaskManager::Kill"
+      ],
+      "parent": "mission.named-kill"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Restore the task queue and serialize command operands and task group IDs, including macro-based iteration.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/TaskManager.cpp:CTaskManager::Load",
+        "jk2sp/icarus/TaskManager.cpp:CTaskManager::Save",
+        "jk2sp/icarus/TaskManager.cpp:CTaskManager::SaveCommand",
+        "jk3sp/icarus/TaskManager.cpp:CTaskManager::Load",
+        "jk3sp/icarus/TaskManager.cpp:CTaskManager::Save",
+        "jk3sp/icarus/TaskManager.cpp:CTaskManager::SaveCommand"
+      ],
+      "parent": "mission.task-save"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The index captured a loop macro inside task and group traversal. It is not a separate callable definition.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/TaskManager.cpp:STL_ITERATE@1",
+        "jk2sp/icarus/TaskManager.cpp:STL_ITERATE@2",
+        "jk2sp/icarus/TaskManager.cpp:STL_ITERATE@3",
+        "jk2sp/icarus/TaskManager.cpp:STL_ITERATE@4",
+        "jk3sp/icarus/TaskManager.cpp:STL_ITERATE@1",
+        "jk3sp/icarus/TaskManager.cpp:STL_ITERATE@2",
+        "jk3sp/icarus/TaskManager.cpp:STL_ITERATE@3",
+        "jk3sp/icarus/TaskManager.cpp:STL_ITERATE@4"
+      ]
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The server save bridge is disabled. Save and load routines in the MP sequence and task graph have no working persistence consumer.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/icarus/TaskManager.cpp:CTaskManager::Load",
+        "jk3mp/icarus/TaskManager.cpp:CTaskManager::Save",
+        "jk3mp/icarus/TaskManager.cpp:CTaskManager::SaveCommand"
+      ]
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The index captured a loop macro inside task and group traversal. It is not a separate callable definition.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/icarus/TaskManager.cpp:STL_ITERATE@1",
+        "jk3mp/icarus/TaskManager.cpp:STL_ITERATE@2",
+        "jk3mp/icarus/TaskManager.cpp:STL_ITERATE@3",
+        "jk3mp/icarus/TaskManager.cpp:STL_ITERATE@4"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "MOVE and ROTATE interpolate position and angles, handle blocked travel and release the corresponding navigation and facing tasks.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/TaskManager.cpp:CTaskManager::Move",
+        "jk2sp/icarus/TaskManager.cpp:CTaskManager::Rotate",
+        "jk3sp/icarus/TaskManager.cpp:CTaskManager::Move",
+        "jk3sp/icarus/TaskManager.cpp:CTaskManager::Rotate"
+      ],
+      "proposal": "mission.mover-interpolation"
+    },
+    {
+      "disposition": "new",
+      "reason": "MOVE and ROTATE interpolate position and angles, handle blocked travel and release the corresponding navigation and facing tasks.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk3mp/icarus/TaskManager.cpp:CTaskManager::Move",
+        "jk3mp/icarus/TaskManager.cpp:CTaskManager::Rotate"
+      ],
+      "proposal": "mission.mover-interpolation"
+    },
+    {
+      "disposition": "new",
+      "reason": "Extract print text and dispatch to the game-side message handler.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/TaskManager.cpp:CTaskManager::Print",
+        "jk3mp/icarus/TaskManager.cpp:CTaskManager::Print",
+        "jk3sp/icarus/TaskManager.cpp:CTaskManager::Print"
+      ],
+      "proposal": "mission.text-display"
+    },
+    {
+      "disposition": "new",
+      "reason": "Return a pending task to the sequencer for interruption recovery.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/TaskManager.cpp:CTaskManager::RecallTask",
+        "jk3mp/icarus/TaskManager.cpp:CTaskManager::RecallTask",
+        "jk3sp/icarus/TaskManager.cpp:CTaskManager::RecallTask"
+      ],
+      "proposal": "mission.interrupt"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Issue removal for the named entity from the task operand.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/TaskManager.cpp:CTaskManager::Remove",
+        "jk3mp/icarus/TaskManager.cpp:CTaskManager::Remove",
+        "jk3sp/icarus/TaskManager.cpp:CTaskManager::Remove"
+      ],
+      "parent": "mission.named-removal"
+    },
+    {
+      "disposition": "new",
+      "reason": "SET resolves property and value operands and forwards the command to the game-side setter. Parameter slots are only one property family.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/TaskManager.cpp:CTaskManager::SetCommand",
+        "jk3mp/icarus/TaskManager.cpp:CTaskManager::SetCommand",
+        "jk3sp/icarus/TaskManager.cpp:CTaskManager::SetCommand"
+      ],
+      "proposal": "mission.property-dispatch"
+    },
+    {
+      "disposition": "new",
+      "reason": "ICARUS USE resolves a target operand and issues activation as the script owner, including the SP walker handling where available. Touch gating is separate.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/TaskManager.cpp:CTaskManager::Use",
+        "jk3mp/icarus/TaskManager.cpp:CTaskManager::Use",
+        "jk3sp/icarus/TaskManager.cpp:CTaskManager::Use"
+      ],
+      "proposal": "mission.named-use"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Typed source tokens support textual script compilation. CBlockStream reads binary IBI operands at runtime without these token constructors.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/Tokenizer.cpp:CCharToken::CCharToken",
+        "jk2sp/icarus/Tokenizer.cpp:CCharToken::Create",
+        "jk2sp/icarus/Tokenizer.cpp:CCharToken::Delete",
+        "jk2sp/icarus/Tokenizer.cpp:CCharToken::GetType",
+        "jk2sp/icarus/Tokenizer.cpp:CCharToken::Init",
+        "jk2sp/icarus/Tokenizer.cpp:CCharToken::~CCharToken",
+        "jk2sp/icarus/Tokenizer.cpp:CCommentToken::CCommentToken",
+        "jk2sp/icarus/Tokenizer.cpp:CCommentToken::Create",
+        "jk2sp/icarus/Tokenizer.cpp:CCommentToken::Delete",
+        "jk2sp/icarus/Tokenizer.cpp:CCommentToken::GetType",
+        "jk2sp/icarus/Tokenizer.cpp:CCommentToken::Init",
+        "jk2sp/icarus/Tokenizer.cpp:CCommentToken::~CCommentToken",
+        "jk2sp/icarus/Tokenizer.cpp:CFloatToken::CFloatToken",
+        "jk2sp/icarus/Tokenizer.cpp:CFloatToken::Create",
+        "jk2sp/icarus/Tokenizer.cpp:CFloatToken::Delete",
+        "jk2sp/icarus/Tokenizer.cpp:CFloatToken::GetFloatValue",
+        "jk2sp/icarus/Tokenizer.cpp:CFloatToken::GetStringValue",
+        "jk2sp/icarus/Tokenizer.cpp:CFloatToken::GetType",
+        "jk2sp/icarus/Tokenizer.cpp:CFloatToken::Init",
+        "jk2sp/icarus/Tokenizer.cpp:CFloatToken::~CFloatToken",
+        "jk2sp/icarus/Tokenizer.cpp:CIdentifierToken::CIdentifierToken",
+        "jk2sp/icarus/Tokenizer.cpp:CIdentifierToken::Create",
+        "jk2sp/icarus/Tokenizer.cpp:CIdentifierToken::Delete",
+        "jk2sp/icarus/Tokenizer.cpp:CIdentifierToken::GetType",
+        "jk2sp/icarus/Tokenizer.cpp:CIdentifierToken::Init",
+        "jk2sp/icarus/Tokenizer.cpp:CIdentifierToken::~CIdentifierToken",
+        "jk2sp/icarus/Tokenizer.cpp:CIntSymbol::CIntSymbol",
+        "jk2sp/icarus/Tokenizer.cpp:CIntSymbol::Create",
+        "jk2sp/icarus/Tokenizer.cpp:CIntSymbol::Delete",
+        "jk2sp/icarus/Tokenizer.cpp:CIntSymbol::GetValue",
+        "jk2sp/icarus/Tokenizer.cpp:CIntSymbol::Init",
+        "jk2sp/icarus/Tokenizer.cpp:CIntToken::CIntToken",
+        "jk2sp/icarus/Tokenizer.cpp:CIntToken::Create",
+        "jk2sp/icarus/Tokenizer.cpp:CIntToken::Delete",
+        "jk2sp/icarus/Tokenizer.cpp:CIntToken::GetFloatValue",
+        "jk2sp/icarus/Tokenizer.cpp:CIntToken::GetIntValue",
+        "jk2sp/icarus/Tokenizer.cpp:CIntToken::GetStringValue",
+        "jk2sp/icarus/Tokenizer.cpp:CIntToken::GetType",
+        "jk2sp/icarus/Tokenizer.cpp:CIntToken::Init",
+        "jk2sp/icarus/Tokenizer.cpp:CIntToken::~CIntToken",
+        "jk2sp/icarus/Tokenizer.cpp:CStringToken::CStringToken",
+        "jk2sp/icarus/Tokenizer.cpp:CStringToken::Create",
+        "jk2sp/icarus/Tokenizer.cpp:CStringToken::Delete",
+        "jk2sp/icarus/Tokenizer.cpp:CStringToken::GetType",
+        "jk2sp/icarus/Tokenizer.cpp:CStringToken::Init",
+        "jk2sp/icarus/Tokenizer.cpp:CStringToken::~CStringToken",
+        "jk2sp/icarus/Tokenizer.cpp:CToken::CToken",
+        "jk2sp/icarus/Tokenizer.cpp:CToken::Create",
+        "jk2sp/icarus/Tokenizer.cpp:CToken::Delete",
+        "jk2sp/icarus/Tokenizer.cpp:CToken::GetFloatValue",
+        "jk2sp/icarus/Tokenizer.cpp:CToken::GetIntValue",
+        "jk2sp/icarus/Tokenizer.cpp:CToken::GetNext",
+        "jk2sp/icarus/Tokenizer.cpp:CToken::GetStringValue",
+        "jk2sp/icarus/Tokenizer.cpp:CToken::GetType",
+        "jk2sp/icarus/Tokenizer.cpp:CToken::Init",
+        "jk2sp/icarus/Tokenizer.cpp:CToken::SetNext",
+        "jk2sp/icarus/Tokenizer.cpp:CToken::~CToken",
+        "jk2sp/icarus/Tokenizer.cpp:CUndefinedToken::CUndefinedToken",
+        "jk2sp/icarus/Tokenizer.cpp:CUndefinedToken::Create",
+        "jk2sp/icarus/Tokenizer.cpp:CUndefinedToken::Delete",
+        "jk2sp/icarus/Tokenizer.cpp:CUndefinedToken::GetType",
+        "jk2sp/icarus/Tokenizer.cpp:CUndefinedToken::Init",
+        "jk2sp/icarus/Tokenizer.cpp:CUndefinedToken::~CUndefinedToken",
+        "jk2sp/icarus/Tokenizer.cpp:CUserToken::CUserToken",
+        "jk2sp/icarus/Tokenizer.cpp:CUserToken::Create",
+        "jk2sp/icarus/Tokenizer.cpp:CUserToken::Delete",
+        "jk2sp/icarus/Tokenizer.cpp:CUserToken::GetType",
+        "jk2sp/icarus/Tokenizer.cpp:CUserToken::Init",
+        "jk2sp/icarus/Tokenizer.cpp:CUserToken::~CUserToken",
+        "jk3mp/icarus/Tokenizer.cpp:CCharToken::CCharToken",
+        "jk3mp/icarus/Tokenizer.cpp:CCharToken::Create",
+        "jk3mp/icarus/Tokenizer.cpp:CCharToken::Delete",
+        "jk3mp/icarus/Tokenizer.cpp:CCharToken::GetType",
+        "jk3mp/icarus/Tokenizer.cpp:CCharToken::Init",
+        "jk3mp/icarus/Tokenizer.cpp:CCharToken::~CCharToken",
+        "jk3mp/icarus/Tokenizer.cpp:CCommentToken::CCommentToken",
+        "jk3mp/icarus/Tokenizer.cpp:CCommentToken::Create",
+        "jk3mp/icarus/Tokenizer.cpp:CCommentToken::Delete",
+        "jk3mp/icarus/Tokenizer.cpp:CCommentToken::GetType",
+        "jk3mp/icarus/Tokenizer.cpp:CCommentToken::Init",
+        "jk3mp/icarus/Tokenizer.cpp:CCommentToken::~CCommentToken",
+        "jk3mp/icarus/Tokenizer.cpp:CFloatToken::CFloatToken",
+        "jk3mp/icarus/Tokenizer.cpp:CFloatToken::Create",
+        "jk3mp/icarus/Tokenizer.cpp:CFloatToken::Delete",
+        "jk3mp/icarus/Tokenizer.cpp:CFloatToken::GetFloatValue",
+        "jk3mp/icarus/Tokenizer.cpp:CFloatToken::GetStringValue",
+        "jk3mp/icarus/Tokenizer.cpp:CFloatToken::GetType",
+        "jk3mp/icarus/Tokenizer.cpp:CFloatToken::Init",
+        "jk3mp/icarus/Tokenizer.cpp:CFloatToken::~CFloatToken",
+        "jk3mp/icarus/Tokenizer.cpp:CIdentifierToken::CIdentifierToken",
+        "jk3mp/icarus/Tokenizer.cpp:CIdentifierToken::Create",
+        "jk3mp/icarus/Tokenizer.cpp:CIdentifierToken::Delete",
+        "jk3mp/icarus/Tokenizer.cpp:CIdentifierToken::GetType",
+        "jk3mp/icarus/Tokenizer.cpp:CIdentifierToken::Init",
+        "jk3mp/icarus/Tokenizer.cpp:CIdentifierToken::~CIdentifierToken",
+        "jk3mp/icarus/Tokenizer.cpp:CIntSymbol::CIntSymbol",
+        "jk3mp/icarus/Tokenizer.cpp:CIntSymbol::Create",
+        "jk3mp/icarus/Tokenizer.cpp:CIntSymbol::Delete",
+        "jk3mp/icarus/Tokenizer.cpp:CIntSymbol::GetValue",
+        "jk3mp/icarus/Tokenizer.cpp:CIntSymbol::Init",
+        "jk3mp/icarus/Tokenizer.cpp:CIntToken::CIntToken",
+        "jk3mp/icarus/Tokenizer.cpp:CIntToken::Create",
+        "jk3mp/icarus/Tokenizer.cpp:CIntToken::Delete",
+        "jk3mp/icarus/Tokenizer.cpp:CIntToken::GetFloatValue",
+        "jk3mp/icarus/Tokenizer.cpp:CIntToken::GetIntValue",
+        "jk3mp/icarus/Tokenizer.cpp:CIntToken::GetStringValue",
+        "jk3mp/icarus/Tokenizer.cpp:CIntToken::GetType",
+        "jk3mp/icarus/Tokenizer.cpp:CIntToken::Init",
+        "jk3mp/icarus/Tokenizer.cpp:CIntToken::~CIntToken",
+        "jk3mp/icarus/Tokenizer.cpp:CStringToken::CStringToken",
+        "jk3mp/icarus/Tokenizer.cpp:CStringToken::Create",
+        "jk3mp/icarus/Tokenizer.cpp:CStringToken::Delete",
+        "jk3mp/icarus/Tokenizer.cpp:CStringToken::GetType",
+        "jk3mp/icarus/Tokenizer.cpp:CStringToken::Init",
+        "jk3mp/icarus/Tokenizer.cpp:CStringToken::~CStringToken",
+        "jk3mp/icarus/Tokenizer.cpp:CToken::CToken",
+        "jk3mp/icarus/Tokenizer.cpp:CToken::Create",
+        "jk3mp/icarus/Tokenizer.cpp:CToken::Delete",
+        "jk3mp/icarus/Tokenizer.cpp:CToken::GetFloatValue",
+        "jk3mp/icarus/Tokenizer.cpp:CToken::GetIntValue",
+        "jk3mp/icarus/Tokenizer.cpp:CToken::GetNext",
+        "jk3mp/icarus/Tokenizer.cpp:CToken::GetStringValue",
+        "jk3mp/icarus/Tokenizer.cpp:CToken::GetType",
+        "jk3mp/icarus/Tokenizer.cpp:CToken::InitBaseToken",
+        "jk3mp/icarus/Tokenizer.cpp:CToken::SetNext",
+        "jk3mp/icarus/Tokenizer.cpp:CToken::~CToken",
+        "jk3mp/icarus/Tokenizer.cpp:CUndefinedToken::CUndefinedToken",
+        "jk3mp/icarus/Tokenizer.cpp:CUndefinedToken::Create",
+        "jk3mp/icarus/Tokenizer.cpp:CUndefinedToken::Delete",
+        "jk3mp/icarus/Tokenizer.cpp:CUndefinedToken::GetType",
+        "jk3mp/icarus/Tokenizer.cpp:CUndefinedToken::Init",
+        "jk3mp/icarus/Tokenizer.cpp:CUndefinedToken::~CUndefinedToken",
+        "jk3mp/icarus/Tokenizer.cpp:CUserToken::CUserToken",
+        "jk3mp/icarus/Tokenizer.cpp:CUserToken::Create",
+        "jk3mp/icarus/Tokenizer.cpp:CUserToken::Delete",
+        "jk3mp/icarus/Tokenizer.cpp:CUserToken::GetType",
+        "jk3mp/icarus/Tokenizer.cpp:CUserToken::Init",
+        "jk3mp/icarus/Tokenizer.cpp:CUserToken::~CUserToken"
+      ]
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Directive symbols, keyword tables and token lookup structures belong to the unlinked tokenizer implementation.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/Tokenizer.cpp:CDirectiveSymbol::CDirectiveSymbol",
+        "jk2sp/icarus/Tokenizer.cpp:CDirectiveSymbol::Create",
+        "jk2sp/icarus/Tokenizer.cpp:CDirectiveSymbol::Delete",
+        "jk2sp/icarus/Tokenizer.cpp:CDirectiveSymbol::GetValue",
+        "jk2sp/icarus/Tokenizer.cpp:CDirectiveSymbol::Init",
+        "jk2sp/icarus/Tokenizer.cpp:CDirectiveSymbol::SetValue",
+        "jk2sp/icarus/Tokenizer.cpp:CDirectiveSymbol::~CDirectiveSymbol",
+        "jk2sp/icarus/Tokenizer.cpp:CKeywordTable::CKeywordTable",
+        "jk2sp/icarus/Tokenizer.cpp:CKeywordTable::~CKeywordTable",
+        "jk2sp/icarus/Tokenizer.cpp:CSymbol::CSymbol",
+        "jk2sp/icarus/Tokenizer.cpp:CSymbol::Create",
+        "jk2sp/icarus/Tokenizer.cpp:CSymbol::Delete",
+        "jk2sp/icarus/Tokenizer.cpp:CSymbol::GetName",
+        "jk2sp/icarus/Tokenizer.cpp:CSymbol::InitBaseSymbol",
+        "jk2sp/icarus/Tokenizer.cpp:CSymbol::~CSymbol",
+        "jk2sp/icarus/Tokenizer.cpp:CSymbolLookup::CSymbolLookup",
+        "jk2sp/icarus/Tokenizer.cpp:CSymbolLookup::Create",
+        "jk2sp/icarus/Tokenizer.cpp:CSymbolLookup::Delete",
+        "jk2sp/icarus/Tokenizer.cpp:CSymbolLookup::GetByte",
+        "jk2sp/icarus/Tokenizer.cpp:CSymbolLookup::GetChild",
+        "jk2sp/icarus/Tokenizer.cpp:CSymbolLookup::GetChildAddress",
+        "jk2sp/icarus/Tokenizer.cpp:CSymbolLookup::GetNext",
+        "jk2sp/icarus/Tokenizer.cpp:CSymbolLookup::GetParent",
+        "jk2sp/icarus/Tokenizer.cpp:CSymbolLookup::GetValue",
+        "jk2sp/icarus/Tokenizer.cpp:CSymbolLookup::Init",
+        "jk2sp/icarus/Tokenizer.cpp:CSymbolLookup::SetNext",
+        "jk2sp/icarus/Tokenizer.cpp:CSymbolLookup::SetParent",
+        "jk2sp/icarus/Tokenizer.cpp:CSymbolLookup::SetValue",
+        "jk2sp/icarus/Tokenizer.cpp:CSymbolLookup::~CSymbolLookup",
+        "jk2sp/icarus/Tokenizer.cpp:CSymbolTable::AddSymbol",
+        "jk2sp/icarus/Tokenizer.cpp:CSymbolTable::CSymbolTable",
+        "jk2sp/icarus/Tokenizer.cpp:CSymbolTable::Create",
+        "jk2sp/icarus/Tokenizer.cpp:CSymbolTable::Delete",
+        "jk2sp/icarus/Tokenizer.cpp:CSymbolTable::DiscardSymbols",
+        "jk2sp/icarus/Tokenizer.cpp:CSymbolTable::ExtractSymbol",
+        "jk2sp/icarus/Tokenizer.cpp:CSymbolTable::FindSymbol",
+        "jk2sp/icarus/Tokenizer.cpp:CSymbolTable::Init",
+        "jk2sp/icarus/Tokenizer.cpp:CSymbolTable::RemoveSymbol",
+        "jk2sp/icarus/Tokenizer.cpp:CSymbolTable::~CSymbolTable",
+        "jk2sp/icarus/tokenizer.h:operator()",
+        "jk3mp/icarus/Tokenizer.cpp:CDirectiveSymbol::CDirectiveSymbol",
+        "jk3mp/icarus/Tokenizer.cpp:CDirectiveSymbol::Create",
+        "jk3mp/icarus/Tokenizer.cpp:CDirectiveSymbol::Delete",
+        "jk3mp/icarus/Tokenizer.cpp:CDirectiveSymbol::GetValue",
+        "jk3mp/icarus/Tokenizer.cpp:CDirectiveSymbol::Init",
+        "jk3mp/icarus/Tokenizer.cpp:CDirectiveSymbol::SetValue",
+        "jk3mp/icarus/Tokenizer.cpp:CDirectiveSymbol::~CDirectiveSymbol",
+        "jk3mp/icarus/Tokenizer.cpp:CKeywordTable::CKeywordTable",
+        "jk3mp/icarus/Tokenizer.cpp:CKeywordTable::~CKeywordTable",
+        "jk3mp/icarus/Tokenizer.cpp:CSymbol::CSymbol",
+        "jk3mp/icarus/Tokenizer.cpp:CSymbol::Create",
+        "jk3mp/icarus/Tokenizer.cpp:CSymbol::Delete",
+        "jk3mp/icarus/Tokenizer.cpp:CSymbol::GetName",
+        "jk3mp/icarus/Tokenizer.cpp:CSymbol::InitBaseSymbol",
+        "jk3mp/icarus/Tokenizer.cpp:CSymbol::~CSymbol",
+        "jk3mp/icarus/Tokenizer.cpp:CSymbolLookup::CSymbolLookup",
+        "jk3mp/icarus/Tokenizer.cpp:CSymbolLookup::Create",
+        "jk3mp/icarus/Tokenizer.cpp:CSymbolLookup::Delete",
+        "jk3mp/icarus/Tokenizer.cpp:CSymbolLookup::GetByte",
+        "jk3mp/icarus/Tokenizer.cpp:CSymbolLookup::GetChild",
+        "jk3mp/icarus/Tokenizer.cpp:CSymbolLookup::GetChildAddress",
+        "jk3mp/icarus/Tokenizer.cpp:CSymbolLookup::GetNext",
+        "jk3mp/icarus/Tokenizer.cpp:CSymbolLookup::GetParent",
+        "jk3mp/icarus/Tokenizer.cpp:CSymbolLookup::GetValue",
+        "jk3mp/icarus/Tokenizer.cpp:CSymbolLookup::Init",
+        "jk3mp/icarus/Tokenizer.cpp:CSymbolLookup::SetNext",
+        "jk3mp/icarus/Tokenizer.cpp:CSymbolLookup::SetParent",
+        "jk3mp/icarus/Tokenizer.cpp:CSymbolLookup::SetValue",
+        "jk3mp/icarus/Tokenizer.cpp:CSymbolLookup::~CSymbolLookup",
+        "jk3mp/icarus/Tokenizer.cpp:CSymbolTable::AddSymbol",
+        "jk3mp/icarus/Tokenizer.cpp:CSymbolTable::CSymbolTable",
+        "jk3mp/icarus/Tokenizer.cpp:CSymbolTable::Create",
+        "jk3mp/icarus/Tokenizer.cpp:CSymbolTable::Delete",
+        "jk3mp/icarus/Tokenizer.cpp:CSymbolTable::DiscardSymbols",
+        "jk3mp/icarus/Tokenizer.cpp:CSymbolTable::ExtractSymbol",
+        "jk3mp/icarus/Tokenizer.cpp:CSymbolTable::FindSymbol",
+        "jk3mp/icarus/Tokenizer.cpp:CSymbolTable::Init",
+        "jk3mp/icarus/Tokenizer.cpp:CSymbolTable::RemoveSymbol",
+        "jk3mp/icarus/Tokenizer.cpp:CSymbolTable::~CSymbolTable",
+        "jk3mp/icarus/tokenizer.h:operator()"
+      ]
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Source streams, macro definitions and character pushback feed the compiler tokenizer. The game builds consume compiled commands.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/Tokenizer.cpp:CParseBlock::CParseBlock",
+        "jk2sp/icarus/Tokenizer.cpp:CParseBlock::Create",
+        "jk2sp/icarus/Tokenizer.cpp:CParseBlock::Delete",
+        "jk2sp/icarus/Tokenizer.cpp:CParseBlock::Init",
+        "jk2sp/icarus/Tokenizer.cpp:CParseBlock::~CParseBlock",
+        "jk2sp/icarus/Tokenizer.cpp:CParseDefine::CParseDefine",
+        "jk2sp/icarus/Tokenizer.cpp:CParseDefine::Create",
+        "jk2sp/icarus/Tokenizer.cpp:CParseDefine::Delete",
+        "jk2sp/icarus/Tokenizer.cpp:CParseDefine::Init",
+        "jk2sp/icarus/Tokenizer.cpp:CParseDefine::IsThisDefinition",
+        "jk2sp/icarus/Tokenizer.cpp:CParseDefine::~CParseDefine",
+        "jk2sp/icarus/Tokenizer.cpp:CParseFile::CParseFile",
+        "jk2sp/icarus/Tokenizer.cpp:CParseFile::Create@1",
+        "jk2sp/icarus/Tokenizer.cpp:CParseFile::Create@2",
+        "jk2sp/icarus/Tokenizer.cpp:CParseFile::Delete",
+        "jk2sp/icarus/Tokenizer.cpp:CParseFile::GetCurFilename",
+        "jk2sp/icarus/Tokenizer.cpp:CParseFile::GetCurLine",
+        "jk2sp/icarus/Tokenizer.cpp:CParseFile::GetFileSize",
+        "jk2sp/icarus/Tokenizer.cpp:CParseFile::GetRemainingSize",
+        "jk2sp/icarus/Tokenizer.cpp:CParseFile::Init@1",
+        "jk2sp/icarus/Tokenizer.cpp:CParseFile::Init@2",
+        "jk2sp/icarus/Tokenizer.cpp:CParseFile::NextChar",
+        "jk2sp/icarus/Tokenizer.cpp:CParseFile::Read",
+        "jk2sp/icarus/Tokenizer.cpp:CParseFile::~CParseFile",
+        "jk2sp/icarus/Tokenizer.cpp:CParseMemory::CParseMemory",
+        "jk2sp/icarus/Tokenizer.cpp:CParseMemory::Create",
+        "jk2sp/icarus/Tokenizer.cpp:CParseMemory::Delete",
+        "jk2sp/icarus/Tokenizer.cpp:CParseMemory::GetCurFilename",
+        "jk2sp/icarus/Tokenizer.cpp:CParseMemory::GetCurLine",
+        "jk2sp/icarus/Tokenizer.cpp:CParseMemory::GetRemainingSize",
+        "jk2sp/icarus/Tokenizer.cpp:CParseMemory::Init",
+        "jk2sp/icarus/Tokenizer.cpp:CParseMemory::NextChar",
+        "jk2sp/icarus/Tokenizer.cpp:CParseMemory::~CParseMemory",
+        "jk2sp/icarus/Tokenizer.cpp:CParsePutBack::CParsePutBack",
+        "jk2sp/icarus/Tokenizer.cpp:CParsePutBack::Create",
+        "jk2sp/icarus/Tokenizer.cpp:CParsePutBack::Delete",
+        "jk2sp/icarus/Tokenizer.cpp:CParsePutBack::GetCurFilename",
+        "jk2sp/icarus/Tokenizer.cpp:CParsePutBack::GetCurLine",
+        "jk2sp/icarus/Tokenizer.cpp:CParsePutBack::GetRemainingSize",
+        "jk2sp/icarus/Tokenizer.cpp:CParsePutBack::Init",
+        "jk2sp/icarus/Tokenizer.cpp:CParsePutBack::NextChar",
+        "jk2sp/icarus/Tokenizer.cpp:CParsePutBack::~CParsePutBack",
+        "jk2sp/icarus/Tokenizer.cpp:CParseStream::CParseStream",
+        "jk2sp/icarus/Tokenizer.cpp:CParseStream::Create",
+        "jk2sp/icarus/Tokenizer.cpp:CParseStream::Delete",
+        "jk2sp/icarus/Tokenizer.cpp:CParseStream::GetCurFilename",
+        "jk2sp/icarus/Tokenizer.cpp:CParseStream::GetCurLine",
+        "jk2sp/icarus/Tokenizer.cpp:CParseStream::GetNext",
+        "jk2sp/icarus/Tokenizer.cpp:CParseStream::GetRemainingSize",
+        "jk2sp/icarus/Tokenizer.cpp:CParseStream::InitBaseStream",
+        "jk2sp/icarus/Tokenizer.cpp:CParseStream::IsThisDefinition",
+        "jk2sp/icarus/Tokenizer.cpp:CParseStream::NextChar",
+        "jk2sp/icarus/Tokenizer.cpp:CParseStream::SetNext",
+        "jk2sp/icarus/Tokenizer.cpp:CParseStream::~CParseStream",
+        "jk2sp/icarus/Tokenizer.cpp:CParseToken::CParseToken",
+        "jk2sp/icarus/Tokenizer.cpp:CParseToken::Create",
+        "jk2sp/icarus/Tokenizer.cpp:CParseToken::Delete",
+        "jk2sp/icarus/Tokenizer.cpp:CParseToken::GetCurFilename",
+        "jk2sp/icarus/Tokenizer.cpp:CParseToken::GetCurLine",
+        "jk2sp/icarus/Tokenizer.cpp:CParseToken::GetRemainingSize",
+        "jk2sp/icarus/Tokenizer.cpp:CParseToken::Init",
+        "jk2sp/icarus/Tokenizer.cpp:CParseToken::NextChar",
+        "jk2sp/icarus/Tokenizer.cpp:CParseToken::~CParseToken",
+        "jk3mp/icarus/Tokenizer.cpp:CParseBlock::CParseBlock",
+        "jk3mp/icarus/Tokenizer.cpp:CParseBlock::Create",
+        "jk3mp/icarus/Tokenizer.cpp:CParseBlock::Delete",
+        "jk3mp/icarus/Tokenizer.cpp:CParseBlock::Init",
+        "jk3mp/icarus/Tokenizer.cpp:CParseBlock::~CParseBlock",
+        "jk3mp/icarus/Tokenizer.cpp:CParseDefine::CParseDefine",
+        "jk3mp/icarus/Tokenizer.cpp:CParseDefine::Create",
+        "jk3mp/icarus/Tokenizer.cpp:CParseDefine::Delete",
+        "jk3mp/icarus/Tokenizer.cpp:CParseDefine::Init",
+        "jk3mp/icarus/Tokenizer.cpp:CParseDefine::IsThisDefinition",
+        "jk3mp/icarus/Tokenizer.cpp:CParseDefine::~CParseDefine",
+        "jk3mp/icarus/Tokenizer.cpp:CParseFile::CParseFile",
+        "jk3mp/icarus/Tokenizer.cpp:CParseFile::Create@1",
+        "jk3mp/icarus/Tokenizer.cpp:CParseFile::Create@2",
+        "jk3mp/icarus/Tokenizer.cpp:CParseFile::Delete",
+        "jk3mp/icarus/Tokenizer.cpp:CParseFile::GetCurFilename",
+        "jk3mp/icarus/Tokenizer.cpp:CParseFile::GetCurLine",
+        "jk3mp/icarus/Tokenizer.cpp:CParseFile::GetFileSize",
+        "jk3mp/icarus/Tokenizer.cpp:CParseFile::GetRemainingSize",
+        "jk3mp/icarus/Tokenizer.cpp:CParseFile::Init@1",
+        "jk3mp/icarus/Tokenizer.cpp:CParseFile::Init@2",
+        "jk3mp/icarus/Tokenizer.cpp:CParseFile::NextChar",
+        "jk3mp/icarus/Tokenizer.cpp:CParseFile::Read",
+        "jk3mp/icarus/Tokenizer.cpp:CParseFile::~CParseFile",
+        "jk3mp/icarus/Tokenizer.cpp:CParseMemory::CParseMemory",
+        "jk3mp/icarus/Tokenizer.cpp:CParseMemory::Create",
+        "jk3mp/icarus/Tokenizer.cpp:CParseMemory::Delete",
+        "jk3mp/icarus/Tokenizer.cpp:CParseMemory::GetCurFilename",
+        "jk3mp/icarus/Tokenizer.cpp:CParseMemory::GetCurLine",
+        "jk3mp/icarus/Tokenizer.cpp:CParseMemory::GetRemainingSize",
+        "jk3mp/icarus/Tokenizer.cpp:CParseMemory::Init",
+        "jk3mp/icarus/Tokenizer.cpp:CParseMemory::NextChar",
+        "jk3mp/icarus/Tokenizer.cpp:CParseMemory::~CParseMemory",
+        "jk3mp/icarus/Tokenizer.cpp:CParsePutBack::CParsePutBack",
+        "jk3mp/icarus/Tokenizer.cpp:CParsePutBack::Create",
+        "jk3mp/icarus/Tokenizer.cpp:CParsePutBack::Delete",
+        "jk3mp/icarus/Tokenizer.cpp:CParsePutBack::GetCurFilename",
+        "jk3mp/icarus/Tokenizer.cpp:CParsePutBack::GetCurLine",
+        "jk3mp/icarus/Tokenizer.cpp:CParsePutBack::GetRemainingSize",
+        "jk3mp/icarus/Tokenizer.cpp:CParsePutBack::Init",
+        "jk3mp/icarus/Tokenizer.cpp:CParsePutBack::NextChar",
+        "jk3mp/icarus/Tokenizer.cpp:CParsePutBack::~CParsePutBack",
+        "jk3mp/icarus/Tokenizer.cpp:CParseStream::CParseStream",
+        "jk3mp/icarus/Tokenizer.cpp:CParseStream::Create",
+        "jk3mp/icarus/Tokenizer.cpp:CParseStream::Delete",
+        "jk3mp/icarus/Tokenizer.cpp:CParseStream::GetCurFilename",
+        "jk3mp/icarus/Tokenizer.cpp:CParseStream::GetCurLine",
+        "jk3mp/icarus/Tokenizer.cpp:CParseStream::GetNext",
+        "jk3mp/icarus/Tokenizer.cpp:CParseStream::GetRemainingSize",
+        "jk3mp/icarus/Tokenizer.cpp:CParseStream::InitBaseStream",
+        "jk3mp/icarus/Tokenizer.cpp:CParseStream::IsThisDefinition",
+        "jk3mp/icarus/Tokenizer.cpp:CParseStream::NextChar",
+        "jk3mp/icarus/Tokenizer.cpp:CParseStream::SetNext",
+        "jk3mp/icarus/Tokenizer.cpp:CParseStream::~CParseStream",
+        "jk3mp/icarus/Tokenizer.cpp:CParseToken::CParseToken",
+        "jk3mp/icarus/Tokenizer.cpp:CParseToken::Create",
+        "jk3mp/icarus/Tokenizer.cpp:CParseToken::Delete",
+        "jk3mp/icarus/Tokenizer.cpp:CParseToken::GetCurFilename",
+        "jk3mp/icarus/Tokenizer.cpp:CParseToken::GetCurLine",
+        "jk3mp/icarus/Tokenizer.cpp:CParseToken::GetRemainingSize",
+        "jk3mp/icarus/Tokenizer.cpp:CParseToken::Init",
+        "jk3mp/icarus/Tokenizer.cpp:CParseToken::NextChar",
+        "jk3mp/icarus/Tokenizer.cpp:CParseToken::~CParseToken"
+      ]
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Source token scanning and lexical errors are absent from game runtime builds, which omit Tokenizer.cpp.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::AddDefineSymbol",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::AddParseFile",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::AddParseStream",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::CTokenizer",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::Create",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::Delete",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::DirectiveFromName",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::Error@1",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::Error@2",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::Error@3",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::Escapement",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::FetchToken",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::GetCurFilename",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::GetCurLine",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::GetFlags",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::GetRemainingSize",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::GetToEndOfLine",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::GetToken@1",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::GetToken@2",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::HandleDecimal",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::HandleDirective",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::HandleFloat",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::HandleHex",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::HandleIdentifier",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::HandleNumeric",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::HandleOctal",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::HandleQuote",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::HandleSlash",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::HandleString",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::HandleSymbol",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::Init",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::InsertSymbol",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::LookupToken",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::NextChar",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::ParseRGB",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::PutBackChar",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::PutBackToken",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::RequireToken",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::ScanUntilToken",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::SetAdditionalErrors",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::SetErrorProc",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::SetFlags",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::SetKeywords",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::SetSymbols",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::SkipToLineEnd",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::TokenFromName",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizer::~CTokenizer",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::AddDefineSymbol",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::AddParseFile",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::AddParseStream",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::CTokenizer",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::Create",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::Delete",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::DirectiveFromName",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::Error@1",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::Error@2",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::Error@3",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::Escapement",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::FetchToken",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::GetCurFilename",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::GetCurLine",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::GetFlags",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::GetRemainingSize",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::GetToEndOfLine",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::GetToken@1",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::GetToken@2",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::HandleDecimal",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::HandleDirective",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::HandleFloat",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::HandleHex",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::HandleIdentifier",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::HandleNumeric",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::HandleOctal",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::HandleQuote",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::HandleSlash",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::HandleString",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::HandleSymbol",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::Init",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::InsertSymbol",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::LookupToken",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::NextChar",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::ParseRGB",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::PutBackChar",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::PutBackToken",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::RequireToken",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::ScanUntilToken",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::SetAdditionalErrors",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::SetErrorProc",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::SetFlags",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::SetKeywords",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::SetSymbols",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::SkipToLineEnd",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::TokenFromName",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizer::~CTokenizer"
+      ]
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Compiler conditional directives and skipped source regions use these holder states, distinct from runtime IF and ELSE branches.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-icarus",
+      "definitions": [
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizerHolderState::CTokenizerHolderState",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizerHolderState::Create",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizerHolderState::Delete",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizerHolderState::Init",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizerHolderState::ProcessElse",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizerHolderState::~CTokenizerHolderState",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizerState::CTokenizerState",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizerState::Create",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizerState::Delete",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizerState::GetNext",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizerState::Init",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizerState::ProcessElse",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizerState::SetNext",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizerState::Skipping",
+        "jk2sp/icarus/Tokenizer.cpp:CTokenizerState::~CTokenizerState",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizerHolderState::CTokenizerHolderState",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizerHolderState::Create",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizerHolderState::Delete",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizerHolderState::Init",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizerHolderState::ProcessElse",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizerHolderState::~CTokenizerHolderState",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizerState::CTokenizerState",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizerState::Create",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizerState::Delete",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizerState::GetNext",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizerState::Init",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizerState::ProcessElse",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizerState::SetNext",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizerState::Skipping",
+        "jk3mp/icarus/Tokenizer.cpp:CTokenizerState::~CTokenizerState"
+      ]
     }
   ],
   "responsibilities": [
