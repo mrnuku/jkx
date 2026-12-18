@@ -1244430,9 +1244430,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether campaign callers select the active hilt for gameplay queries under the same conditions.",
+          "source": [
+            "game/bg_pmove.cpp:PM_SetSaberMove",
+            "game/bg_pmove.cpp:PM_CheckJump"
+          ],
+          "notes": "PM_SetSaberMove reads the primary saber and tests dualSabers and the second hilt’s Active state before choosing ready animations. PM_CheckJump also consults per-hilt restrictions.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1244566,13 +1244568,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether campaign callers select a backward acrobatic attack under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Backward acrobatics and LS_A_BACK are separate choices. The forward flip slash and flip stab do not implement an attacking backflip."
         },
         "jk2mp": {
           "reference": "jkx-saber-source-inventory.md#scope-saber-backflip-attack",
@@ -1244581,13 +1244577,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether server callers select a backward acrobatic attack under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Backward acrobatics and LS_A_BACK are separate choices. The forward flip slash and flip stab do not implement an attacking backflip."
         },
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-backflip-attack",
@@ -1244647,9 +1244637,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether campaign callers advance blade extension and retraction under the same conditions.",
+          "source": [
+            "cgame/cg_players.cpp:CG_Player",
+            "cgame/cg_weapons.cpp:CG_AddViewWeapon"
+          ],
+          "notes": "CG_Player advances saberLength toward saberLengthMax or zero with frame time. CG_AddViewWeapon also adjusts extension in the view path.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1244662,9 +1244654,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether server callers advance blade extension and retraction under the same conditions.",
+          "source": [
+            "cgame/cg_players.c:CG_AddSaberBlade"
+          ],
+          "notes": "CG_AddSaberBlade advances the local extension from saberExtendTime and clamps at SABER_LENGTH_MAX. No Academy multi-blade configuration is required.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1244677,9 +1244670,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether campaign callers advance blade extension and retraction under the same conditions.",
+          "source": [
+            "cgame/cg_players.cpp:CG_Player",
+            "cgame/cg_weapons.cpp:CG_AddViewWeapon"
+          ],
+          "notes": "CG_Player steps each equipped blade toward its length limit or zero. The first-person weapon path also checks the primary blade.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1244878,13 +1244873,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether server callers disarm a player after a broken parry under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "BLOCKED_PARRY_BROKEN selects a reaction in PM_WeaponLightsaber. It does not detach the hilt into a recoverable disarmed state."
         },
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#scope-saber-broken-knockdown",
@@ -1245100,13 +1245089,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether campaign callers protect cinematic saber actions under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Global in_camera restrictions interrupt control. There is no separate G_InCinematicSaberAnim gate protecting Academy scripted blade actions."
         },
         "jk2mp": {
           "reference": "jkx-saber-source-inventory.md#scope-saber-cinematic-control",
@@ -1245115,13 +1245098,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers protect cinematic saber actions under campaign conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Server duel and lock restrictions use combat state. Neither server submits the SP cinematic saber sequence."
         },
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-cinematic-control",
@@ -1245150,13 +1245127,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers protect cinematic saber actions under campaign conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Server duel and lock restrictions use combat state. Neither server submits the SP cinematic saber sequence."
         }
       }
     },
@@ -1245197,9 +1245168,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether server callers change equipped hilts and colors under the same conditions.",
+          "source": [
+            "game/g_client.c:ClientUserinfoChanged"
+          ],
+          "notes": "ClientUserinfoChanged reads color1 and publishes it for client presentation. The path configures color only, without selectable Academy hilts.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1246699,13 +1246671,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers drop carried sabers on command under campaign conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Toggle and throw inputs affect the equipped saber. The MP command table has no drop-to-inventory saber command."
         },
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-drop-command",
@@ -1246734,13 +1246700,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers drop carried sabers on command under campaign conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Toggle and throw inputs affect the equipped saber. The MP command table has no drop-to-inventory saber command."
         }
       }
     },
@@ -1247193,9 +1247153,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether campaign callers select a dropped hilt landing sound under the same conditions.",
+          "source": [
+            "game/wp_saber.cpp:WP_SaberImpact"
+          ],
+          "notes": "WP_SaberImpact plays one of three bounce cues on the loose hilt. Academy adds hilt-specific overrides.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1247208,13 +1247169,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers select a dropped hilt landing sound under campaign conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Despite its name, SaberBounceSound only copies the orientation and sets pitch to 90. Neither that touch callback nor the shutdown sound chooses a landing cue."
         },
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-fall-sound",
@@ -1247245,13 +1247200,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers select a dropped hilt landing sound under campaign conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Despite its name, SaberBounceSound only copies the orientation and sets pitch to 90. Neither that touch callback nor the shutdown sound chooses a landing cue."
         }
       },
       "blockMap": [
@@ -1247999,13 +1247948,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether campaign callers initiate and pair a grapple under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Saber locks pair combatants by blade contact. No player grab request pairs grapple attacker and victim animations."
         },
         "jk2mp": {
           "reference": "jkx-saber-source-inventory.md#scope-saber-grapple",
@@ -1248014,13 +1247957,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether server callers initiate and pair a grapple under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Saber locks pair combatants by blade contact. No player grab request pairs grapple attacker and victim animations."
         },
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-grapple",
@@ -1248083,9 +1248020,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether campaign callers open and clear defensive saber state under the same conditions.",
+          "source": [
+            "game/bg_pmove.cpp:PM_SetSaberMove",
+            "game/bg_pmove.cpp:PM_WeaponLightsaber"
+          ],
+          "notes": "PM_SetSaberMove installs the move’s blocking class. PM_WeaponLightsaber consumes or clears the blocked response.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1248098,9 +1248037,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers open and clear defensive saber state under campaign conditions.",
+          "source": [
+            "game/w_saber.c:WP_SaberCanBlock",
+            "game/bg_saber.c:PM_WeaponLightsaber"
+          ],
+          "notes": "WP_SaberCanBlock rejects ineligible weapon and pose states. PM_WeaponLightsaber consumes pending block state and selects the reaction.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1248136,9 +1248077,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers open and clear defensive saber state under campaign conditions.",
+          "source": [
+            "game/w_saber.c:WP_SaberCanBlock",
+            "game/bg_saber.c:PM_WeaponLightsaber"
+          ],
+          "notes": "WP_SaberCanBlock rejects ineligible weapon and pose states. PM_WeaponLightsaber consumes pending block state and selects the reaction.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1248407,13 +1248350,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers copy and collect a dropped saber profile under campaign conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Jedi Master transfers a mode-specific objective. It does not copy an arbitrary dropped campaign hilt profile."
         },
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-hilt-pickup",
@@ -1248444,13 +1248381,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers copy and collect a dropped saber profile under campaign conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "A knocked-down saber can return to its owner. Loadout saber selection and recovery do not allow another player to collect a copied campaign hilt profile."
         }
       }
     },
@@ -1248469,13 +1248400,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether campaign callers attack from an inverted pose under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "PM_WeaponLightsaber selects ordinary flips and rear attacks without a hanging inverted attack request."
         },
         "jk2mp": {
           "reference": "jkx-saber-source-inventory.md#scope-saber-inverted-attack",
@@ -1248484,13 +1248409,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers attack from an inverted pose under campaign conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "PM_WeaponLightsaber selects ordinary flips and rear attacks without a hanging inverted attack request."
         },
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-inverted-attack",
@@ -1248519,13 +1248438,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers attack from an inverted pose under campaign conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "LS_UPSIDE_DOWN_ATTACK appears in the move table and animation classification, but PM_SaberAttackForMovement does not select it from an inverted pose."
         }
       }
     },
@@ -1248544,9 +1248457,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether campaign callers resolve kick contact during an attack under the same conditions.",
+          "source": [
+            "game/bg_pmove.cpp:PM_CheckJump"
+          ],
+          "notes": "PM_CheckJump tests the entity used for a wall kick, applies melee damage and throws the victim. This is a takeoff contact without the Academy limb sweep.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1248559,13 +1248473,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether server callers resolve kick contact during an attack under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "ClientThink_real consumes forceKickFlip after movement under player.kick-flip-contact. Outcast MP has no independent saber kick sweep."
         },
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-kick-contact",
@@ -1248628,13 +1248536,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether campaign callers select a directional kick under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Kick-off follows jump contact. Neither PM_WeaponLightsaber path selects a directional LS_KICK attack from saber input."
         },
         "jk2mp": {
           "reference": "jkx-saber-source-inventory.md#scope-saber-kick-selection",
@@ -1248643,13 +1248545,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether server callers select a directional kick under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Kick-off follows jump contact. Neither PM_WeaponLightsaber path selects a directional LS_KICK attack from saber input."
         },
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-kick-selection",
@@ -1250814,9 +1250710,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether campaign callers choose an attack after parrying under the same conditions.",
+          "source": [
+            "game/bg_pmove.cpp:PM_WeaponLightsaber"
+          ],
+          "notes": "PM_WeaponLightsaber uses the end quadrant of a parry or reflection for a direct attack. Compare diagonal cases per title because the MP tables choose different cuts.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1250829,9 +1250726,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers choose an attack after parrying under campaign conditions.",
+          "source": [
+            "game/bg_saber.c:PM_WeaponLightsaber"
+          ],
+          "notes": "PM_WeaponLightsaber uses the end quadrant of a parry or reflection for a direct attack. Compare diagonal cases per title because the MP tables choose different cuts.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1250866,9 +1250764,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers choose an attack after parrying under campaign conditions.",
+          "source": [
+            "game/bg_saber.c:PM_WeaponLightsaber"
+          ],
+          "notes": "PM_WeaponLightsaber uses the end quadrant of a parry or reflection for a direct attack. Compare diagonal cases per title because the MP tables choose different cuts.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1257296,13 +1257195,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether campaign callers coordinate a Force pull strike under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Force pull resolves targets independently. No coordinated saber pull-strike move adjusts both actors for a paired attack."
         },
         "jk2mp": {
           "reference": "jkx-saber-source-inventory.md#scope-saber-pull-attack",
@@ -1257311,13 +1257204,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers coordinate a Force pull strike under campaign conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Force pull resolves targets independently. No coordinated saber pull-strike move adjusts both actors for a paired attack."
         },
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-pull-attack",
@@ -1257368,9 +1257255,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether campaign callers select a saber-ready pose under the same conditions.",
+          "source": [
+            "game/bg_pmove.cpp:PM_SetSaberMove",
+            "game/bg_pmove.cpp:PM_Footsteps"
+          ],
+          "notes": "PM_SetSaberMove chooses stance clips when entering ready and PM_Footsteps selects standing leg poses.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1262744,13 +1262633,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether campaign callers convert an eligible roll into a stab under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Roll recovery and flip stab have separate input branches. The saber move list has no LS_ROLL_STAB conversion during a roll."
         },
         "jk2mp": {
           "reference": "jkx-saber-source-inventory.md#scope-saber-roll-stab",
@@ -1262759,13 +1262642,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether server callers convert an eligible roll into a stab under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Roll recovery and flip stab have separate input branches. The saber move list has no LS_ROLL_STAB conversion during a roll."
         },
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-roll-stab",
@@ -1262824,13 +1262701,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether campaign callers place and release a hilt by script under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Q3_Set handles SET_SABERACTIVE and throw rank. Neither places a released saber at an authored origin."
         },
         "jk2mp": {
           "reference": "jkx-saber-source-inventory.md#scope-saber-scripted-drop",
@@ -1262887,13 +1262758,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether campaign callers check and spend resources for a special under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Power expenditure for levitation or a throw is independent of the saber move. No per-special cost and drain policy guards kata or roll attacks."
         },
         "jk2mp": {
           "reference": "jkx-saber-source-inventory.md#scope-saber-special-cost",
@@ -1262902,13 +1262767,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether server callers check and spend resources for a special under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Power expenditure for levitation or a throw is independent of the saber move. No per-special cost and drain policy guards kata or roll attacks."
         },
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-special-cost",
@@ -1263507,13 +1263366,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether campaign callers distinguish a special request from a throw under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Alternate fire requests throw or guidance. Attack direction selects special cuts without a Force Focus or attack-plus-alt kata discriminator."
         },
         "jk2mp": {
           "reference": "jkx-saber-source-inventory.md#scope-saber-special-input",
@@ -1263522,13 +1263375,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers distinguish a special request from a throw under campaign conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Alternate fire requests throw or guidance. Attack direction selects special cuts without a Force Focus or attack-plus-alt kata discriminator."
         },
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-special-input",
@@ -1263559,9 +1263406,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers distinguish a special request from a throw under campaign conditions.",
+          "source": [
+            "game/bg_saber.c:PM_CanDoKata",
+            "game/bg_saber.c:PM_WeaponLightsaber"
+          ],
+          "notes": "PM_CanDoKata tests simultaneous attack and alternate attack. PM_WeaponLightsaber arbitrates this against the throw request.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1264073,13 +1263922,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether campaign callers damage nearby victims from a blade impact under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "WP_SaberDamageTrace aggregates directly struck victims. It has no secondary radial damage request from a configured blade impact."
         },
         "jk2mp": {
           "reference": "jkx-saber-source-inventory.md#scope-saber-splash",
@@ -1264088,13 +1263931,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether server callers damage nearby victims from a blade impact under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "WP_SaberPositionUpdate assigns splashMethodOfDeath on the flying entity. CheckThrownSaberDamaged checks individual contact and does not apply blade splash."
         },
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-splash",
@@ -1264153,13 +1263990,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether campaign callers attack a prone opponent from above under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The downward flip stab attacks during a forward aerial. No prone-target stab-down eligibility test exists in the Outcast move selection path."
         },
         "jk2mp": {
           "reference": "jkx-saber-source-inventory.md#scope-saber-stab-down",
@@ -1264168,13 +1263999,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether server callers attack a prone opponent from above under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The downward flip stab attacks during a forward aerial. No prone-target stab-down eligibility test exists in the Outcast move selection path."
         },
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#implementation-saber-stab-down",
@@ -1265698,9 +1265523,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether campaign callers choose a swing cue by attack speed under the same conditions.",
+          "source": [
+            "game/bg_pmove.cpp:PM_SetSaberMove"
+          ],
+          "notes": "PM_SetSaberMove chooses a saberhup range by swing class and draws a sample from that range.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1265713,9 +1265539,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers choose a swing cue by attack speed under campaign conditions.",
+          "source": [
+            "game/bg_saber.c:PM_SetSaberMove",
+            "cgame/cg_event.c:CG_EntityEvent"
+          ],
+          "notes": "PM_SetSaberMove emits EV_SABER_ATTACK. CG_EntityEvent chooses a random saberhup sample without campaign speed buckets.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1265750,9 +1265578,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers choose a swing cue by attack speed under campaign conditions.",
+          "source": [
+            "cgame/cg_event.c:CG_EntityEvent"
+          ],
+          "notes": "CG_EntityEvent resolves EV_SABER_ATTACK to a random saberhup or a client hilt swingSound override.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1266043,13 +1265872,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether server callers knock down an intercepted thrown hilt under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "thrownSaberTouch redirects the outgoing saber to saberBackToOwner. This return path does not create an intercepted, dropped hilt."
         },
         "jk3sp": {
           "reference": "jkx-saber-source-inventory.md#scope-saber-throw-knockdown",
@@ -1266097,9 +1265920,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether campaign callers enable and expire blade trails under the same conditions.",
+          "source": [
+            "game/bg_pmove.cpp:PM_SetSaberMove",
+            "cgame/cg_players.cpp:CG_AddSaberBlade"
+          ],
+          "notes": "PM_SetSaberMove updates saberTrail.inAction and duration from trailLength. CG_AddSaberBlade consumes the trail state.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1266112,9 +1265937,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether server callers enable and expire blade trails under the same conditions.",
+          "source": [
+            "cgame/cg_players.c:CG_AddSaberBlade"
+          ],
+          "notes": "CG_AddSaberBlade reads replicated saberMove, Speed and flight state and suppresses stale trail segments after the two-second cutoff.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1269129,9 +1268955,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether campaign callers play a hilt collision sound on walls under the same conditions.",
+          "source": [
+            "game/wp_saber.cpp:WP_SaberDamageTrace",
+            "cgame/cg_players.cpp:CG_AddSaberBlade"
+          ],
+          "notes": "WP_SaberDamageTrace chooses a saberbounce variant at a wall and CG_AddSaberBlade has a separate contact cue.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1269144,9 +1268972,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers play a hilt collision sound on walls under campaign conditions.",
+          "source": [
+            "cgame/cg_players.c:CG_AddSaberBlade"
+          ],
+          "notes": "CG_AddSaberBlade gates saberhitwall playback on a 100 ms contact debounce. Academy stores the deadline per blade.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1269179,9 +1269008,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether MP player or NPC handlers play a hilt collision sound on walls under campaign conditions.",
+          "source": [
+            "cgame/cg_players.c:CG_AddSaberBlade"
+          ],
+          "notes": "CG_AddSaberBlade gates saberhitwall playback on a 100 ms contact debounce. Academy stores the deadline per blade.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1286921,13 +1286751,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether server callers dispatch immediate server fire events under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "ClientEvents dispatches predictable primary and alternate fire. No vehicle PM_Weapon shortcut invokes G_CheapWeaponFire directly on the server."
         },
         "jk3sp": {
           "reference": "jkx-weapon-source-inventory.md#scope-weapon-immediate-fire",
@@ -1290404,13 +1290228,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether server callers select a clear ballistic arc under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Thermal launch uses charge and gravity. It does not iterate candidate velocities and collision sweeps to choose an unobstructed ballistic arc."
         },
         "jk3sp": {
           "reference": "jkx-weapon-source-inventory.md#implementation-weapon-lob-solution",
@@ -1291416,13 +1291234,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace Jedi missile leading before assuming the Academy weaponSpeed table.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Individual weapon launchers select velocities. The campaign has no WP_SpeedOfMissileForWeapon lookup feeding a common target-leading decision."
         },
         "jk2mp": {
           "reference": "jkx-weapon-source-inventory.md#scope-weapon-missile-speed",
@@ -1291431,9 +1291243,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether server callers choose missile speed for target leading under the same conditions.",
+          "source": [
+            "game/ai_main.c:BotAimLeading"
+          ],
+          "notes": "BotWeaponCanLead chooses a per-weapon lead factor consumed by BotAimLeading. This substitutes empirical factors for a projectile-speed lookup.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1295878,13 +1295691,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether campaign callers explode an intercepted rocket under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "WP_FireRocket configures direct and splash damage on collision without making the rocket a damageable target with a RocketDie callback."
         },
         "jk2mp": {
           "reference": "jkx-weapon-source-inventory.md#scope-weapon-rocket-interception",
@@ -1295893,13 +1295700,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether server callers explode an intercepted rocket under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "WP_FireRocket configures direct and splash damage on collision without making the rocket a damageable target with a RocketDie callback."
         },
         "jk3sp": {
           "reference": "jkx-weapon-source-inventory.md#scope-weapon-rocket-interception",
@@ -1295908,13 +1295709,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether campaign callers explode an intercepted rocket under the same conditions.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "WP_FireRocket configures direct and splash damage on collision without making the rocket a damageable target with a RocketDie callback."
         },
         "jk3mp": {
           "reference": "jkx-weapon-source-inventory.md#implementation-weapon-rocket-interception",
@@ -1299914,9 +1299709,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether campaign callers launch turret and turbo laser bolts under the same conditions.",
+          "source": [
+            "game/g_turret.cpp:turret_fire",
+            "game/g_turret.cpp:panel_turret_shoot"
+          ],
+          "notes": "turret_fire builds a linear WP_BLASTER bolt while panel_turret_shoot calls CreateMissile with the panel speed and sets WP_EMPLACED_GUN.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
