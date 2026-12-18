@@ -1,5 +1,7 @@
 # openQ4 release completion and evidence record
 
+JKX candidate. Lightsabers shimmer even at rest, with a bright white core and a softer, wider halo. Lightsabers and E-11 and Bryar bolts can now glow through HDR bloom. The new 4K Vulkan HDR launchers for the menu, Yavin1 and Yavin1b enable scene bloom in a borderless window without requiring an HDR display. Set `g_weaponBloom 0` to keep the original weapon effects while using scene bloom. Existing conversions need a refresh of the Bryar and E-11 materials. No map rebake is required.
+
 JKX candidate. Third-person lightsaber blades now follow the hilt between movement ticks during sidesteps. Free blade tips have a rounded core and glow.
 
 JKX candidate. Yavin’s Academy pool now reflects its surroundings, with animated blue-green water on the river and falls. Refresh water materials on both Yavin maps to update an existing conversion. No lighting rebake is required.
