@@ -2856,3 +2856,102 @@ Additional variants reviewed against `2909bd671`
 [Run an activated welder effect](#scope-world-welder)
 
 - **JK2SP, JK3SP** · missing. No misc_model_welder entity is admitted. Particle support alone cannot schedule the use-controlled welding cycle.
+
+## Open outcome review at d4b7b7584
+
+These findings trace the remaining open outcomes to active callers or missing dependencies. Each block identifies the primary owner for comparison. Source findings do not establish runtime verification.
+
+### Review world-jump-pad
+
+- **JK2SP, JK3SP, JK2MP, JK3MP** · Apply the pad launch under the variant touch rules · blocked. No converted trigger_push connects touch to an authored launch velocity. Native push physics cannot qualify the missing source trigger. [Prior evidence](#push-and-teleport-volumes)
+
+### Review world-teleporter
+
+- **JK2SP, JK3SP, JK2MP, JK3MP** · Filter touches and transfer eligible actors · blocked. No imported trigger_teleport supplies eligibility flags and destination to the native teleport call. Direct script relocation cannot qualify touch. [Prior evidence](#push-and-teleport-volumes)
+
+### Review world-door-unlock
+
+- **JK2SP, JK3SP** · Clear locks and update linked door activation state · partial · `src/game/Mover.cpp:idDoor::Event_Activate` · `world.door-unlock.sp.review1`. Event_Activate clears the lock via Lock(0) and updates buddies but does not clear non-toggle target names in the retail chain. [Prior evidence](#scope-world-door-unlock)
+- **JK3MP** · Clear locks and update linked door activation state · partial · `src/game/Mover.cpp:idDoor::Event_Activate` · `world.door-unlock.mp.review2`. Event_Activate clears the lock via Lock(0) and updates buddies but does not clear non-toggle target names in the retail chain. [Prior evidence](#scope-world-door-unlock)
+
+### Review world-dropped-item-motion
+
+- **JK2SP, JK3SP** · Advance dropped pickups through bounce and no-drop removal · partial · `src/game/Item.cpp:idItem::Think` · `world.dropped-item-motion.sp.review1`. NPC death spawns dropped items. Think runs native physics and updates the trigger on TH_PHYSICS without a retail NODROP-before-bounce test. [Prior evidence](#scope-world-dropped-item-motion)
+- **JK2MP** · Advance dropped pickups through bounce and no-drop removal · partial · `src/game/Item.cpp:idMoveableItem::Think` · `world.dropped-item-motion.mp.review2`. The def_toss items use idMoveableItem and native physics after launch. No NODROP removal precedes collision response. [Prior evidence](#scope-world-dropped-item-motion)
+- **JK3MP** · Advance dropped pickups through bounce and no-drop removal · blocked. The Academy player lacks def_toss entries. No released weapon from that path reaches the moveable pickup simulation. General death drop bindings remain unverified. [Prior evidence](#scope-world-dropped-item-motion)
+
+### Review world-fighter-flyby
+
+- **JK2SP, JK3SP** · Bank a scripted fighter and evaluate flyby fire · blocked. No imported breakable fighter schedules TieFighterThink. Cinematic shuttle transforms do not implement autonomous flybys. [Prior evidence](#scope-world-fighter-flyby)
+
+### Review world-goodie-unlock
+
+- **JK2SP** · Consume a goodie key to unlock a mover · implemented · `src/game/Mover.cpp:idDoor::Event_Activate` · `world.goodie-unlock.sp.review1`. The Kejim supply conversion supplies supply_inventory_name. Event_Activate requires a player and closed mover, fails without the key and removes the matching inventory item once before opening. [Prior evidence](#scope-world-goodie-unlock)
+- **JK3SP** · Consume a goodie key to unlock a mover · blocked. The shared supply branch accepts an Academy campaign, but the converter keys supply links to Kejim donors. An Academy key and recipient pair is unestablished. [Prior evidence](#scope-world-goodie-unlock)
+
+### Review world-item-launch
+
+- **JK2SP, JK3SP** · Launch dropped items relative to actor facing · partial · `src/game/ai/AI.cpp:idAI::Killed` · `world.item-launch.sp.review1`. Killed spawns def_drops at the bounds center and sets angular velocity. It omits the directed yaw and upward launch of Drop_Item. [Prior evidence](#scope-world-item-launch)
+- **JK2MP** · Launch dropped items relative to actor facing · partial · `src/game/Player.cpp:idPlayer::DropItem` · `world.item-launch.mp.review2`. TossClientWeapon passes the pull velocity to DropItem. The native fallback uses random direction rather than the retail yaw offset. [Prior evidence](#scope-world-item-launch)
+- **JK3MP** · Launch dropped items relative to actor facing · blocked. The Academy player definition lacks the slot pickup declarations required before TossClientWeapon can invoke DropItem. Ordinary death launches need a separate active binding. [Prior evidence](#scope-world-item-launch)
+
+### Review world-npc-relocation
+
+- **JK3SP** · Invalidate NPC route state on origin reassignment · missing. Teleport resets velocity and blade continuity but neither it nor SetOrigin clears the NPC destination and cached route on arbitrary relocation. [Prior evidence](#scope-world-npc-relocation)
+
+### Review world-object-slope
+
+- **JK2SP, JK2MP, JK3SP, JK3MP** · Align settled bodies and objects to the support plane · missing. No support-normal pitch and roll adjustment was found for the object update. Rigid-body settling and actor foot IK have different inputs and consumers. [Prior evidence](#scope-world-object-slope)
+
+### Review world-object-trajectory
+
+- **JK2SP, JK3SP** · Advance loose world objects and resolve blocked motion · partial · `src/game/Entity.cpp:idEntity::RunPhysics` · `world.object-trajectory.sp.review1`. RunPhysics advances active objects and handles blocking with the native physics owner. It does not establish Raven object-specific impact and trajectory restart rules. [Prior evidence](#scope-world-object-trajectory)
+- **JK2MP, JK3MP** · Advance loose world objects and resolve blocked motion · partial · `src/game/Entity.cpp:idEntity::RunPhysics` · `world.object-trajectory.mp.review2`. RunPhysics advances active objects and handles blocking with the native physics owner. It does not establish Raven object-specific impact and trajectory restart rules. [Prior evidence](#scope-world-object-trajectory)
+
+### Review world-rail-schedule
+
+- **JK3SP** · Schedule rail traffic and gate passing sounds · blocked. No Academy rail registration or Rail_Update caller drives passing-sound deadlines. Generic looping mover sounds have no such schedule. [Prior evidence](#scope-world-rail-schedule)
+
+### Review world-shader-remap
+
+- **JK2MP, JK3MP** · Replicate shader remaps with activation time offsets · missing. Target activation lacks a remap table and a replicated shader state update. Local material parameters cannot distribute this substitution. [Prior evidence](#scope-world-shader-remap)
+
+### Review world-spawn-telefrag
+
+- **JK2SP, JK3SP** · Resolve player spawn overlap with telefrag damage · missing. SpawnToPoint gates KillBox on multiplayer to spare the tram. Teleport has a separate call but initial SP placement omits the overlap kill. [Prior evidence](#scope-world-spawn-telefrag)
+- **JK2MP, JK3MP** · Resolve player spawn overlap with telefrag damage · implemented · `src/game/Game_local.cpp:idGameLocal::KillBox` · `world.spawn-telefrag.mp.review1`. SpawnToPoint restores the solid mask for a playing MP client and invokes KillBox. Native contact checks exclude self and nondamageable objects before damage_telefrag. [Prior evidence](#scope-world-spawn-telefrag)
+
+### Review world-swept-triggers
+
+- **JK2SP, JK3SP** · Sample trigger contacts along the completed movement segment · missing. TouchTriggers tests current absolute bounds. No sampling loop traverses the old-to-new origin segment, so thin triggers can be crossed between frames. [Prior evidence](#scope-world-swept-triggers)
+
+### Review world-use-trace
+
+- **JK2SP, JK3SP** · Select a reachable use target from the view · partial · `src/game/Player.cpp:idPlayer::UpdateWeapon` · `world.use-trace.sp.review1`. UpdateWeapon tests BUTTON_USE outside cinematics, traces 64 units from the eye and delegates to AimUseControl. It covers converted controls without all retail target branches. [Prior evidence](#scope-world-use-trace)
+- **JK2MP, JK3MP** · Select a reachable use target from the view · missing. UsesJediMovementBounds excludes MP from the 64-unit UpdateWeapon trace. Native GUI focus does not provide the retail MP TryUse target and pose selection. [Prior evidence](#scope-world-use-trace)
+
+### Review world-beam-train
+
+- **JK2SP** · Advance a moving target through authored train corners and departure actions · partial · `src/game/jkx/entity/MovingBeamTarget.cpp:jkxMovingBeamTarget::BeginLeg` · `world.beam-train.sp.review1`. BeginLeg fires the departure target and checks for removal before scheduling the next corner. The converter limits paths to Kejim beam trains. [Prior evidence](#reverse-world-beam-train)
+- **JK2MP, JK3SP, JK3MP** · Advance a moving target through authored train corners and departure actions · blocked. Only the Kejim beam-train importer supplies train_count and train_fire entries. No corresponding authored path chain reaches BeginLeg here. [Prior evidence](#reverse-world-beam-train)
+
+### Review world-maglock
+
+- **JK2SP** · Bind a destructible magnetic lock and release its receiver on last lock loss · implemented · `src/game/jkx/entity/Maglock.cpp:jkxMaglock::Event_Link` · `world.maglock.sp.review1`. Event_Link (109b9bf38) traces to a door, resolves its master or trigger and increments lockCount. Killed disables further damage and releases the receiver only at zero. [Prior evidence](#reverse-world-maglock)
+- **JK3SP, JK3MP** · Bind a destructible magnetic lock and release its receiver on last lock loss · blocked. The Kejim path binds a door receiver. No corresponding converted Academy receiver and maglock linkage was established for this variant. [Prior evidence](#reverse-world-maglock)
+
+### Review world-turret-disruption
+
+- **JK2SP** · Interrupt turret fire after electrical damage · implemented · `src/game/jkx/ai/CeilingTurret.cpp:jkxCeilingTurret::Damage` · `world.turret-disruption.sp.review1`. CeilingTurret damage (5b239f0d8) applies sixfold DEMP damage and delays nextFireCheck by 800 ms plus a random interval below 500 ms on surviving pain. [Prior evidence](#reverse-world-turret-disruption)
+- **JK3SP, JK3MP** · Interrupt turret fire after electrical damage · blocked. The ceiling turret importer requires kejimTurretMap. No Academy map turret pain binding was established. Portable sentry damage is a separate path. [Prior evidence](#reverse-world-turret-disruption)
+
+### Review world-turret-splash
+
+- **JK2SP** · Attribute turret destruction splash and select its excluded victim · implemented · `src/game/jkx/ai/CeilingTurret.cpp:jkxCeilingTurret::ExplosionDamage` · `world.turret-splash.sp.review1`. Killed invokes ExplosionDamage (5b239f0d8) with configured splashDamage and splashRadius. It rejects zero values and excludes the attacker before damage and visibility checks. [Prior evidence](#reverse-world-turret-splash)
+- **JK2MP** · Attribute turret destruction splash and select its excluded victim · implemented · `src/game/jkx/ai/PortableSentry.cpp:jkxPortableSentry::RemoveMP` · `world.turret-splash.mp.review2`. Portable sentry Killed calls RemoveMP(true) once on the server. It credits the owner, excludes the device and resolves pas_explode_mp for 30 damage over 256 units (2157a3b5f). [Prior evidence](#reverse-world-turret-splash)
+- **JK3SP, JK3MP** · Attribute turret destruction splash and select its excluded victim · blocked. The Kejim map turret dependency is absent here. A portable sentry blast cannot qualify the authored turret receiver and attacker exemption. [Prior evidence](#reverse-world-turret-splash)
+
+### Review world-weapon-toss
+
+- **JK2MP** · Transfer a disarmed weapon to a drop with a temporary reclaim restriction · implemented · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::TossClientWeapon` · `world.weapon-toss.mp.review1`. TossClientWeapon (0bc06fe40) records the spawn ID, count and a 1500 ms deadline, deducts reserve only after spawn and checks CanGrabToss on reclaim. [Prior evidence](#reverse-world-weapon-toss)
+- **JK3MP** · Transfer a disarmed weapon to a drop with a temporary reclaim restriction · missing. TossClientWeapon requires def_toss by slot before spawning the item. player_academy_mp inherits player_jaden without the declarations supplied on player_outcast_mp. [Prior evidence](#reverse-world-weapon-toss)
