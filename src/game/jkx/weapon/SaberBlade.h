@@ -453,7 +453,7 @@ inline void PresentSaberLight( qhandle_t &handle, const idVec3 &base, const idVe
 }
 
 constexpr float SABER_CORE_TINT	  = 0.20f;
-constexpr int	SABER_BLADE_PARTS = 4;
+constexpr int	SABER_BLADE_PARTS = 3;
 const idVec3	SABER_RED_TINT( 1.0f, 0.25f, 0.20f );
 
 inline void ClearSaberBlade( qhandle_t ( &handles )[ SABER_BLADE_PARTS ] ) {
@@ -479,7 +479,7 @@ inline void PresentSaberBlade( qhandle_t ( &bladeHandles )[ SABER_BLADE_PARTS ],
 		beam.entityNum				 = entityNumber;
 		beam.origin					 = base;
 		beam.axis					 = mat3_identity;
-		beam.hModel					 = renderModelManager->FindModel( "_beam" );
+		beam.hModel					 = renderModelManager->FindModel( view ? "_roundbeam" : "_beam" );
 		beam.customShader			 = gradient;
 		beam.noShadow				 = true;
 		beam.noSelfShadow			 = true;
@@ -497,32 +497,6 @@ inline void PresentSaberBlade( qhandle_t ( &bladeHandles )[ SABER_BLADE_PARTS ],
 		} else {
 			gameRenderWorld->UpdateEntityDef( bladeHandles[ i ], &beam );
 		}
-	}
-	const idMaterial *tipMaterial = declManager->FindMaterial( "jkx/saber/hot_tip", false );
-	if ( tipMaterial != NULL && view != NULL ) {
-		renderEntity_t cap							= { };
-		cap.allowSurfaceInViewID					= viewID;
-		cap.weaponDepthHackInViewID					= viewID;
-		cap.entityNum								= entityNumber;
-		cap.origin									= tip;
-		cap.axis									= view->viewaxis;
-		cap.hModel									= renderModelManager->FindModel( "_sprite" );
-		cap.customShader							= tipMaterial;
-		cap.noShadow								= true;
-		cap.bounds									= idBounds( vec3_origin ).Expand( 2.0f );
-		cap.shaderParms[ SHADERPARM_SPRITE_WIDTH ]	= 1.7f;
-		cap.shaderParms[ SHADERPARM_SPRITE_HEIGHT ] = 1.7f;
-		cap.shaderParms[ SHADERPARM_RED ]			= core.x;
-		cap.shaderParms[ SHADERPARM_GREEN ]			= core.y;
-		cap.shaderParms[ SHADERPARM_BLUE ]			= core.z;
-		if ( bladeHandles[ 3 ] == -1 ) {
-			bladeHandles[ 3 ] = gameRenderWorld->AddEntityDef( &cap );
-		} else {
-			gameRenderWorld->UpdateEntityDef( bladeHandles[ 3 ], &cap );
-		}
-	} else if ( bladeHandles[ 3 ] != -1 ) {
-		gameRenderWorld->FreeEntityDef( bladeHandles[ 3 ] );
-		bladeHandles[ 3 ] = -1;
 	}
 }
 
