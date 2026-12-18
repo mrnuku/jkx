@@ -55,7 +55,7 @@ class ReverseTest(unittest.TestCase):
     def test_proposal_and_history_remain_leads(self):
         self.review.update(responsibility="player.new", proposal=True)
         rows = self.rows()
-        self.assertIn("| JK2SP | 1 | 1 | 0 | 1 |", reverse.summary(sm, rows))
+        self.assertIn("| JK2SP | 1 | 1 | 0 | 0 | 0 | 0 | 1 |", reverse.summary(sm, rows))
         self.data["reverseDiscovery"] = []
         rows = self.rows()
         for row in rows.values():
@@ -67,6 +67,23 @@ class ReverseTest(unittest.TestCase):
         self.assertEqual(first["comparisonLeads"], {"jk2sp": {"player.jump": {
             "via": [self.symbol + "@2"], "sources": []}}})
         self.assertFalse(first["links"] or first["decisions"])
+
+    def test_group_dispositions_preserve_evidence_without_proposing_helpers(self):
+        anchors = [dict(target=self.symbol + suffix, commit="123456789",
+                        digest=reverse.digest(sm, self.rows()[self.symbol + suffix]))
+                   for suffix in ("@1", "@2")]
+        group = dict(targets=anchors, kind="support", responsibility="player.helper",
+                     variants=["jk2sp"], caller="Move", decision="Read the surface.")
+        self.data["reverseDiscovery"] = [group]
+        self.assertIn("| JK2SP | 1 | 0 | 2 | 0 | 0 | 0 | 0 |", reverse.summary(sm, self.rows()))
+        group.update(kind="unresolved", variants=[])
+        self.assertIn("Read the surface.", reverse.queue(self.rows()))
+        with patch.dict(group, kind="decision"), self.assertRaises(ValueError):
+            self.rows()
+        with patch.dict(group, kind="unknown"), self.assertRaises(ValueError):
+            self.rows()
+        with patch.dict(anchors[1], digest="stale"), self.assertRaisesRegex(ValueError, "Recheck"):
+            self.rows()
 
     def test_mass_changes_and_blame_order(self):
         self.data["reverseDiscovery"] = []
