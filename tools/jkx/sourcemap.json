@@ -44583,8 +44583,7 @@
         "jk3mp/cgame/cg_players.c:CG_HandleAppendedSkin",
         "jk3mp/cgame/cg_players.c:CG_LoadClientInfo",
         "jk3mp/cgame/cg_players.c:CG_NewClientInfo",
-        "jk3mp/cgame/cg_players.c:CG_ParseSurfsFile",
-        "jk3mp/cgame/cg_players.c:CG_RegisterClientModelname"
+        "jk3mp/cgame/cg_players.c:CG_ParseSurfsFile"
       ],
       "parent": "player.network-appearance"
     },
@@ -56466,15 +56465,6 @@
       "evidence": "jkx-presentation-source-inventory.md#scope-presentation-client-notetrack",
       "definitions": [
         "jk3sp/cgame/cg_ents.cpp:CG_ROFF_NotetrackCallback"
-      ]
-    },
-    {
-      "disposition": "mapped",
-      "parent": "player.humanoid-binding",
-      "reason": "CG_RegisterClientModelname checks the model animation path against _humanoid/animation.cfg before accepting the client rig. Also supports player.network-appearance. Decode client skin and color choices, apply surface overrides and register or reuse the requested multiplayer model.",
-      "evidence": "jkx-player-source-inventory.md#scope-player-humanoid-binding",
-      "definitions": [
-        "jk2mp/cgame/cg_players.c:CG_RegisterClientModelname"
       ]
     },
     {
@@ -1015463,18 +1015453,40 @@
         "jk2mp": {
           "reference": "jkx-player-source-inventory.md#scope-player-humanoid-binding",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "direct",
+              "notes": "The Outcast roster exporter enforces the supported rig during conversion, without an equivalent arbitrary model registration pass at runtime.",
+              "evidence": "jkx-player-source-inventory.md#scope-player-humanoid-binding",
+              "bindings": {
+                "cgame/cg_players.c:CG_RegisterClientModelname": [
+                  "src/tools/q3converter/Q3Convert.cpp:ExportBotBody"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "ExportBotRoster calls ExportBotBody. Human players inherit Kyle and UpdateModelSetup delegates only the Academy variant to roster substitution.",
+              "evidence": "jkx-player-source-inventory.md#scope-player-humanoid-binding"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "ExportBotRoster binds roster GLMs through _humanoid.gla, requires a .q3anims file and emits torso and leg channels inheriting kyle_saber_style_model (87021d5d5). Human player_outcast_mp inherits Kyle. UpdateModelSetup skips arbitrary Outcast client model registration and retail required-clip fallback.",
+              "evidence": "jkx-player-source-inventory.md#scope-player-humanoid-binding"
+            }
           },
           "source": [
             "cgame/cg_players.c:CG_RegisterClientModelname"
           ],
-          "notes": "CG_RegisterClientModelname checks the model animation path against _humanoid/animation.cfg before accepting the client rig.",
-          "classification": "unresolved",
+          "notes": "CG_RegisterClientModelname checks the model animation path against _humanoid/animation.cfg before accepting the client rig. ExportBotRoster binds roster GLMs through _humanoid.gla, requires a .q3anims file and emits torso and leg channels inheriting kyle_saber_style_model (87021d5d5). Human player_outcast_mp inherits Kyle. UpdateModelSetup skips arbitrary Outcast client model registration and retail required-clip fallback.",
+          "classification": "specialized",
           "status": {
-            "rule": "open"
-          }
+            "rule": "partial"
+          },
+          "owner": "src/tools/q3converter/Q3Convert.cpp:ExportBotBody",
+          "decisionOwner": "JKX",
+          "reviewed": [
+            "cgame/cg_players.c:CG_RegisterClientModelname"
+          ]
         },
         "jk3sp": {
           "reference": "jkx-player-source-inventory.md#scope-player-humanoid-binding",
@@ -1015500,15 +1015512,1388 @@
             "behavior": "pending"
           },
           "source": [
+            "cgame/cg_players.c:CG_RegisterClientModelname",
             "cgame/cg_players.c:CG_G2AnimEntModelLoad"
           ],
-          "notes": "CG_RegisterClientModelname validates humanoid player media. CG_G2AnimEntModelLoad resolves a separate animation index for NPC models.",
-          "classification": "unresolved",
+          "notes": "CG_RegisterClientModelname validates humanoid player media. CG_G2AnimEntModelLoad resolves a separate animation index for NPC models. UpdateModelSetup resolves roster bodies and team skins. SetupGameModelJK3MP rejects missing voice, mesh or mismatched joint counts, names and parents before SetModel (571fe5c9d). This covers player and bot substitutions, separate from CG_G2AnimEntModelLoad selecting independent NPC animation libraries. Resolverator locates Character.inl at line 35 but returns no stable block for the validation body. Keep its three review axes pending.",
+          "classification": "specialized",
           "status": {
-            "rule": "open"
-          }
+            "rule": "partial"
+          },
+          "owner": "src/game/jkx/jk3mp/Character.inl:jkxMultiplayerPlayer::SetupGameModelJK3MP",
+          "decisionOwner": "JKX",
+          "reviewed": [
+            "cgame/cg_players.c:CG_RegisterClientModelname",
+            "cgame/cg_players.c:CG_G2AnimEntModelLoad"
+          ]
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "player",
+          "responsibility": "humanoid-binding",
+          "id": "player.humanoid-binding.mp.decision",
+          "mode": "mp",
+          "label": "Select compatible humanoid skeletal bindings",
+          "relationship": "specialized",
+          "jkx": [
+            {
+              "symbol": "src/tools/q3converter/Q3Convert.cpp:ExportBotBody",
+              "descriptor": {
+                "file": "src/tools/q3converter/Q3Convert.cpp",
+                "function": "q3converter::ExportBotBody",
+                "usr": "c:Q3Convert.cpp@N@q3converter@F@ExportBotBody#*1C#&1$@S@idDict#&$@S@idStr#&$@S@idList>#S4_#S0_#",
+                "kind": "Function",
+                "context": [],
+                "line": 25637,
+                "column": 1,
+                "endLine": 25692,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "037e4a4e8017278ed80f47a6063f5af44474f2d80186dc94d3bfd44bd04ea309",
+                "structure": "df2978de3277093952867ab29f5c66aa6577b1cb8b0ddd63ee8363f6c3f642a4",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idStr",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "entry",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ToLower",
+                    "usr": "c:@S@idStr@F@ToLower#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "model",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Find",
+                    "usr": "c:@S@idStr@F@Find#C#I#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "model",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "teamSkin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idStr",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "teamSkin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "slash",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idStr",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Mid",
+                    "usr": "c:@S@idStr@F@Mid#I#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "model",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "slash",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Length",
+                    "usr": "c:@S@idStr@F@Length#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "model",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "slash",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "slash",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "CapLength",
+                    "usr": "c:@S@idStr@F@CapLength#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "model",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "slash",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "IsPortableSegment",
+                    "usr": "c:@N@idGameDirPolicy"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator const char *",
+                    "usr": "c:@N@idGameDirPolicy@F@IsPortableSegment#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "model",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "IsPortableSegment",
+                    "usr": "c:@N@idGameDirPolicy"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator const char *",
+                    "usr": "c:@N@idGameDirPolicy@F@IsPortableSegment#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "skin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "academy",
+                    "usr": "c:@N@q3converter@S@outputNamespace_t@FI@academy"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "outputNamespace",
+                    "usr": "c:Q3Convert.cpp@N@q3converter@outputNamespace"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+",
+                    "usr": "c:@F@operator+#&1$@S@idStr#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+",
+                    "usr": "c:@F@operator+#&1$@S@idStr#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+",
+                    "usr": "c:@F@operator+#&1$@S@idStr#S0_#"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idStr",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "academy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "model",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "skin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+",
+                    "usr": "c:@F@operator+#&1$@S@idStr#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+",
+                    "usr": "c:@F@operator+#&1$@S@idStr#S0_#"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idStr",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "model",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+",
+                    "usr": "c:@F@operator+#&1$@S@idStr#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+",
+                    "usr": "c:@F@operator+#&1$@S@idStr#S0_#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Assets",
+                    "usr": "c:@N@q3converter@S@outputNamespace_t@F@Assets#*1C#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "outputNamespace",
+                    "usr": "c:Q3Convert.cpp@N@q3converter@outputNamespace"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "stem",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+",
+                    "usr": "c:@F@operator+#&1$@S@idStr#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+",
+                    "usr": "c:@F@operator+#&1$@S@idStr#S0_#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Assets",
+                    "usr": "c:@N@q3converter@S@outputNamespace_t@F@Assets#*1C#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "outputNamespace",
+                    "usr": "c:Q3Convert.cpp@N@q3converter@outputNamespace"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "stem",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ReadFile",
+                    "usr": "c:@S@idFileSystem@F@ReadFile#*1C#**v#*K#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "fileSystem",
+                    "usr": "c:@fileSystem"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator const char *",
+                    "usr": "c:@fileSystem"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mesh",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idList",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+",
+                    "usr": "c:@F@operator+#&1$@S@idStr#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "folder",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+",
+                    "usr": "c:@F@operator+#&1$@S@idStr#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+",
+                    "usr": "c:@F@operator+#&1$@S@idStr#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+",
+                    "usr": "c:@F@operator+#&1$@S@idStr#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "folder",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "skin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ExportSkeletal",
+                    "usr": "c:Q3Convert.cpp@N@q3converter@F@ExportSkeletal#*1C#S0_#S0_#S0_#*1I#S0_#S0_#f#b#*$@S@idList>#$@S@idStr#*$@N@q3converter@S@skeletalAttachment_t#S0_#S0_#I#b#*$@S@idVec3#b#b#b#b#b#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "base",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c_str",
+                    "usr": "c:@S@idStr@F@c_str#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "glm",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c_str",
+                    "usr": "c:@S@idStr@F@c_str#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "stem",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c_str",
+                    "usr": "c:@S@idStr@F@c_str#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "material",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "academy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "owned",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FindIndex",
+                    "usr": "c:@ST>1#T@idList@F@FindIndex#&1t0.0#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "owned",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mesh",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Warning",
+                    "usr": "c:@S@idCommon@F@Warning#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "common",
+                    "usr": "c:@common"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c_str",
+                    "usr": "c:@S@idStr@F@c_str#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "glm",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c_str",
+                    "usr": "c:@S@idStr@F@c_str#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "material",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ReadFile",
+                    "usr": "c:@S@idFileSystem@F@ReadFile#*1C#**v#*K#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "fileSystem",
+                    "usr": "c:@fileSystem"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator const char *",
+                    "usr": "c:@fileSystem"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "binding",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Warning",
+                    "usr": "c:@S@idCommon@F@Warning#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "common",
+                    "usr": "c:@common"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c_str",
+                    "usr": "c:@S@idStr@F@c_str#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "binding",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "entry",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "entry",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "color",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "color",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FindIndex",
+                    "usr": "c:@ST>1#T@idList@F@FindIndex#&1t0.0#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "models",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "stem",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Append",
+                    "usr": "c:@ST>1#T@idList@F@Append#&1t0.0#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "models",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "stem",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+=",
+                    "usr": "c:@S@idStr@F@operator+=#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "definitions",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c_str",
+                    "usr": "c:@S@idStr@F@c_str#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "stem",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "academy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c_str",
+                    "usr": "c:@S@idStr@F@c_str#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mesh",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "teamSkin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+=",
+                    "usr": "c:@S@idStr@F@operator+=#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "definitions",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "academy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "name",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "academy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c_str",
+                    "usr": "c:@S@idStr@F@c_str#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "stem",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "colors",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "color",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ],
+          "jk2": [
+            {
+              "symbol": "cgame/cg_players.c:CG_RegisterClientModelname"
+            }
+          ]
+        },
+        {
+          "subsystem": "player",
+          "responsibility": "humanoid-binding",
+          "id": "player.humanoid-binding.mp.dispatch",
+          "mode": "mp",
+          "label": "Select compatible humanoid skeletal bindings (Academy dispatch only)",
+          "relationship": "specialized",
+          "jkx": [
+            {
+              "symbol": "src/game/Player.cpp:idPlayer::UpdateModelSetup",
+              "descriptor": {
+                "file": "src/game/Player.cpp",
+                "function": "idPlayer::UpdateModelSetup",
+                "usr": "c:@S@idPlayer@F@UpdateModelSetup#b#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 4495,
+                "column": 1,
+                "endLine": 4593,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "bc9097bc2432a4afd7d05ee62394f911379fb4f1ce32b44296b5553bcb3d5724",
+                "structure": "d84635e5a44b20efa6b9b1f077604b7d91455527f7254f27841278e2a2e8bec3",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@jkxMultiplayerPlayer"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetupGameModelJK3MP",
+                    "usr": "c:@S@jkxMultiplayerPlayer@F@SetupGameModelJK3MP#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "isMultiplayer",
+                    "usr": "c:@S@idGameLocal@FI@isMultiplayer"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spectating",
+                    "usr": "c:@S@idPlayer@FI@spectating"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsTeamGame",
+                    "usr": "c:@S@idGameLocal@F@IsTeamGame#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "defaultModel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "teamNames",
+                    "usr": "c:@S@idMultiplayerGame"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Player_ForcedModelCVarString",
+                    "usr": "c:Player.cpp@F@Player_ForcedModelCVarString#&1$@S@idCVar#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "g_forceMarineModel",
+                    "usr": "c:@g_forceMarineModel"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TEAM_MARINE",
+                    "usr": "c:@EA@team_t@TEAM_MARINE"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "newModelName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Player_ForcedModelCVarString",
+                    "usr": "c:Player.cpp@F@Player_ForcedModelCVarString#&1$@S@idCVar#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "g_forceMarineModel",
+                    "usr": "c:@g_forceMarineModel"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Player_ForcedModelCVarString",
+                    "usr": "c:Player.cpp@F@Player_ForcedModelCVarString#&1$@S@idCVar#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "g_forceStroggModel",
+                    "usr": "c:@g_forceStroggModel"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TEAM_STROGG",
+                    "usr": "c:@EA@team_t@TEAM_STROGG"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "newModelName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Player_ForcedModelCVarString",
+                    "usr": "c:Player.cpp@F@Player_ForcedModelCVarString#&1$@S@idCVar#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "g_forceStroggModel",
+                    "usr": "c:@g_forceStroggModel"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "uiKeyName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "teamNames",
+                    "usr": "c:@S@idMultiplayerGame"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "newModelName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetUserInfo",
+                    "usr": "c:@S@idPlayer@F@GetUserInfo#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetUserInfo",
+                    "usr": "c:@S@idPlayer@F@GetUserInfo#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "uiKeyName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "defaultModel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Player_ForcedModelCVarString",
+                    "usr": "c:Player.cpp@F@Player_ForcedModelCVarString#&1$@S@idCVar#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "g_forceModel",
+                    "usr": "c:@g_forceModel"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "newModelName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Player_ForcedModelCVarString",
+                    "usr": "c:Player.cpp@F@Player_ForcedModelCVarString#&1$@S@idCVar#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "g_forceModel",
+                    "usr": "c:@g_forceModel"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "uiKeyName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "newModelName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetUserInfo",
+                    "usr": "c:@S@idPlayer@F@GetUserInfo#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetUserInfo",
+                    "usr": "c:@S@idPlayer@F@GetUserInfo#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "uiKeyName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Icmp",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "newModelName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "newModelName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "defaultModel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Icmp",
+                    "usr": "c:@S@idStr@F@Icmp#*1C#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "modelName",
+                    "usr": "c:@S@idPlayer@FI@modelName"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "newModelName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "forceReload",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FindType",
+                    "usr": "c:@S@idDeclManager@F@FindType#$@EA@declType_t#*1C#b#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "declManager",
+                    "usr": "c:@declManager"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "DECL_PLAYER_MODEL",
+                    "usr": "c:@EA@declType_t@DECL_PLAYER_MODEL"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "newModelName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsTeamGame",
+                    "usr": "c:@S@idGameLocal@F@IsTeamGame#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "model",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Icmp",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator const char *",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@rvDeclPlayerModel@FI@team"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "model",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "teamNames",
+                    "usr": "c:@S@idMultiplayerGame"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Warning",
+                    "usr": "c:@S@idGameLocal@F@Warning#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetUserInfo",
+                    "usr": "c:@S@idPlayer@F@GetUserInfo#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetUserInfo",
+                    "usr": "c:@S@idPlayer@F@GetUserInfo#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "newModelName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c_str",
+                    "usr": "c:@S@idStr@F@c_str#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@rvDeclPlayerModel@FI@team"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "model",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "teamNames",
+                    "usr": "c:@S@idMultiplayerGame"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "uiKeyName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetCVarBool",
+                    "usr": "c:@S@idCVarSystem@F@SetCVarBool#*1C#b#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cvarSystem",
+                    "usr": "c:@cvarSystem"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "uiKeyName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dict",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "model",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "newModelName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "defaultModel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "model",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FindType",
+                    "usr": "c:@S@idDeclManager@F@FindType#$@EA@declType_t#*1C#b#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "declManager",
+                    "usr": "c:@declManager"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "DECL_PLAYER_MODEL",
+                    "usr": "c:@EA@declType_t@DECL_PLAYER_MODEL"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "newModelName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "model",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Error",
+                    "usr": "c:@S@idGameLocal@F@Error#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "defaultModel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "uiKeyName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetUserInfo",
+                    "usr": "c:@S@idPlayer@F@GetUserInfo#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Set",
+                    "usr": "c:@S@idDict@F@Set#*1C#S0_#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetUserInfo",
+                    "usr": "c:@S@idPlayer@F@GetUserInfo#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "uiKeyName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "defaultModel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsLocalClient",
+                    "usr": "c:@S@idPlayer@F@IsLocalClient#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetCVarString",
+                    "usr": "c:@S@idCVarSystem@F@SetCVarString#*1C#S0_#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cvarSystem",
+                    "usr": "c:@cvarSystem"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "uiKeyName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "defaultModel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "isServer",
+                    "usr": "c:@S@idGameLocal@FI@isServer"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "BufferCommandText",
+                    "usr": "c:@S@idCmdSystem@F@BufferCommandText#$@EA@cmdExecution_t#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cmdSystem",
+                    "usr": "c:@cmdSystem"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "CMD_EXEC_APPEND",
+                    "usr": "c:@EA@cmdExecution_t@CMD_EXEC_APPEND"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@S@idStr@F@operator=#*1C#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "modelName",
+                    "usr": "c:@S@idPlayer@FI@modelName"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "newModelName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "modelDecl",
+                    "usr": "c:@S@idPlayer@FI@modelDecl"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "model",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "reloadModel",
+                    "usr": "c:@S@idPlayer@FI@reloadModel"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "isStrogg",
+                    "usr": "c:@S@idPlayer@FI@isStrogg"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "modelDecl",
+                    "usr": "c:@S@idPlayer@FI@modelDecl"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Icmp",
+                    "usr": "c:@S@idStr@F@Icmp#*1C#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@rvDeclPlayerModel@FI@team"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "modelDecl",
+                    "usr": "c:@S@idPlayer@FI@modelDecl"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "isStrogg",
+                    "usr": "c:@S@idPlayer@FI@isStrogg"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "isClient",
+                    "usr": "c:@S@idGameLocal@FI@isClient"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "isListenServer",
+                    "usr": "c:@S@idGameLocal@FI@isListenServer"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "UpdateSounds",
+                    "usr": "c:@S@idPlayer@F@UpdateSounds#*1$@S@rvDeclPlayerModel#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "modelDecl",
+                    "usr": "c:@S@idPlayer@FI@modelDecl"
+                  }
+                ]
+              }
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "cgame/cg_players.c:CG_RegisterClientModelname"
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "player.idle-variation",
@@ -1015689,10 +1017074,10 @@
           "source": [
             "game/bg_pmove.c:PmoveSingle"
           ],
-          "notes": "PmoveSingle handles PM_JETPACK directly. Right and left commands take precedence over forward and back when continuing the airborne legs pose.",
+          "notes": "PmoveSingle handles PM_JETPACK directly. Right and left commands take precedence over forward and back when continuing the airborne legs pose. Retail g_active selects PM_JETPACK and PmoveSingle continues lateral-first flight poses. PlayerAnimation instead calls JumpPose for timed predicted jumpMove clips (abc7b9e54). The MP command and prediction state lack an active jetpack mode to drive sustained directional poses. Campaign rocket troopers are separate.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "blocked"
           }
         }
       }
