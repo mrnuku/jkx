@@ -13,6 +13,7 @@ import jk2mp_crosswalk as mp
 import ownership
 import sourcemap_blocks as blocks
 import sourcemap_discovery as discovery
+import sourcemap_reverse as reverse
 from report_links import expand_symbols, local_links
 
 ROOT = mp.ROOT
@@ -116,6 +117,7 @@ def source_index(data):
         variant = next((v for v, root in ROOTS.items() if path.startswith(root)), None)
         if variant:
             require(path in areas and areas[path] in AREAS, f"Unclassified {path}")
+        if variant or path.startswith("src/game/"):
             caller = None
             for line, kind, name, end in sorted(symbols, key=lambda s: (s[0], s[1] != "function")):
                 if kind == "function" and name != "if":
@@ -453,6 +455,7 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
                   ", ".join(str(artifacts[v]) for v in ROOTS) + ". Inactive definitions: " +
                   ", ".join(str(sum(state == 'X' for _, state in records[v].values())) for v in ROOTS) + ".", "",
                   *discovery.summary(sys.modules[__name__], register, found, getattr(index, "calls", None)), "",
+                  *reverse.summary(sys.modules[__name__], reverse.inventory(sys.modules[__name__], register, index)),
                   "## Subsystems", "",
                   "Each cell shows raw citations · reviewed / eligible definitions by primary source file · implemented / "
                   "registered outcome weight by responsibility. A dash means no budget registered. "
@@ -641,7 +644,7 @@ def publish(path, text, write):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
-    for name in ("write", "check", "audit", "discover", "migrate", "check-blocks", "generate-candidates"):
+    for name in ("write", "check", "audit", "discover", "discover-jkx", "migrate", "check-blocks", "generate-candidates"):
         mode.add_argument("--" + name, action="store_true")
     mode.add_argument("--affected", action="store_true")
     mode.add_argument("--reconcile", metavar="BLOCK_ID")
@@ -666,6 +669,13 @@ def main():
         print(candidates["summary"], candidates["pairs"])
         return
     blocks.require_bindings(register)
+    if args.discover_jkx:
+        rows = reverse.inventory(sys.modules[__name__], register, index)
+        reverse.provenance(rows)
+        blocks.write_local("jkx.json", rows)
+        publish(blocks.OUT / "jkx.md", reverse.queue(rows), True)
+        print(*reverse.summary(sys.modules[__name__], rows), sep="\n")
+        return
     if args.discover:
         found = {}
         evaluate(register, index, records, discovery_rows=found)

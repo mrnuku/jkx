@@ -93,6 +93,19 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 | Vehicle | 10.0% · 50.0% · 0.0% | N/A · 0.0% · N/A | 11.6% · 46.2% · 0.0% | 10.3% · 0.0% · N/A |
 | All | 23.5% · 64.0% · 0.0% | 18.4% · 34.4% · 0.0% | 19.5% · 45.8% · 0.0% | 16.1% · 15.3% · 0.0% |
 
+## JKX reverse discovery
+
+Of 2,313 indexed functions under `src/game/jkx/`, 680 have an owner or block link. Reverse review covers 0 functions, including 0 without those links. 1,633 have neither. A function can contain several decisions. These figures describe traceability only.
+
+| Variant | Linked functions | Reverse reviewed functions | Registered decisions | Proposed decisions |
+|---|---:|---:|---:|---:|
+| JK2SP | 442 | 0 | 0 | 0 |
+| JK2MP | 221 | 0 | 0 | 0 |
+| JK3SP | 448 | 0 | 0 | 0 |
+| JK3MP | 262 | 0 | 0 | 0 |
+
+Run `--discover-jkx` for the local function inventory, Git line attribution and caller leads. Only explicit review records identify JKX policy. Links, file locations and lexical calls do not establish ownership or behavior. Unlisted variants remain unassessed by this pass.
+
 ## Subsystems
 
 Each cell shows raw citations · reviewed / eligible definitions by primary source file · implemented / registered outcome weight by responsibility. A dash means no budget registered. Partial, missing, blocked and open outcomes earn no implementation credit. A narrow pilot can cover its entire budget while most of a subsystem remains unreviewed.
