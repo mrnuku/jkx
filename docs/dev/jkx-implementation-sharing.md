@@ -91,3 +91,11 @@ The MP overlap review follows live clangd ranges at `7b8015bef` on 2026-12-18. E
 - The MP client pickup event drives both arena notification paths. Campaign arsenal feedback has separate writes. The retained auto-switch preference is available across modes.
 - BSE segment timing also serves SP explosions. The narrower smoke-puff comparison tracks MP thermal sprites, even though campaigns use the same particle facilities.
 - The demo library can enumerate campaign captures alongside multiplayer recordings. The MP review follows network entries through selection and playback. It grants no additional SP responsibility.
+
+## Match and bot boundaries
+
+The remaining reviews start at `64a3652d1` on 2026-12-18 and cover individual titles, individual variants and three-variant overlaps. Scope follows the active decision within the applicable variants. Git line history and clangd callers are checked against the runtime gates and native conversion paths.
+
+- Ordinary Duel queue maintenance and promotion serve both titles. Casual live vacancy filling, tournament adjustments and Power Duel require Academy. See `476d572b6` and `4928651d1`.
+- Both FFA command loops reach hazard escape. For CTF, `UsesArenaCommands` admits only Academy, so Outcast reaches native objective selection through `UpdateGoal`. This is a source comparison of the dispatch path, without a new Outcast CTF map test.
+- The Academy team spawn selector serves Siege and Academy CTF. Siege target use, delayed brush death and replication remain specific to the converted Academy mode.
