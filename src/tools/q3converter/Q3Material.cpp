@@ -832,6 +832,64 @@ static bool UsesDetentionPanelMask( const shaderView_t &source, int shader ) {
 	return record != NULL && source.Equal( record->nameToken, "textures/impdetention/512_512lights" );
 }
 
+static void WriteWaterFlow( materialWriter_t &out, const materialStage_t &stage ) {
+	for ( int i = 0; i < stage.modifierCount; ++i ) {
+		const materialStage_t::modifier_t &modifier = stage.modifiers[ i ];
+		if ( modifier.kind == materialStage_t::UV_SCROLL ) {
+			out.Text( "time * " );
+			out.Scalar( modifier.values[ 0 ] );
+			out.Text( ", time * " );
+			out.Scalar( modifier.values[ 1 ] );
+			return;
+		}
+	}
+	out.Text( "0, 0" );
+}
+
+// Each reflection stage captures just one plane per frame. Only the still
+// basin has one water level. Keep the two moving surfaces in screen space.
+static void WriteAcademyWater( materialWriter_t &out, const shaderView_t &source, const materialPlan_t &plan ) {
+	const shaderRecord_t *record = source.Shader( plan.sourceShader );
+	if ( !record || plan.stages.Num( ) < 2 ) {
+		return;
+	}
+	const bool basin = source.Equal( record->nameToken, "textures/common/Water_Yavin2" );
+	const bool falls = source.Equal( record->nameToken, "textures/h_evil/wfall" );
+	if ( !basin && !falls && !source.Equal( record->nameToken, "textures/h_evil/lakewater" ) ) {
+		return;
+	}
+	// Capture opaque scenery here. Implicit _currentRender sorting would
+	// refract foreground effects drawn at sort close, including saber blades.
+	out.Text( "needCurrentRender\nsort medium\n" );
+	// Keep Raven's layers underneath the animated normals, including the
+	// waterfall foam. A fully opaque pass loses the original water colour.
+	if ( basin ) {
+		out.Text( "{\nif glslPrograms == 1\nreflectionRenderMap 1024 512\n}\n" );
+	}
+	out.Text( "{\nif glslPrograms == 1\nblend blend\nalpha " );
+	out.Scalar( basin ? 0.68f : falls ? 0.21f : 0.48f );
+	out.Text( R"(
+glslProgram "glsl/Water.glsl"
+shaderParm fRefractionIndexAndPower 1.33, 5
+shaderParm vColorLight 0.42, 0.70, 0.68
+shaderParm vColorDark 0.14, 0.36, 0.34
+shaderParm POTCorrection currentRenderTextureScale
+shaderParm TextureTranslateScale )" );
+	WriteWaterFlow( out, plan.stages[ 0 ] );
+	out.Text( R"(, 0.8, 0.5
+shaderParm TextureTranslateScale2 )" );
+	WriteWaterFlow( out, plan.stages[ plan.stages.Num( ) - 1 ] );
+	out.Text( R"(, 2, 2
+shaderParm vFogColor 0.18, 0.35, 0.36, 0.45
+shaderParm vDistortionScale 10, 4, 0.65, 0.35
+shaderParm localEyePos viewOrigin
+shaderTexture NoiseNormalTexture linear uncompressed textures/q4x_q4xdm2/lava1_local.tga
+shaderTexture NoiseNormalTexture2 linear uncompressed textures/q4x_q4xdm2/lava1_local.tga
+shaderTexture ReflectTexture )" );
+	out.Text( basin ? "_reflectionRender" : "_currentRender" );
+	out.Text( "\nshaderTexture RefractTexture _currentRender\n}\n" );
+}
+
 static bool IsKejimPuzzleOverlay( const shaderView_t &source, int nameToken ) {
 	const char *const colors[] = { "red", "green", "blue" };
 	for ( const char *color : colors ) {
@@ -2253,6 +2311,9 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 			}
 			image += stage.frameCount;
 		}
+	}
+	if ( settings.academyWater && plan.sourceWater && plan.translucent ) {
+		WriteAcademyWater( out, source, plan );
 	}
 	out.Text( "}\n" );
 	return diagnostic.error == MATERIAL_OK;
