@@ -21,6 +21,8 @@ public:
 		return bladeHandles[ index ];
 	}
 
+	void BindBlade( const idVec3 &origin, const idMat3 &axis );
+	void UpdateBoundBlade( idActor &actor, const renderEntity_t &hilt, const renderView_t &view );
 	void Present( idActor &actor, const idVec3 &base, const idVec3 &tip, const idVec3 &tint, float extension,
 				  int viewID, const renderView_t *view, bool showTip, bool trailActive, bool extras,
 				  float radiusScale = 1.0f );
@@ -28,6 +30,15 @@ public:
 private:
 	jkxSaberPresentation( const jkxSaberPresentation & )			= delete;
 	jkxSaberPresentation &operator=( const jkxSaberPresentation & ) = delete;
+	// Render-only sample. Never feed an interpolated endpoint back to a sweep.
+	idVec3 localBase;
+	idVec3 localTip;
+	idVec3 bladeTint;
+	float  bladeExtension	= 0.0f;
+	float  bladeRadiusScale = 1.0f;
+	bool   bound			= false;
+	bool   freeTip			= false;
+	bool   drawExtras		= false;
 	void PresentBladeHalo( const idVec3 &base, const idVec3 &tip, const idVec3 &tint, const renderView_t &view,
 						   bool firstPerson, idActor &actor, int viewID );
 	void PresentBladeStreak( const idVec3 &base, const idVec3 &tip, const idVec3 &tint, const renderView_t &view,

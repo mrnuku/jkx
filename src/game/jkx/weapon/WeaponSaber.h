@@ -11,6 +11,7 @@ public:
 	~jkxWeaponSaber( ) override;
 	void Spawn( );
 	void Think( ) override;
+	void UpdateHeldPresentation( );
 	void CleanupWeapon( ) override;
 	bool RiderAttack( bool animal, const char *pose, bool attack, int rightMove, bool trace );
 	void EndRiderAttack( );
