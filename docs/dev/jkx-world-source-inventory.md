@@ -591,3 +591,160 @@ Ammunition quantity and permission to reclaim a specific drop can change separat
 - **JK3MP** · applies · Record the previous carrier and expire the arena reclaim restriction. `game/g_combat.c:TossClientWeapon`, `game/g_items.c:G_RunItem`
 
 JKX caller evidence in `reverseDiscovery` under `world.weapon-toss` covers `jk2mp`, `jk3mp`.
+
+## Retail-first discovery
+
+### Retail first entities
+
+Distinguish spawn registration from runtime behavior. JK2MP frees light entities, while named lights can remain switchable in the other games. Door trigger construction and touch eligibility are independent.
+
+- supporting `world.breakable-brush` · JK2SP × 2, JK3SP × 2 · `G_EntIsBreakable`, `funcBBrushUse`. Identify breakable entities and route use into brush destruction.
+- new `world.glass-fracture` · JK2SP × 3, JK3SP × 3 · `SP_func_glass`, `funcGlassDie`, `funcGlassUse`. Activate glass shattering from damage or direct use.
+- new `world.breakable-model` · JK2SP × 6, JK3SP × 6 · `SP_misc_model_breakable`, `misc_model_breakable_init`, `misc_model_use`. Initialize breakable models and react to use, pain and death independently of BSP brushes.
+- new `world.tie-bomb` · JK3SP × 3 · `TieBomberThink`, `TieFighterUse`, `TouchTieBomb`. Run bomber flyover attacks and resolve contact of dropped bombs.
+- excluded · JK2SP × 1, JK3SP × 1 · `funcBBrushTouch`. The indexed funcBBrushTouch body is empty. This callback contributes no decision in this variant.
+- new `world.model-throw` · JK3SP × 1 · `misc_model_throw_at_target4`. Aim a scripted model throw at the fourth target.
+- new `world.eweb-use` · JK3SP × 4 · `EWebPositionUser`, `SP_emplaced_eweb`, `eweb_can_be_used`, `eweb_use`. Check E-Web use eligibility and position the operator.
+- supporting `world.emplacement` · JK3SP × 1 · `SP_emplaced_gun`. Configure the map-mounted gun on spawn.
+- new `world.emplacement-damage` · JK3SP × 5 · `emplaced_blow`, `emplaced_gun_pain`, `eweb_pain`. Process operator-facing gun damage and delayed explosion.
+- new `world.weather` · JK2SP × 3, JK3SP × 7 · `SP_CreatePuffSystem`, `SP_CreateWind`, `fx_rain_think`. Create authored rain, snow, puffs, wind and cloud layers and update precipitation.
+- supporting `world.trail` · JK2SP × 2, JK3SP × 2 · `SP_fx_explosion_trail`, `fx_explosion_trail_link`. Link an explosion trail to its target.
+- supporting `world.beam` · JK2SP × 5, JK3SP × 5 · `SP_fx_target_beam`, `fx_target_beam_link`, `fx_target_beam_think`. Establish beam endpoints, activation delay and repeated trace.
+- supporting `world.effects` · JK2SP × 3, JK3SP × 3 · `fx_runner_link`, `fx_runner_think`, `fx_runner_use`. Schedule linked effect runners and respond to activation.
+- new `world.damage-box` · JK2MP × 4, JK3MP × 4 · `CreateNewDamageBox`, `DmgBoxAbsorb_Die`, `DmgBoxAbsorb_Pain`, `DmgBoxUpdateSelf`. Link secondary damage boxes to their parent and forward pain and death.
+- new `world.crystal-crate` · JK2SP × 4, JK3SP × 4 · `CrystalCratePain`, `SP_misc_crystal_crate`, `spawn_ammo_crystal_trigger`, `touch_ammo_crystal_tigger`. Set crystal crate durability and activate its ammunition trigger.
+- excluded · JK2MP × 1, JK3MP × 1 · `DmgBoxHit`. DmgBoxHit immediately returns in both MP trees.
+- supporting `world.ammo-station` · JK2MP × 2, JK2SP × 8, JK3MP × 4, JK3SP × 8 · `EnergyAmmoStationSettings`, `ammo_shutdown`, `mega_ammo_use`. Handle ammo transfer cycles, shutdown and larger station variants.
+- new `world.health-station` · JK2MP × 3, JK2SP × 3, JK3MP × 3, JK3SP × 3 · `EnergyHealthStationSettings`, `health_shutdown`, `health_use`. Start and stop health transfer while a player uses a station.
+- supporting `world.shield-station` · JK2MP × 3, JK2SP × 3, JK3MP × 3, JK3SP × 3 · `EnergyShieldStationSettings`, `SP_misc_model_shield_power_converter`, `SP_misc_shield_floor_unit`. Configure shield recharge capacity on converter and floor units.
+- supporting `mission.mover-tags` · JK3MP × 11 · `FirstFreeRefTag`, `TAG_GetAngles`, `ref_link`. Store named reference tags and resolve associated transforms and metadata.
+- new `world.weapon-shooter` · JK3MP × 6 · `G_ClientForShooter`, `misc_weapon_shooter_aim`, `misc_weapon_shooter_use`. Use a temporary shooter client and aim scripted weapon fire.
+- excluded · JK2MP × 1, JK3MP × 1 · `G_PlayerBecomeATST`. G_PlayerBecomeATST is called by the cheat-only #mm branch in JK2MP. No gameplay call survives in JK3MP.
+- supporting `vehicle.legacy` · JK2SP × 4, JK3SP × 4 · `SP_misc_atst_drivable`, `misc_atst_die`, `misc_atst_setanim`, `misc_atst_use`. Hand off control and update legacy walker pose, use and death.
+- supporting `presentation.sky-portal` · JK3MP × 3, JK3SP × 2 · `G_PortalifyEntities`, `SP_misc_skyportal`, `SP_misc_skyportal_orient`. Configure sky portal orientation and tag visible entities.
+- new `world.gas-tank` · JK2SP × 3, JK3SP × 3 · `GasBurst`, `SP_misc_gas_tank`, `gas_random_jet`. Spawn a destructible gas source and emit timed random jets.
+- new `world.holocron` · JK2MP × 5, JK3MP × 5 · `HolocronPopOut`, `HolocronThink`, `SP_misc_holocron`. Handle Holocron touch, release and respawn independently of ordinary pickups.
+- new `world.map-shooter` · JK2MP × 4, JK2SP × 3, JK3MP × 4, JK3SP × 3 · `InitShooter`, `SP_shooter_blaster`, `Use_Shooter`. Initialize map shooters and launch selected projectiles on use.
+- new `world.weather` · JK3MP × 5, JK3SP × 1 · `SP_CreateRain`, `SP_CreateSpaceDust`, `SP_misc_weather_zone`. Spawn precipitation, space dust, wind and authored weather volumes.
+- new `world.origin-marker` · JK2MP × 2, JK2SP × 1, JK3MP × 2, JK3SP × 1 · `SP_info_camp`, `SP_info_notnull`. info_notnull and camp markers retain an origin for later map references.
+- excluded · JK2MP × 1, JK3MP × 1 · `SP_info_null`. Both MP spawn callbacks discard info_null immediately. No retained marker.
+- new `world.marker-expiry` · JK2SP × 1, JK3SP × 1 · `SP_info_null`. info_null retains an SP origin until deferred removal. Academy can explicitly request immediate removal.
+- excluded · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `SP_misc_cubemap`. The cubemap placeholder is freed immediately and never supplies a gameplay entity.
+- excluded · JK2MP × 1 · `SP_light`. The registered JK2MP light spawn callback frees every light. No switch state survives.
+- new `world.light-switch` · JK2SP × 3, JK3MP × 3, JK3SP × 3 · `SP_light`, `misc_dlight_use`, `misc_lightstyle_set`. Named lights accept activation to change a registered style. Unnamed lights are removed at spawn, independently of client style evaluation.
+- new `world.dynamic-light` · JK2SP × 1, JK3SP × 1 · `SP_misc_dlight`. misc_dlight initializes emission timing and optional owner linkage before applying its starting state.
+- new `world.light-owner` · JK2SP × 1, JK3SP × 1 · `misc_dlight_think`. Resolve an ownername for misc_dlight on the scheduled link think. Ordinary named light activation has no such owner requirement.
+- excluded · JK2SP × 1, JK3SP × 1 · `misc_dlight_use_old`. Both SP callback tables register misc_dlight_use. The older use_old function is unreferenced.
+- excluded · JK2MP × 2, JK2SP × 1, JK3MP × 2, JK3SP × 1 · `SP_misc_G2model`, `SP_misc_model`. Normal SP and MP spawn paths free these placeholders. Disabled sample Ghoul2 code does not supply live behavior.
+- new `world.submap` · JK3MP × 2, JK3SP × 2 · `SP_misc_bsp`, `SP_terrain`. Spawn nested terrain or BSP content using map-relative entity data.
+- new `world.breakable-model` · JK2SP × 2, JK3MP × 3, JK3SP × 2 · `SP_misc_exploding_crate`, `misc_model_breakable_gravity_init`, `misc_use`. Set up model gravity and route activation toward model breakage.
+- new `world.faller` · JK3MP × 5 · `SP_misc_faller`, `faller_touch`, `misc_faller_think`. Schedule and spawn falling entities and process impact.
+- supporting `world.maglock` · JK2SP × 1, JK3SP × 1 · `SP_misc_maglock`. Initialize the destructible door lock.
+- new `world.beacon` · JK3SP × 4 · `SP_misc_model_beacon`, `beacon_deploy`, `beacon_think`, `beacon_use`. Deploy and update an activated beacon.
+- new `world.planted-bomb` · JK3SP × 2 · `SP_misc_model_bomb_planted`, `bomb_planted_use`. Activate the authored planted explosive.
+- supporting `mission.security-view` · JK2SP × 2, JK3SP × 2 · `SP_misc_model_jabba_cam`, `jabba_cam_use`. Dispatch Jabba camera use from its placed entity.
+- new `world.cargo-death` · JK2SP × 1, JK3SP × 1 · `SP_object_cargo_barrel1`. Spawn selects barrel model and prepares breakage state for the cargo death callback.
+- new `world.static-model` · JK3MP × 1, JK3SP × 1 · `SP_misc_model_static`. Apply authored model scale, orientation and offset when admitting a static model.
+- new `world.welder` · JK2SP × 3, JK3SP × 3 · `SP_misc_model_welder`, `welder_think`, `welder_use`. Toggle and update an authored welder effect.
+- new `world.portal-camera` · JK2MP × 3, JK2SP × 7, JK3MP × 3, JK3SP × 7 · `SP_misc_portal_camera`, `cycleCamera`, `setCamera`. Resolve portal endpoints and select or cycle the viewed camera.
+- new `world.replicator` · JK2SP × 4, JK3SP × 4 · `SP_misc_replicator_item`, `misc_replicator_item_finish_spawn`, `misc_replicator_item_remove`, `misc_replicator_item_spawn`. Instantiate and remove replicated pickups on demand.
+- excluded · JK2MP × 1, JK3MP × 1 · `SP_misc_teleporter_dest`. The indexed SP_misc_teleporter_dest body is empty. This callback contributes no decision in this variant.
+- supporting `world.teleporter` · JK2SP × 3, JK3SP × 3 · `SP_misc_teleporter`, `SP_misc_teleporter_dest`, `teleporter_touch`. Bind touch volumes to destination markers. MP uses an empty destination spawn callback.
+- new `world.trip-mine` · JK2SP × 2, JK3SP × 2 · `SP_misc_trip_mine`, `misc_trip_mine_activate`. Activate a placed map mine independently of player placement.
+- excluded · JK2SP × 2, JK3SP × 2 · `SP_shooter_grenade`, `SP_shooter_rocket`. The grenade and rocket shooter campaign spawn callbacks are empty.
+- new `world.escape-trigger` · JK3MP × 2 · `SP_target_escapetrig`, `Use_Target_Escapetrig`. Activate the authored escape trigger target.
+- new `world.server-shake` · JK3MP × 2 · `SP_target_screenshake`, `Use_Target_Screenshake`. Relay map screenshake to nearby or global clients from the target entity.
+- new `world.teleport-mover` · JK2SP × 1, JK3SP × 1 · `TeleportMover`. Preserve trajectory speed and redirect moving entities during teleportation.
+- new `world.model-toggle` · JK2SP × 1, JK3SP × 1 · `misc_model_useup`. Use consumes the model switch, swaps to the secondary model, conditionally fires targets and disables further use.
+- new `world.station-damage` · JK2SP × 1, JK3SP × 1 · `station_pain`. Process pain on an interactable recharge station.
+- new `world.model-toggle` · JK2SP × 1, JK3SP × 1 · `switch_models`. Swap displayed models during scripted activation.
+- new `world.crystal-reserve` · JK2SP × 1, JK3SP × 1 · `CrystalAmmoSettings`. Seed crystal ammo by difficulty when no explicit count is supplied. This precedes packet distribution.
+- supporting `world.racks` · JK2SP × 2, JK3SP × 2 · `GunRackAddItem`, `spawn_rack_goods`. Attach and spawn the selected goods on weapon racks.
+- new `world.health-station` · JK2SP × 1, JK3SP × 1 · `HealthStationSettings`. Select health station settings before first use.
+- new `world.cargo-death` · JK2SP × 2, JK3SP × 2 · `SP_misc_model_cargo_small`, `misc_model_cargo_die`. Initialize small cargo and handle destruction.
+- new `world.skeletal-model` · JK2SP × 4, JK3SP × 4 · `SP_misc_model_ghoul`, `SetMiscModelDefaults`, `SetMiscModelModels`, `set_MiscAnim`. Initialize Ghoul2 map models and their animation data separately from class lookup.
+- new `world.door-obstruction` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `Blocked_Door`. Deal with a blocking entity before deciding crush damage or reversal. SP keys can be protected.
+- supporting `world.binary-mover` · JK2MP × 2, JK2SP × 2, JK3MP × 2, JK3SP × 2 · `Reached_BinaryMover`, `ReturnToPos1`. Resolve door teams, triggers, blockage and travel completion.
+- new `world.mover-start` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `Think_BeginMoving`. Switch a delayed mover to active travel and choose its trajectory mode.
+- new `world.mover-team-sync` · JK2MP × 1, JK2SP × 2, JK3MP × 2, JK3SP × 2 · `InitMoverTrData`, `Think_MatchTeam`. Initialize mover trajectory and synchronize linked members with the master state.
+- new `world.door-trigger` · JK2MP × 1, JK2SP × 2, JK3MP × 2, JK3SP × 2 · `G_FindDoorTrigger`, `Think_SpawnNewDoorTrigger`. Construct the touch region from the linked brush extents and resolve its owner through the team master.
+- new `world.door-passability` · JK2SP × 2, JK3MP × 2, JK3SP × 2 · `G_EntIsDoor`, `G_EntIsUnlockedDoor`. Identify a door and inspect its unlock conditions for path and traversal queries. Checking does not unlock it.
+- excluded · JK2MP × 1 · `BreakableBrushPain`. The indexed BreakableBrushPain body is empty. This callback contributes no decision in this variant.
+- supporting `world.breakable-brush` · JK2MP × 2, JK3MP × 2 · `BreakableBrushUse`, `BrushThink`, `G_EntIsBreakable`, `InitBBrush`. Route breakable brush activation and delayed destruction. Empty pain or touch callbacks add no decisions.
+- excluded · JK3MP × 1 · `funcBBrushTouch`. The indexed funcBBrushTouch body is empty. This callback contributes no decision in this variant.
+- supporting `presentation.break-effects` · JK3MP × 3 · `CacheChunkEffects`, `G_Chunks`, `G_MiscModelExplosion`. Prepare chunk effects and spawn destruction feedback.
+- new `world.mover-push` · JK2MP × 7, JK2SP × 4, JK3MP × 7, JK3SP × 4 · `G_CreateRotationMatrix`, `G_RotatePoint`, `G_TryPushingEntity`. Transform carried entities and roll back failed team movement on obstruction.
+- supporting `world.usable` · JK2MP × 2, JK3MP × 2 · `SP_func_usable`, `func_usable_think`. Process removable usable brushes, damage and update callbacks.
+- new `world.usable-damage` · JK2MP × 2, JK3MP × 2 · `func_usable_die`, `func_usable_pain`. Damage to func_usable can invoke pain or death handling separately from manual use or solidity retry.
+- new `world.usable-obstacle` · JK3MP × 1 · `G_EntIsRemovableUsable`. Classify whether a usable obstruction may disappear before admitting a route.
+- new `world.glass-fracture` · JK2MP × 3, JK3MP × 3 · `GlassDie`, `GlassUse`, `SP_func_glass`. Initialize breakable glass and trigger the active fracture path. Legacy death callback reachability requires separate verification.
+- excluded · JK2MP × 1, JK3MP × 1 · `GlassDie_Old`. The unused legacy callback has no registration. GlassDie handles the active brush path.
+- excluded · JK2MP × 1, JK3MP × 1 · `GlassPain`. The indexed GlassPain body is empty. This callback contributes no decision in this variant.
+- new `world.door-lock` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `LockDoors`. LockDoors sets the lock flag across the linked chain rather than clearing it.
+- new `world.bobbing` · JK2MP × 1, JK2SP × 2, JK3MP × 1, JK3SP × 2 · `SP_func_bobbing`, `func_bobbing_use`. Start or toggle periodic bobbing motion.
+- new `world.button` · JK2MP × 2, JK2SP × 2, JK3MP × 2, JK3SP × 2 · `SP_func_button`, `Touch_Button`. Activate the button mover on an eligible touch.
+- new `world.pendulum` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `SP_func_pendulum`. Initialize pendulum trajectory and swing period.
+- new `world.platform` · JK2MP × 4, JK2SP × 4, JK3MP × 4, JK3SP × 4 · `SP_func_plat`, `SpawnPlatTrigger`, `Touch_Plat`, `Touch_PlatCenterTrigger`. Use edge and center triggers to raise or hold a platform.
+- new `world.rotating` · JK2MP × 1, JK2SP × 3, JK3MP × 2, JK3SP × 3 · `SP_func_rotating`, `func_rotating_touch`, `func_rotating_use`. Toggle rotating brushes and resolve touch interaction.
+- new `world.static-use` · JK2MP × 1, JK2SP × 2, JK3MP × 2, JK3SP × 2 · `SP_func_static`, `func_static_use`. Toggle a static brush from its use callback.
+- new `world.train-route` · JK2MP × 2, JK2SP × 4, JK3MP × 2, JK3SP × 4 · `SP_func_train`, `SP_path_corner`, `TrainUse`, `func_train_die`. Build path_corner trains and respond to activation or destruction. Ordinary trains do not require rail traffic scheduling.
+- new `world.toggle-wall` · JK2SP × 2, JK3MP × 2, JK3SP × 2 · `SP_func_wall`, `use_wall`. Change solid wall visibility and occupancy on use.
+- new `world.security-panel` · JK2SP × 2, JK3SP × 2 · `SP_misc_security_panel`, `security_panel_use`. Gate access through a security panel interaction.
+- new `world.spectator-door` · JK2MP × 1, JK3MP × 1 · `Touch_DoorTriggerSpectator`. Permit spectator handling at door triggers separately from player opening.
+- supporting `world.loose-object` · JK2MP × 1, JK2SP × 2, JK3MP × 1, JK3SP × 2 · `G_CreateObject`, `G_StartObjectMoving`. Create and launch a movable map object.
+- supporting `systems.entity-parser` · JK2MP × 3, JK2SP × 5, JK3MP × 8, JK3SP × 7 · `AddSpawnField`, `G_SpawnField`, `spawncmp`. Register, parse and sort typed spawn fields from entity tokens.
+- supporting `presentation.ambient-sets` · JK2SP × 2, JK3MP × 1, JK3SP × 2 · `G_ASPreCacheFree`, `G_ParsePrecaches`, `G_PrecacheSoundsets`. Precache authored sound sets and release the temporary lookup.
+- new `world.team-locations` · JK3MP × 1 · `G_LinkLocations`. Link multiplayer location markers to server location metadata for player position reporting.
+- new `world.submap` · JK3MP × 2, JK3SP × 3 · `G_SpawnSubBSPGEntityFromSpawnVars`, `G_SubBSPSpawnEntitiesFromString`, `HandleEntityAdjustment`, `SP_bsp_worldspawn`. Apply local offsets and entity adjustments during nested BSP spawning.
+- new `world.gametype-item` · JK3MP × 1 · `SP_gametype_item`. Gate a named game-type item by team during map initialization.
+- excluded · JK2MP × 1, JK3MP × 1 · `SP_item_botroam`. The botroam spawn callback is empty.
+- new `world.level-defaults` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `SP_worldspawn`. worldspawn establishes map-wide values at level startup before individual class resolution.
+- new `world.activation-state` · JK3MP × 5 · `G_SetActiveState`, `SP_target_deactivate`, `target_deactivate_use`. target_activate and target_deactivate switch the active state of matching targets rather than invoking their use actions.
+- new `mission.autosave` · JK2SP × 2, JK3SP × 2 · `SP_target_autosave`, `target_autosave_use`. Request a campaign checkpoint from a used target.
+- new `world.target-parameters` · JK2SP × 2, JK3SP × 2 · `SP_target_change_parm`, `target_change_parm_use`. target_change_parm copies nonempty parameters to the activating entity before continuing the chain.
+- new `world.counter` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `SP_target_counter`. Trigger a target chain only when the configured count is exhausted.
+- new `world.delay` · JK2MP × 3, JK2SP × 3, JK3MP × 3, JK3SP × 3 · `SP_target_delay`, `Think_Target_Delay`, `Use_Target_Delay`. Defer firing targets until the requested wait expires.
+- new `world.friction-target` · JK2SP × 2, JK3SP × 2 · `SP_target_friction_change`, `target_friction_change_use`. Change friction from a map interaction.
+- new `world.target-give` · JK2MP × 2, JK2SP × 2, JK3MP × 2, JK3SP × 2 · `SP_target_give`, `Use_Target_Give`. Apply linked pickups to the activating player.
+- new `world.gravity-target` · JK2SP × 2, JK3SP × 2 · `SP_target_gravity_change`, `target_gravity_change_use`. Change gravity from a map interaction.
+- new `world.target-kill` · JK2MP × 2, JK2SP × 2, JK3MP × 2, JK3SP × 2 · `SP_target_kill`, `target_kill_use`. Kill the activating entity through target activation.
+- new `world.laser` · JK2MP × 6, JK2SP × 6, JK3MP × 6, JK3SP × 6 · `SP_target_laser`, `target_laser_start`, `target_laser_use`. Toggle a continuous laser and evaluate target or obstruction each think.
+- supporting `mission.change-level` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `SP_target_level_change`. Submit a target-driven campaign transition.
+- new `world.team-locations` · JK2MP × 2, JK3MP × 1 · `SP_target_location`, `target_location_linkup`. Link multiplayer location markers to server location metadata for player position reporting.
+- supporting `mission.location` · JK2SP × 2, JK3SP × 2 · `SP_target_location`, `target_location_linkup`. Link target location metadata into the map.
+- new `world.target-music` · JK2SP × 2, JK3SP × 2 · `SP_target_play_music`, `target_play_music_use`. Use a map target to select authored playback directly, independently of scripted dynamic-music states.
+- new `world.target-music` · JK3MP × 2 · `SP_target_play_music`, `target_play_music_use`. Set the server music configstring on activation and run the use behavior.
+- new `world.origin-marker` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `SP_target_position`. Retain target_position as an authored destination origin.
+- new `world.target-print` · JK2MP × 2, JK2SP × 2, JK3MP × 2, JK3SP × 2 · `SP_target_print`, `Use_Target_Print`. Deliver activation text to the selected audience.
+- new `world.random-target` · JK2SP × 2, JK3MP × 2, JK3SP × 2 · `SP_target_random`, `target_random_use`. Randomly select among linked target recipients.
+- supporting `mission.relay` · JK2MP × 1, JK2SP × 2, JK3MP × 1, JK3SP × 2 · `SP_target_relay`, `target_relay_use_go`. Forward a relay activation and preserve its activator.
+- new `world.strip-powerups` · JK2MP × 2, JK3MP × 2 · `SP_target_remove_powerups`, `Use_target_remove_powerups`. Remove active powerups on target use.
+- new `world.target-score` · JK2MP × 2, JK2SP × 2, JK3MP × 2, JK3SP × 2 · `SP_target_score`, `Use_Target_Score`. Award configured points to the activator.
+- supporting `mission.runner` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `SP_target_scriptrunner`. Initialize a target-driven script runner.
+- new `world.secret` · JK2SP × 2, JK3SP × 2 · `SP_target_secret`, `target_secret_use`. Account for a newly discovered map secret.
+- new `world.speaker` · JK2MP × 2, JK2SP × 2, JK3MP × 2, JK3SP × 2 · `SP_target_speaker`, `Use_Target_Speaker`. Start or toggle configured positional audio.
+- new `world.target-teleport` · JK2MP × 2, JK2SP × 2, JK3MP × 2, JK3SP × 2 · `SP_target_teleporter`, `target_teleporter_use`. target_teleporter is used by a target chain rather than entered as a touch volume.
+- new `world.lightning-strike` · JK3MP × 4 · `Do_Strike`, `SP_trigger_lightningstrike`, `Think_Strike`, `Use_Strike`. Schedule and toggle damaging environmental lightning.
+- supporting `mission.trigger` · JK2MP × 2, JK2SP × 4, JK3MP × 3, JK3SP × 4 · `G_TriggerActive`, `InitTrigger`, `SP_trigger_multiple`, `SP_trigger_once`. Gate one-shot and repeated trigger activation, cooldown and clear events.
+- new `world.trigger-rearm` · JK2MP × 2, JK2SP × 3, JK3MP × 3, JK3SP × 3 · `Use_Multi`, `multi_wait`, `trigger_cleared_fire`. Handle manual trigger activation, one-shot or repeated cooldown and clear callbacks after the initial trigger gate.
+- new `world.trigger-timer` · JK2MP × 3, JK2SP × 3, JK3MP × 3, JK3SP × 3 · `SP_func_timer`, `func_timer_think`, `func_timer_use`. Toggle repeating timer targets with configurable delay.
+- new `world.target-push` · JK2MP × 2, JK2SP × 2, JK3MP × 2, JK3SP × 2 · `SP_target_push`, `Use_target_push`. Use_target_push applies an impulse to an activator via target use rather than pad contact.
+- supporting `world.jump-pad` · JK2SP × 1, JK3SP × 1 · `trigger_push_checkclear`. Apply map launch impulses and test clearance.
+- new `world.trigger-always` · JK2MP × 2, JK2SP × 2, JK3MP × 2, JK3SP × 2 · `SP_trigger_always`, `trigger_always_think`. Fire automatic targets after initialization.
+- new `world.asteroid-field` · JK3MP × 4 · `SP_trigger_asteroid_field`, `asteroid_count_num_asteroids`, `asteroid_field_think`, `asteroid_pick_random_asteroid`. Maintain the authored number and selection of spawned asteroids.
+- new `world.bidirectional-trigger` · JK2SP × 1, JK3SP × 1 · `SP_trigger_bidirectional`. Route a crossing based on direction of travel.
+- new `world.distance-trigger` · JK2SP × 2, JK3SP × 2 · `SP_trigger_entdist`, `trigger_entdist_use`. Compare target entity separation before forwarding activation.
+- new `world.hurt-trigger` · JK2MP × 2, JK2SP × 4, JK3MP × 2, JK3SP × 4 · `SP_trigger_hurt`, `hurt_touch`, `hurt_use`, `trigger_hurt_reset`. Apply periodic touch damage and manage enable and reset timing.
+- new `world.hyperspace` · JK3MP × 2 · `SP_trigger_hyperspace`, `hyperspace_touch`. Trigger ship transit on entering hyperspace.
+- supporting `mission.location` · JK2SP × 1, JK3SP × 1 · `SP_trigger_location`. Register a trigger volume for location lookup.
+- new `world.ship-boundary` · JK3MP × 3, JK3SP × 2 · `SP_trigger_shipboundary`, `shipboundary_think`, `shipboundary_touch`. Redirect ships at the authored flight boundary.
+- new `world.vacuum` · JK3MP × 2, JK3SP × 2 · `SP_trigger_space`, `space_touch`. Apply exposure handling when the actor enters space.
+- new `world.visibility-trigger` · JK2SP × 2, JK3SP × 2 · `SP_trigger_visible`, `trigger_visible_check_player_visibility`. Activate when the player can see the authored region.
+- supporting `world.teleporter` · JK2SP × 1, JK3SP × 1 · `trigger_teleporter_find_closest_portal`. Determine the nearest valid portal for a teleporter.
+- new `world.usable-obstacle` · JK2SP × 1, JK3SP × 1 · `G_EntIsRemovableUsable`. Classify whether a usable obstruction may disappear before admitting a route.
+- supporting `world.usable` · JK2SP × 2, JK3SP × 2 · `SP_func_usable`, `func_usable_think`. Initialize usable brush health and manage removable state.
+- new `world.usable-damage` · JK2SP × 2, JK3SP × 2 · `func_usable_die`, `func_usable_pain`. Damage to func_usable can invoke pain or death handling separately from manual use or solidity retry.
+- supporting `vehicle.profile` · JK3SP × 5 · `G_ParseVehicleParms`, `G_VehicleLoadParms`, `G_VehicleStoreParms`. Read vehicle parameters, apply defaults and clamp stored settings.
+- new `vehicle.turret-aim` · JK3MP × 5 · `VEH_TurretAim`, `VEH_TurretCheckFire`, `VEH_TurretThink`. Select, track and fire at vehicle turret targets.
+- new `vehicle.turret-passenger` · JK3MP × 1 · `VEH_TurretObeyPassengerControl`. Transfer turret control to a passenger.
+- supporting `world.effects` · JK2MP × 3, JK3MP × 3 · `fx_runner_link`, `fx_runner_think`, `fx_runner_use`. Link and fire map FX runners under multiplayer callbacks.
