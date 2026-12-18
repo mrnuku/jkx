@@ -558,7 +558,8 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Reset campaign snapshot interpolation](#scope-network-campaign-snapshots)
 
-- **JK2SP, JK3SP** · blocked. SP runs local entities in one game module. There is no separate cgame snapshot stream to read or relink. LocalMapRestart clears entities, but its MP caller cannot establish campaign snapshot discontinuity handling.
+- **JK3SP** · partial. `network.campaign-snapshots.sp.boundary`. CG_RestartLevel clears client entities and reacquires the initial snapshot. Q4 ExecuteMapChange instead unloads the world, calls MapShutdown and MapClear, then initializes the next map. RunGameTic drives the local simulation directly. This resets prior entities, but does not implement retail per-snapshot interpolation or teleport flags.
+- **JK2SP** · partial. `network.campaign-snapshots.sp.boundary`. CG_RestartLevel clears client entities and reacquires the initial snapshot. Q4 ExecuteMapChange instead unloads the world, calls MapShutdown and MapClear, then initializes the next map. RunGameTic drives the local simulation directly. This resets prior entities, but does not implement retail per-snapshot interpolation or teleport flags.
 
 ### Implementation network-client-admission
 
