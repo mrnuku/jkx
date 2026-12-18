@@ -798,9 +798,13 @@ JKX 0beec4497 introduced tag moves. Event_MoveToTagParameter resolves the parame
 
 ### Mission forced-pull
 
-Mapped blocks `mission.forced-pull.sp.1`.
+Mapped blocks `mission.forced-pull.sp.1`. See [target selection](../../src/game/jkx/ai/NPC.cpp "jkxNPC::PullActorsJK3") and [throw execution](../../src/game/jkx/ai/NPC.cpp "jkxNPC::ApplyThrowVelocity").
 
-**JK3SP** Q3_SetForcePower sets or clears the bit. Raven and OpenJK call ForceThrow with pull enabled while the forced bit suppresses resistance, then clear it. JKX a3431e188 consumes script_force_pull before ordinary behavior. The cast selects upper body while moving or crouched and starts sound and a deadline. No ForceThrow runs here. Check target displacement independently of the following scripted door USE. A cancelled request should do neither cast nor displacement.
+**JK3SP** Q3_SetForcePower sets or clears the bit. Raven and OpenJK call ForceThrow with pull enabled while the forced bit suppresses resistance, then clear it. JKX a3431e188 consumes script_force_pull before ordinary behavior. At that revision the cast only set the pose, sound and deadline.
+
+2026-12-18. Moving or crouching selects an upper-body cast. A valid request now pulls eligible actors once. Rank-one Yavin1b trials showed no displacement on cancellation or while fighting a Howler alongside Jaden. With no enemy, Jaden moved from X -90.50 to -118.73 toward Rosh. Rank three and non-actor interactions remain unqualified. The separate chain fixture observed the switch advance from frame 0 to 4, the door rise 120 units and Howler 193 spawn.
+
+The subsequent getdown encounter requests cultist_01 before the trooper counter creates actor 196. Academy CSequencer::ParseAffect (code/icarus/Sequencer.cpp) warns and skips an unresolved target. Do not replay that block on a later spawn. The controlled chain observed both troopers and actor 196 after their deaths. Empty removals of already absent Howlers remain visible diagnostics.
 
 ### Mission display-hilt
 
@@ -2692,7 +2696,7 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 ### Review mission-forced-pull
 
-- **JK3SP** · Check receiver displacement and subsequent door activation · missing. The script_force_pull branch in jkxNPC::Think clears the request, plays BOTH_FORCEPULL, sets forcePushUntil and plays snd_pull. It issues no physical pull on a receiver. A subsequent USE belongs to the script and does not establish displacement. [Prior evidence](#academy-companion-pull)
+- **JK3SP** · Check receiver displacement and subsequent door activation · partial. PullActorsJK3 traces directly at ranks one and two and checks a visible cone at rank three. The shared impulse bypasses resistance while preserving teammate protection in combat. The switch remains an independent script USE. Item, missile and mover handling is outside this actor path. [Prior evidence](#academy-companion-pull)
 
 ### Review mission-display-hilt
 

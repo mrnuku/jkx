@@ -108,7 +108,7 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 
 ## JKX reverse discovery
 
-Of 2,313 indexed functions under `src/game/jkx/`, 881 have an owner or block link. Reverse triage covers 1,634 functions, including 1,432 without those links. 0 have neither. A function can contain several decisions. These figures describe traceability only.
+Of 2,315 indexed functions under `src/game/jkx/`, 881 have an owner or block link. Reverse triage covers 1,634 functions, including 1,432 without those links. 2 have neither. A function can contain several decisions. These figures describe traceability only.
 
 | Variant | Linked | JKX decisions | Supporting | Mixed | Pending | Registered IDs | Proposed IDs |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -213,7 +213,7 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 933 | 313.83 | 407.67 | 197.5 | 0 | 14 | 0 | 56.5 | 0 | 0 | 0 |
 | JK2MP | 643 | 134 | 324 | 176.33 | 0 | 8.67 | 0 | 57.5 | 0 | 0 | 0 |
-| JK3SP | 1166 | 259.24 | 533.92 | 357.83 | 0 | 15 | 0 | 46.43 | 0 | 0 | 0 |
+| JK3SP | 1166 | 259.24 | 534.42 | 357.33 | 0 | 15 | 0 | 46.43 | 0 | 0 | 0 |
 | JK3MP | 1180 | 91.67 | 426.67 | 642 | 0 | 19.67 | 0 | 39.83 | 0 | 0 | 0 |
 
 ## Outcast SP outcome audit
@@ -277,11 +277,11 @@ These are unweighted counts of individual JK3SP outcomes. Open means the compari
 | Saber | 30 | 64 | 30 | 0 | 0 | 0 | 3 | 0 |
 | Weapon | 34 | 32 | 12 | 0 | 0 | 0 | 6 | 0 |
 | Force | 13 | 18 | 1 | 0 | 0 | 0 | 5 | 0 |
-| Mission | 62 | 67 | 34 | 0 | 0 | 0 | 14 | 0 |
+| Mission | 62 | 68 | 33 | 0 | 0 | 0 | 14 | 0 |
 | Network | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Modes | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Vehicle | 7 | 14 | 11 | 0 | 0 | 0 | 1 | 0 |
-| Total | 282 | 542 | 362 | 0 | 15 | 0 | 49 | 0 |
+| Total | 282 | 543 | 361 | 0 | 15 | 0 | 49 | 0 |
 
 ## Academy MP outcome audit
 
@@ -314,7 +314,7 @@ Count each registered outcome once, including partial work. Q4 owns inherited de
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 135 | 59 | 542 | 200 | 14 | 59 | 0 | 26.4% |
 | JK2MP | 185 | 32 | 247 | 179 | 10 | 29 | 3 | 46.8% |
-| JK3SP | 126 | 64 | 633 | 362 | 16 | 64 | 0 | 23.1% |
+| JK3SP | 126 | 64 | 634 | 361 | 16 | 64 | 0 | 23.1% |
 | JK3MP | 185 | 47 | 295 | 643 | 20 | 47 | 0 | 44.0% |
 
 Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+JKX / JKX counts. A dash means no attributed outcomes.
@@ -325,7 +325,7 @@ Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+
 | [Combat](jkx-combat-source-inventory.md) | 6 / 5 / 7 | 11 / 2 / 4 | 8 / 5 / 8 | 10 / 2 / 6 |
 | [Force](jkx-force-source-inventory.md) | 0 / 0 / 25 | 0 / 0 / 22 | 0 / 0 / 31 | 0 / 0 / 28 |
 | [Jedi](jkx-jedi-source-inventory.md) | 0 / 0 / 46 | — | 0 / 0 / 53 | — |
-| [Mission](jkx-mission-source-inventory.md) | 3 / 9 / 92 | 1 / 0 / 0 | 3 / 9 / 117 | 1 / 0 / 1 |
+| [Mission](jkx-mission-source-inventory.md) | 3 / 9 / 92 | 1 / 0 / 0 | 3 / 9 / 118 | 1 / 0 / 1 |
 | [Modes](jkx-modes-source-inventory.md) | 0 / 2 / 0 | 21 / 1 / 1 | 0 / 2 / 0 | 16 / 13 / 12 |
 | [Network](jkx-network-source-inventory.md) | 1 / 0 / 0 | 10 / 2 / 4 | 1 / 0 / 0 | 11 / 2 / 8 |
 | [Npc](jkx-npc-source-inventory.md) | 9 / 5 / 110 | 0 / 1 / 2 | 10 / 6 / 128 | 0 / 0 / 2 |
@@ -350,9 +350,9 @@ One plan per applicable responsibility. Confirmed requires a matching observed p
 
 1766 explicit mappings · 1629 whole function · 137 partial function · 219 common · 749 specialized.
 
-10,035 indexed symbols · 113,172 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+10,035 indexed symbols · 113,190 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-2275 unchanged | 269 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+2195 unchanged | 349 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 

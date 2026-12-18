@@ -690,17 +690,78 @@ void jkxNPC::ApplyThrowVelocity( idActor &caster, idActor &receiver, bool pull, 
 	}
 }
 
+// WP_ForceThrowable still filters friendly fire and heavy actors on forced casts.
+// Only the normal resistance decision is bypassed by the script request.
+static bool CanPullActorJK3( jkxNPC &caster, idActor &target ) {
+	if ( &target == &caster || target.health <= 0 || target.IsHidden( ) || target.IsBound( ) ||
+		 target.spawnArgs.GetBool( "force_immune" ) || target.spawnArgs.GetBool( "no_force" ) ) {
+		return false;
+	}
+	if ( target.team == caster.team && caster.GetEnemy( ) && caster.GetEnemy( ) != &target ) {
+		return false;
+	}
+	const char *npcClass = target.spawnArgs.GetString( "npc_class", target.GetEntityDefName( ) );
+	return idStr::Icmp( npcClass, "mark1" ) && idStr::Icmp( npcClass, "galakmech" ) &&
+		   idStr::Icmp( npcClass, "atst" ) && idStr::Icmp( npcClass, "rancor" ) && idStr::Icmp( npcClass, "wampa" ) &&
+		   idStr::Icmp( npcClass, "sand_creature" );
+}
+
+void jkxNPC::PullActorsJK3( int rank ) {
+	const idVec3 eye	 = GetEyePosition( );
+	const idVec3 forward = viewAxis[ 0 ];
+	const float	 radius	 = jk2::ThrowRadius( rank );
+	trace_t		 trace;
+	gameLocal.TracePoint( this, trace, eye, eye + forward * radius, MASK_SHOT_BOUNDINGBOX, this );
+	idEntity *forwardEnt = trace.fraction < 1.0f ? gameLocal.entities[ trace.c.entityNum ] : NULL;
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "NPC_SCRIPT_PULL actor=%s rank=%d eye=%s direction=%s hit=%s end=%s\n", GetName( ), rank,
+						  eye.ToString( 2 ), forward.ToString( 2 ), forwardEnt ? forwardEnt->GetName( ) : "none",
+						  trace.endpos.ToString( 2 ) );
+	}
+	if ( rank < 3 ) {
+		if ( forwardEnt && forwardEnt->IsType( idActor::Type ) &&
+			 CanPullActorJK3( *this, *static_cast<idActor *>( forwardEnt ) ) ) {
+			ApplyThrowVelocity( *this, *static_cast<idActor *>( forwardEnt ), true, rank );
+		}
+		return;
+	}
+
+	idEntity *targets[ MAX_GENTITIES ];
+	const int count = gameLocal.EntitiesTouchingBounds( this, idBounds( eye ).Expand( radius ), MASK_SHOT_BOUNDINGBOX,
+														targets, MAX_GENTITIES );
+	for ( int i = 0; i < count; i++ ) {
+		if ( !targets[ i ]->IsType( idActor::Type ) ) {
+			continue;
+		}
+		idActor &target = *static_cast<idActor *>( targets[ i ] );
+		if ( !CanPullActorJK3( *this, target ) ) {
+			continue;
+		}
+		const idVec3 center = target.GetPhysics( )->GetAbsBounds( ).GetCenter( );
+		idVec3		 dir	= center - eye;
+		if ( dir.Normalize( ) > radius || dir * forward < 0.8f ) {
+			continue;
+		}
+		gameLocal.TracePoint( this, trace, eye, center, MASK_SHOT_BOUNDINGBOX, this );
+		if ( trace.fraction == 1.0f || trace.c.entityNum == target.entityNumber ) {
+			ApplyThrowVelocity( *this, target, true, rank );
+		}
+	}
+}
+
 void jkxNPC::Think( ) {
 	// Academy consumes a forced pull once on the next actor update. The
 	// sequence owns subsequent USE commands, independently of this cast.
 	if ( spawnArgs.GetBool( "script_force_pull" ) ) {
 		spawnArgs.Delete( "script_force_pull" );
 		const bool upperOnly = physicsObj.GetLinearVelocity( ).LengthSqr( ) > 0.0f || move.fl.crouching;
-		if ( AcademyBehavior( ) && health > 0 && spawnArgs.GetInt( "force_pull_level" ) > 0 &&
+		const int  rank		 = spawnArgs.GetInt( "force_pull_level" );
+		if ( AcademyBehavior( ) && health > 0 && rank > 0 && rank <= 3 &&
 			 PlayAnimation( "BOTH_FORCEPULL", upperOnly ) ) {
 			const int clip = GetAnim( ANIMCHANNEL_TORSO, "BOTH_FORCEPULL" );
 			spawnArgs.SetInt( "forcePushUntil", gameLocal.time + animator.AnimLength( clip ) + 500 );
 			jkx::PlayForceCue( *this, "snd_pull" );
+			PullActorsJK3( rank );
 		}
 	}
 	if ( spawnArgs.FindKey( "throwPilotUntil" ) && PilotThrown( ) ) {
