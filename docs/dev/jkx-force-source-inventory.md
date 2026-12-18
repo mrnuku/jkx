@@ -818,3 +818,22 @@ Additional variants reviewed against `2909bd671`
 
 - **JK2MP** · missing. PerformImpulse gates ForceTeamPower to JK3MP, so Outcast cannot publish recipient masks through that path.
 - **JK3MP** · missing. ForceTeamPower applies accepted grants and logs targets. It does not serialize the retail event recipient bitset alongside these changes.
+
+## Open outcome review at d4b7b7584
+
+These findings trace the remaining open outcomes to active callers or missing dependencies. Each block identifies the primary owner for comparison. Source findings do not establish runtime verification.
+
+### Review force-hold-immunity
+
+- **JK2SP** · Reject campaign actors immune to Force holds · partial · `src/game/jkx/gamesys/PlayerForce.inl:CanGripJK2Actor` · `force.hold-immunity.sp.review1`. UpdateJK2ForceGrip tests CanGripJK2Actor at acquisition and continuation, rejecting teammates, hidden, bound, immune and non-grippable actors. Class-specific eligibility also depends on converted flags. [Prior evidence](#reverse-force-hold-immunity)
+- **JK3SP** · Reject campaign actors immune to Force holds · partial · `src/game/jkx/force/Powers.h:CanHoldJK3` · `force.hold-immunity.sp.review2`. Player grip and ForceDrainJK3 query CanHoldJK3 for emplacements, hazard troopers, Rancors and Wampas. Drain adds rocket troopers and other creature exclusions. The NPC caster and all authored classes remain unqualified. [Prior evidence](#reverse-force-hold-immunity)
+
+### Review force-selector-cycle
+
+- **JK2SP, JK3SP** · Cycle the active Force power in both directions · partial · `src/game/jkx/gamesys/PlayerForce.inl:idPlayer::CycleJK2ForceSelection` · `force.selector-cycle.sp.review1`. Cmd_ForceBinding_f sends forceNext and forcePrev to CycleJK2ForceSelection. It wraps over unlocked ranks, adding campaign powers only for Academy. The order and skip rules still need comparison to the retail selector. [Prior evidence](#reverse-force-selector-cycle)
+- **JK2MP, JK3MP** · Cycle the active Force power in both directions · partial · `src/game/jkx/gamesys/PlayerForce.inl:idPlayer::CycleJK2ForceSelection` · `force.selector-cycle.mp.review2`. The console commands cycle unlocked ranks through CycleJK2ForceSelection only for an active Classic multiplayer HUD and a living participant. The list omits dedicated MP powers, including team grants. [Prior evidence](#reverse-force-selector-cycle)
+
+### Review force-team-power-scaling
+
+- **JK2MP** · Scale team power range and payout by rank and recipients · missing. Cmd_ForceTeamPower_f and PerformImpulse both require JK3MP. The shared scaling helpers have no Outcast MP team-power caller despite retail ForceTeamHeal and ForceTeamForceReplenish. [Prior evidence](#reverse-force-team-power-scaling)
+- **JK3MP** · Scale team power range and payout by rank and recipients · implemented · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ForceTeamPower` · `force.team-power-scaling.mp.review1`. PerformImpulse reaches ForceTeamPower only on Academy MP. It counts eligible visible teammates within 256, 384 or 512 by rank before awarding 50, 33 or 25 for one, two or more recipients respectively. These match both retail team-power scale tables. [Prior evidence](#reverse-force-team-power-scaling)

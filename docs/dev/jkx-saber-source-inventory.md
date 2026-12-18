@@ -4644,3 +4644,80 @@ Additional variants reviewed against `2909bd671`
 - **JK2SP** · partial · `saber.wall-sound.sp.owner1` · `src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::PresentContact`. PresentBlade calls PresentContact on new frames for the lit blade. It emits saberhitwall on world contact. The separate saberbounce variation from WP_SaberDamageTrace is absent.
 - **JK2MP** · partial · `saber.wall-sound.mp.owner1` · `src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::PresentContact`. PresentContact chooses saberhitwall for world impacts. nextContactTime delays the next cue by 95 ms while striking or 150 ms otherwise, instead of the MP 100 ms wall interval.
 - **JK3MP** · partial · `saber.wall-sound.mp.owner1` · `src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::PresentContact`. PresentContact emits saberhitwall on the primary trace. Its weapon-level 95/150 ms deadline is shared, without the MP 100 ms wall debounce for each blade.
+
+## Open outcome review at d4b7b7584
+
+These findings trace the remaining open outcomes to active callers or missing dependencies. Each block identifies the primary owner for comparison. Source findings do not establish runtime verification.
+
+### Review saber-flip
+
+- **JK2SP, JK2MP, JK3SP, JK3MP** · Match the strike window against a moving target · blocked. Launch and replay retain the initial impulse, while SubmitBlade tests subsequent poses. A moving-target contact trace aligned with the flip strike frames is needed. The launch comparison alone cannot establish damage. [Prior evidence](#saber-flip)
+
+### Review saber-throw
+
+- **JK2MP** · Reject active optical zoom · blocked. RunSaberThrow lacks an explicit optics predicate. Outcast BinocularWeaponAllowed disallows a drawn saber and weapon switching clears scope. Establish a reachable overlap before requiring a separate launch rejection. [Prior evidence](../../tools/jkx/jk2mp_crosswalk.txt)
+- **JK3MP** · Reject active optical zoom · missing. BinocularWeaponAllowed permits the Academy saber. RunSaberThrow processes BUTTON_ZOOM and the blade mask without checking predicted.usingBinoculars, leaving active optics outside its rejection conditions. [Prior evidence](#saber-throw)
+
+### Review saber-clash
+
+- **JK2MP** · Match retail visibility and timing · partial · `src/game/jkx/weapon/SaberPresentation.cpp:BladeClashEffect` · `saber.clash.mp.1`. The client instance event starts a real-time flash. DrawBladeClash checks depth and a solid trace and draws for 100 ms of the offset 150 ms envelope. Same-frame event coalescing and occlusion still need a matched trace. [Prior evidence](jkx-mp-sourcemap.md#clash-effect-qualification)
+
+### Review saber-strong-leap
+
+- **JK2SP, JK2MP, JK3SP, JK3MP** · Match damage against a moving target · blocked. SelectSpecial and the launch impulse establish leap entry only. Compare the first damaging SubmitBlade sample against a moving target during the strong leap, including animation phase and contact timing. No such matched trace is recorded. [Prior evidence](#forward-leap-selection-across-titles)
+
+### Review saber-hilt-break
+
+- **JK3SP** · Replace a damaged saber hilt on qualifying surface hits · missing. The broken guard and disarm branches release equipment but do not evaluate WP_BreakSaber NPC hilt surface hits and substitute broken saber definitions. [Prior evidence](#scope-saber-hilt-break)
+
+### Review saber-hilt-reload
+
+- **JK3SP** · Rebuild equipped hilts and learned styles after reload · blocked. RestoreEquipped calls RestorePlayerStyle to copy saved hilt state. G_ReloadSaberData reparses names and unions learned styles. Verify equivalent rebinding after a changed declaration before accepting the reload path. [Prior evidence](#scope-saber-hilt-reload)
+
+### Review saber-missile-deflection
+
+- **JK2MP, JK3MP** · Redirect a deflected missile and transfer ownership where legal · partial · `src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::DeflectBolt` · `saber.missile-deflection.mp.review1`. SubmitBlade links a server guard clip. TrySaberGuard excludes MP but DeflectBolt accepts guard-volume contacts and RedirectSaberBolt saves the original shooter and transfers ownership. Non-splash bolt filtering and Outcast reflection draws differ from MP G_DeflectMissile aim and exclusions. [Prior evidence](#scope-saber-missile-deflection)
+
+### Review saber-mp-toggle
+
+- **JK2MP** · Admit or reject a multiplayer saber toggle · partial · `src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::ToggleSaber` · `saber.mp-toggle.mp.review1`. The MP slot impulse acknowledges selection and ToggleSaber suppresses non-held changes. It does not duplicate every Cmd_ToggleSaber_f hand extension and duel restriction. [Prior evidence](#scope-saber-mp-toggle)
+- **JK3MP** · Admit or reject a multiplayer saber toggle · partial · `src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::ToggleSaber` · `saber.mp-toggle.mp.review1`. The MP slot impulse reaches ToggleSaber. It consumes an in-flight request without the Academy saberKnockDown and lacks the forceGripCripple reactivation check. [Prior evidence](#scope-saber-mp-toggle)
+
+### Review saber-profile-parse
+
+- **JK3SP** · Resolve a named saber profile and its defaults · partial · `src/tools/q3converter/Q3Sabers.inl:SaberCatalog` · `saber.profile-parse.sp.review1`. SaberCatalog reads named .sab blocks, rejects duplicate names and emits hilt declarations. SaberDefinition and ValidHilt resolve them at equip. Generic property retention cannot establish all WP_SaberParseParms defaults and overrides. [Prior evidence](#scope-saber-profile-parse)
+- **JK3MP** · Resolve a named saber profile and its defaults · partial · `src/tools/q3converter/Q3Sabers.inl:SaberCatalog` · `saber.profile-parse.mp.review2`. SaberCatalog reads named .sab blocks, rejects duplicate names and emits hilt declarations. SaberDefinition and ValidHilt resolve them at equip. Generic property retention cannot establish all WP_SaberParseParms defaults and overrides. [Prior evidence](#scope-saber-profile-parse)
+
+### Review saber-attack-motion
+
+- **JK3SP** · Constrain movement during Academy staff, dual and kata windows · partial · `src/game/jkx/jk3sp/weapon/Saber.inl:jkxWeaponSaber::AdjustAttackJK3`. Campaign input filtering calls AdjustAttackJK3 only on JK3SP. Matching special torso motion clamps commands and sets a timed jump. Coverage of the complete G_CheckClampUcmd move windows remains incomplete. The primary owner lacks a confirmed clangd block. [Prior evidence](#reverse-saber-attack-motion)
+- **JK3MP** · Constrain movement during Academy staff, dual and kata windows · missing. The AdjustAttackJK3 caller excludes multiplayer. Replaying a launch does not apply the PM_MoveForKata staff and dual command clamps. [Prior evidence](#reverse-saber-attack-motion)
+
+### Review saber-flight-gesture
+
+- **JK2SP, JK3SP** · Arbitrate the saber guidance pose against active torso actions · partial · `src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::UpdateGuidingPose` · `saber.flight-gesture.sp.review1`. Weapon Think calls UpdateGuidingPose during flight, after PresentNetworkFlight on MP. It preserves Force gestures and paired or broken parries and releases a settled hilt. The complete PM_WeaponLightsaber torso priority set remains unverified. [Prior evidence](#reverse-saber-flight-gesture)
+- **JK2MP, JK3MP** · Arbitrate the saber guidance pose against active torso actions · partial · `src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::UpdateGuidingPose` · `saber.flight-gesture.mp.review2`. Weapon Think calls UpdateGuidingPose during flight, after PresentNetworkFlight on MP. It preserves Force gestures and paired or broken parries and releases a settled hilt. The complete PM_WeaponLightsaber torso priority set remains unverified. [Prior evidence](#reverse-saber-flight-gesture)
+
+### Review saber-hilt-swat
+
+- **JK2SP, JK3SP** · Let eligible campaign defenders slap a thrown hilt away · partial · `src/game/jkx/ai/Jedi.cpp:jkxJedi::DeflectThrownHilt` · `saber.hilt-swat.sp.review1`. RunThrownSaber and UpdateThrownSaber call DeflectThrownHilt for live Luke, Tavion, Desann and shielded Galak. The shared allowlist does not establish all separate trace, impact and returning hilt exceptions. [Prior evidence](#reverse-saber-hilt-swat)
+
+### Review saber-kata
+
+- **JK3SP** · Choose a grounded kata instead of a saber throw · partial · `src/game/jkx/jk3sp/weapon/Saber.inl:SpecialAttackJK3` · `saber.kata.sp.review1`. SelectSpecial uses SpecialAttackJK3, TryingKataAttackJK3 and CanDoKataJK3 to choose a grounded style kata on paired attack input. Full throw precedence and hilt-specific exclusions remain unestablished. [Prior evidence](#reverse-saber-kata)
+- **JK3MP** · Choose a grounded kata instead of a saber throw · missing. SelectSpecial exits through multiplayer selection before the campaign kata branch. RunSaberThrow does not replace the launch with PM_CanDoKata on grounded paired input. [Prior evidence](#reverse-saber-kata)
+
+### Review saber-lock-loss-voice
+
+- **JK2SP, JK3SP** · Allow a defeated NPC to speak a pushed line on lock loss · implemented · `src/game/jkx/weapon/SaberMoveController.cpp:PlayLockLossVoice` · `saber.lock-loss-voice.sp.review1`. UpdateSaberLock selects pain or pushed 1 through 3 before resolving the finisher. PlayLockLossVoice admits a Jedi loser to PlayLockPushedVoice, which checks speech and health and sets the 500 ms debounce. This matches the PM_SaberLockBreak pushed-line opportunity. [Prior evidence](#reverse-saber-lock-loss-voice)
+
+### Review saber-mp-loadout
+
+- **JK3MP** · Validate multiplayer hilt pairs and team colors at spawn · partial · `src/game/jkx/jk3mp/SaberLoadout.inl:SpawnSabersJK3MP` · `saber.mp-loadout.mp.review1`. SpawnToPoint calls SpawnSabersJK3MP. PlayerHilt filters notInMP and two-handed offhands, and team play overrides both colors. The fixed indexed list and fallback do not cover unrestricted userinfo changes. [Prior evidence](#reverse-saber-mp-loadout)
+
+### Review saber-style-persistence
+
+- **JK2SP** · Restore the selected saber style after a level change · partial · `src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::RestorePlayerStyle` · `saber.style-persistence.sp.review1`. Player persistence calls StorePlayerStyle and RestorePlayerStyle for saberAnimLevel. Restoration writes the archived Outcast style without proving the retail offense and learned-style fallback. [Prior evidence](#reverse-saber-style-persistence)
+- **JK3SP** · Restore the selected saber style after a level change · partial · `src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::RestorePlayerStyle` · `saber.style-persistence.sp.review1`. Player persistence uses CopySaberState on Academy store and restore, retaining the selected equipment state. The learned-style fallback for changed profiles remains unverified. [Prior evidence](#reverse-saber-style-persistence)
+- **JK2MP** · Restore the selected saber style after a level change · missing. SpawnToPoint resets predicted.style to the default. Only Academy consumes the previous level. No Outcast G_WriteClientSessionData saber-style round trip was found. [Prior evidence](#reverse-saber-style-persistence)
+- **JK3MP** · Restore the selected saber style after a level change · missing. SpawnToPoint passes the previous live style to SpawnSabersJK3MP for respawn. A new map loses predicted.life and no matching session transfer of the selected style was found. [Prior evidence](#reverse-saber-style-persistence)
