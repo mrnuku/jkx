@@ -281,7 +281,7 @@ def reconciliation(row, index, label):
     return results
 
 
-def evaluate(register, index, records, audit=None):
+def evaluate(register, index, records, audit=None, *, discovery_rows=None):
     blocks.validate_names(register)
     decisions = list(ownership.inventory(register))
     require(register["repositories"] == blocks.PINS and set(register["retail"]) == set(ROOTS), "Invalid baseline")
@@ -354,6 +354,8 @@ def evaluate(register, index, records, audit=None):
                     details[-1] += f" [{', '.join(labels)} · {row['revision']}]({target})"
         details.append("")
     found = discovery.classify(sys.modules[__name__], register, index, records, mapped, reviewed)
+    if discovery_rows is not None:
+        discovery_rows.update(found)
     approved = {}
     for v in ROOTS:
         payload = [register["retail"][v], sorted(scope[v]), sorted(records[v]),
@@ -396,7 +398,8 @@ def pairing_coverage(records, pairs, mapped, reviewed):
 
 
 def render(register, index, records, artifacts, cited, pairs, *, detailed=False):
-    mapped, reviewed, scores, approved, details = evaluate(register, index, records)
+    found = {}
+    mapped, reviewed, scores, approved, details = evaluate(register, index, records, discovery_rows=found)
     lines = ["# JKX gameplay sourcemap", "",
              f"Review baseline `{register['baseline']}`. " +
              " · ".join(f"{v.upper()} `{rev}`" for v, rev in register["retail"].items()), "",
@@ -404,7 +407,7 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
              "[Refresh and local reports](#reproduction) · "
              "[Campaign evidence](jkx-sp-sourcemap.md) · [Multiplayer evidence](jkx-mp-sourcemap.md)", "",
              "## Milestone", "",
-             "Pending means the responsibility register is incomplete. Only reviewed scope unlocks implementation "
+             "Pending means the responsibility register is incomplete. Only approved scope unlocks milestone "
              "percentages. Each variant must reach 60% independently and pass the roadmap's gameplay and system gates.", "",
              "| Variant | Cited | Cross-linked¹ | Reviewed / eligible | Assigned | Unassigned | Implementation | Verified / implemented | Verified / scope | Change | 60% score |",
              "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|"]
@@ -439,6 +442,7 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
                   "Excluded parser captures named `if` in column order: " +
                   ", ".join(str(artifacts[v]) for v in ROOTS) + ". Inactive definitions: " +
                   ", ".join(str(sum(state == 'X' for _, state in records[v].values())) for v in ROOTS) + ".", "",
+                  *discovery.summary(sys.modules[__name__], register, found), "",
                   "## Subsystems", "",
                   "Each cell shows raw citations · reviewed / eligible definitions by primary source file · implemented / "
                   "registered outcome weight by responsibility. A dash means no budget registered. "
@@ -477,16 +481,17 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
         totals = sum(scores[v].values(), Counter())
         keys = "total implemented partial missing blocked open recorded passed failed stale".split()
         lines.append(f"| {v.upper()} | " + " | ".join(weight(totals[k]) for k in keys) + " |")
-    for mode in ("SP", "MP"):
-        lines.extend(["", f"## Academy {mode} outcome audit", "",
-                      f"These are unweighted counts of individual JK3{mode} outcomes. Open means the comparison is "
+    for v in ROOTS:
+        game = "Outcast" if v.startswith("jk2") else "Academy"
+        lines.extend(["", f"## {game} {v[3:].upper()} outcome audit", "",
+                      f"These are unweighted counts of individual {v.upper()} outcomes. Open means the comparison is "
                       "unresolved. Recorded and verified are evidence counts within the implemented column. "
                       "Neither adds implementation credit. Exclusions and multiplayer forecasts are omitted.", "",
                       "| Subsystem | Implemented | Partial | Missing | Blocked | Open | Recorded | Verified |",
                       "|---|---:|---:|---:|---:|---:|---:|---:|"])
         audit_counts = defaultdict(Counter)
         for parent in register["responsibilities"]:
-            entry = parent["variants"]["jk3" + mode.lower()]
+            entry = parent["variants"][v]
             for outcome, state in entry.get("status", {}).items():
                 counts = audit_counts[parent["area"]]
                 counts[state] += 1
@@ -586,10 +591,16 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
                   "The detailed function indexes, source links, ownership tables and per-outcome evidence are local "
                   "reports in `.tmp/sourcemap/`. The two campaign and multiplayer logs preserve historical observations. "
                   "Record new evidence by responsibility in the register and the affected subsystem.", "",
+                  "Run `--discover` to refresh `.tmp/sourcemap/discovery.json` and the linked review queue "
+                  "in `.tmp/sourcemap/discovery.md` independently of the live block check. "
+                  "The local file lists every eligible definition by variant, path, symbol and overload. "
+                  "Its queue groups pending definitions by file stem and function name. Candidate callers use "
+                  "unambiguous lexical names within one variant. Review the actual dispatch before assigning credit.", "",
                   "Edit the [register](../../tools/jkx/sourcemap.json). From the repository root with the local "
                   "reference trees and inventory parser dependencies installed, run", "",
                   "```text", "python tools/jkx/gameplay_inventory.py --write", "python tools/jkx/jk2mp_crosswalk.py --write",
-                  "python tools/jkx/sourcemap.py --check-blocks", "python tools/jkx/sourcemap.py --write", "python tools/jkx/sourcemap.py --check", "```", "",
+                  "python tools/jkx/sourcemap.py --discover", "python tools/jkx/sourcemap.py --check-blocks",
+                  "python tools/jkx/sourcemap.py --write", "python tools/jkx/sourcemap.py --check", "```", "",
                   "For the optional source map, use full local Git histories. If the Academy mirror is absent, "
                   "run `git clone --bare https://github.com/grayj/Jedi-Academy.git .tmp/references/academy-archive.git` "
                   "once. Run `python tools/jkx/sourcemap_browser.py` from the repository root. The existing Outcast "
@@ -645,10 +656,11 @@ def main():
         return
     blocks.require_bindings(register)
     if args.discover:
-        mapped, reviewed, *_ = evaluate(register, index, records)
-        found = discovery.classify(sys.modules[__name__], register, index, records, mapped, reviewed)
+        found = {}
+        evaluate(register, index, records, discovery_rows=found)
         inventory = discovery.export(sys.modules[__name__], register, found, pairs, index.calls)
         blocks.write_local("discovery.json", inventory)
+        publish(blocks.OUT / "discovery.md", discovery.review_queue(sys.modules[__name__], inventory), True)
         print(json.dumps(inventory["summary"], indent=2))
         return
     report = blocks.check(register, index)
