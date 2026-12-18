@@ -741,6 +741,11 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 - **JK3MP** · blocked. The Academy server allocates NPC client and vehicle backing data together. JKX uses actors independently of network player slots. A live MP vehicle owner is required to compare teardown of both allocations.
 
+Additional variants reviewed against `2909bd671`
+
+- **JK2SP** · implemented · `systems.npc-client-storage.sp.owner1` · `src/game/Game_local.cpp:idGameLocal::SpawnEntityDef@1`. MouseSpawner uses SpawnEntityDef to allocate a separate actor, invoking CreateInstance and CallSpawn (c54fdfc3e). RegisterEntity assigns a non-client slot for ordinary spawns. Actor state has entity lifetime and does not borrow a connected client.
+- **JK3SP** · implemented · `systems.npc-client-storage.sp.owner1` · `src/game/Game_local.cpp:idGameLocal::SpawnEntityDef@1`. CinematicSpawner::Event_Activate creates an idAI through SpawnEntityDef. The inherited CreateInstance and CallSpawn path owns each actor separately and jkxMount uses rvVehicleAnimated storage. Neither requires a network fake-client pool.
+
 ### Implementation systems-save-eligibility
 
 [Gate campaign saves on camera and delayed death state](#scope-systems-save-eligibility)

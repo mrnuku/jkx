@@ -4241,6 +4241,10 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 - **JK3MP** · partial · `saber.active-hilt.mp.owner1` · `src/game/jkx/jk3sp/weapon/Saber.inl:EquippedSaber`. PresentAdditionalBlades uses EquippedSaber for both slots, admitting mp_sabers on a network player. Other speed and attack consumers require separate comparison.
 
+Additional variants reviewed against `2909bd671`
+
+- **JK3SP** · partial · `saber.active-hilt.sp.owner1` · `src/game/jkx/jk3sp/weapon/Saber.inl:SaberStyleJK3`. jkxWeaponSaber::Think stores the style derived from sab_mask2 and the primary blade mask for UpdateAnimState (62ee35f41). RestrictsMovement reads both equipped definitions without checking each active mask. Per-hilt inactive restrictions remain unverified.
+
 ### Implementation saber-backflip-attack
 
 [Select a backward acrobatic attack](#scope-saber-backflip-attack)
@@ -4252,6 +4256,12 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 [Advance blade extension and retraction](#scope-saber-blade-length)
 
 - **JK3MP** · partial · `saber.blade-length.mp.owner1` · `src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::CurrentBladeLength`. SetBladeTravel and CurrentBladeLength advance an extension fraction used by PresentBlade. The extra blades share this clock instead of independent desired lengths.
+
+Additional variants reviewed against `2909bd671`
+
+- **JK2SP** · partial · `saber.blade-length.sp.owner1` · `src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::CurrentBladeLength`. PresentBlade drives SetBladeTravel and CurrentBladeLength. The full travel lasts 1000 ms in third person and 600/300 ms extending/retracting in first person. The distinct retail camera and in-flight transitions are not all established.
+- **JK2MP** · partial · `saber.blade-length.mp.owner2` · `src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::CurrentBladeLength`. PresentBlade uses the same camera-dependent 1000 or 600/300 ms travel clock as campaign play. It extends and clamps, but CG_AddSaberBlade starts at one unit and advances 0.05 units per ms independently of that camera policy.
+- **JK3SP** · partial · `saber.blade-length.sp.owner1` · `src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::CurrentBladeLength`. PresentBlade applies saberLength and the primary activation mask. PresentAdditionalBlades uses the same elapsed travel fraction across slots, without the retail separate desired length and transition for each blade.
 
 ### Implementation saber-broken-knockdown
 
@@ -4279,6 +4289,10 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 - **JK3SP** · partial · `saber.configuration-command.sp.owner2` · `src/game/jkx/jk3sp/weapon/Saber.inl:SaberCommandJK3`. SaberCommandJK3 routes equipment, blade mask and color edits to the active campaign actor. Confirm removal and invalid color behavior.
 - **JK3MP** · partial · `saber.configuration-command.mp.owner3` · `src/game/jkx/jk3mp/SaberLoadout.inl:SpawnSabersJK3MP`. SpawnToPoint accepts userinfo hilts and colors via SpawnSabersJK3MP. The selection binds only legal pairs. WP_SaberSetColor has no proven direct retail MP caller.
 
+Additional variants reviewed against `2909bd671`
+
+- **JK2MP** · missing. Bot setup can write color1, but SpawnSabersJK3MP alone consumes that userinfo. The Outcast tint path uses saberColor and a saber_color spawn argument instead of publishing the selected userinfo color to peers.
+
 ### Implementation saber-dead-hilt
 
 [Simulate a discarded multiplayer hilt](#scope-saber-dead-hilt)
@@ -4304,6 +4318,10 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 - **JK3SP** · partial · `saber.fall-sound.sp.owner1` · `src/game/jkx/weapon/SaberBlade.h:StepDroppedHilt`. LooseSaber and the player drop path call StepDroppedHilt, selecting one of three saber bounces after solid contact. No hilt-specific fallSound or sword sample fallback.
 
+Additional variants reviewed against `2909bd671`
+
+- **JK2SP** · implemented · `saber.fall-sound.sp.owner2` · `src/game/jkx/weapon/SaberBlade.h:StepDroppedHilt`. jkxWeaponSaber, jkxLooseSaber and jkxJedi call StepDroppedHilt. Solid impacts surviving HandleHiltImpact choose one of bounce1 through bounce3 at the impact point before either stopping or spinning (2818fa897). All three samples are staged.
+
 ### Implementation saber-grapple
 
 [Initiate and pair a grapple](#scope-saber-grapple)
@@ -4315,6 +4333,11 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 [Open and clear defensive saber state](#scope-saber-guard-eligibility)
 
 - **JK3SP** · partial · `saber.guard-eligibility.sp.owner1` · `src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::CanGuardHeldBlade`. CanGuardHeldBlade checks weapon state, flight, owner and visibility before accepting a guard. Obsolete directional block expiry still requires comparison.
+
+Additional variants reviewed against `2909bd671`
+
+- **JK2SP** · partial · `saber.guard-eligibility.sp.owner2` · `src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::SubmitBlade`. SubmitBlade combines the current move blocking class with player CanGuardHeldBlade or Jedi defense eligibility. A BLK_NO move cannot guard. Exact expiry of stale blocked responses across interruptions remains unverified.
+- **JK2MP, JK3MP** · partial · `saber.guard-eligibility.mp.owner1` · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::SaberBlockMove`. Blade contacts and thrown defense query SaberBlockMove. It rejects attacks, flight, hand actions, busy phases and the block deadline before defense and facing checks. RecordSaberGuard and QueueNetworkGuard propagate accepted responses. Remaining blocked-state clearing cases are unverified.
 
 ### Implementation saber-hilt-pickup
 
@@ -4333,6 +4356,10 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 [Resolve kick contact during an attack](#scope-saber-kick-contact)
 
 - **JK3SP, JK3MP** · missing. Kick move IDs and animation classification exist, but no G_KickSomeMofos limb contact and toss dispatcher is connected to player saber playback. Jump collisions and NPC kicks are separate.
+
+Additional variants reviewed against `2909bd671`
+
+- **JK2SP** · missing. SP UpdateAcrobatics traces a surface and updates the jumper velocity. It never deals the 10-point melee hit or throws the entity used for takeoff. ForceKickFlip is on the separate multiplayer player.
 
 ### Implementation saber-kick-selection
 
@@ -4364,6 +4391,12 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 [Choose an attack after parrying](#scope-saber-parry-counter)
 
 - **JK3SP** · partial · `saber.parry-counter.sp.owner1` · `src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Successor`. Player attack chains call Successor with guard and no return intent. PHASE_GUARD maps a parry endQuad to AttackMoveForQuad. Remaining special-input precedence and controlled NPC cases unverified.
+
+Additional variants reviewed against `2909bd671`
+
+- **JK2SP** · partial · `saber.parry-counter.sp.owner2` · `src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Successor`. AdvanceSaberAttack sends a chaining guard into Successor, which finds a cut starting at endQuad. The five player quadrants agree. The separate PM_NPCSaberAttackFromQuad decision for uncontrolled actors remains unverified.
+- **JK2MP** · partial · `saber.parry-counter.mp.owner1` · `src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Successor`. AdvanceSaberAttack reaches PHASE_GUARD in Successor. AttackMoveForQuad uses matching starts for every quadrant, while JK2MP swaps the upper diagonals, mapping TR to TL2BR and TL to TR2BL.
+- **JK3MP** · partial · `saber.parry-counter.mp.owner2` · `src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Successor`. AdvanceSaberAttack chains a guard via Successor. AttackMoveForQuad returns T2B, TR2BL, TL2BR, BR2TL and BL2TR from their corresponding end quadrants. The exact window for special requests replacing these counters remains unverified.
 
 ### Implementation saber-profile-attacks
 
@@ -4507,6 +4540,10 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 - **JK2MP, JK3MP** · partial · `saber.ready-pose.mp.owner1` · `src/game/jkx/gamesys/PlayerAnimation.inl:idPlayer::UpdateAnimState`. UpdateAnimState reads the active style for a grounded saber, selects fast, slow, dual or staff stance with a stand fallback and allows supported walking clips. Verify all holstered and transition windows.
 - **JK3SP** · partial · `saber.ready-pose.sp.owner2` · `src/game/jkx/gamesys/PlayerAnimation.inl:idPlayer::UpdateAnimState`. UpdateAnimState reads the active style for a grounded saber, selects fast, slow, dual or staff stance with a stand fallback and allows supported walking clips. Verify all holstered and transition windows.
 
+Additional variants reviewed against `2909bd671`
+
+- **JK2SP** · partial · `saber.ready-pose.sp.owner1` · `src/game/jkx/gamesys/PlayerAnimation.inl:idPlayer::UpdateAnimState`. UpdateAnimState reads saberStyle on an active grounded Outcast saber, picks fast, slow or stand and copies the pose to standing legs. The locomotion overrides and all return-to-ready windows remain unverified.
+
 ### Implementation saber-roll-stab
 
 [Convert an eligible roll into a stab](#scope-saber-roll-stab)
@@ -4531,6 +4568,10 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 [Distinguish a special request from a throw](#scope-saber-special-input)
 
 - **JK3SP** · partial · `saber.special-input.sp.owner1` · `src/game/jkx/jk3sp/weapon/Saber.inl:SpecialAttackJK3`. TryingKataAttackJK3 detects the combined buttons and SpecialAttackJK3 distinguishes kata, grounded spin and stab-down requests. Other special input combinations remain to compare.
+
+Additional variants reviewed against `2909bd671`
+
+- **JK3MP** · missing. TryingKataAttackJK3 explicitly admits JK3SP only (6aba22d4c). SelectSpecial returns through the multiplayer attack branch before SpecialAttackJK3. No MP kata competes with the throw request on simultaneous buttons.
 
 ### Implementation saber-splash
 
@@ -4558,6 +4599,12 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 - **JK3SP** · partial · `saber.swing-sound.sp.owner1` · `src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::PlaySwingSound`. Successful controller playback calls PlaySwingSound, choosing an Outcast sample range from style and move. Academy hilt-specific swing audio is not consulted.
 
+Additional variants reviewed against `2909bd671`
+
+- **JK2SP** · implemented · `saber.swing-sound.sp.owner2` · `src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::PlaySwingSound`. Play requires successful animation binding and blade length above one. PlaySwingSound selects 1–3 on strong starts or specials, 4–6 on medium swings and 7–9 on strong or Desann swings (a6ee35dc0). The converter aliases saberhup1 to saber_swing.
+- **JK2MP** · partial · `saber.swing-sound.mp.owner1` · `src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::PlaySwingSound`. The held controller emits a swing after binding the animation. PlaySwingSound uses SP style buckets and a strong windup cue instead of the MP EV_SABER_ATTACK draw over samples 1 through 8.
+- **JK3MP** · partial · `saber.swing-sound.mp.owner1` · `src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::PlaySwingSound`. The shared PlaySwingSound uses SP move and style buckets instead of the MP 1–8 event draw. It never consults the active Academy hilt swingSound override.
+
 ### Implementation saber-throw-knockdown
 
 [Knock down an intercepted thrown hilt](#scope-saber-throw-knockdown)
@@ -4571,6 +4618,11 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 - **JK3SP** · partial · `saber.trail-state.sp.owner1` · `src/game/jkx/weapon/SaberPresentation.cpp:jkxSaberPresentation::PresentTrail`. Blade presentation calls PresentTrail with active state and retains samples per presentation object. Compare per-blade duration and interruption against the retail activation deadlines.
 - **JK3MP** · partial · `saber.trail-state.mp.owner2` · `src/game/jkx/weapon/SaberPresentation.cpp:jkxSaberPresentation::PresentTrail`. Blade presentation calls PresentTrail with active state and retains samples per presentation object. Compare per-blade duration and interruption against the retail activation deadlines.
 
+Additional variants reviewed against `2909bd671`
+
+- **JK2SP** · partial · `saber.trail-state.sp.owner2` · `src/game/jkx/weapon/SaberPresentation.cpp:jkxSaberPresentation::PresentTrail`. PresentBlade enables the trail on a lit move outside NONE and START. PresentTrail clears inactive or discontinuous samples and records history at 16 ms intervals. It does not derive the active duration from move trailLength.
+- **JK2MP** · partial · `saber.trail-state.mp.owner1` · `src/game/jkx/weapon/SaberPresentation.cpp:jkxSaberPresentation::PresentTrail`. PresentBlade feeds PresentTrail a phase-derived active bit. Sample clearing handles position jumps and inactive moves but lacks the separate MP Speed, flight and two-second stale-history conditions.
+
 ### Implementation saber-transition-damage
 
 [Enable contact damage during transitions](#scope-saber-transition-damage)
@@ -4582,3 +4634,9 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 [Play a hilt collision sound on walls](#scope-saber-wall-sound)
 
 - **JK3SP** · missing. PresentContact selects saberhitwall or saberhit for a generic hit. There is no per-blade bounceSound then blockSound fallback for wall rebounds. Dropped-hilt audio is separate.
+
+Additional variants reviewed against `2909bd671`
+
+- **JK2SP** · partial · `saber.wall-sound.sp.owner1` · `src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::PresentContact`. PresentBlade calls PresentContact on new frames for the lit blade. It emits saberhitwall on world contact. The separate saberbounce variation from WP_SaberDamageTrace is absent.
+- **JK2MP** · partial · `saber.wall-sound.mp.owner1` · `src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::PresentContact`. PresentContact chooses saberhitwall for world impacts. nextContactTime delays the next cue by 95 ms while striking or 150 ms otherwise, instead of the MP 100 ms wall interval.
+- **JK3MP** · partial · `saber.wall-sound.mp.owner1` · `src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::PresentContact`. PresentContact emits saberhitwall on the primary trace. Its weapon-level 95/150 ms deadline is shared, without the MP 100 ms wall debounce for each blade.
