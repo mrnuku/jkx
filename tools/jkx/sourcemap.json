@@ -7050,6 +7050,231 @@
           "game/g_utils.c:TryUse"
         ]
       }
+    },
+    "systems.client-commands": {
+      "target": "systems.client-commands",
+      "reference": "jkx-systems-source-inventory.md#scope-systems-client-commands",
+      "definitions": {
+        "jk2mp": [
+          "game/g_cmds.c:ClientCommand",
+          "game/g_cmds.c:ClientNumberFromString",
+          "game/g_cmds.c:ConcatArgs",
+          "game/g_cmds.c:SanitizeString"
+        ],
+        "jk2sp": [
+          "game/g_cmds.cpp:ClientCommand",
+          "game/g_cmds.cpp:ClientNumberFromString",
+          "game/g_cmds.cpp:ConcatArgs",
+          "game/g_cmds.cpp:SanitizeString"
+        ],
+        "jk3mp": [
+          "game/g_cmds.c:ClientCommand",
+          "game/g_cmds.c:ClientNumberFromString",
+          "game/g_cmds.c:ConcatArgs",
+          "game/g_cmds.c:StringIsInteger",
+          "game/g_cmds.c:cmdcmp"
+        ],
+        "jk3sp": [
+          "game/g_cmds.cpp:ClientCommand",
+          "game/g_cmds.cpp:ClientNumberFromString",
+          "game/g_cmds.cpp:ConcatArgs",
+          "game/g_cmds.cpp:SanitizeString"
+        ]
+      }
+    },
+    "systems.cvar-registration": {
+      "target": "systems.cvar-registration",
+      "reference": "jkx-systems-source-inventory.md#scope-systems-cvar-registration",
+      "definitions": {
+        "jk2mp": [
+          "game/g_main.c:G_RegisterCvars"
+        ],
+        "jk2sp": [
+          "game/g_main.cpp:G_Cvar_Create",
+          "game/g_main.cpp:G_InitCvars"
+        ],
+        "jk3mp": [
+          "game/g_cvar.c:G_RegisterCvars"
+        ],
+        "jk3sp": [
+          "game/g_main.cpp:G_Cvar_Create",
+          "game/g_main.cpp:G_InitCvars"
+        ]
+      }
+    },
+    "systems.entity-occupancy": {
+      "target": "systems.entity-occupancy",
+      "reference": "jkx-systems-source-inventory.md#scope-systems-entity-occupancy",
+      "definitions": {
+        "jk2mp": [
+          "game/g_utils.c:G_EntitiesFree"
+        ],
+        "jk2sp": [
+          "game/g_main.cpp:ClearAllInUse",
+          "game/g_main.cpp:PInUse2"
+        ],
+        "jk3mp": [
+          "game/g_utils.c:G_EntitiesFree"
+        ],
+        "jk3sp": [
+          "game/g_main.cpp:ClearAllInUse"
+        ]
+      }
+    },
+    "systems.legacy-fix-switches": {
+      "target": "systems.legacy-fix-switches",
+      "reference": "jkx-systems-source-inventory.md#scope-systems-legacy-fix-switches",
+      "definitions": {
+        "jk3mp": [
+          "game/g_cvar.c:CVU_FixRunWalkAnims",
+          "game/g_cvar.c:CVU_FixSaberMoveData",
+          "game/g_cvar.c:CVU_FixWeaponAttackAnim",
+          "game/g_cvar.c:UpdateLegacyFixesConfigstring"
+        ]
+      }
+    },
+    "systems.level-shutdown": {
+      "target": "systems.level-shutdown",
+      "reference": "jkx-systems-source-inventory.md#scope-systems-level-shutdown",
+      "definitions": {
+        "jk2mp": [
+          "game/g_main.c:G_ShutdownGame"
+        ],
+        "jk2sp": [
+          "game/g_main.cpp:ShutdownGame"
+        ],
+        "jk3mp": [
+          "game/g_main.c:G_ShutdownGame"
+        ],
+        "jk3sp": [
+          "game/g_main.cpp:ShutdownGame"
+        ]
+      }
+    },
+    "systems.level-startup": {
+      "target": "systems.level-startup",
+      "reference": "jkx-systems-source-inventory.md#scope-systems-level-startup",
+      "definitions": {
+        "jk2mp": [
+          "game/g_main.c:G_InitGame"
+        ],
+        "jk2sp": [
+          "game/g_main.cpp:InitGame"
+        ],
+        "jk3mp": [
+          "game/g_main.c:G_InitGame"
+        ],
+        "jk3sp": [
+          "game/g_main.cpp:InitGame"
+        ]
+      }
+    },
+    "systems.npc-client-storage": {
+      "target": "systems.npc-client-storage",
+      "reference": "jkx-systems-source-inventory.md#scope-systems-npc-client-storage",
+      "definitions": {
+        "jk3mp": [
+          "game/g_utils.c:G_AllocateVehicleObject",
+          "game/g_utils.c:G_CleanAllFakeClients",
+          "game/g_utils.c:G_CreateFakeClient"
+        ]
+      }
+    },
+    "systems.save-eligibility": {
+      "target": "systems.save-eligibility",
+      "reference": "jkx-systems-source-inventory.md#scope-systems-save-eligibility",
+      "definitions": {
+        "jk2sp": [
+          "game/g_savegame.cpp:GameAllowedToSaveHere"
+        ],
+        "jk3sp": [
+          "game/g_savegame.cpp:GameAllowedToSaveHere"
+        ]
+      }
+    },
+    "systems.server-commands": {
+      "target": "systems.server-commands",
+      "reference": "jkx-systems-source-inventory.md#scope-systems-server-commands",
+      "definitions": {
+        "jk2mp": [
+          "game/g_svcmds.c:ClientForString",
+          "game/g_svcmds.c:ConsoleCommand"
+        ],
+        "jk2sp": [
+          "game/g_svcmds.cpp:ClientForString",
+          "game/g_svcmds.cpp:ConsoleCommand",
+          "game/g_svcmds.cpp:svcmdcmp"
+        ],
+        "jk3mp": [
+          "game/g_svcmds.c:ClientForString",
+          "game/g_svcmds.c:ConsoleCommand",
+          "game/g_svcmds.c:svcmdcmp"
+        ],
+        "jk3sp": [
+          "game/g_svcmds.cpp:ConsoleCommand",
+          "game/g_svcmds.cpp:svcmdcmp"
+        ]
+      }
+    },
+    "systems.timer-cleanup": {
+      "target": "systems.timer-cleanup",
+      "reference": "jkx-systems-source-inventory.md#scope-systems-timer-cleanup",
+      "definitions": {
+        "jk2sp": [
+          "game/G_Timer.cpp:TIMER_Clear@1",
+          "game/G_Timer.cpp:TIMER_Clear@2",
+          "game/G_Timer.cpp:TIMER_Clear@3",
+          "game/G_Timer.cpp:TIMER_GetNew",
+          "game/G_Timer.cpp:TIMER_Remove",
+          "game/G_Timer.cpp:TIMER_RemoveHelper"
+        ],
+        "jk3mp": [
+          "game/g_timer.c:TIMER_Clear",
+          "game/g_timer.c:TIMER_GetNew",
+          "game/g_timer.c:TIMER_Remove",
+          "game/g_timer.c:TIMER_RemoveHelper"
+        ],
+        "jk3sp": [
+          "game/G_Timer.cpp:TIMER_Clear@1",
+          "game/G_Timer.cpp:TIMER_Clear@2",
+          "game/G_Timer.cpp:TIMER_GetNew",
+          "game/G_Timer.cpp:TIMER_Remove",
+          "game/G_Timer.cpp:TIMER_RemoveHelper"
+        ]
+      }
+    },
+    "systems.timer-expiry": {
+      "target": "systems.timer-expiry",
+      "reference": "jkx-systems-source-inventory.md#scope-systems-timer-expiry",
+      "definitions": {
+        "jk2sp": [
+          "game/G_Timer.cpp:TIMER_Done",
+          "game/G_Timer.cpp:TIMER_Done2",
+          "game/G_Timer.cpp:TIMER_Exists",
+          "game/G_Timer.cpp:TIMER_Get",
+          "game/G_Timer.cpp:TIMER_GetExisting",
+          "game/G_Timer.cpp:TIMER_Set",
+          "game/G_Timer.cpp:TIMER_Start"
+        ],
+        "jk3mp": [
+          "game/g_timer.c:TIMER_Done",
+          "game/g_timer.c:TIMER_Done2",
+          "game/g_timer.c:TIMER_Exists",
+          "game/g_timer.c:TIMER_Get",
+          "game/g_timer.c:TIMER_GetExisting",
+          "game/g_timer.c:TIMER_Set",
+          "game/g_timer.c:TIMER_Start"
+        ],
+        "jk3sp": [
+          "game/G_Timer.cpp:TIMER_Done",
+          "game/G_Timer.cpp:TIMER_Done2",
+          "game/G_Timer.cpp:TIMER_Exists",
+          "game/G_Timer.cpp:TIMER_Get",
+          "game/G_Timer.cpp:TIMER_GetExisting",
+          "game/G_Timer.cpp:TIMER_Set",
+          "game/G_Timer.cpp:TIMER_Start"
+        ]
+      }
     }
   },
   "reverseDiscovery": [
@@ -30659,58 +30884,6 @@
       "parent": "npc.aim"
     },
     {
-      "disposition": "new",
-      "reason": "Distinguish a missing timer from an expired timer. Done admits absence and Done2 rejects it. Compare the strict deadline before permitting restart.",
-      "evidence": "jkx-systems-source-inventory.md#retail-first-services",
-      "definitions": [
-        "jk2sp/game/G_Timer.cpp:TIMER_Done",
-        "jk2sp/game/G_Timer.cpp:TIMER_Done2",
-        "jk2sp/game/G_Timer.cpp:TIMER_Exists",
-        "jk2sp/game/G_Timer.cpp:TIMER_Get",
-        "jk2sp/game/G_Timer.cpp:TIMER_GetExisting",
-        "jk2sp/game/G_Timer.cpp:TIMER_Set",
-        "jk2sp/game/G_Timer.cpp:TIMER_Start",
-        "jk3mp/game/g_timer.c:TIMER_Done",
-        "jk3mp/game/g_timer.c:TIMER_Done2",
-        "jk3mp/game/g_timer.c:TIMER_Exists",
-        "jk3mp/game/g_timer.c:TIMER_Get",
-        "jk3mp/game/g_timer.c:TIMER_GetExisting",
-        "jk3mp/game/g_timer.c:TIMER_Set",
-        "jk3mp/game/g_timer.c:TIMER_Start",
-        "jk3sp/game/G_Timer.cpp:TIMER_Done",
-        "jk3sp/game/G_Timer.cpp:TIMER_Done2",
-        "jk3sp/game/G_Timer.cpp:TIMER_Exists",
-        "jk3sp/game/G_Timer.cpp:TIMER_Get",
-        "jk3sp/game/G_Timer.cpp:TIMER_GetExisting",
-        "jk3sp/game/G_Timer.cpp:TIMER_Set",
-        "jk3sp/game/G_Timer.cpp:TIMER_Start"
-      ],
-      "proposal": "systems.timer-expiry"
-    },
-    {
-      "disposition": "new",
-      "reason": "Remove per-entity timer entries on explicit removal or slot reset so a later occupant cannot inherit a deadline.",
-      "evidence": "jkx-systems-source-inventory.md#retail-first-services",
-      "definitions": [
-        "jk2sp/game/G_Timer.cpp:TIMER_Clear@1",
-        "jk2sp/game/G_Timer.cpp:TIMER_Clear@2",
-        "jk2sp/game/G_Timer.cpp:TIMER_Clear@3",
-        "jk2sp/game/G_Timer.cpp:TIMER_GetNew",
-        "jk2sp/game/G_Timer.cpp:TIMER_Remove",
-        "jk2sp/game/G_Timer.cpp:TIMER_RemoveHelper",
-        "jk3mp/game/g_timer.c:TIMER_Clear",
-        "jk3mp/game/g_timer.c:TIMER_GetNew",
-        "jk3mp/game/g_timer.c:TIMER_Remove",
-        "jk3mp/game/g_timer.c:TIMER_RemoveHelper",
-        "jk3sp/game/G_Timer.cpp:TIMER_Clear@1",
-        "jk3sp/game/G_Timer.cpp:TIMER_Clear@2",
-        "jk3sp/game/G_Timer.cpp:TIMER_GetNew",
-        "jk3sp/game/G_Timer.cpp:TIMER_Remove",
-        "jk3sp/game/G_Timer.cpp:TIMER_RemoveHelper"
-      ],
-      "proposal": "systems.timer-cleanup"
-    },
-    {
       "disposition": "supporting",
       "reason": "Count the active timer records for the campaign archive before writing per-entity deadlines.",
       "evidence": "jkx-systems-source-inventory.md#retail-first-services",
@@ -30719,16 +30892,6 @@
         "jk3sp/game/G_Timer.cpp:TIMER_GetCount"
       ],
       "parent": "systems.save"
-    },
-    {
-      "disposition": "new",
-      "reason": "Reject a campaign save while a camera owns the scene or the deferred player kill timer is active.",
-      "evidence": "jkx-systems-source-inventory.md#retail-first-services",
-      "definitions": [
-        "jk2sp/game/g_savegame.cpp:GameAllowedToSaveHere",
-        "jk3sp/game/g_savegame.cpp:GameAllowedToSaveHere"
-      ],
-      "proposal": "systems.save-eligibility"
     },
     {
       "disposition": "excluded",
@@ -40626,31 +40789,6 @@
       ]
     },
     {
-      "disposition": "new",
-      "reason": "ClientCommand identifies a client request and resolves argument text and recipients for the command handlers. This is independent of movement input.",
-      "evidence": "jkx-network-source-inventory.md#retail-first-netplay",
-      "definitions": [
-        "jk2mp/game/g_cmds.c:ClientCommand",
-        "jk2mp/game/g_cmds.c:ClientNumberFromString",
-        "jk2mp/game/g_cmds.c:ConcatArgs",
-        "jk2mp/game/g_cmds.c:SanitizeString",
-        "jk2sp/game/g_cmds.cpp:ClientCommand",
-        "jk2sp/game/g_cmds.cpp:ClientNumberFromString",
-        "jk2sp/game/g_cmds.cpp:ConcatArgs",
-        "jk2sp/game/g_cmds.cpp:SanitizeString",
-        "jk3mp/game/g_cmds.c:ClientCommand",
-        "jk3mp/game/g_cmds.c:ClientNumberFromString",
-        "jk3mp/game/g_cmds.c:ConcatArgs",
-        "jk3mp/game/g_cmds.c:StringIsInteger",
-        "jk3mp/game/g_cmds.c:cmdcmp",
-        "jk3sp/game/g_cmds.cpp:ClientCommand",
-        "jk3sp/game/g_cmds.cpp:ClientNumberFromString",
-        "jk3sp/game/g_cmds.cpp:ConcatArgs",
-        "jk3sp/game/g_cmds.cpp:SanitizeString"
-      ],
-      "proposal": "systems.client-commands"
-    },
-    {
       "disposition": "supporting",
       "reason": "Reject addbot issued by an Academy game client. Server-side administration remains separate.",
       "evidence": "jkx-network-source-inventory.md#retail-first-netplay",
@@ -41155,24 +41293,6 @@
       "definitions": [
         "jk3mp/game/g_cmds.c:StandardSetBodyAnim"
       ]
-    },
-    {
-      "disposition": "new",
-      "reason": "ConsoleCommand handles server-side command dispatch and server client lookup separately from player movement and user commands.",
-      "evidence": "jkx-network-source-inventory.md#retail-first-netplay",
-      "definitions": [
-        "jk2mp/game/g_svcmds.c:ClientForString",
-        "jk2mp/game/g_svcmds.c:ConsoleCommand",
-        "jk2sp/game/g_svcmds.cpp:ClientForString",
-        "jk2sp/game/g_svcmds.cpp:ConsoleCommand",
-        "jk2sp/game/g_svcmds.cpp:svcmdcmp",
-        "jk3mp/game/g_svcmds.c:ClientForString",
-        "jk3mp/game/g_svcmds.c:ConsoleCommand",
-        "jk3mp/game/g_svcmds.c:svcmdcmp",
-        "jk3sp/game/g_svcmds.cpp:ConsoleCommand",
-        "jk3sp/game/g_svcmds.cpp:svcmdcmp"
-      ],
-      "proposal": "systems.server-commands"
     },
     {
       "disposition": "excluded",
@@ -45714,19 +45834,6 @@
       ]
     },
     {
-      "disposition": "new",
-      "reason": "Slot clearing, availability and capacity checks condition allocation before an entity starts thinking.",
-      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
-      "definitions": [
-        "jk2mp/game/g_utils.c:G_EntitiesFree",
-        "jk2sp/game/g_main.cpp:ClearAllInUse",
-        "jk2sp/game/g_main.cpp:PInUse2",
-        "jk3mp/game/g_utils.c:G_EntitiesFree",
-        "jk3sp/game/g_main.cpp:ClearAllInUse"
-      ],
-      "proposal": "systems.entity-occupancy"
-    },
-    {
       "disposition": "excluded",
       "reason": "Time, model storage, process cleanup and game export glue. Follow dispatched game functions for decisions.",
       "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
@@ -45815,56 +45922,6 @@
         "jk3sp/game/g_main.cpp:G_GameSpawnRMGEntity"
       ],
       "proposal": "world.random-map-spawn"
-    },
-    {
-      "disposition": "new",
-      "reason": "Game initialization orders level state setup and world population before the frame loop.",
-      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
-      "definitions": [
-        "jk2mp/game/g_main.c:G_InitGame",
-        "jk2sp/game/g_main.cpp:InitGame",
-        "jk3mp/game/g_main.c:G_InitGame",
-        "jk3sp/game/g_main.cpp:InitGame"
-      ],
-      "proposal": "systems.level-startup"
-    },
-    {
-      "disposition": "new",
-      "reason": "Shutdown releases level state and runs mode-specific cleanup independently of next-map selection.",
-      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
-      "definitions": [
-        "jk2mp/game/g_main.c:G_ShutdownGame",
-        "jk2sp/game/g_main.cpp:ShutdownGame",
-        "jk3mp/game/g_main.c:G_ShutdownGame",
-        "jk3sp/game/g_main.cpp:ShutdownGame"
-      ],
-      "proposal": "systems.level-shutdown"
-    },
-    {
-      "disposition": "new",
-      "reason": "Game startup installs defaults and flags before later changes are observed.",
-      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
-      "definitions": [
-        "jk2mp/game/g_main.c:G_RegisterCvars",
-        "jk2sp/game/g_main.cpp:G_Cvar_Create",
-        "jk2sp/game/g_main.cpp:G_InitCvars",
-        "jk3mp/game/g_cvar.c:G_RegisterCvars",
-        "jk3sp/game/g_main.cpp:G_Cvar_Create",
-        "jk3sp/game/g_main.cpp:G_InitCvars"
-      ],
-      "proposal": "systems.cvar-registration"
-    },
-    {
-      "disposition": "new",
-      "reason": "OpenJK compatibility callbacks change shared animation or saber data and advertise fix settings. Compare separately with release defaults.",
-      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
-      "definitions": [
-        "jk3mp/game/g_cvar.c:CVU_FixRunWalkAnims",
-        "jk3mp/game/g_cvar.c:CVU_FixSaberMoveData",
-        "jk3mp/game/g_cvar.c:CVU_FixWeaponAttackAnim",
-        "jk3mp/game/g_cvar.c:UpdateLegacyFixesConfigstring"
-      ],
-      "proposal": "systems.legacy-fix-switches"
     },
     {
       "disposition": "new",
@@ -46145,17 +46202,6 @@
         "jk3sp/game/g_utils.cpp:removeBoltSurface"
       ],
       "proposal": "presentation.bolt-surface-removal"
-    },
-    {
-      "disposition": "new",
-      "reason": "Manage backing client and vehicle objects for non-player entities across allocation and teardown.",
-      "evidence": "jkx-systems-source-inventory.md#retail-first-lifecycle",
-      "definitions": [
-        "jk3mp/game/g_utils.c:G_AllocateVehicleObject",
-        "jk3mp/game/g_utils.c:G_CleanAllFakeClients",
-        "jk3mp/game/g_utils.c:G_CreateFakeClient"
-      ],
-      "proposal": "systems.npc-client-storage"
     },
     {
       "disposition": "excluded",
@@ -1017676,6 +1017722,837 @@
           "reviewed": [
             "game/NPC_AI_Jedi.c:Jedi_Attack"
           ]
+        }
+      }
+    },
+    {
+      "id": "systems.client-commands",
+      "area": "systems",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Dispatch client console requests and resolve player arguments"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-client-commands",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_cmds.cpp:ClientCommand",
+            "game/g_cmds.cpp:ClientNumberFromString",
+            "game/g_cmds.cpp:ConcatArgs",
+            "game/g_cmds.cpp:SanitizeString"
+          ],
+          "notes": "ClientCommand identifies a client request and resolves argument text and recipients for the command handlers. This is independent of movement input.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-client-commands",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_cmds.c:ClientCommand",
+            "game/g_cmds.c:ClientNumberFromString",
+            "game/g_cmds.c:ConcatArgs",
+            "game/g_cmds.c:SanitizeString"
+          ],
+          "notes": "ClientCommand identifies a client request and resolves argument text and recipients for the command handlers. This is independent of movement input.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-client-commands",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_cmds.cpp:ClientCommand",
+            "game/g_cmds.cpp:ClientNumberFromString",
+            "game/g_cmds.cpp:ConcatArgs",
+            "game/g_cmds.cpp:SanitizeString"
+          ],
+          "notes": "ClientCommand identifies a client request and resolves argument text and recipients for the command handlers. This is independent of movement input.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-client-commands",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_cmds.c:ClientCommand",
+            "game/g_cmds.c:ClientNumberFromString",
+            "game/g_cmds.c:ConcatArgs",
+            "game/g_cmds.c:StringIsInteger",
+            "game/g_cmds.c:cmdcmp"
+          ],
+          "notes": "ClientCommand identifies a client request and resolves argument text and recipients for the command handlers. This is independent of movement input.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "systems.cvar-registration",
+      "area": "systems",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Register gameplay defaults and cvar flags"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-cvar-registration",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_main.cpp:G_Cvar_Create",
+            "game/g_main.cpp:G_InitCvars"
+          ],
+          "notes": "Game startup installs defaults and flags before later changes are observed.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-cvar-registration",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_main.c:G_RegisterCvars"
+          ],
+          "notes": "Game startup installs defaults and flags before later changes are observed.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-cvar-registration",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_main.cpp:G_Cvar_Create",
+            "game/g_main.cpp:G_InitCvars"
+          ],
+          "notes": "Game startup installs defaults and flags before later changes are observed.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-cvar-registration",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_cvar.c:G_RegisterCvars"
+          ],
+          "notes": "Game startup installs defaults and flags before later changes are observed.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "systems.entity-occupancy",
+      "area": "systems",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Reset entity occupancy and test available slots"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-entity-occupancy",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_main.cpp:ClearAllInUse",
+            "game/g_main.cpp:PInUse2"
+          ],
+          "notes": "Slot clearing, availability and capacity checks condition allocation before an entity starts thinking.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-entity-occupancy",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_utils.c:G_EntitiesFree"
+          ],
+          "notes": "Slot clearing, availability and capacity checks condition allocation before an entity starts thinking.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-entity-occupancy",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_main.cpp:ClearAllInUse"
+          ],
+          "notes": "Slot clearing, availability and capacity checks condition allocation before an entity starts thinking.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-entity-occupancy",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_utils.c:G_EntitiesFree"
+          ],
+          "notes": "Slot clearing, availability and capacity checks condition allocation before an entity starts thinking.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "systems.legacy-fix-switches",
+      "area": "systems",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Publish OpenJK legacy animation and saber fixes"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-legacy-fix-switches",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "The comparison is specific to the OpenJK Academy multiplayer legacy-fix configstring."
+        },
+        "jk2mp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-legacy-fix-switches",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "The comparison is specific to the OpenJK Academy multiplayer legacy-fix configstring."
+        },
+        "jk3sp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-legacy-fix-switches",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "The comparison is specific to the OpenJK Academy multiplayer legacy-fix configstring."
+        },
+        "jk3mp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-legacy-fix-switches",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_cvar.c:CVU_FixRunWalkAnims",
+            "game/g_cvar.c:CVU_FixSaberMoveData",
+            "game/g_cvar.c:CVU_FixWeaponAttackAnim",
+            "game/g_cvar.c:UpdateLegacyFixesConfigstring"
+          ],
+          "notes": "OpenJK compatibility callbacks change shared animation or saber data and advertise fix settings. Compare separately with release defaults.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "systems.level-shutdown",
+      "area": "systems",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Release level-owned state on shutdown"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-level-shutdown",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_main.cpp:ShutdownGame"
+          ],
+          "notes": "Shutdown releases level state and runs mode-specific cleanup independently of next-map selection.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-level-shutdown",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_main.c:G_ShutdownGame"
+          ],
+          "notes": "Shutdown releases level state and runs mode-specific cleanup independently of next-map selection.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-level-shutdown",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_main.cpp:ShutdownGame"
+          ],
+          "notes": "Shutdown releases level state and runs mode-specific cleanup independently of next-map selection.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-level-shutdown",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_main.c:G_ShutdownGame"
+          ],
+          "notes": "Shutdown releases level state and runs mode-specific cleanup independently of next-map selection.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "systems.level-startup",
+      "area": "systems",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Order level initialization before world population"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-level-startup",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_main.cpp:InitGame"
+          ],
+          "notes": "Game initialization orders level state setup and world population before the frame loop.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-level-startup",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_main.c:G_InitGame"
+          ],
+          "notes": "Game initialization orders level state setup and world population before the frame loop.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-level-startup",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_main.cpp:InitGame"
+          ],
+          "notes": "Game initialization orders level state setup and world population before the frame loop.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-level-startup",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_main.c:G_InitGame"
+          ],
+          "notes": "Game initialization orders level state setup and world population before the frame loop.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "systems.npc-client-storage",
+      "area": "systems",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Manage server-side client storage for Academy NPCs and vehicles"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-npc-client-storage",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "Compare actor backing storage with Academy MP fake clients before attributing the same lifecycle.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-npc-client-storage",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "Compare actor backing storage with Academy MP fake clients before attributing the same lifecycle.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-npc-client-storage",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "Compare actor backing storage with Academy MP fake clients before attributing the same lifecycle.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-npc-client-storage",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_utils.c:G_AllocateVehicleObject",
+            "game/g_utils.c:G_CleanAllFakeClients",
+            "game/g_utils.c:G_CreateFakeClient"
+          ],
+          "notes": "Manage backing client and vehicle objects for non-player entities across allocation and teardown.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "systems.save-eligibility",
+      "area": "systems",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Gate campaign saves on camera and delayed death state"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-save-eligibility",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_savegame.cpp:GameAllowedToSaveHere"
+          ],
+          "notes": "Reject a campaign save while a camera owns the scene or the deferred player kill timer is active.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-save-eligibility",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Multiplayer match continuity uses session and snapshot state without the campaign save gate."
+        },
+        "jk3sp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-save-eligibility",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_savegame.cpp:GameAllowedToSaveHere"
+          ],
+          "notes": "Reject a campaign save while a camera owns the scene or the deferred player kill timer is active.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-save-eligibility",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Multiplayer match continuity uses session and snapshot state without the campaign save gate."
+        }
+      }
+    },
+    {
+      "id": "systems.server-commands",
+      "area": "systems",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Route server console commands and resolve command subjects"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-server-commands",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_svcmds.cpp:ClientForString",
+            "game/g_svcmds.cpp:ConsoleCommand",
+            "game/g_svcmds.cpp:svcmdcmp"
+          ],
+          "notes": "ConsoleCommand handles server-side command dispatch and server client lookup separately from player movement and user commands.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-server-commands",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_svcmds.c:ClientForString",
+            "game/g_svcmds.c:ConsoleCommand"
+          ],
+          "notes": "ConsoleCommand handles server-side command dispatch and server client lookup separately from player movement and user commands.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-server-commands",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_svcmds.cpp:ConsoleCommand",
+            "game/g_svcmds.cpp:svcmdcmp"
+          ],
+          "notes": "ConsoleCommand handles server-side command dispatch and server client lookup separately from player movement and user commands.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-server-commands",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_svcmds.c:ClientForString",
+            "game/g_svcmds.c:ConsoleCommand",
+            "game/g_svcmds.c:svcmdcmp"
+          ],
+          "notes": "ConsoleCommand handles server-side command dispatch and server client lookup separately from player movement and user commands.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "systems.timer-cleanup",
+      "area": "systems",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Clear named timers when the owning entity resets"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-timer-cleanup",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/G_Timer.cpp:TIMER_Clear@1",
+            "game/G_Timer.cpp:TIMER_Clear@2",
+            "game/G_Timer.cpp:TIMER_Clear@3",
+            "game/G_Timer.cpp:TIMER_GetNew",
+            "game/G_Timer.cpp:TIMER_Remove",
+            "game/G_Timer.cpp:TIMER_RemoveHelper"
+          ],
+          "notes": "Remove per-entity timer entries on explicit removal or slot reset so a later occupant cannot inherit a deadline.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-timer-cleanup",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "Verify equivalent per-entity timer cleanup in the Outcast server independently of client respawn time.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-timer-cleanup",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/G_Timer.cpp:TIMER_Clear@1",
+            "game/G_Timer.cpp:TIMER_Clear@2",
+            "game/G_Timer.cpp:TIMER_GetNew",
+            "game/G_Timer.cpp:TIMER_Remove",
+            "game/G_Timer.cpp:TIMER_RemoveHelper"
+          ],
+          "notes": "Remove per-entity timer entries on explicit removal or slot reset so a later occupant cannot inherit a deadline.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-timer-cleanup",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_timer.c:TIMER_Clear",
+            "game/g_timer.c:TIMER_GetNew",
+            "game/g_timer.c:TIMER_Remove",
+            "game/g_timer.c:TIMER_RemoveHelper"
+          ],
+          "notes": "Remove per-entity timer entries on explicit removal or slot reset so a later occupant cannot inherit a deadline.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "systems.timer-expiry",
+      "area": "systems",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Test named deadlines and admit timer restarts"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-timer-expiry",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/G_Timer.cpp:TIMER_Done",
+            "game/G_Timer.cpp:TIMER_Done2",
+            "game/G_Timer.cpp:TIMER_Exists",
+            "game/G_Timer.cpp:TIMER_Get",
+            "game/G_Timer.cpp:TIMER_GetExisting",
+            "game/G_Timer.cpp:TIMER_Set",
+            "game/G_Timer.cpp:TIMER_Start"
+          ],
+          "notes": "Distinguish a missing timer from an expired timer. Done admits absence and Done2 rejects it. Compare the strict deadline before permitting restart.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-timer-expiry",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "Trace Outcast server deadline checks before assigning equivalent missing-key behavior.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-timer-expiry",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/G_Timer.cpp:TIMER_Done",
+            "game/G_Timer.cpp:TIMER_Done2",
+            "game/G_Timer.cpp:TIMER_Exists",
+            "game/G_Timer.cpp:TIMER_Get",
+            "game/G_Timer.cpp:TIMER_GetExisting",
+            "game/G_Timer.cpp:TIMER_Set",
+            "game/G_Timer.cpp:TIMER_Start"
+          ],
+          "notes": "Distinguish a missing timer from an expired timer. Done admits absence and Done2 rejects it. Compare the strict deadline before permitting restart.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-timer-expiry",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_timer.c:TIMER_Done",
+            "game/g_timer.c:TIMER_Done2",
+            "game/g_timer.c:TIMER_Exists",
+            "game/g_timer.c:TIMER_Get",
+            "game/g_timer.c:TIMER_GetExisting",
+            "game/g_timer.c:TIMER_Set",
+            "game/g_timer.c:TIMER_Start"
+          ],
+          "notes": "Distinguish a missing timer from an expired timer. Done admits absence and Done2 rejects it. Compare the strict deadline before permitting restart.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
         }
       }
     }
