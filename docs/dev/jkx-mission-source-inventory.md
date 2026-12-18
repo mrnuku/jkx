@@ -1041,8 +1041,10 @@ JKX caller evidence in `reverseDiscovery` under `mission.runner-switch` covers `
 After exit selection JKX alternates Q4 channels only on successful playback. The index includes both playback updates in the shared SP client.
 
 - **JK2SP** · applies · OpenJK builds the client mixer for both campaigns. S_UpdateBackgroundTrack updates the active and outgoing tracks and the inner update applies the fade volume. `client/snd_dma.cpp:S_UpdateBackgroundTrack`, `client/snd_dma.cpp:S_UpdateBackgroundTrack_Actual`
+  - JKX `bfbc90e79` · partial · Raven and OpenJK use a one-second linear gain ramp for ordinary changes. JKX alternates Q4 channels and FadeDB converts to gain before interpolation. The death cue starts at full volume in S_SwitchDynamicTracks, whereas Play fades every incoming cue up from -60 dB. The native loop also lacks the retail rewind overlap. `mission.score-crossfade.sp.decision`
 - **JK2MP** · excluded · Outcast MP plays the CS_MUSIC intro and loop without the campaign threat controller.
 - **JK3SP** · applies · OpenJK builds the client mixer for both campaigns. S_UpdateBackgroundTrack updates the active and outgoing tracks and the inner update applies the fade volume. `client/snd_dma.cpp:S_UpdateBackgroundTrack`, `client/snd_dma.cpp:S_UpdateBackgroundTrack_Actual`
+  - JKX `bfbc90e79` · partial · Raven and OpenJK use a one-second linear gain ramp for ordinary changes. JKX alternates Q4 channels and FadeDB converts to gain before interpolation. The death cue starts at full volume in S_SwitchDynamicTracks, whereas Play fades every incoming cue up from -60 dB. The native loop also lacks the retail rewind overlap. `mission.score-crossfade.sp.decision`
 - **JK3MP** · excluded · Academy MP map music does not run G_DynamicMusicUpdate.
 
 JKX caller evidence in `reverseDiscovery` under `mission.score-crossfade` covers `jk2sp`, `jk3sp`.
@@ -1054,8 +1056,10 @@ JKX caller evidence in `reverseDiscovery` under `mission.score-crossfade` covers
 JKX PassedExit checks the loop seam and 300 ms window. The index includes the shared client/snd_music.cpp cue decision.
 
 - **JK2SP** · applies · The shared SP music engine tests elapsed playback against authored exits and returns the transition and destination entry time. `client/snd_music.cpp:Music_AllowedToTransition`
+  - JKX `bfbc90e79` · partial · DynamicMusicUpdate consumes PassedExit and reads the cue and destination offset from the map profile. Both Raven releases and OpenJK accept a marker up to 300 ms ahead or behind playback to tolerate slow frames. JKX selects the most recent past marker by simulation time, including across a loop seam. At 100 ms before an isolated marker only Raven and OpenJK admit it. `mission.score-exit.sp.decision`
 - **JK2MP** · excluded · Outcast MP plays the CS_MUSIC intro and loop without the campaign threat controller.
 - **JK3SP** · applies · The shared SP music engine tests elapsed playback against authored exits and returns the transition and destination entry time. `client/snd_music.cpp:Music_AllowedToTransition`
+  - JKX `bfbc90e79` · partial · DynamicMusicUpdate consumes PassedExit and reads the cue and destination offset from the map profile. Both Raven releases and OpenJK accept a marker up to 300 ms ahead or behind playback to tolerate slow frames. JKX selects the most recent past marker by simulation time, including across a loop seam. At 100 ms before an isolated marker only Raven and OpenJK admit it. `mission.score-exit.sp.decision`
 - **JK3MP** · excluded · Academy MP map music does not run G_DynamicMusicUpdate.
 
 JKX caller evidence in `reverseDiscovery` under `mission.score-exit` covers `jk2sp`, `jk3sp`.
