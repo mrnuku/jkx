@@ -4724,13 +4724,13 @@ Additional variants reviewed against `2909bd671`
 
 [Report connection and transfer progress](#scope-presentation-connection-progress)
 
-- **JK3SP** · blocked. AsyncClient.cpp hands transfers to idSessionLocal::DownloadProgressBox in framework/Session_menu.cpp. The progress and connect screen owners are outside the gameplay source index.
+- **JK3SP** · blocked. AsyncClient forwards network transfer progress to DownloadProgressBox. No equivalent SP campaign connection or map-loading callback has been verified.
 - **JK2MP** · partial · `presentation.connection-progress.mp.native`. AsyncClient.cpp forwards transfer progress to idSessionLocal::DownloadProgressBox in Session_menu.cpp (c5cc2b3fe). That engine path is a concrete adapter for downloads, separate from retail map screenshots, connect pages and their cancellation keys.
 - **JK3MP** · partial · `presentation.connection-progress.mp.native`. AsyncClient.cpp forwards transfer progress to idSessionLocal::DownloadProgressBox in Session_menu.cpp (c5cc2b3fe). That engine path is a concrete adapter for downloads, separate from retail map screenshots, connect pages and their cancellation keys.
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2SP** · blocked. AsyncClient.cpp hands transfers to idSessionLocal::DownloadProgressBox in framework/Session_menu.cpp. The progress and connect screen owners are outside the gameplay source index.
+- **JK2SP** · blocked. AsyncClient forwards network transfer progress to DownloadProgressBox. No equivalent SP campaign connection or map-loading callback has been verified.
 
 ### Implementation presentation-continuous-effects
 
@@ -4845,7 +4845,7 @@ Additional variants reviewed against `2909bd671`
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2MP, JK3MP** · blocked. The active disruptor tracer supplies one line width. Verifying independently animated start and end radii needs an MP-bound cylinder declaration and renderer consumer outside the indexed beam path.
+- **JK2MP, JK3MP** · blocked. BSE beam and line effects have endpoint and width controls. The converter lacks a traced binding of the two independently animated end radii to a cylinder renderer.
 
 ### Implementation presentation-effect-death
 
@@ -5008,7 +5008,7 @@ Additional variants reviewed against `2909bd671`
 [Scale blast feedback by distance](#scope-presentation-explosion-view)
 
 - **JK2SP** · partial · `presentation.explosion-view.sp.owner1` · `src/tools/q3converter/Q3Convert.cpp:ExportJK2PostHallTrail`. The converted hall trail adds 50 ms of attenuated shake over 200 units. BSE SEG_SHAKE forwards origin attenuation to StartViewEffect. This concrete blast path does not cover every weapon explosion.
-- **JK2MP, JK3MP** · blocked. StartViewEffect handles BSE attenuation and CalculateShake mixes audible sources, but the verified repeater impact is a sprite. An MP blast declaration emitting a distance-attenuated view segment is still required.
+- **JK2MP, JK3MP** · missing. MP thermals invoke PlayDetonateEffect (6610c63fc). The bound medium.fx requests a 0.7 s shake attenuated over 200–600 units. rvSegment::Check forwards scale to idGameLocal::StartViewEffect, which gates SetShakeParms to SP even in Q4 9453fe45b. MP VRBlastPulse cannot shake the screen. An MP thermal has authored attenuation but the player view never receives the shake. VR controller feedback is separate. This supersedes the earlier missing-declaration blocker.
 - **JK3SP** · partial · `presentation.explosion-view.sp.owner2` · `src/tools/q3converter/Q3VehicleEffects.inl:VehicleFlash`. The vehicle death effect converts CameraShake life, radius and bounce to attenuated BSE shake. SEG_SHAKE passes the resulting scale to StartViewEffect. The importer averages endpoint ranges and is vehicle-specific.
 
 ### Implementation presentation-fall-audio
@@ -5259,7 +5259,7 @@ Additional variants reviewed against `2909bd671`
 [Gate widget activation and visibility](#scope-presentation-menu-conditions)
 
 - **JK2MP, JK3MP** · partial · `presentation.menu-conditions.mp.owner1` · `src/game/MultiplayerGame.cpp:idMultiplayerGame::PublishRetainedSettings`. PublishRetainedMenu invokes settings publication. Model rows are gated on available retained choices and active tab. Generic retail cvar include and substring expression evaluation is outside this decision.
-- **JK3SP** · blocked. jkxCampaign uses page conditions rather than general menu predicates. Native control enablement runs in ui/retained/Runtime.cpp through Interaction::SetEnabled, outside this gameplay index.
+- **JK3SP** · blocked. Runtime.cpp forwards state.Enabled() entries to Interaction::SetEnabled. The engine can disable individual controls, but a cvar expression and substring interpreter equivalent to retail show and enable predicates remains unverified.
 
 Additional variants reviewed against `2909bd671`
 
@@ -5359,13 +5359,13 @@ Additional variants reviewed against `2909bd671`
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2SP** · blocked. Session_menu.cpp publishes specialized panels such as PublishRetainedSavePage. Native rendering of these panels is outside the game index and separate from Academy mission panels.
+- **JK2SP** · blocked. Session_menu.cpp publishes specialized state through PublishRetainedSavePage. Neither the engine list data nor Academy campaign rendering establishes an active Outcast UI_OwnerDraw dispatcher.
 
 ### Implementation presentation-menu-paint
 
 [Paint layered menu visuals](#scope-presentation-menu-paint)
 
-- **JK2MP, JK3MP** · blocked. ui/retained/Runtime.cpp composites layers with clip and opacity and transforms colored vertices. Menu paint policy is outside the game source index.
+- **JK2MP, JK3MP** · blocked. Retained Runtime.cpp composites layers and applies opacity and geometry clips (85411e978). Raven gradient bars, item color ranges and paint order require engine rendering evidence beyond a game-published label.
 - **JK3SP** · partial · `presentation.menu-paint.sp.owner1` · `src/game/jkx/jk3sp/script/Campaign.cpp:jkxCampaign::Draw`. PlayerView supplies the campaign page. It draws background and layered material artwork through selectionView_t. Generic menu paint flags remain open.
 
 Additional variants reviewed against `2909bd671`
@@ -5387,11 +5387,11 @@ Additional variants reviewed against `2909bd671`
 
 [Resume delayed menu scripts](#scope-presentation-menu-script-delay)
 
-- **JK2MP, JK3SP, JK3MP** · blocked. HandleRetainedMenuCommand and jkxCampaign::HandleInput dispatch immediate actions. A deferred continuation needs an engine menu scheduler, distinct from ICARUS task waits. Engine GUI scripts are outside this review index.
+- **JK2MP, JK3SP, JK3MP** · blocked. Session command dispatch acts on the current request. A deferred menu action needs saved continuation and timed resumption in the GUI layer. idThread waits belong to gameplay scripts and cannot establish this.
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2SP** · blocked. idSessionLocal::DispatchCommand consumes SP actions outside the game module. A deferred script queue and delayed resumption must be traced in the native GUI scheduler.
+- **JK2SP** · blocked. Session command dispatch acts on the current request. A deferred menu action needs saved continuation and timed resumption in the GUI layer. idThread waits belong to gameplay scripts and cannot establish this.
 
 ### Implementation presentation-menu-script-state
 
@@ -5432,7 +5432,7 @@ Additional variants reviewed against `2909bd671`
 
 [Measure and clip menu labels](#scope-presentation-menu-text)
 
-- **JK2MP, JK3MP** · blocked. PublishRetainedSettings supplies strings and lengths. Pixel widths and clipping depend on Rml layout and retained/Runtime.cpp geometry clipping, outside the indexed game sources.
+- **JK2MP, JK3MP** · blocked. Retained document geometry and clipping live in Runtime.cpp (85411e978). Localized game strings supply content, while menu-specific font measurement and wrapping require the engine layout path.
 - **JK3SP** · partial · `presentation.menu-text.sp.owner1` · `src/game/jkx/jk3sp/script/Campaign.cpp:jkxCampaign::Draw`. The Academy selection view uses translated strings, glyph metrics and authored menu text regions. Edit-cursor clipping remains unverified.
 
 Additional variants reviewed against `2909bd671`
@@ -5453,11 +5453,11 @@ Additional variants reviewed against `2909bd671`
 
 [Animate menu item transitions](#scope-presentation-menu-transitions)
 
-- **JK2MP, JK3SP, JK3MP** · blocked. Runtime.cpp composites timed presentation layers and opacity. Retail orbit, rectangle transition and fade semantics require engine UI animation evidence outside the game index.
+- **JK2MP, JK3SP, JK3MP** · blocked. Retained layer opacity can change over time, but no binding from a retail item script to a scheduled orbit or per-item rectangle interpolation is established. Campaign camera tracks are independent.
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2SP** · blocked. Runtime.cpp composites timed presentation layers and opacity. Retail orbit, rectangle transition and fade semantics require engine UI animation evidence outside the game index.
+- **JK2SP** · blocked. Retained layer opacity can change over time, but no binding from a retail item script to a scheduled orbit or per-item rectangle interpolation is established. Campaign camera tracks are independent.
 
 ### Implementation presentation-mod-selection
 
@@ -5747,7 +5747,7 @@ Additional variants reviewed against `2909bd671`
 
 [Resolve cvar-indirected menu shaders](#scope-presentation-shader-cvar)
 
-- **JK3MP** · blocked. The retained picker passes material names directly to FindMaterial. General star-prefixed menu shader substitution must be checked in the engine UI material adapter outside the game inventory.
+- **JK3MP** · blocked. Game-side Classic material requests resolve names through FindMaterial. A menu script substituting a star-prefixed cvar before shader registration needs a dedicated engine material consumer.
 
 ### Implementation presentation-shield-surface
 
