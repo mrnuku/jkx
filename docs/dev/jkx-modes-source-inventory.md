@@ -1165,3 +1165,71 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 [Validate map and game type votes](#scope-modes-vote-map)
 
 - **JK2MP, JK3MP** · partial · `modes.vote-map.mp.owner1` · `src/game/MultiplayerGame.cpp:idMultiplayerGame::ServerCallPackedVote`. Packed vote intake validates map and mode through MPVoteMapSupportsGameType. Raven nextmap retention and restart arguments still need review.
+
+## Open outcome review at d4b7b7584
+
+These findings trace the remaining open outcomes to active callers or missing dependencies. Each block identifies the primary owner for comparison. Source findings do not establish runtime verification.
+
+### Review modes-auto-team
+
+- **JK2MP, JK3MP** · Choose the smaller team and break ties by score · partial · `src/game/MultiplayerGame.cpp:idMultiplayerGame::AutoJoinTeam` · `modes.auto-team.mp.review1`. AutoJoinTeam counts active players for admission but ties favor Marine without the retail score comparison. [Prior evidence](#scope-modes-auto-team)
+
+### Review modes-force-team-eligibility
+
+- **JK3MP** · Classify Force users before assigning a side and loadout · blocked. No Jedi versus mercenary admission mode consumes this distinction. Free saber allocation does not classify Levitation-only players. [Prior evidence](#scope-modes-force-team-eligibility)
+
+### Review modes-initial-start
+
+- **JK2MP** · Prefer the marked first start for a local player · missing. SelectSpawnPoint lacks the marked first deathmatch spot and the participant-specific retry. [Prior evidence](#scope-modes-initial-start)
+- **JK3MP** · Prefer the marked first start for a local player · partial · `src/game/jkx/jk3mp/Duel.inl:CollectArenaStarts` · `modes.initial-start.mp.review1`. CollectArenaStarts filters occupancy and participant flags. Its role preference and CTF initial starts do not implement a marked first FFA spot. [Prior evidence](#scope-modes-initial-start)
+
+### Review modes-intermission-pose
+
+- **JK2MP, JK3MP** · Move clients to the intermission camera and release follow state · partial · `src/game/mp/GameState.cpp:rvGameState::NewState` · `modes.intermission-pose.mp.review1`. GAMEREVIEW clears ready and carry-over state and forces spectating. It lacks retail placement and effect cleanup at the authored camera. [Prior evidence](#scope-modes-intermission-pose)
+
+### Review modes-intermission-ready
+
+- **JK2MP, JK3MP** · Latch each client’s request to leave intermission · partial · `src/game/MultiplayerGame.cpp:idMultiplayerGame::ServerReviewAdvanceTime` · `modes.intermission-ready.mp.review1`. ServerReviewAdvanceTime latches attack through ServerMarkReviewReady during review. Holdable use and exit timing differ. [Prior evidence](#scope-modes-intermission-ready)
+
+### Review modes-jedi-mercenary
+
+- **JK3MP** · Disable incompatible Jedi versus mercenary rules · blocked. The match selector lacks Jedi versus mercenary rules. The saber-only loadout does not enable this mode or resolve its conflicts. [Prior evidence](#scope-modes-jedi-mercenary)
+
+### Review modes-outcast-ffa-starts
+
+- **JK2MP** · Filter and rank ordinary Outcast multiplayer starts · partial · `src/game/Game_local.cpp:idGameLocal::SelectSpawnPoint` · `modes.outcast-ffa-starts.mp.review1`. The SDK sorts a spawn pool and samples the far half with last-killer bias. Academy participant filtering does not run on this branch. [Prior evidence](#scope-modes-outcast-ffa-starts)
+
+### Review modes-private-duel
+
+- **JK2MP, JK3MP** · Challenge and accept a private duel inside an eligible match · missing. Dedicated Duel contenders have no corresponding in-match targeted challenge command, acceptance deadline or private combat state. [Prior evidence](#scope-modes-private-duel)
+
+### Review modes-rank-refresh
+
+- **JK2MP, JK3MP** · Recompute ranks, ties, default follow targets and electorates · partial · `src/game/MultiplayerGame.cpp:idMultiplayerGame::UpdatePlayerRanks` · `modes.rank-refresh.mp.review1`. UpdatePlayerRanks refreshes standings. Follow slots and the electorate are managed separately without the retail rank-triggered updates. [Prior evidence](#scope-modes-rank-refresh)
+
+### Review modes-spectator-start
+
+- **JK2MP, JK3MP** · Place joining spectators at intermission origin and facing · partial · `src/game/Game_local.cpp:idGameLocal::SelectSpawnPoint` · `modes.spectator-start.mp.review1`. SelectSpawnPoint supplies spectator placement from spawnSpots without resolving the authored intermission camera and facing. [Prior evidence](#scope-modes-spectator-start)
+
+### Review modes-team-status
+
+- **JK2MP, JK3MP** · Refresh teammate locations and send timed team updates · partial · `src/game/MultiplayerGame.cpp:idMultiplayerGame::PublishRemasteredCompetitive` · `modes.team-status.mp.review1`. PublishRemasteredCompetitive resolves teammate locations for native HUD tiles from player positions. No retail periodic server team-overlay payload follows. [Prior evidence](#scope-modes-team-status)
+
+### Review modes-team-vote
+
+- **JK2MP, JK3MP** · Resolve team ballots by team electorate and deadline · missing. CheckVote handles a global ballot. Independent team electorates, deadlines and leader election are absent. [Prior evidence](#scope-modes-team-vote)
+
+### Review modes-vote-withdrawal
+
+- **JK3MP** · Withdraw a departing client’s active global ballot · missing. CheckVote uses the captured electorate. Team departure does not retract a cast yes or no from the active tallies. [Prior evidence](#scope-modes-vote-withdrawal)
+
+### Review modes-siege-brush-damage
+
+- **JK2SP, JK3SP** · Reject protected or ineligible hits on destructible objectives · partial · `src/game/Misc.cpp:idDamagable::Damage` · `modes.siege-brush-damage.sp.review1`. Q3Convert emits campaign saber and heavy restrictions into named damage filters. Damage checks splash and filter keys without the complete retail means-of-death classification. [Prior evidence](#reverse-modes-siege-brush-damage)
+- **JK2MP** · Reject protected or ineligible hits on destructible objectives · blocked. No Saga brush import supplies the team damage restriction. Academy siegeBrush output belongs to a different match type. [Prior evidence](#reverse-modes-siege-brush-damage)
+- **JK3MP** · Reject protected or ineligible hits on destructible objectives · partial · `src/game/jkx/jk3mp/SiegeBrush.cpp:jkxSiegeBrush::Damage` · `modes.siege-brush-damage.mp.review2`. The Korriban path (d18648548) gates team and heavy hits before native damage. Its damage-name list covers a subset of retail damage classes. [Prior evidence](#reverse-modes-siege-brush-damage)
+
+### Review modes-siege-pain-trigger
+
+- **JK2SP, JK3SP** · Fire a breakable brush pain target before destruction · partial · `src/game/Misc.cpp:idDamagable::Damage` · `modes.siege-pain-trigger.sp.review1`. Nonlethal health loss activates named targets for the converter-supported shield links. General pain behavior scripts and debounce remain absent. [Prior evidence](#reverse-modes-siege-pain-trigger)
+- **JK3MP** · Fire a breakable brush pain target before destruction · partial · `src/game/jkx/jk3mp/SiegeBrush.cpp:jkxSiegeBrush::Pain` · `modes.siege-pain-trigger.mp.review2`. Pain checks player damage, wait and debounce before routing the named target. No general ICARUS pain behavior runs here. [Prior evidence](#reverse-modes-siege-pain-trigger)
