@@ -1541,3 +1541,127 @@ Additional variants reviewed against `2909bd671`
 [Brace the torso against environmental wind](#scope-player-wind-pose)
 
 - **JK3SP** · missing. UpdateAnimState prioritizes weapons and traversal without an environmental wind test for the torso. Rendered vegetation wind has no authority over player poses.
+
+## Open outcome review at d4b7b7584
+
+These findings trace the remaining open outcomes to active callers or missing dependencies. Each block identifies the primary owner for comparison. Source findings do not establish runtime verification.
+
+### Review player-roll
+
+- **JK2MP, JK3MP** · Match the live opponent clearance exception · blocked. PM_TryRoll uses a solid trace without the campaign live-opponent exception. JKX excludes MP at both TryRoll callers. Resolve applicability of this SP-only outcome independently from missing MP admission and clearance. [Prior evidence](#player-roll)
+
+### Review player-stride
+
+- **JK2SP, JK2MP, JK3MP** · Match footstep cadence in every movement state · blocked. FootStep falls through to idActor outside JK3SP. The BobCycle counter, gait coasting and converter frame commands cannot prove audible cadence across ground, water and release without synchronized sound and movement traces. [Prior evidence](#player-stride)
+
+### Review player-wall-slowfall
+
+- **JK3SP** · Require more than 500 ms left on either wall run · blocked. The 500 ms cutoff in UpdateAcrobatics gates steering. Move uses slowMoFall until interruption or support, as Academy clears PMF_SLOW_MO_FALL on landing. A matching retail SP basis for the registered MP-style gravity cutoff is unestablished. [Prior evidence](#player-wall-slowfall)
+
+### Review player-ground-ik
+
+- **JK2MP, JK3MP** · Release joint adjustments when a special pose takes over · blocked. UpdateAnimationControllers clears walkIK outside a grounded gait only for configured terrain rigs. CG_G2SetBoneAngles directly applies joint angles. Need a corresponding release caller and proof of MP rig activation before treating these as the same rule. [Prior evidence](#player-ground-ik)
+
+### Review player-flight
+
+- **JK2SP, JK3SP** · Integrate unrestricted flight · missing. MovePlayer dispatches SpectatorMove and noclip separately. FlyMove has no movement caller, leaving the collision-aware PM_FlyMove path absent. [Prior evidence](#player-flight)
+
+### Review player-look
+
+- **JK2MP** · Choose an actor for automatic facing · blocked. CG_G2PlayerAngles uses movement and view angles, with no autonomous SP-style target choice demonstrated. Verify an applicable Outcast MP target source before comparing JKX yaw. [Prior evidence](#player-look)
+- **JK3MP** · Choose an actor for automatic facing · missing. Academy CG_G2PlayerAngles extends lookTime on a replicated lookTarget. MP snapshot restoration and AdjustBodyAngles have no matching gaze target input. [Prior evidence](#player-look)
+
+### Review player-channel-holds
+
+- **JK2SP, JK3SP** · Arbitrate actor channel holds and release · partial · `src/game/jkx/gamesys/PlayerAnimation.inl:idPlayer::UpdateAnimState` · `player.channel-holds.sp.review1`. Think and local/remote prediction feed UpdateAnimState. It protects busy torso playback and synchronizes eligible legs, without a general BG_SetAnim override and timer contract. [Prior evidence](#scope-player-channel-holds)
+- **JK2MP, JK3MP** · Arbitrate actor channel holds and release · partial · `src/game/jkx/gamesys/PlayerAnimation.inl:idPlayer::UpdateAnimState` · `player.channel-holds.mp.review2`. Think and local/remote prediction feed UpdateAnimState. It protects busy torso playback and synchronizes eligible legs, without a general BG_SetAnim override and timer contract. [Prior evidence](#scope-player-channel-holds)
+
+### Review player-collision-impact
+
+- **JK2SP, JK3SP** · Apply contact damage and momentum before continuing movement · partial · `src/game/physics/Physics_Player.cpp:idPhysics_Player::CheckGround` · `player.collision-impact.sp.review1`. MovePlayer uses SlideMove impulses and CheckGround contact impulses. Collide raises touch events but lacks the airborne mass and velocity damage decision of DoImpact. [Prior evidence](#scope-player-collision-impact)
+- **JK2MP, JK3MP** · Apply contact damage and momentum before continuing movement · partial · `src/game/physics/Physics_Player.cpp:idPhysics_Player::CheckGround` · `player.collision-impact.mp.review2`. MovePlayer uses SlideMove impulses and CheckGround contact impulses. Collide raises touch events but lacks the airborne mass and velocity damage decision of DoImpact. [Prior evidence](#scope-player-collision-impact)
+
+### Review player-command-sequence
+
+- **JK2SP, JK3SP** · Order single-player movement and attack processing · partial · `src/game/Player.cpp:idPlayer::Think` · `player.command-sequence.sp.review1`. Think updates movement before animation and weapon work. The native frame split does not establish exact Pmove jump, attack and event ordering. [Prior evidence](#scope-player-command-sequence)
+
+### Review player-direction-octant
+
+- **JK2SP, JK3SP** · Select the movement octant and neutral return pose · partial · `src/game/Player.cpp:idPlayer::AdjustBodyAngles` · `player.direction-octant.sp.review1`. AdjustBodyAngles steers root yaw from velocity, clamps to 60 degrees and eases back to neutral. PM_SetMovementDir instead retains command octants including the side-to-diagonal return. [Prior evidence](#scope-player-direction-octant)
+- **JK2MP, JK3MP** · Select the movement octant and neutral return pose · partial · `src/game/Player.cpp:idPlayer::AdjustBodyAngles` · `player.direction-octant.mp.review2`. AdjustBodyAngles has native leg yaw and interpolation. The campaign root correction is gated, and neither carries the MP movementDir octant and neutral correction through the snapshot. [Prior evidence](#scope-player-direction-octant)
+
+### Review player-fatal-fall
+
+- **JK2SP, JK3SP** · Anticipate fatal falls before landing · missing. Move calls CrashLand after displacement. Airborne pose selection and shallow-step probing do not initiate PM_FallToDeath before landing. [Prior evidence](#scope-player-fatal-fall)
+
+### Review player-humanoid-binding
+
+- **JK2SP** · Select compatible humanoid skeletal bindings · partial · `src/tools/q3converter/Q3Convert.cpp:EnsureKyleGameplayRig` · `player.humanoid-binding.sp.review1`. EnsureKyleGameplayRig supplies the humanoid GLA and checks the generated animation library for Kyle. This prebinds the standard rig rather than testing arbitrary replacement models at spawn. [Prior evidence](#scope-player-humanoid-binding)
+- **JK3SP** · Select compatible humanoid skeletal bindings · partial · `src/game/jkx/jk3sp/Character.cpp:ChangePlayerModel` · `player.humanoid-binding.sp.review2`. ChangePlayerModel checks joint counts, names and parent indices before replacing a Jaden rig and restarting idle. The full G_StandardHumanoid fallback for other models is unestablished. [Prior evidence](#scope-player-humanoid-binding)
+
+### Review player-idle-variation
+
+- **JK2SP, JK3SP, JK3MP** · Select an idle variation after inactivity · missing. UpdateAnimState returns to an equipment stance on inactivity. No G_CheckClientIdle delayed random variation with command interruption was found in the player loop. [Prior evidence](#scope-player-idle-variation)
+
+### Review player-item-gaze
+
+- **JK2SP, JK3SP** · Select a nearby item as a gaze target · missing. UpdatePlayerLookEnemy picks combat targets. Neither it nor AdjustBodyAngles falls back to G_FindLookItem for nearby pickups. [Prior evidence](#scope-player-item-gaze)
+
+### Review player-jetpack-pose
+
+- **JK3SP** · Choose a directional jetpack flight pose · missing. RocketTrooper flight controls NPC physics. Player leg selection has no PM_JetPackAnim comparison of horizontal velocity axes or protected jump exception. [Prior evidence](#scope-player-jetpack-pose)
+
+### Review player-jump-attack-hull
+
+- **JK3SP, JK3MP** · Restore collision bounds after a dual jump attack · missing. CheckDuck and TryRoll adjust crouch or roll clearance. They do not raise and later restore the lower hull for the dual jump animation as G_FixMins requires. [Prior evidence](#scope-player-jump-attack-hull)
+
+### Review player-lean-eligibility
+
+- **JK2SP, JK3SP** · Admit lean and interrupt a dodge when permitted · missing. The velocity-driven body tilt in AdjustBodyAngles has no use-plus-strafe lean request or interrupted dodge admission in the campaign input path. [Prior evidence](#scope-player-lean-eligibility)
+
+### Review player-local-events
+
+- **JK2SP, JK3SP** · Deliver local campaign player events · partial · `src/game/Player.cpp:idPlayer::Think` · `player.local-events.sp.review1`. Think dispatches local Move and UpdateWeapon each frame. Landing feedback and firing use direct state transitions instead of draining the ClientEvents sequence including queued repeats. [Prior evidence](#scope-player-local-events)
+
+### Review player-mp-runwalk-fix
+
+- **JK3MP** · Synchronize the optional run and walk clip correction · missing. BodyLegClip uses available converted clips. No server-advertised BG_AreRunWalkAnimsFixed option selects matching local and remote playback. [Prior evidence](#scope-player-mp-runwalk-fix)
+
+### Review player-mp-taunt
+
+- **JK2MP, JK3SP, JK3MP** · Admit a player gesture and choose its animation · missing. SetEmote can carry a native PE_TAUNT request but the JKX player animator lacks Raven gesture admission and clip choice. NPC Jedi gestures are separate. [Prior evidence](#scope-player-mp-taunt)
+
+### Review player-network-animation
+
+- **JK2MP, JK3MP** · Apply multiplayer player state to authoritative skeletal channels · partial · `src/game/jkx/gamesys/PlayerAnimation.inl:idPlayer::UpdateAnimState` · `player.network-animation.mp.review1`. UpdateAnimState drives authoritative and predicted channels from gait, weapon intent and network saber style. Snapshot pose restoration does not establish the same G_UpdateClientAnims frame or bolt timing. [Prior evidence](#scope-player-network-animation)
+
+### Review player-paired-holds
+
+- **JK3SP** · Protect paired attacker and victim animations · partial · `src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::BeginKyleGrab` · `player.paired-holds.sp.review1`. BeginKyleGrab reserves paired saber controller poses until release. It covers the named encounter but not the full PM_LockedAnim set of protected attacker and victim clips. [Prior evidence](#scope-player-paired-holds)
+- **JK3MP** · Protect paired attacker and victim animations · missing. The network saber lock pose is separate. No MP grapple pair state protects the BG_InGrappleMove attacker and victim channels. [Prior evidence](#scope-player-paired-holds)
+
+### Review player-push-command
+
+- **JK2SP, JK3SP, JK3MP** · Project a temporary push into movement input · missing. MovePlayer subtracts and restores mover pushVelocity, while damage applies velocity directly. Neither projects the timed pushVec into forward and right command components. [Prior evidence](#scope-player-push-command)
+
+### Review player-slope-poses
+
+- **JK2SP, JK3SP, JK3MP** · Select and unwind stepped standing poses on slopes · missing. The standing branch of BodyLegClip selects equipment stance. walkIK placement does not request or step down the Raven slope animation series. [Prior evidence](#scope-player-slope-poses)
+
+### Review player-touch-dedup
+
+- **JK2SP, JK2MP, JK3SP, JK3MP** · Deliver each solid touch callback once per movement result · missing. SlideMove and CheckGround both call Collide directly. It signals touch per callback without the per-movement entity deduplication in ClientImpacts. [Prior evidence](#scope-player-touch-dedup)
+
+### Review player-kick-flip-contact
+
+- **JK2MP, JK3MP** · Resolve kick-flip impact damage and eligible knockdown after movement · partial · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ForceKickFlip` · `player.kick-flip-contact.mp.review1`. Server CheckGroundJump passes the contacted player directly to ForceKickFlip, applying velocity-derived damage, team gates and a knockdown draw there. Retail consumes forceKickFlip after movement in ClientThink_real, so the velocity sampling order differs. [Prior evidence](#reverse-player-kick-flip-contact)
+
+### Review player-saber-gait
+
+- **JK3SP** · Select Academy dual and staff locomotion clips from active blade configuration · partial · `src/game/jkx/jk3sp/Movement.h:SaberGaitJK3` · `player.saber-gait.sp.review1`. BodyLegClip uses SaberGaitJK3 for active sab_style 6 and 7 including the shared RUNBACK2 reversal, falling back if unavailable (866affc89). Offhand-only state and split-blade transitions still need comparison. [Prior evidence](#reverse-player-saber-gait)
+- **JK3MP** · Select Academy dual and staff locomotion clips from active blade configuration · missing. BodyLegClip calls SaberGaitJK3 only in JK3SP. Network SaberStyle supplies dual and staff stance in UpdateAnimState but run and walk retain the generic path. [Prior evidence](#reverse-player-saber-gait)
+
+### Review player-saber-speed
+
+- **JK2SP, JK3SP** · Apply saber attack and direction restrictions to movement speed · partial · `src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::MovementSpeed` · `player.saber-speed.sp.review1`. AdjustSpeed calls MovementSpeed with blade style, legs, attack, backward, run, grounding and Rage recovery before SetSpeed. Some move-specific modifiers and exact command-phase order still require comparison. [Prior evidence](#reverse-player-saber-speed)
+- **JK2MP, JK3MP** · Apply saber attack and direction restrictions to movement speed · missing. AdjustSpeed gates MovementSpeed on CampaignTitle. ForceSpeedScale and special launch impulses do not apply the MP directional saber attack speed limits. [Prior evidence](#reverse-player-saber-speed)
