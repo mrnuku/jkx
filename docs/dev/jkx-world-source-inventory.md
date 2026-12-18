@@ -2501,7 +2501,9 @@ Additional variants reviewed against `2909bd671`
 
 [Retain origins for later target lookup](#scope-world-origin-marker)
 
-- **JK2SP** · partial · `src/tools/q3converter/Q3Convert.cpp:PrepareCampaignRunners`. PrepareCampaignRunners preserves named Jan and Kyle info_notnull focus points as q3_look_point markers. Selected target_position aim references become coordinates only. General marker retention is incomplete. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+- **JK2SP** · partial · `src/tools/q3converter/Q3Convert.cpp:PrepareCampaignRunners`. PrepareCampaignRunners preserves named Jan and Kyle info_notnull focus points as q3_look_point markers. Selected target_position aim references become coordinates only. General marker retention is incomplete. Bound through `world.origin-marker.sp.candidate`.
+  - Merged structure, different call tree. Both retail spawners retain the origin with G_SetOrigin. The Jan and Kyle focus path (d0b163e77) emits look points. Tube bursts read target_position during conversion, normalize an aim axis and reject coincident targets. The original marker need not survive for later lookups.
+  - `SP_info_notnull → PrepareCampaignRunners [if ( lookPoint )] / SP_target_position → PrepareCampaignRunners [if ( coolantSteam || tubeBurst )]`
 - **JK2MP, JK3MP** · missing. Arena conversion retains spawns and .wnt nodes but has no general info_camp, info_notnull or target_position branch preserving authored names and origins as addressable entities.
 - **JK3SP** · missing. ReadAcademyScenery admits ref_tag and navgoal entities but drops info_notnull and target_position. A named origin from either class is unavailable to other entities.
 

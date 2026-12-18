@@ -4008,7 +4008,9 @@ Additional variants reviewed against `2909bd671`
 
 [Resolve mechanical spawn aliases](#scope-npc-droid-profile)
 
-- **JK2SP** · partial · `src/tools/q3converter/Q3Convert.cpp:PrepareCampaignRunners`. Campaign conversion selects probe, interrogator, sentry and Gonk spawners under authored restrictions. Mark and Remote families are not covered. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+- **JK2SP** · partial · `src/tools/q3converter/Q3Convert.cpp:PrepareCampaignRunners`. Campaign conversion selects probe, interrogator, sentry and Gonk spawners under authored restrictions. Mark and Remote families are not covered. Bound through `npc.droid-profile.sp.candidate`.
+  - Mixed structure, different call tree. Kejim import validates specific actor identities and media before appending the Gonk, Interrogator, Probe and Sentry runners (e1441733f, 8a9354174, bf00c8484). The other seven registered aliases have no corresponding general spawner in these branches.
+  - `SP_NPC_Droid_Gonk → PrepareCampaignRunners [if ( gonk )] / SP_NPC_Droid_Interrogator → PrepareCampaignRunners [if ( interrogator )] / SP_NPC_Droid_Mark1 → no equivalent identified / SP_NPC_Droid_Mark2 → no equivalent identified / SP_NPC_Droid_Probe → PrepareCampaignRunners [if ( probeDroid )] / SP_NPC_Droid_Protocol → no equivalent identified / SP_NPC_Droid_R2D2 → no equivalent identified / SP_NPC_Droid_R5D2 → no equivalent identified / SP_NPC_Droid_Remote → no equivalent identified / SP_NPC_Droid_Seeker → no equivalent identified / SP_NPC_Droid_Sentry → PrepareCampaignRunners [if ( sentry )]`
 - **JK3SP** · partial · `npc.droid-profile.sp.owner1` · `src/game/jkx/jk3sp/ai/Seeker.cpp:jkxSeeker::Use`. Cmd_UseSeeker_f dispatches jkxSeeker::Use, which spawns academy_seeker when clearance allows (e09a8af62). This replaces the SP_NPC_Droid_Seeker item route only, not general droid alias mapping.
 - **JK3MP** · missing. SP_NPC_Droid_Gonk — Arena import has no corresponding mechanical NPC controller to resolve mechanical spawn aliases. Deployable sentry and seeker items use separate entities.
 
@@ -4643,7 +4645,9 @@ Additional variants reviewed against `2909bd671`
 
 [Set initial weapons by team and class](#scope-npc-start-weapons)
 
-- **JK2SP** · partial · `src/tools/q3converter/Q3Convert.cpp:PrepareCampaignRunners`. Kejim conversion selects armed actor definitions for a subset of authored aliases. Retail team and spawnflag loadout assignment remains incomplete. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+- **JK2SP** · partial · `src/tools/q3converter/Q3Convert.cpp:PrepareCampaignRunners`. Kejim conversion selects armed actor definitions for a subset of authored aliases. Retail team and spawnflag loadout assignment remains incomplete. Bound through `npc.start-weapons.sp.candidate`.
+  - Split structure, different call tree. Monitor and death-donor branches select actor definitions (989ae71e7, 654019771). The exporters bind E-11 equipment for guards and security officers and the pistol for default Imperials. They do not compute a general team and flag weapon mask or register every selected item at runtime.
+  - `NPC_SetWeapons → ExportJK2ShuttleGuards, ExportJK2BaseSecurity, ExportJK2DefaultImperial / NPC_WeaponsForTeam → PrepareCampaignRunners [if ( monitorGuard )], PrepareCampaignRunners [if ( deathDonor != NULL )]`
 - **JK3SP** · partial · `npc.start-weapons.sp.owner1` · `src/tools/q3converter/Q3Duelists.inl:DuelistDefinition`. Duelist import sets combat equipment from selected profiles. Default loadouts for all teams and runtime spawn overrides are outside that path.
 - **JK3MP** · blocked. NPC_SetWeapons — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to set initial weapons by team and class. Arena bots use player commands.
 
@@ -4749,7 +4753,9 @@ Additional variants reviewed against `2909bd671`
 
 [Resolve specialist infantry spawn aliases](#scope-npc-trooper-profile)
 
-- **JK2SP** · partial · `src/tools/q3converter/Q3Convert.cpp:PrepareCampaignRunners`. Kejim conversion recognizes authored Stormtrooper and Imperial entities and maps selected flags. Swamp and other specialist aliases remain outside this path. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+- **JK2SP** · partial · `src/tools/q3converter/Q3Convert.cpp:PrepareCampaignRunners`. Kejim conversion recognizes authored Stormtrooper and Imperial entities and maps selected flags. Swamp and other specialist aliases remain outside this path. Bound through `npc.trooper-profile.sp.candidate`.
+  - Mixed structure, different call tree. The guard conversion (989ae71e7) checks the source identity and expected flags before selecting an actor definition. The monitor officer is NPC_Imperial. It cannot stand in for SP_NPC_StormtrooperOfficer, the randomized standard pair or the swamp variants.
+  - `SP_NPC_Stormtrooper → PrepareCampaignRunners [if ( monitorGuard )], PrepareCampaignRunners [if ( deathDonor != NULL )] / SP_NPC_StormtrooperOfficer → no equivalent identified / SP_NPC_SwampTrooper → no equivalent identified`
 - **JK3SP** · partial · `npc.trooper-profile.sp.owner1` · `src/tools/q3converter/Q3Convert.cpp:ReadAcademyScenery`. Academy scenery import accepts NPC_Stormtrooper in the Yavin path. This is narrower than complete officer, swamp and specialist alias dispatch.
 - **JK3MP** · blocked. SP_NPC_Snowtrooper — ReadAcademyScenery emits selected actor spawners, but combat_actor_spawner inherits jkxCinematicSpawner which refuses MP activation. Cannot resolve specialist infantry spawn aliases through that path.
 

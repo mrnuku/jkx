@@ -348,18 +348,18 @@ One plan per applicable responsibility. Confirmed requires a matching observed p
 
 ## Semantic blocks
 
-1666 explicit mappings · 1534 whole function · 132 partial function · 218 common · 725 specialized.
+1670 explicit mappings · 1534 whole function · 136 partial function · 218 common · 726 specialized.
 
 9,995 indexed symbols · 112,191 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-2042 unchanged | 269 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+2055 unchanged | 269 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 
 | Variant | Explicit | Owner candidate | Ambiguous | Unmapped | Excluded |
 |---|---:|---:|---:|---:|---:|
 | jk2mp | 383 | 0 | 0 | 196 | 804 |
-| jk2sp | 608 | 6 | 0 | 236 | 533 |
+| jk2sp | 612 | 2 | 0 | 236 | 533 |
 | jk3mp | 435 | 1 | 0 | 640 | 307 |
 | jk3sp | 681 | 16 | 0 | 376 | 310 |
 
@@ -372,7 +372,7 @@ Schema 4 tracks three independent reviews per variant. Counts below are pending 
 
 | Variant | Structure | Call tree | Behavior | Any pending | Of which excluded |
 |---|---:|---:|---:|---:|---:|
-| JK2SP | 957 | 956 | 491 | 958 | 396 |
+| JK2SP | 953 | 952 | 487 | 954 | 396 |
 | JK2MP | 960 | 958 | 689 | 960 | 601 |
 | JK3SP | 944 | 940 | 346 | 944 | 220 |
 | JK3MP | 960 | 959 | 468 | 961 | 231 |
