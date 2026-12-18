@@ -13555,6 +13555,790 @@
           "game/wp_saber.cpp:WP_SaberBounceOnWallSound"
         ]
       }
+    },
+    "weapon.ammo-definitions": {
+      "target": "weapon.ammo-definitions",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-ammo-definitions",
+      "definitions": {
+        "jk2sp": [
+          "game/g_weaponLoad.cpp:WPN_AltEnergyPerShot",
+          "game/g_weaponLoad.cpp:WPN_Ammo",
+          "game/g_weaponLoad.cpp:WPN_AmmoIcon",
+          "game/g_weaponLoad.cpp:WPN_AmmoLowCnt",
+          "game/g_weaponLoad.cpp:WPN_AmmoMax",
+          "game/g_weaponLoad.cpp:WPN_AmmoType",
+          "game/g_weaponLoad.cpp:WPN_EnergyPerShot"
+        ],
+        "jk3sp": [
+          "game/g_weaponLoad.cpp:WPN_AltEnergyPerShot",
+          "game/g_weaponLoad.cpp:WPN_Ammo",
+          "game/g_weaponLoad.cpp:WPN_AmmoIcon",
+          "game/g_weaponLoad.cpp:WPN_AmmoLowCnt",
+          "game/g_weaponLoad.cpp:WPN_AmmoMax",
+          "game/g_weaponLoad.cpp:WPN_AmmoType",
+          "game/g_weaponLoad.cpp:WPN_EnergyPerShot"
+        ]
+      }
+    },
+    "weapon.ammo-grant": {
+      "target": "weapon.ammo-grant",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-ammo-grant",
+      "definitions": {
+        "jk2mp": [
+          "game/g_items.c:Add_Ammo",
+          "game/g_items.c:Pickup_Ammo"
+        ],
+        "jk2sp": [
+          "game/g_items.cpp:Add_Ammo",
+          "game/g_items.cpp:Pickup_Ammo"
+        ],
+        "jk3mp": [
+          "game/g_items.c:Add_Ammo",
+          "game/g_items.c:Pickup_Ammo"
+        ],
+        "jk3sp": [
+          "game/g_items.cpp:Add_Ammo",
+          "game/g_items.cpp:Pickup_Ammo"
+        ]
+      }
+    },
+    "weapon.armor-grant": {
+      "target": "weapon.armor-grant",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-armor-grant",
+      "definitions": {
+        "jk2mp": [
+          "game/g_items.c:Pickup_Armor"
+        ],
+        "jk2sp": [
+          "game/g_items.cpp:ITM_AddArmor",
+          "game/g_items.cpp:Pickup_Armor"
+        ],
+        "jk3mp": [
+          "game/g_items.c:Pickup_Armor"
+        ],
+        "jk3sp": [
+          "game/g_items.cpp:ITM_AddArmor",
+          "game/g_items.cpp:Pickup_Armor"
+        ]
+      }
+    },
+    "weapon.bacta": {
+      "target": "weapon.bacta",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-bacta",
+      "definitions": {
+        "jk2sp": [
+          "game/g_cmds.cpp:Cmd_UseBacta_f",
+          "game/g_items.cpp:ItemUse_Bacta"
+        ],
+        "jk3sp": [
+          "game/g_cmds.cpp:Cmd_UseBacta_f",
+          "game/g_items.cpp:ItemUse_Bacta"
+        ]
+      }
+    },
+    "weapon.bot-laser": {
+      "target": "weapon.bot-laser",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-bot-laser",
+      "definitions": {
+        "jk2sp": [
+          "game/wp_bot_laser.cpp:WP_BotLaser"
+        ],
+        "jk3sp": [
+          "game/wp_bot_laser.cpp:WP_BotLaser"
+        ]
+      }
+    },
+    "weapon.campaign-binoculars": {
+      "target": "weapon.campaign-binoculars",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-campaign-binoculars",
+      "definitions": {
+        "jk2sp": [
+          "game/g_cmds.cpp:Cmd_UseElectrobinoculars_f"
+        ],
+        "jk3sp": [
+          "game/g_cmds.cpp:Cmd_UseElectrobinoculars_f"
+        ]
+      }
+    },
+    "weapon.campaign-holdable-grant": {
+      "target": "weapon.campaign-holdable-grant",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-campaign-holdable-grant",
+      "definitions": {
+        "jk2sp": [
+          "game/g_items.cpp:G_InventorySelectable",
+          "game/g_items.cpp:Pickup_Holdable"
+        ],
+        "jk3sp": [
+          "game/g_items.cpp:G_InventorySelectable",
+          "game/g_items.cpp:Pickup_Holdable"
+        ]
+      }
+    },
+    "weapon.campaign-sentry": {
+      "target": "weapon.campaign-sentry",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-campaign-sentry",
+      "definitions": {
+        "jk2sp": [
+          "game/g_cmds.cpp:Cmd_UseSentry_f"
+        ],
+        "jk3sp": [
+          "game/g_cmds.cpp:Cmd_UseSentry_f"
+        ]
+      }
+    },
+    "weapon.cloak": {
+      "target": "weapon.cloak",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-cloak",
+      "definitions": {
+        "jk3mp": [
+          "game/g_items.c:ItemUse_UseCloak"
+        ]
+      }
+    },
+    "weapon.detpack-damage": {
+      "target": "weapon.detpack-damage",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-detpack-damage",
+      "definitions": {
+        "jk2mp": [
+          "game/g_weapon.c:DetPackDie",
+          "game/g_weapon.c:DetPackPain"
+        ],
+        "jk3mp": [
+          "game/g_weapon.c:DetPackDie",
+          "game/g_weapon.c:DetPackPain"
+        ]
+      }
+    },
+    "weapon.detpack-rebound": {
+      "target": "weapon.detpack-rebound",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-detpack-rebound",
+      "definitions": {
+        "jk2mp": [
+          "game/g_weapon.c:VectorNPos"
+        ],
+        "jk3mp": [
+          "game/g_weapon.c:VectorNPos"
+        ]
+      }
+    },
+    "weapon.dispenser": {
+      "target": "weapon.dispenser",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-dispenser",
+      "definitions": {
+        "jk3mp": [
+          "game/g_items.c:G_PrecacheDispensers",
+          "game/g_items.c:G_SpecialSpawnItem",
+          "game/g_items.c:ItemUse_UseDisp",
+          "game/g_items.c:SpecialItemThink"
+        ]
+      }
+    },
+    "weapon.droid-melee": {
+      "target": "weapon.droid-melee",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-droid-melee",
+      "definitions": {
+        "jk2sp": [
+          "game/bg_pmove.cpp:PM_DroidMelee"
+        ],
+        "jk3sp": [
+          "game/bg_pmove.cpp:PM_DroidMelee"
+        ]
+      }
+    },
+    "weapon.emplaced-damage": {
+      "target": "weapon.emplaced-damage",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-emplaced-damage",
+      "definitions": {
+        "jk2mp": [
+          "game/g_weapon.c:emplaced_gun_die",
+          "game/g_weapon.c:emplaced_gun_pain"
+        ],
+        "jk2sp": [
+          "game/g_weapon.cpp:emplaced_blow",
+          "game/g_weapon.cpp:emplaced_gun_die",
+          "game/g_weapon.cpp:emplaced_gun_pain"
+        ],
+        "jk3mp": [
+          "game/g_weapon.c:emplaced_gun_die",
+          "game/g_weapon.c:emplaced_gun_pain"
+        ]
+      }
+    },
+    "weapon.emplaced-fire": {
+      "target": "weapon.emplaced-fire",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-emplaced-fire",
+      "definitions": {
+        "jk2mp": [
+          "game/g_weapon.c:WP_FireEmplaced"
+        ],
+        "jk2sp": [
+          "game/wp_emplaced_gun.cpp:WP_EmplacedFire"
+        ],
+        "jk3mp": [
+          "game/g_weapon.c:WP_FireEmplaced"
+        ],
+        "jk3sp": [
+          "game/wp_emplaced_gun.cpp:WP_EmplacedFire"
+        ]
+      }
+    },
+    "weapon.eweb-damage": {
+      "target": "weapon.eweb-damage",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-eweb-damage",
+      "definitions": {
+        "jk3mp": [
+          "game/g_items.c:EWebDie",
+          "game/g_items.c:EWebPain"
+        ],
+        "jk3sp": [
+          "game/g_emplaced.cpp:eweb_die",
+          "game/g_emplaced.cpp:eweb_pain"
+        ]
+      }
+    },
+    "weapon.eweb-fire": {
+      "target": "weapon.eweb-fire",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-eweb-fire",
+      "definitions": {
+        "jk3mp": [
+          "game/g_items.c:EWebFire",
+          "game/g_items.c:EWebPositionUser",
+          "game/g_items.c:EWebThink",
+          "game/g_items.c:EWebUpdateBoneAngles",
+          "game/g_items.c:EWeb_SetBoneAngles",
+          "game/g_items.c:EWeb_SetBoneAnim"
+        ]
+      }
+    },
+    "weapon.explosive-destruction": {
+      "target": "weapon.explosive-destruction",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-explosive-destruction",
+      "definitions": {
+        "jk2mp": [
+          "game/g_weapon.c:WP_ExplosiveDie"
+        ],
+        "jk2sp": [
+          "game/g_weapon.cpp:WP_ExplosiveDie",
+          "game/wp_thermal.cpp:thermal_die"
+        ],
+        "jk3mp": [
+          "game/g_weapon.c:WP_ExplosiveDie"
+        ],
+        "jk3sp": [
+          "game/g_weapon.cpp:WP_ExplosiveDie",
+          "game/wp_thermal.cpp:thermal_die"
+        ]
+      }
+    },
+    "weapon.fire-definitions": {
+      "target": "weapon.fire-definitions",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-fire-definitions",
+      "definitions": {
+        "jk2sp": [
+          "game/g_weaponLoad.cpp:WPN_AltDamage",
+          "game/g_weaponLoad.cpp:WPN_AltFireTime",
+          "game/g_weaponLoad.cpp:WPN_AltRange",
+          "game/g_weaponLoad.cpp:WPN_AltSplashDamage",
+          "game/g_weaponLoad.cpp:WPN_AltSplashRadius",
+          "game/g_weaponLoad.cpp:WPN_Damage",
+          "game/g_weaponLoad.cpp:WPN_FireTime",
+          "game/g_weaponLoad.cpp:WPN_Range",
+          "game/g_weaponLoad.cpp:WPN_SplashDamage",
+          "game/g_weaponLoad.cpp:WPN_SplashRadius"
+        ],
+        "jk3sp": [
+          "game/g_weaponLoad.cpp:WPN_AltDamage",
+          "game/g_weaponLoad.cpp:WPN_AltFireTime",
+          "game/g_weaponLoad.cpp:WPN_AltRange",
+          "game/g_weaponLoad.cpp:WPN_AltSplashDamage",
+          "game/g_weaponLoad.cpp:WPN_AltSplashRadius",
+          "game/g_weaponLoad.cpp:WPN_Damage",
+          "game/g_weaponLoad.cpp:WPN_FireTime",
+          "game/g_weaponLoad.cpp:WPN_Range",
+          "game/g_weaponLoad.cpp:WPN_SplashDamage",
+          "game/g_weaponLoad.cpp:WPN_SplashRadius"
+        ]
+      }
+    },
+    "weapon.flechette-proximity": {
+      "target": "weapon.flechette-proximity",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-flechette-proximity",
+      "definitions": {
+        "jk2mp": [
+          "game/g_weapon.c:WP_flechette_alt_blow",
+          "game/g_weapon.c:prox_mine_think"
+        ],
+        "jk2sp": [
+          "game/wp_flechette.cpp:WP_flechette_alt_blow",
+          "game/wp_flechette.cpp:prox_mine_stick",
+          "game/wp_flechette.cpp:prox_mine_think"
+        ],
+        "jk3mp": [
+          "game/g_weapon.c:WP_flechette_alt_blow",
+          "game/g_weapon.c:prox_mine_think"
+        ],
+        "jk3sp": [
+          "game/wp_flechette.cpp:WP_flechette_alt_blow",
+          "game/wp_flechette.cpp:prox_mine_stick",
+          "game/wp_flechette.cpp:prox_mine_think"
+        ]
+      }
+    },
+    "weapon.health-grant": {
+      "target": "weapon.health-grant",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-health-grant",
+      "definitions": {
+        "jk2mp": [
+          "game/g_items.c:Pickup_Health"
+        ],
+        "jk2sp": [
+          "game/g_items.cpp:ITM_AddHealth",
+          "game/g_items.cpp:Pickup_Health"
+        ],
+        "jk3mp": [
+          "game/g_items.c:Pickup_Health"
+        ],
+        "jk3sp": [
+          "game/g_items.cpp:ITM_AddHealth",
+          "game/g_items.cpp:Pickup_Health"
+        ]
+      }
+    },
+    "weapon.immediate-fire": {
+      "target": "weapon.immediate-fire",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-immediate-fire",
+      "definitions": {
+        "jk3mp": [
+          "game/g_active.c:G_CheapWeaponFire"
+        ]
+      }
+    },
+    "weapon.item-definitions": {
+      "target": "weapon.item-definitions",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-item-definitions",
+      "definitions": {
+        "jk2mp": [
+          "game/bg_misc.c:BG_FindItem",
+          "game/bg_misc.c:BG_FindItemForHoldable",
+          "game/bg_misc.c:BG_FindItemForPowerup",
+          "game/bg_misc.c:BG_FindItemForWeapon",
+          "game/bg_misc.c:BG_GetItemIndexByTag"
+        ],
+        "jk2sp": [
+          "game/bg_misc.cpp:FindItem",
+          "game/bg_misc.cpp:FindItemForInventory",
+          "game/bg_misc.cpp:FindItemForWeapon",
+          "game/g_itemLoad.cpp:IT_ClassName",
+          "game/g_itemLoad.cpp:IT_Count",
+          "game/g_itemLoad.cpp:IT_Icon",
+          "game/g_itemLoad.cpp:IT_LoadItemParms",
+          "game/g_itemLoad.cpp:IT_Max",
+          "game/g_itemLoad.cpp:IT_Min",
+          "game/g_itemLoad.cpp:IT_Name",
+          "game/g_itemLoad.cpp:IT_ParseParms",
+          "game/g_itemLoad.cpp:IT_ParseWeaponParms",
+          "game/g_itemLoad.cpp:IT_PickupSound",
+          "game/g_itemLoad.cpp:IT_SetDefaults",
+          "game/g_itemLoad.cpp:IT_Tag",
+          "game/g_itemLoad.cpp:IT_Type",
+          "game/g_itemLoad.cpp:IT_WorldModel",
+          "game/g_items.cpp:ClearRegisteredItems",
+          "game/g_items.cpp:RegisterItem",
+          "game/g_items.cpp:SaveRegisteredItems"
+        ],
+        "jk3mp": [
+          "game/bg_misc.c:BG_FindItem",
+          "game/bg_misc.c:BG_FindItemForAmmo",
+          "game/bg_misc.c:BG_FindItemForHoldable",
+          "game/bg_misc.c:BG_FindItemForPowerup",
+          "game/bg_misc.c:BG_FindItemForWeapon",
+          "game/bg_misc.c:BG_GetItemIndexByTag"
+        ],
+        "jk3sp": [
+          "game/bg_misc.cpp:FindItem",
+          "game/bg_misc.cpp:FindItemForInventory",
+          "game/bg_misc.cpp:FindItemForWeapon",
+          "game/g_itemLoad.cpp:IT_ClassName",
+          "game/g_itemLoad.cpp:IT_Count",
+          "game/g_itemLoad.cpp:IT_Icon",
+          "game/g_itemLoad.cpp:IT_LoadItemParms",
+          "game/g_itemLoad.cpp:IT_Max",
+          "game/g_itemLoad.cpp:IT_Min",
+          "game/g_itemLoad.cpp:IT_Name",
+          "game/g_itemLoad.cpp:IT_ParseParms",
+          "game/g_itemLoad.cpp:IT_ParseWeaponParms",
+          "game/g_itemLoad.cpp:IT_PickupSound",
+          "game/g_itemLoad.cpp:IT_SetDefaults",
+          "game/g_itemLoad.cpp:IT_Tag",
+          "game/g_itemLoad.cpp:IT_Type",
+          "game/g_itemLoad.cpp:IT_WorldModel",
+          "game/g_items.cpp:ClearRegisteredItems",
+          "game/g_items.cpp:RegisterItem",
+          "game/g_items.cpp:SaveRegisteredItems"
+        ]
+      }
+    },
+    "weapon.item-precache": {
+      "target": "weapon.item-precache",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-item-precache",
+      "definitions": {
+        "jk2mp": [
+          "game/g_items.c:ClearRegisteredItems",
+          "game/g_items.c:RegisterItem",
+          "game/g_items.c:SaveRegisteredItems"
+        ],
+        "jk3mp": [
+          "game/g_items.c:ClearRegisteredItems",
+          "game/g_items.c:RegisterItem",
+          "game/g_items.c:SaveRegisteredItems"
+        ]
+      }
+    },
+    "weapon.lob-solution": {
+      "target": "weapon.lob-solution",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-lob-solution",
+      "definitions": {
+        "jk2sp": [
+          "game/wp_thermal.cpp:WP_LobFire"
+        ],
+        "jk3mp": [
+          "game/g_weapon.c:WP_LobFire"
+        ],
+        "jk3sp": [
+          "game/wp_thermal.cpp:WP_LobFire"
+        ]
+      }
+    },
+    "weapon.missile-speed": {
+      "target": "weapon.missile-speed",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-missile-speed",
+      "definitions": {
+        "jk3mp": [
+          "game/g_weapon.c:WP_SpeedOfMissileForWeapon"
+        ],
+        "jk3sp": [
+          "game/g_weapon.cpp:WP_SpeedOfMissileForWeapon"
+        ]
+      }
+    },
+    "weapon.mp-concussion": {
+      "target": "weapon.mp-concussion",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-mp-concussion",
+      "definitions": {
+        "jk3mp": [
+          "game/g_weapon.c:WP_FireConcussion",
+          "game/g_weapon.c:WP_FireConcussionAlt"
+        ]
+      }
+    },
+    "weapon.outcast-seeker": {
+      "target": "weapon.outcast-seeker",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-outcast-seeker",
+      "definitions": {
+        "jk2sp": [
+          "game/g_cmds.cpp:Cmd_UseSeeker_f"
+        ]
+      }
+    },
+    "weapon.pickup-respawn": {
+      "target": "weapon.pickup-respawn",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-pickup-respawn",
+      "definitions": {
+        "jk2mp": [
+          "game/g_items.c:RespawnItem",
+          "game/g_items.c:Use_Item",
+          "game/g_items.c:adjustRespawnTime"
+        ],
+        "jk2sp": [
+          "game/g_items.cpp:RespawnItem",
+          "game/g_items.cpp:Use_Item",
+          "game/g_items.cpp:item_spawn_use"
+        ],
+        "jk3mp": [
+          "game/g_items.c:RespawnItem",
+          "game/g_items.c:Use_Item",
+          "game/g_items.c:adjustRespawnTime"
+        ],
+        "jk3sp": [
+          "game/g_items.cpp:RespawnItem",
+          "game/g_items.cpp:Use_Item",
+          "game/g_items.cpp:item_spawn_use"
+        ]
+      }
+    },
+    "weapon.pickup-touch": {
+      "target": "weapon.pickup-touch",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-pickup-touch",
+      "definitions": {
+        "jk2mp": [
+          "game/g_items.c:Touch_Item"
+        ],
+        "jk2sp": [
+          "cgame/cg_predict.cpp:CG_TouchItem",
+          "game/bg_misc.cpp:BG_CanItemBeGrabbed",
+          "game/bg_misc.cpp:BG_PlayerTouchesItem",
+          "game/g_items.cpp:FinishSpawningItem",
+          "game/g_items.cpp:Touch_Item"
+        ],
+        "jk3mp": [
+          "game/g_items.c:Touch_Item"
+        ],
+        "jk3sp": [
+          "cgame/cg_predict.cpp:CG_TouchItem",
+          "game/bg_misc.cpp:BG_CanItemBeGrabbed",
+          "game/bg_misc.cpp:BG_PlayerTouchesItem",
+          "game/g_items.cpp:FinishSpawningItem",
+          "game/g_items.cpp:Touch_Item"
+        ]
+      }
+    },
+    "weapon.powerup-expiry": {
+      "target": "weapon.powerup-expiry",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-powerup-expiry",
+      "definitions": {
+        "jk2mp": [
+          "game/g_items.c:Pickup_Powerup"
+        ],
+        "jk3mp": [
+          "game/g_items.c:Pickup_Powerup"
+        ]
+      }
+    },
+    "weapon.presentation-definitions": {
+      "target": "weapon.presentation-definitions",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-presentation-definitions",
+      "definitions": {
+        "jk2sp": [
+          "game/g_weaponLoad.cpp:WPN_AltChargeSnd",
+          "game/g_weaponLoad.cpp:WPN_AltFiringSnd",
+          "game/g_weaponLoad.cpp:WPN_AltFuncName",
+          "game/g_weaponLoad.cpp:WPN_AltMissileHitSound",
+          "game/g_weaponLoad.cpp:WPN_AltMissileLight",
+          "game/g_weaponLoad.cpp:WPN_AltMissileLightColor",
+          "game/g_weaponLoad.cpp:WPN_AltMissileName",
+          "game/g_weaponLoad.cpp:WPN_AltMissileSound",
+          "game/g_weaponLoad.cpp:WPN_AltMuzzleEffect",
+          "game/g_weaponLoad.cpp:WPN_BarrelCount",
+          "game/g_weaponLoad.cpp:WPN_ChargeSnd",
+          "game/g_weaponLoad.cpp:WPN_FiringSnd",
+          "game/g_weaponLoad.cpp:WPN_FuncName",
+          "game/g_weaponLoad.cpp:WPN_MissileHitSound",
+          "game/g_weaponLoad.cpp:WPN_MissileLight",
+          "game/g_weaponLoad.cpp:WPN_MissileLightColor",
+          "game/g_weaponLoad.cpp:WPN_MissileName",
+          "game/g_weaponLoad.cpp:WPN_MissileSound",
+          "game/g_weaponLoad.cpp:WPN_MuzzleEffect",
+          "game/g_weaponLoad.cpp:WPN_SelectSnd",
+          "game/g_weaponLoad.cpp:WPN_StopSnd",
+          "game/g_weaponLoad.cpp:WPN_WeaponClass",
+          "game/g_weaponLoad.cpp:WPN_WeaponIcon",
+          "game/g_weaponLoad.cpp:WPN_WeaponModel",
+          "game/g_weaponLoad.cpp:WPN_WeaponType",
+          "game/g_weaponLoad.cpp:WP_LoadWeaponParms",
+          "game/g_weaponLoad.cpp:WP_ParseParms",
+          "game/g_weaponLoad.cpp:WP_ParseWeaponParms"
+        ],
+        "jk3sp": [
+          "game/g_weaponLoad.cpp:WPN_AltChargeSnd",
+          "game/g_weaponLoad.cpp:WPN_AltFiringSnd",
+          "game/g_weaponLoad.cpp:WPN_AltFuncName",
+          "game/g_weaponLoad.cpp:WPN_AltMissileHitSound",
+          "game/g_weaponLoad.cpp:WPN_AltMissileLight",
+          "game/g_weaponLoad.cpp:WPN_AltMissileLightColor",
+          "game/g_weaponLoad.cpp:WPN_AltMissileName",
+          "game/g_weaponLoad.cpp:WPN_AltMissileSound",
+          "game/g_weaponLoad.cpp:WPN_AltMuzzleEffect",
+          "game/g_weaponLoad.cpp:WPN_BarrelCount",
+          "game/g_weaponLoad.cpp:WPN_ChargeSnd",
+          "game/g_weaponLoad.cpp:WPN_FiringSnd",
+          "game/g_weaponLoad.cpp:WPN_FuncName",
+          "game/g_weaponLoad.cpp:WPN_MissileHitSound",
+          "game/g_weaponLoad.cpp:WPN_MissileLight",
+          "game/g_weaponLoad.cpp:WPN_MissileLightColor",
+          "game/g_weaponLoad.cpp:WPN_MissileName",
+          "game/g_weaponLoad.cpp:WPN_MissileSound",
+          "game/g_weaponLoad.cpp:WPN_MuzzleEffect",
+          "game/g_weaponLoad.cpp:WPN_SelectSnd",
+          "game/g_weaponLoad.cpp:WPN_StopSnd",
+          "game/g_weaponLoad.cpp:WPN_WeaponClass",
+          "game/g_weaponLoad.cpp:WPN_WeaponIcon",
+          "game/g_weaponLoad.cpp:WPN_WeaponModel",
+          "game/g_weaponLoad.cpp:WPN_WeaponType",
+          "game/g_weaponLoad.cpp:WP_LoadWeaponParms",
+          "game/g_weaponLoad.cpp:WP_ParseParms",
+          "game/g_weaponLoad.cpp:WP_ParseWeaponParms"
+        ]
+      }
+    },
+    "weapon.rocket-interception": {
+      "target": "weapon.rocket-interception",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-rocket-interception",
+      "definitions": {
+        "jk3mp": [
+          "game/g_weapon.c:RocketDie"
+        ]
+      }
+    },
+    "weapon.sentry-expiry": {
+      "target": "weapon.sentry-expiry",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-sentry-expiry",
+      "definitions": {
+        "jk2mp": [
+          "game/g_items.c:sentryExpire"
+        ],
+        "jk3mp": [
+          "game/g_items.c:sentryExpire",
+          "game/g_items.c:turret_free"
+        ]
+      }
+    },
+    "weapon.sentry-target": {
+      "target": "weapon.sentry-target",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-sentry-target",
+      "definitions": {
+        "jk2mp": [
+          "game/g_items.c:G_SetEnemy",
+          "game/g_items.c:SentryTouch",
+          "game/g_items.c:pas_adjust_enemy"
+        ],
+        "jk3mp": [
+          "game/g_items.c:SentryTouch",
+          "game/g_items.c:pas_adjust_enemy"
+        ]
+      }
+    },
+    "weapon.shield-life": {
+      "target": "weapon.shield-life",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-shield-life",
+      "definitions": {
+        "jk2mp": [
+          "game/g_items.c:ShieldDie",
+          "game/g_items.c:ShieldPain",
+          "game/g_items.c:ShieldRemove",
+          "game/g_items.c:ShieldThink"
+        ],
+        "jk3mp": [
+          "game/g_items.c:ShieldDie",
+          "game/g_items.c:ShieldPain",
+          "game/g_items.c:ShieldRemove",
+          "game/g_items.c:ShieldThink"
+        ]
+      }
+    },
+    "weapon.shield-solidity": {
+      "target": "weapon.shield-solidity",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-shield-solidity",
+      "definitions": {
+        "jk2mp": [
+          "game/g_items.c:ShieldGoNotSolid",
+          "game/g_items.c:ShieldGoSolid",
+          "game/g_items.c:ShieldTouch"
+        ],
+        "jk3mp": [
+          "game/g_items.c:ShieldGoNotSolid",
+          "game/g_items.c:ShieldGoSolid",
+          "game/g_items.c:ShieldTouch"
+        ]
+      }
+    },
+    "weapon.slot-eligibility": {
+      "target": "weapon.slot-eligibility",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-slot-eligibility",
+      "definitions": {
+        "jk2mp": [
+          "cgame/cg_weapons.c:CG_NextWeapon_f",
+          "cgame/cg_weapons.c:CG_PrevWeapon_f",
+          "cgame/cg_weapons.c:CG_WeaponCheck",
+          "cgame/cg_weapons.c:CG_WeaponSelectable",
+          "cgame/cg_weapons.c:CG_Weapon_f"
+        ],
+        "jk2sp": [
+          "cgame/cg_weapons.cpp:CG_NextWeapon_f",
+          "cgame/cg_weapons.cpp:CG_PrevWeapon_f",
+          "cgame/cg_weapons.cpp:CG_WeaponCheck",
+          "cgame/cg_weapons.cpp:CG_WeaponSelectable",
+          "cgame/cg_weapons.cpp:CG_Weapon_f"
+        ],
+        "jk3mp": [
+          "cgame/cg_weapons.c:CG_NextWeapon_f",
+          "cgame/cg_weapons.c:CG_PrevWeapon_f",
+          "cgame/cg_weapons.c:CG_WeaponCheck",
+          "cgame/cg_weapons.c:CG_WeaponClean_f",
+          "cgame/cg_weapons.c:CG_WeaponSelectable",
+          "cgame/cg_weapons.c:CG_Weapon_f"
+        ],
+        "jk3sp": [
+          "cgame/cg_weapons.cpp:CG_WeaponCheck",
+          "cgame/cg_weapons.cpp:CG_WeaponSelectable",
+          "cgame/cg_weapons.cpp:CG_Weapon_f"
+        ]
+      }
+    },
+    "weapon.sp-charge": {
+      "target": "weapon.sp-charge",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-sp-charge",
+      "definitions": {
+        "jk2sp": [
+          "game/bg_pmove.cpp:PM_DoChargingAmmoUsage"
+        ],
+        "jk3sp": [
+          "game/bg_pmove.cpp:PM_DoChargingAmmoUsage"
+        ]
+      }
+    },
+    "weapon.thermal-drop": {
+      "target": "weapon.thermal-drop",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-thermal-drop",
+      "definitions": {
+        "jk2mp": [
+          "game/g_weapon.c:WP_DropThermal"
+        ],
+        "jk2sp": [
+          "game/wp_thermal.cpp:WP_DropThermal"
+        ],
+        "jk3mp": [
+          "game/g_weapon.c:WP_DropThermal"
+        ],
+        "jk3sp": [
+          "game/wp_thermal.cpp:WP_DropThermal"
+        ]
+      }
+    },
+    "weapon.turret-missile": {
+      "target": "weapon.turret-missile",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-turret-missile",
+      "definitions": {
+        "jk2mp": [
+          "game/g_weapon.c:WP_FireTurretMissile"
+        ],
+        "jk3mp": [
+          "game/g_weapon.c:WP_FireTurboLaserMissile",
+          "game/g_weapon.c:WP_FireTurretMissile"
+        ],
+        "jk3sp": [
+          "game/wp_emplaced_gun.cpp:WP_FireTurboLaserMissile"
+        ]
+      }
+    },
+    "weapon.wampa-timing": {
+      "target": "weapon.wampa-timing",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-wampa-timing",
+      "definitions": {
+        "jk3sp": [
+          "game/bg_pmove.cpp:PM_WeaponWampa"
+        ]
+      }
+    },
+    "world.emplacement-damage": {
+      "target": "weapon.emplaced-damage",
+      "reference": "jkx-world-source-inventory.md#scope-world-emplacement-damage",
+      "definitions": {
+        "jk3sp": [
+          "game/g_emplaced.cpp:emplaced_blow",
+          "game/g_emplaced.cpp:emplaced_gun_die",
+          "game/g_emplaced.cpp:emplaced_gun_pain"
+        ]
+      }
     }
   },
   "reverseDiscovery": [
@@ -40658,33 +41442,6 @@
     },
     {
       "disposition": "new",
-      "reason": "Filter unavailable slots and honor equipped, followed or mounted restrictions in direct and cycling commands.",
-      "evidence": "jkx-presentation-source-inventory.md#retail-first-presentation",
-      "definitions": [
-        "jk2mp/cgame/cg_weapons.c:CG_NextWeapon_f",
-        "jk2mp/cgame/cg_weapons.c:CG_PrevWeapon_f",
-        "jk2mp/cgame/cg_weapons.c:CG_WeaponCheck",
-        "jk2mp/cgame/cg_weapons.c:CG_WeaponSelectable",
-        "jk2mp/cgame/cg_weapons.c:CG_Weapon_f",
-        "jk2sp/cgame/cg_weapons.cpp:CG_NextWeapon_f",
-        "jk2sp/cgame/cg_weapons.cpp:CG_PrevWeapon_f",
-        "jk2sp/cgame/cg_weapons.cpp:CG_WeaponCheck",
-        "jk2sp/cgame/cg_weapons.cpp:CG_WeaponSelectable",
-        "jk2sp/cgame/cg_weapons.cpp:CG_Weapon_f",
-        "jk3mp/cgame/cg_weapons.c:CG_NextWeapon_f",
-        "jk3mp/cgame/cg_weapons.c:CG_PrevWeapon_f",
-        "jk3mp/cgame/cg_weapons.c:CG_WeaponCheck",
-        "jk3mp/cgame/cg_weapons.c:CG_WeaponClean_f",
-        "jk3mp/cgame/cg_weapons.c:CG_WeaponSelectable",
-        "jk3mp/cgame/cg_weapons.c:CG_Weapon_f",
-        "jk3sp/cgame/cg_weapons.cpp:CG_WeaponCheck",
-        "jk3sp/cgame/cg_weapons.cpp:CG_WeaponSelectable",
-        "jk3sp/cgame/cg_weapons.cpp:CG_Weapon_f"
-      ],
-      "proposal": "weapon.slot-eligibility"
-    },
-    {
-      "disposition": "new",
       "reason": "Register models, icons and weapon media for item and weapon presentation before use.",
       "evidence": "jkx-presentation-source-inventory.md#retail-first-presentation",
       "definitions": [
@@ -46686,36 +47443,6 @@
       "parent": "player.view-input"
     },
     {
-      "disposition": "new",
-      "reason": "Gate client-side pickup through distance and item eligibility before reporting the predicted event.",
-      "evidence": "jkx-network-source-inventory.md#retail-first-netplay",
-      "definitions": [
-        "jk2sp/cgame/cg_predict.cpp:CG_TouchItem",
-        "jk3sp/cgame/cg_predict.cpp:CG_TouchItem"
-      ],
-      "proposal": "weapon.pickup-touch"
-    },
-    {
-      "disposition": "new",
-      "reason": "Campaign item use checks and consumes the carried healing item.",
-      "evidence": "jkx-network-source-inventory.md#retail-first-netplay",
-      "definitions": [
-        "jk2sp/game/g_cmds.cpp:Cmd_UseBacta_f",
-        "jk3sp/game/g_cmds.cpp:Cmd_UseBacta_f"
-      ],
-      "proposal": "weapon.bacta"
-    },
-    {
-      "disposition": "new",
-      "reason": "Enter or leave the active electrobinocular view from player input.",
-      "evidence": "jkx-network-source-inventory.md#retail-first-netplay",
-      "definitions": [
-        "jk2sp/game/g_cmds.cpp:Cmd_UseElectrobinoculars_f",
-        "jk3sp/game/g_cmds.cpp:Cmd_UseElectrobinoculars_f"
-      ],
-      "proposal": "weapon.campaign-binoculars"
-    },
-    {
       "disposition": "supporting",
       "reason": "Toggle light amplification from the selected inventory item.",
       "evidence": "jkx-network-source-inventory.md#retail-first-netplay",
@@ -46734,25 +47461,6 @@
         "jk3sp/game/g_cmds.cpp:Cmd_UseInventory_f"
       ],
       "parent": "presentation.inventory-command"
-    },
-    {
-      "disposition": "new",
-      "reason": "Choose a viable spawn point before deploying the personal seeker.",
-      "evidence": "jkx-network-source-inventory.md#retail-first-netplay",
-      "definitions": [
-        "jk2sp/game/g_cmds.cpp:Cmd_UseSeeker_f"
-      ],
-      "proposal": "weapon.outcast-seeker"
-    },
-    {
-      "disposition": "new",
-      "reason": "Admit the campaign sentry request before creating the deployable NPC.",
-      "evidence": "jkx-network-source-inventory.md#retail-first-netplay",
-      "definitions": [
-        "jk2sp/game/g_cmds.cpp:Cmd_UseSentry_f",
-        "jk3sp/game/g_cmds.cpp:Cmd_UseSentry_f"
-      ],
-      "proposal": "weapon.campaign-sentry"
     },
     {
       "disposition": "excluded",
@@ -47401,22 +48109,6 @@
       "parent": "weapon.rocket"
     },
     {
-      "disposition": "new",
-      "reason": "Add item quantity to the bounded ammunition pool used by the weapon.",
-      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
-      "definitions": [
-        "jk2mp/game/g_items.c:Add_Ammo",
-        "jk2mp/game/g_items.c:Pickup_Ammo",
-        "jk2sp/game/g_items.cpp:Add_Ammo",
-        "jk2sp/game/g_items.cpp:Pickup_Ammo",
-        "jk3mp/game/g_items.c:Add_Ammo",
-        "jk3mp/game/g_items.c:Pickup_Ammo",
-        "jk3sp/game/g_items.cpp:Add_Ammo",
-        "jk3sp/game/g_items.cpp:Pickup_Ammo"
-      ],
-      "proposal": "weapon.ammo-grant"
-    },
-    {
       "disposition": "supporting",
       "reason": "Filter NPC eligibility for loose items or replacement weapons before accepting Touch_Item.",
       "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
@@ -47427,20 +48119,6 @@
         "jk3sp/game/g_items.cpp:G_CanPickUpWeapons"
       ],
       "parent": "npc.weapon-recovery"
-    },
-    {
-      "disposition": "new",
-      "reason": "Populate and publish the campaign item registration set including carried equipment from the previous mission.",
-      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
-      "definitions": [
-        "jk2sp/game/g_items.cpp:ClearRegisteredItems",
-        "jk2sp/game/g_items.cpp:RegisterItem",
-        "jk2sp/game/g_items.cpp:SaveRegisteredItems",
-        "jk3sp/game/g_items.cpp:ClearRegisteredItems",
-        "jk3sp/game/g_items.cpp:RegisterItem",
-        "jk3sp/game/g_items.cpp:SaveRegisteredItems"
-      ],
-      "proposal": "weapon.item-definitions"
     },
     {
       "disposition": "supporting",
@@ -47499,38 +48177,6 @@
       "parent": "modes.ctf"
     },
     {
-      "disposition": "new",
-      "reason": "Spawn temporary supplies from the selected dispenser and expire them on the tossed-item deadline.",
-      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
-      "definitions": [
-        "jk3mp/game/g_items.c:G_PrecacheDispensers",
-        "jk3mp/game/g_items.c:G_SpecialSpawnItem",
-        "jk3mp/game/g_items.c:ItemUse_UseDisp",
-        "jk3mp/game/g_items.c:SpecialItemThink"
-      ],
-      "proposal": "weapon.dispenser"
-    },
-    {
-      "disposition": "new",
-      "reason": "Expire the deployed unit and free its turret state.",
-      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
-      "definitions": [
-        "jk2mp/game/g_items.c:sentryExpire",
-        "jk3mp/game/g_items.c:sentryExpire",
-        "jk3mp/game/g_items.c:turret_free"
-      ],
-      "proposal": "weapon.sentry-expiry"
-    },
-    {
-      "disposition": "new",
-      "reason": "Toggle the Academy cloaking device during ClientEvents.",
-      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
-      "definitions": [
-        "jk3mp/game/g_items.c:ItemUse_UseCloak"
-      ],
-      "proposal": "weapon.cloak"
-    },
-    {
       "disposition": "supporting",
       "reason": "ItemUse_Jetpack requests activation of the flight equipment.",
       "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
@@ -47550,76 +48196,6 @@
         "jk3sp/game/g_items.cpp:LaunchItem"
       ],
       "parent": "world.item-launch"
-    },
-    {
-      "disposition": "new",
-      "reason": "Accept an armor item and restrict the resulting armor total to the pickup cap.",
-      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
-      "definitions": [
-        "jk2mp/game/g_items.c:Pickup_Armor",
-        "jk2sp/game/g_items.cpp:ITM_AddArmor",
-        "jk2sp/game/g_items.cpp:Pickup_Armor",
-        "jk3mp/game/g_items.c:Pickup_Armor",
-        "jk3sp/game/g_items.cpp:ITM_AddArmor",
-        "jk3sp/game/g_items.cpp:Pickup_Armor"
-      ],
-      "proposal": "weapon.armor-grant"
-    },
-    {
-      "disposition": "new",
-      "reason": "Apply instantaneous pickup healing subject to item type and health cap. Carried bacta is separate.",
-      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
-      "definitions": [
-        "jk2mp/game/g_items.c:Pickup_Health",
-        "jk2sp/game/g_items.cpp:ITM_AddHealth",
-        "jk2sp/game/g_items.cpp:Pickup_Health",
-        "jk3mp/game/g_items.c:Pickup_Health",
-        "jk3sp/game/g_items.cpp:ITM_AddHealth",
-        "jk3sp/game/g_items.cpp:Pickup_Health"
-      ],
-      "proposal": "weapon.health-grant"
-    },
-    {
-      "disposition": "new",
-      "reason": "Extend the timed powerup from the current or existing expiry on successful pickup.",
-      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
-      "definitions": [
-        "jk2mp/game/g_items.c:Pickup_Powerup",
-        "jk3mp/game/g_items.c:Pickup_Powerup"
-      ],
-      "proposal": "weapon.powerup-expiry"
-    },
-    {
-      "disposition": "new",
-      "reason": "Activate dormant items or restore a consumed item according to respawn timing and map-use rules.",
-      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
-      "definitions": [
-        "jk2mp/game/g_items.c:RespawnItem",
-        "jk2mp/game/g_items.c:Use_Item",
-        "jk2mp/game/g_items.c:adjustRespawnTime",
-        "jk2sp/game/g_items.cpp:RespawnItem",
-        "jk2sp/game/g_items.cpp:Use_Item",
-        "jk2sp/game/g_items.cpp:item_spawn_use",
-        "jk3mp/game/g_items.c:RespawnItem",
-        "jk3mp/game/g_items.c:Use_Item",
-        "jk3mp/game/g_items.c:adjustRespawnTime",
-        "jk3sp/game/g_items.cpp:RespawnItem",
-        "jk3sp/game/g_items.cpp:Use_Item",
-        "jk3sp/game/g_items.cpp:item_spawn_use"
-      ],
-      "proposal": "weapon.pickup-respawn"
-    },
-    {
-      "disposition": "new",
-      "reason": "Check touch eligibility, dispatch by item type and hide, remove or reschedule only after successful pickup.",
-      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
-      "definitions": [
-        "jk2mp/game/g_items.c:Touch_Item",
-        "jk2sp/game/g_items.cpp:Touch_Item",
-        "jk3mp/game/g_items.c:Touch_Item",
-        "jk3sp/game/g_items.cpp:Touch_Item"
-      ],
-      "proposal": "weapon.pickup-touch"
     },
     {
       "disposition": "excluded",
@@ -47657,18 +48233,6 @@
       ]
     },
     {
-      "disposition": "new",
-      "reason": "React to incoming damage and destroy the planted pack through its own callback.",
-      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
-      "definitions": [
-        "jk2mp/game/g_weapon.c:DetPackDie",
-        "jk2mp/game/g_weapon.c:DetPackPain",
-        "jk3mp/game/g_weapon.c:DetPackDie",
-        "jk3mp/game/g_weapon.c:DetPackPain"
-      ],
-      "proposal": "weapon.detpack-damage"
-    },
-    {
       "disposition": "supporting",
       "reason": "Filter eligible disintegration targets, including the Academy vehicle exception.",
       "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
@@ -47676,15 +48240,6 @@
         "jk3mp/game/g_weapon.c:G_CanDisruptify"
       ],
       "parent": "weapon.disruptor"
-    },
-    {
-      "disposition": "new",
-      "reason": "Handle destruction of a damageable rocket before ordinary impact.",
-      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
-      "definitions": [
-        "jk3mp/game/g_weapon.c:RocketDie"
-      ],
-      "proposal": "weapon.rocket-interception"
     },
     {
       "disposition": "supporting",
@@ -47702,42 +48257,6 @@
       "parent": "world.emplacement"
     },
     {
-      "disposition": "new",
-      "reason": "Release a thermal with the dropped-projectile rules.",
-      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
-      "definitions": [
-        "jk2mp/game/g_weapon.c:WP_DropThermal",
-        "jk2sp/game/wp_thermal.cpp:WP_DropThermal",
-        "jk3mp/game/g_weapon.c:WP_DropThermal",
-        "jk3sp/game/wp_thermal.cpp:WP_DropThermal"
-      ],
-      "proposal": "weapon.thermal-drop"
-    },
-    {
-      "disposition": "new",
-      "reason": "Handle destruction of an explosive entity before applying its blast.",
-      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
-      "definitions": [
-        "jk2mp/game/g_weapon.c:WP_ExplosiveDie",
-        "jk2sp/game/g_weapon.cpp:WP_ExplosiveDie",
-        "jk2sp/game/wp_thermal.cpp:thermal_die",
-        "jk3mp/game/g_weapon.c:WP_ExplosiveDie",
-        "jk3sp/game/g_weapon.cpp:WP_ExplosiveDie",
-        "jk3sp/game/wp_thermal.cpp:thermal_die"
-      ],
-      "proposal": "weapon.explosive-destruction"
-    },
-    {
-      "disposition": "new",
-      "reason": "Dispatch Academy concussion primary projectile or alternate trace and resolve mode-specific impact.",
-      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
-      "definitions": [
-        "jk3mp/game/g_weapon.c:WP_FireConcussion",
-        "jk3mp/game/g_weapon.c:WP_FireConcussionAlt"
-      ],
-      "proposal": "weapon.mp-concussion"
-    },
-    {
       "disposition": "supporting",
       "reason": "Initialize the generic blaster missile with owner, direction, speed and damage.",
       "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
@@ -47746,16 +48265,6 @@
         "jk3mp/game/g_weapon.c:WP_FireGenericBlasterMissile"
       ],
       "parent": "weapon.bolt-launch"
-    },
-    {
-      "disposition": "new",
-      "reason": "Jedi lead uses the primary or alternate weapon speed table in SP. Academy MP instead returns a constant speed of 500.",
-      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
-      "definitions": [
-        "jk3mp/game/g_weapon.c:WP_SpeedOfMissileForWeapon",
-        "jk3sp/game/g_weapon.cpp:WP_SpeedOfMissileForWeapon"
-      ],
-      "proposal": "weapon.missile-speed"
     },
     {
       "disposition": "supporting",
@@ -47779,16 +48288,6 @@
       ]
     },
     {
-      "disposition": "new",
-      "reason": "charge_stick scales velocity components on a rejected attachment to a non-stickable entity.",
-      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
-      "definitions": [
-        "jk2mp/game/g_weapon.c:VectorNPos",
-        "jk3mp/game/g_weapon.c:VectorNPos"
-      ],
-      "proposal": "weapon.detpack-rebound"
-    },
-    {
       "disposition": "supporting",
       "reason": "Remove the consumed goodie key from player inventory separately from the grant.",
       "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
@@ -47799,42 +48298,6 @@
       "parent": "world.goodie-unlock"
     },
     {
-      "disposition": "new",
-      "reason": "IT_LoadItemParms supplies descriptor defaults, identity, type, quantity and presentation dependencies for pickup lookup. This is independent of granting an item.",
-      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
-      "definitions": [
-        "jk2sp/game/g_itemLoad.cpp:IT_ClassName",
-        "jk2sp/game/g_itemLoad.cpp:IT_Count",
-        "jk2sp/game/g_itemLoad.cpp:IT_Icon",
-        "jk2sp/game/g_itemLoad.cpp:IT_LoadItemParms",
-        "jk2sp/game/g_itemLoad.cpp:IT_Max",
-        "jk2sp/game/g_itemLoad.cpp:IT_Min",
-        "jk2sp/game/g_itemLoad.cpp:IT_Name",
-        "jk2sp/game/g_itemLoad.cpp:IT_ParseParms",
-        "jk2sp/game/g_itemLoad.cpp:IT_ParseWeaponParms",
-        "jk2sp/game/g_itemLoad.cpp:IT_PickupSound",
-        "jk2sp/game/g_itemLoad.cpp:IT_SetDefaults",
-        "jk2sp/game/g_itemLoad.cpp:IT_Tag",
-        "jk2sp/game/g_itemLoad.cpp:IT_Type",
-        "jk2sp/game/g_itemLoad.cpp:IT_WorldModel",
-        "jk3sp/game/g_itemLoad.cpp:IT_ClassName",
-        "jk3sp/game/g_itemLoad.cpp:IT_Count",
-        "jk3sp/game/g_itemLoad.cpp:IT_Icon",
-        "jk3sp/game/g_itemLoad.cpp:IT_LoadItemParms",
-        "jk3sp/game/g_itemLoad.cpp:IT_Max",
-        "jk3sp/game/g_itemLoad.cpp:IT_Min",
-        "jk3sp/game/g_itemLoad.cpp:IT_Name",
-        "jk3sp/game/g_itemLoad.cpp:IT_ParseParms",
-        "jk3sp/game/g_itemLoad.cpp:IT_ParseWeaponParms",
-        "jk3sp/game/g_itemLoad.cpp:IT_PickupSound",
-        "jk3sp/game/g_itemLoad.cpp:IT_SetDefaults",
-        "jk3sp/game/g_itemLoad.cpp:IT_Tag",
-        "jk3sp/game/g_itemLoad.cpp:IT_Type",
-        "jk3sp/game/g_itemLoad.cpp:IT_WorldModel"
-      ],
-      "proposal": "weapon.item-definitions"
-    },
-    {
       "disposition": "supporting",
       "reason": "Add a battery grant up to capacity and report whether it was accepted.",
       "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
@@ -47843,38 +48306,6 @@
         "jk3sp/game/g_items.cpp:Add_Batteries"
       ],
       "parent": "world.battery"
-    },
-    {
-      "disposition": "new",
-      "reason": "Finish the campaign item placement and trigger setup before it becomes touchable.",
-      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
-      "definitions": [
-        "jk2sp/game/g_items.cpp:FinishSpawningItem",
-        "jk3sp/game/g_items.cpp:FinishSpawningItem"
-      ],
-      "proposal": "weapon.pickup-touch"
-    },
-    {
-      "disposition": "new",
-      "reason": "Count the carried item and move the inventory selection when the old choice is invalid.",
-      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
-      "definitions": [
-        "jk2sp/game/g_items.cpp:G_InventorySelectable",
-        "jk2sp/game/g_items.cpp:Pickup_Holdable",
-        "jk3sp/game/g_items.cpp:G_InventorySelectable",
-        "jk3sp/game/g_items.cpp:Pickup_Holdable"
-      ],
-      "proposal": "weapon.campaign-holdable-grant"
-    },
-    {
-      "disposition": "new",
-      "reason": "ItemUse_Bacta handles campaign healing after use dispatch.",
-      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
-      "definitions": [
-        "jk2sp/game/g_items.cpp:ItemUse_Bacta",
-        "jk3sp/game/g_items.cpp:ItemUse_Bacta"
-      ],
-      "proposal": "weapon.bacta"
     },
     {
       "disposition": "excluded",
@@ -47934,56 +48365,6 @@
       "parent": "weapon.stuck-support"
     },
     {
-      "disposition": "new",
-      "reason": "WP_LoadWeaponParms parses ammunition capacity, low alerts and primary and alternate shot costs for later consumption.",
-      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
-      "definitions": [
-        "jk2sp/game/g_weaponLoad.cpp:WPN_AltEnergyPerShot",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_Ammo",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_AmmoIcon",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_AmmoLowCnt",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_AmmoMax",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_AmmoType",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_EnergyPerShot",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_AltEnergyPerShot",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_Ammo",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_AmmoIcon",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_AmmoLowCnt",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_AmmoMax",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_AmmoType",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_EnergyPerShot"
-      ],
-      "proposal": "weapon.ammo-definitions"
-    },
-    {
-      "disposition": "new",
-      "reason": "WP_ParseWeaponParms supplies direct and splash damage, range and fire cadence independently of weapon state execution.",
-      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
-      "definitions": [
-        "jk2sp/game/g_weaponLoad.cpp:WPN_AltDamage",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_AltFireTime",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_AltRange",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_AltSplashDamage",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_AltSplashRadius",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_Damage",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_FireTime",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_Range",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_SplashDamage",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_SplashRadius",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_AltDamage",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_AltFireTime",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_AltRange",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_AltSplashDamage",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_AltSplashRadius",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_Damage",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_FireTime",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_Range",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_SplashDamage",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_SplashRadius"
-      ],
-      "proposal": "weapon.fire-definitions"
-    },
-    {
       "disposition": "excluded",
       "reason": "Explicitly skipped legacy configuration entry with no gameplay value.",
       "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
@@ -47991,80 +48372,6 @@
         "jk2sp/game/g_weaponLoad.cpp:WPN_FuncSkip",
         "jk3sp/game/g_weaponLoad.cpp:WPN_FuncSkip"
       ]
-    },
-    {
-      "disposition": "new",
-      "reason": "Parse weapon model, barrel, sound, effect and missile presentation fields through the named weapon and alternate-fire table.",
-      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
-      "definitions": [
-        "jk2sp/game/g_weaponLoad.cpp:WPN_AltChargeSnd",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_AltFiringSnd",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_AltFuncName",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_AltMissileHitSound",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_AltMissileLight",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_AltMissileLightColor",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_AltMissileName",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_AltMissileSound",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_AltMuzzleEffect",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_BarrelCount",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_ChargeSnd",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_FiringSnd",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_FuncName",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_MissileHitSound",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_MissileLight",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_MissileLightColor",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_MissileName",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_MissileSound",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_MuzzleEffect",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_SelectSnd",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_StopSnd",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_WeaponClass",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_WeaponIcon",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_WeaponModel",
-        "jk2sp/game/g_weaponLoad.cpp:WPN_WeaponType",
-        "jk2sp/game/g_weaponLoad.cpp:WP_LoadWeaponParms",
-        "jk2sp/game/g_weaponLoad.cpp:WP_ParseParms",
-        "jk2sp/game/g_weaponLoad.cpp:WP_ParseWeaponParms",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_AltChargeSnd",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_AltFiringSnd",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_AltFuncName",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_AltMissileHitSound",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_AltMissileLight",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_AltMissileLightColor",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_AltMissileName",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_AltMissileSound",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_AltMuzzleEffect",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_BarrelCount",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_ChargeSnd",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_FiringSnd",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_FuncName",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_MissileHitSound",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_MissileLight",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_MissileLightColor",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_MissileName",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_MissileSound",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_MuzzleEffect",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_SelectSnd",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_StopSnd",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_WeaponClass",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_WeaponIcon",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_WeaponModel",
-        "jk3sp/game/g_weaponLoad.cpp:WPN_WeaponType",
-        "jk3sp/game/g_weaponLoad.cpp:WP_LoadWeaponParms",
-        "jk3sp/game/g_weaponLoad.cpp:WP_ParseParms",
-        "jk3sp/game/g_weaponLoad.cpp:WP_ParseWeaponParms"
-      ],
-      "proposal": "weapon.presentation-definitions"
-    },
-    {
-      "disposition": "new",
-      "reason": "FireWeapon selects the campaign bot laser path independently of ordinary player blaster selection.",
-      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
-      "definitions": [
-        "jk2sp/game/wp_bot_laser.cpp:WP_BotLaser",
-        "jk3sp/game/wp_bot_laser.cpp:WP_BotLaser"
-      ],
-      "proposal": "weapon.bot-laser"
     },
     {
       "disposition": "supporting",
@@ -48138,155 +48445,6 @@
       "parent": "weapon.noghri"
     },
     {
-      "disposition": "new",
-      "reason": "The deployed barrier reacts to contact and alternates solid and passable states after placement.",
-      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
-      "definitions": [
-        "jk2mp/game/g_items.c:ShieldGoNotSolid",
-        "jk2mp/game/g_items.c:ShieldGoSolid",
-        "jk2mp/game/g_items.c:ShieldTouch",
-        "jk3mp/game/g_items.c:ShieldGoNotSolid",
-        "jk3mp/game/g_items.c:ShieldGoSolid",
-        "jk3mp/game/g_items.c:ShieldTouch"
-      ],
-      "proposal": "weapon.shield-solidity"
-    },
-    {
-      "disposition": "new",
-      "reason": "Shield think, pain, death and removal resolve barrier lifetime and destruction after placement.",
-      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
-      "definitions": [
-        "jk2mp/game/g_items.c:ShieldDie",
-        "jk2mp/game/g_items.c:ShieldPain",
-        "jk2mp/game/g_items.c:ShieldRemove",
-        "jk2mp/game/g_items.c:ShieldThink",
-        "jk3mp/game/g_items.c:ShieldDie",
-        "jk3mp/game/g_items.c:ShieldPain",
-        "jk3mp/game/g_items.c:ShieldRemove",
-        "jk3mp/game/g_items.c:ShieldThink"
-      ],
-      "proposal": "weapon.shield-life"
-    },
-    {
-      "disposition": "new",
-      "reason": "EWebThink updates mounted aim, operator positioning and weapon discharge after deployment.",
-      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
-      "definitions": [
-        "jk3mp/game/g_items.c:EWebFire",
-        "jk3mp/game/g_items.c:EWebPositionUser",
-        "jk3mp/game/g_items.c:EWebThink",
-        "jk3mp/game/g_items.c:EWebUpdateBoneAngles",
-        "jk3mp/game/g_items.c:EWeb_SetBoneAngles",
-        "jk3mp/game/g_items.c:EWeb_SetBoneAnim"
-      ],
-      "proposal": "weapon.eweb-fire"
-    },
-    {
-      "disposition": "new",
-      "reason": "Mounted damage and death callbacks release the user on destruction.",
-      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
-      "definitions": [
-        "jk3mp/game/g_items.c:EWebDie",
-        "jk3mp/game/g_items.c:EWebPain"
-      ],
-      "proposal": "weapon.eweb-damage"
-    },
-    {
-      "disposition": "new",
-      "reason": "On contact or hostility changes, adjust the sentry target after deployment.",
-      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
-      "definitions": [
-        "jk2mp/game/g_items.c:G_SetEnemy",
-        "jk2mp/game/g_items.c:SentryTouch",
-        "jk2mp/game/g_items.c:pas_adjust_enemy",
-        "jk3mp/game/g_items.c:SentryTouch",
-        "jk3mp/game/g_items.c:pas_adjust_enemy"
-      ],
-      "proposal": "weapon.sentry-target"
-    },
-    {
-      "disposition": "new",
-      "reason": "Emit turret and turbo laser projectiles through their own weapon-specific launch paths.",
-      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
-      "definitions": [
-        "jk2mp/game/g_weapon.c:WP_FireTurretMissile",
-        "jk3mp/game/g_weapon.c:WP_FireTurboLaserMissile",
-        "jk3mp/game/g_weapon.c:WP_FireTurretMissile",
-        "jk3sp/game/wp_emplaced_gun.cpp:WP_FireTurboLaserMissile"
-      ],
-      "proposal": "weapon.turret-missile"
-    },
-    {
-      "disposition": "new",
-      "reason": "Choose a ballistic launch path and check its clearance before accepting the lob.",
-      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
-      "definitions": [
-        "jk2sp/game/wp_thermal.cpp:WP_LobFire",
-        "jk3mp/game/g_weapon.c:WP_LobFire",
-        "jk3sp/game/wp_thermal.cpp:WP_LobFire"
-      ],
-      "proposal": "weapon.lob-solution"
-    },
-    {
-      "disposition": "new",
-      "reason": "Attach a proximity mine and handle its delayed detonation separately from grenade launch.",
-      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
-      "definitions": [
-        "jk2mp/game/g_weapon.c:WP_flechette_alt_blow",
-        "jk2mp/game/g_weapon.c:prox_mine_think",
-        "jk2sp/game/wp_flechette.cpp:WP_flechette_alt_blow",
-        "jk2sp/game/wp_flechette.cpp:prox_mine_stick",
-        "jk2sp/game/wp_flechette.cpp:prox_mine_think",
-        "jk3mp/game/g_weapon.c:WP_flechette_alt_blow",
-        "jk3mp/game/g_weapon.c:prox_mine_think",
-        "jk3sp/game/wp_flechette.cpp:WP_flechette_alt_blow",
-        "jk3sp/game/wp_flechette.cpp:prox_mine_stick",
-        "jk3sp/game/wp_flechette.cpp:prox_mine_think"
-      ],
-      "proposal": "weapon.flechette-proximity"
-    },
-    {
-      "disposition": "new",
-      "reason": "Register items and publish the set for client precaching independently from whether arena rules disable a pickup.",
-      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
-      "definitions": [
-        "jk2mp/game/g_items.c:ClearRegisteredItems",
-        "jk2mp/game/g_items.c:RegisterItem",
-        "jk2mp/game/g_items.c:SaveRegisteredItems",
-        "jk3mp/game/g_items.c:ClearRegisteredItems",
-        "jk3mp/game/g_items.c:RegisterItem",
-        "jk3mp/game/g_items.c:SaveRegisteredItems"
-      ],
-      "proposal": "weapon.item-precache"
-    },
-    {
-      "disposition": "new",
-      "reason": "Resolve stationary gun pain and destruction through its own callbacks.",
-      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
-      "definitions": [
-        "jk2mp/game/g_weapon.c:emplaced_gun_die",
-        "jk2mp/game/g_weapon.c:emplaced_gun_pain",
-        "jk2sp/game/g_weapon.cpp:emplaced_blow",
-        "jk2sp/game/g_weapon.cpp:emplaced_gun_die",
-        "jk2sp/game/g_weapon.cpp:emplaced_gun_pain",
-        "jk3mp/game/g_weapon.c:emplaced_gun_die",
-        "jk3mp/game/g_weapon.c:emplaced_gun_pain"
-      ],
-      "proposal": "weapon.emplaced-damage"
-    },
-    {
-      "disposition": "new",
-      "reason": "Fire the stationary blaster through its mounted weapon path.",
-      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
-      "definitions": [
-        "jk2mp/game/g_weapon.c:WP_FireEmplaced",
-        "jk2sp/game/wp_emplaced_gun.cpp:WP_EmplacedFire",
-        "jk3mp/game/g_weapon.c:WP_FireEmplaced",
-        "jk3sp/game/wp_emplaced_gun.cpp:WP_EmplacedFire"
-      ],
-      "proposal": "weapon.emplaced-fire"
-    },
-    {
       "disposition": "excluded",
       "reason": "bg_lib supplies VM fallback libc, numeric and formatting primitives. Porting the QVM runtime is outside the native game module.",
       "evidence": "jkx-player-source-inventory.md#retail-first-motion",
@@ -48358,31 +48516,6 @@
         "jk3sp/game/bg_misc.cpp:BG_EmplacedView"
       ],
       "parent": "world.emplacement"
-    },
-    {
-      "disposition": "new",
-      "reason": "Resolve table rows by name, pickup type or weapon tag for grants and inventory checks.",
-      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
-      "definitions": [
-        "jk2mp/game/bg_misc.c:BG_FindItem",
-        "jk2mp/game/bg_misc.c:BG_FindItemForHoldable",
-        "jk2mp/game/bg_misc.c:BG_FindItemForPowerup",
-        "jk2mp/game/bg_misc.c:BG_FindItemForWeapon",
-        "jk2mp/game/bg_misc.c:BG_GetItemIndexByTag",
-        "jk2sp/game/bg_misc.cpp:FindItem",
-        "jk2sp/game/bg_misc.cpp:FindItemForInventory",
-        "jk2sp/game/bg_misc.cpp:FindItemForWeapon",
-        "jk3mp/game/bg_misc.c:BG_FindItem",
-        "jk3mp/game/bg_misc.c:BG_FindItemForAmmo",
-        "jk3mp/game/bg_misc.c:BG_FindItemForHoldable",
-        "jk3mp/game/bg_misc.c:BG_FindItemForPowerup",
-        "jk3mp/game/bg_misc.c:BG_FindItemForWeapon",
-        "jk3mp/game/bg_misc.c:BG_GetItemIndexByTag",
-        "jk3sp/game/bg_misc.cpp:FindItem",
-        "jk3sp/game/bg_misc.cpp:FindItemForInventory",
-        "jk3sp/game/bg_misc.cpp:FindItemForWeapon"
-      ],
-      "proposal": "weapon.item-definitions"
     },
     {
       "disposition": "supporting",
@@ -48776,15 +48909,6 @@
       "parent": "player.idle-variation"
     },
     {
-      "disposition": "new",
-      "reason": "PM_Weapon forwards a fire event to immediate server weapon execution where the ordinary event path is bypassed.",
-      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
-      "definitions": [
-        "jk3mp/game/g_active.c:G_CheapWeaponFire"
-      ],
-      "proposal": "weapon.immediate-fire"
-    },
-    {
       "disposition": "supporting",
       "reason": "G_UpdateClientBroadcasts adds special spectator visibility for the Jedi Master or Force Sight.",
       "evidence": "jkx-player-source-inventory.md#retail-first-motion",
@@ -48864,18 +48988,6 @@
       "definitions": [
         "jk2mp/game/g_client.c:SelectRandomDeathmatchSpawnPoint"
       ]
-    },
-    {
-      "disposition": "new",
-      "reason": "Gate client-side pickup through distance and item eligibility before reporting the predicted event.",
-      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
-      "definitions": [
-        "jk2sp/game/bg_misc.cpp:BG_CanItemBeGrabbed",
-        "jk2sp/game/bg_misc.cpp:BG_PlayerTouchesItem",
-        "jk3sp/game/bg_misc.cpp:BG_CanItemBeGrabbed",
-        "jk3sp/game/bg_misc.cpp:BG_PlayerTouchesItem"
-      ],
-      "proposal": "weapon.pickup-touch"
     },
     {
       "disposition": "supporting",
@@ -48992,26 +49104,6 @@
       "parent": "player.touchdown"
     },
     {
-      "disposition": "new",
-      "reason": "PM_Weapon deducts campaign ammunition as the charged shot crosses weapon-specific thresholds.",
-      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
-      "definitions": [
-        "jk2sp/game/bg_pmove.cpp:PM_DoChargingAmmoUsage",
-        "jk3sp/game/bg_pmove.cpp:PM_DoChargingAmmoUsage"
-      ],
-      "proposal": "weapon.sp-charge"
-    },
-    {
-      "disposition": "new",
-      "reason": "Distinguish droid melee classes when applying weapon delay and melee modifiers.",
-      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
-      "definitions": [
-        "jk2sp/game/bg_pmove.cpp:PM_DroidMelee",
-        "jk3sp/game/bg_pmove.cpp:PM_DroidMelee"
-      ],
-      "proposal": "weapon.droid-melee"
-    },
-    {
       "disposition": "supporting",
       "reason": "Latch the Force use button and issue an event on its initial press.",
       "evidence": "jkx-player-source-inventory.md#retail-first-motion",
@@ -49045,15 +49137,6 @@
         "jk3sp/game/bg_pmove.cpp:PM_SaberThrowable"
       ],
       "parent": "saber.throw"
-    },
-    {
-      "disposition": "new",
-      "reason": "PM_Weapon dispatches Wampa-specific weapon timing.",
-      "evidence": "jkx-player-source-inventory.md#retail-first-motion",
-      "definitions": [
-        "jk3sp/game/bg_pmove.cpp:PM_WeaponWampa"
-      ],
-      "proposal": "weapon.wampa-timing"
     },
     {
       "disposition": "new",
@@ -55549,27 +55632,6 @@
         "jk3sp/game/g_emplaced.cpp:SP_emplaced_gun"
       ],
       "parent": "world.emplacement"
-    },
-    {
-      "disposition": "new",
-      "reason": "Process operator-facing gun damage and delayed explosion.",
-      "evidence": "jkx-world-source-inventory.md#retail-first-entities",
-      "definitions": [
-        "jk3sp/game/g_emplaced.cpp:emplaced_blow",
-        "jk3sp/game/g_emplaced.cpp:emplaced_gun_die",
-        "jk3sp/game/g_emplaced.cpp:emplaced_gun_pain"
-      ],
-      "proposal": "world.emplacement-damage"
-    },
-    {
-      "disposition": "new",
-      "reason": "E-Web pain and death callbacks belong to deployable damage, separate from fixed guns.",
-      "evidence": "jkx-world-source-inventory.md#retail-first-entities",
-      "definitions": [
-        "jk3sp/game/g_emplaced.cpp:eweb_die",
-        "jk3sp/game/g_emplaced.cpp:eweb_pain"
-      ],
-      "proposal": "weapon.eweb-damage"
     },
     {
       "disposition": "supporting",
@@ -1042430,6 +1042492,2927 @@
           "status": {
             "rule": "open"
           }
+        }
+      }
+    },
+    {
+      "id": "weapon.ammo-definitions",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Load ammunition caps and shot costs"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-ammo-definitions",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weaponLoad.cpp:WPN_AltEnergyPerShot",
+            "game/g_weaponLoad.cpp:WPN_Ammo",
+            "game/g_weaponLoad.cpp:WPN_AmmoIcon",
+            "game/g_weaponLoad.cpp:WPN_AmmoLowCnt",
+            "game/g_weaponLoad.cpp:WPN_AmmoMax",
+            "game/g_weaponLoad.cpp:WPN_AmmoType",
+            "game/g_weaponLoad.cpp:WPN_EnergyPerShot"
+          ],
+          "notes": "WPN_AltEnergyPerShot - WP_LoadWeaponParms parses ammunition capacity, low alerts and primary and alternate shot costs for later consumption.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-ammo-definitions",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "multiplayer uses a separate command and inventory path from SP."
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-ammo-definitions",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weaponLoad.cpp:WPN_AltEnergyPerShot",
+            "game/g_weaponLoad.cpp:WPN_Ammo",
+            "game/g_weaponLoad.cpp:WPN_AmmoIcon",
+            "game/g_weaponLoad.cpp:WPN_AmmoLowCnt",
+            "game/g_weaponLoad.cpp:WPN_AmmoMax",
+            "game/g_weaponLoad.cpp:WPN_AmmoType",
+            "game/g_weaponLoad.cpp:WPN_EnergyPerShot"
+          ],
+          "notes": "WPN_AltEnergyPerShot - WP_LoadWeaponParms parses ammunition capacity, low alerts and primary and alternate shot costs for later consumption.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-ammo-definitions",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "multiplayer uses a separate command and inventory path from SP."
+        }
+      }
+    },
+    {
+      "id": "weapon.ammo-grant",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Grant ammunition within capacity"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-ammo-grant",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.cpp:Add_Ammo",
+            "game/g_items.cpp:Pickup_Ammo"
+          ],
+          "notes": "Add_Ammo - Add item quantity to the bounded ammunition pool used by the weapon.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-ammo-grant",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:Add_Ammo",
+            "game/g_items.c:Pickup_Ammo"
+          ],
+          "notes": "Add_Ammo - Add item quantity to the bounded ammunition pool used by the weapon.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-ammo-grant",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.cpp:Add_Ammo",
+            "game/g_items.cpp:Pickup_Ammo"
+          ],
+          "notes": "Add_Ammo - Add item quantity to the bounded ammunition pool used by the weapon.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-ammo-grant",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:Add_Ammo",
+            "game/g_items.c:Pickup_Ammo"
+          ],
+          "notes": "Add_Ammo - Add item quantity to the bounded ammunition pool used by the weapon.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "weapon.armor-grant",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Apply armor pickup caps"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-armor-grant",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.cpp:ITM_AddArmor",
+            "game/g_items.cpp:Pickup_Armor"
+          ],
+          "notes": "ITM_AddArmor - Accept an armor item and restrict the resulting armor total to the pickup cap.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-armor-grant",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:Pickup_Armor"
+          ],
+          "notes": "Pickup_Armor - Accept an armor item and restrict the resulting armor total to the pickup cap.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-armor-grant",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.cpp:ITM_AddArmor",
+            "game/g_items.cpp:Pickup_Armor"
+          ],
+          "notes": "ITM_AddArmor - Accept an armor item and restrict the resulting armor total to the pickup cap.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-armor-grant",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:Pickup_Armor"
+          ],
+          "notes": "Pickup_Armor - Accept an armor item and restrict the resulting armor total to the pickup cap.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "weapon.bacta",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Consume campaign bacta"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-bacta",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_cmds.cpp:Cmd_UseBacta_f",
+            "game/g_items.cpp:ItemUse_Bacta"
+          ],
+          "notes": "Cmd_UseBacta_f - Campaign item use checks and consumes the carried healing item.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-bacta",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "multiplayer uses a separate command and inventory path from SP."
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-bacta",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_cmds.cpp:Cmd_UseBacta_f",
+            "game/g_items.cpp:ItemUse_Bacta"
+          ],
+          "notes": "Cmd_UseBacta_f - Campaign item use checks and consumes the carried healing item.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-bacta",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "multiplayer uses a separate command and inventory path from SP."
+        }
+      }
+    },
+    {
+      "id": "weapon.bot-laser",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Dispatch the campaign bot laser"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-bot-laser",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/wp_bot_laser.cpp:WP_BotLaser"
+          ],
+          "notes": "WP_BotLaser - FireWeapon selects the campaign bot laser path independently of ordinary player blaster selection.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-bot-laser",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "multiplayer uses a separate command and inventory path from SP."
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-bot-laser",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/wp_bot_laser.cpp:WP_BotLaser"
+          ],
+          "notes": "WP_BotLaser - FireWeapon selects the campaign bot laser path independently of ordinary player blaster selection.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-bot-laser",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "multiplayer uses a separate command and inventory path from SP."
+        }
+      }
+    },
+    {
+      "id": "weapon.campaign-binoculars",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Toggle campaign electrobinoculars"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-campaign-binoculars",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_cmds.cpp:Cmd_UseElectrobinoculars_f"
+          ],
+          "notes": "Cmd_UseElectrobinoculars_f - Enter or leave the active electrobinocular view from player input.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-campaign-binoculars",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "multiplayer uses a separate command and inventory path from SP."
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-campaign-binoculars",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_cmds.cpp:Cmd_UseElectrobinoculars_f"
+          ],
+          "notes": "Cmd_UseElectrobinoculars_f - Enter or leave the active electrobinocular view from player input.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-campaign-binoculars",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "multiplayer uses a separate command and inventory path from SP."
+        }
+      }
+    },
+    {
+      "id": "weapon.campaign-holdable-grant",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Count campaign holdables on pickup"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-campaign-holdable-grant",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.cpp:G_InventorySelectable",
+            "game/g_items.cpp:Pickup_Holdable"
+          ],
+          "notes": "G_InventorySelectable - Count the carried item and move the inventory selection when the old choice is invalid.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-campaign-holdable-grant",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "multiplayer uses a separate command and inventory path from SP."
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-campaign-holdable-grant",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.cpp:G_InventorySelectable",
+            "game/g_items.cpp:Pickup_Holdable"
+          ],
+          "notes": "G_InventorySelectable - Count the carried item and move the inventory selection when the old choice is invalid.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-campaign-holdable-grant",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "multiplayer uses a separate command and inventory path from SP."
+        }
+      }
+    },
+    {
+      "id": "weapon.campaign-sentry",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Request a campaign sentry deployment"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-campaign-sentry",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_cmds.cpp:Cmd_UseSentry_f"
+          ],
+          "notes": "Cmd_UseSentry_f - Admit the campaign sentry request before creating the deployable NPC.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-campaign-sentry",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "multiplayer uses a separate command and inventory path from SP."
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-campaign-sentry",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_cmds.cpp:Cmd_UseSentry_f"
+          ],
+          "notes": "Cmd_UseSentry_f - Admit the campaign sentry request before creating the deployable NPC.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-campaign-sentry",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "multiplayer uses a separate command and inventory path from SP."
+        }
+      }
+    },
+    {
+      "id": "weapon.cloak",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Toggle the multiplayer cloak"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-cloak",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign actions use local actors and inventory outside the multiplayer command contract."
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-cloak",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "the Outcast weapon table lacks this Academy equipment or actor."
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-cloak",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign actions use local actors and inventory outside the multiplayer command contract."
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-cloak",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:ItemUse_UseCloak"
+          ],
+          "notes": "ItemUse_UseCloak - Toggle the Academy cloaking device during ClientEvents.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "weapon.detpack-damage",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Destroy a planted detpack on damage"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-detpack-damage",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign actions use local actors and inventory outside the multiplayer command contract."
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-detpack-damage",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weapon.c:DetPackDie",
+            "game/g_weapon.c:DetPackPain"
+          ],
+          "notes": "DetPackDie - React to incoming damage and destroy the planted pack through its own callback.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-detpack-damage",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign actions use local actors and inventory outside the multiplayer command contract."
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-detpack-damage",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weapon.c:DetPackDie",
+            "game/g_weapon.c:DetPackPain"
+          ],
+          "notes": "DetPackDie - React to incoming damage and destroy the planted pack through its own callback.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "weapon.detpack-rebound",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Rebound from a rejected detpack attachment"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-detpack-rebound",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign actions use local actors and inventory outside the multiplayer command contract."
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-detpack-rebound",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weapon.c:VectorNPos"
+          ],
+          "notes": "VectorNPos - charge_stick scales velocity components on a rejected attachment to a non-stickable entity.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-detpack-rebound",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign actions use local actors and inventory outside the multiplayer command contract."
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-detpack-rebound",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weapon.c:VectorNPos"
+          ],
+          "notes": "VectorNPos - charge_stick scales velocity components on a rejected attachment to a non-stickable entity.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "weapon.dispenser",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Spawn temporary dispenser supplies"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-dispenser",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign actions use local actors and inventory outside the multiplayer command contract."
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-dispenser",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "the Outcast weapon table lacks this Academy equipment or actor."
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-dispenser",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign actions use local actors and inventory outside the multiplayer command contract."
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-dispenser",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:G_PrecacheDispensers",
+            "game/g_items.c:G_SpecialSpawnItem",
+            "game/g_items.c:ItemUse_UseDisp",
+            "game/g_items.c:SpecialItemThink"
+          ],
+          "notes": "G_PrecacheDispensers - Spawn temporary supplies from the selected dispenser and expire them on the tossed-item deadline.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "weapon.droid-melee",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Apply droid melee timing"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-droid-melee",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.cpp:PM_DroidMelee"
+          ],
+          "notes": "PM_DroidMelee - Distinguish droid melee classes when applying weapon delay and melee modifiers.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-droid-melee",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "multiplayer uses a separate command and inventory path from SP."
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-droid-melee",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.cpp:PM_DroidMelee"
+          ],
+          "notes": "PM_DroidMelee - Distinguish droid melee classes when applying weapon delay and melee modifiers.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-droid-melee",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "multiplayer uses a separate command and inventory path from SP."
+        }
+      }
+    },
+    {
+      "id": "weapon.emplaced-damage",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Damage or destroy an emplaced gun"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-emplaced-damage",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weapon.cpp:emplaced_blow",
+            "game/g_weapon.cpp:emplaced_gun_die",
+            "game/g_weapon.cpp:emplaced_gun_pain"
+          ],
+          "notes": "emplaced_blow - Resolve stationary gun pain and destruction through its own callbacks.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-emplaced-damage",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weapon.c:emplaced_gun_die",
+            "game/g_weapon.c:emplaced_gun_pain"
+          ],
+          "notes": "emplaced_gun_die - Resolve stationary gun pain and destruction through its own callbacks.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-emplaced-damage",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_emplaced.cpp:emplaced_blow",
+            "game/g_emplaced.cpp:emplaced_gun_die",
+            "game/g_emplaced.cpp:emplaced_gun_pain"
+          ],
+          "notes": "Process operator-facing gun damage and delayed explosion.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-emplaced-damage",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weapon.c:emplaced_gun_die",
+            "game/g_weapon.c:emplaced_gun_pain"
+          ],
+          "notes": "emplaced_gun_die - Resolve stationary gun pain and destruction through its own callbacks.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "weapon.emplaced-fire",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Fire a stationary gun"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-emplaced-fire",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/wp_emplaced_gun.cpp:WP_EmplacedFire"
+          ],
+          "notes": "WP_EmplacedFire - Fire the stationary blaster through its mounted weapon path.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-emplaced-fire",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weapon.c:WP_FireEmplaced"
+          ],
+          "notes": "WP_FireEmplaced - Fire the stationary blaster through its mounted weapon path.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-emplaced-fire",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/wp_emplaced_gun.cpp:WP_EmplacedFire"
+          ],
+          "notes": "WP_EmplacedFire - Fire the stationary blaster through its mounted weapon path.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-emplaced-fire",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weapon.c:WP_FireEmplaced"
+          ],
+          "notes": "WP_FireEmplaced - Fire the stationary blaster through its mounted weapon path.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "weapon.eweb-damage",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Respond to E-Web pain and destruction"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-eweb-damage",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "the Outcast weapon table lacks this Academy equipment or actor."
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-eweb-damage",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "the Outcast weapon table lacks this Academy equipment or actor."
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-eweb-damage",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_emplaced.cpp:eweb_die",
+            "game/g_emplaced.cpp:eweb_pain"
+          ],
+          "notes": "g_emplaced.cpp installs eweb_pain and eweb_die on the deployable gun.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-eweb-damage",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:EWebDie",
+            "game/g_items.c:EWebPain"
+          ],
+          "notes": "EWebDie - Mounted damage and death callbacks release the user on destruction.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "weapon.eweb-fire",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Aim and fire a deployed E-Web"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-eweb-fire",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "the Outcast weapon table lacks this Academy equipment or actor."
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-eweb-fire",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "the Outcast weapon table lacks this Academy equipment or actor."
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-eweb-fire",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_emplaced.cpp:EWebPositionUser"
+          ],
+          "notes": "g_emplaced positions the E-Web operator with EWebPositionUser and maintains aiming via the mounted path.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-eweb-fire",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:EWebFire",
+            "game/g_items.c:EWebPositionUser",
+            "game/g_items.c:EWebThink",
+            "game/g_items.c:EWebUpdateBoneAngles",
+            "game/g_items.c:EWeb_SetBoneAngles",
+            "game/g_items.c:EWeb_SetBoneAnim"
+          ],
+          "notes": "EWebFire - EWebThink updates mounted aim, operator positioning and weapon discharge after deployment.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "weapon.explosive-destruction",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Detonate damaged explosives"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-explosive-destruction",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weapon.cpp:WP_ExplosiveDie",
+            "game/wp_thermal.cpp:thermal_die"
+          ],
+          "notes": "WP_ExplosiveDie - Handle destruction of an explosive entity before applying its blast.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-explosive-destruction",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weapon.c:WP_ExplosiveDie"
+          ],
+          "notes": "WP_ExplosiveDie delegates to laserTrapExplode before blast evaluation.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-explosive-destruction",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weapon.cpp:WP_ExplosiveDie",
+            "game/wp_thermal.cpp:thermal_die"
+          ],
+          "notes": "WP_ExplosiveDie - Handle destruction of an explosive entity before applying its blast.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-explosive-destruction",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weapon.c:WP_ExplosiveDie"
+          ],
+          "notes": "WP_ExplosiveDie delegates to laserTrapExplode. Destruction triggers the explosion outside timed activation.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "weapon.fire-definitions",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Load firing and damage profiles"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-fire-definitions",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weaponLoad.cpp:WPN_AltDamage",
+            "game/g_weaponLoad.cpp:WPN_AltFireTime",
+            "game/g_weaponLoad.cpp:WPN_AltRange",
+            "game/g_weaponLoad.cpp:WPN_AltSplashDamage",
+            "game/g_weaponLoad.cpp:WPN_AltSplashRadius",
+            "game/g_weaponLoad.cpp:WPN_Damage",
+            "game/g_weaponLoad.cpp:WPN_FireTime",
+            "game/g_weaponLoad.cpp:WPN_Range",
+            "game/g_weaponLoad.cpp:WPN_SplashDamage",
+            "game/g_weaponLoad.cpp:WPN_SplashRadius"
+          ],
+          "notes": "WPN_AltDamage - WP_ParseWeaponParms supplies direct and splash damage, range and fire cadence independently of weapon state execution.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-fire-definitions",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "multiplayer uses a separate command and inventory path from SP."
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-fire-definitions",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weaponLoad.cpp:WPN_AltDamage",
+            "game/g_weaponLoad.cpp:WPN_AltFireTime",
+            "game/g_weaponLoad.cpp:WPN_AltRange",
+            "game/g_weaponLoad.cpp:WPN_AltSplashDamage",
+            "game/g_weaponLoad.cpp:WPN_AltSplashRadius",
+            "game/g_weaponLoad.cpp:WPN_Damage",
+            "game/g_weaponLoad.cpp:WPN_FireTime",
+            "game/g_weaponLoad.cpp:WPN_Range",
+            "game/g_weaponLoad.cpp:WPN_SplashDamage",
+            "game/g_weaponLoad.cpp:WPN_SplashRadius"
+          ],
+          "notes": "WPN_AltDamage - WP_ParseWeaponParms supplies direct and splash damage, range and fire cadence independently of weapon state execution.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-fire-definitions",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "multiplayer uses a separate command and inventory path from SP."
+        }
+      }
+    },
+    {
+      "id": "weapon.flechette-proximity",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Resolve flechette charge proximity and explosion"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-flechette-proximity",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/wp_flechette.cpp:WP_flechette_alt_blow",
+            "game/wp_flechette.cpp:prox_mine_stick",
+            "game/wp_flechette.cpp:prox_mine_think"
+          ],
+          "notes": "WP_flechette_alt_blow - Attach a proximity mine and handle its delayed detonation separately from grenade launch.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-flechette-proximity",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weapon.c:WP_flechette_alt_blow",
+            "game/g_weapon.c:prox_mine_think"
+          ],
+          "notes": "WP_flechette_alt_blow - Attach a proximity mine and handle its delayed detonation separately from grenade launch.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-flechette-proximity",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/wp_flechette.cpp:WP_flechette_alt_blow",
+            "game/wp_flechette.cpp:prox_mine_stick",
+            "game/wp_flechette.cpp:prox_mine_think"
+          ],
+          "notes": "WP_flechette_alt_blow - Attach a proximity mine and handle its delayed detonation separately from grenade launch.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-flechette-proximity",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weapon.c:WP_flechette_alt_blow",
+            "game/g_weapon.c:prox_mine_think"
+          ],
+          "notes": "WP_flechette_alt_blow - Attach a proximity mine and handle its delayed detonation separately from grenade launch.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "weapon.health-grant",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Apply instant health pickup limits"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-health-grant",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.cpp:ITM_AddHealth",
+            "game/g_items.cpp:Pickup_Health"
+          ],
+          "notes": "ITM_AddHealth - Apply instantaneous pickup healing subject to item type and health cap.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-health-grant",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:Pickup_Health"
+          ],
+          "notes": "Pickup_Health - Apply instantaneous pickup healing subject to item type and health cap.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-health-grant",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.cpp:ITM_AddHealth",
+            "game/g_items.cpp:Pickup_Health"
+          ],
+          "notes": "ITM_AddHealth - Apply instantaneous pickup healing subject to item type and health cap.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-health-grant",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:Pickup_Health"
+          ],
+          "notes": "Pickup_Health - Apply instantaneous pickup healing subject to item type and health cap.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "weapon.immediate-fire",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Dispatch immediate server fire events"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-immediate-fire",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign actions use local actors and inventory outside the multiplayer command contract."
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-immediate-fire",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "check whether server callers dispatch immediate server fire events under the same conditions.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-immediate-fire",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign actions use local actors and inventory outside the multiplayer command contract."
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-immediate-fire",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.c:G_CheapWeaponFire"
+          ],
+          "notes": "G_CheapWeaponFire - PM_Weapon forwards a fire event to immediate server weapon execution where the ordinary event path is bypassed.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "weapon.item-definitions",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Resolve item definitions by class or tag"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-item-definitions",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_misc.cpp:FindItem",
+            "game/bg_misc.cpp:FindItemForInventory",
+            "game/bg_misc.cpp:FindItemForWeapon",
+            "game/g_itemLoad.cpp:IT_ClassName",
+            "game/g_itemLoad.cpp:IT_Count",
+            "game/g_itemLoad.cpp:IT_Icon",
+            "game/g_itemLoad.cpp:IT_LoadItemParms",
+            "game/g_itemLoad.cpp:IT_Max",
+            "game/g_itemLoad.cpp:IT_Min",
+            "game/g_itemLoad.cpp:IT_Name",
+            "game/g_itemLoad.cpp:IT_ParseParms",
+            "game/g_itemLoad.cpp:IT_ParseWeaponParms",
+            "game/g_itemLoad.cpp:IT_PickupSound",
+            "game/g_itemLoad.cpp:IT_SetDefaults",
+            "game/g_itemLoad.cpp:IT_Tag",
+            "game/g_itemLoad.cpp:IT_Type",
+            "game/g_itemLoad.cpp:IT_WorldModel",
+            "game/g_items.cpp:ClearRegisteredItems",
+            "game/g_items.cpp:RegisterItem",
+            "game/g_items.cpp:SaveRegisteredItems"
+          ],
+          "notes": "FindItem and FindItemForWeapon resolve a campaign item for grants.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-item-definitions",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_misc.c:BG_FindItem",
+            "game/bg_misc.c:BG_FindItemForHoldable",
+            "game/bg_misc.c:BG_FindItemForPowerup",
+            "game/bg_misc.c:BG_FindItemForWeapon",
+            "game/bg_misc.c:BG_GetItemIndexByTag"
+          ],
+          "notes": "BG_FindItemForWeapon and BG_FindItemForPowerup select shared multiplayer definitions.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-item-definitions",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_misc.cpp:FindItem",
+            "game/bg_misc.cpp:FindItemForInventory",
+            "game/bg_misc.cpp:FindItemForWeapon",
+            "game/g_itemLoad.cpp:IT_ClassName",
+            "game/g_itemLoad.cpp:IT_Count",
+            "game/g_itemLoad.cpp:IT_Icon",
+            "game/g_itemLoad.cpp:IT_LoadItemParms",
+            "game/g_itemLoad.cpp:IT_Max",
+            "game/g_itemLoad.cpp:IT_Min",
+            "game/g_itemLoad.cpp:IT_Name",
+            "game/g_itemLoad.cpp:IT_ParseParms",
+            "game/g_itemLoad.cpp:IT_ParseWeaponParms",
+            "game/g_itemLoad.cpp:IT_PickupSound",
+            "game/g_itemLoad.cpp:IT_SetDefaults",
+            "game/g_itemLoad.cpp:IT_Tag",
+            "game/g_itemLoad.cpp:IT_Type",
+            "game/g_itemLoad.cpp:IT_WorldModel",
+            "game/g_items.cpp:ClearRegisteredItems",
+            "game/g_items.cpp:RegisterItem",
+            "game/g_items.cpp:SaveRegisteredItems"
+          ],
+          "notes": "IT_LoadItemParms supplies descriptor defaults before item lookup and registration.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-item-definitions",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_misc.c:BG_FindItem",
+            "game/bg_misc.c:BG_FindItemForAmmo",
+            "game/bg_misc.c:BG_FindItemForHoldable",
+            "game/bg_misc.c:BG_FindItemForPowerup",
+            "game/bg_misc.c:BG_FindItemForWeapon",
+            "game/bg_misc.c:BG_GetItemIndexByTag"
+          ],
+          "notes": "BG_FindItemForHoldable and BG_FindItemForWeapon resolve tags in shared item tables.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "weapon.item-precache",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Precache the server item set"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-item-precache",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign actions use local actors and inventory outside the multiplayer command contract."
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-item-precache",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:ClearRegisteredItems",
+            "game/g_items.c:RegisterItem",
+            "game/g_items.c:SaveRegisteredItems"
+          ],
+          "notes": "ClearRegisteredItems - Register items and publish the set for client precaching independently from whether arena rules disable a pickup.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-item-precache",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign actions use local actors and inventory outside the multiplayer command contract."
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-item-precache",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:ClearRegisteredItems",
+            "game/g_items.c:RegisterItem",
+            "game/g_items.c:SaveRegisteredItems"
+          ],
+          "notes": "ClearRegisteredItems - Register items and publish the set for client precaching independently from whether arena rules disable a pickup.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "weapon.lob-solution",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Select a clear ballistic arc"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-lob-solution",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/wp_thermal.cpp:WP_LobFire"
+          ],
+          "notes": "WP_LobFire - Choose a ballistic launch path and check its clearance before accepting the lob.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-lob-solution",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "check whether server callers select a clear ballistic arc under the same conditions.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-lob-solution",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/wp_thermal.cpp:WP_LobFire"
+          ],
+          "notes": "WP_LobFire - Choose a ballistic launch path and check its clearance before accepting the lob.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-lob-solution",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weapon.c:WP_LobFire"
+          ],
+          "notes": "WP_LobFire - Choose a ballistic launch path and check its clearance before accepting the lob.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "weapon.missile-speed",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Choose missile speed for target leading"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-missile-speed",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "trace Jedi missile leading before assuming the Academy weaponSpeed table.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-missile-speed",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "check whether server callers choose missile speed for target leading under the same conditions.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-missile-speed",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weapon.cpp:WP_SpeedOfMissileForWeapon"
+          ],
+          "notes": "AI_Jedi consults WP_SpeedOfMissileForWeapon using the primary or alternate weaponSpeed cell.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-missile-speed",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weapon.c:WP_SpeedOfMissileForWeapon"
+          ],
+          "notes": "NPC_AI_Jedi requests WP_SpeedOfMissileForWeapon which returns 500 for every weapon.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "weapon.mp-concussion",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Fire the multiplayer concussion weapon"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-mp-concussion",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign actions use local actors and inventory outside the multiplayer command contract."
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-mp-concussion",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "the Outcast weapon table lacks this Academy equipment or actor."
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-mp-concussion",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign actions use local actors and inventory outside the multiplayer command contract."
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-mp-concussion",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weapon.c:WP_FireConcussion",
+            "game/g_weapon.c:WP_FireConcussionAlt"
+          ],
+          "notes": "WP_FireConcussion - Dispatch Academy concussion primary projectile or alternate trace and resolve mode-specific impact.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "weapon.outcast-seeker",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Deploy an Outcast campaign seeker"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-outcast-seeker",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_cmds.cpp:Cmd_UseSeeker_f"
+          ],
+          "notes": "Cmd_UseSeeker_f - Choose a viable spawn point before deploying the personal seeker.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-outcast-seeker",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "multiplayer uses a separate command and inventory path from SP."
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-outcast-seeker",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "the Academy seeker command is apart scoped by weapon.seeker-sp."
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-outcast-seeker",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "multiplayer uses a separate command and inventory path from SP."
+        }
+      }
+    },
+    {
+      "id": "weapon.pickup-respawn",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Respawn or activate map pickups"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-pickup-respawn",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.cpp:RespawnItem",
+            "game/g_items.cpp:Use_Item",
+            "game/g_items.cpp:item_spawn_use"
+          ],
+          "notes": "RespawnItem is empty. Use_Item can trigger pickup or reveal a hidden item and item_spawn_use schedules initial placement.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-pickup-respawn",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:RespawnItem",
+            "game/g_items.c:Use_Item",
+            "game/g_items.c:adjustRespawnTime"
+          ],
+          "notes": "Use_Item invokes RespawnItem to restore a pickup, with adjustRespawnTime handling timing.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-pickup-respawn",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.cpp:RespawnItem",
+            "game/g_items.cpp:Use_Item",
+            "game/g_items.cpp:item_spawn_use"
+          ],
+          "notes": "RespawnItem is empty. Use_Item can trigger pickup or reveal a hidden item and item_spawn_use schedules initial placement. Academy also tests overlap for ITMSF_USEPICKUP.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-pickup-respawn",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:RespawnItem",
+            "game/g_items.c:Use_Item",
+            "game/g_items.c:adjustRespawnTime"
+          ],
+          "notes": "Use_Item invokes RespawnItem to restore a pickup, with adjustRespawnTime handling timing.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "weapon.pickup-touch",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Admit pickup contact and dispatch the grant"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-pickup-touch",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_predict.cpp:CG_TouchItem",
+            "game/bg_misc.cpp:BG_CanItemBeGrabbed",
+            "game/bg_misc.cpp:BG_PlayerTouchesItem",
+            "game/g_items.cpp:FinishSpawningItem",
+            "game/g_items.cpp:Touch_Item"
+          ],
+          "notes": "CG_TouchItem - Gate client-side pickup through distance and item eligibility before reporting the predicted event.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-pickup-touch",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:Touch_Item"
+          ],
+          "notes": "Touch_Item - Check touch eligibility, dispatch by item type and hide, remove or reschedule only after successful pickup.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-pickup-touch",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_predict.cpp:CG_TouchItem",
+            "game/bg_misc.cpp:BG_CanItemBeGrabbed",
+            "game/bg_misc.cpp:BG_PlayerTouchesItem",
+            "game/g_items.cpp:FinishSpawningItem",
+            "game/g_items.cpp:Touch_Item"
+          ],
+          "notes": "CG_TouchItem - Gate client-side pickup through distance and item eligibility before reporting the predicted event.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-pickup-touch",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:Touch_Item"
+          ],
+          "notes": "Touch_Item - Check touch eligibility, dispatch by item type and hide, remove or reschedule only after successful pickup.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "weapon.powerup-expiry",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Extend a timed powerup on collection"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-powerup-expiry",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign actions use local actors and inventory outside the multiplayer command contract."
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-powerup-expiry",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:Pickup_Powerup"
+          ],
+          "notes": "Pickup_Powerup - Extend the timed powerup from the current or existing expiry on successful pickup.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-powerup-expiry",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign actions use local actors and inventory outside the multiplayer command contract."
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-powerup-expiry",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:Pickup_Powerup"
+          ],
+          "notes": "Pickup_Powerup - Extend the timed powerup from the current or existing expiry on successful pickup.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "weapon.presentation-definitions",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Load weapon presentation bindings"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-presentation-definitions",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weaponLoad.cpp:WPN_AltChargeSnd",
+            "game/g_weaponLoad.cpp:WPN_AltFiringSnd",
+            "game/g_weaponLoad.cpp:WPN_AltFuncName",
+            "game/g_weaponLoad.cpp:WPN_AltMissileHitSound",
+            "game/g_weaponLoad.cpp:WPN_AltMissileLight",
+            "game/g_weaponLoad.cpp:WPN_AltMissileLightColor",
+            "game/g_weaponLoad.cpp:WPN_AltMissileName",
+            "game/g_weaponLoad.cpp:WPN_AltMissileSound",
+            "game/g_weaponLoad.cpp:WPN_AltMuzzleEffect",
+            "game/g_weaponLoad.cpp:WPN_BarrelCount",
+            "game/g_weaponLoad.cpp:WPN_ChargeSnd",
+            "game/g_weaponLoad.cpp:WPN_FiringSnd",
+            "game/g_weaponLoad.cpp:WPN_FuncName",
+            "game/g_weaponLoad.cpp:WPN_MissileHitSound",
+            "game/g_weaponLoad.cpp:WPN_MissileLight",
+            "game/g_weaponLoad.cpp:WPN_MissileLightColor",
+            "game/g_weaponLoad.cpp:WPN_MissileName",
+            "game/g_weaponLoad.cpp:WPN_MissileSound",
+            "game/g_weaponLoad.cpp:WPN_MuzzleEffect",
+            "game/g_weaponLoad.cpp:WPN_SelectSnd",
+            "game/g_weaponLoad.cpp:WPN_StopSnd",
+            "game/g_weaponLoad.cpp:WPN_WeaponClass",
+            "game/g_weaponLoad.cpp:WPN_WeaponIcon",
+            "game/g_weaponLoad.cpp:WPN_WeaponModel",
+            "game/g_weaponLoad.cpp:WPN_WeaponType",
+            "game/g_weaponLoad.cpp:WP_LoadWeaponParms",
+            "game/g_weaponLoad.cpp:WP_ParseParms",
+            "game/g_weaponLoad.cpp:WP_ParseWeaponParms"
+          ],
+          "notes": "WPN_AltChargeSnd - Parse weapon model, barrel, sound, effect and missile presentation fields through the named weapon and alternate-fire table.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-presentation-definitions",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "multiplayer uses a separate command and inventory path from SP."
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-presentation-definitions",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weaponLoad.cpp:WPN_AltChargeSnd",
+            "game/g_weaponLoad.cpp:WPN_AltFiringSnd",
+            "game/g_weaponLoad.cpp:WPN_AltFuncName",
+            "game/g_weaponLoad.cpp:WPN_AltMissileHitSound",
+            "game/g_weaponLoad.cpp:WPN_AltMissileLight",
+            "game/g_weaponLoad.cpp:WPN_AltMissileLightColor",
+            "game/g_weaponLoad.cpp:WPN_AltMissileName",
+            "game/g_weaponLoad.cpp:WPN_AltMissileSound",
+            "game/g_weaponLoad.cpp:WPN_AltMuzzleEffect",
+            "game/g_weaponLoad.cpp:WPN_BarrelCount",
+            "game/g_weaponLoad.cpp:WPN_ChargeSnd",
+            "game/g_weaponLoad.cpp:WPN_FiringSnd",
+            "game/g_weaponLoad.cpp:WPN_FuncName",
+            "game/g_weaponLoad.cpp:WPN_MissileHitSound",
+            "game/g_weaponLoad.cpp:WPN_MissileLight",
+            "game/g_weaponLoad.cpp:WPN_MissileLightColor",
+            "game/g_weaponLoad.cpp:WPN_MissileName",
+            "game/g_weaponLoad.cpp:WPN_MissileSound",
+            "game/g_weaponLoad.cpp:WPN_MuzzleEffect",
+            "game/g_weaponLoad.cpp:WPN_SelectSnd",
+            "game/g_weaponLoad.cpp:WPN_StopSnd",
+            "game/g_weaponLoad.cpp:WPN_WeaponClass",
+            "game/g_weaponLoad.cpp:WPN_WeaponIcon",
+            "game/g_weaponLoad.cpp:WPN_WeaponModel",
+            "game/g_weaponLoad.cpp:WPN_WeaponType",
+            "game/g_weaponLoad.cpp:WP_LoadWeaponParms",
+            "game/g_weaponLoad.cpp:WP_ParseParms",
+            "game/g_weaponLoad.cpp:WP_ParseWeaponParms"
+          ],
+          "notes": "WPN_AltChargeSnd - Parse weapon model, barrel, sound, effect and missile presentation fields through the named weapon and alternate-fire table.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-presentation-definitions",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "multiplayer uses a separate command and inventory path from SP."
+        }
+      }
+    },
+    {
+      "id": "weapon.rocket-interception",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Explode an intercepted rocket"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-rocket-interception",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "check whether campaign callers explode an intercepted rocket under the same conditions.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-rocket-interception",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "check whether server callers explode an intercepted rocket under the same conditions.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-rocket-interception",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "check whether campaign callers explode an intercepted rocket under the same conditions.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-rocket-interception",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weapon.c:RocketDie"
+          ],
+          "notes": "RocketDie - Handle destruction of a damageable rocket before ordinary impact.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "weapon.sentry-expiry",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Expire a deployed sentry"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-sentry-expiry",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign actions use local actors and inventory outside the multiplayer command contract."
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-sentry-expiry",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:sentryExpire"
+          ],
+          "notes": "sentryExpire - Expire the deployed unit and free its turret state.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-sentry-expiry",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign actions use local actors and inventory outside the multiplayer command contract."
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-sentry-expiry",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:sentryExpire",
+            "game/g_items.c:turret_free"
+          ],
+          "notes": "sentryExpire - Expire the deployed unit and free its turret state.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "weapon.sentry-target",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Retarget an active sentry"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-sentry-target",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign actions use local actors and inventory outside the multiplayer command contract."
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-sentry-target",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:G_SetEnemy",
+            "game/g_items.c:SentryTouch",
+            "game/g_items.c:pas_adjust_enemy"
+          ],
+          "notes": "pas_adjust_enemy tests whether to retain the target. SentryTouch immediately returns and cannot select a target.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-sentry-target",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign actions use local actors and inventory outside the multiplayer command contract."
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-sentry-target",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:SentryTouch",
+            "game/g_items.c:pas_adjust_enemy"
+          ],
+          "notes": "pas_adjust_enemy tests whether to retain the target. SentryTouch immediately returns and cannot select a target.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "weapon.shield-life",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Resolve portable barrier damage and expiry"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-shield-life",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign actions use local actors and inventory outside the multiplayer command contract."
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-shield-life",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:ShieldDie",
+            "game/g_items.c:ShieldPain",
+            "game/g_items.c:ShieldRemove",
+            "game/g_items.c:ShieldThink"
+          ],
+          "notes": "ShieldDie - Shield think, pain, death and removal resolve barrier lifetime and destruction after placement.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-shield-life",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign actions use local actors and inventory outside the multiplayer command contract."
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-shield-life",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:ShieldDie",
+            "game/g_items.c:ShieldPain",
+            "game/g_items.c:ShieldRemove",
+            "game/g_items.c:ShieldThink"
+          ],
+          "notes": "ShieldDie - Shield think, pain, death and removal resolve barrier lifetime and destruction after placement.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "weapon.shield-solidity",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Change shield solidity for passage"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-shield-solidity",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign actions use local actors and inventory outside the multiplayer command contract."
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-shield-solidity",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:ShieldGoNotSolid",
+            "game/g_items.c:ShieldGoSolid",
+            "game/g_items.c:ShieldTouch"
+          ],
+          "notes": "ShieldGoNotSolid - The deployed barrier reacts to contact and alternates solid and passable states after placement.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-shield-solidity",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "campaign actions use local actors and inventory outside the multiplayer command contract."
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-shield-solidity",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:ShieldGoNotSolid",
+            "game/g_items.c:ShieldGoSolid",
+            "game/g_items.c:ShieldTouch"
+          ],
+          "notes": "ShieldGoNotSolid - The deployed barrier reacts to contact and alternates solid and passable states after placement.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "weapon.slot-eligibility",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Filter direct and cycling weapon requests"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-slot-eligibility",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_weapons.cpp:CG_NextWeapon_f",
+            "cgame/cg_weapons.cpp:CG_PrevWeapon_f",
+            "cgame/cg_weapons.cpp:CG_WeaponCheck",
+            "cgame/cg_weapons.cpp:CG_WeaponSelectable",
+            "cgame/cg_weapons.cpp:CG_Weapon_f"
+          ],
+          "notes": "CG_NextWeapon_f - Filter unavailable slots and honor equipped, followed or mounted restrictions in direct and cycling commands.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-slot-eligibility",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_weapons.c:CG_NextWeapon_f",
+            "cgame/cg_weapons.c:CG_PrevWeapon_f",
+            "cgame/cg_weapons.c:CG_WeaponCheck",
+            "cgame/cg_weapons.c:CG_WeaponSelectable",
+            "cgame/cg_weapons.c:CG_Weapon_f"
+          ],
+          "notes": "CG_NextWeapon_f - Filter unavailable slots and honor equipped, followed or mounted restrictions in direct and cycling commands.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-slot-eligibility",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_weapons.cpp:CG_WeaponCheck",
+            "cgame/cg_weapons.cpp:CG_WeaponSelectable",
+            "cgame/cg_weapons.cpp:CG_Weapon_f"
+          ],
+          "notes": "CG_WeaponCheck - Filter unavailable slots and honor equipped, followed or mounted restrictions in direct and cycling commands.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-slot-eligibility",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_weapons.c:CG_NextWeapon_f",
+            "cgame/cg_weapons.c:CG_PrevWeapon_f",
+            "cgame/cg_weapons.c:CG_WeaponCheck",
+            "cgame/cg_weapons.c:CG_WeaponClean_f",
+            "cgame/cg_weapons.c:CG_WeaponSelectable",
+            "cgame/cg_weapons.c:CG_Weapon_f"
+          ],
+          "notes": "CG_NextWeapon_f - Filter unavailable slots and honor equipped, followed or mounted restrictions in direct and cycling commands.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "weapon.sp-charge",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Consume ammunition at campaign charge thresholds"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-sp-charge",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.cpp:PM_DoChargingAmmoUsage"
+          ],
+          "notes": "PM_DoChargingAmmoUsage - PM_Weapon deducts campaign ammunition as the charged shot crosses weapon-specific thresholds.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-sp-charge",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "multiplayer uses a separate command and inventory path from SP."
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-sp-charge",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.cpp:PM_DoChargingAmmoUsage"
+          ],
+          "notes": "PM_DoChargingAmmoUsage - PM_Weapon deducts campaign ammunition as the charged shot crosses weapon-specific thresholds.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-sp-charge",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "multiplayer uses a separate command and inventory path from SP."
+        }
+      }
+    },
+    {
+      "id": "weapon.thermal-drop",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Release a held thermal as a dropped projectile"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-thermal-drop",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/wp_thermal.cpp:WP_DropThermal"
+          ],
+          "notes": "WP_DropThermal - Release a thermal with the dropped-projectile rules.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-thermal-drop",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weapon.c:WP_DropThermal"
+          ],
+          "notes": "WP_DropThermal - Release a thermal with the dropped-projectile rules.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-thermal-drop",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/wp_thermal.cpp:WP_DropThermal"
+          ],
+          "notes": "WP_DropThermal - Release a thermal with the dropped-projectile rules.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-thermal-drop",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weapon.c:WP_DropThermal"
+          ],
+          "notes": "WP_DropThermal - Release a thermal with the dropped-projectile rules.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "weapon.turret-missile",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Launch turret and turbo laser bolts"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-turret-missile",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "check whether campaign callers launch turret and turbo laser bolts under the same conditions.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-turret-missile",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weapon.c:WP_FireTurretMissile"
+          ],
+          "notes": "WP_FireTurretMissile - Emit turret and turbo laser projectiles through their own weapon-specific launch paths.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-turret-missile",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/wp_emplaced_gun.cpp:WP_FireTurboLaserMissile"
+          ],
+          "notes": "WP_FireTurboLaserMissile - Emit turret and turbo laser projectiles through their own weapon-specific launch paths.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-turret-missile",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weapon.c:WP_FireTurboLaserMissile",
+            "game/g_weapon.c:WP_FireTurretMissile"
+          ],
+          "notes": "WP_FireTurboLaserMissile - Emit turret and turbo laser projectiles through their own weapon-specific launch paths.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "weapon.wampa-timing",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Apply Wampa weapon timing"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-wampa-timing",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "the Outcast weapon table lacks this Academy equipment or actor."
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-wampa-timing",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "multiplayer uses a separate command and inventory path from SP."
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-wampa-timing",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.cpp:PM_WeaponWampa"
+          ],
+          "notes": "PM_WeaponWampa - PM_Weapon dispatches Wampa-specific weapon timing.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-wampa-timing",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "multiplayer uses a separate command and inventory path from SP."
         }
       }
     }

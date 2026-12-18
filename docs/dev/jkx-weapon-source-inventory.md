@@ -1112,3 +1112,551 @@ Separate weapon eligibility, attack arbitration and the effects of a confirmed h
 - new `weapon.item-precache` · JK2MP × 3, JK3MP × 3 · `ClearRegisteredItems`, `RegisterItem`, `SaveRegisteredItems`. Register items and publish the set for client precaching independently from whether arena rules disable a pickup.
 - new `weapon.emplaced-damage` · JK2MP × 2, JK2SP × 3, JK3MP × 2 · `emplaced_blow`, `emplaced_gun_die`, `emplaced_gun_pain`. Resolve stationary gun pain and destruction through its own callbacks.
 - new `weapon.emplaced-fire` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `WP_EmplacedFire`, `WP_FireEmplaced`. Fire the stationary blaster through its mounted weapon path.
+
+## Retail-first scope review
+
+### Scope weapon-ammo-definitions
+
+**Load ammunition caps and shot costs** · `weapon.ammo-definitions`
+
+JKX weapon reserve consumption needs authored costs and capacities independently of firing timing.
+
+- **JK2SP** · applies · WPN_AltEnergyPerShot - WP_LoadWeaponParms parses ammunition capacity, low alerts and primary and alternate shot costs for later consumption. `game/g_weaponLoad.cpp:WPN_AltEnergyPerShot`, `game/g_weaponLoad.cpp:WPN_Ammo`, `game/g_weaponLoad.cpp:WPN_AmmoIcon`, `game/g_weaponLoad.cpp:WPN_AmmoLowCnt`, `game/g_weaponLoad.cpp:WPN_AmmoMax`, `game/g_weaponLoad.cpp:WPN_AmmoType`, `game/g_weaponLoad.cpp:WPN_EnergyPerShot`
+- **JK2MP** · excluded · multiplayer uses a separate command and inventory path from SP.
+- **JK3SP** · applies · WPN_AltEnergyPerShot - WP_LoadWeaponParms parses ammunition capacity, low alerts and primary and alternate shot costs for later consumption. `game/g_weaponLoad.cpp:WPN_AltEnergyPerShot`, `game/g_weaponLoad.cpp:WPN_Ammo`, `game/g_weaponLoad.cpp:WPN_AmmoIcon`, `game/g_weaponLoad.cpp:WPN_AmmoLowCnt`, `game/g_weaponLoad.cpp:WPN_AmmoMax`, `game/g_weaponLoad.cpp:WPN_AmmoType`, `game/g_weaponLoad.cpp:WPN_EnergyPerShot`
+- **JK3MP** · excluded · multiplayer uses a separate command and inventory path from SP.
+
+Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope weapon-ammo-grant
+
+**Grant ammunition within capacity** · `weapon.ammo-grant`
+
+PickupArenaItem checks caps after the ammo class is known. weapon.pickup only covers class selection.
+
+- **JK2SP** · applies · Add_Ammo - Add item quantity to the bounded ammunition pool used by the weapon. `game/g_items.cpp:Add_Ammo`, `game/g_items.cpp:Pickup_Ammo`
+- **JK2MP** · applies · Add_Ammo - Add item quantity to the bounded ammunition pool used by the weapon. `game/g_items.c:Add_Ammo`, `game/g_items.c:Pickup_Ammo`
+- **JK3SP** · applies · Add_Ammo - Add item quantity to the bounded ammunition pool used by the weapon. `game/g_items.cpp:Add_Ammo`, `game/g_items.cpp:Pickup_Ammo`
+- **JK3MP** · applies · Add_Ammo - Add item quantity to the bounded ammunition pool used by the weapon. `game/g_items.c:Add_Ammo`, `game/g_items.c:Pickup_Ammo`
+
+Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope weapon-armor-grant
+
+**Apply armor pickup caps** · `weapon.armor-grant`
+
+GiveToPlayer and PickupArenaItem grant resources. Absorbing later damage belongs to combat.shields.
+
+- **JK2SP** · applies · ITM_AddArmor - Accept an armor item and restrict the resulting armor total to the pickup cap. `game/g_items.cpp:ITM_AddArmor`, `game/g_items.cpp:Pickup_Armor`
+- **JK2MP** · applies · Pickup_Armor - Accept an armor item and restrict the resulting armor total to the pickup cap. `game/g_items.c:Pickup_Armor`
+- **JK3SP** · applies · ITM_AddArmor - Accept an armor item and restrict the resulting armor total to the pickup cap. `game/g_items.cpp:ITM_AddArmor`, `game/g_items.cpp:Pickup_Armor`
+- **JK3MP** · applies · Pickup_Armor - Accept an armor item and restrict the resulting armor total to the pickup cap. `game/g_items.c:Pickup_Armor`
+
+Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope weapon-bacta
+
+**Consume campaign bacta** · `weapon.bacta`
+
+Campaign item use differs from multiplayer UseMedPack and from instant healing on touch.
+
+- **JK2SP** · applies · Cmd_UseBacta_f - Campaign item use checks and consumes the carried healing item. `game/g_cmds.cpp:Cmd_UseBacta_f`, `game/g_items.cpp:ItemUse_Bacta`
+- **JK2MP** · excluded · multiplayer uses a separate command and inventory path from SP.
+- **JK3SP** · applies · Cmd_UseBacta_f - Campaign item use checks and consumes the carried healing item. `game/g_cmds.cpp:Cmd_UseBacta_f`, `game/g_items.cpp:ItemUse_Bacta`
+- **JK3MP** · excluded · multiplayer uses a separate command and inventory path from SP.
+
+Discovery evidence in [retail first netplay](jkx-network-source-inventory.md#retail-first-netplay), [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope weapon-bot-laser
+
+**Dispatch the campaign bot laser** · `weapon.bot-laser`
+
+BoltProjectile movement follows the NPC-specific choice of projectile.
+
+- **JK2SP** · applies · WP_BotLaser - FireWeapon selects the campaign bot laser path independently of ordinary player blaster selection. `game/wp_bot_laser.cpp:WP_BotLaser`
+- **JK2MP** · excluded · multiplayer uses a separate command and inventory path from SP.
+- **JK3SP** · applies · WP_BotLaser - FireWeapon selects the campaign bot laser path independently of ordinary player blaster selection. `game/wp_bot_laser.cpp:WP_BotLaser`
+- **JK3MP** · excluded · multiplayer uses a separate command and inventory path from SP.
+
+Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope weapon-campaign-binoculars
+
+**Toggle campaign electrobinoculars** · `weapon.campaign-binoculars`
+
+The campaign command uses its own inventory, separate from multiplayer UseBinoculars.
+
+- **JK2SP** · applies · Cmd_UseElectrobinoculars_f - Enter or leave the active electrobinocular view from player input. `game/g_cmds.cpp:Cmd_UseElectrobinoculars_f`
+- **JK2MP** · excluded · multiplayer uses a separate command and inventory path from SP.
+- **JK3SP** · applies · Cmd_UseElectrobinoculars_f - Enter or leave the active electrobinocular view from player input. `game/g_cmds.cpp:Cmd_UseElectrobinoculars_f`
+- **JK3MP** · excluded · multiplayer uses a separate command and inventory path from SP.
+
+Discovery evidence in [retail first netplay](jkx-network-source-inventory.md#retail-first-netplay).
+
+### Scope weapon-campaign-holdable-grant
+
+**Count campaign holdables on pickup** · `weapon.campaign-holdable-grant`
+
+GiveToPlayer changes inventory before cycling the current selection. MP holdable ownership is distinct.
+
+- **JK2SP** · applies · G_InventorySelectable - Count the carried item and move the inventory selection when the old choice is invalid. `game/g_items.cpp:G_InventorySelectable`, `game/g_items.cpp:Pickup_Holdable`
+- **JK2MP** · excluded · multiplayer uses a separate command and inventory path from SP.
+- **JK3SP** · applies · G_InventorySelectable - Count the carried item and move the inventory selection when the old choice is invalid. `game/g_items.cpp:G_InventorySelectable`, `game/g_items.cpp:Pickup_Holdable`
+- **JK3MP** · excluded · multiplayer uses a separate command and inventory path from SP.
+
+Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope weapon-campaign-sentry
+
+**Request a campaign sentry deployment** · `weapon.campaign-sentry`
+
+The player issues the request before the sentry NPC is initialized, separate from MP UseSentry.
+
+- **JK2SP** · applies · Cmd_UseSentry_f - Admit the campaign sentry request before creating the deployable NPC. `game/g_cmds.cpp:Cmd_UseSentry_f`
+- **JK2MP** · excluded · multiplayer uses a separate command and inventory path from SP.
+- **JK3SP** · applies · Cmd_UseSentry_f - Admit the campaign sentry request before creating the deployable NPC. `game/g_cmds.cpp:Cmd_UseSentry_f`
+- **JK3MP** · excluded · multiplayer uses a separate command and inventory path from SP.
+
+Discovery evidence in [retail first netplay](jkx-network-source-inventory.md#retail-first-netplay).
+
+### Scope weapon-cloak
+
+**Toggle the multiplayer cloak** · `weapon.cloak`
+
+ApplyImpulseCommand handles item requests. Cloak state differs from Force mind trick concealment.
+
+- **JK2SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK2MP** · excluded · the Outcast weapon table lacks this Academy equipment or actor.
+- **JK3SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK3MP** · applies · ItemUse_UseCloak - Toggle the Academy cloaking device during ClientEvents. `game/g_items.c:ItemUse_UseCloak`
+
+Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope weapon-detpack-damage
+
+**Destroy a planted detpack on damage** · `weapon.detpack-damage`
+
+DeployedCharge receives damage separately from a manual detonation request.
+
+- **JK2SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK2MP** · applies · DetPackDie - React to incoming damage and destroy the planted pack through its own callback. `game/g_weapon.c:DetPackDie`, `game/g_weapon.c:DetPackPain`
+- **JK3SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK3MP** · applies · DetPackDie - React to incoming damage and destroy the planted pack through its own callback. `game/g_weapon.c:DetPackDie`, `game/g_weapon.c:DetPackPain`
+
+Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope weapon-detpack-rebound
+
+**Rebound from a rejected detpack attachment** · `weapon.detpack-rebound`
+
+This velocity change occurs before a charge sticks. Support motion applies later.
+
+- **JK2SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK2MP** · applies · VectorNPos - charge_stick scales velocity components on a rejected attachment to a non-stickable entity. `game/g_weapon.c:VectorNPos`
+- **JK3SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK3MP** · applies · VectorNPos - charge_stick scales velocity components on a rejected attachment to a non-stickable entity. `game/g_weapon.c:VectorNPos`
+
+Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope weapon-dispenser
+
+**Spawn temporary dispenser supplies** · `weapon.dispenser`
+
+An item world spawn and timed cleanup differ from granting supplies directly to a teammate.
+
+- **JK2SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK2MP** · excluded · the Outcast weapon table lacks this Academy equipment or actor.
+- **JK3SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK3MP** · applies · G_PrecacheDispensers - Spawn temporary supplies from the selected dispenser and expire them on the tossed-item deadline. `game/g_items.c:G_PrecacheDispensers`, `game/g_items.c:G_SpecialSpawnItem`, `game/g_items.c:ItemUse_UseDisp`, `game/g_items.c:SpecialItemThink`
+
+Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope weapon-droid-melee
+
+**Apply droid melee timing** · `weapon.droid-melee`
+
+WeaponMelee executes contact after actor-specific delay and class checks.
+
+- **JK2SP** · applies · PM_DroidMelee - Distinguish droid melee classes when applying weapon delay and melee modifiers. `game/bg_pmove.cpp:PM_DroidMelee`
+- **JK2MP** · excluded · multiplayer uses a separate command and inventory path from SP.
+- **JK3SP** · applies · PM_DroidMelee - Distinguish droid melee classes when applying weapon delay and melee modifiers. `game/bg_pmove.cpp:PM_DroidMelee`
+- **JK3MP** · excluded · multiplayer uses a separate command and inventory path from SP.
+
+Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
+
+### Scope weapon-emplaced-damage
+
+**Damage or destroy an emplaced gun** · `weapon.emplaced-damage`
+
+jkxEmplaced::Damage handles stationary gun damage. E-Web operator release is separately scoped.
+
+- **JK2SP** · applies · emplaced_blow - Resolve stationary gun pain and destruction through its own callbacks. `game/g_weapon.cpp:emplaced_blow`, `game/g_weapon.cpp:emplaced_gun_die`, `game/g_weapon.cpp:emplaced_gun_pain`
+- **JK2MP** · applies · emplaced_gun_die - Resolve stationary gun pain and destruction through its own callbacks. `game/g_weapon.c:emplaced_gun_die`, `game/g_weapon.c:emplaced_gun_pain`
+- **JK3SP** · uncertain · See world.emplacement-damage for the Academy campaign callbacks joined here.
+- **JK3MP** · applies · emplaced_gun_die - Resolve stationary gun pain and destruction through its own callbacks. `game/g_weapon.c:emplaced_gun_die`, `game/g_weapon.c:emplaced_gun_pain`
+
+Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope weapon-emplaced-fire
+
+**Fire a stationary gun** · `weapon.emplaced-fire`
+
+WeaponEmplaced handles a mounted trigger separately from the driver transfer or mobile mount shot.
+
+- **JK2SP** · applies · WP_EmplacedFire - Fire the stationary blaster through its mounted weapon path. `game/wp_emplaced_gun.cpp:WP_EmplacedFire`
+- **JK2MP** · applies · WP_FireEmplaced - Fire the stationary blaster through its mounted weapon path. `game/g_weapon.c:WP_FireEmplaced`
+- **JK3SP** · applies · WP_EmplacedFire - Fire the stationary blaster through its mounted weapon path. `game/wp_emplaced_gun.cpp:WP_EmplacedFire`
+- **JK3MP** · applies · WP_FireEmplaced - Fire the stationary blaster through its mounted weapon path. `game/g_weapon.c:WP_FireEmplaced`
+
+Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope weapon-eweb-damage
+
+**Respond to E-Web pain and destruction** · `weapon.eweb-damage`
+
+E-Web operator release on destruction needs both Academy campaign and multiplayer callbacks, separate from ordinary emplaced guns.
+
+- **JK2SP** · excluded · the Outcast weapon table lacks this Academy equipment or actor.
+- **JK2MP** · excluded · the Outcast weapon table lacks this Academy equipment or actor.
+- **JK3SP** · applies · g_emplaced.cpp installs eweb_pain and eweb_die on the deployable gun. `game/g_emplaced.cpp:eweb_die`, `game/g_emplaced.cpp:eweb_pain`
+- **JK3MP** · applies · EWebDie - Mounted damage and death callbacks release the user on destruction. `game/g_items.c:EWebDie`, `game/g_items.c:EWebPain`
+
+Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment), [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
+
+### Scope weapon-eweb-fire
+
+**Aim and fire a deployed E-Web** · `weapon.eweb-fire`
+
+The weapon update follows successful placement and maintains user positioning and aim.
+
+- **JK2SP** · excluded · the Outcast weapon table lacks this Academy equipment or actor.
+- **JK2MP** · excluded · the Outcast weapon table lacks this Academy equipment or actor.
+- **JK3SP** · applies · g_emplaced positions the E-Web operator with EWebPositionUser and maintains aiming via the mounted path. `game/g_emplaced.cpp:EWebPositionUser`
+- **JK3MP** · applies · EWebFire - EWebThink updates mounted aim, operator positioning and weapon discharge after deployment. `game/g_items.c:EWebFire`, `game/g_items.c:EWebPositionUser`, `game/g_items.c:EWebThink`, `game/g_items.c:EWebUpdateBoneAngles`, `game/g_items.c:EWeb_SetBoneAngles`, `game/g_items.c:EWeb_SetBoneAnim`
+
+Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope weapon-explosive-destruction
+
+**Detonate damaged explosives** · `weapon.explosive-destruction`
+
+Projectile destruction initiates a blast before combat.radius computes exposure and falloff.
+
+- **JK2SP** · applies · WP_ExplosiveDie - Handle destruction of an explosive entity before applying its blast. `game/g_weapon.cpp:WP_ExplosiveDie`, `game/wp_thermal.cpp:thermal_die`
+- **JK2MP** · applies · WP_ExplosiveDie delegates to laserTrapExplode before blast evaluation. `game/g_weapon.c:WP_ExplosiveDie`
+- **JK3SP** · applies · WP_ExplosiveDie - Handle destruction of an explosive entity before applying its blast. `game/g_weapon.cpp:WP_ExplosiveDie`, `game/wp_thermal.cpp:thermal_die`
+- **JK3MP** · applies · WP_ExplosiveDie delegates to laserTrapExplode. Destruction triggers the explosion outside timed activation. `game/g_weapon.c:WP_ExplosiveDie`
+
+Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope weapon-fire-definitions
+
+**Load firing and damage profiles** · `weapon.fire-definitions`
+
+WeaponFire consumes shot settings. Per-mode timing, direct and splash damage need separate source validation.
+
+- **JK2SP** · applies · WPN_AltDamage - WP_ParseWeaponParms supplies direct and splash damage, range and fire cadence independently of weapon state execution. `game/g_weaponLoad.cpp:WPN_AltDamage`, `game/g_weaponLoad.cpp:WPN_AltFireTime`, `game/g_weaponLoad.cpp:WPN_AltRange`, `game/g_weaponLoad.cpp:WPN_AltSplashDamage`, `game/g_weaponLoad.cpp:WPN_AltSplashRadius`, `game/g_weaponLoad.cpp:WPN_Damage`, `game/g_weaponLoad.cpp:WPN_FireTime`, `game/g_weaponLoad.cpp:WPN_Range`, `game/g_weaponLoad.cpp:WPN_SplashDamage`, `game/g_weaponLoad.cpp:WPN_SplashRadius`
+- **JK2MP** · excluded · multiplayer uses a separate command and inventory path from SP.
+- **JK3SP** · applies · WPN_AltDamage - WP_ParseWeaponParms supplies direct and splash damage, range and fire cadence independently of weapon state execution. `game/g_weaponLoad.cpp:WPN_AltDamage`, `game/g_weaponLoad.cpp:WPN_AltFireTime`, `game/g_weaponLoad.cpp:WPN_AltRange`, `game/g_weaponLoad.cpp:WPN_AltSplashDamage`, `game/g_weaponLoad.cpp:WPN_AltSplashRadius`, `game/g_weaponLoad.cpp:WPN_Damage`, `game/g_weaponLoad.cpp:WPN_FireTime`, `game/g_weaponLoad.cpp:WPN_Range`, `game/g_weaponLoad.cpp:WPN_SplashDamage`, `game/g_weaponLoad.cpp:WPN_SplashRadius`
+- **JK3MP** · excluded · multiplayer uses a separate command and inventory path from SP.
+
+Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope weapon-flechette-proximity
+
+**Resolve flechette charge proximity and explosion** · `weapon.flechette-proximity`
+
+WeaponFlechette launches charges before their stick, proximity and explosion callbacks.
+
+- **JK2SP** · applies · WP_flechette_alt_blow - Attach a proximity mine and handle its delayed detonation separately from grenade launch. `game/wp_flechette.cpp:WP_flechette_alt_blow`, `game/wp_flechette.cpp:prox_mine_stick`, `game/wp_flechette.cpp:prox_mine_think`
+- **JK2MP** · applies · WP_flechette_alt_blow - Attach a proximity mine and handle its delayed detonation separately from grenade launch. `game/g_weapon.c:WP_flechette_alt_blow`, `game/g_weapon.c:prox_mine_think`
+- **JK3SP** · applies · WP_flechette_alt_blow - Attach a proximity mine and handle its delayed detonation separately from grenade launch. `game/wp_flechette.cpp:WP_flechette_alt_blow`, `game/wp_flechette.cpp:prox_mine_stick`, `game/wp_flechette.cpp:prox_mine_think`
+- **JK3MP** · applies · WP_flechette_alt_blow - Attach a proximity mine and handle its delayed detonation separately from grenade launch. `game/g_weapon.c:WP_flechette_alt_blow`, `game/g_weapon.c:prox_mine_think`
+
+Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope weapon-health-grant
+
+**Apply instant health pickup limits** · `weapon.health-grant`
+
+GiveToPlayer and PickupArenaItem grant immediate health. Carried medical item use is a separate interaction.
+
+- **JK2SP** · applies · ITM_AddHealth - Apply instantaneous pickup healing subject to item type and health cap. `game/g_items.cpp:ITM_AddHealth`, `game/g_items.cpp:Pickup_Health`
+- **JK2MP** · applies · Pickup_Health - Apply instantaneous pickup healing subject to item type and health cap. `game/g_items.c:Pickup_Health`
+- **JK3SP** · applies · ITM_AddHealth - Apply instantaneous pickup healing subject to item type and health cap. `game/g_items.cpp:ITM_AddHealth`, `game/g_items.cpp:Pickup_Health`
+- **JK3MP** · applies · Pickup_Health - Apply instantaneous pickup healing subject to item type and health cap. `game/g_items.c:Pickup_Health`
+
+Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope weapon-immediate-fire
+
+**Dispatch immediate server fire events** · `weapon.immediate-fire`
+
+Ordinary predicted fire does not establish the direct event bypass in server movement.
+
+- **JK2SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK2MP** · uncertain · check whether server callers dispatch immediate server fire events under the same conditions.
+- **JK3SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK3MP** · applies · G_CheapWeaponFire - PM_Weapon forwards a fire event to immediate server weapon execution where the ordinary event path is bypassed. `game/g_active.c:G_CheapWeaponFire`
+
+Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
+
+### Scope weapon-item-definitions
+
+**Resolve item definitions by class or tag** · `weapon.item-definitions`
+
+ArsenalPickupPolicy grants an identified item. Source table lookup determines which definition enters that path.
+
+- **JK2SP** · applies · FindItem and FindItemForWeapon resolve a campaign item for grants. `game/bg_misc.cpp:FindItem`, `game/bg_misc.cpp:FindItemForInventory`, `game/bg_misc.cpp:FindItemForWeapon`, `game/g_itemLoad.cpp:IT_ClassName`, `game/g_itemLoad.cpp:IT_Count`, `game/g_itemLoad.cpp:IT_Icon`, `game/g_itemLoad.cpp:IT_LoadItemParms`, `game/g_itemLoad.cpp:IT_Max`, `game/g_itemLoad.cpp:IT_Min`, `game/g_itemLoad.cpp:IT_Name`, `game/g_itemLoad.cpp:IT_ParseParms`, `game/g_itemLoad.cpp:IT_ParseWeaponParms`, `game/g_itemLoad.cpp:IT_PickupSound`, `game/g_itemLoad.cpp:IT_SetDefaults`, `game/g_itemLoad.cpp:IT_Tag`, `game/g_itemLoad.cpp:IT_Type`, `game/g_itemLoad.cpp:IT_WorldModel`, `game/g_items.cpp:ClearRegisteredItems`, `game/g_items.cpp:RegisterItem`, `game/g_items.cpp:SaveRegisteredItems`
+- **JK2MP** · applies · BG_FindItemForWeapon and BG_FindItemForPowerup select shared multiplayer definitions. `game/bg_misc.c:BG_FindItem`, `game/bg_misc.c:BG_FindItemForHoldable`, `game/bg_misc.c:BG_FindItemForPowerup`, `game/bg_misc.c:BG_FindItemForWeapon`, `game/bg_misc.c:BG_GetItemIndexByTag`
+- **JK3SP** · applies · IT_LoadItemParms supplies descriptor defaults before item lookup and registration. `game/bg_misc.cpp:FindItem`, `game/bg_misc.cpp:FindItemForInventory`, `game/bg_misc.cpp:FindItemForWeapon`, `game/g_itemLoad.cpp:IT_ClassName`, `game/g_itemLoad.cpp:IT_Count`, `game/g_itemLoad.cpp:IT_Icon`, `game/g_itemLoad.cpp:IT_LoadItemParms`, `game/g_itemLoad.cpp:IT_Max`, `game/g_itemLoad.cpp:IT_Min`, `game/g_itemLoad.cpp:IT_Name`, `game/g_itemLoad.cpp:IT_ParseParms`, `game/g_itemLoad.cpp:IT_ParseWeaponParms`, `game/g_itemLoad.cpp:IT_PickupSound`, `game/g_itemLoad.cpp:IT_SetDefaults`, `game/g_itemLoad.cpp:IT_Tag`, `game/g_itemLoad.cpp:IT_Type`, `game/g_itemLoad.cpp:IT_WorldModel`, `game/g_items.cpp:ClearRegisteredItems`, `game/g_items.cpp:RegisterItem`, `game/g_items.cpp:SaveRegisteredItems`
+- **JK3MP** · applies · BG_FindItemForHoldable and BG_FindItemForWeapon resolve tags in shared item tables. `game/bg_misc.c:BG_FindItem`, `game/bg_misc.c:BG_FindItemForAmmo`, `game/bg_misc.c:BG_FindItemForHoldable`, `game/bg_misc.c:BG_FindItemForPowerup`, `game/bg_misc.c:BG_FindItemForWeapon`, `game/bg_misc.c:BG_GetItemIndexByTag`
+
+Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion), [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope weapon-item-precache
+
+**Precache the server item set** · `weapon.item-precache`
+
+Arena item filtering does not determine the published set of required models and media.
+
+- **JK2SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK2MP** · applies · ClearRegisteredItems - Register items and publish the set for client precaching independently from whether arena rules disable a pickup. `game/g_items.c:ClearRegisteredItems`, `game/g_items.c:RegisterItem`, `game/g_items.c:SaveRegisteredItems`
+- **JK3SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK3MP** · applies · ClearRegisteredItems - Register items and publish the set for client precaching independently from whether arena rules disable a pickup. `game/g_items.c:ClearRegisteredItems`, `game/g_items.c:RegisterItem`, `game/g_items.c:SaveRegisteredItems`
+
+Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope weapon-lob-solution
+
+**Select a clear ballistic arc** · `weapon.lob-solution`
+
+Projectile execution follows NPC launch planning. An ordinary muzzle trace checks only initial clearance.
+
+- **JK2SP** · applies · WP_LobFire - Choose a ballistic launch path and check its clearance before accepting the lob. `game/wp_thermal.cpp:WP_LobFire`
+- **JK2MP** · uncertain · check whether server callers select a clear ballistic arc under the same conditions.
+- **JK3SP** · applies · WP_LobFire - Choose a ballistic launch path and check its clearance before accepting the lob. `game/wp_thermal.cpp:WP_LobFire`
+- **JK3MP** · applies · WP_LobFire - Choose a ballistic launch path and check its clearance before accepting the lob. `game/g_weapon.c:WP_LobFire`
+
+Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope weapon-missile-speed
+
+**Choose missile speed for target leading** · `weapon.missile-speed`
+
+AI lead must distinguish SP weapon speed tables from the Academy MP fixed 500 result.
+
+- **JK2SP** · uncertain · trace Jedi missile leading before assuming the Academy weaponSpeed table.
+- **JK2MP** · uncertain · check whether server callers choose missile speed for target leading under the same conditions.
+- **JK3SP** · applies · AI_Jedi consults WP_SpeedOfMissileForWeapon using the primary or alternate weaponSpeed cell. `game/g_weapon.cpp:WP_SpeedOfMissileForWeapon`
+- **JK3MP** · applies · NPC_AI_Jedi requests WP_SpeedOfMissileForWeapon which returns 500 for every weapon. `game/g_weapon.c:WP_SpeedOfMissileForWeapon`
+
+Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope weapon-mp-concussion
+
+**Fire the multiplayer concussion weapon** · `weapon.mp-concussion`
+
+The campaign concussion path cannot establish MP alternate hitscan or impact rules.
+
+- **JK2SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK2MP** · excluded · the Outcast weapon table lacks this Academy equipment or actor.
+- **JK3SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK3MP** · applies · WP_FireConcussion - Dispatch Academy concussion primary projectile or alternate trace and resolve mode-specific impact. `game/g_weapon.c:WP_FireConcussion`, `game/g_weapon.c:WP_FireConcussionAlt`
+
+Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope weapon-outcast-seeker
+
+**Deploy an Outcast campaign seeker** · `weapon.outcast-seeker`
+
+Spawn clearance belongs to the Outcast command. weapon.seeker-sp currently scopes only Academy.
+
+- **JK2SP** · applies · Cmd_UseSeeker_f - Choose a viable spawn point before deploying the personal seeker. `game/g_cmds.cpp:Cmd_UseSeeker_f`
+- **JK2MP** · excluded · multiplayer uses a separate command and inventory path from SP.
+- **JK3SP** · excluded · the Academy seeker command is apart scoped by weapon.seeker-sp.
+- **JK3MP** · excluded · multiplayer uses a separate command and inventory path from SP.
+
+Discovery evidence in [retail first netplay](jkx-network-source-inventory.md#retail-first-netplay).
+
+### Scope weapon-pickup-respawn
+
+**Respawn or activate map pickups** · `weapon.pickup-respawn`
+
+ArsenalPickup handles collection before any map activation or respawn delay.
+
+- **JK2SP** · applies · RespawnItem is empty. Use_Item can trigger pickup or reveal a hidden item and item_spawn_use schedules initial placement. `game/g_items.cpp:RespawnItem`, `game/g_items.cpp:Use_Item`, `game/g_items.cpp:item_spawn_use`
+- **JK2MP** · applies · Use_Item invokes RespawnItem to restore a pickup, with adjustRespawnTime handling timing. `game/g_items.c:RespawnItem`, `game/g_items.c:Use_Item`, `game/g_items.c:adjustRespawnTime`
+- **JK3SP** · applies · RespawnItem is empty. Use_Item can trigger pickup or reveal a hidden item and item_spawn_use schedules initial placement. Academy also tests overlap for ITMSF_USEPICKUP. `game/g_items.cpp:RespawnItem`, `game/g_items.cpp:Use_Item`, `game/g_items.cpp:item_spawn_use`
+- **JK3MP** · applies · Use_Item invokes RespawnItem to restore a pickup, with adjustRespawnTime handling timing. `game/g_items.c:RespawnItem`, `game/g_items.c:Use_Item`, `game/g_items.c:adjustRespawnTime`
+
+Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope weapon-pickup-touch
+
+**Admit pickup contact and dispatch the grant** · `weapon.pickup-touch`
+
+GiveToPlayer and PickupArenaItem depend on touch eligibility. Grant amount and subsequent respawn remain distinct.
+
+- **JK2SP** · applies · CG_TouchItem - Gate client-side pickup through distance and item eligibility before reporting the predicted event. `cgame/cg_predict.cpp:CG_TouchItem`, `game/bg_misc.cpp:BG_CanItemBeGrabbed`, `game/bg_misc.cpp:BG_PlayerTouchesItem`, `game/g_items.cpp:FinishSpawningItem`, `game/g_items.cpp:Touch_Item`
+- **JK2MP** · applies · Touch_Item - Check touch eligibility, dispatch by item type and hide, remove or reschedule only after successful pickup. `game/g_items.c:Touch_Item`
+- **JK3SP** · applies · CG_TouchItem - Gate client-side pickup through distance and item eligibility before reporting the predicted event. `cgame/cg_predict.cpp:CG_TouchItem`, `game/bg_misc.cpp:BG_CanItemBeGrabbed`, `game/bg_misc.cpp:BG_PlayerTouchesItem`, `game/g_items.cpp:FinishSpawningItem`, `game/g_items.cpp:Touch_Item`
+- **JK3MP** · applies · Touch_Item - Check touch eligibility, dispatch by item type and hide, remove or reschedule only after successful pickup. `game/g_items.c:Touch_Item`
+
+Discovery evidence in [retail first netplay](jkx-network-source-inventory.md#retail-first-netplay), [retail first motion](jkx-player-source-inventory.md#retail-first-motion), [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope weapon-powerup-expiry
+
+**Extend a timed powerup on collection** · `weapon.powerup-expiry`
+
+A successful pickup affects a running expiry separately from map item respawn.
+
+- **JK2SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK2MP** · applies · Pickup_Powerup - Extend the timed powerup from the current or existing expiry on successful pickup. `game/g_items.c:Pickup_Powerup`
+- **JK3SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK3MP** · applies · Pickup_Powerup - Extend the timed powerup from the current or existing expiry on successful pickup. `game/g_items.c:Pickup_Powerup`
+
+Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope weapon-presentation-definitions
+
+**Load weapon presentation bindings** · `weapon.presentation-definitions`
+
+WeaponPresentation consumes declarations. Asset selection is upstream of firing effects.
+
+- **JK2SP** · applies · WPN_AltChargeSnd - Parse weapon model, barrel, sound, effect and missile presentation fields through the named weapon and alternate-fire table. `game/g_weaponLoad.cpp:WPN_AltChargeSnd`, `game/g_weaponLoad.cpp:WPN_AltFiringSnd`, `game/g_weaponLoad.cpp:WPN_AltFuncName`, `game/g_weaponLoad.cpp:WPN_AltMissileHitSound`, `game/g_weaponLoad.cpp:WPN_AltMissileLight`, `game/g_weaponLoad.cpp:WPN_AltMissileLightColor`, `game/g_weaponLoad.cpp:WPN_AltMissileName`, `game/g_weaponLoad.cpp:WPN_AltMissileSound`, `game/g_weaponLoad.cpp:WPN_AltMuzzleEffect`, `game/g_weaponLoad.cpp:WPN_BarrelCount`, `game/g_weaponLoad.cpp:WPN_ChargeSnd`, `game/g_weaponLoad.cpp:WPN_FiringSnd`, `game/g_weaponLoad.cpp:WPN_FuncName`, `game/g_weaponLoad.cpp:WPN_MissileHitSound`, `game/g_weaponLoad.cpp:WPN_MissileLight`, `game/g_weaponLoad.cpp:WPN_MissileLightColor`, `game/g_weaponLoad.cpp:WPN_MissileName`, `game/g_weaponLoad.cpp:WPN_MissileSound`, `game/g_weaponLoad.cpp:WPN_MuzzleEffect`, `game/g_weaponLoad.cpp:WPN_SelectSnd`, `game/g_weaponLoad.cpp:WPN_StopSnd`, `game/g_weaponLoad.cpp:WPN_WeaponClass`, `game/g_weaponLoad.cpp:WPN_WeaponIcon`, `game/g_weaponLoad.cpp:WPN_WeaponModel`, `game/g_weaponLoad.cpp:WPN_WeaponType`, `game/g_weaponLoad.cpp:WP_LoadWeaponParms`, `game/g_weaponLoad.cpp:WP_ParseParms`, `game/g_weaponLoad.cpp:WP_ParseWeaponParms`
+- **JK2MP** · excluded · multiplayer uses a separate command and inventory path from SP.
+- **JK3SP** · applies · WPN_AltChargeSnd - Parse weapon model, barrel, sound, effect and missile presentation fields through the named weapon and alternate-fire table. `game/g_weaponLoad.cpp:WPN_AltChargeSnd`, `game/g_weaponLoad.cpp:WPN_AltFiringSnd`, `game/g_weaponLoad.cpp:WPN_AltFuncName`, `game/g_weaponLoad.cpp:WPN_AltMissileHitSound`, `game/g_weaponLoad.cpp:WPN_AltMissileLight`, `game/g_weaponLoad.cpp:WPN_AltMissileLightColor`, `game/g_weaponLoad.cpp:WPN_AltMissileName`, `game/g_weaponLoad.cpp:WPN_AltMissileSound`, `game/g_weaponLoad.cpp:WPN_AltMuzzleEffect`, `game/g_weaponLoad.cpp:WPN_BarrelCount`, `game/g_weaponLoad.cpp:WPN_ChargeSnd`, `game/g_weaponLoad.cpp:WPN_FiringSnd`, `game/g_weaponLoad.cpp:WPN_FuncName`, `game/g_weaponLoad.cpp:WPN_MissileHitSound`, `game/g_weaponLoad.cpp:WPN_MissileLight`, `game/g_weaponLoad.cpp:WPN_MissileLightColor`, `game/g_weaponLoad.cpp:WPN_MissileName`, `game/g_weaponLoad.cpp:WPN_MissileSound`, `game/g_weaponLoad.cpp:WPN_MuzzleEffect`, `game/g_weaponLoad.cpp:WPN_SelectSnd`, `game/g_weaponLoad.cpp:WPN_StopSnd`, `game/g_weaponLoad.cpp:WPN_WeaponClass`, `game/g_weaponLoad.cpp:WPN_WeaponIcon`, `game/g_weaponLoad.cpp:WPN_WeaponModel`, `game/g_weaponLoad.cpp:WPN_WeaponType`, `game/g_weaponLoad.cpp:WP_LoadWeaponParms`, `game/g_weaponLoad.cpp:WP_ParseParms`, `game/g_weaponLoad.cpp:WP_ParseWeaponParms`
+- **JK3MP** · excluded · multiplayer uses a separate command and inventory path from SP.
+
+Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope weapon-rocket-interception
+
+**Explode an intercepted rocket** · `weapon.rocket-interception`
+
+A damage callback can terminate a guided missile before arrival. weapon.rocket concerns target acquisition and launch.
+
+- **JK2SP** · uncertain · check whether campaign callers explode an intercepted rocket under the same conditions.
+- **JK2MP** · uncertain · check whether server callers explode an intercepted rocket under the same conditions.
+- **JK3SP** · uncertain · check whether campaign callers explode an intercepted rocket under the same conditions.
+- **JK3MP** · applies · RocketDie - Handle destruction of a damageable rocket before ordinary impact. `game/g_weapon.c:RocketDie`
+
+Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope weapon-sentry-expiry
+
+**Expire a deployed sentry** · `weapon.sentry-expiry`
+
+SentryRemoved clears deployed state. Timed cleanup occurs after placement and targeting.
+
+- **JK2SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK2MP** · applies · sentryExpire - Expire the deployed unit and free its turret state. `game/g_items.c:sentryExpire`
+- **JK3SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK3MP** · applies · sentryExpire - Expire the deployed unit and free its turret state. `game/g_items.c:sentryExpire`, `game/g_items.c:turret_free`
+
+Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope weapon-sentry-target
+
+**Retarget an active sentry** · `weapon.sentry-target`
+
+UseSentry creates the deployable before enemy retention checks. The registered contact callback does nothing.
+
+- **JK2SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK2MP** · applies · pas_adjust_enemy tests whether to retain the target. SentryTouch immediately returns and cannot select a target. `game/g_items.c:G_SetEnemy`, `game/g_items.c:SentryTouch`, `game/g_items.c:pas_adjust_enemy`
+- **JK3SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK3MP** · applies · pas_adjust_enemy tests whether to retain the target. SentryTouch immediately returns and cannot select a target. `game/g_items.c:SentryTouch`, `game/g_items.c:pas_adjust_enemy`
+
+Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope weapon-shield-life
+
+**Resolve portable barrier damage and expiry** · `weapon.shield-life`
+
+Barrier placement is a distinct earlier action. Damage and time can independently remove an active shield.
+
+- **JK2SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK2MP** · applies · ShieldDie - Shield think, pain, death and removal resolve barrier lifetime and destruction after placement. `game/g_items.c:ShieldDie`, `game/g_items.c:ShieldPain`, `game/g_items.c:ShieldRemove`, `game/g_items.c:ShieldThink`
+- **JK3SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK3MP** · applies · ShieldDie - Shield think, pain, death and removal resolve barrier lifetime and destruction after placement. `game/g_items.c:ShieldDie`, `game/g_items.c:ShieldPain`, `game/g_items.c:ShieldRemove`, `game/g_items.c:ShieldThink`
+
+Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope weapon-shield-solidity
+
+**Change shield solidity for passage** · `weapon.shield-solidity`
+
+Portable shield placement does not determine temporary passage and restoration.
+
+- **JK2SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK2MP** · applies · ShieldGoNotSolid - The deployed barrier reacts to contact and alternates solid and passable states after placement. `game/g_items.c:ShieldGoNotSolid`, `game/g_items.c:ShieldGoSolid`, `game/g_items.c:ShieldTouch`
+- **JK3SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK3MP** · applies · ShieldGoNotSolid - The deployed barrier reacts to contact and alternates solid and passable states after placement. `game/g_items.c:ShieldGoNotSolid`, `game/g_items.c:ShieldGoSolid`, `game/g_items.c:ShieldTouch`
+
+Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope weapon-slot-eligibility
+
+**Filter direct and cycling weapon requests** · `weapon.slot-eligibility`
+
+UpdateWeapon consumes selection. The player can reject a slot before lowering the current weapon.
+
+- **JK2SP** · applies · CG_NextWeapon_f - Filter unavailable slots and honor equipped, followed or mounted restrictions in direct and cycling commands. `cgame/cg_weapons.cpp:CG_NextWeapon_f`, `cgame/cg_weapons.cpp:CG_PrevWeapon_f`, `cgame/cg_weapons.cpp:CG_WeaponCheck`, `cgame/cg_weapons.cpp:CG_WeaponSelectable`, `cgame/cg_weapons.cpp:CG_Weapon_f`
+- **JK2MP** · applies · CG_NextWeapon_f - Filter unavailable slots and honor equipped, followed or mounted restrictions in direct and cycling commands. `cgame/cg_weapons.c:CG_NextWeapon_f`, `cgame/cg_weapons.c:CG_PrevWeapon_f`, `cgame/cg_weapons.c:CG_WeaponCheck`, `cgame/cg_weapons.c:CG_WeaponSelectable`, `cgame/cg_weapons.c:CG_Weapon_f`
+- **JK3SP** · applies · CG_WeaponCheck - Filter unavailable slots and honor equipped, followed or mounted restrictions in direct and cycling commands. `cgame/cg_weapons.cpp:CG_WeaponCheck`, `cgame/cg_weapons.cpp:CG_WeaponSelectable`, `cgame/cg_weapons.cpp:CG_Weapon_f`
+- **JK3MP** · applies · CG_NextWeapon_f - Filter unavailable slots and honor equipped, followed or mounted restrictions in direct and cycling commands. `cgame/cg_weapons.c:CG_NextWeapon_f`, `cgame/cg_weapons.c:CG_PrevWeapon_f`, `cgame/cg_weapons.c:CG_WeaponCheck`, `cgame/cg_weapons.c:CG_WeaponClean_f`, `cgame/cg_weapons.c:CG_WeaponSelectable`, `cgame/cg_weapons.c:CG_Weapon_f`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope weapon-sp-charge
+
+**Consume ammunition at campaign charge thresholds** · `weapon.sp-charge`
+
+MP HoldCharge uses its own prediction state. Campaign charging requires a separate cost schedule.
+
+- **JK2SP** · applies · PM_DoChargingAmmoUsage - PM_Weapon deducts campaign ammunition as the charged shot crosses weapon-specific thresholds. `game/bg_pmove.cpp:PM_DoChargingAmmoUsage`
+- **JK2MP** · excluded · multiplayer uses a separate command and inventory path from SP.
+- **JK3SP** · applies · PM_DoChargingAmmoUsage - PM_Weapon deducts campaign ammunition as the charged shot crosses weapon-specific thresholds. `game/bg_pmove.cpp:PM_DoChargingAmmoUsage`
+- **JK3MP** · excluded · multiplayer uses a separate command and inventory path from SP.
+
+Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
+
+### Scope weapon-thermal-drop
+
+**Release a held thermal as a dropped projectile** · `weapon.thermal-drop`
+
+ThermalProjectile lifetime begins after selecting the dropped launch path.
+
+- **JK2SP** · applies · WP_DropThermal - Release a thermal with the dropped-projectile rules. `game/wp_thermal.cpp:WP_DropThermal`
+- **JK2MP** · applies · WP_DropThermal - Release a thermal with the dropped-projectile rules. `game/g_weapon.c:WP_DropThermal`
+- **JK3SP** · applies · WP_DropThermal - Release a thermal with the dropped-projectile rules. `game/wp_thermal.cpp:WP_DropThermal`
+- **JK3MP** · applies · WP_DropThermal - Release a thermal with the dropped-projectile rules. `game/g_weapon.c:WP_DropThermal`
+
+Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope weapon-turret-missile
+
+**Launch turret and turbo laser bolts** · `weapon.turret-missile`
+
+BoltProjectile provides travel. Turret ownership, speed and damage differ from player blaster selection.
+
+- **JK2SP** · uncertain · check whether campaign callers launch turret and turbo laser bolts under the same conditions.
+- **JK2MP** · applies · WP_FireTurretMissile - Emit turret and turbo laser projectiles through their own weapon-specific launch paths. `game/g_weapon.c:WP_FireTurretMissile`
+- **JK3SP** · applies · WP_FireTurboLaserMissile - Emit turret and turbo laser projectiles through their own weapon-specific launch paths. `game/wp_emplaced_gun.cpp:WP_FireTurboLaserMissile`
+- **JK3MP** · applies · WP_FireTurboLaserMissile - Emit turret and turbo laser projectiles through their own weapon-specific launch paths. `game/g_weapon.c:WP_FireTurboLaserMissile`, `game/g_weapon.c:WP_FireTurretMissile`
+
+Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope weapon-wampa-timing
+
+**Apply Wampa weapon timing** · `weapon.wampa-timing`
+
+Wampa AI selects an attack before its movement-layer weapon timer executes.
+
+- **JK2SP** · excluded · the Outcast weapon table lacks this Academy equipment or actor.
+- **JK2MP** · excluded · multiplayer uses a separate command and inventory path from SP.
+- **JK3SP** · applies · PM_WeaponWampa - PM_Weapon dispatches Wampa-specific weapon timing. `game/bg_pmove.cpp:PM_WeaponWampa`
+- **JK3MP** · excluded · multiplayer uses a separate command and inventory path from SP.
+
+Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
