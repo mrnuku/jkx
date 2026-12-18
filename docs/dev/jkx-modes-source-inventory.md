@@ -611,3 +611,15 @@ ApplyDamage calls jkxSiegeBrush::Pain separately from Killed. Its debounce and a
 - **JK3MP** · applies · funcBBrushPain prefers the activator and falls back to a client attacker. JKX requires a player attacker. `game/g_mover.c:funcBBrushPain`
 
 JKX caller evidence in `reverseDiscovery` under `modes.siege-pain-trigger` covers `jk3mp`.
+
+## Retail-first discovery
+
+### Retail first netplay
+
+Trace game rules and client protocol consumers independently. Native snapshot delivery cannot establish retail scoring, command acceptance or team policy.
+
+- excluded · JK2SP × 1, JK3SP × 1 · `G_InitWorldSession`. Both campaign G_InitWorldSession implementations are empty. They do not execute the MP gametype reset rule.
+- supporting `modes.session` · JK2MP × 1, JK3MP × 1 · `G_InitWorldSession`. Check whether saved session metadata remains valid before loading per-client session data.
+- supporting `modes.team-status` · JK2MP × 4, JK3MP × 4 · `SortClients`, `Team_GetLocation`, `Team_GetLocationMsg`, `TeamplayInfoMessage`. Locate teammates and construct the team status payload or its client ordering.
+- new `modes.team-spawn` · JK2MP × 1 · `SelectSagaSpawnPoint`. Outcast ClientSpawn resolves the Saga faction start appropriate to the team.
+- supporting `modes.ctf` · JK2MP × 12, JK3MP × 11 · `OtherTeamName`, `TeamColorString`, `Team_InitGame`. Initialize team flag state, register CTF starts, handle dropped flag cleanup and route team-item touches. Formatting and gesture helpers only support those transitions.
