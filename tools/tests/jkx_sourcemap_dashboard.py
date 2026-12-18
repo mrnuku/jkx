@@ -138,6 +138,12 @@ class DashboardTest(unittest.TestCase):
                         reference="jkx-modes-source-inventory.md#spawn-and-session-discovery",
                         status={"a": "open", "b": "open"})
         self.assertEqual(self.evaluate()[2]["jk2sp"]["player"]["open"], 3)
+        self.data["consolidation"] = {"player.jump": {
+            "target": "player.jump", "reference": self.row["reference"],
+            "definitions": {"jk3sp": ["jump:Check"]}}}
+        table = self.report().split("| Variant | Source identified | Excluded | Pending scope |")[1]
+        self.assertIn("| JK2SP | 0 | 0 | 1 |", table)
+        self.assertIn("| JK3SP | 1 | 0 | 0 |", table)
         with patch.dict(self.row["status"], {"a": "blocked"}), self.assertRaisesRegex(ValueError, "pending scope"):
             self.evaluate()
         self.data["approvedScope"]["jk2sp"] = "attempt"
