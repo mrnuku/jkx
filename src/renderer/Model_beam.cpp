@@ -69,6 +69,9 @@ idRenderModel *idRenderModelBeam::InstantiateDynamicModel( const struct renderEn
 	idRenderModelStatic *staticModel;
 	srfTriangles_t *tri;
 	modelSurface_t surf = {};
+	constexpr int		 segments	 = 16;
+	const int			 vertexCount = 4 + ( roundEnd ? segments + 2 : 0 );
+	const int			 indexCount	 = 6 + ( roundEnd ? segments * 3 : 0 );
 
 	// Match the sprite/md5 dynamic models: keep the cached snapshot for reuse
 	// unless caching is disabled. Deleting it unconditionally made the reuse
@@ -84,7 +87,8 @@ idRenderModel *idRenderModelBeam::InstantiateDynamicModel( const struct renderEn
 	}
 
 	staticModel = dynamic_cast<idRenderModelStatic *>( cachedModel );
-	if ( staticModel != NULL && ( staticModel->NumSurfaces() <= 0 || staticModel->Surface( 0 )->geometry == NULL || staticModel->Surface( 0 )->geometry->numVerts < 4 ) ) {
+	if ( staticModel != NULL && ( staticModel->NumSurfaces( ) <= 0 || staticModel->Surface( 0 )->geometry == NULL ||
+								  staticModel->Surface( 0 )->geometry->numVerts != vertexCount ) ) {
 		delete staticModel;
 		staticModel = NULL;
 		cachedModel = NULL;
@@ -104,8 +108,8 @@ idRenderModel *idRenderModelBeam::InstantiateDynamicModel( const struct renderEn
 		staticModel->InitEmpty( beam_SnapshotName );
 
 		tri = R_AllocStaticTriSurf();
-		R_AllocStaticTriSurfVerts( tri, 4 );
-		R_AllocStaticTriSurfIndexes( tri, 6 );
+		R_AllocStaticTriSurfVerts( tri, vertexCount );
+		R_AllocStaticTriSurfIndexes( tri, indexCount );
 
 		tri->verts[0].Clear();
 		tri->verts[0].st[0] = 0;
@@ -130,8 +134,21 @@ idRenderModel *idRenderModelBeam::InstantiateDynamicModel( const struct renderEn
 		tri->indexes[4] = 3;
 		tri->indexes[5] = 1;
 
-		tri->numVerts = 4;
-		tri->numIndexes = 6;
+		tri->numVerts	= vertexCount;
+		tri->numIndexes = indexCount;
+		if ( roundEnd ) {
+			// Continue a symmetric T gradient radially, from the centre of the
+			// beam to its edge. No additive cap overlaps the beam itself.
+			for ( int i = 4; i < vertexCount; ++i ) {
+				tri->verts[ i ].Clear( );
+				tri->verts[ i ].st.Set( 1.0f, i == 4 ? 0.5f : 0.0f );
+			}
+			for ( int i = 0; i < segments; ++i ) {
+				tri->indexes[ 6 + 3 * i ] = 4;
+				tri->indexes[ 7 + 3 * i ] = 5 + i;
+				tri->indexes[ 8 + 3 * i ] = 6 + i;
+			}
+		}
 
 		surf.geometry = tri;
 		surf.id = 0;
@@ -195,6 +212,27 @@ idRenderModel *idRenderModelBeam::InstantiateDynamicModel( const struct renderEn
 	tri->verts[3].color[1] = green;
 	tri->verts[3].color[2] = blue;
 	tri->verts[3].color[3] = alpha;
+
+	if ( roundEnd ) {
+		// Use the eye ray at the tip so foreshortening never tilts the
+		// semicircle back across the shaft. Match both seam vertices exactly.
+		idVec3 along;
+		along.Cross( localTarget - localView, minor );
+		along.Normalize( );
+		along *= minor.Length( );
+		tri->verts[ 4 ].xyz			   = localTarget;
+		tri->verts[ 5 ].xyz			   = tri->verts[ 2 ].xyz;
+		tri->verts[ 5 + segments ].xyz = tri->verts[ 3 ].xyz;
+		for ( int i = 1; i < segments; ++i ) {
+			float sine;
+			float cosine;
+			idMath::SinCos( idMath::PI * i / segments, sine, cosine );
+			tri->verts[ 5 + i ].xyz = localTarget + minor * cosine + along * sine;
+		}
+		for ( int i = 4; i < vertexCount; ++i ) {
+			memcpy( tri->verts[ i ].color, tri->verts[ 0 ].color, sizeof( tri->verts[ i ].color ) );
+		}
+	}
 
 	R_BoundTriSurf( tri );
 

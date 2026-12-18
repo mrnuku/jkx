@@ -74,6 +74,7 @@ private:
 	idHashIndex				ptrHash;
 	idRenderModel *			defaultModel;
 	idRenderModel *			beamModel;
+	idRenderModel		   *roundBeamModel;
 	idRenderModel *			coneBeamModel;
 	idRenderModel *			spriteModel;
 	idRenderModel *			trailModel;
@@ -245,6 +246,7 @@ idRenderModelManagerLocal::idRenderModelManagerLocal
 idRenderModelManagerLocal::idRenderModelManagerLocal() {
 	defaultModel = NULL;
 	beamModel = NULL;
+	roundBeamModel	= NULL;
 	coneBeamModel = NULL;
 	spriteModel = NULL;
 	insideLevelLoad = false;
@@ -420,6 +422,12 @@ void idRenderModelManagerLocal::Init() {
 	beamModel = beam;
 	AddModel( beam );
 
+	idRenderModelStatic *roundBeam = new idRenderModelBeam( true );
+	roundBeam->InitEmpty( "_ROUNDBEAM" );
+	roundBeam->SetLevelLoadReferenced( true );
+	roundBeamModel = roundBeam;
+	AddModel( roundBeam );
+
 	// openQ4: the widening light-beam sheet
 	idRenderModelStatic *coneBeam = new idRenderModelConeBeam;
 	coneBeam->InitEmpty( "_CONEBEAM" );
@@ -454,6 +462,7 @@ void idRenderModelManagerLocal::Shutdown() {
 	ptrHash.Free();
 	defaultModel = NULL;
 	beamModel = NULL;
+	roundBeamModel	= NULL;
 	coneBeamModel = NULL;
 	spriteModel = NULL;
 	trailModel = NULL;
@@ -646,7 +655,7 @@ void idRenderModelManagerLocal::FreeModel( idRenderModel *model ) {
 		common->Error( "idRenderModelManager::FreeModel: can't free the default model" );
 		return;
 	}
-	if ( model == beamModel || model == coneBeamModel ) {
+	if ( model == beamModel || model == roundBeamModel || model == coneBeamModel ) {
 		common->Error( "idRenderModelManager::FreeModel: can't free the beam model" );
 		return;
 	}

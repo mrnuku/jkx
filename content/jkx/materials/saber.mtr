@@ -53,19 +53,6 @@ jkx/saber/blade_streak
         colored
     }
 }
-jkx/saber/hot_tip
-{
-    sort close
-    translucent
-    noShadows
-    twoSided
-    {
-        blend add
-        clamp
-        map gfx/lights/round.tga
-        colored
-    }
-}
 jkx/saber/hot_trail
 {
     sort close

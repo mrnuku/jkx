@@ -3178,7 +3178,7 @@ The original MP CG_DoSaber candidates supply visual context only. Sound ownershi
 
 ### Saber blade
 
-**Draw timing, 2026-12-18.** After Q4 samples the player and bound weapon, [UpdateHeldPresentation](../../src/game/jkx/weapon/WeaponSaber.cpp "jkxWeaponSaber::UpdateHeldPresentation") places the clipped blade in the drawn hilt frame. [UpdateBoundBlade](../../src/game/jkx/weapon/SaberPresentation.cpp "jkxSaberPresentation::UpdateBoundBlade") updates the core, tip, halo, streak and light without replaying contacts or recording trail samples. This is native presentation and leaves combat ownership unchanged.
+**Draw timing, 2026-12-18.** After Q4 samples the player and bound weapon, [UpdateHeldPresentation](../../src/game/jkx/weapon/WeaponSaber.cpp "jkxWeaponSaber::UpdateHeldPresentation") places the clipped blade in the drawn hilt frame. [UpdateBoundBlade](../../src/game/jkx/weapon/SaberPresentation.cpp "jkxSaberPresentation::UpdateBoundBlade") updates the core, tip, halo, streak and light without replaying contacts or recording trail samples. A free tip uses the native `_roundbeam` model. A semicircle continues the transverse gradient of each layer without an overlapping sprite. Contact endpoints retain the flat `_beam` edge. This is native presentation and leaves combat ownership unchanged.
 
 For a third-person player with an extended blade, enable `g_showPresentationPose 1` and alternate `openq4_testInput 840 right 127` and `openq4_testInput 840 left 127` twice, waiting 840 ms per input. The `bladeFrame` columns are real and simulation milliseconds, right input, hilt and blade-base errors relative to the drawn hand in world units, then actual blade-base, expected blade-base and camera X. Compare moving frames separately from idle.
 
