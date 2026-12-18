@@ -1463,6 +1463,136 @@
         "reason": "Interface and instance access supports script dispatch. Use the existing native interpreter, without assuming matching title or mode semantics.",
         "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
         "parent": "mission.runner"
+      },
+      "game/g_combat.cpp:G_PickDeathAnim": {
+        "reason": "Resolve death poses from hit, velocity and interrupted animation, independently of generic death playback.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "combat.death-pose"
+      },
+      "game/g_combat.cpp:G_CheckSpecialDeathAnim": {
+        "reason": "Resolve death poses from hit, velocity and interrupted animation, independently of generic death playback.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "combat.death-pose"
+      },
+      "game/g_combat.cpp:G_CheckLedgeDive": {
+        "reason": "Test the lethal impulse against ledge clearance before selecting a fall.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "combat.ledge-dive"
+      },
+      "game/g_combat.cpp:TossClientItems": {
+        "reason": "Choose which held equipment survives a lethal hit under class and mode restrictions.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "combat.death-drops"
+      },
+      "game/g_combat.cpp:G_DropKey": {
+        "reason": "Distinguish goodie and security key creation, stopped motion and transfer of key identity.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "mission.key-drop"
+      },
+      "game/g_combat.cpp:DeathFX": {
+        "reason": "Class-specific mechanical death effects are distinct from choosing a death animation.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "presentation.npc-death-effects"
+      },
+      "game/g_combat.cpp:G_CheckVictoryScript": {
+        "reason": "Try the winner victory behavior before default speech or combat reactions.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "mission.victory-callback"
+      },
+      "game/g_combat.cpp:G_DeathAlert": {
+        "reason": "Select nearby allies to acquire the attacker after a death, separate from general alerts.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "npc.death-alert"
+      },
+      "game/g_combat.cpp:G_AlertTeam": {
+        "reason": "Select nearby allies to acquire the attacker after a death, separate from general alerts.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "npc.death-alert"
+      },
+      "game/g_combat.cpp:G_JediInRoom": {
+        "reason": "Decide whether an encounter warrants a death slowdown and set the effect duration.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "presentation.slow-death"
+      },
+      "game/g_combat.cpp:G_StartMatrixEffect": {
+        "reason": "Decide whether an encounter warrants a death slowdown and set the effect duration.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "presentation.slow-death"
+      },
+      "game/g_combat.cpp:G_MakeTeamVulnerable": {
+        "reason": "Remove protected status after the scripted friendly death condition.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "mission.guilt-deadline"
+      },
+      "game/g_combat.cpp:OnSameTeam": {
+        "reason": "Evaluate actor teams and nonclient damage protection independently of multiplayer teams.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "combat.campaign-team"
+      },
+      "game/g_weapon.cpp:LogAccuracyHit": {
+        "reason": "Determine eligible targets or attack types for accuracy accounting separately from impact damage.",
+        "evidence": "jkx-combat-source-inventory.md#weapon-statistics-discovery",
+        "disposition": "new",
+        "proposal": "combat.accuracy"
+      },
+      "game/g_weapon.cpp:W_AccuracyLoggableWeapon": {
+        "reason": "Determine eligible targets or attack types for accuracy accounting separately from impact damage.",
+        "evidence": "jkx-combat-source-inventory.md#weapon-statistics-discovery",
+        "disposition": "new",
+        "proposal": "combat.accuracy"
+      },
+      "game/g_combat.cpp:G_TrackWeaponUsage": {
+        "reason": "Credit damage plus a kill bonus to the weapon inferred from inflictor or means of death.",
+        "evidence": "jkx-combat-source-inventory.md#weapon-statistics-discovery",
+        "disposition": "new",
+        "proposal": "systems.weapon-damage-stats"
+      },
+      "game/g_client.cpp:respawn": {
+        "reason": "Native single-player death controls request session recovery after the respawn delay.",
+        "evidence": "jkx-combat-source-inventory.md#client-death-and-team-discovery",
+        "disposition": "native",
+        "owner": "src/game/Player.cpp:idPlayer::EvaluateControls"
+      },
+      "game/g_client.cpp:G_DrivableATSTDie": {
+        "reason": "The Outcast SP callback is empty.",
+        "evidence": "jkx-combat-source-inventory.md#client-death-and-team-discovery",
+        "disposition": "excluded"
+      },
+      "game/g_client.cpp:PickTeam": {
+        "reason": "Outcast SP always returns TEAM_FREE and has no active team selection caller.",
+        "evidence": "jkx-combat-source-inventory.md#client-death-and-team-discovery",
+        "disposition": "excluded"
+      },
+      "game/g_client.cpp:G_SetG2PlayerModel": {
+        "reason": "Determine whether the selected model accepts the humanoid animation and attachment bindings.",
+        "evidence": "jkx-combat-source-inventory.md#client-rig-discovery",
+        "disposition": "new",
+        "proposal": "player.humanoid-binding"
+      },
+      "game/g_client.cpp:G_StandardHumanoid": {
+        "reason": "Determine whether the selected model accepts the humanoid animation and attachment bindings.",
+        "evidence": "jkx-combat-source-inventory.md#client-rig-discovery",
+        "disposition": "new",
+        "proposal": "player.humanoid-binding"
+      },
+      "game/g_client.cpp:G_SetSkin": {
+        "reason": "Apply the Outcast skin to the selected player model.",
+        "evidence": "jkx-combat-source-inventory.md#client-rig-discovery",
+        "disposition": "new",
+        "proposal": "player.humanoid-binding"
       }
     },
     "jk2mp": {
@@ -2869,6 +2999,83 @@
         "disposition": "excluded",
         "reason": "Format vector coordinates in rotating diagnostic message buffers.",
         "evidence": "jkx-world-source-inventory.md#world-utility-discovery"
+      },
+      "game/g_combat.c:G_PickDeathAnim": {
+        "reason": "Resolve death poses from hit, velocity and interrupted animation, independently of generic death playback.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "combat.death-pose"
+      },
+      "game/g_combat.c:TossClientItems": {
+        "reason": "Choose which held equipment survives a lethal hit under class and mode restrictions.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "combat.death-drops"
+      },
+      "game/g_combat.c:LookAtKiller": {
+        "reason": "Native death view chooses the attacker, then inflictor, then current facing for yaw.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "native",
+        "owner": "src/game/Player.cpp:idPlayer::LookAtKiller"
+      },
+      "game/g_combat.c:CheckAlmostCapture": {
+        "reason": "The near-capture feedback helper is compiled out with #if 0.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "excluded"
+      },
+      "game/g_combat.c:G_CheckForDismemberment": {
+        "reason": "Gate severing and resolve the affected segment. Single-player limb execution does not establish a multiplayer equivalent.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "supporting",
+        "parent": "combat.detach"
+      },
+      "game/g_weapon.c:LogAccuracyHit": {
+        "reason": "Determine eligible targets or attack types for accuracy accounting separately from impact damage.",
+        "evidence": "jkx-combat-source-inventory.md#weapon-statistics-discovery",
+        "disposition": "new",
+        "proposal": "combat.accuracy"
+      },
+      "game/g_weapon.c:SnapVectorTowards": {
+        "reason": "Bias transmitted impact coordinates toward the incoming side. Native Q4 transport retains its coordinate format.",
+        "evidence": "jkx-combat-source-inventory.md#weapon-statistics-discovery",
+        "disposition": "supporting",
+        "parent": "weapon.missile-impact"
+      },
+      "game/g_client.c:ThrowSaberToAttacker": {
+        "reason": "Locate the current holder and transfer the mode saber on death independently of ordinary throws.",
+        "evidence": "jkx-combat-source-inventory.md#client-death-and-team-discovery",
+        "disposition": "supporting",
+        "parent": "modes.jedi-master"
+      },
+      "game/g_combat.c:G_GetJediMaster": {
+        "reason": "Locate the current holder and transfer the mode saber on death independently of ordinary throws.",
+        "evidence": "jkx-combat-source-inventory.md#client-death-and-team-discovery",
+        "disposition": "supporting",
+        "parent": "modes.jedi-master"
+      },
+      "game/g_combat.c:G_ThereIsAMaster": {
+        "reason": "Locate the current holder and transfer the mode saber on death independently of ordinary throws.",
+        "evidence": "jkx-combat-source-inventory.md#client-death-and-team-discovery",
+        "disposition": "supporting",
+        "parent": "modes.jedi-master"
+      },
+      "game/g_client.c:TeamCount": {
+        "reason": "Native join policy counts active nonspectators by team. Siege desired-team accounting remains distinct.",
+        "evidence": "jkx-combat-source-inventory.md#client-death-and-team-discovery",
+        "disposition": "native",
+        "owner": "src/game/MultiplayerGame.cpp:idMultiplayerGame::AutoJoinTeam"
+      },
+      "game/g_client.c:PickTeam": {
+        "reason": "Resolve equal team sizes using team scores before the final tie default.",
+        "evidence": "jkx-combat-source-inventory.md#client-death-and-team-discovery",
+        "disposition": "new",
+        "proposal": "modes.auto-team"
+      },
+      "game/g_client.c:SetupGameGhoul2Model": {
+        "reason": "Bind the remote player model and its skeleton from the selected identity.",
+        "evidence": "jkx-combat-source-inventory.md#client-rig-discovery",
+        "disposition": "supporting",
+        "parent": "player.network-appearance"
       }
     },
     "jk3sp": {
@@ -4519,6 +4726,138 @@
         "reason": "Validate string presence before consuming command parameters.",
         "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
         "parent": "mission.parameters"
+      },
+      "game/g_combat.cpp:G_PickDeathAnim": {
+        "reason": "Resolve death poses from hit, velocity and interrupted animation, independently of generic death playback.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "combat.death-pose"
+      },
+      "game/g_combat.cpp:G_CheckSpecialDeathAnim": {
+        "reason": "Resolve death poses from hit, velocity and interrupted animation, independently of generic death playback.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "combat.death-pose"
+      },
+      "game/g_combat.cpp:G_CheckLedgeDive": {
+        "reason": "Test the lethal impulse against ledge clearance before selecting a fall.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "combat.ledge-dive"
+      },
+      "game/g_combat.cpp:TossClientItems": {
+        "reason": "Choose which held equipment survives a lethal hit under class and mode restrictions.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "combat.death-drops"
+      },
+      "game/g_combat.cpp:G_DropKey": {
+        "reason": "Distinguish goodie and security key creation, stopped motion and transfer of key identity.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "mission.key-drop"
+      },
+      "game/g_combat.cpp:DeathFX": {
+        "reason": "Class-specific mechanical death effects are distinct from choosing a death animation.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "presentation.npc-death-effects"
+      },
+      "game/g_combat.cpp:G_CheckVictoryScript": {
+        "reason": "Try the winner victory behavior before default speech or combat reactions.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "mission.victory-callback"
+      },
+      "game/g_combat.cpp:G_DeathAlert": {
+        "reason": "Select nearby allies to acquire the attacker after a death, separate from general alerts.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "npc.death-alert"
+      },
+      "game/g_combat.cpp:G_AlertTeam": {
+        "reason": "Select nearby allies to acquire the attacker after a death, separate from general alerts.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "npc.death-alert"
+      },
+      "game/g_combat.cpp:G_JediInRoom": {
+        "reason": "Decide whether an encounter warrants a death slowdown and set the effect duration.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "presentation.slow-death"
+      },
+      "game/g_combat.cpp:G_StartMatrixEffect": {
+        "reason": "Decide whether an encounter warrants a death slowdown and set the effect duration.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "presentation.slow-death"
+      },
+      "game/g_combat.cpp:G_MakeTeamVulnerable": {
+        "reason": "Remove protected status after the scripted friendly death condition.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "mission.guilt-deadline"
+      },
+      "game/g_combat.cpp:OnSameTeam": {
+        "reason": "Evaluate actor teams and nonclient damage protection independently of multiplayer teams.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "combat.campaign-team"
+      },
+      "game/g_combat.cpp:G_DoDismemberment": {
+        "reason": "Gate severing and resolve the affected segment. Single-player limb execution does not establish a multiplayer equivalent.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "supporting",
+        "parent": "combat.detach"
+      },
+      "game/g_weapon.cpp:LogAccuracyHit": {
+        "reason": "Determine eligible targets or attack types for accuracy accounting separately from impact damage.",
+        "evidence": "jkx-combat-source-inventory.md#weapon-statistics-discovery",
+        "disposition": "new",
+        "proposal": "combat.accuracy"
+      },
+      "game/g_weapon.cpp:W_AccuracyLoggableWeapon": {
+        "reason": "Determine eligible targets or attack types for accuracy accounting separately from impact damage.",
+        "evidence": "jkx-combat-source-inventory.md#weapon-statistics-discovery",
+        "disposition": "new",
+        "proposal": "combat.accuracy"
+      },
+      "game/g_combat.cpp:G_TrackWeaponUsage": {
+        "reason": "Credit damage plus a kill bonus to the weapon inferred from inflictor or means of death.",
+        "evidence": "jkx-combat-source-inventory.md#weapon-statistics-discovery",
+        "disposition": "new",
+        "proposal": "systems.weapon-damage-stats"
+      },
+      "game/g_client.cpp:respawn": {
+        "reason": "Native single-player death controls request session recovery after the respawn delay.",
+        "evidence": "jkx-combat-source-inventory.md#client-death-and-team-discovery",
+        "disposition": "native",
+        "owner": "src/game/Player.cpp:idPlayer::EvaluateControls"
+      },
+      "game/g_client.cpp:G_StandardHumanoid": {
+        "reason": "Determine whether the selected model accepts the humanoid animation and attachment bindings.",
+        "evidence": "jkx-combat-source-inventory.md#client-rig-discovery",
+        "disposition": "new",
+        "proposal": "player.humanoid-binding"
+      },
+      "game/g_client.cpp:G_RemoveWeaponModels": {
+        "reason": "Prepare or remove equipment model slots used for saber attachments.",
+        "evidence": "jkx-combat-source-inventory.md#client-rig-discovery",
+        "disposition": "supporting",
+        "parent": "saber.blade"
+      },
+      "game/g_client.cpp:G_ReloadSaberData": {
+        "reason": "Reparse independently named hilts and refresh runtime equipment.",
+        "evidence": "jkx-combat-source-inventory.md#client-rig-discovery",
+        "disposition": "new",
+        "proposal": "saber.hilt-reload"
+      },
+      "game/g_client.cpp:G_SetSkin": {
+        "reason": "Apply modular skins and Hoth-specific substitutions to the Academy player.",
+        "evidence": "jkx-combat-source-inventory.md#client-rig-discovery",
+        "disposition": "supporting",
+        "parent": "player.academy-appearance"
       }
     },
     "jk3mp": {
@@ -6285,6 +6624,179 @@
         "reason": "Interface and instance access supports script dispatch. Use the existing native interpreter, without assuming matching title or mode semantics.",
         "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
         "parent": "mission.runner"
+      },
+      "game/g_combat.c:G_PickDeathAnim": {
+        "reason": "Resolve death poses from hit, velocity and interrupted animation, independently of generic death playback.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "combat.death-pose"
+      },
+      "game/g_combat.c:G_CheckSpecialDeathAnim": {
+        "reason": "Resolve death poses from hit, velocity and interrupted animation, independently of generic death playback.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "combat.death-pose"
+      },
+      "game/g_combat.c:TossClientItems": {
+        "reason": "Choose which held equipment survives a lethal hit under class and mode restrictions.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "combat.death-drops"
+      },
+      "game/g_combat.c:DeathFX": {
+        "reason": "Class-specific mechanical death effects are distinct from choosing a death animation.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "presentation.npc-death-effects"
+      },
+      "game/g_combat.c:G_CheckVictoryScript": {
+        "reason": "Try the winner victory behavior before default speech or combat reactions.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "mission.victory-callback"
+      },
+      "game/g_combat.c:G_DeathAlert": {
+        "reason": "Select nearby allies to acquire the attacker after a death, separate from general alerts.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "npc.death-alert"
+      },
+      "game/g_combat.c:G_AlertTeam": {
+        "reason": "Select nearby allies to acquire the attacker after a death, separate from general alerts.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "npc.death-alert"
+      },
+      "game/g_combat.c:LookAtKiller": {
+        "reason": "Native death view chooses the attacker, then inflictor, then current facing for yaw.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "native",
+        "owner": "src/game/Player.cpp:idPlayer::LookAtKiller"
+      },
+      "game/g_combat.c:CheckAlmostCapture": {
+        "reason": "The near-capture feedback helper is compiled out with #if 0.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "excluded"
+      },
+      "game/g_combat.c:G_CheckForDismemberment": {
+        "reason": "Gate severing and resolve the affected segment. Single-player limb execution does not establish a multiplayer equivalent.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "supporting",
+        "parent": "combat.detach"
+      },
+      "game/g_client.c:G_BreakArm": {
+        "reason": "Apply humanoid arm damage state, pain animation and sound and reset the injury on death.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "combat.arm-injury"
+      },
+      "game/g_combat.c:G_HeavyMelee": {
+        "reason": "Apply Siege class heavy melee exceptions to damage and cutting.",
+        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
+        "disposition": "new",
+        "proposal": "combat.siege-heavy-melee"
+      },
+      "game/g_weapon.c:LogAccuracyHit": {
+        "reason": "Determine eligible targets or attack types for accuracy accounting separately from impact damage.",
+        "evidence": "jkx-combat-source-inventory.md#weapon-statistics-discovery",
+        "disposition": "new",
+        "proposal": "combat.accuracy"
+      },
+      "game/g_weapon.c:SnapVectorTowards": {
+        "reason": "Bias transmitted impact coordinates toward the incoming side. Native Q4 transport retains its coordinate format.",
+        "evidence": "jkx-combat-source-inventory.md#weapon-statistics-discovery",
+        "disposition": "supporting",
+        "parent": "weapon.missile-impact"
+      },
+      "game/g_weapon.c:RemoveDetpacks": {
+        "reason": "Discard deployed charges by owner without scheduling a detonation.",
+        "evidence": "jkx-combat-source-inventory.md#weapon-statistics-discovery",
+        "disposition": "new",
+        "proposal": "weapon.detpack-cleanup"
+      },
+      "game/g_client.c:ThrowSaberToAttacker": {
+        "reason": "Locate the current holder and transfer the mode saber on death independently of ordinary throws.",
+        "evidence": "jkx-combat-source-inventory.md#client-death-and-team-discovery",
+        "disposition": "supporting",
+        "parent": "modes.jedi-master"
+      },
+      "game/g_combat.c:G_GetJediMaster": {
+        "reason": "Locate the current holder and transfer the mode saber on death independently of ordinary throws.",
+        "evidence": "jkx-combat-source-inventory.md#client-death-and-team-discovery",
+        "disposition": "supporting",
+        "parent": "modes.jedi-master"
+      },
+      "game/g_combat.c:G_ThereIsAMaster": {
+        "reason": "Locate the current holder and transfer the mode saber on death independently of ordinary throws.",
+        "evidence": "jkx-combat-source-inventory.md#client-death-and-team-discovery",
+        "disposition": "supporting",
+        "parent": "modes.jedi-master"
+      },
+      "game/g_client.c:AllForceDisabled": {
+        "reason": "Check the disabled Force mask before assigning Jedi versus mercenary teams.",
+        "evidence": "jkx-combat-source-inventory.md#client-death-and-team-discovery",
+        "disposition": "new",
+        "proposal": "modes.jedi-mercenary"
+      },
+      "game/g_client.c:G_ClearVote": {
+        "reason": "Withdraw a recorded ballot when client eligibility changes.",
+        "evidence": "jkx-combat-source-inventory.md#client-death-and-team-discovery",
+        "disposition": "new",
+        "proposal": "modes.vote-withdrawal"
+      },
+      "game/g_client.c:G_ClearTeamVote": {
+        "reason": "Withdraw a team ballot from its previous team tally.",
+        "evidence": "jkx-combat-source-inventory.md#client-death-and-team-discovery",
+        "disposition": "new",
+        "proposal": "modes.team-vote"
+      },
+      "game/g_client.c:ClientRespawn": {
+        "reason": "Select normal respawn or mode-specific waiting, including Siege waves and Power Duel losers.",
+        "evidence": "jkx-combat-source-inventory.md#client-death-and-team-discovery",
+        "disposition": "supporting",
+        "parent": "modes.respawn"
+      },
+      "game/g_saga.c:SiegeCheckTimers": {
+        "reason": "Check Siege deadlines and team progression separately from native warmup.",
+        "evidence": "jkx-combat-source-inventory.md#client-death-and-team-discovery",
+        "disposition": "supporting",
+        "parent": "modes.siege-round"
+      },
+      "game/g_saga.c:SetTeamQuick": {
+        "reason": "Apply a Siege team change directly in the class and round handoff.",
+        "evidence": "jkx-combat-source-inventory.md#client-death-and-team-discovery",
+        "disposition": "supporting",
+        "parent": "modes.siege-class"
+      },
+      "game/g_saga.c:G_SiegeClientExData": {
+        "reason": "Send visibility-filtered teammate health, capacity and ammunition for Siege.",
+        "evidence": "jkx-combat-source-inventory.md#client-death-and-team-discovery",
+        "disposition": "new",
+        "proposal": "network.siege-teammate-stats"
+      },
+      "game/g_client.c:TeamCount": {
+        "reason": "Native join policy counts active nonspectators by team. Siege desired-team accounting remains distinct.",
+        "evidence": "jkx-combat-source-inventory.md#client-death-and-team-discovery",
+        "disposition": "native",
+        "owner": "src/game/MultiplayerGame.cpp:idMultiplayerGame::AutoJoinTeam"
+      },
+      "game/g_client.c:PickTeam": {
+        "reason": "Resolve equal team sizes using team scores before the final tie default.",
+        "evidence": "jkx-combat-source-inventory.md#client-death-and-team-discovery",
+        "disposition": "new",
+        "proposal": "modes.auto-team"
+      },
+      "game/g_client.c:G_UpdateClientAnims": {
+        "reason": "Drive multiplayer skeletal animation channels and timing for the current player state.",
+        "evidence": "jkx-combat-source-inventory.md#client-rig-discovery",
+        "disposition": "new",
+        "proposal": "player.network-animation"
+      },
+      "game/g_client.c:G_SaberModelSetup": {
+        "reason": "Prepare or remove equipment model slots used for saber attachments.",
+        "evidence": "jkx-combat-source-inventory.md#client-rig-discovery",
+        "disposition": "supporting",
+        "parent": "saber.blade"
       }
     }
   },
