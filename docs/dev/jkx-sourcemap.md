@@ -106,7 +106,25 @@ Of 2,313 indexed functions under `src/game/jkx/`, 680 have an owner or block lin
 
 Run `--discover-jkx` for the local function inventory, Git line attribution and caller leads. Only explicit review records identify JKX policy. Links, file locations and lexical calls do not establish ownership or behavior. Unlisted variants remain unassessed by this pass.
 
-Pending JKX-first proposals outside the scored register include `bots.camp-hold`, `bots.team-aid`, `force.hold-immunity`, `jedi.pursuit-speech`, `mission.academy-force-ranks`, `mission.alignment-summary`, `mission.camera-destruction`, `mission.named-kill`, `mission.named-removal`, `mission.runner-switch`, `mission.score-crossfade`, `mission.score-exit`, `mission.score-start`, `mission.score-threat`, `mission.summary-speaker`, `modes.siege-brush-damage`, `modes.siege-pain-trigger`, `npc.boba-flame`, `npc.boba-knockdown`, `npc.boba-survival`, `npc.footstep-alert`, `npc.howler-contact`, `npc.howler-pain`, `npc.howler-sonic`, `npc.howler-voice`, `npc.mouse-death`, `npc.mouse-motor`, `npc.mouse-remote`, `npc.opponent-memory`, `npc.probe-route-height`, `npc.saber-flight-alert`, `npc.scout-arrival`, `npc.seeker-acquisition`, `npc.seeker-fire`, `player.kick-flip-contact`, `player.saber-gait`, `presentation.actor-wind`, `presentation.blast-wind`, `presentation.boss-frame`, `presentation.charge-light`, `presentation.classic-dispatch`, `presentation.emplaced-health`, `presentation.inventory-command`, `presentation.muzzle-charge`, `presentation.objective-notice`, `presentation.selection-portrait`, `presentation.shield-impact`, `presentation.tier-statistics`, `presentation.vehicle-gauges`, `presentation.weapon-discharge`, `saber.flight-gesture`, `saber.hilt-swat`, `saber.lock-loss-voice`, `saber.pain-voice`, `saber.style-persistence`, `systems.actor-title`, `systems.campaign-boundary`, `systems.force-use-stats`, `systems.map-title`, `systems.variant-dispatch`, `vehicle.pilot-traffic`, `vehicle.strafe-ram`, `vehicle.weapon-recharge`, `world.beam-train`, `world.maglock`, `world.turret-disruption`, `world.turret-splash`, `world.weapon-toss`.
+Reverse findings touch 73 registered responsibilities and 68 proposals outside the scored register. Each row counts distinct functions. Proposal names use the subsystem prefix in the first column.
+
+| Subsystem | JK2SP | JK2MP | JK3SP | JK3MP | Pending proposals |
+|---|---:|---:|---:|---:|---|
+| player | 4 | 3 | 8 | 3 | `kick-flip-contact`, `saber-gait` |
+| combat | 5 | 0 | 5 | 0 | — |
+| world | 5 | 4 | 3 | 4 | `beam-train`, `maglock`, `turret-disruption`, `turret-splash`, `weapon-toss` |
+| presentation | 16 | 7 | 22 | 8 | `actor-wind`, `blast-wind`, `boss-frame`, `charge-light`, `classic-dispatch`, `emplaced-health`, `inventory-command`, `muzzle-charge`, `objective-notice`, `selection-portrait`, `shield-impact`, `tier-statistics`, `vehicle-gauges`, `weapon-discharge` |
+| systems | 4 | 4 | 6 | 4 | `actor-title`, `campaign-boundary`, `force-use-stats`, `map-title`, `variant-dispatch` |
+| npc | 16 | 0 | 28 | 0 | `boba-flame`, `boba-knockdown`, `boba-survival`, `footstep-alert`, `howler-contact`, `howler-pain`, `howler-sonic`, `howler-voice`, `mouse-death`, `mouse-motor`, `mouse-remote`, `opponent-memory`, `probe-route-height`, `saber-flight-alert`, `scout-arrival`, `seeker-acquisition`, `seeker-fire` |
+| jedi | 3 | 0 | 4 | 0 | `pursuit-speech` |
+| saber | 9 | 5 | 9 | 7 | `flight-gesture`, `hilt-swat`, `lock-loss-voice`, `pain-voice`, `style-persistence` |
+| weapon | 1 | 2 | 3 | 2 | — |
+| force | 3 | 7 | 10 | 10 | `hold-immunity` |
+| mission | 11 | 0 | 13 | 0 | `academy-force-ranks`, `alignment-summary`, `camera-destruction`, `named-kill`, `named-removal`, `runner-switch`, `score-crossfade`, `score-exit`, `score-start`, `score-threat`, `summary-speaker` |
+| network | 0 | 5 | 0 | 7 | — |
+| modes | 0 | 0 | 0 | 7 | `siege-brush-damage`, `siege-pain-trigger` |
+| bots | 0 | 7 | 0 | 13 | `camp-hold`, `team-aid` |
+| vehicle | 2 | 0 | 15 | 0 | `pilot-traffic`, `strafe-ram`, `weapon-recharge` |
 
 ## Subsystems
 

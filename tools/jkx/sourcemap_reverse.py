@@ -18,7 +18,7 @@ def blame(path):
     return path, lines
 
 
-def provenance(rows):
+def provenance(rows, register):
     paths = sorted({row["file"] for row in rows.values()})
     if not paths:
         return
@@ -31,15 +31,22 @@ def provenance(rows):
         counts = Counter(lines[i] for i in range(row["line"], row["end"] + 1))
         row["lineCommits"] = dict(sorted(counts.items(), key=lambda item: (-item[1], item[0])))
     add_leads(rows)
+    propose_comparisons(rows, register)
+
+
+def primary_commit(row):
+    # JSON publication sorts keys. Keep the same choice on a reloaded inventory.
+    return min(row["lineCommits"], key=lambda key: (-row["lineCommits"][key], key))
 
 
 def add_leads(rows):
     """Provide leads from known callers and shared edits. Never propagate their variants as facts."""
     commits = defaultdict(set)
+    sizes = Counter(primary_commit(row) for row in rows.values())
     callees = defaultdict(set)
     for symbol, row in rows.items():
         if row["links"] or row["decisions"]:
-            commits[next(iter(row["lineCommits"]))].add(symbol)
+            commits[primary_commit(row)].add(symbol)
         for caller in row["callers"]:
             callees[caller].add(symbol)
     for symbol, row in rows.items():
@@ -48,9 +55,32 @@ def add_leads(rows):
         neighbors = set(row["callers"]) | callees[symbol]
         row["linkedNeighbors"] = sorted(n for n in neighbors if n in rows
                                         and (rows[n]["links"] or rows[n]["decisions"]))
-        peers = commits[next(iter(row["lineCommits"]))]
+        commit = primary_commit(row)
         # A mass move or formatting pass is poor evidence of a shared decision.
-        row["historyPeers"] = sorted(peers) if len(peers) <= 12 else []
+        row["historyPeers"] = sorted(commits[commit]) if sizes[commit] <= 12 else []
+
+
+def propose_comparisons(rows, register):
+    """Look up retail source anchors through adjacent decisions, without assigning the caller."""
+    parents = {p["id"]: p for p in register["responsibilities"]}
+    keys = {b["id"]: key for key, p in parents.items() for b in p.get("blockMap", [])}
+    for row in rows.values():
+        if "linkedNeighbors" not in row:
+            continue
+        leads = defaultdict(lambda: defaultdict(set))
+        for peer in row["linkedNeighbors"] + row["historyPeers"]:
+            neighbor = rows[peer]
+            for variant, labels in neighbor["links"].items():
+                for label in labels:
+                    leads[variant][keys.get(label, label)].add(peer)
+            for review in neighbor["decisions"]:
+                for variant in review["variants"]:
+                    leads[variant][review["responsibility"]].add(peer)
+        row["comparisonLeads"] = {
+            v: {k: {"via": sorted(peers), "sources": parents.get(k, {}).get("variants", {}).get(v, {}).get("source", [])}
+                for k, peers in comparisons.items()}
+            for v, comparisons in leads.items()
+        }
 
 
 def digest(sm, row):
@@ -144,10 +174,22 @@ def summary(sm, rows, detailed=False):
                     "Only explicit review records identify JKX policy. Links, file locations and lexical calls do not "
                     "establish ownership or behavior. Unlisted variants remain unassessed by this pass.", ""])
     reviews = [d for row in rows.values() for d in row["decisions"]]
-    proposed = sorted({d["responsibility"] for d in reviews if d.get("proposal")})
-    if proposed:
-        lines.extend(["Pending JKX-first proposals outside the scored register include "
-                      + ", ".join(f"`{key}`" for key in proposed) + ".", ""])
+    if reviews:
+        proposed = {d["responsibility"] for d in reviews if d.get("proposal")}
+        registered = {d["responsibility"] for d in reviews} - proposed
+        lines.extend([f"Reverse findings touch {len(registered)} registered responsibilities and "
+                      f"{len(proposed)} proposals outside the scored register. Each row counts distinct functions. "
+                      "Proposal names use the subsystem prefix in the first column.", "",
+                      "| Subsystem | JK2SP | JK2MP | JK3SP | JK3MP | Pending proposals |",
+                      "|---|---:|---:|---:|---:|---|"])
+        for area in sm.AREAS:
+            selected = [d for d in reviews if d["responsibility"].startswith(area + ".")]
+            if selected:
+                counts = [len({d["target"] for d in selected if v in d["variants"]}) for v in sm.ROOTS]
+                names = sorted({d["responsibility"].partition(".")[2] for d in selected if d.get("proposal")})
+                labels = ", ".join(f"`{name}`" for name in names) or "—"
+                lines.append(f"| {area} | " + " | ".join(map(str, counts)) + f" | {labels} |")
+        lines.append("")
     if detailed:
         for item in sorted(reviews, key=lambda d: (d["responsibility"], d["target"])):
             row = rows[item["target"]]
@@ -161,13 +203,16 @@ def summary(sm, rows, detailed=False):
 def queue(rows):
     lines = ["# JKX reverse discovery", "",
              "Check the live caller and dispatch before assigning responsibility. Line attribution is historical "
-             "context. Caller hints use unique short names among dedicated functions only.", ""]
+             "context. Caller hints use unique short names among dedicated functions only. Variant names identify "
+             "neighboring comparisons to inspect, never proof that this target runs in those variants. "
+             "See comparisonLeads in jkx.json for their retail sources and provenance.", ""]
     for target, row in sorted(rows.items()):
         if row["links"] or row["decisions"]:
             continue
-        commit = next(iter(row["lineCommits"]))
+        commit = primary_commit(row)
         hints = row["linkedNeighbors"] or row["historyPeers"] or sorted(set(row["callers"]))
         reason = "linked call" if row["linkedNeighbors"] else "history" if row["historyPeers"] else "caller"
         lead = f"{reason} · {', '.join(hints[:4])}" if hints else "check registrations and virtual callers"
-        lines.append(f"- `{target}` L{row['line']}–{row['end']} · {commit[:12]} · {lead}")
+        variants = ", ".join(sorted(row["comparisonLeads"])) or "dispatch unknown"
+        lines.append(f"- `{target}` L{row['line']}–{row['end']} · {commit[:12]} · {variants} · {lead}")
     return "\n".join(lines) + "\n"
