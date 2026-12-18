@@ -1,5 +1,7 @@
 # openQ4 release completion and evidence record
 
+JKX candidate. Third-person lightsaber blades now follow the hilt between movement ticks during sidesteps.
+
 JKX candidate. Yavin’s Academy pool now reflects its surroundings, with animated blue-green water on the river and falls. Refresh water materials on both Yavin maps to update an existing conversion. No lighting rebake is required.
 
 JKX candidate. Jaden keeps the selected lightsaber in Yavin’s ambush scene when the second hilt is set to none or NULL. Rosh’s scripted Force pull can move nearby characters and Howlers react to players approaching from behind. Refresh the Academy movies, Yavin1b sight grid and duelist profiles for the restored outro, lighting-aware detection and cultist voice and death animation. No map rebake is needed.

@@ -6464,6 +6464,10 @@ void idGameLocal::PreparePlayerSceneForRender( idPlayer *player, bool menuPaused
 		ClearPresentationEntityPoses();
 	}
 
+	if ( player->weapon && player->weapon->IsType( jkxWeaponSaber::Type ) ) {
+		static_cast<jkxWeaponSaber *>( player->weapon )->UpdateHeldPresentation( );
+	}
+
 	RecordPresentationClockSample();
 
 	// openQ4 VR: the body the headset shows the player (vr_body) is posed with
