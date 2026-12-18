@@ -22,6 +22,13 @@ def check_bindings(maps):
             raise ValueError(f"Unbound Yavin movie {movie}")
     rows = map_dependencies("yavin1b", maps, scene_entities("yavin1b", maps))
     functions = Counter(re.findall(r"^void (\w+)\( entity owner \)", script, re.M))
+    profiles = (game / "def/jk3_duelists.def").read_text(encoding="ascii")
+    cultist = profiles.split("entityDef academy_cultist_saber\n", 1)[1].split("}", 1)[0]
+    if '"death_af" "jk3_humanoid"' not in cultist or '"voice_profile" "cultist1"' not in cultist:
+        raise ValueError("Cultist profile has incorrect voice or skeleton")
+    for key in ("af/jk3_humanoid.af", "def/jk3_cultist1_voice.def", "sound/jk3_cultist1.sndshd"):
+        if not (game / key).is_file():
+            raise FileNotFoundError(key)
     aliases = set()
     runners = 0
     callbacks = 0

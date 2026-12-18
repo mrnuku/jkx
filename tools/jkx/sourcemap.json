@@ -972398,7 +972398,7 @@
             },
             "behavior": {
               "result": "partial",
-              "notes": "JKX addresses Raven’s overlapping teammate concern. Successful playback starts a default ten-to-fifteen-second actor delay and a team delay of at least four seconds or the clip length. These are separate from pain debounce.",
+              "notes": "JKX addresses Raven’s overlapping teammate concern. Successful playback starts a default ten-to-fifteen-second actor delay and a team delay of at least four seconds or the clip length. These are separate from pain debounce. Yavin1b actor 196 resolved cultist1 and requested its death cue on 2026-12-18.",
               "evidence": "jkx-npc-source-inventory.md#npc-voice"
             }
           },
