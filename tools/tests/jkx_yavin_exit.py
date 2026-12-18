@@ -115,16 +115,18 @@ def commands(mode):
     if mode == "ceremony":
         return cmd + ["ai_debugActions *", "devmap jk3/academy1", "waitMsec 136000",
                           "echo YAVIN_SCRIPT_END", "quit", ""]
+    if mode in ("chain", "encounter"):
+        cmd += ["set g_saber single_1", "set g_saber2 " + ("none" if mode == "encounter" else "NULL")]
     cmd += ["devmap jk3/yavin1b", "waitMsec 3200", "god"]
     if mode == "pull":
         # Rosh protects teammates in combat. Remove the two opening enemies
         # before measuring the independent cancel and positive cast cases.
-        return cmd + ["waitMsec 1000", "remove q3_combat_actor_spawner_194_actor",
+        return cmd + ["waitMsec 4500", "remove q3_combat_actor_spawner_194_actor",
                       "remove q3_combat_actor_spawner_195_actor", "setviewpos -90.5 -3204.1 378.8 7.7 -28.1 0",
                       "waitMsec 500", "ai_debugActions caster",
-                      'spawn rosh_penin_noforce name caster origin "-205 -3204 320" angle 0 force_pull_level 1 look_for_enemies 0',
-                      "waitMsec 1700", "testMission player1", "testMission call cancelCast configs/yavin_switch.script",
-                      "waitMsec 200", "testMission player1", "testMission call pull", "waitMsec 480",
+                      'spawn rosh_penin_noforce name caster origin "-205 -3204 298" angle 0 force_pull_level 1 look_for_enemies 0',
+                      "wait 80", "testMission player1", "testMission call cancelCast configs/yavin_switch.script",
+                      "wait 12", "testMission player1", "testMission call pull", "wait 24",
                       "testMission caster", "testMission player1", "echo YAVIN_SCRIPT_END", "quit", ""]
     if mode == "patrol":
         # Inside the patrol radius but behind the Howler, with no assigned enemy.
@@ -155,7 +157,7 @@ def commands(mode):
         cmd += ["waitMsec 14500"] + inspect(616, 193, "q3_door_57", "q3_placed_model_58", "player1")
         cmd += ["testMission call inspectSwitch", "wait 6"]
     if mode in ("encounter", "chain"):
-        cmd += ["setviewpos -1710 4600 785 0 0 0", "waitMsec 2400"]
+        cmd += ["ai_debugActions *", "setviewpos -1710 4600 785 0 0 0", "waitMsec 2400"]
         cmd += inspect(200, 201) + ["listEntities *cin_yavin1b*", "listEntities *cinematic_hand_prop*"]
         cmd += ["waitMsec 25800"] + inspect(616, 200, 201, "player1")
         for actor in (200, 201):
@@ -185,6 +187,8 @@ def verify(mode, log):
         raise RuntimeError("Script movement or actor operation failed")
     if mode == "pull":
         samples = re.findall(r"testMission: name=player1 .*?origin=\(([-.\d]+) ", log)
+        if "testMission: name=player1 health=100 hidden=1" in log:
+            raise RuntimeError("Cinematic still owns the player during the pull fixture")
         if len(samples) != 3 or samples[0] != samples[1] or float(samples[2]) >= float(samples[1]) - 1:
             raise RuntimeError(f"Unexpected position before, after cancel or after cast {samples}")
         if log.count("NPC_SCRIPT_PULL actor=caster rank=1") != 1 or len(re.findall(
@@ -244,6 +248,11 @@ def verify(mode, log):
         if doors != ["0 0 0", "0 0 120"] or "testMission: name=q3_combat_actor_spawner_193_actor " not in log:
             raise RuntimeError("Puzzle did not open the door and activate the next Howler")
     if mode in ("chain", "encounter"):
+        if "JKX_CINEMATIC_PROP_" in log or "Saber selection rejected" in log:
+            raise RuntimeError("Cinematic prop or player equipment unavailable")
+        if not re.search(r"cinematic_hand_prop\s+idAnimatedEntity", log) or not re.search(
+                r"jkxNPC_cin_yavin1b_jaden_\d+: move .*torso BOTH_CIN_1\b", log):
+            raise RuntimeError("Missing Jaden's ambush hilt or first animation")
         for marker in ("testMission: name=q3_combat_actor_spawner_200_actor ",
                        "testMission: name=q3_combat_actor_spawner_201_actor ",
                        "jkxNPC_cin_yavin1b_rosh_", "jkxNPC_cin_yavin1b_jaden_", "BOTH_CIN_4 BOTH_CIN_4",
@@ -325,7 +334,7 @@ void pull() {
         (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
         log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, args.q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name],
-                         780, cinematics=True, visible=True,
+                         780, cinematics=args.mode != "pull", visible=True,
                          render_api="vulkan" if args.delay_landing or args.mode in ("patrol", "pull") else "gl")
         print(PROFILE / f"jkx/logs/{label}.log")
         verify(args.mode, log)

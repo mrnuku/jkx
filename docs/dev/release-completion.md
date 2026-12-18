@@ -1,5 +1,7 @@
 # openQ4 release completion and evidence record
 
+JKX candidate. Jaden keeps the selected lightsaber in Yavin’s ambush scene when the second hilt is set to none or NULL. Rosh’s scripted Force pull can move nearby characters and Howlers react to players approaching from behind. Refresh the Academy movies, Yavin1b sight grid and duelist profiles for the restored outro, lighting-aware detection and cultist voice and death animation. No map rebake is needed.
+
 JKX candidate. Jaden starts both Yavin maps with a full shield. Loading a save preserves the shield level you saved.
 
 JKX candidate. Saber combinations now count NPC follow-ups after a bounce. Academy characters slow their swings during Rage recovery, and Howler hits use organic feedback. Single-player Bryar and E-11 bolts retain their heading when velocity briefly reaches zero.
