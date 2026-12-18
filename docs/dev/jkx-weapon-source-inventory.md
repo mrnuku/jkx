@@ -1029,3 +1029,86 @@ TossQuantity controls the MP ammunition taken by TossClientWeapon. The ownership
 - **JK3MP** · applies · TossClientWeapon removes ammo and sets the launched count after ForceThrow selects a disarm. `game/w_force.c:ForceThrow`, `game/g_combat.c:TossClientWeapon`
 
 JKX caller evidence in `reverseDiscovery` under `weapon.pull-disarm` covers `jk2mp`, `jk3mp`.
+
+## Retail-first discovery
+
+### Retail first equipment
+
+Separate weapon eligibility, attack arbitration and the effects of a confirmed hit. A shared animator or projectile owner supplies only part of those decisions.
+
+- new `vehicle.mounted-aim` · JK3MP × 4, JK3SP × 2 · `G_EstimateCamPos`, `WP_GetVehicleCamPos`, `WP_VehCheckTraceFromCamPos`, `WP_VehLeadCrosshairVeh`. Trace from the chase camera and compensate for mounted muzzle or target motion before firing.
+- supporting `weapon.rocket` · JK3SP × 1 · `WP_RocketLock`. Update acquisition and lock timing during the charged shot.
+- new `weapon.ammo-grant` · JK2MP × 2, JK2SP × 2, JK3MP × 2, JK3SP × 2 · `Add_Ammo`, `Pickup_Ammo`. Add item quantity to the bounded ammunition pool used by the weapon.
+- supporting `npc.weapon-recovery` · JK2SP × 1, JK3MP × 1, JK3SP × 2 · `CheckItemCanBePickedUpByNPC`, `G_CanPickUpWeapons`. Filter NPC eligibility for loose items or replacement weapons before accepting Touch_Item.
+- new `weapon.item-definitions` · JK2SP × 3, JK3SP × 3 · `ClearRegisteredItems`, `RegisterItem`, `SaveRegisteredItems`. Populate and publish the campaign item registration set including carried equipment from the previous mission.
+- supporting `weapon.arena-filter` · JK2MP × 2, JK3MP × 1 · `G_ItemDisabled`, `G_SpawnItem`. Check arena item eligibility during spawn.
+- supporting `weapon.portable-shield` · JK2MP × 2, JK3MP × 2 · `CreateShield`, `PlaceShield`. Place and create a portable barrier from the item-use request.
+- supporting `weapon.mp-eweb` · JK3MP × 3 · `EWebDisattach`, `EWebPrecache`, `EWeb_Create`. Precache, create and disattach the usable mounted weapon.
+- supporting `world.dropped-item-motion` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `G_BounceItem`. Resolve dropped item bounce from the impact plane.
+- supporting `modes.ctf` · JK2MP × 1, JK3MP × 1 · `G_CheckTeamItems`. Initialize flag state and verify that the team item set includes both flags.
+- new `weapon.dispenser` · JK3MP × 4 · `G_PrecacheDispensers`, `G_SpecialSpawnItem`, `ItemUse_UseDisp`, `SpecialItemThink`. Spawn temporary supplies from the selected dispenser and expire them on the tossed-item deadline.
+- new `weapon.sentry-expiry` · JK2MP × 1, JK3MP × 2 · `sentryExpire`, `turret_free`. Expire the deployed unit and free its turret state.
+- new `weapon.cloak` · JK3MP × 1 · `ItemUse_UseCloak`. Toggle the Academy cloaking device during ClientEvents.
+- supporting `weapon.mp-jetpack` · JK3MP × 1 · `Jetpack_On`. ItemUse_Jetpack requests activation of the flight equipment.
+- supporting `world.item-launch` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `LaunchItem`. Launch a pickup with the supplied trajectory and ownership flags.
+- new `weapon.armor-grant` · JK2MP × 1, JK2SP × 2, JK3MP × 1, JK3SP × 2 · `ITM_AddArmor`, `Pickup_Armor`. Accept an armor item and restrict the resulting armor total to the pickup cap.
+- new `weapon.health-grant` · JK2MP × 1, JK2SP × 2, JK3MP × 1, JK3SP × 2 · `ITM_AddHealth`, `Pickup_Health`. Apply instantaneous pickup healing subject to item type and health cap. Carried bacta is separate.
+- new `weapon.powerup-expiry` · JK2MP × 1, JK3MP × 1 · `Pickup_Powerup`. Extend the timed powerup from the current or existing expiry on successful pickup.
+- new `weapon.pickup-respawn` · JK2MP × 3, JK2SP × 3, JK3MP × 3, JK3SP × 3 · `RespawnItem`, `Use_Item`, `adjustRespawnTime`, `item_spawn_use`. Activate dormant items or restore a consumed item according to respawn timing and map-use rules.
+- new `weapon.pickup-touch` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `Touch_Item`. Check touch eligibility, dispatch by item type and hide, remove or reschedule only after successful pickup.
+- excluded · JK2MP × 1, JK3MP × 1 · `G_BounceProjectile`. G_BounceProjectile is a standalone reflection helper without a game-source call. Active missile bounce dispatch uses a different routine.
+- supporting `weapon.muzzle` · JK2MP × 2, JK2SP × 3, JK3MP × 1, JK3SP × 3 · `AddLeanOfs`, `SubtractLeanOfs`, `W_TraceSetStart`. Adjust source position for posture or obstruction before tracing and launching.
+- excluded · JK2MP × 1, JK3MP × 1 · `CheatsOn`. Server cheat configuration query outside ordinary weapon execution.
+- new `weapon.detpack-damage` · JK2MP × 2, JK3MP × 2 · `DetPackDie`, `DetPackPain`. React to incoming damage and destroy the planted pack through its own callback.
+- new `vehicle.mounted-fire` · JK3MP × 6, JK3SP × 2 · `FireVehicleWeapon`, `WP_FireVehicleWeapon`, `WP_VehWeapSetSolidToOwner`. Compute the configured muzzle, dispatch the mounted shot and set missile ownership or impact behavior.
+- supporting `weapon.disruptor` · JK3MP × 1 · `G_CanDisruptify`. Filter eligible disintegration targets, including the Academy vehicle exception.
+- new `weapon.rocket-interception` · JK3MP × 1 · `RocketDie`. Handle destruction of a damageable rocket before ordinary impact.
+- supporting `world.emplacement` · JK2MP × 3, JK2SP × 1, JK3MP × 3 · `SP_emplaced_gun`, `emplaced_gun_realuse`, `emplaced_gun_update`. Initialize an emplaced gun and maintain the active operator while mounted.
+- new `weapon.thermal-drop` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `WP_DropThermal`. Release a thermal with the dropped-projectile rules.
+- new `weapon.explosive-destruction` · JK2MP × 1, JK2SP × 2, JK3MP × 1, JK3SP × 2 · `WP_ExplosiveDie`, `thermal_die`. Handle destruction of an explosive entity before applying its blast.
+- new `weapon.mp-concussion` · JK3MP × 2 · `WP_FireConcussion`, `WP_FireConcussionAlt`. Dispatch Academy concussion primary projectile or alternate trace and resolve mode-specific impact.
+- supporting `weapon.bolt-launch` · JK2MP × 1, JK3MP × 1 · `WP_FireGenericBlasterMissile`. Initialize the generic blaster missile with owner, direction, speed and damage.
+- new `weapon.missile-speed` · JK3MP × 1, JK3SP × 1 · `WP_SpeedOfMissileForWeapon`. Jedi lead uses the primary or alternate weapon speed table in SP. Academy MP instead returns a constant speed of 500.
+- supporting `weapon.flechette` · JK2SP × 2, JK3SP × 2 · `WP_CreateFlechetteBouncyThing`, `WP_FireFlechette`. Create the primary flechette volley or the alternate bouncing projectile.
+- excluded · JK2MP × 1, JK3MP × 1 · `touch_NULL`. Dummy touch callback with no independent contact response.
+- new `weapon.detpack-rebound` · JK2MP × 1, JK3MP × 1 · `VectorNPos`. charge_stick scales velocity components on a rejected attachment to a non-stickable entity.
+- new `world.goodie-key-use` · JK2SP × 1, JK3SP × 1 · `INV_GoodieKeyTake`. Remove the consumed goodie key from player inventory separately from the grant.
+- new `world.security-key-grant` · JK2SP × 1, JK3SP × 1 · `INV_SecurityKeyGive`. Store a named security key for later use. The grant neither checks the target panel nor consumes a key.
+- new `weapon.item-definitions` · JK2SP × 14, JK3SP × 14 · `IT_ClassName`, `IT_ParseParms`, `IT_WorldModel`. IT_LoadItemParms supplies descriptor defaults, identity, type, quantity and presentation dependencies for pickup lookup. This is independent of granting an item.
+- supporting `world.battery` · JK2SP × 1, JK3SP × 1 · `Add_Batteries`. Add a battery grant up to capacity and report whether it was accepted.
+- new `weapon.pickup-touch` · JK2SP × 1, JK3SP × 1 · `FinishSpawningItem`. Finish the campaign item placement and trigger setup before it becomes touchable.
+- new `saber.hilt-pickup` · JK3SP × 3 · `G_CopySaberItemValues`, `G_DropSaberItem`, `Pickup_Saber`. Preserve the dropped saber properties and equip the selected hilt on weapon pickup. This differs from recalling a thrown saber.
+- new `weapon.campaign-holdable-grant` · JK2SP × 2, JK3SP × 2 · `G_InventorySelectable`, `Pickup_Holdable`. Count the carried item and move the inventory selection when the old choice is invalid.
+- new `weapon.bacta` · JK2SP × 1, JK3SP × 1 · `ItemUse_Bacta`. ItemUse_Bacta handles campaign healing after use dispatch.
+- new `force.holocron-grant` · JK2SP × 1, JK3SP × 1 · `Pickup_Holocron`. Apply an authored power rank on campaign holocron pickup separately from the MP Holocron mode.
+- excluded · JK2SP × 1, JK3SP × 1 · `G_BounceRollMissile`. The old G_BounceRollMissile invocation is commented out. G_RollMissile owns active rolling contact.
+- supporting `weapon.rolling-missile` · JK2SP × 1, JK3SP × 2 · `G_ClipVelocity`, `G_GroundTrace`. G_RollMissile obtains the supporting plane and clips velocity for continued travel.
+- supporting `weapon.noghri` · JK3SP × 1 · `G_SpawnNoghriGasCloud`. Spawn the poison cloud when the Noghri projectile impacts.
+- supporting `combat.hit-region` · JK2SP × 1, JK3SP × 1 · `G_GetHitLocFromTrace`. Translate a traced model surface into a hit location for weapon damage.
+- new `world.weapon-shooter` · JK3SP × 4 · `SP_misc_weapon_shooter`, `misc_weapon_shooter_aim`, `misc_weapon_shooter_fire`, `misc_weapon_shooter_use`. An authored shooter acquires its target and fires on activation or its scheduled repeat.
+- excluded · JK3SP × 1 · `WP_MissileTargetHint`. WP_MissileTargetHint explicitly returns false. Callers cannot establish an active target correction.
+- supporting `weapon.stuck-support` · JK2SP × 1, JK3SP × 1 · `WP_Stick`. Save the contacted support when a placed charge or proximity mine attaches.
+- new `weapon.ammo-definitions` · JK2SP × 7, JK3SP × 7 · `WPN_AltEnergyPerShot`, `WPN_AmmoLowCnt`, `WPN_EnergyPerShot`. WP_LoadWeaponParms parses ammunition capacity, low alerts and primary and alternate shot costs for later consumption.
+- new `weapon.fire-definitions` · JK2SP × 10, JK3SP × 10 · `WPN_AltDamage`, `WPN_Damage`, `WPN_SplashRadius`. WP_ParseWeaponParms supplies direct and splash damage, range and fire cadence independently of weapon state execution.
+- excluded · JK2SP × 1, JK3SP × 1 · `WPN_FuncSkip`. Explicitly skipped legacy configuration entry with no gameplay value.
+- new `weapon.presentation-definitions` · JK2SP × 28, JK3SP × 28 · `WPN_AltChargeSnd`, `WPN_MissileLight`, `WP_ParseWeaponParms`. Parse weapon model, barrel, sound, effect and missile presentation fields through the named weapon and alternate-fire table.
+- new `vehicle.walker-fire` · JK2SP × 3, JK3SP × 3 · `WP_ATSTMainFire`, `WP_ATSTSideAltFire`, `WP_ATSTSideFire`. FireWeapon dispatches the main AT-ST weapon and the side weapon primary or alternate shot.
+- new `weapon.bot-laser` · JK2SP × 1, JK3SP × 1 · `WP_BotLaser`. FireWeapon selects the campaign bot laser path independently of ordinary player blaster selection.
+- supporting `weapon.bowcaster` · JK2SP × 1, JK3SP × 1 · `WP_FireBowcaster`. Dispatch the bowcaster fire mode from FireWeapon.
+- supporting `weapon.demp` · JK2SP × 1, JK3SP × 1 · `WP_FireDEMP2`. Dispatch primary or charged alternate DEMP fire from FireWeapon.
+- supporting `weapon.disruptor` · JK2SP × 1, JK3SP × 1 · `WP_FireDisruptor`. Route the active disruptor shot mode to the applicable trace.
+- supporting `weapon.repeater` · JK2SP × 1, JK3SP × 1 · `WP_FireRepeater`. Route repeater mode selection from FireWeapon.
+- supporting `weapon.mine` · JK2SP × 2, JK3SP × 2 · `CreateLaserTrap`, `touchLaserTrap`. Install a laser trap and handle its contact callback for placed or authored mines.
+- supporting `weapon.concussion-sp` · JK3SP × 2 · `WP_FireConcussion`, `WP_FireConcussionAlt`. FireWeapon dispatches the campaign concussion projectile and alternate trace separately.
+- supporting `weapon.noghri` · JK3SP × 1 · `WP_FireNoghriStick`. FireWeapon dispatches the specialist Noghri weapon attack.
+- new `weapon.shield-solidity` · JK2MP × 3, JK3MP × 3 · `ShieldGoNotSolid`, `ShieldGoSolid`, `ShieldTouch`. The deployed barrier reacts to contact and alternates solid and passable states after placement.
+- new `weapon.shield-life` · JK2MP × 4, JK3MP × 4 · `ShieldDie`, `ShieldPain`, `ShieldRemove`, `ShieldThink`. Shield think, pain, death and removal resolve barrier lifetime and destruction after placement.
+- new `weapon.eweb-fire` · JK3MP × 6 · `EWebFire`, `EWebUpdateBoneAngles`, `EWeb_SetBoneAnim`. EWebThink updates mounted aim, operator positioning and weapon discharge after deployment.
+- new `weapon.eweb-damage` · JK3MP × 2 · `EWebDie`, `EWebPain`. Mounted damage and death callbacks release the user on destruction.
+- new `weapon.sentry-target` · JK2MP × 3, JK3MP × 2 · `G_SetEnemy`, `SentryTouch`, `pas_adjust_enemy`. On contact or hostility changes, adjust the sentry target after deployment.
+- new `weapon.turret-missile` · JK2MP × 1, JK3MP × 2, JK3SP × 1 · `WP_FireTurboLaserMissile`, `WP_FireTurretMissile`. Emit turret and turbo laser projectiles through their own weapon-specific launch paths.
+- new `weapon.lob-solution` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `WP_LobFire`. Choose a ballistic launch path and check its clearance before accepting the lob.
+- new `weapon.flechette-proximity` · JK2MP × 2, JK2SP × 3, JK3MP × 2, JK3SP × 3 · `WP_flechette_alt_blow`, `prox_mine_stick`, `prox_mine_think`. Attach a proximity mine and handle its delayed detonation separately from grenade launch.
+- new `weapon.item-precache` · JK2MP × 3, JK3MP × 3 · `ClearRegisteredItems`, `RegisterItem`, `SaveRegisteredItems`. Register items and publish the set for client precaching independently from whether arena rules disable a pickup.
+- new `weapon.emplaced-damage` · JK2MP × 2, JK2SP × 3, JK3MP × 2 · `emplaced_blow`, `emplaced_gun_die`, `emplaced_gun_pain`. Resolve stationary gun pain and destruction through its own callbacks.
+- new `weapon.emplaced-fire` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `WP_EmplacedFire`, `WP_FireEmplaced`. Fire the stationary blaster through its mounted weapon path.

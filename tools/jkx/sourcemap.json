@@ -41173,6 +41173,2530 @@
         "jk3sp/game/g_svcmds.cpp:svcmdcmp"
       ],
       "proposal": "systems.server-commands"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Standalone limb destruction test loop without an active match callback.",
+      "evidence": "jkx-combat-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/g_combat.c:DismembermentTest"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Resolve body surfaces or attachment bolts for severing and remove equipment invalidated by limb loss.",
+      "evidence": "jkx-combat-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_combat.c:G_GetDismemberBolt",
+        "jk2sp/game/g_combat.cpp:G_LimbLost",
+        "jk3mp/game/g_combat.c:DismembermentByNum",
+        "jk3mp/game/g_combat.c:G_GetDismemberBolt",
+        "jk3mp/game/g_combat.c:G_GetDismemberLoc",
+        "jk3sp/game/g_combat.cpp:G_GetRootSurfNameWithVariant",
+        "jk3sp/game/g_combat.cpp:G_LimbLost",
+        "jk3sp/game/g_combat.cpp:G_RemoveWeaponsWithLimbs"
+      ],
+      "parent": "combat.detach"
+    },
+    {
+      "disposition": "new",
+      "reason": "Handle object death and immediate or scheduled explosion callbacks.",
+      "evidence": "jkx-combat-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_combat.c:ExplodeDeath",
+        "jk2mp/game/g_combat.c:ObjectDie",
+        "jk2sp/game/g_combat.cpp:ExplodeDeath@1",
+        "jk2sp/game/g_combat.cpp:ExplodeDeath@2",
+        "jk2sp/game/g_combat.cpp:ExplodeDeath_Wait",
+        "jk2sp/game/g_combat.cpp:GoExplodeDeath",
+        "jk2sp/game/g_combat.cpp:ObjectDie",
+        "jk3mp/game/g_combat.c:ExplodeDeath",
+        "jk3mp/game/g_combat.c:ObjectDie",
+        "jk3sp/game/g_combat.cpp:ExplodeDeath@1",
+        "jk3sp/game/g_combat.cpp:ExplodeDeath@2",
+        "jk3sp/game/g_combat.cpp:ExplodeDeath_Wait",
+        "jk3sp/game/g_combat.cpp:GoExplodeDeath",
+        "jk3sp/game/g_combat.cpp:ObjectDie"
+      ],
+      "proposal": "combat.object-destruction"
+    },
+    {
+      "disposition": "new",
+      "reason": "G_ApplyKnockback uses the incoming direction and impulse to alter target velocity and movement timing. This is independent of strong saber momentum.",
+      "evidence": "jkx-combat-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_combat.c:G_ApplyKnockback",
+        "jk2sp/game/g_combat.cpp:G_ApplyKnockback",
+        "jk3mp/game/g_combat.c:G_ApplyKnockback",
+        "jk3sp/game/g_combat.cpp:G_ApplyKnockback"
+      ],
+      "proposal": "combat.damage-impulse"
+    },
+    {
+      "disposition": "new",
+      "reason": "Check and apply knockdown before later get-up selection.",
+      "evidence": "jkx-combat-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2sp/game/g_combat.cpp:G_CheckKnockdown",
+        "jk2sp/game/g_combat.cpp:G_Knockdown",
+        "jk3mp/game/g_combat.c:G_InKnockDown",
+        "jk3mp/game/g_combat.c:G_Knockdown",
+        "jk3sp/game/g_combat.cpp:G_CheckKnockdown"
+      ],
+      "proposal": "combat.knockdown-entry"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Classify the direction of the incoming hit before choosing a reaction.",
+      "evidence": "jkx-combat-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_combat.c:G_GetHitQuad",
+        "jk3mp/game/g_combat.c:G_GetHitQuad"
+      ],
+      "parent": "combat.hit-region"
+    },
+    {
+      "disposition": "new",
+      "reason": "Handle detached limb contact after native launch.",
+      "evidence": "jkx-combat-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_combat.c:LimbTouch",
+        "jk3mp/game/g_combat.c:LimbTouch"
+      ],
+      "proposal": "combat.limb-contact"
+    },
+    {
+      "disposition": "unresolved",
+      "reason": "The geometric intersection helper needs an active combat caller before assigning a shield or location test.",
+      "evidence": "jkx-combat-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_combat.c:RaySphereIntersections",
+        "jk3mp/game/g_combat.c:RaySphereIntersections"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Send the scoring player a transient points event when points are awarded.",
+      "evidence": "jkx-combat-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_combat.c:ScorePlum",
+        "jk3mp/game/g_combat.c:ScorePlum"
+      ],
+      "proposal": "presentation.score-plum"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "G_CheckLedgeDive probes for a viable fall before choosing a ledge death.",
+      "evidence": "jkx-combat-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2sp/game/g_combat.cpp:G_CheckForLedge",
+        "jk3sp/game/g_combat.cpp:G_CheckForLedge"
+      ],
+      "parent": "combat.ledge-dive"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "G_Damage checks player control and hostility before handling damage from a teammate.",
+      "evidence": "jkx-combat-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2sp/game/g_combat.cpp:G_FriendlyFireReaction",
+        "jk3sp/game/g_combat.cpp:G_FriendlyFireReaction"
+      ],
+      "parent": "combat.campaign-team"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Filter target classes before applying the poison cloud effect.",
+      "evidence": "jkx-combat-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3sp/game/g_combat.cpp:G_ImmuneToGas"
+      ],
+      "parent": "weapon.noghri"
+    },
+    {
+      "disposition": "new",
+      "reason": "NPC_ChoosePainAnimation selects wound feedback from the hit region.",
+      "evidence": "jkx-combat-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2sp/game/g_combat.cpp:G_PickPainAnim",
+        "jk3sp/game/g_combat.cpp:G_PickPainAnim"
+      ],
+      "proposal": "combat.npc-pain-pose"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Calls assigning death-specific mission text are commented out in each campaign death path.",
+      "evidence": "jkx-combat-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2sp/game/g_combat.cpp:G_SetMissionStatusText",
+        "jk3sp/game/g_combat.cpp:G_SetMissionStatusText"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Resolve damage to a dead body, gibbing and removal after lethal damage has already been processed.",
+      "evidence": "jkx-combat-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_combat.c:BodyRid",
+        "jk2mp/game/g_combat.c:GibEntity",
+        "jk2mp/game/g_combat.c:body_die",
+        "jk3mp/game/g_combat.c:BodyRid",
+        "jk3mp/game/g_combat.c:GibEntity",
+        "jk3mp/game/g_combat.c:body_die"
+      ],
+      "proposal": "combat.corpse-damage"
+    },
+    {
+      "disposition": "new",
+      "reason": "Choose whether a hit receives location scaling and apply the regional damage modifier after region identification.",
+      "evidence": "jkx-combat-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2sp/game/g_combat.cpp:G_NonLocationSpecificDamage",
+        "jk3mp/game/g_combat.c:G_LocationBasedDamageModifier",
+        "jk3sp/game/g_combat.cpp:G_NonLocationSpecificDamage"
+      ],
+      "proposal": "combat.region-multiplier"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The FX_ForceDrained call is commented out in each CG_EntityEvent path. The effect definition cannot prove drain feedback.",
+      "evidence": "jkx-force-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/cgame/fx_force.c:FX_ForceDrained",
+        "jk3mp/cgame/fx_force.c:FX_ForceDrained"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "SeekerDroneUpdate searches for a valid enemy before firing.",
+      "evidence": "jkx-force-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/w_force.c:FindGenericEnemyIndex",
+        "jk3mp/game/w_force.c:FindGenericEnemyIndex"
+      ],
+      "parent": "weapon.seeker"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Check the Academy directly aimed NPC before area mind trick resolution.",
+      "evidence": "jkx-force-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/w_force.c:ForceTelepathyCheckDirectNPCTarget"
+      ],
+      "parent": "force.trick"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Invoke the target use callback when ForceThrow activates a usable map entity.",
+      "evidence": "jkx-force-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/w_force.c:GEntity_UseFunc",
+        "jk3mp/game/w_force.c:GEntity_UseFunc"
+      ],
+      "parent": "force.throw"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Force processing checks get-up state and lateral recovery input.",
+      "evidence": "jkx-force-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/w_force.c:G_InGetUpAnim",
+        "jk3mp/game/w_force.c:G_SpecialRollGetup"
+      ],
+      "parent": "player.get-up"
+    },
+    {
+      "disposition": "new",
+      "reason": "Damage or a Force throw can interrupt the current wall attachment.",
+      "evidence": "jkx-force-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/w_force.c:G_LetGoOfWall"
+      ],
+      "proposal": "player.wall-interruption"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "DoGripAction and seeker searches use the forward-facing predicate to restrict target acceptance.",
+      "evidence": "jkx-force-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/w_force.c:InFront"
+      ],
+      "parent": "force.grip"
+    },
+    {
+      "disposition": "new",
+      "reason": "Record successful recipients of team healing or Force replenishment for event delivery.",
+      "evidence": "jkx-force-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/w_force.c:WP_AddToClientBitflags",
+        "jk3mp/game/w_force.c:WP_AddToClientBitflags"
+      ],
+      "proposal": "force.team-recipients"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "UI_OwnerDrawHandleKey changes the selected multiplayer appearance color.",
+      "evidence": "jkx-force-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/ui/ui_force.c:UI_SkinColor_HandleKey",
+        "jk3mp/ui/ui_force.c:UI_SkinColor_HandleKey"
+      ],
+      "parent": "player.network-appearance"
+    },
+    {
+      "disposition": "new",
+      "reason": "Translate selected Force configuration entries and save or reload a named template.",
+      "evidence": "jkx-force-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/ui/ui_force.c:UI_ForceConfigHandle",
+        "jk2mp/ui/ui_force.c:UI_SaveForceTemplate",
+        "jk2mp/ui/ui_force.c:UI_TranslateFCFIndex",
+        "jk3mp/ui/ui_force.c:UI_ForceConfigHandle",
+        "jk3mp/ui/ui_force.c:UI_SaveForceTemplate",
+        "jk3mp/ui/ui_force.c:UI_TranslateFCFIndex"
+      ],
+      "proposal": "force.mp-presets"
+    },
+    {
+      "disposition": "new",
+      "reason": "Register the rank graphics and render the star display from current allocation.",
+      "evidence": "jkx-force-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/ui/ui_force.c:UI_DrawForceStars",
+        "jk2mp/ui/ui_force.c:UI_InitForceShaders",
+        "jk3mp/ui/ui_force.c:UI_DrawForceStars",
+        "jk3mp/ui/ui_force.c:UI_InitForceShaders"
+      ],
+      "proposal": "force.mp-allocation-ui"
+    },
+    {
+      "disposition": "new",
+      "reason": "Process alignment, point budget and rank changes and submit the legalized Force settings to the server.",
+      "evidence": "jkx-force-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/ui/ui_force.c:UI_ForceMaxRank_HandleKey",
+        "jk2mp/ui/ui_force.c:UI_ForcePowerRank_HandleKey",
+        "jk2mp/ui/ui_force.c:UI_ForceSide_HandleKey",
+        "jk2mp/ui/ui_force.c:UI_ReadLegalForce",
+        "jk2mp/ui/ui_force.c:UI_UpdateClientForcePowers",
+        "jk2mp/ui/ui_force.c:UI_UpdateForcePowers",
+        "jk2mp/ui/ui_force.c:UpdateForceUsed",
+        "jk3mp/ui/ui_force.c:UI_ForceMaxRank_HandleKey",
+        "jk3mp/ui/ui_force.c:UI_ForcePowerRank_HandleKey",
+        "jk3mp/ui/ui_force.c:UI_ForceSide_HandleKey",
+        "jk3mp/ui/ui_force.c:UI_JediNonJedi_HandleKey",
+        "jk3mp/ui/ui_force.c:UI_ReadLegalForce",
+        "jk3mp/ui/ui_force.c:UI_UpdateClientForcePowers",
+        "jk3mp/ui/ui_force.c:UI_UpdateForcePowers",
+        "jk3mp/ui/ui_force.c:UpdateForceUsed"
+      ],
+      "proposal": "force.mp-validation"
+    },
+    {
+      "disposition": "new",
+      "reason": "Render and server pose updates derive spine, neck and model axes from player or NPC state before attaching equipment.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/w_saber.c:G_G2ClientSpineAngles",
+        "jk2mp/game/w_saber.c:G_G2PlayerAngles",
+        "jk3mp/game/w_saber.c:G_G2NPCAngles",
+        "jk3mp/game/w_saber.c:G_G2PlayerAngles",
+        "jk3mp/game/w_saber.c:UpdateClientRenderinfo"
+      ],
+      "proposal": "player.network-pose"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Identify the active lock frame family including legacy lock animations.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/w_saber.c:G_SaberLockAnim"
+      ],
+      "parent": "saber.lock-pose"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Translate the original parry direction to the corresponding knockaway.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/w_saber.c:G_KnockawayForParry"
+      ],
+      "parent": "saber.knockaway"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Diagnostic saber color and guard bounds drawing do not choose hits.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2sp/game/wp_saber.cpp:WPDEBUG_SaberColor",
+        "jk3mp/game/w_saber.c:G_DebugBoxLines",
+        "jk3mp/game/w_saber.c:WPDEBUG_SaberColor",
+        "jk3sp/game/wp_saber.cpp:WPDEBUG_SaberColor"
+      ]
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The assigned touch callback validates owner state and returns without dealing damage.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/w_saber.c:SaberGotHit"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Retire a discarded hilt after its corpse-like trajectory and align its resting pitch on contact.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/w_saber.c:DeadSaberThink",
+        "jk2mp/game/w_saber.c:MakeDeadSaber",
+        "jk2mp/game/w_saber.c:SaberBounceSound",
+        "jk3mp/game/w_saber.c:DeadSaberThink",
+        "jk3mp/game/w_saber.c:MakeDeadSaber",
+        "jk3mp/game/w_saber.c:SaberBounceSound"
+      ],
+      "proposal": "saber.dead-hilt"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Keep the linked saber volume owned by a valid player and update its extent from current blade state.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/w_saber.c:SaberUpdateSelf",
+        "jk3mp/game/w_saber.c:SaberUpdateSelf",
+        "jk3mp/game/w_saber.c:SetSaberBoxSize"
+      ],
+      "parent": "saber.guard-clip"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "G_SaberCollide tests blade faces and CheckSaberDamage consumes interpolated traces for opposed contacts.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/w_saber.c:G_BuildSaberFaces",
+        "jk3mp/game/w_saber.c:G_SPSaberDamageTraceLerped",
+        "jk3mp/game/w_saber.c:G_SabCol_CalcPlaneEq",
+        "jk3mp/game/w_saber.c:G_SabCol_PointRelativeToPlane",
+        "jk3mp/game/w_saber.c:G_SaberCollide",
+        "jk3mp/game/w_saber.c:G_SaberFaceCollisionCheck"
+      ],
+      "parent": "saber.intercept"
+    },
+    {
+      "disposition": "new",
+      "reason": "Validate the victim and trace kick contact before applying damage, toss and knockdown during WP_SaberPositionUpdate.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/w_saber.c:G_CanBeEnemy",
+        "jk3mp/game/w_saber.c:G_KickDownable",
+        "jk3mp/game/w_saber.c:G_KickSomeMofos",
+        "jk3mp/game/w_saber.c:G_KickTrace",
+        "jk3mp/game/w_saber.c:G_TossTheMofo"
+      ],
+      "proposal": "saber.kick-contact"
+    },
+    {
+      "disposition": "new",
+      "reason": "Check hand proximity and animation progress before binding a grapple opponent.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/w_saber.c:G_GrabSomeMofos",
+        "jk3mp/game/w_saber.c:G_PrettyCloseIGuess"
+      ],
+      "proposal": "saber.grapple"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "G_G2NPCAngles updates the NPC look target including mounted look-around choices.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/w_saber.c:G_CheckLookTarget"
+      ],
+      "parent": "player.look"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "CheckSaberDamage examines idle input, attack class and animation progress for damage eligibility.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/w_saber.c:G_ClientIdleInWorld",
+        "jk3mp/game/w_saber.c:G_GetAnimPoint",
+        "jk3mp/game/w_saber.c:G_SaberInBackAttack"
+      ],
+      "parent": "saber.attack-window"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Refine candidate body contact against Ghoul2 surfaces in CheckSaberDamage.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/w_saber.c:G_G2TraceCollide"
+      ],
+      "parent": "saber.contact"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Convert an incoming block direction to the actual parry move.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/w_saber.c:G_GetParryForBlock"
+      ],
+      "parent": "saber.parry"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "G_DeflectMissile and G_ReflectMissile use spread samples when redirecting projectiles.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/w_saber.c:RandFloat",
+        "jk3mp/game/w_saber.c:RandFloat"
+      ],
+      "parent": "saber.missile-deflection"
+    },
+    {
+      "disposition": "new",
+      "reason": "Change the active blade state and play activation cues under Jedi tactics or forced deactivation.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/w_saber.c:WP_ActivateSaber",
+        "jk3mp/game/w_saber.c:WP_DeactivateSaber",
+        "jk3sp/game/wp_saber.cpp:WP_DeactivateSaber"
+      ],
+      "proposal": "saber.activation"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Update weapon model attachment or skin separately from blade traces.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/w_saber.c:WP_SaberAddG2Model",
+        "jk3mp/game/w_saber.c:WP_SaberRemoveG2Model",
+        "jk3sp/game/wp_saber.cpp:WP_SetSaberEntModelSkin"
+      ],
+      "parent": "saber.mount"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Initialize and clear the hit set and apply accepted victims after tracing. Parry can invalidate a previously pending hit.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2sp/game/wp_saber.cpp:WP_SaberClearDamageForEntNum",
+        "jk3mp/game/w_saber.c:WP_SaberApplyDamage",
+        "jk3mp/game/w_saber.c:WP_SaberClearDamage",
+        "jk3sp/game/wp_saber.cpp:WP_SaberClearDamageForEntNum"
+      ],
+      "parent": "saber.accumulate"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "WP_SaberLength aggregates blade lengths but its active caller remains unlocated. Do not equate this pair with runtime reach selection.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/w_saber.c:WP_SaberBladeLength",
+        "jk3mp/game/w_saber.c:WP_SaberLength"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Present confirmed blade contacts through clash or block effects and selected sound.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/w_saber.c:WP_SaberBounceSound",
+        "jk3mp/game/w_saber.c:WP_SaberDoClash",
+        "jk3sp/game/wp_saber.cpp:WP_SaberBlockEffect",
+        "jk3sp/game/wp_saber.cpp:WP_SaberBlockSound",
+        "jk3sp/game/wp_saber.cpp:WP_SaberBounceSound"
+      ],
+      "parent": "saber.clash"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Emit hit effects or impact audio following a confirmed contact.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/w_saber.c:WP_SaberDoHit",
+        "jk3sp/game/wp_saber.cpp:WP_SaberHitSound"
+      ],
+      "parent": "saber.damage-fx"
+    },
+    {
+      "disposition": "new",
+      "reason": "Apply optional blade-specific radius damage and knockback to nearby eligible actors in addition to the direct victim.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/w_saber.c:WP_SaberRadiusDamage",
+        "jk3sp/game/wp_saber.cpp:WP_SaberRadiusDamage"
+      ],
+      "proposal": "saber.splash"
+    },
+    {
+      "disposition": "new",
+      "reason": "Compare defense and throw levels for a possible thrown-hilt knockdown.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/w_saber.c:saberCheckKnockdown_Thrown"
+      ],
+      "proposal": "saber.throw-knockdown"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Release the weapon on qualifying impact and switch to the downed hilt state.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/w_saber.c:saberCheckKnockdown_Smashed",
+        "jk3mp/game/w_saber.c:saberKnockDown"
+      ],
+      "parent": "saber.disarm"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "DownedSaberThink restores the saber when pickup or automatic return is allowed.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/w_saber.c:saberReactivate"
+      ],
+      "parent": "saber.recall"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Academy MP explicitly disables the pull attack inside the helper and returns LS_NONE even though PM_WeaponLightsaber calls it.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saber.c:PM_CheckPullAttack"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Gate the special Force pull attack and coordinate the puller and target commands during its approach.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3sp/game/wp_saber.cpp:G_TryingPullAttack"
+      ],
+      "proposal": "saber.pull-attack"
+    },
+    {
+      "disposition": "new",
+      "reason": "Select a backward acrobatic attack in movement processing rather than an ordinary backward cut.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saber.c:PM_SaberBackflipAttackMove"
+      ],
+      "proposal": "saber.backflip-attack"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Check the forward jumping attack request before directional attack selection.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3sp/game/wp_saber.cpp:G_TryingJumpForwardAttack"
+      ],
+      "parent": "saber.strong-leap"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Gate a lunge from the current input and movement state.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3sp/game/wp_saber.cpp:G_TryingLungeAttack"
+      ],
+      "parent": "saber.lunge"
+    },
+    {
+      "disposition": "new",
+      "reason": "Check hilt permission and nearby opposing targets before substituting a dual directional attack.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saber.c:PM_CanDoDualDoubleAttacks",
+        "jk3mp/game/bg_saber.c:PM_CheckEnemyPresence",
+        "jk3sp/game/wp_saber.cpp:G_CheckEnemyPresence"
+      ],
+      "proposal": "saber.dual-mirror"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Handle grab initiation, eligible victims, held drain damage and interruption through WP_ForcePowerRun.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3sp/game/wp_saber.cpp:FP_ForceDrainableEnt",
+        "jk3sp/game/wp_saber.cpp:ForceDrainDamage",
+        "jk3sp/game/wp_saber.cpp:ForceDrainEnt",
+        "jk3sp/game/wp_saber.cpp:ForceDrainGrabStart",
+        "jk3sp/game/wp_saber.cpp:ForceShootDrain",
+        "jk3sp/game/wp_saber.cpp:WP_CheckForceDraineeStopMe"
+      ],
+      "parent": "force.drain"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Choose the heal tick interval and start the presentation on power activation.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3sp/game/wp_saber.cpp:FP_ForceHealInterval",
+        "jk3sp/game/wp_saber.cpp:WP_StartForceHealEffects"
+      ],
+      "parent": "force.heal"
+    },
+    {
+      "disposition": "new",
+      "reason": "Resolve the casting animation and two-handed eligibility on activation and sustained use.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3sp/game/wp_saber.cpp:ForceLightningAnim",
+        "jk3sp/game/wp_saber.cpp:ForceLightningCheck2Handed"
+      ],
+      "proposal": "force.lightning-pose"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Choose which direction to step a paired lock frame in PM_SaberLocked.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saber.c:BG_CheckIncrementLockAnim",
+        "jk3sp/game/wp_saber.cpp:G_CheckIncrementLockAnim",
+        "jk3sp/game/wp_saber.cpp:G_SaberLockAnim"
+      ],
+      "parent": "saber.lock-pose"
+    },
+    {
+      "disposition": "new",
+      "reason": "Check available power and calculate the charge for a special saber move before execution.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saber.c:BG_EnoughForcePowerForMove",
+        "jk3mp/game/bg_saber.c:PM_SaberPowerCheck",
+        "jk3sp/game/wp_saber.cpp:G_CostForSpecialMove",
+        "jk3sp/game/wp_saber.cpp:G_DrainPowerForSpecialMove",
+        "jk3sp/game/wp_saber.cpp:G_EnoughPowerForSpecialMove"
+      ],
+      "proposal": "saber.special-cost"
+    },
+    {
+      "disposition": "new",
+      "reason": "Check cinematic saber poses during animation arbitration and blade contact, including when both actors are playing cinematic moves.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3sp/game/wp_saber.cpp:G_InCinematicSaberAnim"
+      ],
+      "proposal": "saber.cinematic-control"
+    },
+    {
+      "disposition": "new",
+      "reason": "PM_CheckJump and attack selection share the cartwheel input predicate.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3sp/game/wp_saber.cpp:G_TryingCartwheel"
+      ],
+      "proposal": "player.cartwheel-input"
+    },
+    {
+      "disposition": "unresolved",
+      "reason": "No active G_TryingJumpAttack consumer confirmed. G_TryingJumpForwardAttack is a distinct predicate.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3sp/game/wp_saber.cpp:G_TryingJumpAttack"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "PM_WeaponLightsaber distinguishes special attack input from ordinary attack or throw.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3sp/game/wp_saber.cpp:G_TryingSpecial"
+      ],
+      "proposal": "saber.special-input"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Determine whether the player should resist the current throw.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3sp/game/wp_saber.cpp:ShouldPlayerResistForceThrow"
+      ],
+      "parent": "force.counter"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Convert an incoming power effect through the active Absorb rank.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3sp/game/wp_saber.cpp:WP_AbsorbConversion"
+      ],
+      "parent": "force.absorb"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Reassert forced powers and control early deactivation timing during updates.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3sp/game/wp_saber.cpp:WP_CheckForcedPowers",
+        "jk3sp/game/wp_saber.cpp:WP_DebounceForceDeactivateTime"
+      ],
+      "parent": "force.lifecycle"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "ForceThrow evaluates eligible entities and turret toppling. Forced throw temporarily supplies ability access.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2sp/game/wp_saber.cpp:WP_KnockdownTurret",
+        "jk3sp/game/wp_saber.cpp:WP_ForceForceThrow",
+        "jk3sp/game/wp_saber.cpp:WP_ForceThrowable",
+        "jk3sp/game/wp_saber.cpp:WP_KnockdownTurret"
+      ],
+      "parent": "force.throw"
+    },
+    {
+      "disposition": "new",
+      "reason": "The Q3 script setter rejects invalid saber entities and saber droids, launches a held hilt if needed, moves its trajectory base, drops it and clears NPC attack to prevent instant recall.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3sp/game/wp_saber.cpp:WP_SetSaberOrigin"
+      ],
+      "proposal": "saber.scripted-drop"
+    },
+    {
+      "disposition": "new",
+      "reason": "OpenJK synchronizes a legacy move data correction via CS_LEGACY_FIXES on initialization and config changes. Separate release behavior from this optional fix.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saber.c:BG_FixSaberMoveData"
+      ],
+      "proposal": "saber.move-data-fix"
+    },
+    {
+      "disposition": "new",
+      "reason": "Resolve equipped hilt details for shared player speed and animation checks.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saber.c:BG_MySaber"
+      ],
+      "proposal": "saber.active-hilt"
+    },
+    {
+      "disposition": "new",
+      "reason": "PM_WeaponLightsaber checks a rolling attack transition and equipment restrictions before interrupting the roll.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saber.c:PM_CanDoRollStab"
+      ],
+      "proposal": "saber.roll-stab"
+    },
+    {
+      "disposition": "new",
+      "reason": "PM_Weapon and saber input select a legal kick from the active movement and target conditions.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saber.c:PM_CheckAltKickAttack",
+        "jk3mp/game/bg_saber.c:PM_KickMoveForConditions"
+      ],
+      "proposal": "saber.kick-selection"
+    },
+    {
+      "disposition": "new",
+      "reason": "PM_SaberAttackForMovement checks for a valid target below the player.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saber.c:PM_CheckStabDown"
+      ],
+      "proposal": "saber.stab-down"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "PM_CanDoKata rejects incompatible move state or a secondary style before requesting a special.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saber.c:PM_InSecondaryStyle",
+        "jk3mp/game/bg_saber.c:PM_SaberMoveOkayForKata"
+      ],
+      "parent": "saber.kata"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "PM_SaberKataDone compares the next cut direction to the prior one before continuing a chain.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saber.c:PM_SaberAttackChainAngle"
+      ],
+      "parent": "saber.chain-limit"
+    },
+    {
+      "disposition": "new",
+      "reason": "Select dual or staff aerial strikes from equipment, direction and attack input.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saber.c:PM_SaberDualJumpAttackMove",
+        "jk3mp/game/bg_saber.c:PM_SaberJumpAttackMove2"
+      ],
+      "proposal": "saber.paired-jump"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "PM_SaberLockBreak selects the paired win or loss result animation.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saber.c:PM_SaberLockResultAnim"
+      ],
+      "parent": "saber.lock-release"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "PM_CheckJump checks the distance to walkable support before an airborne move.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saber.c:PM_WalkableGroundDistance"
+      ],
+      "parent": "saber.mp-ground-distance"
+    },
+    {
+      "disposition": "new",
+      "reason": "Resolve blade, block, character hit and world hit effect overrides for both groups.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseBladeEffect",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseBladeEffect2",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseBlockEffect",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseBlockEffect2",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseHitOtherEffect",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseHitOtherEffect2",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseHitPersonEffect",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseHitPersonEffect2",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseBladeEffect",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseBladeEffect2",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseBlockEffect",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseBlockEffect2",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseHitOtherEffect",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseHitOtherEffect2",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseHitPersonEffect",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseHitPersonEffect2"
+      ],
+      "proposal": "saber.profile-effects"
+    },
+    {
+      "disposition": "new",
+      "reason": "Resolve ready, draw, putaway and gesture animation overrides from the hilt keyword table.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseBowAnim",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseDrawAnim",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseFlourishAnim",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseGloatAnim",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseMeditateAnim",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParsePutawayAnim",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseReadyAnim",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseTauntAnim",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseBowAnim",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseDrawAnim",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseFlourishAnim",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseGloatAnim",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseMeditateAnim",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParsePutawayAnim",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseReadyAnim",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseTauntAnim"
+      ],
+      "proposal": "saber.profile-poses"
+    },
+    {
+      "disposition": "new",
+      "reason": "Configure direct damage, dismemberment, knockback and transition contact rules for blade groups.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseDamageScale",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseDamageScale2",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseKnockbackScale",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseKnockbackScale2",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseNoDismemberment",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseNoDismemberment2",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseTransitionDamage",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseTransitionDamage2",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseDamageScale",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseDamageScale2",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseKnockbackScale",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseKnockbackScale2",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseNoDismemberment",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseNoDismemberment2",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseTransitionDamage",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseTransitionDamage2"
+      ],
+      "proposal": "saber.profile-damage"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Resolve the named hilt type, model and skin during profile load.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseCustomSkin",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseName",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSaberModel",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSaberType",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseCustomSkin",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseName",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSaberModel",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSaberType"
+      ],
+      "parent": "saber.profile-parse"
+    },
+    {
+      "disposition": "new",
+      "reason": "Activate or stop per-blade trail histories separately from blade ignition.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saberLoad.c:BG_BLADE_ActivateTrail",
+        "jk3mp/game/bg_saberLoad.c:BG_BLADE_DeactivateTrail",
+        "jk3mp/game/bg_saberLoad.c:BG_SI_ActivateTrail",
+        "jk3mp/game/bg_saberLoad.c:BG_SI_DeactivateTrail"
+      ],
+      "proposal": "saber.trail-state"
+    },
+    {
+      "disposition": "new",
+      "reason": "Set current and desired blade length and advance it gradually for visual extension or retraction.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saberLoad.c:BG_SI_Length",
+        "jk3mp/game/bg_saberLoad.c:BG_SI_LengthMax",
+        "jk3mp/game/bg_saberLoad.c:BG_SI_SetDesiredLength",
+        "jk3mp/game/bg_saberLoad.c:BG_SI_SetLength",
+        "jk3mp/game/bg_saberLoad.c:BG_SI_SetLengthGradual"
+      ],
+      "proposal": "saber.blade-length"
+    },
+    {
+      "disposition": "new",
+      "reason": "Query or change active blade state, including restrictions on manual shutdown.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saberLoad.c:BG_SI_Activate",
+        "jk3mp/game/bg_saberLoad.c:BG_SI_Active",
+        "jk3mp/game/bg_saberLoad.c:BG_SI_BladeActivate",
+        "jk3mp/game/bg_saberLoad.c:BG_SI_Deactivate",
+        "jk3mp/game/bg_saberLoad.c:WP_SaberCanTurnOffSomeBlades",
+        "jk3sp/game/wp_saberLoad.cpp:WP_SaberCanTurnOffSomeBlades"
+      ],
+      "proposal": "saber.activation"
+    },
+    {
+      "disposition": "new",
+      "reason": "Select the applicable blade group when deciding whether transitions can inflict damage.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saberLoad.c:WP_SaberBladeDoTransitionDamage",
+        "jk3mp/game/bg_saberLoad.c:WP_SaberBladeUseSecondBladeStyle",
+        "jk3sp/game/wp_saberLoad.cpp:WP_SaberBladeDoTransitionDamage",
+        "jk3sp/game/wp_saberLoad.cpp:WP_SaberBladeUseSecondBladeStyle"
+      ],
+      "proposal": "saber.transition-damage"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Filter player hilt options by MP availability and two-handed classification.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saberLoad.c:WP_IsSaberTwoHanded",
+        "jk3mp/game/bg_saberLoad.c:WP_SaberGetHiltInfo",
+        "jk3mp/game/bg_saberLoad.c:WP_SaberValidForPlayerInMP"
+      ],
+      "parent": "saber.mp-loadout"
+    },
+    {
+      "disposition": "new",
+      "reason": "Change or remove an equipped saber or its color after resolving the requested definition.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saberLoad.c:WP_RemoveSaber",
+        "jk3mp/game/bg_saberLoad.c:WP_SaberSetColor",
+        "jk3sp/game/wp_saberLoad.cpp:WP_RemoveSaber",
+        "jk3sp/game/wp_saberLoad.cpp:WP_SaberSetColor",
+        "jk3sp/game/wp_saberLoad.cpp:WP_SetSaber"
+      ],
+      "proposal": "saber.configuration-command"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Load saber files, translate symbolic values, cache keyword lookup and handle default or allocated profile data for later hilt resolution.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saberLoad.c:BG_ParseLiteral",
+        "jk3mp/game/bg_saberLoad.c:BG_ParseLiteralSilent",
+        "jk3mp/game/bg_saberLoad.c:BG_SoundIndex",
+        "jk3mp/game/bg_saberLoad.c:KeywordHash_Add",
+        "jk3mp/game/bg_saberLoad.c:KeywordHash_Find",
+        "jk3mp/game/bg_saberLoad.c:KeywordHash_Key",
+        "jk3mp/game/bg_saberLoad.c:SaberColorToString",
+        "jk3mp/game/bg_saberLoad.c:TranslateSaberColor",
+        "jk3mp/game/bg_saberLoad.c:TranslateSaberStyle",
+        "jk3mp/game/bg_saberLoad.c:TranslateSaberType",
+        "jk3mp/game/bg_saberLoad.c:WP_SaberLoadParms",
+        "jk3mp/game/bg_saberLoad.c:WP_SaberParseParm",
+        "jk3mp/game/bg_saberLoad.c:WP_SaberSetDefaults",
+        "jk3mp/game/bg_saberLoad.c:WP_SaberSetupKeywordHash",
+        "jk3sp/game/wp_saberLoad.cpp:KeywordHash_Add",
+        "jk3sp/game/wp_saberLoad.cpp:KeywordHash_Find",
+        "jk3sp/game/wp_saberLoad.cpp:KeywordHash_Key",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_SithSwordPrecache",
+        "jk3sp/game/wp_saberLoad.cpp:TranslateSaberStyle",
+        "jk3sp/game/wp_saberLoad.cpp:WP_SaberFreeStrings",
+        "jk3sp/game/wp_saberLoad.cpp:WP_SaberLoadParms",
+        "jk3sp/game/wp_saberLoad.cpp:WP_SaberSetDefaults",
+        "jk3sp/game/wp_saberLoad.cpp:WP_SaberSetupKeywordHash"
+      ],
+      "parent": "saber.profile-parse"
+    },
+    {
+      "disposition": "new",
+      "reason": "Check multiplayer hilt eligibility and two-handed constraints on the UI selection path.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/ui/ui_saber.c:UI_IsSaberTwoHanded",
+        "jk3mp/ui/ui_saber.c:UI_SaberValidForPlayerInMP"
+      ],
+      "proposal": "saber.menu-preview"
+    },
+    {
+      "disposition": "new",
+      "reason": "Parse menu-facing hilt geometry and colors, attach to the preview actor and draw eligible blades. The preview does not commit equipment.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/ui/ui_saber.c:UI_CacheSaberGlowGraphics",
+        "jk3mp/ui/ui_saber.c:UI_DoSaber",
+        "jk3mp/ui/ui_saber.c:UI_GetSaberForMenu",
+        "jk3mp/ui/ui_saber.c:UI_SaberAttachToChar",
+        "jk3mp/ui/ui_saber.c:UI_SaberBladeLengthForSaber",
+        "jk3mp/ui/ui_saber.c:UI_SaberBladeRadiusForSaber",
+        "jk3mp/ui/ui_saber.c:UI_SaberDrawBlade",
+        "jk3mp/ui/ui_saber.c:UI_SaberDrawBlades",
+        "jk3mp/ui/ui_saber.c:UI_SaberLoadParms",
+        "jk3mp/ui/ui_saber.c:UI_SaberModelForSaber",
+        "jk3mp/ui/ui_saber.c:UI_SaberNumBladesForSaber",
+        "jk3mp/ui/ui_saber.c:UI_SaberProperNameForSaber",
+        "jk3mp/ui/ui_saber.c:UI_SaberShouldDrawBlade",
+        "jk3mp/ui/ui_saber.c:UI_SaberSkinForSaber",
+        "jk3mp/ui/ui_saber.c:UI_SaberTypeForSaber",
+        "jk3sp/ui/ui_saber.cpp:TranslateSaberColor",
+        "jk3sp/ui/ui_saber.cpp:TranslateSaberType",
+        "jk3sp/ui/ui_saber.cpp:UI_CacheSaberGlowGraphics",
+        "jk3sp/ui/ui_saber.cpp:UI_DoSaber",
+        "jk3sp/ui/ui_saber.cpp:UI_GetSaberForMenu",
+        "jk3sp/ui/ui_saber.cpp:UI_ParseLiteral",
+        "jk3sp/ui/ui_saber.cpp:UI_SaberAttachToChar",
+        "jk3sp/ui/ui_saber.cpp:UI_SaberBladeLengthForSaber",
+        "jk3sp/ui/ui_saber.cpp:UI_SaberBladeRadiusForSaber",
+        "jk3sp/ui/ui_saber.cpp:UI_SaberDrawBlade",
+        "jk3sp/ui/ui_saber.cpp:UI_SaberDrawBlades",
+        "jk3sp/ui/ui_saber.cpp:UI_SaberLoadParms",
+        "jk3sp/ui/ui_saber.cpp:UI_SaberModelForSaber",
+        "jk3sp/ui/ui_saber.cpp:UI_SaberNumBladesForSaber",
+        "jk3sp/ui/ui_saber.cpp:UI_SaberParseParm",
+        "jk3sp/ui/ui_saber.cpp:UI_SaberProperNameForSaber",
+        "jk3sp/ui/ui_saber.cpp:UI_SaberShouldDrawBlade",
+        "jk3sp/ui/ui_saber.cpp:UI_SaberSkinForSaber",
+        "jk3sp/ui/ui_saber.cpp:UI_SaberTypeForSaber"
+      ],
+      "proposal": "saber.menu-preview"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Derive saber attack strength for the active animation independently of the damage window.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/w_saber.c:G_SaberAttackPower"
+      ],
+      "parent": "saber.move-power"
+    },
+    {
+      "disposition": "new",
+      "reason": "Dropped saber contacts trigger the configured hilt sound from g_items or wp_saber.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3sp/game/wp_saber.cpp:WP_SaberFallSound"
+      ],
+      "proposal": "saber.fall-sound"
+    },
+    {
+      "disposition": "new",
+      "reason": "Movement dispatch selects the swing speed cue for the active attack even without a hit.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3sp/game/wp_saber.cpp:WP_SaberSwingSound"
+      ],
+      "proposal": "saber.swing-sound"
+    },
+    {
+      "disposition": "new",
+      "reason": "Play the configured wall bounce sound for a hilt collision separately from hit effects.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3sp/game/wp_saber.cpp:WP_SaberBounceOnWallSound"
+      ],
+      "proposal": "saber.wall-sound"
+    },
+    {
+      "disposition": "new",
+      "reason": "Configure hilt and secondary blade group contact sound choices independently of generic defaults.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseBlock2Sound1",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseBlock2Sound2",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseBlock2Sound3",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseBlockSound1",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseBlockSound2",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseBlockSound3",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseBounce2Sound1",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseBounce2Sound2",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseBounce2Sound3",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseBounceSound1",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseBounceSound2",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseBounceSound3",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseHit2Sound1",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseHit2Sound2",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseHit2Sound3",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseHitSound1",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseHitSound2",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseHitSound3",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSoundLoop",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSoundOff",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSoundOn",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSpinSound",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSwingSound1",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSwingSound2",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSwingSound3",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseBlock2Sound1",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseBlock2Sound2",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseBlock2Sound3",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseBlockSound1",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseBlockSound2",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseBlockSound3",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseBounce2Sound1",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseBounce2Sound2",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseBounce2Sound3",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseBounceSound1",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseBounceSound2",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseBounceSound3",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseFallSound1",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseFallSound2",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseFallSound3",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseHit2Sound1",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseHit2Sound2",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseHit2Sound3",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseHitSound1",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseHitSound2",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseHitSound3",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSoundLoop",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSoundOff",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSoundOn",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSpinSound",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSwingSound1",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSwingSound2",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSwingSound3"
+      ],
+      "proposal": "saber.profile-sounds"
+    },
+    {
+      "disposition": "new",
+      "reason": "Read impact mark shader selections and wall mark suppression for each blade group.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseG2MarksShader",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseG2MarksShader2",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseG2WeaponMarkShader",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseG2WeaponMarkShader2",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseNoWallMarks",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseNoWallMarks2",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseG2MarksShader",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseG2MarksShader2",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseG2WeaponMarkShader",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseG2WeaponMarkShader2",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseNoWallMarks",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseNoWallMarks2"
+      ],
+      "proposal": "saber.profile-marks"
+    },
+    {
+      "disposition": "new",
+      "reason": "Set blade, dynamic light, idle effect and clash flare suppression for each blade group.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseNoBlade",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseNoBlade2",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseNoClashFlare",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseNoClashFlare2",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseNoDLight",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseNoDLight2",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseNoIdleEffect",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseNoIdleEffect2",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseNoBlade",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseNoBlade2",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseNoClashFlare",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseNoClashFlare2",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseNoDLight",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseNoDLight2",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseNoIdleEffect",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseNoIdleEffect2"
+      ],
+      "proposal": "saber.profile-visibility"
+    },
+    {
+      "disposition": "new",
+      "reason": "Select the trail style for each blade group.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseTrailStyle",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseTrailStyle2",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseTrailStyle",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseTrailStyle2"
+      ],
+      "proposal": "saber.profile-trail"
+    },
+    {
+      "disposition": "new",
+      "reason": "Read hilt prohibitions on attacks, kicks and traversal. Parsing a limit alone does not establish that the consuming action consults it.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseNoBackAttack",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseNoCartwheels",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseNoFlips",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseNoKicks",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseNoMirrorAttacks",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseNoPullAttack",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseNoRollStab",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseNoRolls",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseNoStabDown",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseNoWallFlips",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseNoWallGrab",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseNoWallRuns",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseNoBackAttack",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseNoCartwheels",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseNoFlips",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseNoKicks",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseNoMirrorAttacks",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseNoPullAttack",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseNoRollStab",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseNoRolls",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseNoStabDown",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseNoWallFlips",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseNoWallGrab",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseNoWallRuns"
+      ],
+      "proposal": "saber.profile-restrictions"
+    },
+    {
+      "disposition": "new",
+      "reason": "Resolve equipped hilt movement and animation speed multipliers.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseAnimSpeedScale",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseMoveSpeedScale",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseAnimSpeedScale",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseMoveSpeedScale"
+      ],
+      "proposal": "saber.profile-speed"
+    },
+    {
+      "disposition": "new",
+      "reason": "Select authored jump, kata and lunge attack substitutions before command-specific legality checks.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseJumpAtkBackMove",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseJumpAtkFwdMove",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseJumpAtkLeftMove",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseJumpAtkRightMove",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseJumpAtkUpMove",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseKataMove",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseLungeAtkMove",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseJumpAtkBackMove",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseJumpAtkFwdMove",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseJumpAtkLeftMove",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseJumpAtkRightMove",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseJumpAtkUpMove",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseKataMove",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseLungeAtkMove"
+      ],
+      "proposal": "saber.profile-attacks"
+    },
+    {
+      "disposition": "new",
+      "reason": "Parse radius, knockback and damage for secondary and primary splash effects.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSplashDamage",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSplashDamage2",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSplashKnockback",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSplashKnockback2",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSplashRadius",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSplashRadius2",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSplashDamage",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSplashDamage2",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSplashKnockback",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSplashKnockback2",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSplashRadius",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSplashRadius2"
+      ],
+      "proposal": "saber.profile-splash"
+    },
+    {
+      "disposition": "new",
+      "reason": "Set single-blade throw permission, return damage and wall bounce policy.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseBounceOnWalls",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseReturnDamage",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSingleBladeThrowable",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseThrowable",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseBounceOnWalls",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseReturnDamage",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSingleBladeThrowable",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseThrowable"
+      ],
+      "proposal": "saber.profile-throw"
+    },
+    {
+      "disposition": "new",
+      "reason": "Set lock eligibility and contest bonus from the profile.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseLockBonus",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseLockable",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseLockBonus",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseLockable"
+      ],
+      "proposal": "saber.profile-lock"
+    },
+    {
+      "disposition": "new",
+      "reason": "Set the authored maximum attack chain independently of the style and angle chain rule.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseMaxChain",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseMaxChain"
+      ],
+      "proposal": "saber.profile-chain"
+    },
+    {
+      "disposition": "new",
+      "reason": "Configure blocking, parry and disarm outcomes separately for supported blade groups.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseAlwaysBlock",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseAlwaysBlock2",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseBlocking",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseBreakParryBonus",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseBreakParryBonus2",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseDisarmBonus",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseDisarmBonus2",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseDisarmable",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseParryBonus",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseAlwaysBlock",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseAlwaysBlock2",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseBlocking",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseBreakParryBonus",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseBreakParryBonus2",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseDisarmBonus",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseDisarmBonus2",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseDisarmable",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseParryBonus"
+      ],
+      "proposal": "saber.profile-guard"
+    },
+    {
+      "disposition": "new",
+      "reason": "Resolve blade count, group boundary, per-blade colors, lengths and radii.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseBladeStyle2Start",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseNumBlades",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSaberColor",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSaberColor2",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSaberColor3",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSaberColor4",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSaberColor5",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSaberColor6",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSaberColor7",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSaberLength",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSaberLength2",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSaberLength3",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSaberLength4",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSaberLength5",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSaberLength6",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSaberLength7",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSaberRadius",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSaberRadius2",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSaberRadius3",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSaberRadius4",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSaberRadius5",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSaberRadius6",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSaberRadius7",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseBladeStyle2Start",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseNumBlades",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSaberColor",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSaberColor2",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSaberColor3",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSaberColor4",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSaberColor5",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSaberColor6",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSaberColor7",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSaberLength",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSaberLength2",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSaberLength3",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSaberLength4",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSaberLength5",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSaberLength6",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSaberLength7",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSaberRadius",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSaberRadius2",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSaberRadius3",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSaberRadius4",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSaberRadius5",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSaberRadius6",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSaberRadius7"
+      ],
+      "proposal": "saber.profile-blades"
+    },
+    {
+      "disposition": "new",
+      "reason": "Read taught, forbidden and single-blade styles before active style selection.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSaberStyle",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSaberStyleForbidden",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSaberStyleLearned",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseSingleBladeStyle",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSaberStyle",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSaberStyleForbidden",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSaberStyleLearned",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseSingleBladeStyle"
+      ],
+      "proposal": "saber.profile-style"
+    },
+    {
+      "disposition": "new",
+      "reason": "Read hilt replacement names for the break path.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseBrokenSaber1",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseBrokenSaber2",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseBrokenSaber1",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseBrokenSaber2"
+      ],
+      "proposal": "saber.profile-break"
+    },
+    {
+      "disposition": "new",
+      "reason": "Set manual switch-off and submerged operation restrictions for the equipped blade groups.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseNoManualDeactivate",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseNoManualDeactivate2",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseOnInWater",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseNoManualDeactivate",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseNoManualDeactivate2",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseOnInWater"
+      ],
+      "proposal": "saber.profile-toggle"
+    },
+    {
+      "disposition": "new",
+      "reason": "Read wrist attachment, multiplayer availability, Force restrictions and two-handed requirements before equipment selection.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseBoltToWrist",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseForceRestrict",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseNotInMP",
+        "jk3mp/game/bg_saberLoad.c:Saber_ParseTwoHanded",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseBoltToWrist",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseForceRestrict",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseNotInMP",
+        "jk3sp/game/wp_saberLoad.cpp:Saber_ParseTwoHanded"
+      ],
+      "proposal": "saber.profile-equipment"
+    },
+    {
+      "disposition": "new",
+      "reason": "Compare the defender and attack after a broken parry before requesting knockdown.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/w_saber.c:saberCheckKnockdown_BrokenParry"
+      ],
+      "proposal": "saber.broken-knockdown"
+    },
+    {
+      "disposition": "new",
+      "reason": "Trace from the chase camera and compensate for mounted muzzle or target motion before firing.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/g_weapon.c:G_EstimateCamPos",
+        "jk3mp/game/g_weapon.c:WP_GetVehicleCamPos",
+        "jk3mp/game/g_weapon.c:WP_VehCheckTraceFromCamPos",
+        "jk3mp/game/g_weapon.c:WP_VehLeadCrosshairVeh",
+        "jk3sp/game/g_weapon.cpp:WP_VehCheckTraceFromCamPos",
+        "jk3sp/game/g_weapon.cpp:WP_VehLeadCrosshairVeh"
+      ],
+      "proposal": "vehicle.mounted-aim"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Update acquisition and lock timing during the charged shot.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3sp/game/g_weapon.cpp:WP_RocketLock"
+      ],
+      "parent": "weapon.rocket"
+    },
+    {
+      "disposition": "new",
+      "reason": "Add item quantity to the bounded ammunition pool used by the weapon.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_items.c:Add_Ammo",
+        "jk2mp/game/g_items.c:Pickup_Ammo",
+        "jk2sp/game/g_items.cpp:Add_Ammo",
+        "jk2sp/game/g_items.cpp:Pickup_Ammo",
+        "jk3mp/game/g_items.c:Add_Ammo",
+        "jk3mp/game/g_items.c:Pickup_Ammo",
+        "jk3sp/game/g_items.cpp:Add_Ammo",
+        "jk3sp/game/g_items.cpp:Pickup_Ammo"
+      ],
+      "proposal": "weapon.ammo-grant"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Filter NPC eligibility for loose items or replacement weapons before accepting Touch_Item.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2sp/game/g_items.cpp:CheckItemCanBePickedUpByNPC",
+        "jk3mp/game/g_items.c:CheckItemCanBePickedUpByNPC",
+        "jk3sp/game/g_items.cpp:CheckItemCanBePickedUpByNPC",
+        "jk3sp/game/g_items.cpp:G_CanPickUpWeapons"
+      ],
+      "parent": "npc.weapon-recovery"
+    },
+    {
+      "disposition": "new",
+      "reason": "Populate and publish the campaign item registration set including carried equipment from the previous mission.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2sp/game/g_items.cpp:ClearRegisteredItems",
+        "jk2sp/game/g_items.cpp:RegisterItem",
+        "jk2sp/game/g_items.cpp:SaveRegisteredItems",
+        "jk3sp/game/g_items.cpp:ClearRegisteredItems",
+        "jk3sp/game/g_items.cpp:RegisterItem",
+        "jk3sp/game/g_items.cpp:SaveRegisteredItems"
+      ],
+      "proposal": "weapon.item-definitions"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Check arena item eligibility during spawn.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_items.c:G_ItemDisabled",
+        "jk2mp/game/g_items.c:G_SpawnItem",
+        "jk3mp/game/g_items.c:G_ItemDisabled"
+      ],
+      "parent": "weapon.arena-filter"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Place and create a portable barrier from the item-use request.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_items.c:CreateShield",
+        "jk2mp/game/g_items.c:PlaceShield",
+        "jk3mp/game/g_items.c:CreateShield",
+        "jk3mp/game/g_items.c:PlaceShield"
+      ],
+      "parent": "weapon.portable-shield"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Precache, create and disattach the usable mounted weapon.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/g_items.c:EWebDisattach",
+        "jk3mp/game/g_items.c:EWebPrecache",
+        "jk3mp/game/g_items.c:EWeb_Create"
+      ],
+      "parent": "weapon.mp-eweb"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Resolve dropped item bounce from the impact plane.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_items.c:G_BounceItem",
+        "jk2sp/game/g_items.cpp:G_BounceItem",
+        "jk3mp/game/g_items.c:G_BounceItem",
+        "jk3sp/game/g_items.cpp:G_BounceItem"
+      ],
+      "parent": "world.dropped-item-motion"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Initialize flag state and verify that the team item set includes both flags.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_items.c:G_CheckTeamItems",
+        "jk3mp/game/g_items.c:G_CheckTeamItems"
+      ],
+      "parent": "modes.ctf"
+    },
+    {
+      "disposition": "new",
+      "reason": "Spawn temporary supplies from the selected dispenser and expire them on the tossed-item deadline.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/g_items.c:G_PrecacheDispensers",
+        "jk3mp/game/g_items.c:G_SpecialSpawnItem",
+        "jk3mp/game/g_items.c:ItemUse_UseDisp",
+        "jk3mp/game/g_items.c:SpecialItemThink"
+      ],
+      "proposal": "weapon.dispenser"
+    },
+    {
+      "disposition": "new",
+      "reason": "Expire the deployed unit and free its turret state.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_items.c:sentryExpire",
+        "jk3mp/game/g_items.c:sentryExpire",
+        "jk3mp/game/g_items.c:turret_free"
+      ],
+      "proposal": "weapon.sentry-expiry"
+    },
+    {
+      "disposition": "new",
+      "reason": "Toggle the Academy cloaking device during ClientEvents.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/g_items.c:ItemUse_UseCloak"
+      ],
+      "proposal": "weapon.cloak"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "ItemUse_Jetpack requests activation of the flight equipment.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/g_items.c:Jetpack_On"
+      ],
+      "parent": "weapon.mp-jetpack"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Launch a pickup with the supplied trajectory and ownership flags.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_items.c:LaunchItem",
+        "jk2sp/game/g_items.cpp:LaunchItem",
+        "jk3mp/game/g_items.c:LaunchItem",
+        "jk3sp/game/g_items.cpp:LaunchItem"
+      ],
+      "parent": "world.item-launch"
+    },
+    {
+      "disposition": "new",
+      "reason": "Accept an armor item and restrict the resulting armor total to the pickup cap.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_items.c:Pickup_Armor",
+        "jk2sp/game/g_items.cpp:ITM_AddArmor",
+        "jk2sp/game/g_items.cpp:Pickup_Armor",
+        "jk3mp/game/g_items.c:Pickup_Armor",
+        "jk3sp/game/g_items.cpp:ITM_AddArmor",
+        "jk3sp/game/g_items.cpp:Pickup_Armor"
+      ],
+      "proposal": "weapon.armor-grant"
+    },
+    {
+      "disposition": "new",
+      "reason": "Apply instantaneous pickup healing subject to item type and health cap. Carried bacta is separate.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_items.c:Pickup_Health",
+        "jk2sp/game/g_items.cpp:ITM_AddHealth",
+        "jk2sp/game/g_items.cpp:Pickup_Health",
+        "jk3mp/game/g_items.c:Pickup_Health",
+        "jk3sp/game/g_items.cpp:ITM_AddHealth",
+        "jk3sp/game/g_items.cpp:Pickup_Health"
+      ],
+      "proposal": "weapon.health-grant"
+    },
+    {
+      "disposition": "new",
+      "reason": "Extend the timed powerup from the current or existing expiry on successful pickup.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_items.c:Pickup_Powerup",
+        "jk3mp/game/g_items.c:Pickup_Powerup"
+      ],
+      "proposal": "weapon.powerup-expiry"
+    },
+    {
+      "disposition": "new",
+      "reason": "Activate dormant items or restore a consumed item according to respawn timing and map-use rules.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_items.c:RespawnItem",
+        "jk2mp/game/g_items.c:Use_Item",
+        "jk2mp/game/g_items.c:adjustRespawnTime",
+        "jk2sp/game/g_items.cpp:RespawnItem",
+        "jk2sp/game/g_items.cpp:Use_Item",
+        "jk2sp/game/g_items.cpp:item_spawn_use",
+        "jk3mp/game/g_items.c:RespawnItem",
+        "jk3mp/game/g_items.c:Use_Item",
+        "jk3mp/game/g_items.c:adjustRespawnTime",
+        "jk3sp/game/g_items.cpp:RespawnItem",
+        "jk3sp/game/g_items.cpp:Use_Item",
+        "jk3sp/game/g_items.cpp:item_spawn_use"
+      ],
+      "proposal": "weapon.pickup-respawn"
+    },
+    {
+      "disposition": "new",
+      "reason": "Check touch eligibility, dispatch by item type and hide, remove or reschedule only after successful pickup.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_items.c:Touch_Item",
+        "jk2sp/game/g_items.cpp:Touch_Item",
+        "jk3mp/game/g_items.c:Touch_Item",
+        "jk3sp/game/g_items.cpp:Touch_Item"
+      ],
+      "proposal": "weapon.pickup-touch"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "G_BounceProjectile is a standalone reflection helper without a game-source call. Active missile bounce dispatch uses a different routine.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_missile.c:G_BounceProjectile",
+        "jk3mp/game/g_missile.c:G_BounceProjectile"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Adjust source position for posture or obstruction before tracing and launching.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_weapon.c:CalcMuzzlePointOrigin",
+        "jk2mp/game/g_weapon.c:W_TraceSetStart",
+        "jk2sp/game/g_weapon.cpp:AddLeanOfs",
+        "jk2sp/game/g_weapon.cpp:SubtractLeanOfs",
+        "jk2sp/game/g_weapon.cpp:ViewHeightFix",
+        "jk3mp/game/g_weapon.c:W_TraceSetStart",
+        "jk3sp/game/g_weapon.cpp:AddLeanOfs",
+        "jk3sp/game/g_weapon.cpp:SubtractLeanOfs",
+        "jk3sp/game/g_weapon.cpp:ViewHeightFix"
+      ],
+      "parent": "weapon.muzzle"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Server cheat configuration query outside ordinary weapon execution.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_weapon.c:CheatsOn",
+        "jk3mp/game/g_weapon.c:CheatsOn"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "React to incoming damage and destroy the planted pack through its own callback.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_weapon.c:DetPackDie",
+        "jk2mp/game/g_weapon.c:DetPackPain",
+        "jk3mp/game/g_weapon.c:DetPackDie",
+        "jk3mp/game/g_weapon.c:DetPackPain"
+      ],
+      "proposal": "weapon.detpack-damage"
+    },
+    {
+      "disposition": "new",
+      "reason": "Compute the configured muzzle, dispatch the mounted shot and set missile ownership or impact behavior.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/g_weapon.c:FireVehicleWeapon",
+        "jk3mp/game/g_weapon.c:G_VehMuzzleFireFX",
+        "jk3mp/game/g_weapon.c:WP_CalcVehMuzzle",
+        "jk3mp/game/g_weapon.c:WP_FireVehicleWeapon",
+        "jk3mp/game/g_weapon.c:WP_TouchVehMissile",
+        "jk3mp/game/g_weapon.c:WP_VehWeapSetSolidToOwner",
+        "jk3sp/game/g_weapon.cpp:FireVehicleWeapon",
+        "jk3sp/game/g_weapon.cpp:WP_FireVehicleWeapon"
+      ],
+      "proposal": "vehicle.mounted-fire"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Filter eligible disintegration targets, including the Academy vehicle exception.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/g_weapon.c:G_CanDisruptify"
+      ],
+      "parent": "weapon.disruptor"
+    },
+    {
+      "disposition": "new",
+      "reason": "Handle destruction of a damageable rocket before ordinary impact.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/g_weapon.c:RocketDie"
+      ],
+      "proposal": "weapon.rocket-interception"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Initialize an emplaced gun and maintain the active operator while mounted.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_weapon.c:SP_emplaced_gun",
+        "jk2mp/game/g_weapon.c:emplaced_gun_realuse",
+        "jk2mp/game/g_weapon.c:emplaced_gun_update",
+        "jk2sp/game/g_weapon.cpp:SP_emplaced_gun",
+        "jk3mp/game/g_weapon.c:SP_emplaced_gun",
+        "jk3mp/game/g_weapon.c:emplaced_gun_realuse",
+        "jk3mp/game/g_weapon.c:emplaced_gun_update"
+      ],
+      "parent": "world.emplacement"
+    },
+    {
+      "disposition": "new",
+      "reason": "Release a thermal with the dropped-projectile rules.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_weapon.c:WP_DropThermal",
+        "jk2sp/game/wp_thermal.cpp:WP_DropThermal",
+        "jk3mp/game/g_weapon.c:WP_DropThermal",
+        "jk3sp/game/wp_thermal.cpp:WP_DropThermal"
+      ],
+      "proposal": "weapon.thermal-drop"
+    },
+    {
+      "disposition": "new",
+      "reason": "Handle destruction of an explosive entity before applying its blast.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_weapon.c:WP_ExplosiveDie",
+        "jk2sp/game/g_weapon.cpp:WP_ExplosiveDie",
+        "jk2sp/game/wp_thermal.cpp:thermal_die",
+        "jk3mp/game/g_weapon.c:WP_ExplosiveDie",
+        "jk3sp/game/g_weapon.cpp:WP_ExplosiveDie",
+        "jk3sp/game/wp_thermal.cpp:thermal_die"
+      ],
+      "proposal": "weapon.explosive-destruction"
+    },
+    {
+      "disposition": "new",
+      "reason": "Dispatch Academy concussion primary projectile or alternate trace and resolve mode-specific impact.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/g_weapon.c:WP_FireConcussion",
+        "jk3mp/game/g_weapon.c:WP_FireConcussionAlt"
+      ],
+      "proposal": "weapon.mp-concussion"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Initialize the generic blaster missile with owner, direction, speed and damage.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_weapon.c:WP_FireGenericBlasterMissile",
+        "jk3mp/game/g_weapon.c:WP_FireGenericBlasterMissile"
+      ],
+      "parent": "weapon.bolt-launch"
+    },
+    {
+      "disposition": "new",
+      "reason": "Jedi lead uses the primary or alternate weapon speed table in SP. Academy MP instead returns a constant speed of 500.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/g_weapon.c:WP_SpeedOfMissileForWeapon",
+        "jk3sp/game/g_weapon.cpp:WP_SpeedOfMissileForWeapon"
+      ],
+      "proposal": "weapon.missile-speed"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Create the primary flechette volley or the alternate bouncing projectile.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2sp/game/wp_flechette.cpp:WP_CreateFlechetteBouncyThing",
+        "jk2sp/game/wp_flechette.cpp:WP_FireFlechette",
+        "jk3sp/game/wp_flechette.cpp:WP_CreateFlechetteBouncyThing",
+        "jk3sp/game/wp_flechette.cpp:WP_FireFlechette"
+      ],
+      "parent": "weapon.flechette"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Dummy touch callback with no independent contact response.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_weapon.c:touch_NULL",
+        "jk3mp/game/g_weapon.c:touch_NULL"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "charge_stick scales velocity components on a rejected attachment to a non-stickable entity.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_weapon.c:VectorNPos",
+        "jk3mp/game/g_weapon.c:VectorNPos"
+      ],
+      "proposal": "weapon.detpack-rebound"
+    },
+    {
+      "disposition": "new",
+      "reason": "Remove the consumed goodie key from player inventory separately from the grant.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2sp/game/g_inventory.cpp:INV_GoodieKeyTake",
+        "jk3sp/game/g_inventory.cpp:INV_GoodieKeyTake"
+      ],
+      "proposal": "world.goodie-key-use"
+    },
+    {
+      "disposition": "new",
+      "reason": "Store a named security key for later use. The grant neither checks the target panel nor consumes a key.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2sp/game/g_inventory.cpp:INV_SecurityKeyGive",
+        "jk3sp/game/g_inventory.cpp:INV_SecurityKeyGive"
+      ],
+      "proposal": "world.security-key-grant"
+    },
+    {
+      "disposition": "new",
+      "reason": "IT_LoadItemParms supplies descriptor defaults, identity, type, quantity and presentation dependencies for pickup lookup. This is independent of granting an item.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2sp/game/g_itemLoad.cpp:IT_ClassName",
+        "jk2sp/game/g_itemLoad.cpp:IT_Count",
+        "jk2sp/game/g_itemLoad.cpp:IT_Icon",
+        "jk2sp/game/g_itemLoad.cpp:IT_LoadItemParms",
+        "jk2sp/game/g_itemLoad.cpp:IT_Max",
+        "jk2sp/game/g_itemLoad.cpp:IT_Min",
+        "jk2sp/game/g_itemLoad.cpp:IT_Name",
+        "jk2sp/game/g_itemLoad.cpp:IT_ParseParms",
+        "jk2sp/game/g_itemLoad.cpp:IT_ParseWeaponParms",
+        "jk2sp/game/g_itemLoad.cpp:IT_PickupSound",
+        "jk2sp/game/g_itemLoad.cpp:IT_SetDefaults",
+        "jk2sp/game/g_itemLoad.cpp:IT_Tag",
+        "jk2sp/game/g_itemLoad.cpp:IT_Type",
+        "jk2sp/game/g_itemLoad.cpp:IT_WorldModel",
+        "jk3sp/game/g_itemLoad.cpp:IT_ClassName",
+        "jk3sp/game/g_itemLoad.cpp:IT_Count",
+        "jk3sp/game/g_itemLoad.cpp:IT_Icon",
+        "jk3sp/game/g_itemLoad.cpp:IT_LoadItemParms",
+        "jk3sp/game/g_itemLoad.cpp:IT_Max",
+        "jk3sp/game/g_itemLoad.cpp:IT_Min",
+        "jk3sp/game/g_itemLoad.cpp:IT_Name",
+        "jk3sp/game/g_itemLoad.cpp:IT_ParseParms",
+        "jk3sp/game/g_itemLoad.cpp:IT_ParseWeaponParms",
+        "jk3sp/game/g_itemLoad.cpp:IT_PickupSound",
+        "jk3sp/game/g_itemLoad.cpp:IT_SetDefaults",
+        "jk3sp/game/g_itemLoad.cpp:IT_Tag",
+        "jk3sp/game/g_itemLoad.cpp:IT_Type",
+        "jk3sp/game/g_itemLoad.cpp:IT_WorldModel"
+      ],
+      "proposal": "weapon.item-definitions"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Add a battery grant up to capacity and report whether it was accepted.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2sp/game/g_items.cpp:Add_Batteries",
+        "jk3sp/game/g_items.cpp:Add_Batteries"
+      ],
+      "parent": "world.battery"
+    },
+    {
+      "disposition": "new",
+      "reason": "Finish the campaign item placement and trigger setup before it becomes touchable.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2sp/game/g_items.cpp:FinishSpawningItem",
+        "jk3sp/game/g_items.cpp:FinishSpawningItem"
+      ],
+      "proposal": "weapon.pickup-touch"
+    },
+    {
+      "disposition": "new",
+      "reason": "Preserve the dropped saber properties and equip the selected hilt on weapon pickup. This differs from recalling a thrown saber.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3sp/game/g_items.cpp:G_CopySaberItemValues",
+        "jk3sp/game/g_items.cpp:G_DropSaberItem",
+        "jk3sp/game/g_items.cpp:Pickup_Saber"
+      ],
+      "proposal": "saber.hilt-pickup"
+    },
+    {
+      "disposition": "new",
+      "reason": "Count the carried item and move the inventory selection when the old choice is invalid.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2sp/game/g_items.cpp:G_InventorySelectable",
+        "jk2sp/game/g_items.cpp:Pickup_Holdable",
+        "jk3sp/game/g_items.cpp:G_InventorySelectable",
+        "jk3sp/game/g_items.cpp:Pickup_Holdable"
+      ],
+      "proposal": "weapon.campaign-holdable-grant"
+    },
+    {
+      "disposition": "new",
+      "reason": "ItemUse_Bacta handles campaign healing after use dispatch.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2sp/game/g_items.cpp:ItemUse_Bacta",
+        "jk3sp/game/g_items.cpp:ItemUse_Bacta"
+      ],
+      "proposal": "weapon.bacta"
+    },
+    {
+      "disposition": "new",
+      "reason": "Apply an authored power rank on campaign holocron pickup separately from the MP Holocron mode.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2sp/game/g_items.cpp:Pickup_Holocron",
+        "jk3sp/game/g_items.cpp:Pickup_Holocron"
+      ],
+      "proposal": "force.holocron-grant"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The old G_BounceRollMissile invocation is commented out. G_RollMissile owns active rolling contact.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2sp/game/g_missile.cpp:G_BounceRollMissile",
+        "jk3sp/game/g_missile.cpp:G_BounceRollMissile"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "G_RollMissile obtains the supporting plane and clips velocity for continued travel.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2sp/game/g_missile.cpp:G_GroundTrace",
+        "jk3sp/game/g_missile.cpp:G_ClipVelocity",
+        "jk3sp/game/g_missile.cpp:G_GroundTrace"
+      ],
+      "parent": "weapon.rolling-missile"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Spawn the poison cloud when the Noghri projectile impacts.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3sp/game/g_missile.cpp:G_SpawnNoghriGasCloud"
+      ],
+      "parent": "weapon.noghri"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Translate a traced model surface into a hit location for weapon damage.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2sp/game/wp_disruptor.cpp:G_GetHitLocFromTrace",
+        "jk3sp/game/g_weapon.cpp:G_GetHitLocFromTrace"
+      ],
+      "parent": "combat.hit-region"
+    },
+    {
+      "disposition": "new",
+      "reason": "An authored shooter acquires its target and fires on activation or its scheduled repeat.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3sp/game/g_weapon.cpp:SP_misc_weapon_shooter",
+        "jk3sp/game/g_weapon.cpp:misc_weapon_shooter_aim",
+        "jk3sp/game/g_weapon.cpp:misc_weapon_shooter_fire",
+        "jk3sp/game/g_weapon.cpp:misc_weapon_shooter_use"
+      ],
+      "proposal": "world.weapon-shooter"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "WP_MissileTargetHint explicitly returns false. Callers cannot establish an active target correction.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3sp/game/g_weapon.cpp:WP_MissileTargetHint"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Save the contacted support when a placed charge or proximity mine attaches.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2sp/game/g_weapon.cpp:WP_Stick",
+        "jk3sp/game/g_weapon.cpp:WP_Stick"
+      ],
+      "parent": "weapon.stuck-support"
+    },
+    {
+      "disposition": "new",
+      "reason": "WP_LoadWeaponParms parses ammunition capacity, low alerts and primary and alternate shot costs for later consumption.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2sp/game/g_weaponLoad.cpp:WPN_AltEnergyPerShot",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_Ammo",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_AmmoIcon",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_AmmoLowCnt",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_AmmoMax",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_AmmoType",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_EnergyPerShot",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_AltEnergyPerShot",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_Ammo",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_AmmoIcon",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_AmmoLowCnt",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_AmmoMax",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_AmmoType",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_EnergyPerShot"
+      ],
+      "proposal": "weapon.ammo-definitions"
+    },
+    {
+      "disposition": "new",
+      "reason": "WP_ParseWeaponParms supplies direct and splash damage, range and fire cadence independently of weapon state execution.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2sp/game/g_weaponLoad.cpp:WPN_AltDamage",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_AltFireTime",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_AltRange",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_AltSplashDamage",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_AltSplashRadius",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_Damage",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_FireTime",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_Range",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_SplashDamage",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_SplashRadius",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_AltDamage",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_AltFireTime",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_AltRange",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_AltSplashDamage",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_AltSplashRadius",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_Damage",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_FireTime",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_Range",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_SplashDamage",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_SplashRadius"
+      ],
+      "proposal": "weapon.fire-definitions"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "Explicitly skipped legacy configuration entry with no gameplay value.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2sp/game/g_weaponLoad.cpp:WPN_FuncSkip",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_FuncSkip"
+      ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Parse weapon model, barrel, sound, effect and missile presentation fields through the named weapon and alternate-fire table.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2sp/game/g_weaponLoad.cpp:WPN_AltChargeSnd",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_AltFiringSnd",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_AltFuncName",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_AltMissileHitSound",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_AltMissileLight",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_AltMissileLightColor",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_AltMissileName",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_AltMissileSound",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_AltMuzzleEffect",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_BarrelCount",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_ChargeSnd",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_FiringSnd",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_FuncName",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_MissileHitSound",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_MissileLight",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_MissileLightColor",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_MissileName",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_MissileSound",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_MuzzleEffect",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_SelectSnd",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_StopSnd",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_WeaponClass",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_WeaponIcon",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_WeaponModel",
+        "jk2sp/game/g_weaponLoad.cpp:WPN_WeaponType",
+        "jk2sp/game/g_weaponLoad.cpp:WP_LoadWeaponParms",
+        "jk2sp/game/g_weaponLoad.cpp:WP_ParseParms",
+        "jk2sp/game/g_weaponLoad.cpp:WP_ParseWeaponParms",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_AltChargeSnd",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_AltFiringSnd",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_AltFuncName",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_AltMissileHitSound",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_AltMissileLight",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_AltMissileLightColor",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_AltMissileName",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_AltMissileSound",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_AltMuzzleEffect",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_BarrelCount",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_ChargeSnd",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_FiringSnd",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_FuncName",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_MissileHitSound",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_MissileLight",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_MissileLightColor",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_MissileName",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_MissileSound",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_MuzzleEffect",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_SelectSnd",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_StopSnd",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_WeaponClass",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_WeaponIcon",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_WeaponModel",
+        "jk3sp/game/g_weaponLoad.cpp:WPN_WeaponType",
+        "jk3sp/game/g_weaponLoad.cpp:WP_LoadWeaponParms",
+        "jk3sp/game/g_weaponLoad.cpp:WP_ParseParms",
+        "jk3sp/game/g_weaponLoad.cpp:WP_ParseWeaponParms"
+      ],
+      "proposal": "weapon.presentation-definitions"
+    },
+    {
+      "disposition": "new",
+      "reason": "FireWeapon dispatches the main AT-ST weapon and the side weapon primary or alternate shot.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2sp/game/wp_atst.cpp:WP_ATSTMainFire",
+        "jk2sp/game/wp_atst.cpp:WP_ATSTSideAltFire",
+        "jk2sp/game/wp_atst.cpp:WP_ATSTSideFire",
+        "jk3sp/game/wp_atst.cpp:WP_ATSTMainFire",
+        "jk3sp/game/wp_atst.cpp:WP_ATSTSideAltFire",
+        "jk3sp/game/wp_atst.cpp:WP_ATSTSideFire"
+      ],
+      "proposal": "vehicle.walker-fire"
+    },
+    {
+      "disposition": "new",
+      "reason": "FireWeapon selects the campaign bot laser path independently of ordinary player blaster selection.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2sp/game/wp_bot_laser.cpp:WP_BotLaser",
+        "jk3sp/game/wp_bot_laser.cpp:WP_BotLaser"
+      ],
+      "proposal": "weapon.bot-laser"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Dispatch the bowcaster fire mode from FireWeapon.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2sp/game/wp_bowcaster.cpp:WP_FireBowcaster",
+        "jk3sp/game/wp_bowcaster.cpp:WP_FireBowcaster"
+      ],
+      "parent": "weapon.bowcaster"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Dispatch primary or charged alternate DEMP fire from FireWeapon.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2sp/game/wp_demp2.cpp:WP_FireDEMP2",
+        "jk3sp/game/wp_demp2.cpp:WP_FireDEMP2"
+      ],
+      "parent": "weapon.demp"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Route the active disruptor shot mode to the applicable trace.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2sp/game/wp_disruptor.cpp:WP_FireDisruptor",
+        "jk3sp/game/wp_disruptor.cpp:WP_FireDisruptor"
+      ],
+      "parent": "weapon.disruptor"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Route repeater mode selection from FireWeapon.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2sp/game/wp_repeater.cpp:WP_FireRepeater",
+        "jk3sp/game/wp_repeater.cpp:WP_FireRepeater"
+      ],
+      "parent": "weapon.repeater"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Install a laser trap and handle its contact callback for placed or authored mines.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2sp/game/wp_trip_mine.cpp:CreateLaserTrap",
+        "jk2sp/game/wp_trip_mine.cpp:touchLaserTrap",
+        "jk3sp/game/wp_trip_mine.cpp:CreateLaserTrap",
+        "jk3sp/game/wp_trip_mine.cpp:touchLaserTrap"
+      ],
+      "parent": "weapon.mine"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "FireWeapon dispatches the campaign concussion projectile and alternate trace separately.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3sp/game/wp_concussion.cpp:WP_FireConcussion",
+        "jk3sp/game/wp_concussion.cpp:WP_FireConcussionAlt"
+      ],
+      "parent": "weapon.concussion-sp"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "FireWeapon dispatches the specialist Noghri weapon attack.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3sp/game/wp_noghri_stick.cpp:WP_FireNoghriStick"
+      ],
+      "parent": "weapon.noghri"
+    },
+    {
+      "disposition": "new",
+      "reason": "The deployed barrier reacts to contact and alternates solid and passable states after placement.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_items.c:ShieldGoNotSolid",
+        "jk2mp/game/g_items.c:ShieldGoSolid",
+        "jk2mp/game/g_items.c:ShieldTouch",
+        "jk3mp/game/g_items.c:ShieldGoNotSolid",
+        "jk3mp/game/g_items.c:ShieldGoSolid",
+        "jk3mp/game/g_items.c:ShieldTouch"
+      ],
+      "proposal": "weapon.shield-solidity"
+    },
+    {
+      "disposition": "new",
+      "reason": "Shield think, pain, death and removal resolve barrier lifetime and destruction after placement.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_items.c:ShieldDie",
+        "jk2mp/game/g_items.c:ShieldPain",
+        "jk2mp/game/g_items.c:ShieldRemove",
+        "jk2mp/game/g_items.c:ShieldThink",
+        "jk3mp/game/g_items.c:ShieldDie",
+        "jk3mp/game/g_items.c:ShieldPain",
+        "jk3mp/game/g_items.c:ShieldRemove",
+        "jk3mp/game/g_items.c:ShieldThink"
+      ],
+      "proposal": "weapon.shield-life"
+    },
+    {
+      "disposition": "new",
+      "reason": "EWebThink updates mounted aim, operator positioning and weapon discharge after deployment.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/g_items.c:EWebFire",
+        "jk3mp/game/g_items.c:EWebPositionUser",
+        "jk3mp/game/g_items.c:EWebThink",
+        "jk3mp/game/g_items.c:EWebUpdateBoneAngles",
+        "jk3mp/game/g_items.c:EWeb_SetBoneAngles",
+        "jk3mp/game/g_items.c:EWeb_SetBoneAnim"
+      ],
+      "proposal": "weapon.eweb-fire"
+    },
+    {
+      "disposition": "new",
+      "reason": "Mounted damage and death callbacks release the user on destruction.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk3mp/game/g_items.c:EWebDie",
+        "jk3mp/game/g_items.c:EWebPain"
+      ],
+      "proposal": "weapon.eweb-damage"
+    },
+    {
+      "disposition": "new",
+      "reason": "On contact or hostility changes, adjust the sentry target after deployment.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_items.c:G_SetEnemy",
+        "jk2mp/game/g_items.c:SentryTouch",
+        "jk2mp/game/g_items.c:pas_adjust_enemy",
+        "jk3mp/game/g_items.c:SentryTouch",
+        "jk3mp/game/g_items.c:pas_adjust_enemy"
+      ],
+      "proposal": "weapon.sentry-target"
+    },
+    {
+      "disposition": "new",
+      "reason": "Emit turret and turbo laser projectiles through their own weapon-specific launch paths.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_weapon.c:WP_FireTurretMissile",
+        "jk3mp/game/g_weapon.c:WP_FireTurboLaserMissile",
+        "jk3mp/game/g_weapon.c:WP_FireTurretMissile",
+        "jk3sp/game/wp_emplaced_gun.cpp:WP_FireTurboLaserMissile"
+      ],
+      "proposal": "weapon.turret-missile"
+    },
+    {
+      "disposition": "new",
+      "reason": "Choose a ballistic launch path and check its clearance before accepting the lob.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2sp/game/wp_thermal.cpp:WP_LobFire",
+        "jk3mp/game/g_weapon.c:WP_LobFire",
+        "jk3sp/game/wp_thermal.cpp:WP_LobFire"
+      ],
+      "proposal": "weapon.lob-solution"
+    },
+    {
+      "disposition": "new",
+      "reason": "Attach a proximity mine and handle its delayed detonation separately from grenade launch.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_weapon.c:WP_flechette_alt_blow",
+        "jk2mp/game/g_weapon.c:prox_mine_think",
+        "jk2sp/game/wp_flechette.cpp:WP_flechette_alt_blow",
+        "jk2sp/game/wp_flechette.cpp:prox_mine_stick",
+        "jk2sp/game/wp_flechette.cpp:prox_mine_think",
+        "jk3mp/game/g_weapon.c:WP_flechette_alt_blow",
+        "jk3mp/game/g_weapon.c:prox_mine_think",
+        "jk3sp/game/wp_flechette.cpp:WP_flechette_alt_blow",
+        "jk3sp/game/wp_flechette.cpp:prox_mine_stick",
+        "jk3sp/game/wp_flechette.cpp:prox_mine_think"
+      ],
+      "proposal": "weapon.flechette-proximity"
+    },
+    {
+      "disposition": "new",
+      "reason": "Register items and publish the set for client precaching independently from whether arena rules disable a pickup.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_items.c:ClearRegisteredItems",
+        "jk2mp/game/g_items.c:RegisterItem",
+        "jk2mp/game/g_items.c:SaveRegisteredItems",
+        "jk3mp/game/g_items.c:ClearRegisteredItems",
+        "jk3mp/game/g_items.c:RegisterItem",
+        "jk3mp/game/g_items.c:SaveRegisteredItems"
+      ],
+      "proposal": "weapon.item-precache"
+    },
+    {
+      "disposition": "new",
+      "reason": "Resolve stationary gun pain and destruction through its own callbacks.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_weapon.c:emplaced_gun_die",
+        "jk2mp/game/g_weapon.c:emplaced_gun_pain",
+        "jk2sp/game/g_weapon.cpp:emplaced_blow",
+        "jk2sp/game/g_weapon.cpp:emplaced_gun_die",
+        "jk2sp/game/g_weapon.cpp:emplaced_gun_pain",
+        "jk3mp/game/g_weapon.c:emplaced_gun_die",
+        "jk3mp/game/g_weapon.c:emplaced_gun_pain"
+      ],
+      "proposal": "weapon.emplaced-damage"
+    },
+    {
+      "disposition": "new",
+      "reason": "Fire the stationary blaster through its mounted weapon path.",
+      "evidence": "jkx-weapon-source-inventory.md#retail-first-equipment",
+      "definitions": [
+        "jk2mp/game/g_weapon.c:WP_FireEmplaced",
+        "jk2sp/game/wp_emplaced_gun.cpp:WP_EmplacedFire",
+        "jk3mp/game/g_weapon.c:WP_FireEmplaced",
+        "jk3sp/game/wp_emplaced_gun.cpp:WP_EmplacedFire"
+      ],
+      "proposal": "weapon.emplaced-fire"
     }
   ],
   "responsibilities": [
