@@ -75,6 +75,25 @@ class SharingTests(unittest.TestCase):
         self.review(["jk2sp"])
         self.assertIn("no confirmed decision in 1", report())
 
+    def test_multiplayer_overlap_counts_wider_and_inactive_decisions(self):
+        self.links.pop(0)
+        targets = self.links[0]["jkx"]
+        targets.append(deepcopy(targets[0]))
+        self.report["results"]["player.test.mp"].append(dict(status="unchanged"))
+
+        def multiplayer_line():
+            lines = sharing.summary(sharing.inventory(self.data), ["player"])
+            return next(line for line in lines if "[MP ranges]" in line)
+
+        self.review(list(blocks.VARIANTS))
+        self.assertIn("Of 0 fully reviewed", multiplayer_line())
+        self.review(["jk2mp", "jk3mp"], 2)
+        self.assertIn("every mapped decision in 1", multiplayer_line())
+        sharing.review(self.data, self.report, "player.test.mp", 2, None, "Gate", "file.md#gate", inactive=True)
+        self.assertIn("some decisions in 1", multiplayer_line())
+        self.review(["jk3mp"])
+        self.assertIn("no confirmed decision in 1", multiplayer_line())
+
     def test_same_text_elsewhere_and_unavailable(self):
         d = self.links[1]["jkx"][0]["descriptor"]
         d["line"] += 1

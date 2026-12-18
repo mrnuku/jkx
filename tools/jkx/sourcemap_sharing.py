@@ -48,7 +48,7 @@ def summary(rows, areas):
     candidates = Counter()
     remaining = Counter()
     reviewed = Counter()
-    campaign = Counter()
+    modes = {"sp": Counter(), "mp": Counter()}
     for row in rows:
         if row["candidate"]:
             category = scope(row["candidate"])
@@ -58,10 +58,11 @@ def summary(rows, areas):
             elif category == "common":
                 scopes = {d["scope"] for d in row["decisions"]}
                 reviewed["all" if scopes == {"common"} else "mixed" if "common" in scopes else "none"] += 1
-            elif category == "sp":
-                # Count the decision only if both campaigns execute it, even when MP also does.
-                shared = [set(row["candidate"]).issubset(d["review"]["variants"]) for d in row["decisions"]]
-                campaign["all" if all(shared) else "mixed" if any(shared) else "none"] += 1
+            elif category in modes:
+                # Both titles must execute the same decision. Wider reviews also qualify.
+                required = set(row["candidate"])
+                shared = [required.issubset(d["review"]["variants"]) for d in row["decisions"]]
+                modes[category]["all" if all(shared) else "mixed" if any(shared) else "none"] += 1
         for decision in row["decisions"]:
             counts[decision["subsystem"]][decision["scope"]] += 1
     columns = ["common", "sp", "mp", "jk2", "jk3", *blocks.VARIANTS, "other", "inactive", "pending"]
@@ -85,12 +86,16 @@ def summary(rows, areas):
                   "Only resolved, non-provisional ranges enter the counts below.", "",
                   f"Of {sum(reviewed.values()):,} fully reviewed [four-variant ranges](jkx-implementation-sharing.md), "
                   f"{reviewed['all']:,} share every mapped decision, {reviewed['mixed']:,} mix common and narrower "
-                  f"decisions, and {reviewed['none']:,} have no confirmed four-way decision.", "",
-                  f"Of {sum(campaign.values()):,} fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), "
-                  f"both campaigns share every mapped decision in {campaign['all']:,}, "
-                  f"some decisions in {campaign['mixed']:,} and no confirmed decision in {campaign['none']:,}. "
-                  "These figures include decisions also used in multiplayer.", "",
-                  "| Mapped variants per distinct range | Ranges | With pending reviews |", "|---|---:|---:|"])
+                  f"decisions, and {reviewed['none']:,} have no confirmed four-way decision.", ""])
+    for mode, anchor, other in (("sp", "campaign-scripting", "multiplayer"),
+                                ("mp", "multiplayer-simulation", "single-player")):
+        totals = modes[mode]
+        tail = (f" and no confirmed decision in {totals['none']:,}" if totals["none"] else "")
+        lines.extend([f"Of {sum(totals.values()):,} fully reviewed [{mode.upper()} ranges]"
+                      f"(jkx-implementation-sharing.md#{anchor}), both titles share every mapped decision "
+                      f"in {totals['all']:,}{',' if tail else ' and'} some decisions in {totals['mixed']:,}{tail}. "
+                      f"These figures include decisions also used in {other}.", ""])
+    lines.extend(["| Mapped variants per distinct range | Ranges | With pending reviews |", "|---|---:|---:|"])
     for label in columns[:-2]:
         lines.append(f"| {label.upper() if label not in ('common', 'other') else label.title()} | {candidates[label]} | {remaining[label]} |")
     return lines + [""]
