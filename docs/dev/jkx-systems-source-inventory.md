@@ -488,3 +488,51 @@ Trace Saga from `InitSagaMode` through target activation and Siege from team cla
 These definitions already had candidate assignments. The findings below confirm only the source consumer or explain why it remains uncertain. They preserve the original comparison axes, implementation state and gameplay evidence.
 
 - mapped `systems.server-cvar-change` · JK3MP × 1 · `G_UpdateCvars`. G_RunFrame calls G_UpdateCvars. Compare modificationCount after trap update, invoke the callback first, then optionally broadcast trackChange. The registered retail relationship is unresolved.
+
+### Retail first lifecycle
+
+Trace initialization, shutdown and utility dispatch through the game exports. Keep OpenJK compatibility controls separate from original release decisions. Winner removal still needs a reachable call path.
+
+- new `modes.team-leader` · JK2MP × 3, JK3MP × 3 · `CheckTeamLeader`, `PrintTeam`, `SetLeader`. Team changes reassign leadership and tell teammates who leads. Membership and scoring alone do not decide succession.
+- supporting `modes.duel-rotation` · JK2MP × 1, JK3MP × 1 · `RemoveTournamentLoser`. Tournament intermission moves the loser to spectator before the next challenger takes a slot.
+- unresolved · JK2MP × 1, JK3MP × 1 · `RemoveTournamentWinner`. Both MP games define winner removal. No live call located alongside loser rotation. Confirm alternate entry before mapping.
+- excluded · JK2MP × 1 · `G_RemapTeamShaders`. Disabled team shader remap body provides no active gameplay policy.
+- new `systems.entity-occupancy` · JK2MP × 1, JK2SP × 2, JK3MP × 1, JK3SP × 1 · `ClearAllInUse`, `G_EntitiesFree`, `PInUse2`. Slot clearing, availability and capacity checks condition allocation before an entity starts thinking.
+- excluded · JK2MP × 1, JK2SP × 3, JK3MP × 2, JK3SP × 2 · `BG_GetTime`, `game_export_t* QDECL GetGameAPI( game_import_t *import )`, `~CGEntCleaner`. Time, model storage, process cleanup and game export glue. Follow dispatched game functions for decisions.
+- excluded · JK3SP × 3 · `Collision`, `RagDollBegin`, `RagDollSettled`. Empty ragdoll callbacks leave positioning and impact responses to the active handlers.
+- excluded · JK2MP × 1, JK2SP × 1, JK3MP × 2, JK3SP × 2 · `DebugLine`, `DebugTraceForNPC`, `G_SecurityLogPrintf`, `PrintEntClassname`. Diagnostic lines, entity descriptions and security logs expose state without deciding the result.
+- new `combat.body-drag` · JK3SP × 1 · `G_BodyDragUpdate`. Ragdoll update checks the grab distance and breaks the victim link outside reach.
+- new `combat.ragdoll-response` · JK3SP × 4 · `EffectorCollision`, `G_RagAnimForPositioning`, `G_RagDoll`, `G_RagWantsHumanoidsOnly`. Rig eligibility, pose preparation and effector correction determine the transition from animated body to simulation.
+- new `npc.navigation-bootstrap` · JK3SP × 1 · `G_ConnectNavs`. Map navigation setup binds authored combat points and paths before NPC route selection.
+- new `world.mover-teams` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `G_FindTeams`. Level setup chains same-team movers and assigns their master before coordinated movement.
+- new `world.random-map-spawn` · JK3MP × 1, JK3SP × 1 · `G_GameSpawnRMGEntity`, `G_SpawnRMGEntity`. Random mission generation sends additional entity strings through spawn dispatch after ordinary map setup.
+- new `systems.level-startup` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `G_InitGame`, `InitGame`. Game initialization orders level state setup and world population before the frame loop.
+- new `systems.level-shutdown` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `G_ShutdownGame`, `ShutdownGame`. Shutdown releases level state and runs mode-specific cleanup independently of next-map selection.
+- new `systems.cvar-registration` · JK2MP × 1, JK2SP × 2, JK3MP × 1, JK3SP × 2 · `G_Cvar_Create`, `G_InitCvars`, `G_RegisterCvars`. Game startup installs defaults and flags before later changes are observed.
+- new `systems.legacy-fix-switches` · JK3MP × 4 · `CVU_FixRunWalkAnims`, `CVU_FixSaberMoveData`, `CVU_FixWeaponAttackAnim`, `UpdateLegacyFixesConfigstring`. OpenJK compatibility callbacks change shared animation or saber data and advertise fix settings. Compare separately with release defaults.
+- new `modes.match-identity` · JK3MP × 2 · `G_CacheGametype`, `G_CacheMapname`. Resolve level and gametype strings for match consumers before mode-specific checks.
+- new `bots.mass-removal` · JK3MP × 1 · `G_KickAllBots`. Server issues kick commands for bot slots as a group rather than choosing an individual replacement.
+- new `modes.intermission-camera` · JK2MP × 1, JK3MP × 1 · `FindIntermissionPoint`. Choose intermission origin, fallback spawn and target-facing view before applying the player pose.
+- supporting `mission.guilt-deadline` · JK2SP × 1, JK3SP × 1 · `G_PlayerGuiltDeath`. Campaign guilt deadline resolves delayed player death independently of the original friendly damage.
+- excluded · JK3MP × 21 · `G_ICARUS_GetFloat`, `G_ICARUS_Lerp2Start`, `_G_ROFF_NotetrackCallback`. Academy MP shared-buffer exports forward engine requests. Evaluate gameplay in the dispatched script, navigation and notetrack handlers.
+- new `mission.roff-event` · JK2MP × 1, JK3MP × 1 · `G_ROFF_NotetrackCallback`. Dispatch authored cues at a motion track frame independently of loading the path.
+- excluded · JK3MP × 1 · `G_PlayerHasCustomSkeleton`. Stub query supplies no per-model skeleton selection.
+- new `modes.dispenser-transfer` · JK3MP × 2 · `G_CanUseDispOn`, `G_UseDispenserOn`. Check recipient eligibility and grant health or ammunition on dispenser use.
+- new `modes.siege-repair` · JK3MP × 1 · `TryHeal`. Siege use checks which damaged targets the acting class can repair before restoring health.
+- new `network.scaled-health` · JK3MP × 1 · `G_ScaleNetHealth`. Scale high health totals for replicated display independently of authoritative damage.
+- new `presentation.speech-event` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `G_SpeechEvent`. Compare cinematic skip suppression with MP event forwarding before treating speech as ordinary sound.
+- new `world.hull-clearance` · JK2SP × 2, JK3MP × 2, JK3SP × 3 · `G_CheckInSolid`, `G_CheckInSolidTeleport`, `G_ExpandPointToBBox`. Overlap and teleport checks adjust placement or reject an obstructed hull.
+- supporting `world.use-trace` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 5 · `CanUseInfrontOf`, `G_IsTriggerUsable`, `ValidUseTarget`. Use dispatch checks facing, trigger flags and valid activation scripts before firing a target.
+- supporting `network.command-events` · JK2MP × 1, JK3MP × 1 · `G_AddPredictableEvent`. Queue a predictable event on player state before client event consumption.
+- supporting `presentation.effect-player` · JK2MP × 1, JK2SP × 9, JK3MP × 1, JK3SP × 11 · `G_PlayEffect`, `G_PlayEffect@6`, `G_StopEffect@2`. Effect requests select origins, directions or attached instances and stop matching playback.
+- new `presentation.world-sound` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `G_SoundAtLoc`, `G_SoundAtSpot`. World-space sounds use the supplied origin independently of moving actor emitters.
+- supporting `presentation.sound-tracking` · JK2MP × 2, JK3MP × 1 · `G_SoundTempEntity`, `GetTrackerEnt`. Sound dispatch selects positional events or tracking entities for playback and lifetime control.
+- new `presentation.camera-shake` · JK2MP × 1, JK3MP × 1 · `G_ScreenShake`. Emit shake intensity and duration for affected views independently of damage.
+- new `network.team-command` · JK2MP × 1, JK3MP × 1 · `G_TeamCommand`. Team filter selects the recipients of a server command before transport.
+- new `world.activation-state` · JK2SP × 5, JK3SP × 5 · `G_SetActiveState`, `SP_target_deactivate`, `target_deactivate_use`. Activation and deactivation targets toggle named entities for later use.
+- new `world.random-target` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `G_PickTarget`. Choose among matching target names and handle missing destinations before entity-specific activation.
+- new `presentation.bolt-surface-removal` · JK2SP × 2, JK3SP × 2 · `G_SetBoltSurfaceRemoval`, `removeBoltSurface`. Attachment removal updates model surface visibility separately from the damage decision.
+- new `systems.npc-client-storage` · JK3MP × 3 · `G_AllocateVehicleObject`, `G_CleanAllFakeClients`, `G_CreateFakeClient`. Manage backing client and vehicle objects for non-player entities across allocation and teardown.
+- excluded · JK2MP × 3, JK2SP × 3, JK3MP × 6, JK3SP × 4 · `G_BSPIndex`, `G_IconIndex`, `G_SoundSetIndex`. Resource name indexing and configstring lookup provide handles to gameplay callers.
+- excluded · JK2MP × 3, JK2SP × 4, JK3MP × 4, JK3SP × 3 · `G_ClearTrace`, `ShortestLineSegBewteen2LineSegs`, `tv`. Reusable trace, spatial query and vector helpers supply inputs. Consumers set the action and thresholds.
+- excluded · JK2SP × 1, JK3SP × 1 · `Svcmd_Use_f`. Developer console activation entry bypasses ordinary player interaction selection.
