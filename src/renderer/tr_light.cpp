@@ -2563,7 +2563,7 @@ static int R_ShadowMapGatherAtlasRequests( const viewDef_t *viewDef, const bool 
 			continue;
 		}
 		const int atlasDiv = idMath::ClampInt( 1, 2, classification.atlasDiv );
-		const int tileSize = R_ShadowMapProjectedTileSize( NULL, atlasDiv, atlasSize );
+		const int tileSize = R_ShadowMapProjectedTileSize( vLight, atlasDiv, atlasSize, false );
 		if ( tileSize <= 0 ) {
 			continue;
 		}

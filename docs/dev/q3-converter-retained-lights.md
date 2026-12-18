@@ -137,6 +137,28 @@ coverage use the renderer's alpha-tested shadow maps. Refreshing Yavin1b
 also regenerates the first map's shared model declarations through the
 native converter, checking ownership and retaining identical images.
 
+### Sun shadow resolution
+
+`r_shadowMapSunSize` sets the requested pixel width of each parallel-light
+cascade. Zero inherits `r_shadowMapSize`. Ordinary projectors and point lights
+keep their existing settings. The renderer can reduce tiles to fit the atlas.
+Yavin1b uses separate local and global passes, each with a 2×2 cascade block.
+The 4K Vulkan shortcuts request 2048 with `r_shadowMapAtlasSize 8192`.
+For an experimental 4096 setting, use a 16384 atlas on capable hardware.
+That depth atlas alone can consume 1 GiB. No map rebuild is required.
+
+Yavin1b Vulkan check, 2026-12-18. Each sample used 256 frames at 1904×1001
+with wind active and NPCs removed. The detailed shadow report confirmed
+four cascades at the listed sizes and point faces at 512. The 2048 atlas
+in the original profile reduced the inherited 1024 request to 512.
+
+| Sun tile | Atlas | Forest median GPU time | Overlook median GPU time |
+|---:|---:|---:|---:|
+| 512 | 2048 | 1.61 ms | 1.30 ms |
+| 1024 | 4096 | 1.69 ms | 1.38 ms |
+| 2048 | 8192 | 2.02 ms | 1.66 ms |
+| 4096 | 16384 | 3.30 ms | 2.80 ms |
+
 ### Software vegetation wind
 
 After publishing Yavin, `convert_yavin.py --q4 <root> --academy <GameData/base> vegetation`
