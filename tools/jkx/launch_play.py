@@ -47,6 +47,9 @@ WRAPPERS = {
     "Join-Multi.cmd": "join-ffa --4k --borderless --skip-roqs",
     "Start-Menu-4K.cmd": "menu --4k --borderless",
     "Start-Menu-4K-Vulkan.cmd": "menu --4k --borderless --vulkan-shadows",
+    "Start-Menu-4K-Vulkan-HDR.cmd": "menu --4k --borderless --vulkan-shadows --hdr-bloom",
+    "Start-Yavin1-4K-Vulkan-HDR.cmd": "yavin1 --4k --borderless --vulkan-shadows --hdr-bloom",
+    "Start-Yavin1b-4K-Vulkan-HDR.cmd": "yavin1b --4k --borderless --vulkan-shadows --hdr-bloom",
     "Start-Menu-Windowed.cmd": "menu --windowed",
     "Start-Kejim-Windowed.cmd": "kejim --windowed",
     "Start-Kejim-Demo-720p60.cmd": "kejim --record-720p60",
@@ -349,6 +352,12 @@ def launch_plan(args: argparse.Namespace) -> dict:
         # Two independent 2x2 cascade blocks can be live for the same sun.
         settings.update(r_renderApi="vulkan", r_useShadowMap=1, r_shadowMapCSM=1,
                         r_shadowMapSunSize=2048, r_shadowMapAtlasSize=8192)
+    if args.hdr_bloom:
+        # Scene HDR works on SDR displays too. Leave display output and player timing alone.
+        settings.update(r_hdrSceneTarget=1, r_hdrToneMap=1, r_hdrAutoExposure=0, r_hdrExposure=1,
+                        r_skipPostProcess=0, r_multiSamples=0, r_bloom=1, r_bloomMipCount=4,
+                        r_bloomSoftKnee=0.18, r_bloomThreshold=1.05, r_bloomIntensity=0.5,
+                        r_bloomRadius=1.55, g_weaponBloom=1)
     if args.skip_roqs:
         settings["com_skipLogoVideos"] = 1
         settings["com_skipModVideos"] = 1
@@ -513,6 +522,7 @@ def main() -> None:
     display.add_argument("--windowed", action="store_true", help="use a bordered window (1080p by default)")
     display.add_argument("--borderless", action="store_true", help="use a borderless desktop-sized window (default)")
     parser.add_argument("--vulkan-shadows", action="store_true", help="use Vulkan with cascaded shadow maps")
+    parser.add_argument("--hdr-bloom", action="store_true", help="enable scene HDR, tone mapping and weapon bloom")
     parser.add_argument("--skip-roqs", action="store_true", help="skip video clips and keep in-engine cinematics")
     resolution = parser.add_mutually_exclusive_group()
     resolution.add_argument("--4k", dest="uhd", action="store_true", help="request 3840x2160 at 100 percent render scale")
