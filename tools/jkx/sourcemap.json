@@ -56488,28 +56488,6 @@
     },
     {
       "disposition": "mapped",
-      "parent": "mission.score-crossfade",
-      "reason": "OpenJK builds the client mixer for both campaigns. S_UpdateBackgroundTrack updates the active and outgoing tracks and the inner update applies the fade volume.",
-      "evidence": "jkx-mission-source-inventory.md#reverse-mission-score-crossfade",
-      "definitions": [
-        "jk2sp/client/snd_dma.cpp:S_UpdateBackgroundTrack",
-        "jk2sp/client/snd_dma.cpp:S_UpdateBackgroundTrack_Actual",
-        "jk3sp/client/snd_dma.cpp:S_UpdateBackgroundTrack",
-        "jk3sp/client/snd_dma.cpp:S_UpdateBackgroundTrack_Actual"
-      ]
-    },
-    {
-      "disposition": "mapped",
-      "parent": "mission.score-exit",
-      "reason": "The shared SP music engine tests elapsed playback against authored exits and returns the transition and destination entry time.",
-      "evidence": "jkx-mission-source-inventory.md#reverse-mission-score-exit",
-      "definitions": [
-        "jk2sp/client/snd_music.cpp:Music_AllowedToTransition",
-        "jk3sp/client/snd_music.cpp:Music_AllowedToTransition"
-      ]
-    },
-    {
-      "disposition": "mapped",
       "parent": "presentation.character-choice",
       "reason": "OpenJK builds code/ui under JK2_MODE. Shared OpenJK UI_Init builds the species list even in JK2_MODE and registers a character cvar action. Count the compiled menu adapter only. Outcast's fixed Kyle campaign does not imply Academy customization.",
       "evidence": "jkx-presentation-source-inventory.md#scope-presentation-character-choice",
@@ -1016524,19 +1016502,48 @@
         "jk2sp": {
           "reference": "jkx-mission-source-inventory.md#reverse-mission-score-crossfade",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "mixed",
+              "notes": "The foreground and outgoing stream updates become Play, FadeCurrent and the stop deadlines consumed by Think. Q4 performs gain interpolation.",
+              "evidence": "jkx-mission-source-inventory.md#reverse-mission-score-crossfade",
+              "bindings": {
+                "client/snd_dma.cpp:S_UpdateBackgroundTrack": [
+                  "src/game/jkx/sp/script/Score.cpp:jkxScore::Play",
+                  "src/game/jkx/sp/script/Score.cpp:jkxScore::FadeCurrent",
+                  "src/game/jkx/sp/script/Score.cpp:jkxScore::Think"
+                ],
+                "client/snd_dma.cpp:S_UpdateBackgroundTrack_Actual": [
+                  "src/game/jkx/sp/script/Score.cpp:jkxScore::Play",
+                  "src/game/jkx/sp/script/Score.cpp:jkxScore::FadeCurrent"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "DynamicMusicUpdate requests Play directly or through PlayLoop. A failed start leaves the current channel audible. The successful path schedules the old channel for retirement.",
+              "evidence": "jkx-mission-source-inventory.md#reverse-mission-score-crossfade"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "Raven and OpenJK use a one-second linear gain ramp for ordinary changes. JKX alternates Q4 channels and FadeDB converts to gain before interpolation. The death cue starts at full volume in S_SwitchDynamicTracks, whereas Play fades every incoming cue up from -60 dB. The native loop also lacks the retail rewind overlap.",
+              "evidence": "jkx-mission-source-inventory.md#reverse-mission-score-crossfade"
+            }
           },
           "source": [
             "client/snd_dma.cpp:S_UpdateBackgroundTrack",
             "client/snd_dma.cpp:S_UpdateBackgroundTrack_Actual"
           ],
-          "notes": "OpenJK builds the client mixer for both campaigns. S_UpdateBackgroundTrack updates the active and outgoing tracks and the inner update applies the fade volume.",
-          "classification": "unresolved",
+          "notes": "OpenJK builds the client mixer for both campaigns. S_UpdateBackgroundTrack updates the active and outgoing tracks and the inner update applies the fade volume. Raven and OpenJK use a one-second linear gain ramp for ordinary changes. JKX alternates Q4 channels and FadeDB converts to gain before interpolation. The death cue starts at full volume in S_SwitchDynamicTracks, whereas Play fades every incoming cue up from -60 dB. The native loop also lacks the retail rewind overlap.",
+          "classification": "common",
           "status": {
-            "rule": "open"
-          }
+            "rule": "partial"
+          },
+          "owner": "src/game/jkx/sp/script/Score.cpp:jkxScore::Play",
+          "decisionOwner": "JKX",
+          "reviewed": [
+            "client/snd_dma.cpp:S_UpdateBackgroundTrack",
+            "client/snd_dma.cpp:S_UpdateBackgroundTrack_Actual"
+          ]
         },
         "jk2mp": {
           "reference": "jkx-mission-source-inventory.md#reverse-mission-score-crossfade",
@@ -1016550,19 +1016557,48 @@
         "jk3sp": {
           "reference": "jkx-mission-source-inventory.md#reverse-mission-score-crossfade",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "mixed",
+              "notes": "The foreground and outgoing stream updates become Play, FadeCurrent and the stop deadlines consumed by Think. Q4 performs gain interpolation.",
+              "evidence": "jkx-mission-source-inventory.md#reverse-mission-score-crossfade",
+              "bindings": {
+                "client/snd_dma.cpp:S_UpdateBackgroundTrack": [
+                  "src/game/jkx/sp/script/Score.cpp:jkxScore::Play",
+                  "src/game/jkx/sp/script/Score.cpp:jkxScore::FadeCurrent",
+                  "src/game/jkx/sp/script/Score.cpp:jkxScore::Think"
+                ],
+                "client/snd_dma.cpp:S_UpdateBackgroundTrack_Actual": [
+                  "src/game/jkx/sp/script/Score.cpp:jkxScore::Play",
+                  "src/game/jkx/sp/script/Score.cpp:jkxScore::FadeCurrent"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "DynamicMusicUpdate requests Play directly or through PlayLoop. A failed start leaves the current channel audible. The successful path schedules the old channel for retirement.",
+              "evidence": "jkx-mission-source-inventory.md#reverse-mission-score-crossfade"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "Raven and OpenJK use a one-second linear gain ramp for ordinary changes. JKX alternates Q4 channels and FadeDB converts to gain before interpolation. The death cue starts at full volume in S_SwitchDynamicTracks, whereas Play fades every incoming cue up from -60 dB. The native loop also lacks the retail rewind overlap.",
+              "evidence": "jkx-mission-source-inventory.md#reverse-mission-score-crossfade"
+            }
           },
           "source": [
             "client/snd_dma.cpp:S_UpdateBackgroundTrack",
             "client/snd_dma.cpp:S_UpdateBackgroundTrack_Actual"
           ],
-          "notes": "OpenJK builds the client mixer for both campaigns. S_UpdateBackgroundTrack updates the active and outgoing tracks and the inner update applies the fade volume.",
-          "classification": "unresolved",
+          "notes": "OpenJK builds the client mixer for both campaigns. S_UpdateBackgroundTrack updates the active and outgoing tracks and the inner update applies the fade volume. Raven and OpenJK use a one-second linear gain ramp for ordinary changes. JKX alternates Q4 channels and FadeDB converts to gain before interpolation. The death cue starts at full volume in S_SwitchDynamicTracks, whereas Play fades every incoming cue up from -60 dB. The native loop also lacks the retail rewind overlap.",
+          "classification": "common",
           "status": {
-            "rule": "open"
-          }
+            "rule": "partial"
+          },
+          "owner": "src/game/jkx/sp/script/Score.cpp:jkxScore::Play",
+          "decisionOwner": "JKX",
+          "reviewed": [
+            "client/snd_dma.cpp:S_UpdateBackgroundTrack",
+            "client/snd_dma.cpp:S_UpdateBackgroundTrack_Actual"
+          ]
         },
         "jk3mp": {
           "reference": "jkx-mission-source-inventory.md#reverse-mission-score-crossfade",
@@ -1016573,7 +1016609,761 @@
           },
           "excluded": "Academy MP map music does not run G_DynamicMusicUpdate."
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "mission",
+          "responsibility": "score-crossfade",
+          "id": "mission.score-crossfade.sp.decision",
+          "mode": "sp",
+          "label": "Crossfade dynamic track transitions",
+          "relationship": "common",
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/sp/script/Score.cpp:jkxScore::Play",
+              "descriptor": {
+                "file": "src/game/jkx/sp/script/Score.cpp",
+                "function": "jkxScore::Play",
+                "usr": "c:@S@jkxScore@F@Play#*1C#I#I#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 126,
+                "column": 1,
+                "endLine": 168,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "72bd12896a4422f4cf75da67f33f2c4d4910506a35fd9b8f4a94281673f0300b",
+                "structure": "d03f3611ff14f3dae7ccc6f5ec79b1ffc0427e9f79d7e2479c13586ed904f2b2",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "name",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FindSound",
+                    "usr": "c:@S@idDeclManager@F@FindSound#*1C#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "declManager",
+                    "usr": "c:@declManager"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "name",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "shader",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "volume",
+                    "usr": "c:@SA@soundShaderParms_t@FI@volume"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetParms",
+                    "usr": "c:@S@idSoundShader@F@GetParms#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "shader",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Warning",
+                    "usr": "c:@S@idGameLocal@F@Warning#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "name",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "nextCheck",
+                    "usr": "c:@S@jkxScore@FI@nextCheck"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "channel",
+                    "usr": "c:@S@jkxScore@FI@channel"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "StopSound",
+                    "usr": "c:@S@idEntity@F@StopSound#I#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Channel",
+                    "usr": "c:@S@jkxScore@F@Channel#I#S"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "nextChannel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "stopTimes",
+                    "usr": "c:@S@jkxScore@FI@stopTimes"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "nextChannel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "diversity",
+                    "usr": "c:@S@refSound_t@FI@diversity"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "refSound",
+                    "usr": "c:@S@idEntity@FI@refSound"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "offset",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "offset",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duration",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "diversity",
+                    "usr": "c:@S@refSound_t@FI@diversity"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "refSound",
+                    "usr": "c:@S@idEntity@FI@refSound"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "seek",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "offset",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duration",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SSF_GLOBAL",
+                    "usr": "c:sound.h@SSF_GLOBAL"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SSF_MUSIC",
+                    "usr": "c:sound.h@SSF_MUSIC"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SSF_NO_OCCLUSION",
+                    "usr": "c:sound.h@SSF_NO_OCCLUSION"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "seek",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "flags",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SSF_NO_RANDOMSTART",
+                    "usr": "c:sound.h@SSF_NO_RANDOMSTART"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "StartSoundShader",
+                    "usr": "c:@S@idEntity@F@StartSoundShader#*1$@S@idSoundShader#I#I#b#*I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "shader",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Channel",
+                    "usr": "c:@S@jkxScore@F@Channel#I#S"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "nextChannel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "flags",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "length",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "diversity",
+                    "usr": "c:@S@refSound_t@FI@diversity"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "refSound",
+                    "usr": "c:@S@idEntity@FI@refSound"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "oldDiversity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "started",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "length",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "StopSound",
+                    "usr": "c:@S@idEntity@F@StopSound#I#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Channel",
+                    "usr": "c:@S@jkxScore@F@Channel#I#S"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "nextChannel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "nextCheck",
+                    "usr": "c:@S@jkxScore@FI@nextCheck"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FadeCurrent",
+                    "usr": "c:@S@jkxScore@F@FadeCurrent#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "channel",
+                    "usr": "c:@S@jkxScore@FI@channel"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "nextChannel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "EmitterForIndex",
+                    "usr": "c:@S@idSoundSystem@F@EmitterForIndex#I#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "soundSystem",
+                    "usr": "c:@soundSystem"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetSoundEmitter",
+                    "usr": "c:@S@idEntity@F@GetSoundEmitter#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "emitter",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FadeSound",
+                    "usr": "c:@S@idSoundEmitter@F@FadeSound#I#f#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "emitter",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Channel",
+                    "usr": "c:@S@jkxScore@F@Channel#I#S"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "channel",
+                    "usr": "c:@S@jkxScore@FI@channel"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FadeSound",
+                    "usr": "c:@S@idSoundEmitter@F@FadeSound#I#f#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "emitter",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Channel",
+                    "usr": "c:@S@jkxScore@F@Channel#I#S"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "channel",
+                    "usr": "c:@S@jkxScore@FI@channel"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Set",
+                    "usr": "c:@S@idDict@F@Set#*1C#S0_#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "name",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetCVarBool",
+                    "usr": "c:@S@idCVarSystem@F@GetCVarBool#*1C#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cvarSystem",
+                    "usr": "c:@cvarSystem"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "name",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "length",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "offset",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "volume",
+                    "usr": "c:@SA@soundShaderParms_t@FI@volume"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetParms",
+                    "usr": "c:@S@idSoundShader@F@GetParms#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "shader",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/sp/script/Score.cpp:jkxScore::FadeCurrent",
+              "descriptor": {
+                "file": "src/game/jkx/sp/script/Score.cpp",
+                "function": "jkxScore::FadeCurrent",
+                "usr": "c:@S@jkxScore@F@FadeCurrent#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 118,
+                "column": 1,
+                "endLine": 124,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "ab851a5ecc258501cb496c5fb55d5951ddf46b8ca9d26430ad30092288110819",
+                "structure": "807aac4d4e56e6e489b9379b9d1847e46896fdbea402e203d1f5e2abbdccd483",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "EmitterForIndex",
+                    "usr": "c:@S@idSoundSystem@F@EmitterForIndex#I#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "soundSystem",
+                    "usr": "c:@soundSystem"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetSoundEmitter",
+                    "usr": "c:@S@idEntity@F@GetSoundEmitter#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "emitter",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "CurrentlyPlaying",
+                    "usr": "c:@S@idSoundEmitter@F@CurrentlyPlaying#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "emitter",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Channel",
+                    "usr": "c:@S@jkxScore@F@Channel#I#S"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "channel",
+                    "usr": "c:@S@jkxScore@FI@channel"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FadeSound",
+                    "usr": "c:@S@idSoundEmitter@F@FadeSound#I#f#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "emitter",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Channel",
+                    "usr": "c:@S@jkxScore@F@Channel#I#S"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "channel",
+                    "usr": "c:@S@jkxScore@FI@channel"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "stopTimes",
+                    "usr": "c:@S@jkxScore@FI@stopTimes"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "channel",
+                    "usr": "c:@S@jkxScore@FI@channel"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SCORE_FADE",
+                    "usr": "c:Score.cpp@SCORE_FADE"
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/sp/script/Score.cpp:jkxScore::Think",
+              "descriptor": {
+                "file": "src/game/jkx/sp/script/Score.cpp",
+                "function": "jkxScore::Think",
+                "usr": "c:@S@jkxScore@F@Think#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 334,
+                "column": 1,
+                "endLine": 354,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "74e263b071b654c23e4545b3988f97b3f89b0fea39660f6ea56b86e0d8cea962",
+                "structure": "f96cf4e92d625c06f8cbc7805f05564c463eecf322b2174e789c97076eb26145",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "isNewFrame",
+                    "usr": "c:@S@idGameLocal@FI@isNewFrame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "stopTimes",
+                    "usr": "c:@S@jkxScore@FI@stopTimes"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "stopTimes",
+                    "usr": "c:@S@jkxScore@FI@stopTimes"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "StopSound",
+                    "usr": "c:@S@idEntity@F@StopSound#I#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Channel",
+                    "usr": "c:@S@jkxScore@F@Channel#I#S"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "stopTimes",
+                    "usr": "c:@S@jkxScore@FI@stopTimes"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "nextCheck",
+                    "usr": "c:@S@jkxScore@FI@nextCheck"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "nextCheck",
+                    "usr": "c:@S@jkxScore@FI@nextCheck"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SCORE_POLL",
+                    "usr": "c:Score.cpp@SCORE_POLL"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetLocalPlayer",
+                    "usr": "c:@S@idGameLocal@F@GetLocalPlayer#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FindEntityDefDict",
+                    "usr": "c:@S@idGameLocal@F@FindEntityDefDict#*1C#b#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "profile",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "DynamicMusicUpdate",
+                    "usr": "c:@S@jkxScore@F@DynamicMusicUpdate#&1$@S@idDict#&1$@S@idPlayer#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "profile",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Publish",
+                    "usr": "c:@S@jkxScore@F@Publish#"
+                  }
+                ]
+              }
+            }
+          ],
+          "jk2": [
+            {
+              "symbol": "client/snd_dma.cpp:S_UpdateBackgroundTrack"
+            },
+            {
+              "symbol": "client/snd_dma.cpp:S_UpdateBackgroundTrack_Actual"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "client/snd_dma.cpp:S_UpdateBackgroundTrack"
+            },
+            {
+              "symbol": "client/snd_dma.cpp:S_UpdateBackgroundTrack_Actual"
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "mission.score-exit",
@@ -1016586,18 +1017376,41 @@
         "jk2sp": {
           "reference": "jkx-mission-source-inventory.md#reverse-mission-score-exit",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "split",
+              "notes": "The retail cue query returns both transition and entry time. PassedExit chooses the index and DynamicMusicUpdate reads the converted destination and offset.",
+              "evidence": "jkx-mission-source-inventory.md#reverse-mission-score-exit",
+              "bindings": {
+                "client/snd_music.cpp:Music_AllowedToTransition": [
+                  "src/game/jkx/sp/script/Score.cpp:jkxScore::PassedExit",
+                  "src/game/jkx/sp/script/Score.cpp:jkxScore::DynamicMusicUpdate"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "WorldSpawn starts the campaign score and Think polls DynamicMusicUpdate. It checks simulated track phase in place of the MP3 playback cursor.",
+              "evidence": "jkx-mission-source-inventory.md#reverse-mission-score-exit"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "DynamicMusicUpdate consumes PassedExit and reads the cue and destination offset from the map profile. Both Raven releases and OpenJK accept a marker up to 300 ms ahead or behind playback to tolerate slow frames. JKX selects the most recent past marker by simulation time, including across a loop seam. At 100 ms before an isolated marker only Raven and OpenJK admit it.",
+              "evidence": "jkx-mission-source-inventory.md#reverse-mission-score-exit"
+            }
           },
           "source": [
             "client/snd_music.cpp:Music_AllowedToTransition"
           ],
-          "notes": "The shared SP music engine tests elapsed playback against authored exits and returns the transition and destination entry time.",
-          "classification": "unresolved",
+          "notes": "The shared SP music engine tests elapsed playback against authored exits and returns the transition and destination entry time. DynamicMusicUpdate consumes PassedExit and reads the cue and destination offset from the map profile. Both Raven releases and OpenJK accept a marker up to 300 ms ahead or behind playback to tolerate slow frames. JKX selects the most recent past marker by simulation time, including across a loop seam. At 100 ms before an isolated marker only Raven and OpenJK admit it.",
+          "classification": "common",
           "status": {
-            "rule": "open"
-          }
+            "rule": "partial"
+          },
+          "owner": "src/game/jkx/sp/script/Score.cpp:jkxScore::PassedExit",
+          "decisionOwner": "JKX",
+          "reviewed": [
+            "client/snd_music.cpp:Music_AllowedToTransition"
+          ]
         },
         "jk2mp": {
           "reference": "jkx-mission-source-inventory.md#reverse-mission-score-exit",
@@ -1016611,18 +1017424,41 @@
         "jk3sp": {
           "reference": "jkx-mission-source-inventory.md#reverse-mission-score-exit",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "split",
+              "notes": "The retail cue query returns both transition and entry time. PassedExit chooses the index and DynamicMusicUpdate reads the converted destination and offset.",
+              "evidence": "jkx-mission-source-inventory.md#reverse-mission-score-exit",
+              "bindings": {
+                "client/snd_music.cpp:Music_AllowedToTransition": [
+                  "src/game/jkx/sp/script/Score.cpp:jkxScore::PassedExit",
+                  "src/game/jkx/sp/script/Score.cpp:jkxScore::DynamicMusicUpdate"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "WorldSpawn starts the campaign score and Think polls DynamicMusicUpdate. It checks simulated track phase in place of the MP3 playback cursor.",
+              "evidence": "jkx-mission-source-inventory.md#reverse-mission-score-exit"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "DynamicMusicUpdate consumes PassedExit and reads the cue and destination offset from the map profile. Both Raven releases and OpenJK accept a marker up to 300 ms ahead or behind playback to tolerate slow frames. JKX selects the most recent past marker by simulation time, including across a loop seam. At 100 ms before an isolated marker only Raven and OpenJK admit it.",
+              "evidence": "jkx-mission-source-inventory.md#reverse-mission-score-exit"
+            }
           },
           "source": [
             "client/snd_music.cpp:Music_AllowedToTransition"
           ],
-          "notes": "The shared SP music engine tests elapsed playback against authored exits and returns the transition and destination entry time.",
-          "classification": "unresolved",
+          "notes": "The shared SP music engine tests elapsed playback against authored exits and returns the transition and destination entry time. DynamicMusicUpdate consumes PassedExit and reads the cue and destination offset from the map profile. Both Raven releases and OpenJK accept a marker up to 300 ms ahead or behind playback to tolerate slow frames. JKX selects the most recent past marker by simulation time, including across a loop seam. At 100 ms before an isolated marker only Raven and OpenJK admit it.",
+          "classification": "common",
           "status": {
-            "rule": "open"
-          }
+            "rule": "partial"
+          },
+          "owner": "src/game/jkx/sp/script/Score.cpp:jkxScore::PassedExit",
+          "decisionOwner": "JKX",
+          "reviewed": [
+            "client/snd_music.cpp:Music_AllowedToTransition"
+          ]
         },
         "jk3mp": {
           "reference": "jkx-mission-source-inventory.md#reverse-mission-score-exit",
@@ -1016633,7 +1017469,1133 @@
           },
           "excluded": "Academy MP map music does not run G_DynamicMusicUpdate."
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "mission",
+          "responsibility": "score-exit",
+          "id": "mission.score-exit.sp.decision",
+          "mode": "sp",
+          "label": "Admit a transition at an authored cue",
+          "relationship": "common",
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/sp/script/Score.cpp:jkxScore::PassedExit",
+              "descriptor": {
+                "file": "src/game/jkx/sp/script/Score.cpp",
+                "function": "jkxScore::PassedExit",
+                "usr": "c:@S@jkxScore@F@PassedExit#&1$@S@idDict#*1C#1",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 199,
+                "column": 1,
+                "endLine": 220,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "25d44c5ba9daa22115596588f79d4c286a8557caded597d68064c4aaed8bdead",
+                "structure": "ce3c3b28b1eea57c9cc497f4301c819a85cb53175c4415e6fe6afe2ee0a2dac1",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "phaseDuration",
+                    "usr": "c:@S@jkxScore@FI@phaseDuration"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "phaseStart",
+                    "usr": "c:@S@jkxScore@FI@phaseStart"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "phaseOffset",
+                    "usr": "c:@S@jkxScore@FI@phaseOffset"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "elapsed",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "phaseDuration",
+                    "usr": "c:@S@jkxScore@FI@phaseDuration"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ClampInt",
+                    "usr": "c:@S@idMath"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "profile",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "track",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "index",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "count",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "index",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "profile",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "track",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "index",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "marker",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "marker",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "phaseDuration",
+                    "usr": "c:@S@jkxScore@FI@phaseDuration"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "phase",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "phaseDuration",
+                    "usr": "c:@S@jkxScore@FI@phaseDuration"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "marker",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "phaseDuration",
+                    "usr": "c:@S@jkxScore@FI@phaseDuration"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "markerAge",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "elapsed",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "markerAge",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "age",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "age",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "markerAge",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "closest",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "index",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "closest",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/sp/script/Score.cpp:jkxScore::DynamicMusicUpdate",
+              "descriptor": {
+                "file": "src/game/jkx/sp/script/Score.cpp",
+                "function": "jkxScore::DynamicMusicUpdate",
+                "usr": "c:@S@jkxScore@F@DynamicMusicUpdate#&1$@S@idDict#&1$@S@idPlayer#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 230,
+                "column": 1,
+                "endLine": 325,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "4e13d7fd3b017a61552476aadc8a57693c78481eafd779ce52bcd52f62520e1c",
+                "structure": "3fb7e2a490d7bf09d021233902b0d371a087a2f4cb7c63a88df51b7fd6c0ebd3",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idStr",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ToLower",
+                    "usr": "c:@S@idStr@F@ToLower#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "request",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Icmpn",
+                    "usr": "c:@S@idStr@F@Icmpn#*1C#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "request",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "StripLeading",
+                    "usr": "c:@S@idStr@F@StripLeading#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "request",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@S@idStr@F@operator=#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "request",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "state",
+                    "usr": "c:@S@jkxScore@FI@state"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SCORE_DEAD_SILENCE",
+                    "usr": "c:@E@scoreState_t@SCORE_DEAD_SILENCE"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "state",
+                    "usr": "c:@S@jkxScore@FI@state"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SCORE_DEATH",
+                    "usr": "c:@E@scoreState_t@SCORE_DEATH"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "finishTime",
+                    "usr": "c:@S@jkxScore@FI@finishTime"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FadeCurrent",
+                    "usr": "c:@S@jkxScore@F@FadeCurrent#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "state",
+                    "usr": "c:@S@jkxScore@FI@state"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SCORE_DEAD_SILENCE",
+                    "usr": "c:@E@scoreState_t@SCORE_DEAD_SILENCE"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator==",
+                    "usr": "c:@F@operator==#&1$@S@idStr#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "request",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Play",
+                    "usr": "c:@S@jkxScore@F@Play#*1C#I#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "profile",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "state",
+                    "usr": "c:@S@jkxScore@FI@state"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SCORE_DEATH",
+                    "usr": "c:@E@scoreState_t@SCORE_DEATH"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "finishTime",
+                    "usr": "c:@S@jkxScore@FI@finishTime"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "profile",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsEmpty",
+                    "usr": "c:@S@idStr@F@IsEmpty#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "overrideCue",
+                    "usr": "c:@S@jkxScore@FI@overrideCue"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "state",
+                    "usr": "c:@S@jkxScore@FI@state"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SCORE_OVERRIDE",
+                    "usr": "c:@E@scoreState_t@SCORE_OVERRIDE"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator!=",
+                    "usr": "c:@F@operator!=#&1$@S@idStr#*1C#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "overrideCue",
+                    "usr": "c:@S@jkxScore@FI@overrideCue"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Play",
+                    "usr": "c:@S@jkxScore@F@Play#*1C#I#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator const char *",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "overrideCue",
+                    "usr": "c:@S@jkxScore@FI@overrideCue"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "state",
+                    "usr": "c:@S@jkxScore@FI@state"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SCORE_OVERRIDE",
+                    "usr": "c:@E@scoreState_t@SCORE_OVERRIDE"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator==",
+                    "usr": "c:@F@operator==#&1$@S@idStr#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "request",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "warnedBoss",
+                    "usr": "c:@S@jkxScore@FI@warnedBoss"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Warning",
+                    "usr": "c:@S@idGameLocal@F@Warning#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "warnedBoss",
+                    "usr": "c:@S@jkxScore@FI@warnedBoss"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@S@idStr@F@operator=#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "request",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator!=",
+                    "usr": "c:@F@operator!=#&1$@S@idStr#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "request",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator!=",
+                    "usr": "c:@F@operator!=#&1$@S@idStr#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "request",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator!=",
+                    "usr": "c:@F@operator!=#&1$@S@idStr#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "request",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator!=",
+                    "usr": "c:@F@operator!=#&1$@S@idStr#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "request",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Warning",
+                    "usr": "c:@S@idGameLocal@F@Warning#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c_str",
+                    "usr": "c:@S@idStr@F@c_str#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "request",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Set",
+                    "usr": "c:@S@idDict@F@Set#*1C#S0_#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@S@idStr@F@operator=#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "request",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator==",
+                    "usr": "c:@F@operator==#&1$@S@idStr#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "request",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "dmBeatTime",
+                    "usr": "c:@S@jkxScore@FI@dmBeatTime"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "dmBeatTime",
+                    "usr": "c:@S@jkxScore@FI@dmBeatTime"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "threat",
+                    "usr": "c:@S@jkxScore@FI@threat"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "HostileThreat",
+                    "usr": "c:@S@jkxScore@F@HostileThreat#&1$@S@idPlayer#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@S@idStr@F@operator=#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "request",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "threat",
+                    "usr": "c:@S@jkxScore@FI@threat"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator==",
+                    "usr": "c:@F@operator==#&1$@S@idStr#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "request",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "state",
+                    "usr": "c:@S@jkxScore@FI@state"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SCORE_ACTION",
+                    "usr": "c:@E@scoreState_t@SCORE_ACTION"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PlayLoop",
+                    "usr": "c:@S@jkxScore@F@PlayLoop#*1C#I#I#$@E@scoreState_t#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "profile",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "profile",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SCORE_ACTION",
+                    "usr": "c:@E@scoreState_t@SCORE_ACTION"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "state",
+                    "usr": "c:@S@jkxScore@FI@state"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SCORE_TRANSITION",
+                    "usr": "c:@E@scoreState_t@SCORE_TRANSITION"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "finishTime",
+                    "usr": "c:@S@jkxScore@FI@finishTime"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsEmpty",
+                    "usr": "c:@S@idStr@F@IsEmpty#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "destination",
+                    "usr": "c:@S@jkxScore@FI@destination"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FadeCurrent",
+                    "usr": "c:@S@jkxScore@F@FadeCurrent#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "state",
+                    "usr": "c:@S@jkxScore@FI@state"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SCORE_SILENCE",
+                    "usr": "c:@E@scoreState_t@SCORE_SILENCE"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PlayLoop",
+                    "usr": "c:@S@jkxScore@F@PlayLoop#*1C#I#I#$@E@scoreState_t#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator const char *",
+                    "usr": "c:@S@jkxScore@F@PlayLoop#*1C#I#I#$@E@scoreState_t#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "destination",
+                    "usr": "c:@S@jkxScore@FI@destination"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "profile",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entryOffset",
+                    "usr": "c:@S@jkxScore@FI@entryOffset"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SCORE_EXPLORE",
+                    "usr": "c:@E@scoreState_t@SCORE_EXPLORE"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "state",
+                    "usr": "c:@S@jkxScore@FI@state"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SCORE_ACTION",
+                    "usr": "c:@E@scoreState_t@SCORE_ACTION"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "state",
+                    "usr": "c:@S@jkxScore@FI@state"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SCORE_EXPLORE",
+                    "usr": "c:@E@scoreState_t@SCORE_EXPLORE"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator==",
+                    "usr": "c:@F@operator==#&1$@S@idStr#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "request",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SCORE_STATES",
+                    "usr": "c:Score.cpp@SCORE_STATES"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "state",
+                    "usr": "c:@S@jkxScore@FI@state"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PassedExit",
+                    "usr": "c:@S@jkxScore@F@PassedExit#&1$@S@idDict#*1C#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "profile",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "track",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "marker",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idStr",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "profile",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "track",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "marker",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Play",
+                    "usr": "c:@S@jkxScore@F@Play#*1C#I#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator const char *",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cue",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@S@idStr@F@operator=#*1C#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "destination",
+                    "usr": "c:@S@jkxScore@FI@destination"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "profile",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "track",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "marker",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entryOffset",
+                    "usr": "c:@S@jkxScore@FI@entryOffset"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "profile",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "track",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "marker",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "finishTime",
+                    "usr": "c:@S@jkxScore@FI@finishTime"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "profile",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "track",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "marker",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "state",
+                    "usr": "c:@S@jkxScore@FI@state"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SCORE_TRANSITION",
+                    "usr": "c:@E@scoreState_t@SCORE_TRANSITION"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "profile",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "track",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator==",
+                    "usr": "c:@F@operator==#&1$@S@idStr#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "request",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "state",
+                    "usr": "c:@S@jkxScore@FI@state"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SCORE_SILENCE",
+                    "usr": "c:@E@scoreState_t@SCORE_SILENCE"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FadeCurrent",
+                    "usr": "c:@S@jkxScore@F@FadeCurrent#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "state",
+                    "usr": "c:@S@jkxScore@FI@state"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SCORE_SILENCE",
+                    "usr": "c:@E@scoreState_t@SCORE_SILENCE"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "state",
+                    "usr": "c:@S@jkxScore@FI@state"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SCORE_EXPLORE",
+                    "usr": "c:@E@scoreState_t@SCORE_EXPLORE"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PlayLoop",
+                    "usr": "c:@S@jkxScore@F@PlayLoop#*1C#I#I#$@E@scoreState_t#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "profile",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "profile",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SCORE_EXPLORE",
+                    "usr": "c:@E@scoreState_t@SCORE_EXPLORE"
+                  }
+                ]
+              }
+            }
+          ],
+          "jk2": [
+            {
+              "symbol": "client/snd_music.cpp:Music_AllowedToTransition"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "client/snd_music.cpp:Music_AllowedToTransition"
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "mission.score-start",
