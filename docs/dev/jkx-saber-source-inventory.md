@@ -4223,3 +4223,361 @@ A bounce with no actor damage needs its own hilt sound choice.
 - **JK3MP** · uncertain · check whether MP player or NPC handlers play a hilt collision sound on walls under campaign conditions.
 
 Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+## Retail-first implementation review
+
+Source comparison against `3f31f11e2`. Each block names the primary implementation under review. The linked scope lists the retail functions and variant exclusions. A primary owner does not establish a one-to-one binding for every helper. Runtime tests and unconfirmed axes remain separate.
+
+### Implementation saber-activation
+
+[Activate or suppress individual blades](#scope-saber-activation)
+
+- **JK3SP** · partial · `saber.activation.sp.owner1` · `src/game/jkx/jk3sp/weapon/Saber.inl:SaberCommandJK3`. The saber console path updates individual blade masks. Unconditional mask writes need checking against manual-deactivation restrictions.
+- **JK3MP** · partial · `saber.activation.mp.owner2` · `src/game/jkx/jk3mp/SaberLoadout.inl:SetSecondBlade`. CyclePairedSaber and ReadSabersJK3MP call SetSecondBlade to switch the paired mask. Arbitrary per-blade activation is separate.
+
+### Implementation saber-active-hilt
+
+[Select the active hilt for gameplay queries](#scope-saber-active-hilt)
+
+- **JK3MP** · partial · `saber.active-hilt.mp.owner1` · `src/game/jkx/jk3sp/weapon/Saber.inl:EquippedSaber`. PresentAdditionalBlades uses EquippedSaber for both slots, admitting mp_sabers on a network player. Other speed and attack consumers require separate comparison.
+
+### Implementation saber-backflip-attack
+
+[Select a backward acrobatic attack](#scope-saber-backflip-attack)
+
+- **JK3SP, JK3MP** · missing. SelectSpecial covers aerial flips and a strong forward leap. A backflip movement pose does not request the dedicated backward saber attack in either selection branch.
+
+### Implementation saber-blade-length
+
+[Advance blade extension and retraction](#scope-saber-blade-length)
+
+- **JK3MP** · partial · `saber.blade-length.mp.owner1` · `src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::CurrentBladeLength`. SetBladeTravel and CurrentBladeLength advance an extension fraction used by PresentBlade. The extra blades share this clock instead of independent desired lengths.
+
+### Implementation saber-broken-knockdown
+
+[Disarm a player after a broken parry](#scope-saber-broken-knockdown)
+
+- **JK3MP** · missing. The MP blade contact path can request a broken reaction. It has no matching power and recent swing test that ejects the held hilt on a broken parry.
+
+### Implementation saber-campaign-hilt-selection
+
+[Apply initial campaign hilt choices](#scope-saber-campaign-hilt-selection)
+
+- **JK3SP** · partial · `saber.campaign-hilt-selection.sp.owner1` · `src/game/jkx/jk3sp/weapon/Saber.inl:InitSabers`. Think invokes InitSabers for an owner without sab_primary and passes both campaign cvars through SetSaber. Item replacement and invalid fallback semantics remain to check.
+
+### Implementation saber-cinematic-control
+
+[Protect cinematic saber actions](#scope-saber-cinematic-control)
+
+- **JK3SP** · open. Script control blocks AdjustAttackJK3. Check both combatants in the shared contact resolver for cinematic pose-specific exceptions independent of input suppression.
+
+### Implementation saber-configuration-command
+
+[Change equipped hilts and colors](#scope-saber-configuration-command)
+
+- **JK2SP** · partial · `saber.configuration-command.sp.owner1` · `src/game/jkx/weapon/WeaponSaber.cpp:SaberCommand`. RegisterCommands routes saberColor to SaberCommand, which updates the Outcast color cvar. Verify validation and named-color conversion.
+- **JK3SP** · partial · `saber.configuration-command.sp.owner2` · `src/game/jkx/jk3sp/weapon/Saber.inl:SaberCommandJK3`. SaberCommandJK3 routes equipment, blade mask and color edits to the active campaign actor. Confirm removal and invalid color behavior.
+- **JK3MP** · partial · `saber.configuration-command.mp.owner3` · `src/game/jkx/jk3mp/SaberLoadout.inl:SpawnSabersJK3MP`. SpawnToPoint accepts userinfo hilts and colors via SpawnSabersJK3MP. The selection binds only legal pairs. WP_SaberSetColor has no proven direct retail MP caller.
+
+### Implementation saber-dead-hilt
+
+[Simulate a discarded multiplayer hilt](#scope-saber-dead-hilt)
+
+- **JK2MP, JK3MP** · open. Campaign LooseSaber is a separate lifetime. Trace MP owner death and independent hilt disposal through RunSaberThrow before comparing DeadSaberThink.
+
+### Implementation saber-drop-command
+
+[Drop carried sabers on command](#scope-saber-drop-command)
+
+- **JK3SP** · missing. RegisterCommands exposes saber configuration, color, blade and cycle commands, without a Cmd_SaberDrop_f entry. Combat DropHilt has no equivalent command request.
+
+### Implementation saber-dual-mirror
+
+[Substitute an opposed dual attack](#scope-saber-dual-mirror)
+
+- **JK3SP** · partial · `saber.dual-mirror.sp.owner1` · `src/game/jkx/jk3sp/weapon/Saber.inl:DualAttackJK3`. StartMove can substitute LS_DUAL_LR or LS_DUAL_FB when hostile actors are within 150 units on opposite sides and noMirrorAttacks permits it. Compare exact target filters.
+- **JK3MP** · missing. The dual mirror lookup is Academy SP only and scans idAI. No predicted client-pair mirror substitution exists in the MP selection path.
+
+### Implementation saber-fall-sound
+
+[Select a dropped hilt landing sound](#scope-saber-fall-sound)
+
+- **JK3SP** · open. DropHilt and loose hilt motion exist. Verify the ground hit selects a per-hilt fall sample separately from generic contact sound.
+
+### Implementation saber-grapple
+
+[Initiate and pair a grapple](#scope-saber-grapple)
+
+- **JK3SP, JK3MP** · missing. BeginKyleGrab is a named NPC action. Neither player special selection nor the MP punch path requests the player-initiated melee grapple and victim pair.
+
+### Implementation saber-guard-eligibility
+
+[Open and clear defensive saber state](#scope-saber-guard-eligibility)
+
+- **JK3SP** · partial · `saber.guard-eligibility.sp.owner1` · `src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::CanGuardHeldBlade`. CanGuardHeldBlade checks weapon state, flight, owner and visibility before accepting a guard. Obsolete directional block expiry still requires comparison.
+
+### Implementation saber-hilt-pickup
+
+[Copy and collect a dropped saber profile](#scope-saber-hilt-pickup)
+
+- **JK3SP** · open. LooseSaber::Take restores the owner flight record. Verify other actors can exchange hilt profiles and preserve item values before mapping Pickup_Saber.
+
+### Implementation saber-inverted-attack
+
+[Attack from an inverted pose](#scope-saber-inverted-attack)
+
+- **JK3SP** · missing. SelectSpecial checks target and takeoff windows but has no hanging upside-down replacement attack.
+
+### Implementation saber-kick-contact
+
+[Resolve kick contact during an attack](#scope-saber-kick-contact)
+
+- **JK3SP, JK3MP** · open. Kick-flip collision and autonomous Jedi kicks have distinct callers. Trace an active player-selected saber kick before mapping the timed hit and toss.
+
+### Implementation saber-kick-selection
+
+[Select a directional kick](#scope-saber-kick-selection)
+
+- **JK3SP, JK3MP** · missing. SelectSpecial includes rear, leap and flip choices, plus campaign kata and spin branches. It has no directional grounded or airborne player kick selector.
+
+### Implementation saber-menu-preview
+
+[Preview legal hilts and blades in menus](#scope-saber-menu-preview)
+
+- **JK3SP, JK3MP** · missing. Campaign commands and MP userinfo select equipment without an interactive saber model and blade preview renderer.
+
+### Implementation saber-move-data-fix
+
+[Synchronize optional saber data corrections](#scope-saber-move-data-fix)
+
+- **JK3MP** · missing. The fixed SaberMoveData table does not apply the optional OpenJK legacy correction from a replicated fixes mask. This is separate from original Raven behavior.
+
+### Implementation saber-paired-jump
+
+[Choose a dual or staff aerial strike](#scope-saber-paired-jump)
+
+- **JK3SP** · partial · `saber.paired-jump.sp.owner1` · `src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::SelectSpecial`. AdjustAttackJK3 reserves a jump command. SelectSpecial then selects the dual leap or random left and right staff strike. Check authored overrides and charge windows separately.
+- **JK3MP** · missing. The network branch of SelectSpecial returns after rear, lunge, strong leap or flip tests, before the campaign dual or staff switch.
+
+### Implementation saber-parry-counter
+
+[Choose an attack after parrying](#scope-saber-parry-counter)
+
+- **JK3SP** · open. A PARRY_COUNTER replacement event alone cannot establish the player command predicate. Verify contact recovery and whether an attack request consumes an active parry.
+
+### Implementation saber-profile-attacks
+
+[Resolve authored special attack overrides](#scope-saber-profile-attacks)
+
+- **JK3SP, JK3MP** · missing. SaberCatalog copies hilt key strings. The attack selectors choose fixed clips by style and inputs without resolving the authored jump, kata or lunge move replacements.
+
+### Implementation saber-profile-blades
+
+[Resolve per-blade geometry and colors](#scope-saber-profile-blades)
+
+- **JK3SP** · partial · `saber.profile-blades.sp.owner1` · `src/tools/q3converter/Q3Sabers.inl:SaberCatalog`. SaberCatalog validates one to eight blades and requires attachment tags. PresentAdditionalBlades reads per-blade length and radius. Verify secondary grouping and color precedence separately.
+- **JK3MP** · partial · `saber.profile-blades.mp.owner2` · `src/tools/q3converter/Q3Sabers.inl:SaberCatalog`. SaberCatalog validates one to eight blades and requires attachment tags. PresentAdditionalBlades reads per-blade length and radius. Verify secondary grouping and color precedence separately.
+
+### Implementation saber-profile-break
+
+[Read or discard replacement hilt names](#scope-saber-profile-break)
+
+- **JK3SP** · missing. SaberCatalog copies brokenSaber names as text. No hilt replacement follows a damageable surface hit in ApplySaberDamage.
+- **JK3MP** · open. The MP keyword handlers discard both names. SaberCatalog preserves raw keys for shared SP data. Check MP consumers for deliberate inaction rather than crediting name retention.
+
+### Implementation saber-profile-chain
+
+[Read the authored chain limit](#scope-saber-profile-chain)
+
+- **JK3SP** · partial · `saber.profile-chain.sp.owner1` · `src/game/jkx/weapon/SaberEquipment.h:BindSabersJK3`. BindSabersJK3 transfers maxChain from the primary profile. CanChain uses ChainRuleJK3 with rage and recovery. Verify dual hilt precedence.
+- **JK3MP** · partial · `saber.profile-chain.mp.owner2` · `src/game/jkx/weapon/SaberEquipment.h:BindSabersJK3`. SpawnSabersJK3MP reaches BindSabersJK3 and stores sab_maxChain. CanChain reads the authored limit only in its JK3SP branch, leaving MP enforcement outstanding.
+
+### Implementation saber-profile-damage
+
+[Read blade damage modifiers](#scope-saber-profile-damage)
+
+- **JK3SP, JK3MP** · missing. The converter retains raw modifiers. ApplySaberDamage uses computed contact damage without a per-group profile damageScale, knockbackScale or noDismemberment gate.
+
+### Implementation saber-profile-effects
+
+[Choose profile contact effects](#scope-saber-profile-effects)
+
+- **JK3SP, JK3MP** · missing. SaberCatalog passes effect strings through. ApplySaberDamage uses built-in blade effect grouping without resolving profile hitPersonEffect or blockEffect replacements.
+
+### Implementation saber-profile-equipment
+
+[Apply hilt equipment restrictions](#scope-saber-profile-equipment)
+
+- **JK3SP** · partial · `saber.profile-equipment.sp.owner1` · `src/game/jkx/jk3sp/weapon/Saber.inl:SetSaber`. SetSaber rejects incompatible two-handed and offhand combinations. Force restrictions and wrist attachment remain separate.
+- **JK3MP** · partial · `saber.profile-equipment.mp.owner2` · `src/game/jkx/jk3mp/SaberLoadout.inl:PlayerHilt`. PlayerHilt rejects notInMP entries and two-handed offhands before SpawnSabersJK3MP binds a pair. The MP keyword parser skips notInMP, so compare list filtering independently.
+
+### Implementation saber-profile-guard
+
+[Read guard and parry modifiers](#scope-saber-profile-guard)
+
+- **JK3SP, JK3MP** · missing. Guard eligibility and broken responses use actor state. No equipped-profile parryBonus or disarmBonus resolution was found in the active contact and lock paths.
+
+### Implementation saber-profile-lock
+
+[Read lock eligibility and contest bonuses](#scope-saber-profile-lock)
+
+- **JK3SP, JK3MP** · missing. The shared lock entry and pressure paths do not apply the copied hilt lockability or lockBonus values.
+
+### Implementation saber-profile-marks
+
+[Read blade mark shader choices](#scope-saber-profile-marks)
+
+- **JK3SP, JK3MP** · missing. SaberCatalog preserves mark names but the contact renderer does not resolve G2 mark shader overrides by blade group.
+
+### Implementation saber-profile-poses
+
+[Resolve equipped gesture overrides](#scope-saber-profile-poses)
+
+- **JK3SP, JK3MP** · missing. UpdateAnimState chooses the ready pose from active style. It does not apply the authored ready, draw or gesture animation overrides from a saber profile.
+
+### Implementation saber-profile-restrictions
+
+[Apply hilt movement and attack prohibitions](#scope-saber-profile-restrictions)
+
+- **JK3SP** · partial · `saber.profile-restrictions.sp.owner1` · `src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::RestrictsMovement`. RestrictsMovement checks both equipped slots and actor fallback flags. DualAttackJK3 and SpecialAttackJK3 also gate mirror attacks and stab-down. Verify remaining restrictions by move.
+- **JK3MP** · missing. RestrictsMovement returns false outside JK3SP. MP BeginMove and SelectSpecial use their own movement rules without consulting the complete saber prohibition table.
+
+### Implementation saber-profile-sounds
+
+[Select hilt and blade group audio](#scope-saber-profile-sounds)
+
+- **JK3SP** · partial · `saber.profile-sounds.sp.owner1` · `src/tools/q3converter/Q3Sabers.inl:SaberCatalog`. SaberCatalog resolves sound-prefixed references and writes conversion jobs. Hilt activation uses converted soundOn and soundOff, but attack cues still use Outcast samples.
+- **JK3MP** · partial · `saber.profile-sounds.mp.owner2` · `src/tools/q3converter/Q3Sabers.inl:SaberCatalog`. SaberCatalog resolves sound-prefixed references and writes conversion jobs. Hilt activation uses converted soundOn and soundOff, but attack cues still use Outcast samples.
+
+### Implementation saber-profile-speed
+
+[Read hilt speed multipliers](#scope-saber-profile-speed)
+
+- **JK3SP** · partial · `saber.profile-speed.sp.owner1` · `src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::MovementSpeed`. MovementSpeed multiplies equipped moveSpeedScale values for Academy movement. Start still computes saber animation speed independently of authored animSpeedScale.
+- **JK3MP** · open. Check MP speed calculation against MoveStyle before assigning profile effects. Copying numeric keys in SaberCatalog does not establish a consumer.
+
+### Implementation saber-profile-splash
+
+[Read blade splash parameters](#scope-saber-profile-splash)
+
+- **JK3SP, JK3MP** · missing. SaberCatalog copies splash keys without deriving blade-group radius damage and impulse data in the runtime contact path.
+
+### Implementation saber-profile-style
+
+[Read taught and forbidden styles](#scope-saber-profile-style)
+
+- **JK3SP** · partial · `saber.profile-style.sp.owner1` · `src/game/jkx/jk3sp/weapon/Saber.inl:SetSaber`. SetSaber initializes the single style and known style mask from actor values. The named forbidden and learned profile masks are not independently validated.
+- **JK3MP** · open. PairedStyleJK3MP derives the dual or staff stance from hilt layout. Trace any authored learned or forbidden style mask before crediting profile style loading.
+
+### Implementation saber-profile-throw
+
+[Read thrown hilt restrictions](#scope-saber-profile-throw)
+
+- **JK3SP** · partial · `saber.profile-throw.sp.owner1` · `src/game/jkx/jk3sp/weapon/Saber.inl:CanThrowSaber`. Launch requests consult CanThrowSaber for active primary, throwable and singleBladeThrowable. Return damage and wall bounce overrides remain separate.
+- **JK3MP** · open. MP RunSaberThrow uses predicted state and rank. Verify whether throw eligibility passes through any equipped hilt flags before claiming profile enforcement.
+
+### Implementation saber-profile-toggle
+
+[Read shutdown and water restrictions](#scope-saber-profile-toggle)
+
+- **JK3SP, JK3MP** · missing. SaberCommandJK3 and CyclePairedSaber change blade masks without a noManualDeactivate gate. The Academy MP parser skips onInWater, unlike SP.
+
+### Implementation saber-profile-trail
+
+[Select a blade trail style](#scope-saber-profile-trail)
+
+- **JK3SP, JK3MP** · missing. SaberPresentation selects jkx/saber/hot_trail. Copied trailStyle values do not choose a primary or secondary trail type.
+
+### Implementation saber-profile-visibility
+
+[Read visual suppression flags](#scope-saber-profile-visibility)
+
+- **JK3SP, JK3MP** · open. PresentBlade suppresses the Sith sword and inactive masks. Verify authored noBlade, noDLight and secondary group suppression separately before crediting this branch.
+
+### Implementation saber-pull-attack
+
+[Coordinate a Force pull strike](#scope-saber-pull-attack)
+
+- **JK3SP** · missing. Force pull can move a target, but SelectSpecial and AdjustAttackJK3 do not coordinate a dedicated pull strike and the victim movement command.
+
+### Implementation saber-ready-pose
+
+[Select a saber-ready pose](#scope-saber-ready-pose)
+
+- **JK2MP, JK3MP** · partial · `saber.ready-pose.mp.owner1` · `src/game/jkx/gamesys/PlayerAnimation.inl:idPlayer::UpdateAnimState`. UpdateAnimState reads the active style for a grounded saber, selects fast, slow, dual or staff stance with a stand fallback and allows supported walking clips. Verify all holstered and transition windows.
+- **JK3SP** · partial · `saber.ready-pose.sp.owner2` · `src/game/jkx/gamesys/PlayerAnimation.inl:idPlayer::UpdateAnimState`. UpdateAnimState reads the active style for a grounded saber, selects fast, slow, dual or staff stance with a stand fallback and allows supported walking clips. Verify all holstered and transition windows.
+
+### Implementation saber-roll-stab
+
+[Convert an eligible roll into a stab](#scope-saber-roll-stab)
+
+- **JK3SP, JK3MP** · missing. LS_ROLL_STAB is recognized in attack classification. SelectSpecial does not convert an ongoing player roll into this move or check both hilt restrictions.
+
+### Implementation saber-scripted-drop
+
+[Place and release a hilt by script](#scope-saber-scripted-drop)
+
+- **JK3SP** · missing. DropHilt handles flight and contact, but no Academy script setter launches a held saber, relocates the trajectory and clears the NPC attack button together.
+
+### Implementation saber-special-cost
+
+[Check and spend resources for a special](#scope-saber-special-cost)
+
+- **JK3SP** · partial · `saber.special-cost.sp.owner1` · `src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::StartSpecial`. CanDoKataJK3 gates activation and StartSpecial deducts SABER_KATA_COST only after StartMove succeeds. Other special attack costs need separate checks.
+- **JK3MP** · open. MP regeneration recognizes special move ranges. Check admission and individual charged move expenditure independently of the campaign kata branch.
+
+### Implementation saber-special-input
+
+[Distinguish a special request from a throw](#scope-saber-special-input)
+
+- **JK3SP** · partial · `saber.special-input.sp.owner1` · `src/game/jkx/jk3sp/weapon/Saber.inl:SpecialAttackJK3`. TryingKataAttackJK3 detects the combined buttons and SpecialAttackJK3 distinguishes kata, grounded spin and stab-down requests. Other special input combinations remain to compare.
+
+### Implementation saber-splash
+
+[Damage nearby victims from a blade impact](#scope-saber-splash)
+
+- **JK3SP, JK3MP** · missing. ApplySaberDamage resolves swept victims. No separate area query applies the configured radius and splash impulse at the blade contact.
+
+### Implementation saber-stab-down
+
+[Attack a prone opponent from above](#scope-saber-stab-down)
+
+- **JK3SP** · partial · `saber.stab-down.sp.owner1` · `src/game/jkx/jk3sp/weapon/Saber.inl:SpecialAttackJK3`. SelectSpecial calls SpecialAttackJK3 for a grounded forward attack. It tests a grounded knocked-down opponent, height, distance and facing before choosing single, dual or staff. Verify lock-on and movement details.
+- **JK3MP** · missing. The network SelectSpecial path handles rear and aerial attacks before the SP-only prone-target test. No MP stab-down request follows that test.
+
+### Implementation saber-start-transition
+
+[Scale saber startup and transition playback](#scope-saber-start-transition)
+
+- **JK2MP, JK3MP** · open. Start calls SaberStartTransAnimJK3 only in campaign. Verify MP playback-rate and broken-arm effects independently of the shared move classification.
+
+### Implementation saber-swing-sound
+
+[Choose a swing cue by attack speed](#scope-saber-swing-sound)
+
+- **JK3SP** · partial · `saber.swing-sound.sp.owner1` · `src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::PlaySwingSound`. Successful controller playback calls PlaySwingSound, choosing an Outcast sample range from style and move. Academy hilt-specific swing audio is not consulted.
+
+### Implementation saber-throw-knockdown
+
+[Knock down an intercepted thrown hilt](#scope-saber-throw-knockdown)
+
+- **JK3MP** · open. CheckThrownSaberDamage queries BlockThrownSaber. Verify the resulting throw rank contest and knockdown independently of an ordinary return request.
+
+### Implementation saber-trail-state
+
+[Enable and expire blade trails](#scope-saber-trail-state)
+
+- **JK3SP** · partial · `saber.trail-state.sp.owner1` · `src/game/jkx/weapon/SaberPresentation.cpp:jkxSaberPresentation::PresentTrail`. Blade presentation calls PresentTrail with active state and retains samples per presentation object. Compare per-blade duration and interruption against the retail activation deadlines.
+- **JK3MP** · partial · `saber.trail-state.mp.owner2` · `src/game/jkx/weapon/SaberPresentation.cpp:jkxSaberPresentation::PresentTrail`. Blade presentation calls PresentTrail with active state and retains samples per presentation object. Compare per-blade duration and interruption against the retail activation deadlines.
+
+### Implementation saber-transition-damage
+
+[Enable contact damage during transitions](#scope-saber-transition-damage)
+
+- **JK3SP, JK3MP** · missing. SaberBladeEffects groups selected saber types for presentation. Contact handling does not consult the secondary blade boundary and transitionDamage flags for conditional transition hits.
+
+### Implementation saber-wall-sound
+
+[Play a hilt collision sound on walls](#scope-saber-wall-sound)
+
+- **JK3SP** · open. PresentContact and thrown hilt collision have different audio paths. Trace a qualifying bounce before assigning profile bounce samples.
