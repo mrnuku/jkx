@@ -9401,6 +9401,1219 @@
       "decision": "The painVoiceUntil deadline guards repeated sounds. Choose one of four cues in 25-point steps independently of animation admission.",
       "proposal": true,
       "digest": "03fd117f9d6587963be77b01c767498f361c7f9c12ca7a870adb7602848fe74a"
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/GameTitle.h:GameTitleName",
+          "commit": "99c8e9553e6d",
+          "digest": "8f0aac5bbe87ec408a436aa9f74cb4e810c347b20ffaeb6a81fad7b626b22903"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "responsibility": "systems.map-title",
+      "caller": "LoadMap, InheritGameTitle and PlaceMP",
+      "decision": "Translate effective title to spawn key spelling, leaving title selection with the actor or map."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/OutcastRandom.h:RandomFloat",
+          "commit": "10b284b1dc0a",
+          "digest": "03ec39ae6e053fcce51d7d8c8e8fdafe019d73fde58447033608bf6db4689f36"
+        },
+        {
+          "target": "src/game/jkx/OutcastRandom.h:RandomInteger",
+          "commit": "d175d79865ad",
+          "digest": "7c1496236ad287991222ec4c070535f05f0d0a86c4a6ad6d5c6d964e69b7d20f"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "systems.random-stream",
+      "caller": "CanSever, ApplyReflectionSpread and JediRandomInt",
+      "decision": "Raven integer draws advance the saved stream. Floating draws reuse its 15-bit result and preserve the upper-exclusive interval."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/entity/FixedBeam.cpp:jkxFixedBeam::Restore",
+          "commit": "1544a58551ef",
+          "digest": "219a6c1f0c796da267cd64969eaaf0c62abc487e09f2eabe099cc985947fec98"
+        },
+        {
+          "target": "src/game/jkx/entity/FixedBeam.cpp:jkxFixedBeam::Save",
+          "commit": "1544a58551ef",
+          "digest": "6a18ca6b112cf8b2c17fb3c0fd6425cfd993472cdcf4a7999ced809966610209"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp"
+      ],
+      "responsibility": "world.beam",
+      "caller": "FixedBeam save callbacks",
+      "decision": "Keep enable state, next pulse and visibility deadlines independent across restoration."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/entity/FixedBeam.cpp:jkxFixedBeam::Spawn",
+          "commit": "1544a58551ef",
+          "digest": "8ea5aebdc3fe6f96bbd3812a8063c569e0ea80591025bd575d1959d73a3ff3fd"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp"
+      ],
+      "responsibility": "world.beam",
+      "caller": "FixedBeam spawn callback",
+      "decision": "Initialize authored activation and first fire delay before the periodic beam update."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/entity/HallTrailPulse.cpp:jkxHallTrailPulse::BelongsTo",
+          "commit": "1544a58551ef",
+          "digest": "e2d416e0cb8eb7977d2fcb6f67ca29a29eca8e39e5a6ea10a97a32888637ecf8"
+        },
+        {
+          "target": "src/game/jkx/entity/HallTrailPulse.cpp:jkxHallTrailPulse::Restore",
+          "commit": "1544a58551ef",
+          "digest": "a05d4a7572989765cb4a5cb67aea5eb4587aba8b34a39efd9caf641b3300d3f2"
+        },
+        {
+          "target": "src/game/jkx/entity/HallTrailPulse.cpp:jkxHallTrailPulse::Save",
+          "commit": "1544a58551ef",
+          "digest": "0a9b67030c19e124eaa6feba45d0580f2c97ddc0bd6a1d74bb08085e47705fb2"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp"
+      ],
+      "responsibility": "world.trail",
+      "caller": "HallTrail activation and pulse serialization",
+      "decision": "Use the emitter reference to identify its pulse. Persist emitter, start and direction so cancellation stays local to the original trail."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/entity/Maglock.cpp:jkxMaglock::Damage",
+          "commit": "109b9bf386f6",
+          "digest": "cbdb19cf4d41abda2e13383d9dda327b7df9886622453411cd1033a8a7f11d30"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "world.maglock",
+      "caller": "Damage dispatch",
+      "decision": "Only damage definitions with the saber prefix reach native entity damage on this lock."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/entity/Maglock.cpp:jkxMaglock::Restore",
+          "commit": "109b9bf386f6",
+          "digest": "395e2ae243d1bb97ec6be1cc0d4a61b2687daac1217e6548db34b5ba28238cce"
+        },
+        {
+          "target": "src/game/jkx/entity/Maglock.cpp:jkxMaglock::Save",
+          "commit": "109b9bf386f6",
+          "digest": "698d8e106fde263de271304b834a2d1d2701da55c6ff40a06b056baa1e564381"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "world.maglock",
+      "caller": "Class save callbacks",
+      "decision": "Keep the receiver by entity reference across reload."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/entity/Maglock.cpp:jkxMaglock::Spawn",
+          "commit": "109b9bf386f6",
+          "digest": "b82e6ab94cf18222f4c72c329e80bd3d488b9e7260d9e6c513208af9088f27f4"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "world.maglock",
+      "caller": "Spawn to Event_Link",
+      "decision": "Clear contents and damageability until the receiver links after the initial 400 ms delay."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/entity/MovingBeamTarget.cpp:jkxMovingBeamTarget::BeamOrigin",
+          "commit": "1544a58551ef",
+          "digest": "922573a29d96e57301717c758e9302c5be66e3d552716ed50f41a8beaed36e94"
+        },
+        {
+          "target": "src/game/jkx/entity/MovingBeamTarget.cpp:jkxMovingBeamTarget::CornerOrigin",
+          "commit": "654019771da0",
+          "digest": "e42b806b0e5d6b6cccccdcc753efe903a0e1d1bbb1f0693284f40c397396d7e5"
+        },
+        {
+          "target": "src/game/jkx/entity/MovingBeamTarget.cpp:jkxMovingBeamTarget::Think",
+          "commit": "1544a58551ef",
+          "digest": "f3810f79b5a7e73a1a40d8f10cb3bf1945fd338a9fe53964e3f235c2444fccd4"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp"
+      ],
+      "responsibility": "world.beam-train",
+      "caller": "MovingBeamTarget::Think and BeginLeg",
+      "decision": "Read corner positions and interpolate beam origin only during active legs before updating the entity."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/entity/MovingBeamTarget.cpp:jkxMovingBeamTarget::CornerDuration",
+          "commit": "1544a58551ef",
+          "digest": "c2aa1f3caa5d5f575fe051d94fcfd481dc542c71344637ca6b732f5578ee52df"
+        },
+        {
+          "target": "src/game/jkx/entity/MovingBeamTarget.cpp:jkxMovingBeamTarget::FollowingCorner",
+          "commit": "1544a58551ef",
+          "digest": "96d1ff0b78f8a0ea7315737b2917f4ba0d0bf2c5f5d68b3b4f964d4ffcfca7bc"
+        },
+        {
+          "target": "src/game/jkx/entity/MovingBeamTarget.cpp:jkxMovingBeamTarget::ValidatePath",
+          "commit": "1544a58551ef",
+          "digest": "8a09ec49dda1d030067fb0779989d4da33ecad5b10c13e3cef00942d335fcb01"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp"
+      ],
+      "responsibility": "world.beam-train",
+      "caller": "ValidatePath and BeginLeg",
+      "decision": "Check 2 to 32 corners, validate speed from 1 through 4096 and wrap only an authored train loop. An invalid duration fails validation."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/entity/MovingBeamTarget.cpp:jkxMovingBeamTarget::Event_Activate",
+          "commit": "1544a58551ef",
+          "digest": "657f899e821d71d587e5de17c53a3b4c79594fda39c7e69cac137fc59907d18f"
+        },
+        {
+          "target": "src/game/jkx/entity/MovingBeamTarget.cpp:jkxMovingBeamTarget::Event_Start",
+          "commit": "1544a58551ef",
+          "digest": "96a3a8ae5cd4992effed93b172d1d716ac9cb464273bec5cdad2873c1c5351ff"
+        },
+        {
+          "target": "src/game/jkx/entity/MovingBeamTarget.cpp:jkxMovingBeamTarget::Spawn",
+          "commit": "1544a58551ef",
+          "digest": "d7899db3ed78c39a1da1f15c8dd642b29ef74f244c5b2b3140934874a86c9bef"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp"
+      ],
+      "responsibility": "world.beam-train",
+      "caller": "Spawn, activation and posted start",
+      "decision": "Restrict the route to Outcast campaign targets. Explicit activation cancels a pending post-spawn start before entering the leg."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/entity/MovingBeamTarget.cpp:jkxMovingBeamTarget::Restore",
+          "commit": "1544a58551ef",
+          "digest": "8be49af1c0507fa622b34bf7c5793dd3970fd0a5ad493ff3d53aab10678a55e3"
+        },
+        {
+          "target": "src/game/jkx/entity/MovingBeamTarget.cpp:jkxMovingBeamTarget::Save",
+          "commit": "1544a58551ef",
+          "digest": "1b9c96b37bb73c6ec950f79ac83ff7cdc4891d5c7e2953a3e0e97122432a041d"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp"
+      ],
+      "responsibility": "world.beam-train",
+      "caller": "MovingBeamTarget serialization",
+      "decision": "Restore corner, leg start and duration rather than selecting a new segment."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/entity/SeveredLimb.cpp:CutPart",
+          "commit": "be6c6f80c5a5",
+          "digest": "e7d8f511a791d1b230c6b37e77588e6603230735d9a34d4b44912309520174d4"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "combat.detach",
+      "caller": "CanSever and Detach",
+      "decision": "Map a cut to the anatomical cap and dismember chance key before partitioning."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/entity/SeveredLimb.cpp:CutSurfaceMask",
+          "commit": "ae7a20b8786d",
+          "digest": "9983bd3d25d6298e6585e2119467c63c987fb2662f8dc0006780bbc384a276dc"
+        },
+        {
+          "target": "src/game/jkx/entity/SeveredLimb.cpp:VisibleCutSurface",
+          "commit": "ae7a20b8786d",
+          "digest": "8034d09b45c239f376fd0cc1faa7e2dfb1601cdf6a1446b9fb5a3730c935f53d"
+        },
+        {
+          "target": "src/game/jkx/entity/SeveredLimb.cpp:jkxSeveredLimb::MapTraceSurfaces",
+          "commit": "a5d9642689f0",
+          "digest": "5cea27e393d5eb442c491d4df509ff0060a62a9bf783063970868a49fb98da9a"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "combat.detach",
+      "caller": "Detach and Bind",
+      "decision": "Preserve existing surface exclusions when assigning severed partitions and trace masks. Reject masks exceeding 32 surface slots."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/entity/SeveredLimb.cpp:jkxSeveredLimb::Detach@1",
+          "commit": "68d39361efe2",
+          "digest": "95b8bcd30077edf66ff3c68c89d037686734fe0e0fba97b189866586717382ab"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "combat.detach",
+      "caller": "Event_SaberHandFinisher and UpdateSaberLock",
+      "decision": "Resolve rhand for the hand-only detach overload and skip unavailable joints."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/entity/SeveredLimb.cpp:jkxSeveredLimb::GetPhysicsToVisualTransform",
+          "commit": "2818fa897571",
+          "digest": "f14dc9bce658bfcdf69cf29e01fa15ca30124d6d0ff022f7ed83bdca651c2a97"
+        },
+        {
+          "target": "src/game/jkx/entity/SeveredLimb.cpp:jkxSeveredLimb::Restore",
+          "commit": "2818fa897571",
+          "digest": "eb76efeb439cf8cf594b09c65ae9a99b1cea60caa67a795908934377dcb2ec2d"
+        },
+        {
+          "target": "src/game/jkx/entity/SeveredLimb.cpp:jkxSeveredLimb::Save",
+          "commit": "2818fa897571",
+          "digest": "7fc15d28f3e8c8dffc12a8ce15c10a7c17f162143a156bc26f99a934f17f957a"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "combat.detach",
+      "caller": "UpdateModelTransform and limb save callbacks",
+      "decision": "Retain the physics body, offset and wielder independently from the visual transform."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/entity/StationPolicy.h:StationDeadline",
+          "commit": "e1349dd17bcc",
+          "digest": "bb6370ff39556b3b20c57ccbb4f63a6f8c7ecdaa74e2006b94d480aeba0d6048"
+        },
+        {
+          "target": "src/game/jkx/entity/StationPolicy.h:StationReady",
+          "commit": "e1349dd17bcc",
+          "digest": "816c8497b8ffd3295698c58d1e140d3e6089295543e554062349058f6d96a7fd"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp"
+      ],
+      "responsibility": "world.shield-station",
+      "caller": "FloorStation::Event_Use",
+      "decision": "Both station types require setTime strictly earlier than now. Schedule another tick after 100 ms while running or 1000 ms otherwise."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/entity/StationPolicy.h:StationPacket",
+          "commit": "e1349dd17bcc",
+          "digest": "d09b9dca250e694b92f3c6ce399a4841f3f592ef7b7594536c39604be5105e98"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp"
+      ],
+      "responsibility": "world.ammo-station",
+      "caller": "FloorStation::Event_Use",
+      "decision": "The reservoir supplies at most four units. Shield delivery caps against deficit and ammo pools share one packet."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/entity/ToggleFloor.cpp:jkxToggleFloor::Hide",
+          "commit": "afb5eb1bf0a9",
+          "digest": "0bb796d2c423eef706e9d319e6c35eb83758e4891c622b6ad3d0494adea0cc6f"
+        },
+        {
+          "target": "src/game/jkx/entity/ToggleFloor.cpp:jkxToggleFloor::Restore",
+          "commit": "afb5eb1bf0a9",
+          "digest": "618f80d9587ed98b2542452b9ac425bf2f57d105c8da5b04fdd63b0530f30c07"
+        },
+        {
+          "target": "src/game/jkx/entity/ToggleFloor.cpp:jkxToggleFloor::Save",
+          "commit": "afb5eb1bf0a9",
+          "digest": "e9082dcc68926c888d329c6d23c243864272e79c73350860912722f59cacd950"
+        },
+        {
+          "target": "src/game/jkx/entity/ToggleFloor.cpp:jkxToggleFloor::Show",
+          "commit": "afb5eb1bf0a9",
+          "digest": "53e5708cd65a0b056a27a593e8c159735b1a5db61ba167e0bb54ccc89f313eed"
+        },
+        {
+          "target": "src/game/jkx/entity/ToggleFloor.cpp:jkxToggleFloor::Spawn",
+          "commit": "afb5eb1bf0a9",
+          "digest": "c356920b54b275a9b547fbdb5016fab800a3cfd15a837596652e88458e74581d"
+        },
+        {
+          "target": "src/game/jkx/entity/ToggleFloor.cpp:jkxToggleFloor::~jkxToggleFloor",
+          "commit": "afb5eb1bf0a9",
+          "digest": "fa4186d2495317b10b6f3225d20e228966a19519f38de6b465ef4e14ad7763c0"
+        }
+      ],
+      "kind": "mixed",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "world.tree-passage",
+      "caller": "ToggleFloor activation, restore and destruction",
+      "decision": "Visibility invokes the native static entity path. JKX blocks hidden traversal and rebuilds the obstacle from visibility after load. The routing cache owns the live handle."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/force/Powers.h:AcademyForce",
+          "commit": "c70a3908f49f",
+          "digest": "8bcd210ab7ec9069673d61b5a9d3c22c5308ed468004fdf9ee1267d2060c7958"
+        },
+        {
+          "target": "src/game/jkx/force/Powers.h:ForceClass",
+          "commit": "d1972bd7743d",
+          "digest": "80c89c2ec797eb5f1c860fa51c2e470a5bed398b83322a6bcb3d73f3be44c982"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "force.eligibility",
+      "caller": "ActiveRank and Academy power targeting",
+      "decision": "Derive Academy SP from actor title and mode. Use npc_class with definition name fallback for class restrictions."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/force/Powers.h:UsingCampaignPower",
+          "commit": "c70a3908f49f",
+          "digest": "093b793b921e44c933f237caea22fa463bf4ca1e49bc4ad75073c8bcf5c50014"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "force.lifecycle",
+      "caller": "PlayerForce channel deactivation",
+      "decision": "The active power scan selects a shorter deactivation lock when any stored campaign power deadline is positive."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/gamesys/Crosshair.inl:ReticleDef",
+          "commit": "3f2461df47d2",
+          "digest": "62f3c1933eab27f111034a1846ecf52804ee2349064669025b15667eb89d1fbb"
+        },
+        {
+          "target": "src/game/jkx/gamesys/Crosshair.inl:ReticleMaterial",
+          "commit": "3f2461df47d2",
+          "digest": "39233c4eef62241c8b626f1af6cd53b96364ec83fed2469689885281716fd683"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "responsibility": "presentation.reticle",
+      "caller": "DrawHUD and DrawReticle",
+      "decision": "Only campaign or Classic multiplayer reticles select a title definition and material variant."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/gamesys/Crosshair.inl:WorldCoordToScreenCoordFloat",
+          "commit": "3f2461df47d2",
+          "digest": "0f50e7c0fb7e28159d3d0f0313d32908f19af0eeabd930fe2f7a4aa26520e9b8"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "responsibility": "presentation.reticle",
+      "caller": "DrawReticle",
+      "decision": "Project view-relative coordinates and guard nonpositive depth before drawing."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/gamesys/ForceBindings.h:GetForcePower",
+          "commit": "a1bcf0104f98",
+          "digest": "3a4189d8b332b2a4e6734e03437efe9389dc243af5328230f74c68f9b331db68"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "force.reserve",
+      "caller": "DrawHUDJK2, DrawHUDJK3 and player power activation",
+      "decision": "Read the campaign reserve with a default of 100 and clamp to twice the ordinary maximum."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/gamesys/ForceThrowLoose.inl:FindAimedLooseTarget",
+          "commit": "acec359d5f6e",
+          "digest": "2b388d5b73f312da0b70de491f55ef0e457fa8f1508af5fc287f1c30962d7b7f"
+        },
+        {
+          "target": "src/game/jkx/gamesys/ForceThrowLoose.inl:IsLooseForceTarget",
+          "commit": "acec359d5f6e",
+          "digest": "23ebff64dbf8b4b53360fc9c7b28cdfaa26283762bd3d3c82a1300142a0ec2ed"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "force.throw",
+      "caller": "ForceThrow target acquisition",
+      "decision": "Consider detached limbs and eligible dropped items missed by the ordinary shot mask, bounded by the first occluder."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/gamesys/Jump.h:DirectionalJumpClip",
+          "commit": "16bd2e869909",
+          "digest": "2dc3f321e349f5ec506c6ab49868813bbf02aa30228fc45e0daf4cac0010fe77"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "player.force-jump",
+      "caller": "JumpClip and JediTakeoffClip",
+      "decision": "Forward or backward input takes precedence over lateral input before choosing ordinary, charged or flip clips."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/gamesys/LightAmpGoggles.inl:idPlayerView::DrawGoggles",
+          "commit": "e0e4ebbb388b",
+          "digest": "0b9e37c27da8a68532b267f376dc7ecfdc672929603dbbfa26e02944c9923e86"
+        },
+        {
+          "target": "src/game/jkx/gamesys/LightAmpGoggles.inl:idPlayerView::FreeGogglesLight",
+          "commit": "e0e4ebbb388b",
+          "digest": "73ad70a0b080e64b8570e28f0bcea12eb94d54e2a3368f22d825722a7970c575"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "presentation.goggles",
+      "caller": "SingleView and UpdateGogglesBattery",
+      "decision": "Draw the goggles with disruptor scope exclusion and free both native light handles when presentation ends."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/gamesys/PlayerAnimation.inl:JK2MoveDirection",
+          "commit": "5ddd9d74acc3",
+          "digest": "46aa6752cfd05ae0a81720a63ba7d9dc0dd16301def05a8cdaae052338af4746"
+        },
+        {
+          "target": "src/game/jkx/gamesys/PlayerAnimation.inl:JK2MoveDirectionIndex",
+          "commit": "5ddd9d74acc3",
+          "digest": "973a0f39ceae25a1f8c996f73543c521f16001fa6a788a5ec536011f1b411df3"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "player.animation-loop",
+      "caller": "Move and BodyLegClip",
+      "decision": "Select a four-way locomotion direction with forward precedence and clamp cached selection. This cannot establish the eight-way PM_SetMovementDir rule."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/gamesys/PlayerAnimation.inl:idPlayer::StartUsePose",
+          "commit": "5ddd9d74acc3",
+          "digest": "d3d1e5fd79627a4b7c900d3db480fbdd3cad51dfc40efb28d6614a117611d2f7"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "player.channel-holds",
+      "caller": "Event_Touch and UpdateWeapon",
+      "decision": "Admit a use pose only for a living campaign body outside cinematic ownership."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/gamesys/PlayerAnimation.inl:idPlayer::UpdateForcePose",
+          "commit": "5ddd9d74acc3",
+          "digest": "7f7772876f4a2d9e03599bb462dfb3d6bdc8864abc260001d811ca2eea298fb6"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "player.channel-holds",
+      "caller": "UpdateAnimState",
+      "decision": "Clear Force pose state during rolls and when Force use becomes unavailable before channel selection."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/gamesys/PlayerForce.inl:CanGripJK2Actor",
+          "commit": "ce55996c641b",
+          "digest": "e6d2f43742b2ae632ac7c7779ea62863a21dde052a73649fb0decdcd6c0a084c"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "force.grip",
+      "caller": "UpdateJK2ForceGrip",
+      "decision": "Reject absent, dead and damage-disabled targets before the actor and Academy-specific grip checks."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/gamesys/PlayerForce.inl:PilotAnyVehiclesRegistered",
+          "commit": "d7b1f6448c83",
+          "digest": "bf058509da38439706cc46c72b13bf806bae40684a46b2e2d974de29ebcd7636"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "force.trick",
+      "caller": "ForceTelepathy",
+      "decision": "Registered pilot vehicles prevent Academy rank-three charm even when an armed ordinary NPC would otherwise qualify."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/gamesys/PlayerForce.inl:idPlayer::ClearJK2MindTrick",
+          "commit": "ce55996c641b",
+          "digest": "8b72bd966d2bb7ea0ea671c6bddcd5e1f84330b019c7f61e69bb56c79f8e0862"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "force.trick",
+      "caller": "Event_SetActor",
+      "decision": "Resolve and clear the saved target identity on scripted mind trick cancellation."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/gamesys/PlayerForce.inl:idPlayer::CycleJK2ForceSelection",
+          "commit": "2d81aaaa99fb",
+          "digest": "e5218bc01c0003d14059f53bed58acd1a524f553de0dd9277a5b22531047b7eb"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "responsibility": "force.selector-cycle",
+      "caller": "Cmd_ForceBinding_f",
+      "decision": "Campaign and living nonspectating Classic multiplayer users can cycle their available power selection."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/gamesys/PlayerForce.inl:idPlayer::FreeJK2ForceLightning",
+          "commit": "ce55996c641b",
+          "digest": "981a01d3284685b647e384d8c168efa4f2b9c748db54204069ad1c7002e3f94e"
+        },
+        {
+          "target": "src/game/jkx/gamesys/PlayerForce.inl:idPlayer::PresentJK2ForceLightning",
+          "commit": "ce55996c641b",
+          "digest": "57a4e994c376f54bfc445d226ff8300d033aa829f7b2261fb94d5f496f59dcf0"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "force.lightning",
+      "caller": "Think and player initialization",
+      "decision": "Maintain the native arc only during eligible campaign casts and release the handle on interruption."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/gamesys/PlayerForce.inl:idPlayer::ReleaseJK2ForceBinding",
+          "commit": "ce55996c641b",
+          "digest": "d187b0a9f94a46ae0622fe05a211c1d86356b9205ef44f8639915ba35c685ffa"
+        },
+        {
+          "target": "src/game/jkx/gamesys/PlayerForce.inl:idPlayer::TriggerJK2ForceBinding",
+          "commit": "ce55996c641b",
+          "digest": "b6dfc4df3d1d96e7a5986166808f091d8cecdd1913c53dddab5a0330c365e43a"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "force.button",
+      "caller": "UpdateJK2ForceBinding and UseJK2ForceBinding",
+      "decision": "Route added Academy bindings to the campaign power implementation. Release clears channel, held binding and jump request."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/gamesys/ShieldContact.h:ShieldContactPoint",
+          "commit": "271840e8533f",
+          "digest": "c35d4b0427fcddbb5c02ccf4e442ff2b16eaea5a0c1ad6788dcd8b2cd25efde9"
+        },
+        {
+          "target": "src/game/jkx/gamesys/ShieldImpact.inl:idPlayerView::FreeShieldShell",
+          "commit": "32d5ea0123b2",
+          "digest": "f9002aa19ed4ce72a4891245617ca58f66c5dded0082ba9b53557f94fa051cc4"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "presentation.shield-impact",
+      "caller": "DamageAtContact and PresentShieldShell",
+      "decision": "Prefer the supplied contact to fallback positions and release the shell render handle on effect teardown."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/hud/ClassicHud.cpp:jkxClassicHud::ClassicHudActive",
+          "commit": "827730f2258c",
+          "digest": "e7393a743ec14fab80364c2c09b6562b52b5c29a83d39b0c16b1ad2e76497629"
+        },
+        {
+          "target": "src/game/jkx/hud/ClassicHud.cpp:jkxClassicHud::MultiplayerActive",
+          "commit": "8fb24a07ea63",
+          "digest": "ce8a14691e0c0545c43707f04dc2125538430896f7c372910b82196ef365c863"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "responsibility": "presentation.classic-dispatch",
+      "caller": "DrawHUD and DrawClassicHud",
+      "decision": "Select Classic using the campaign or supported arena variant and require a multiplayer session for match overlays."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/hud/ClassicHud.cpp:jkxClassicHud::WeaponHudIcon",
+          "commit": "a1bcf0104f98",
+          "digest": "8f4cd275eecbc4995bbef1b81c66079acc4f7637578adff3588d39ac817cd9a3"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk2mp"
+      ],
+      "responsibility": "presentation.selector-timing",
+      "caller": "ClassicSelection and UpdateDatapadSelection",
+      "decision": "Map weapon definition names to inventory icon identities."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/hud/ClassicHudJK2.cpp:ClassicNumber",
+          "commit": "f7d937d11bad",
+          "digest": "f25f435ac4992c305ee8f08bd8812dfdcbb704b3124a13029566fb9b90bb4373"
+        },
+        {
+          "target": "src/game/jkx/hud/ClassicHudJK2.cpp:ClassicTicks",
+          "commit": "f7d937d11bad",
+          "digest": "eae88f2a3ebbf52157fefa6e13b9f0319a2b8a463a72a5bee97f12e3ad499cfa"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk2mp"
+      ],
+      "responsibility": "presentation.dials",
+      "caller": "DrawHUDJK2",
+      "decision": "Use the Outcast tick layout and clamp the numeric readout to three digits with optional leading zeros."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/hud/ClassicHudJK2.cpp:ClassicSelection",
+          "commit": "f7d937d11bad",
+          "digest": "3d6178cb20eb36fd66bd7d466a8898cde4cad08db5169a4906cb795eecfe5227"
+        },
+        {
+          "target": "src/game/jkx/hud/ClassicHudJK2.cpp:DrawClassicSelector",
+          "commit": "1fc71ce471ee",
+          "digest": "9b528108d3f63fbcde2a0ad2520df15bf129cf555a648fda571730ddcdb4f521"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk2mp"
+      ],
+      "responsibility": "presentation.selector-timing",
+      "caller": "DrawHUDJK2",
+      "decision": "Choose Force or weapon icons around the selected slot and use 130 ms travel when the selector opens or closes."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/hud/ClassicHudJK3.cpp:DrawAmount",
+          "commit": "006df8bd24a2",
+          "digest": "58aa810ffbd852505cd294a113bad318ebb680579238406c6d6ac3bfe4fd4224"
+        },
+        {
+          "target": "src/game/jkx/hud/ClassicHudJK3.cpp:DrawElement",
+          "commit": "006df8bd24a2",
+          "digest": "0ac38d975eb3ed48ffa768feddb5ada6b5857960eabab220bbc3fb81f9862403"
+        },
+        {
+          "target": "src/game/jkx/hud/ClassicHudJK3.cpp:DrawTics",
+          "commit": "006df8bd24a2",
+          "digest": "a89bdb150ef1537694e69e509556896c44063bfbcde4fef48f7718f64f952f41"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk3sp",
+        "jk3mp"
+      ],
+      "responsibility": "presentation.dials",
+      "caller": "DrawHUDJK3 and DrawAmmo",
+      "decision": "Draw the Academy definition rectangles, digit images and four fractional level ticks."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/hud/ClassicHudJK3.cpp:HasItem",
+          "commit": "0386afd17c4a",
+          "digest": "33ec3d55659910fbf4059771c2265b4350245ef9c5620b11d3f09d2ec2f4526e"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "presentation.inventory-command",
+      "caller": "InventoryCommand and DrawSelection",
+      "decision": "Reject invalid inventory indexes before testing the item-specific key."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/hud/ClassicHudJK3.cpp:VehicleTics",
+          "commit": "6d87023fa240",
+          "digest": "14c1ccae71f7f69126ce2793a9ee881a780e24773ad4ab8f986b8da69385e176"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "presentation.vehicle-gauges",
+      "caller": "DrawVehicleHud",
+      "decision": "Select the wide layout for a twelve-tick meter and draw the gauge background."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/hud/ClassicHudJK3.cpp:jkxClassicHud::WeaponAmmo",
+          "commit": "54e09ae3c542",
+          "digest": "e14668616df3233b739d02210733e46809d09aeed7512d6c47c393f6acb950c6"
+        },
+        {
+          "target": "src/game/jkx/hud/ClassicHudJK3.cpp:jkxClassicHud::WeaponIconJK3",
+          "commit": "006df8bd24a2",
+          "digest": "44eef90ce7a10c6cd498a3d212884fbc9c0b65a60472d57dc9efeec5cd3833b4"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "presentation.datapad",
+      "caller": "DrawSelection and UpdateDatapadSelection",
+      "decision": "Use Academy icons and suppress numeric ammo on saber and baton."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2sp/camera/MouseCamera.cpp:jkxMouseCamera::GetViewParms",
+          "commit": "1544a58551ef",
+          "digest": "eda8cba0266b31d6eae2ef9bc875ad16a086123b779eaaae8d3e59c4ce07806f"
+        },
+        {
+          "target": "src/game/jkx/jk2sp/camera/MouseCamera.cpp:jkxMouseCamera::Initialize",
+          "commit": "1544a58551ef",
+          "digest": "7396becc900541f57995c485d06ebd0f1b61f84a2c7f944c776c3d586f096155"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "mission.remote-view",
+      "caller": "BeginRemoteView and CalculateRenderView",
+      "decision": "Bind the remote target, preserve player return angles and supply its camera view."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2sp/camera/MouseCamera.cpp:jkxMouseCamera::ReleaseTarget",
+          "commit": "ac399e9f709f",
+          "digest": "24a6baf8babf59b56ad3b5b15e2883c30f7cd9ccc7b9767641584e23ac6c66bb"
+        },
+        {
+          "target": "src/game/jkx/jk2sp/camera/MouseCamera.cpp:jkxMouseCamera::Stop",
+          "commit": "1544a58551ef",
+          "digest": "a8ab98e9477562cf399299b9709d25ae1e63f3970c808e340f6bc21906d98330"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "mission.remote-view",
+      "caller": "ClearRemoteMouse and SkipCinematic",
+      "decision": "End droid control and exit only the private camera owned by this remote view."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2sp/camera/MouseCamera.cpp:jkxMouseCamera::Restore",
+          "commit": "1544a58551ef",
+          "digest": "4e3ef96d1d30151e629aa29e6042b297d4155e9b073906b794cf2738e13a84b7"
+        },
+        {
+          "target": "src/game/jkx/jk2sp/camera/MouseCamera.cpp:jkxMouseCamera::Save",
+          "commit": "1544a58551ef",
+          "digest": "78a1551e5c69477f96dc7d151e5e2b084d58d233c28bb11d19eba7d0619c4c52"
+        },
+        {
+          "target": "src/game/jkx/jk2sp/camera/MouseCamera.h:GetReturnAngles",
+          "commit": "1544a58551ef",
+          "digest": "ba48fc56a5c427690c65f32bd42910e6978a31b1195a0e41a77a88d0a7cc32cc"
+        },
+        {
+          "target": "src/game/jkx/jk2sp/camera/MouseCamera.h:GetViewEntity",
+          "commit": "c8425f78f4a5",
+          "digest": "4b987eb0eea98edc95ee090991fb96eb382706077535fa737b362c0156cb1ea0"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "mission.remote-view",
+      "caller": "ApplyRemoteMouseInput, save callbacks and ClearRemoteMouse",
+      "decision": "Preserve target identity and both sets of angles for control and restoration."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2sp/camera/SecurityViewCamera.cpp:jkxSecurityViewCamera::GetViewParms",
+          "commit": "1544a58551ef",
+          "digest": "1655d2092d7b94af739f9960c7b32fb339e716770f2d01eb40a0e7d80f5b9e92"
+        },
+        {
+          "target": "src/game/jkx/jk2sp/camera/SecurityViewCamera.cpp:jkxSecurityViewCamera::Think",
+          "commit": "1544a58551ef",
+          "digest": "96466f666eac6ab2d55307ae848e70f4e291e40db3f0a70d0feb6912750c2833"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "mission.security-view",
+      "caller": "CalculateRenderView and security camera Think",
+      "decision": "Build the private view from camera physics and track the named aim target."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2sp/camera/SecurityViewCamera.cpp:jkxSecurityViewCamera::IsAvailable",
+          "commit": "654019771da0",
+          "digest": "49dd9ecee4c1f192b03e8b2fce9bc1c4255028c7932a287f4d8f5dbc01803264"
+        },
+        {
+          "target": "src/game/jkx/jk2sp/camera/SecurityViewCamera.cpp:jkxSecurityViewCamera::UseDelay",
+          "commit": "654019771da0",
+          "digest": "93d244b945c4ae97a86ec7bd150288aa1346a8d6057dbf67f7651cdcdc5781f1"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "mission.security-view",
+      "caller": "BeginSecurityCamera and ApplySecurityCameraInput",
+      "decision": "Require a live visible active camera. Clamp its input delay to 0 through 60 seconds with a 500 ms default."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2sp/camera/SecurityViewCamera.cpp:jkxSecurityViewCamera::Stop",
+          "commit": "1544a58551ef",
+          "digest": "13cc1401d8a515b98355ca89367c0b7c24d86ce32adb7d32c2fa32267c90936c"
+        },
+        {
+          "target": "src/game/jkx/jk2sp/camera/SecurityViewCamera.cpp:jkxSecurityViewCamera::~jkxSecurityViewCamera",
+          "commit": "1544a58551ef",
+          "digest": "d8cbca7e625ef6925baf212b7f8c22a62d6842e3be2d834ab482a37728ba8448"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "mission.camera-destruction",
+      "caller": "Killed, SkipCinematic and camera teardown",
+      "decision": "Release a matching private view when stopping or removing its camera during gameplay."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/Acrobatics.inl:LaunchJK3",
+          "commit": "981fa72645f6",
+          "digest": "9bd73e276fbcb96d27ab73da19c8883fec550f5b13abb89b79b2302ddaf0efcb"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "player.academy-traversal",
+      "caller": "CheckJumpJK3 and AdjustAngleForWallRunUp",
+      "decision": "Require a bound maneuver clip before taking over the pose and committing the launch."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/Character.cpp:PlayerModel",
+          "commit": "3e43b0a7b282",
+          "digest": "9fd0b147a42f367490222917d066fb0222c9d7619f563125797190abcc5554f0"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/Character.cpp:PlayerTint",
+          "commit": "3e43b0a7b282",
+          "digest": "283a783f2ac61afdfefbd75e13d25b8f33473b4c4f9ffe12c860119b63dbce38"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "player.academy-appearance",
+      "caller": "Cmd_PlayerModel_f and console playerTint",
+      "decision": "Restrict model and tint commands to the effective Academy player before inspecting or applying configuration."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/Character.cpp:ValidPart",
+          "commit": "d94816e3a198",
+          "digest": "1551fe1d4fb8b68aa4814e9dc6a64348c16cdbeaa932e02dfe919446dcea7756"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "player.academy-appearance",
+      "caller": "Character selection Resolve",
+      "decision": "Reject empty or oversized part tokens and invalid characters before skin resolution."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/Character.cpp:characterSelection_t::FromCvars",
+          "commit": "d94816e3a198",
+          "digest": "7c29b5b38415dddc5c4c5171323491fe7de686d58274ac7db221f816ff4bb2ac"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/Character.cpp:characterSelection_t::Read",
+          "commit": "3e43b0a7b282",
+          "digest": "c79b8ceaa48539ae308fb93654f0180ac2a71d552e912c184e169324c5697a8e"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/Character.cpp:characterSelection_t::SkinName",
+          "commit": "d94816e3a198",
+          "digest": "85c7551f281ed9c43bed70dd41c0a4f35ee6a8dd85753f7d1a3ab875df304725"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/Character.cpp:characterSelection_t::Write",
+          "commit": "3e43b0a7b282",
+          "digest": "e3d5385188d5f0fd3f69c11362ea9e23fed5f1a64ecd855ca2fc45f359bd399b"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "player.academy-appearance",
+      "caller": "InitPlayerFromCvars, Apply and SavePersistantInfo",
+      "decision": "Read model and part settings from cvars or saved keys and construct the selected three-part skin path."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/Movement.h:TryingCartwheelJK3",
+          "commit": "981fa72645f6",
+          "digest": "220931b4cc68d2d09c57d522fd3d0f9a6a4c1e6397a0a21fa4e69031b431b9f1"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "player.academy-traversal",
+      "caller": "SelectSpecial",
+      "decision": "Cartwheels need rank, lateral input and attack. On ground require jump, in air accept the first 50 ms."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/Movement.h:WallRunSurfaceJK3",
+          "commit": "7e949b00df3a",
+          "digest": "b63fbac277764cf09167e0cead38bd0adcb9ac06b47545fae8a838a758cace01"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "player.academy-traversal",
+      "caller": "UpdateAcrobatics",
+      "decision": "Accept wall-run normal Z from zero through 0.4 inclusive."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/MovementReset.h:ResetMovementJK3",
+          "commit": "366c7e4009e7",
+          "digest": "f5e773d5c092d910d67a9d3d0182a1bd56d87b6ac25a2d5ecf7dd115bb373940"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "player.academy-traversal",
+      "caller": "EnterCinematic and ChangePlayerModel",
+      "decision": "Clear Academy-only maneuver state on takeover or model replacement using effective actor variant."
     }
   ],
   "responsibilities": [
