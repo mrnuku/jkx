@@ -47,12 +47,16 @@ def summary(rows, areas):
     counts = defaultdict(Counter)
     candidates = Counter()
     remaining = Counter()
+    reviewed = Counter()
     for row in rows:
         if row["candidate"]:
             category = scope(row["candidate"])
             candidates[category] += 1
             if any(d["scope"] == "pending" for d in row["decisions"]):
                 remaining[category] += 1
+            elif category == "common":
+                scopes = {d["scope"] for d in row["decisions"]}
+                reviewed["all" if scopes == {"common"} else "mixed" if "common" in scopes else "none"] += 1
         for decision in row["decisions"]:
             counts[decision["subsystem"]][decision["scope"]] += 1
     columns = ["common", "sp", "mp", "jk2", "jk3", *blocks.VARIANTS, "other", "inactive", "pending"]
@@ -74,6 +78,9 @@ def summary(rows, areas):
                   "The local `.tmp/sourcemap/sharing.json` queue groups exact clangd ranges and lists each mapping, "
                   "target number and applicable variants. A common address alone cannot establish shared behavior. "
                   "Only resolved, non-provisional ranges enter the counts below.", "",
+                  f"Of {sum(reviewed.values()):,} fully reviewed [four-variant ranges](jkx-implementation-sharing.md), "
+                  f"{reviewed['all']:,} share every mapped decision, {reviewed['mixed']:,} mix common and narrower "
+                  f"decisions, and {reviewed['none']:,} have no confirmed four-way decision.", "",
                   "| Mapped variants per distinct range | Ranges | With pending reviews |", "|---|---:|---:|"])
     for label in columns[:-2]:
         lines.append(f"| {label.upper() if label not in ('common', 'other') else label.title()} | {candidates[label]} | {remaining[label]} |")

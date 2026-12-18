@@ -47,6 +47,16 @@ class SharingTests(unittest.TestCase):
         self.assertIn("| Player | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 1 |",
                       sharing.summary(sharing.inventory(self.data), ["player"]))
 
+    def test_fully_reviewed_range_counts_once(self):
+        self.review(list(blocks.VARIANTS))
+        for variants, expected in ((list(blocks.VARIANTS), "1 share every"), (["jk2mp"], "1 mix common")):
+            sharing.review(self.data, self.report, self.links[1]["id"], 1, variants, "Gate", "file.md#gate")
+            lines = sharing.summary(sharing.inventory(self.data), ["player"])
+            self.assertIn("| Common | 1 | 0 |", lines)
+            self.assertIn(expected, " ".join(lines))
+        self.review(["jk2sp"])
+        self.assertIn("1 have no confirmed", " ".join(sharing.summary(sharing.inventory(self.data), ["player"])))
+
     def test_same_text_elsewhere_and_unavailable(self):
         d = self.links[1]["jkx"][0]["descriptor"]
         d["line"] += 1
