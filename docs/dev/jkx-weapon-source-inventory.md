@@ -1696,7 +1696,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Dispatch the campaign bot laser](#scope-weapon-bot-laser)
 
-- **JK2SP, JK3SP** · open. Retail FireWeapon dispatches WP_BotLaser at Bryar velocity. A matching NPC laser launch with its weapon attribution and lifetime has not been traced.
+- **JK2SP, JK3SP** · missing. NPC_spawn assigns WP_BOT_LASER to remote, probe, seeker and Mark droids. WeaponIdentity and NPC_Weapon omit its FireWeapon dispatch. FireBlaster on the Outcast probe maps to separate ImperialProbe_FireBlaster behavior.
 
 ### Implementation weapon-campaign-binoculars
 
@@ -1744,7 +1744,8 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Apply droid melee timing](#scope-weapon-droid-melee)
 
-- **JK2SP, JK3SP** · open. WeaponMelee reads droid_melee, but no matching profile writer was traced. PM_DroidMelee also distinguishes mechanical idle poses in animation selection.
+- **JK2SP** · missing. PM_DroidMelee admits Probe, Seeker, Interrogator, Sentry and Remote. Only the Academy NPC attack dispatcher enters WeaponMelee for WP_MELEE and no Outcast class-to-melee predicate is present.
+- **JK3SP** · missing. The Academy NPC WP_MELEE branch reaches WeaponMelee::Melee, but droid_melee has no corresponding converted profile writer. Retail infers the exclusion from five droid classes.
 
 ### Implementation weapon-emplaced-damage
 
@@ -1777,7 +1778,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 [Detonate damaged explosives](#scope-weapon-explosive-destruction)
 
 - **JK2SP, JK3SP** · partial · `weapon.explosive-destruction.sp.owner1` · `src/game/jkx/weapon/ThermalProjectile.cpp:jkxThermalProjectile::Killed`. Converted SP thermals have health 15. Killed sends a lethal hit to Explode. Retail attacker attribution and warning timing unconfirmed.
-- **JK2MP, JK3MP** · open. WP_ExplosiveDie has no confirmed retail assignment. Launch explicitly disables damage for MP thermal rounds. Do not equate damageable placed charges with this callback.
+- **JK2MP, JK3MP** · blocked. WP_ExplosiveDie wraps laserTrapExplode but has no verified retail callback assignment. MP thermals disable damage on Launch. Placed pack deaths have their own active mapping.
 
 ### Implementation weapon-fire-definitions
 
@@ -1818,20 +1819,21 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Precache the server item set](#scope-weapon-item-precache)
 
-- **JK2MP, JK3MP** · open. ArenaItemSlot maps gameplay identifiers. Declaration loading alone does not establish a map-specific used item set equivalent to SaveRegisteredItems.
+- **JK2MP, JK3MP** · partial · `weapon.item-precache.mp.owner1` · `src/game/Game_local.cpp:idGameLocal::CacheDictionaryMedia`. MP map population scans each map entity override through CacheDictionaryMedia after declaration caching (f48fdd35b). This loads item media without replicating the Raven used-item bits. Full list parity unverified.
 
 ### Implementation weapon-lob-solution
 
 [Select a clear ballistic arc](#scope-weapon-lob-solution)
 
 - **JK2SP, JK3SP** · partial · `weapon.lob-solution.sp.owner1` · `src/game/jkx/weapon/WeaponFire.cpp:AimThermalAtEnemy`. FinishProjectile sends live NPC thermals to AimThermalAtEnemy to search launch speeds with obstruction tests. Full fallback order and blocker criteria remain unverified.
-- **JK3MP** · open. FinishProjectile requires an idAI owner for the arc search. MP bots use player commands. No matching active Academy MP NPC lob request traced.
+- **JK3MP** · blocked. NPC_AI_GalakMech is the active codemp WP_LobFire consumer. No MP Galak Mech shooter was established. The SP idAI thermal aim path cannot qualify that branch.
 
 ### Implementation weapon-missile-speed
 
 [Choose missile speed for target leading](#scope-weapon-missile-speed)
 
-- **JK3SP, JK3MP** · open. Retail Jedi AI calls WP_SpeedOfMissileForWeapon to lead targets. Launch speed in PrepareProjectile does not prove a pre-fire per-mode lead query.
+- **JK3SP** · missing. Low-health Boba leads eligible enemy shots using missile speed by weapon and fire mode. BobaFett tactical selection and NPC_Weapon launch do not perform that pre-fire speed lookup.
+- **JK3MP** · blocked. NPC_AI_Jedi uses the speed table for Boba aim leading. No corresponding MP Boba NPC dispatch is established. Player bots use an independent aiming rule.
 
 ### Implementation weapon-mp-concussion
 
@@ -1869,14 +1871,14 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Load weapon presentation bindings](#scope-weapon-presentation-definitions)
 
-- **JK2SP** · open. Exported Outcast weapon declarations specify projectile models, sounds and effects. The active table mapping these weapons.dat presentation callbacks remains untraced.
-- **JK3SP** · partial · `weapon.presentation-definitions.sp.owner1` · `src/tools/q3converter/Q3Academy.cpp:ArsenalTable`. ArsenalTable emits weaponclass, weaponmodel and weaponicon. Callback, lights, sound and effect keys are outside this whitelist and consumption of the exported fields needs review.
+- **JK2SP** · partial · `weapon.presentation-definitions.sp.owner1` · `src/tools/q3converter/Q3Convert.cpp:ExportJK2PlayerBryar`. The converter command calls ExportJK2PlayerBryar, emitting weaponclass, viewmodel, projectile definitions, fire and charge sounds and icon. This covers a fixed profile, not all weapons.dat callbacks.
+- **JK3SP** · partial · `weapon.presentation-definitions.sp.owner2` · `src/tools/q3converter/Q3Academy.cpp:ArsenalTable`. ArsenalTable emits weaponclass, weaponmodel and weaponicon. Callback, lights, sound and effect keys are outside this whitelist and consumption of the exported fields needs review.
 
 ### Implementation weapon-rocket-interception
 
 [Explode an intercepted rocket](#scope-weapon-rocket-interception)
 
-- **JK3MP** · open. Launch enables damage when health is present. Generated rocket_projectile and guided overrides set no health or RocketDie policy. Verify inherited values and MP overrides before declaring absence.
+- **JK3MP** · missing. Retail rockets set health 10, shot contents and RocketDie. Generated rocket_projectile and guided overrides set no health, inherit detonate_on_death 0 from q4base pak015 blaster.def, and lack an interception callback.
 
 ### Implementation weapon-sentry-expiry
 
@@ -1921,7 +1923,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 [Release a held thermal as a dropped projectile](#scope-weapon-thermal-drop)
 
 - **JK2SP, JK3SP** · missing. Retail TossClientItems can drop a primed thermal. ProcessTrigger fires on release, CancelTrigger clears the latch, and no death-triggered low-speed throw was found.
-- **JK2MP, JK3MP** · open. No retail MP call to WP_DropThermal established. TossClientWeapon drops pickup inventory, which does not demonstrate a primed throw on death.
+- **JK2MP, JK3MP** · blocked. Retail WP_DropThermal wraps normal primary fire, with no MP call site found in game sources. TossClientWeapon grants a pickup, not an active throw. Do not infer the SP death behavior.
 
 ### Implementation weapon-turret-missile
 
