@@ -13,9 +13,9 @@ public:
 private:
 	stateResult_t State_Howler( const stateParms_t &parms );
 	void ApplyScriptMoveSpeed( idVec3 &delta ) const override;
-	void Attack( float distance );
+	void Attack( float distance, bool howl = false );
 	void TryDamage( bool tongue, int damage );
-	bool TryJump( const idVec3 &offset );
+	bool TryJump( const idVec3 &offset, bool retry = false );
 	bool EnemyDown( ) const;
 	void Howl( );
 	void SpeakHowler( );

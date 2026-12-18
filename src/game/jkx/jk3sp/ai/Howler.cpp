@@ -70,6 +70,15 @@ void jkxHowler::StopHowl( ) {
 }
 
 void jkxHowler::Think( ) {
+	if ( spawnArgs.GetInt( "jumpBackupTime" ) &&
+		 ( !enemy.ent || enemy.ent->health <= 0 || health <= 0 || aifl.scripted || CinematicOwnsBehavior( ) ||
+		   IsFrozenSolid( ) || gameLocal.time < spawnArgs.GetInt( "takingPain" ) ) ) {
+		spawnArgs.Delete( "jumpBackupTime" );
+		spawnArgs.Delete( "jumpBackupTarget" );
+		if ( !aifl.scripted && move.moveCommand == MOVE_OUT_OF_RANGE ) {
+			StopMove( MOVE_STATUS_DONE );
+		}
+	}
 	const int end = spawnArgs.GetInt( "sonicEnd" );
 	if ( end && gameLocal.time >= end ) {
 		StopEffect( "fx_sonic" );
@@ -159,12 +168,12 @@ void jkxHowler::Howl( ) {
 	}
 }
 
-void jkxHowler::Attack( float distance ) {
+void jkxHowler::Attack( float distance, bool howl ) {
 	const int now = gameLocal.time;
 	if ( now >= spawnArgs.GetInt( "attacking" ) ) {
 		StopMove( MOVE_STATUS_DONE );
 		const int	attack = distance <= 54 && EnemyDown( )	 ? 2
-							 : !Draw( 0, 4 )				 ? 3
+							 : !Draw( 0, 4 ) || howl		 ? 3
 							 : distance > 54 && Draw( 0, 1 ) ? 1
 															 : 2;
 		const char *clip   = attack == 3 ? "howl" : attack == 1 ? "melee_attack" : "tongue";
@@ -210,14 +219,40 @@ bool jkxHowler::EnemyDown( ) const {
 	return other && jk2::InKnockdown( *other->CurrentAnim( ANIMCHANNEL_LEGS ), gameLocal.time );
 }
 
-bool jkxHowler::TryJump( const idVec3 &offset ) {
-	if ( gameLocal.time < spawnArgs.GetInt( "jumpNextCheckTime" ) ) {
+bool jkxHowler::TryJump( const idVec3 &offset, bool retry ) {
+	const int now = gameLocal.time;
+	if ( !retry && now < spawnArgs.GetInt( "jumpNextCheckTime" ) ) {
 		return false;
 	}
-	spawnArgs.SetInt( "jumpNextCheckTime", gameLocal.time + Draw( 1000, 3000 ) );
+	if ( !retry ) {
+		spawnArgs.SetInt( "jumpNextCheckTime", now + Draw( 1000, 3000 ) );
+	}
 	const idPhysics *target = enemy.ent->GetPhysics( );
-	if ( !target->HasGroundContacts( ) || offset.ToVec2( ).LengthSqr( ) > 400 * 400 || offset.z < -256 ||
-		 ( offset.z == 0 && offset.ToVec2( ).LengthSqr( ) <= 128 * 128 ) ) {
+	if ( !target->HasGroundContacts( ) || offset.ToVec2( ).LengthSqr( ) > 400 * 400 || offset.z < -256 ) {
+		return false;
+	}
+	// NPC_TryJump tests the wall before rejecting a short, level jump.
+	// Use a routed retreat so backing up cannot blindly carry us over a ledge.
+	if ( now >= spawnArgs.GetInt( "jumpBackupDebounce" ) ) {
+		idVec3 direction = offset;
+		direction.z		 = 0;
+		direction.Normalize( );
+		const idVec3 center = physicsObj.GetAbsBounds( ).GetCenter( );
+		trace_t		 wall;
+		gameLocal.TracePoint( this, wall, center, center + direction * 34, physicsObj.GetClipMask( ), this );
+		if ( wall.fraction < 1 && wall.c.entityNum != enemy.ent->entityNumber &&
+			 MoveOutOfRange( enemy.ent, offset.ToVec2( ).Length( ) + 64, 0 ) ) {
+			spawnArgs.SetInt( "jumpBackupTime", now + 1000 );
+			spawnArgs.SetInt( "jumpBackupDebounce", now + 5000 );
+			spawnArgs.SetInt( "jumpBackupTarget", gameLocal.GetSpawnId( enemy.ent ) );
+			if ( DebugActions( ) ) {
+				gameLocal.Printf( "HOWLER_BACKUP actor=%s until=%d\n", GetName( ), now + 1000 );
+			}
+			Gait( "run" );
+			return true;
+		}
+	}
+	if ( offset.z == 0 && offset.ToVec2( ).LengthSqr( ) <= 128 * 128 ) {
 		return false;
 	}
 	const int anim = animator.GetAnim( "jump" );
@@ -251,7 +286,13 @@ bool jkxHowler::TryJump( const idVec3 &offset ) {
 		}
 		// NPC_Jump limits travel speed before compensating for gravity. Limiting the
 		// resulting launch speed instead can reject even a clear, level chase jump.
-		for ( float speed = idMath::ClampFloat( 30, 500, distance );; speed = Min( 500.0f, speed + 50 ) ) {
+		const float originalShotSpeed = idMath::ClampFloat( 30, 500, distance );
+		float		speed			  = originalShotSpeed;
+		bool		belowBlocked	  = false;
+		bool		aboveBlocked	  = false;
+		int			belowTries		  = 0;
+		int			aboveTries		  = 0;
+		for ( int attempt = 1; attempt <= 10; ++attempt ) {
 			const float travelTime = distance / speed;
 			idVec3		velocity   = delta / travelTime;
 			velocity.z -= 0.5f * gravity * travelTime;
@@ -269,8 +310,20 @@ bool jkxHowler::TryJump( const idVec3 &offset ) {
 				}
 				return true;
 			}
-			if ( speed >= 500 ) {
+			// NPC_Jump alternates higher and lower arcs around the original speed.
+			if ( ( attempt & 1 ) && !belowBlocked ) {
+				speed = originalShotSpeed - 50 * ++belowTries;
+			} else if ( !aboveBlocked ) {
+				speed = originalShotSpeed + 50 * ++aboveTries;
+			} else {
 				break;
+			}
+			if ( speed > 500 ) {
+				speed		 = 500;
+				aboveBlocked = true;
+			} else if ( speed < 30 ) {
+				speed		 = 30;
+				belowBlocked = true;
 			}
 		}
 	}
@@ -321,13 +374,44 @@ stateResult_t jkxHowler::State_Howler( const stateParms_t &parms ) {
 		ClearEnemy( true );
 	}
 	if ( !enemy.ent ) {
-		CheckForEnemy( true, false );
-		if ( !enemy.ent ) {
-			Gait( move.fl.moving ? "walk" : "idle" );
+		if ( now >= spawnArgs.GetInt( "aggressionDecay" ) && spawnArgs.GetInt( "aggression", "3" ) > 0 ) {
+			spawnArgs.SetInt( "aggression", spawnArgs.GetInt( "aggression", "3" ) - 1 );
+			spawnArgs.SetInt( "aggressionDecay", now + 200 );
+		}
+		if ( spawnArgs.GetBool( "look_for_enemies", "1" ) && !combat.fl.ignoreEnemies ) {
+			// Howler_Patrol notices a nearby player even behind the animal.
+			idPlayer *player = gameLocal.GetLocalPlayer( );
+			if ( player && player->health > 0 && !player->fl.notarget && !player->IsHidden( ) && !player->noclip &&
+				 player->team != team &&
+				 ( player->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).LengthSqr( ) < Square( 256.0f ) ) {
+				SetEnemy( player );
+			}
+			CheckForEnemy( true, false );
+			if ( enemy.ent ) {
+				Attack( 0, true );
+				return SRESULT_WAIT;
+			}
+		}
+		Gait( move.fl.moving ? "walk" : "idle" );
+		return SRESULT_WAIT;
+	}
+	const idVec3 offset	  = enemy.ent->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( );
+	const int	 backup	  = spawnArgs.GetInt( "jumpBackupTime" );
+	if ( backup ) {
+		const bool sameTarget = spawnArgs.GetInt( "jumpBackupTarget" ) == gameLocal.GetSpawnId( enemy.ent );
+		if ( sameTarget && now < backup && move.moveCommand == MOVE_OUT_OF_RANGE ) {
+			TurnToward( enemy.ent->GetPhysics( )->GetOrigin( ) );
+			return SRESULT_WAIT;
+		}
+		spawnArgs.Delete( "jumpBackupTime" );
+		spawnArgs.Delete( "jumpBackupTarget" );
+		if ( move.moveCommand == MOVE_OUT_OF_RANGE ) {
+			StopMove( MOVE_STATUS_DONE );
+		}
+		if ( sameTarget && physicsObj.OnGround( ) && TryJump( offset, true ) ) {
 			return SRESULT_WAIT;
 		}
 	}
-	const idVec3 offset	  = enemy.ent->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( );
 	const float	 distance = offset.ToVec2( ).Length( );
 	const bool	 visible  = CanSee( enemy.ent, false );
 	if ( now >= spawnArgs.GetInt( "aggressionDecay" ) ) {

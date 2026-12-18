@@ -116,6 +116,11 @@ def commands(mode):
         return cmd + ["ai_debugActions *", "devmap jk3/academy1", "waitMsec 136000",
                           "echo YAVIN_SCRIPT_END", "quit", ""]
     cmd += ["devmap jk3/yavin1b", "waitMsec 3200", "god"]
+    if mode == "patrol":
+        # Inside the patrol radius but behind the Howler, with no assigned enemy.
+        return cmd + ["waitMsec 1000", "setviewpos 0 -3256 379 7 -28 0", "waitMsec 500",
+                      "ai_debugActions scout", 'spawn academy_howler name scout origin "152 -3336 342" angle 330',
+                      "waitMsec 5500", "testMission scout", "echo YAVIN_SCRIPT_END", "quit", ""]
     cmd += inspect(616, "q3_door_57", "q3_placed_model_58")
     cmd += ["testMission call inspectSwitch configs/yavin_switch.script"]
     cmd += ["waitMsec 29000"] + inspect(616, 194, 195)
@@ -168,6 +173,16 @@ def verify(mode, log):
         raise RuntimeError("Incomplete checkpoint run")
     if re.search(r"JKX_(NAVGOAL_|ACTOR_SET_UNSUPPORTED|VIEW_TARGET_INVALID)", log):
         raise RuntimeError("Script movement or actor operation failed")
+    if mode == "patrol":
+        first = re.search(r"HOWLER_ATTACK actor=scout clip=(\w+) distance=([\d.]+)", log)
+        if not first or first[1] != "howl" or float(first[2]) != 0:
+            raise RuntimeError("Howler missed its patrol acquisition attack")
+        if log.count("HOWLER_HOWL actor=scout fx=1 sound=1") != 1:
+            raise RuntimeError("Expected one sonic effect and voice request")
+        return
+    if mode in ("chain", "encounter") and re.search(
+            r"Could not load trooper sight grid|unknown NPC voice profile 'cultist1'|Unknown joint .*duelist_cultist_saber_model", log):
+        raise RuntimeError("Missing Yavin encounter dependencies")
     if mode not in ("puzzle", "crossing"):
         log, transition, ceremony = log.partition("Map: jk3/academy1")
         if not transition or not any(marker in ceremony for marker in (
@@ -240,7 +255,7 @@ def main():
     parser.add_argument("--delay-landing", action="store_true",
                         help="Temporarily put the post-jump marker out of reach in the crossing test")
     parser.add_argument("--q4", type=Path)
-    parser.add_argument("--mode", choices=("bindings", "crossing", "puzzle", "encounter", "outro", "skip", "chain", "ceremony"), default="bindings")
+    parser.add_argument("--mode", choices=("bindings", "patrol", "crossing", "puzzle", "encounter", "outro", "skip", "chain", "ceremony"), default="bindings")
     args = parser.parse_args()
     if args.delay_landing and args.mode != "crossing":
         parser.error("--delay-landing requires --mode crossing")
@@ -280,7 +295,8 @@ def main():
         (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
         log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, args.q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name],
-                         780, cinematics=True, visible=True, render_api="vulkan" if args.delay_landing else "gl")
+                         780, cinematics=True, visible=True,
+                         render_api="vulkan" if args.delay_landing or args.mode == "patrol" else "gl")
         print(PROFILE / f"jkx/logs/{label}.log")
         verify(args.mode, log)
         if args.delay_landing:
