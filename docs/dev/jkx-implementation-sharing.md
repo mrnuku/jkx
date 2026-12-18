@@ -24,3 +24,10 @@ This pass follows mapped decisions through the active dispatch. Common execution
 - The lock loop consumes different pressure inputs by mode (`a0d4a97874f`). Neutral attacks can also differ within MP, where Outcast draws from command time and Academy opens overhead (`eaec891ee83`).
 - The direct GuardBolt path through TrySaberGuard requires a campaign player. The MP mapping for this target is inactive. DeflectBolt also has an independent volume check (`654019771da`).
 - PresentAdditionalBlades requires Academy equipment in either mode, plus a usable extra blade or hilt socket (`b7a44998d85`). The ordinary blade presentation path serves both games.
+
+## Presentation and client services
+
+- Actor presentation can clean up cast effects in MP without ever receiving the campaign cast deadlines. Sight uses the Academy local rank. See `6df3a4798`.
+- WeaponImpactEffect returns the native effect in MP before the campaign scorch projection (`ce55996c6`). That leaves the specific MP projection target inactive while native impact feedback remains available.
+- The reticle shares projection and the unmounted shot trace. Team tint, spectators and the Academy skeletal trace comparison have narrower scopes (`3f2461df4`).
+- Converted declarations are reviewed through their consumers. The disruptor and repeater exporters supply both titles, even when the source name refers to JK2 (`b33fa3028`, `6b7e988b7`). This does not imply equivalent firing rules.
