@@ -1660,3 +1660,278 @@ Wampa AI selects an attack before its movement-layer weapon timer executes.
 - **JK3MP** · excluded · multiplayer uses a separate command and inventory path from SP.
 
 Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
+
+## Retail-first implementation review
+
+Source comparison against `3f31f11e2`. Each block names the primary implementation under review. The linked scope lists the retail functions and variant exclusions. A primary owner does not establish a one-to-one binding for every helper. Runtime tests and unconfirmed axes remain separate.
+
+### Implementation weapon-ammo-definitions
+
+[Load ammunition caps and shot costs](#scope-weapon-ammo-definitions)
+
+- **JK2SP** · partial · `weapon.ammo-definitions.sp.owner1` · `src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::Profile`. Profile selects primary and alternate ammo costs by weapon with fixed Outcast values. This replaces only a subset of weapons.dat ammo definitions.
+- **JK3SP** · partial · `weapon.ammo-definitions.sp.owner1` · `src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::Profile`. ArsenalTable exports ammo type, max and low count. Profile reads converted shot costs via WeaponDataJK3. Ammo icon and complete cap consumption remain unverified.
+
+### Implementation weapon-ammo-grant
+
+[Grant ammunition within capacity](#scope-weapon-ammo-grant)
+
+- **JK2SP, JK3SP** · partial · `weapon.ammo-grant.sp.owner1` · `src/game/jkx/weapon/ArsenalPickup.cpp:jkxArsenalPickup::GiveToPlayer`. GiveToPlayer runs PlanArsenalPickup against owned slots and reserves, granting deployable weapons with ammo but only replenishing rockets. Generic ammo coverage remains incomplete.
+- **JK2MP, JK3MP** · partial · `weapon.ammo-grant.mp.owner2` · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::PickupArenaItem`. Arena touch checks reserves against per-slot maxima and grants weapons with explosive ammo, excluding loose rockets. All slot quantities and dropped ammo remain separate.
+
+### Implementation weapon-armor-grant
+
+[Apply armor pickup caps](#scope-weapon-armor-grant)
+
+- **JK2SP, JK3SP** · partial · `weapon.armor-grant.sp.owner1` · `src/game/Player.cpp:idPlayer::Give`. GiveItem forwards armor stats to Give, which rejects at boundaryArmor and clamps the increment. Retail pickup-specific caps still need comparison.
+- **JK2MP, JK3MP** · partial · `weapon.armor-grant.mp.owner2` · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::PickupArenaItem`. Arena touch caps small shields at maxHealth and large shields at twice maxHealth with optional count override. Other armor sources unverified.
+
+### Implementation weapon-bacta
+
+[Consume campaign bacta](#scope-weapon-bacta)
+
+- **JK2SP, JK3SP** · partial · `weapon.bacta.sp.owner1` · `src/game/gamesys/SysCmds.cpp:Cmd_UseBacta_f`. use_bacta rejects dead or cinematic players, consumes an inv_bacta item only after a successful 25-health grant and plays a healing sample. Full restriction parity unverified.
+
+### Implementation weapon-bot-laser
+
+[Dispatch the campaign bot laser](#scope-weapon-bot-laser)
+
+- **JK2SP, JK3SP** · open. Retail FireWeapon dispatches WP_BotLaser at Bryar velocity. A matching NPC laser launch with its weapon attribution and lifetime has not been traced.
+
+### Implementation weapon-campaign-binoculars
+
+[Toggle campaign electrobinoculars](#scope-weapon-campaign-binoculars)
+
+- **JK2SP, JK3SP** · partial · `weapon.campaign-binoculars.sp.owner1` · `src/game/gamesys/SysCmds.cpp:Cmd_AdjustOptics_f`. use_electrobinoculars reaches Cmd_AdjustOptics_f. Saber-flight and camera checks gate toggling and battery gates zoom. Full inventory restrictions remain unverified.
+
+### Implementation weapon-campaign-holdable-grant
+
+[Count campaign holdables on pickup](#scope-weapon-campaign-holdable-grant)
+
+- **JK2SP, JK3SP** · partial · `weapon.campaign-holdable-grant.sp.owner1` · `src/game/Player.cpp:idPlayer::GiveInventoryItem`. idItem::GiveToPlayer sends inv_carry pickups such as bacta to GiveInventoryItem. This does not establish all holdable stack limits or selectable slots.
+
+### Implementation weapon-campaign-sentry
+
+[Request a campaign sentry deployment](#scope-weapon-campaign-sentry)
+
+- **JK2SP, JK3SP** · partial · `weapon.campaign-sentry.sp.owner1` · `src/game/gamesys/SysCmds.cpp:Cmd_UseSentry_f`. use_sentry checks living campaign player and cameras, consuming sentry_count only after successful Place. Full placement equivalence unverified.
+
+### Implementation weapon-cloak
+
+[Toggle the multiplayer cloak](#scope-weapon-cloak)
+
+- **JK3MP** · missing. PickupArenaItem and MP holdable impulse handlers have no cloak toggle or cloak drain state. Mind Trick concealment is separate.
+
+### Implementation weapon-detpack-damage
+
+[Destroy a planted detpack on damage](#scope-weapon-detpack-damage)
+
+- **JK2MP, JK3MP** · partial · `weapon.detpack-damage.mp.owner1` · `src/game/jkx/weapon/DeployedCharge.cpp:jkxDeployedCharge::Collide`. Collide enables damage after sticking. Converted detonate_on_death drives idProjectile::Killed to Explode. Retail nonlethal DetPackPain and timing remain unverified.
+
+### Implementation weapon-detpack-rebound
+
+[Rebound from a rejected detpack attachment](#scope-weapon-detpack-rebound)
+
+- **JK2MP, JK3MP** · partial · `weapon.detpack-rebound.mp.owner1` · `src/game/jkx/weapon/DeployedCharge.cpp:jkxDeployedCharge::Collide`. Authoritative deployed pack contact with a player declines direct damage and leaves the pack in flight. VectorNPos rebound velocity is not reproduced explicitly.
+
+### Implementation weapon-dispenser
+
+[Spawn temporary dispenser supplies](#scope-weapon-dispenser)
+
+- **JK3MP** · missing. The arena grant and use dispatch cover portable equipment but lack the health and ammo dispenser placement and SpecialItemThink supply loop.
+
+### Implementation weapon-droid-melee
+
+[Apply droid melee timing](#scope-weapon-droid-melee)
+
+- **JK2SP, JK3SP** · open. WeaponMelee reads droid_melee, but no matching profile writer was traced. PM_DroidMelee also distinguishes mechanical idle poses in animation selection.
+
+### Implementation weapon-emplaced-damage
+
+[Damage or destroy an emplaced gun](#scope-weapon-emplaced-damage)
+
+- **JK2SP** · partial · `weapon.emplaced-damage.sp.owner1` · `src/game/jkx/vehicle/Emplaced.cpp:jkxEmplaced::Damage`. Damage suppresses fire from the seated team. Killed disables damage and forces player exit before stock destruction. Retail delayed blow timing unverified.
+- **JK2MP, JK3SP, JK3MP** · blocked. jkxEmplaced::Spawn rejects multiplayer and non-Outcast worlds (7c0f2a830). No other verified emplacement owner for this variant.
+
+### Implementation weapon-emplaced-fire
+
+[Fire a stationary gun](#scope-weapon-emplaced-fire)
+
+- **JK2SP** · partial · `weapon.emplaced-fire.sp.owner1` · `src/game/jkx/vehicle/WeaponEmplaced.cpp:jkxWeaponEmplaced::Fire`. RunPostPhysics gates driver input and cadence, then Fire checks ammo, active gun and barrel joint before launching. Alternate-fire equivalence unverified.
+- **JK2MP, JK3SP, JK3MP** · blocked. jkxEmplaced::Spawn rejects multiplayer and non-Outcast worlds (7c0f2a830). No other verified emplacement owner for this variant.
+
+### Implementation weapon-eweb-damage
+
+[Respond to E-Web pain and destruction](#scope-weapon-eweb-damage)
+
+- **JK3SP, JK3MP** · blocked. An active E-Web platform with user and gun ownership is untraced. Outcast-only jkxEmplaced and portable sentries cannot stand in for it.
+
+### Implementation weapon-eweb-fire
+
+[Aim and fire a deployed E-Web](#scope-weapon-eweb-fire)
+
+- **JK3SP, JK3MP** · blocked. An active E-Web platform with user and gun ownership is untraced. Outcast-only jkxEmplaced and portable sentries cannot stand in for it.
+
+### Implementation weapon-explosive-destruction
+
+[Detonate damaged explosives](#scope-weapon-explosive-destruction)
+
+- **JK2SP, JK3SP** · partial · `weapon.explosive-destruction.sp.owner1` · `src/game/jkx/weapon/ThermalProjectile.cpp:jkxThermalProjectile::Killed`. Converted SP thermals have health 15. Killed sends a lethal hit to Explode. Retail attacker attribution and warning timing unconfirmed.
+- **JK2MP, JK3MP** · open. WP_ExplosiveDie has no confirmed retail assignment. Launch explicitly disables damage for MP thermal rounds. Do not equate damageable placed charges with this callback.
+
+### Implementation weapon-fire-definitions
+
+[Load firing and damage profiles](#scope-weapon-fire-definitions)
+
+- **JK2SP** · partial · `weapon.fire-definitions.sp.owner1` · `src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::Profile`. Weapon FireProfile callers resolve primary and alternate delay from the Outcast switch. This does not supply the complete data-driven range, damage and splash schema.
+- **JK3SP** · partial · `weapon.fire-definitions.sp.owner1` · `src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::Profile`. Weapon FireProfile reads converted fire and altfire delays from WeaponDataJK3. ArsenalTable carries damage and splash fields but omits the range keys.
+
+### Implementation weapon-flechette-proximity
+
+[Resolve flechette charge proximity and explosion](#scope-weapon-flechette-proximity)
+
+- **JK2SP, JK3SP** · partial · `weapon.flechette-proximity.sp.owner1` · `src/game/Projectile.cpp:idProjectile::Launch`. Flechette alternate grenades use idProjectile::Launch randomized fuse and EV_Explode. WP_flechette_alt_blow is active, but the SP proximity touch assignment is commented out. Splash parity unverified.
+- **JK2MP, JK3MP** · partial · `weapon.flechette-proximity.mp.owner2` · `src/game/Projectile.cpp:idProjectile::Launch`. Flechette grenade definitions schedule the timed blow via Launch fuse events. MP assigns WP_flechette_alt_blow, with no active prox_mine_think assignment found. Damage parity unverified.
+
+### Implementation weapon-health-grant
+
+[Apply instant health pickup limits](#scope-weapon-health-grant)
+
+- **JK2SP, JK3SP** · partial · `weapon.health-grant.sp.owner1` · `src/game/Player.cpp:idPlayer::Give`. GiveItem forwards health to Give, which rejects at boundaryHealth and clamps increments. Retail per-class exceptions unconfirmed.
+- **JK2MP, JK3MP** · partial · `weapon.health-grant.mp.owner2` · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::PickupArenaItem`. PickupArenaItem handles immediate medpaks up to maxHealth, taking positive count or a default 25. Larger overhealth classes unverified.
+
+### Implementation weapon-immediate-fire
+
+[Dispatch immediate server fire events](#scope-weapon-immediate-fire)
+
+- **JK3MP** · blocked. PM_Weapon dispatches G_CheapWeaponFire for occupied vehicle NPCs. WriteCampaignVehicles excludes MP, so the pilot weapon gate has no confirmed active caller.
+
+### Implementation weapon-item-definitions
+
+[Resolve item definitions by class or tag](#scope-weapon-item-definitions)
+
+- **JK2SP** · partial · `weapon.item-definitions.sp.owner1` · `src/tools/q3converter/Q3ArsenalPickups.h:JK2ArsenalPickup@2`. Q3Convert looks up a campaign classname with JK2ArsenalPickup and binds the matching slot and ammo-only policy. No complete items.dat table or registered item list.
+- **JK2MP, JK3MP** · partial · `weapon.item-definitions.mp.owner2` · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ArenaItemSlot`. PickupArenaItem and arena inhibition resolve item strings through ArenaItemSlot. Holdables use separate branches. No complete reverse lookup by retail tag.
+- **JK3SP** · partial · `weapon.item-definitions.sp.owner3` · `src/tools/q3converter/Q3Academy.cpp:ArsenalTable`. Arsenal imports ext_data/items.dat tags, names, model, count and icon via ArsenalTable. Bounds, pickup sound and complete runtime lookup coverage remain unverified.
+
+### Implementation weapon-item-precache
+
+[Precache the server item set](#scope-weapon-item-precache)
+
+- **JK2MP, JK3MP** · open. ArenaItemSlot maps gameplay identifiers. Declaration loading alone does not establish a map-specific used item set equivalent to SaveRegisteredItems.
+
+### Implementation weapon-lob-solution
+
+[Select a clear ballistic arc](#scope-weapon-lob-solution)
+
+- **JK2SP, JK3SP** · partial · `weapon.lob-solution.sp.owner1` · `src/game/jkx/weapon/WeaponFire.cpp:AimThermalAtEnemy`. FinishProjectile sends live NPC thermals to AimThermalAtEnemy to search launch speeds with obstruction tests. Full fallback order and blocker criteria remain unverified.
+- **JK3MP** · open. FinishProjectile requires an idAI owner for the arc search. MP bots use player commands. No matching active Academy MP NPC lob request traced.
+
+### Implementation weapon-missile-speed
+
+[Choose missile speed for target leading](#scope-weapon-missile-speed)
+
+- **JK3SP, JK3MP** · open. Retail Jedi AI calls WP_SpeedOfMissileForWeapon to lead targets. Launch speed in PrepareProjectile does not prove a pre-fire per-mode lead query.
+
+### Implementation weapon-mp-concussion
+
+[Fire the multiplayer concussion weapon](#scope-weapon-mp-concussion)
+
+- **JK3MP** · missing. jkxWeaponConcussion::ProcessTrigger returns unless JK3SP. SiegeBrush damage keys do not expose primary or secondary MP firing.
+
+### Implementation weapon-outcast-seeker
+
+[Deploy an Outcast campaign seeker](#scope-weapon-outcast-seeker)
+
+- **JK2SP** · missing. Cmd_UseSeeker_f calls jkxSeeker::Use after declining the MP queue. Its JK3SP guard rejects Outcast before placement.
+
+### Implementation weapon-pickup-respawn
+
+[Respawn or activate map pickups](#scope-weapon-pickup-respawn)
+
+- **JK2SP, JK3SP** · partial · `weapon.pickup-respawn.sp.owner1` · `src/game/Item.cpp:idItem::Event_Trigger`. EV_Activate can enable or grant an item and show_on_release can reveal it. Retail SP RespawnItem is empty. Per-class Use_Item behavior remains unverified.
+- **JK2MP, JK3MP** · partial · `weapon.pickup-respawn.mp.owner2` · `src/game/Item.cpp:idItem::Pickup`. Successful idItem::Pickup posts EV_RespawnItem from respawn unless dropped or disabled. Per-mode delays and changes from retail adjustRespawnTime need comparison.
+
+### Implementation weapon-pickup-touch
+
+[Admit pickup contact and dispatch the grant](#scope-weapon-pickup-touch)
+
+- **JK2SP, JK3SP** · partial · `weapon.pickup-touch.sp.owner1` · `src/game/jkx/weapon/ArsenalPickup.cpp:jkxArsenalPickup::Pickup`. Event_Touch tests player and pickup availability, then arsenal pickups apply eligibility and target activation. Retail touch-volume limits and all item types unverified.
+- **JK2MP, JK3MP** · partial · `weapon.pickup-touch.mp.owner2` · `src/game/jkx/jk2mp/ArenaPickup.cpp:jkxArenaPickup::GiveToPlayer`. Event_Touch leads through idItem::Pickup and GiveToPlayer to server-side arena eligibility. No matching local CG_TouchItem prediction confirmed.
+
+### Implementation weapon-powerup-expiry
+
+[Extend a timed powerup on collection](#scope-weapon-powerup-expiry)
+
+- **JK2MP, JK3MP** · partial · `weapon.powerup-expiry.mp.owner1` · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::PickupArenaItem`. PickupArenaItem extends boonUntil from the later of current time and prior expiry, using count seconds or 25. Other timed powerups remain unverified.
+
+### Implementation weapon-presentation-definitions
+
+[Load weapon presentation bindings](#scope-weapon-presentation-definitions)
+
+- **JK2SP** · open. Exported Outcast weapon declarations specify projectile models, sounds and effects. The active table mapping these weapons.dat presentation callbacks remains untraced.
+- **JK3SP** · partial · `weapon.presentation-definitions.sp.owner1` · `src/tools/q3converter/Q3Academy.cpp:ArsenalTable`. ArsenalTable emits weaponclass, weaponmodel and weaponicon. Callback, lights, sound and effect keys are outside this whitelist and consumption of the exported fields needs review.
+
+### Implementation weapon-rocket-interception
+
+[Explode an intercepted rocket](#scope-weapon-rocket-interception)
+
+- **JK3MP** · open. Launch enables damage when health is present. Generated rocket_projectile and guided overrides set no health or RocketDie policy. Verify inherited values and MP overrides before declaring absence.
+
+### Implementation weapon-sentry-expiry
+
+[Expire a deployed sentry](#scope-weapon-sentry-expiry)
+
+- **JK2MP, JK3MP** · partial · `weapon.sentry-expiry.mp.owner1` · `src/game/jkx/ai/PortableSentry.cpp:jkxPortableSentry::ThinkMP`. ThinkMP shuts down on exhausted rounds or deadline, then RemoveMP clears the deployment. Compare exact removal cases beyond earlier JK2MP work 87ca3c616.
+
+### Implementation weapon-sentry-target
+
+[Retarget an active sentry](#scope-weapon-sentry-target)
+
+- **JK2MP, JK3MP** · partial · `weapon.sentry-target.mp.owner1` · `src/game/jkx/ai/PortableSentry.cpp:jkxPortableSentry::FindEnemy`. ThinkMP acquires nearest visible eligible actor through FindEnemy with PVS and team filters. SentryTouch returns immediately in retail. Retarget timing remains unverified.
+
+### Implementation weapon-shield-life
+
+[Resolve portable barrier damage and expiry](#scope-weapon-shield-life)
+
+- **JK2MP, JK3MP** · partial · `weapon.shield-life.mp.owner1` · `src/game/jkx/jk2mp/PortableShield.cpp:jkxPortableShield::Think`. Server Think spends ten health per visible second or one per hidden retry, then Killed disables collision and schedules removal. Shield pain behavior remains unverified.
+
+### Implementation weapon-shield-solidity
+
+[Change shield solidity for passage](#scope-weapon-shield-solidity)
+
+- **JK2MP, JK3MP** · partial · `weapon.shield-solidity.mp.owner1` · `src/game/jkx/jk2mp/PortableShield.cpp:jkxPortableShield::Think`. Server Think drops solidity on owner overlap, then retries a body trace every 200 ms before restoration. Other actor passage rules remain unverified.
+
+### Implementation weapon-slot-eligibility
+
+[Filter direct and cycling weapon requests](#scope-weapon-slot-eligibility)
+
+- **JK2SP** · partial · `weapon.slot-eligibility.sp.owner1` · `src/game/Player.cpp:idPlayer::NextWeapon`. NextWeapon checks cycle permission, owned slots and ammo, allowing planted detpacks as an exception. Direct selection and alternate cycling remain unverified.
+- **JK2MP, JK3MP** · partial · `weapon.slot-eligibility.mp.owner2` · `src/game/Player.cpp:idPlayer::NextWeapon`. NextWeapon and PrevWeapon gate owned slots on ammunition or planted packs. No full comparison of direct slot and clean-switch commands.
+- **JK3SP** · partial · `weapon.slot-eligibility.sp.owner3` · `src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::CycleWeaponJK3`. NextWeapon and PrevWeapon apply SelectionReadyJK3 and cycle through WeaponSelectableJK3 in retail order. Direct slot commands remain separate.
+
+### Implementation weapon-sp-charge
+
+[Consume ammunition at campaign charge thresholds](#scope-weapon-sp-charge)
+
+- **JK2SP, JK3SP** · partial · `weapon.sp-charge.sp.owner1` · `src/game/jkx/weapon/WeaponBowcaster.cpp:jkxWeaponBowcaster::ProcessTrigger`. Bowcaster ProcessTrigger holds primary charge and recalculates profile cost from elapsed time and SP reserves before paying on release (24d109cfc). Other charging intervals unverified.
+
+### Implementation weapon-thermal-drop
+
+[Release a held thermal as a dropped projectile](#scope-weapon-thermal-drop)
+
+- **JK2SP, JK3SP** · missing. Retail TossClientItems can drop a primed thermal. ProcessTrigger fires on release, CancelTrigger clears the latch, and no death-triggered low-speed throw was found.
+- **JK2MP, JK3MP** · open. No retail MP call to WP_DropThermal established. TossClientWeapon drops pickup inventory, which does not demonstrate a primed throw on death.
+
+### Implementation weapon-turret-missile
+
+[Launch turret and turbo laser bolts](#scope-weapon-turret-missile)
+
+- **JK2MP, JK3MP** · partial · `weapon.turret-missile.mp.owner1` · `src/game/jkx/ai/PortableSentry.cpp:jkxPortableSentry::Fire`. ThinkMP calls Fire for sentry bolts credited to the deployer. Missile ignore rules and any independent turbolaser path remain unverified.
+- **JK3SP** · blocked. CeilingTurret rejects Academy at spawn. Portable sentry bolts do not supply the g_turret.cpp turbolaser launch path.
+
+### Implementation weapon-wampa-timing
+
+[Apply Wampa weapon timing](#scope-weapon-wampa-timing)
+
+- **JK3SP** · blocked. NPC and Force code recognize the Wampa class, but no active Wampa attack controller or PM_WeaponWampa timing path was traced.
