@@ -64,3 +64,11 @@ The SP overlap review uses live clangd ranges at `bcf6d40f1` on 2026-12-18. Each
 - Floor station spawn removes the entity outside Outcast. In contrast, the converted fuel pulse callback runs for both campaigns. Only Academy has a separate scheduler comparison here.
 - The blaster direction fallback requires SP even though the same projectile class also handles multiplayer. Redirected bolt trail restart, shock overlay emission and positional hilt sound have wider callers.
 - Shared loading, particle collision and retained input services can run across all variants. The retained save operation rejects multiplayer and cinematics.
+
+## Multiplayer simulation
+
+The MP overlap review follows live clangd ranges at `7b8015bef` on 2026-12-18. Each entry records its mapped decision within applicable variants, including shared execution with different retail outcomes. Existing gameplay scores and runtime evidence are retained.
+
+- Both players enter `SpawnToPoint` and replay commands in `ClientPredictionThink`. Academy legalizes its loadout and initializes its sabers. Outcast applies bot ranks on its own arena path. The ordinary armor grant is shared, with a separate Academy Duel override.
+- `BeginMove` shares jump drain and movement suppression. The Outcast regeneration clock starts from the current tick. Academy delegates to its own interval and regeneration helpers. Both still call the same Heal table, whose costs and awards differ from Academy retail.
+- Both titles execute portable sentry cleanup, server admission and the native prediction loop. Shared support does not establish a retail corpse queue, password advertisement policy or a complete inactivity match.
