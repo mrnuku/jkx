@@ -35,6 +35,42 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(link["jk2"], [{"symbol": "a"}])
         self.assertEqual((link["subsystem"], link["responsibility"]), ("force", "speed"))
 
+    def test_schema_four_migration_only_adds_pending_sharing(self):
+        old = {"schema": 4, "responsibilities": [deepcopy(self.rows["mission.signal"])]}
+        for _, link in blocks.mappings(old):
+            for target in link["jkx"]:
+                target.pop("sharing")
+        text = blocks.migrate(json.dumps(old))
+        self.assertEqual(blocks.migrate(text), text)
+        new = json.loads(text)
+        self.assertEqual(new["schema"], 5)
+        new["schema"] = 4
+        for _, link in blocks.mappings(new):
+            for target in link["jkx"]:
+                self.assertEqual(target.pop("sharing"), "pending")
+        self.assertEqual(old, new)
+
+    def test_sharing_requires_evidence_and_live_scope(self):
+        key = "mission.signal.sp.1"
+        target = self.links[key]["jkx"][0]
+        review = dict(variants=["jk2sp", "jk3sp"], notes="Shared signal handling", evidence="doc#review")
+        for bad in (None, {}, dict(review, variants=[]), dict(review, variants=["jk2sp"] * 2),
+                    dict(review, variants=["jk2mp"]), dict(review, variants=["other"]),
+                    dict(review, evidence="doc"), dict(review, notes=" ")):
+            target["sharing"] = bad
+            with self.assertRaisesRegex(ValueError, key):
+                blocks.validate_names(self.data)
+        target["sharing"] = review
+        blocks.validate_names(self.data)
+        report = self.change(key, "fingerprint")
+        current = blocks.effective(self.data, report)
+        links = {link["id"]: link for _, link in blocks.mappings(current)}
+        self.assertEqual(links[key]["jkx"][0]["sharing"], "pending")
+        self.assertEqual(target["sharing"], review)
+        blocks.accept(self.data, report, key, "Verified", "doc#review")
+        self.assertEqual(target["sharing"], "pending")
+        self.assertEqual(self.links[key]["history"][-1]["previousSharing"][0]["review"], review)
+
     def test_schema_three_preserves_all_evidence(self):
         legacy = deepcopy(self.data)
         legacy["schema"] = 3
