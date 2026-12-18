@@ -1013585,20 +1013585,24 @@
           "excluded": "Outcast campaign NPC spawners never enqueue bot client slots."
         },
         "jk2mp": {
-          "reference": "jkx-bots-source-inventory.md#scope-bots-delayed-entry",
+          "reference": "jkx-bots-source-inventory.md#review-bots-delayed-entry",
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "missing",
+              "notes": "rvBotManager::AddBot allocates a client through the engine and enters ServerClientBegin. Population deadlines schedule additions but no per-slot pending begin time survives allocation for disconnect to cancel.",
+              "evidence": "jkx-bots-source-inventory.md#review-bots-delayed-entry"
+            }
           },
           "source": [
             "game/g_bot.c:G_CheckBotSpawn",
             "game/g_bot.c:G_RemoveQueuedBotBegin"
           ],
-          "notes": "BotAIStartFrame polls G_CheckBotSpawn after allocation. ClientDisconnect removes queued entries.",
+          "notes": "BotAIStartFrame polls G_CheckBotSpawn after allocation. ClientDisconnect removes queued entries. rvBotManager::AddBot allocates a client through the engine and enters ServerClientBegin. Population deadlines schedule additions but no per-slot pending begin time survives allocation for disconnect to cancel.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "missing"
           }
         },
         "jk3sp": {
@@ -1013611,20 +1013615,24 @@
           "excluded": "Academy campaign companions spawn as NPCs without a multiplayer ClientBegin queue."
         },
         "jk3mp": {
-          "reference": "jkx-bots-source-inventory.md#scope-bots-delayed-entry",
+          "reference": "jkx-bots-source-inventory.md#review-bots-delayed-entry",
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "missing",
+              "notes": "rvBotManager::AddBot allocates a client through the engine and enters ServerClientBegin. Population deadlines schedule additions but no per-slot pending begin time survives allocation for disconnect to cancel.",
+              "evidence": "jkx-bots-source-inventory.md#review-bots-delayed-entry"
+            }
           },
           "source": [
             "game/g_bot.c:G_CheckBotSpawn",
             "game/g_bot.c:G_RemoveQueuedBotBegin"
           ],
-          "notes": "G_CheckBotSpawn also checks pending ClientBegin after minimum-player polling, including manually queued bots.",
+          "notes": "G_CheckBotSpawn also checks pending ClientBegin after minimum-player polling, including manually queued bots. rvBotManager::AddBot allocates a client through the engine and enters ServerClientBegin. Population deadlines schedule additions but no per-slot pending begin time survives allocation for disconnect to cancel.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "missing"
           }
         }
       }
@@ -1013647,7 +1013655,7 @@
           "excluded": "Outcast NPC combat points lack competitive flag roles."
         },
         "jk2mp": {
-          "reference": "jkx-bots-source-inventory.md#scope-bots-guard-camp",
+          "reference": "jkx-bots-source-inventory.md#review-bots-guard-camp",
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
@@ -1013656,10 +1013664,10 @@
           "source": [
             "game/ai_main.c:BotCTFGuardDuty"
           ],
-          "notes": "BotCTFGuardDuty tests CTF or CTY and CTFSTATE_DEFENDER before the waypoint camp check.",
+          "notes": "BotCTFGuardDuty tests CTF or CTY and CTFSTATE_DEFENDER before the waypoint camp check. UsesArenaCommands restricts the Outcast controller to FFA. CTF runs the native objective planner without the Raven waypoint camping pass.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "blocked"
           }
         },
         "jk3sp": {
@@ -1013672,19 +1013680,23 @@
           "excluded": "Academy SP sentries do not receive CTFSTATE_DEFENDER orders."
         },
         "jk3mp": {
-          "reference": "jkx-bots-source-inventory.md#scope-bots-guard-camp",
+          "reference": "jkx-bots-source-inventory.md#review-bots-guard-camp",
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "missing",
+              "notes": "UpdateCamp passes camper preference and retreat to CampPose. A regular camper on defense has no BotCTFGuardDuty exception and can decline a marked post while healthy.",
+              "evidence": "jkx-bots-source-inventory.md#review-bots-guard-camp"
+            }
           },
           "source": [
             "game/ai_main.c:BotCTFGuardDuty"
           ],
-          "notes": "The CTFSTATE_DEFENDER exception in BotCTFGuardDuty still requires a camp flag and eligible camper.",
+          "notes": "The CTFSTATE_DEFENDER exception in BotCTFGuardDuty still requires a camp flag and eligible camper. UpdateCamp passes camper preference and retreat to CampPose. A regular camper on defense has no BotCTFGuardDuty exception and can decline a marked post while healthy.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "missing"
           }
         }
       }
@@ -1013707,7 +1013719,7 @@
           "excluded": "Outcast SP saber pickups have no competitive Master holder."
         },
         "jk2mp": {
-          "reference": "jkx-bots-source-inventory.md#scope-bots-master-pursuit",
+          "reference": "jkx-bots-source-inventory.md#review-bots-master-pursuit",
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
@@ -1013716,10 +1013728,10 @@
           "source": [
             "game/ai_main.c:JMTakesPriority"
           ],
-          "notes": "Outcast checks JMTakesPriority after Saga orders when no hazard has priority.",
+          "notes": "Outcast checks JMTakesPriority after Saga orders when no hazard has priority. Neither the unclaimed Master saber nor the current Master is bound to a JKX match ruleset. StandardBotAI cannot prioritize that actor or pickup.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "blocked"
           }
         },
         "jk3sp": {
@@ -1013732,7 +1013744,7 @@
           "excluded": "Academy campaign Jedi are NPC classes without GT_JEDIMASTER ownership."
         },
         "jk3mp": {
-          "reference": "jkx-bots-source-inventory.md#scope-bots-master-pursuit",
+          "reference": "jkx-bots-source-inventory.md#review-bots-master-pursuit",
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
@@ -1013741,10 +1013753,10 @@
           "source": [
             "game/ai_main.c:JMTakesPriority"
           ],
-          "notes": "Academy checks JMTakesPriority after Siege goals and selects the holder or saber destination.",
+          "notes": "Academy checks JMTakesPriority after Siege goals and selects the holder or saber destination. Neither the unclaimed Master saber nor the current Master is bound to a JKX match ruleset. StandardBotAI cannot prioritize that actor or pickup.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "blocked"
           }
         }
       }
@@ -1013767,23 +1013779,29 @@
           "excluded": "Outcast SP allies lack competitive flag assignments."
         },
         "jk2mp": {
-          "reference": "jkx-bots-source-inventory.md#scope-bots-outcast-ctf",
+          "reference": "jkx-bots-source-inventory.md#review-bots-outcast-ctf",
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "partial",
+              "notes": "Outcast CTF bypasses the Academy command branch in rvBot::Think. UpdateGoal reaches BotFindObjective and BotFindCTFObjective for flag and carrier orders under SDK priorities. Raven CTFTakesPriority does not arbitrate against ordinary combat here.",
+              "evidence": "jkx-bots-source-inventory.md#review-bots-outcast-ctf"
+            }
           },
           "source": [
             "game/ai_main.c:CTFTakesPriority"
           ],
-          "notes": "CTFTakesPriority consumes flag locations and role state to redirect the Outcast bot before ordinary objectives.",
-          "classification": "exclusive",
+          "notes": "CTFTakesPriority consumes flag locations and role state to redirect the Outcast bot before ordinary objectives. Outcast CTF bypasses the Academy command branch in rvBot::Think. UpdateGoal reaches BotFindObjective and BotFindCTFObjective for flag and carrier orders under SDK priorities. Raven CTFTakesPriority does not arbitrate against ordinary combat here.",
+          "classification": "native",
           "status": {
-            "rule": "open"
+            "rule": "partial"
           },
           "reviewed": [
             "game/ai_main.c:CTFTakesPriority"
-          ]
+          ],
+          "owner": "src/game/bots/BotObjective.cpp:BotFindCTFObjective",
+          "decisionOwner": "Q4"
         },
         "jk3sp": {
           "reference": "jkx-bots-source-inventory.md#scope-bots-outcast-ctf",
@@ -1013803,7 +1013821,1821 @@
           },
           "excluded": "Academy CTFTakesPriority and CommanderBotCTFAI are already scoped to bots.academy-ctf."
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "bots",
+          "responsibility": "outcast-ctf",
+          "id": "bots.outcast-ctf.mp.review1",
+          "mode": "mp",
+          "label": "Review rule through BotFindCTFObjective (JK2MP)",
+          "relationship": "native",
+          "jkx": [
+            {
+              "symbol": "src/game/bots/BotObjective.cpp:BotFindCTFObjective",
+              "descriptor": {
+                "file": "src/game/bots/BotObjective.cpp",
+                "function": "BotFindCTFObjective",
+                "usr": "c:BotObjective.cpp@F@BotFindCTFObjective#*$@S@idPlayer#&$@S@botObjective_s#",
+                "kind": "Function",
+                "context": [],
+                "line": 726,
+                "column": 1,
+                "endLine": 910,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "f9c1ebb4362c37c1fadd4def5cf0d2d8458547dfd82d66b653d0a11c25717421",
+                "structure": "b41718ae1d1174d204896440b0c24c2d863a85a33e24c31a77d57a15abc1d34b",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "OpposingTeam",
+                    "usr": "c:@S@idMultiplayerGame@F@OpposingTeam#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ownTeam",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MPGameTypeHasAny",
+                    "usr": "c:@F@MPGameTypeHasAny#I#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gameType",
+                    "usr": "c:@S@idGameLocal@FI@gameType"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GTF_ONEFLAG",
+                    "usr": "c:GameTypes.h@GTF_ONEFLAG"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "oneFlag",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "POWERUP_CTF_ONEFLAG",
+                    "usr": "c:@Ea@POWERUP_QUADDAMAGE@POWERUP_CTF_ONEFLAG"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveFlagPowerup",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveFlagPowerup#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "enemyTeam",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetGameState",
+                    "usr": "c:@S@idMultiplayerGame@F@GetGameState#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rawState",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@rvGameState@F@IsType#$@EA@gameStateType_t#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rawState",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GetClassType",
+                    "usr": "c:@S@rvCTFGameState"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rawState",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PowerUpActive",
+                    "usr": "c:@S@idPlayer@F@PowerUpActive#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "carriedPowerup",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "oneFlag",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveNextAssaultPoint",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveNextAssaultPoint#*$@S@idPlayer#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ownTeam",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "point",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveOrigin",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveOrigin#*$@S@idEntity#&$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "point",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "pointOrigin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveSet",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveSet#&$@S@botObjective_s#$@EA@botObjectiveKind_t#*$@S@idEntity#&1$@S@idVec3#f#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "out",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BOTOBJ_CAPTURE",
+                    "usr": "c:@EA@botObjectiveKind_t@BOTOBJ_CAPTURE"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "point",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "pointOrigin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BOTOBJ_PRIORITY_CAPTURE",
+                    "usr": "c:BotObjective.cpp@BOTOBJ_PRIORITY_CAPTURE"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "oneFlag",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetFlagState",
+                    "usr": "c:@S@rvCTFGameState@F@GetFlagState#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ownTeam",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "FS_AT_BASE",
+                    "usr": "c:@E@flagState_t@FS_AT_BASE"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetFlagState",
+                    "usr": "c:@S@rvCTFGameState@F@GetFlagState#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ownTeam",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "FS_DROPPED",
+                    "usr": "c:@E@flagState_t@FS_DROPPED"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveFindFlag",
+                    "usr": "c:@F@BotObjectiveFindFlag#*$@S@idPlayer#I#b#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ownTeam",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "droppedOwn",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "droppedOwn",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveOrigin",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveOrigin#*$@S@idEntity#&$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "droppedOwn",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "droppedOrigin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "LengthSqr",
+                    "usr": "c:@S@idVec3@F@LengthSqr#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator-",
+                    "usr": "c:@S@idVec3@F@operator-#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "droppedOrigin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetOrigin",
+                    "usr": "c:@S@idPhysics@F@GetOrigin#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "selfDistSqr",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Square",
+                    "usr": "c:@FT@>1#TSquare#t0.0#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "numClients",
+                    "usr": "c:@S@idGameLocal@FI@numClients"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetClientByNum",
+                    "usr": "c:@S@idGameLocal@F@GetClientByNum#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mate",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveLivePlayer",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveLivePlayer#*$@S@idPlayer#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mate",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mate",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ownTeam",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "LengthSqr",
+                    "usr": "c:@S@idVec3@F@LengthSqr#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator-",
+                    "usr": "c:@S@idVec3@F@operator-#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "droppedOrigin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetOrigin",
+                    "usr": "c:@S@idPhysics@F@GetOrigin#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mate",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "selfDistSqr",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mateCloser",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mateCloser",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveSet",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveSet#&$@S@botObjective_s#$@EA@botObjectiveKind_t#*$@S@idEntity#&1$@S@idVec3#f#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "out",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BOTOBJ_RETURN",
+                    "usr": "c:@EA@botObjectiveKind_t@BOTOBJ_RETURN"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "droppedOwn",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "droppedOrigin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BOTOBJ_PRIORITY_CAPTURE",
+                    "usr": "c:BotObjective.cpp@BOTOBJ_PRIORITY_CAPTURE"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveFindFlag",
+                    "usr": "c:@F@BotObjectiveFindFlag#*$@S@idPlayer#I#b#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ownTeam",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ownBase",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveOrigin",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveOrigin#*$@S@idEntity#&$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ownBase",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ownBaseOrigin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveSet",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveSet#&$@S@botObjective_s#$@EA@botObjectiveKind_t#*$@S@idEntity#&1$@S@idVec3#f#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "out",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BOTOBJ_DEFEND",
+                    "usr": "c:@EA@botObjectiveKind_t@BOTOBJ_DEFEND"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ownBase",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ownBaseOrigin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BOTOBJ_PRIORITY_CAPTURE",
+                    "usr": "c:BotObjective.cpp@BOTOBJ_PRIORITY_CAPTURE"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "oneFlag",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "enemyTeam",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ownTeam",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveFindFlag",
+                    "usr": "c:@F@BotObjectiveFindFlag#*$@S@idPlayer#I#b#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "baseTeam",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "base",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveOrigin",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveOrigin#*$@S@idEntity#&$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "base",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "baseOrigin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveSet",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveSet#&$@S@botObjective_s#$@EA@botObjectiveKind_t#*$@S@idEntity#&1$@S@idVec3#f#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "out",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BOTOBJ_CAPTURE",
+                    "usr": "c:@EA@botObjectiveKind_t@BOTOBJ_CAPTURE"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "base",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "baseOrigin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BOTOBJ_PRIORITY_CAPTURE",
+                    "usr": "c:BotObjective.cpp@BOTOBJ_PRIORITY_CAPTURE"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "oneFlag",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "POWERUP_CTF_ONEFLAG",
+                    "usr": "c:@Ea@POWERUP_QUADDAMAGE@POWERUP_CTF_ONEFLAG"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveFlagPowerup",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveFlagPowerup#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ownTeam",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "oneFlag",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "POWERUP_CTF_ONEFLAG",
+                    "usr": "c:@Ea@POWERUP_QUADDAMAGE@POWERUP_CTF_ONEFLAG"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveFlagPowerup",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveFlagPowerup#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "enemyTeam",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveTeamCarrier",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveTeamCarrier#*$@S@idPlayer#I#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "enemyTeam",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hostilePowerup",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveTeamCarrier",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveTeamCarrier#*$@S@idPlayer#I#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ownTeam",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "friendlyPowerup",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetOrder",
+                    "usr": "c:@S@rvBotManager@F@GetOrder#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "botManager",
+                    "usr": "c:@botManager"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "order",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveFromOrder",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveFromOrder#*$@S@idPlayer#&1$@S@botOrder_s#&$@S@botObjective_s#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "order",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "out",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "oneFlag",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetFlagState",
+                    "usr": "c:@S@rvCTFGameState@F@GetFlagState#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ownTeam",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "FS_DROPPED",
+                    "usr": "c:@E@flagState_t@FS_DROPPED"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveFindFlag",
+                    "usr": "c:@F@BotObjectiveFindFlag#*$@S@idPlayer#I#b#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ownTeam",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "candidate",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "candidate",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "droppedOwnFlag",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "candidate",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "memset",
+                    "usr": "c:@F@memset"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "assigned",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "assigned",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveBlockOrdered",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveBlockOrdered#*$@S@idPlayer#*b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "assigned",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "droppedOwnFlag",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveOrigin",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveOrigin#*$@S@idEntity#&$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "droppedOwnFlag",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "flagOrigin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveCountRolePlayers",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveCountRolePlayers#*$@S@idPlayer#S0_#*1b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "friendlyCarrier",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "assigned",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Min",
+                    "usr": "c:@FT@>1#TMin#t0.0#S0_#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "available",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "available",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveSelectClosestRolePlayers",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveSelectClosestRolePlayers#*$@S@idPlayer#&1$@S@idVec3#I#S0_#*1b#*b#$@EA@botObjectiveKind_t#*1$@S@idEntity#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "flagOrigin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "returners",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "friendlyCarrier",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "assigned",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "selected",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BOTOBJ_RETURN",
+                    "usr": "c:@EA@botObjectiveKind_t@BOTOBJ_RETURN"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "droppedOwnFlag",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "selected",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "selfNum",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveSet",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveSet#&$@S@botObjective_s#$@EA@botObjectiveKind_t#*$@S@idEntity#&1$@S@idVec3#f#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "out",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BOTOBJ_RETURN",
+                    "usr": "c:@EA@botObjectiveKind_t@BOTOBJ_RETURN"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "droppedOwnFlag",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "flagOrigin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BOTOBJ_PRIORITY_RETURN",
+                    "usr": "c:BotObjective.cpp@BOTOBJ_PRIORITY_RETURN"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveMergeRoles",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveMergeRoles#*b#*1b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "assigned",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "selected",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "enemyCarrier",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveOrigin",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveOrigin#*$@S@idEntity#&$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "enemyCarrier",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "carrierOrigin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveCountRolePlayers",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveCountRolePlayers#*$@S@idPlayer#S0_#*1b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "friendlyCarrier",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "assigned",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "friendlyCarrier",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveSupportSlots",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveSupportSlots#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "available",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveMajoritySlots",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveMajoritySlots#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "available",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveSelectClosestRolePlayers",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveSelectClosestRolePlayers#*$@S@idPlayer#&1$@S@idVec3#I#S0_#*1b#*b#$@EA@botObjectiveKind_t#*1$@S@idEntity#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "carrierOrigin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "interceptors",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "friendlyCarrier",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "assigned",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "selected",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BOTOBJ_INTERCEPT",
+                    "usr": "c:@EA@botObjectiveKind_t@BOTOBJ_INTERCEPT"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "enemyCarrier",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "selected",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "selfNum",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "friendlyCarrier",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveSet",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveSet#&$@S@botObjective_s#$@EA@botObjectiveKind_t#*$@S@idEntity#&1$@S@idVec3#f#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "out",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BOTOBJ_INTERCEPT",
+                    "usr": "c:@EA@botObjectiveKind_t@BOTOBJ_INTERCEPT"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "enemyCarrier",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "carrierOrigin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BOTOBJ_PRIORITY_INTERCEPT",
+                    "usr": "c:BotObjective.cpp@BOTOBJ_PRIORITY_INTERCEPT"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "urgency",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveMergeRoles",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveMergeRoles#*b#*1b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "assigned",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "selected",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "friendlyCarrier",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveOrigin",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveOrigin#*$@S@idEntity#&$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "friendlyCarrier",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "carrierOrigin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveCountRolePlayers",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveCountRolePlayers#*$@S@idPlayer#S0_#*1b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "friendlyCarrier",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "assigned",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveSupportSlots",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveSupportSlots#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "available",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PowerUpActive",
+                    "usr": "c:@S@idPlayer@F@PowerUpActive#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "friendlyCarrier",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "POWERUP_GUARD",
+                    "usr": "c:@Ea@POWERUP_QUADDAMAGE@POWERUP_GUARD"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Max",
+                    "usr": "c:@FT@>1#TMax#t0.0#S0_#S0_#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "maxHealth",
+                    "usr": "c:@S@idInventory@FI@maxHealth"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "inventory",
+                    "usr": "c:@S@idPlayer@FI@inventory"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "friendlyCarrier",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "maxHealth",
+                    "usr": "c:@S@idInventory@FI@maxHealth"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "inventory",
+                    "usr": "c:@S@idPlayer@FI@inventory"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "friendlyCarrier",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "friendlyCarrier",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Max",
+                    "usr": "c:@FT@>1#TMax#t0.0#S0_#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "carrierBaseMaxHealth",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "carrierHurt",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "escorts",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Min",
+                    "usr": "c:@FT@>1#TMin#t0.0#S0_#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "available",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "escorts",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveSelectClosestRolePlayers",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveSelectClosestRolePlayers#*$@S@idPlayer#&1$@S@idVec3#I#S0_#*1b#*b#$@EA@botObjectiveKind_t#*1$@S@idEntity#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "carrierOrigin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "escorts",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "friendlyCarrier",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "assigned",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "selected",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BOTOBJ_ESCORT",
+                    "usr": "c:@EA@botObjectiveKind_t@BOTOBJ_ESCORT"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "friendlyCarrier",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "selected",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "selfNum",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveSet",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveSet#&$@S@botObjective_s#$@EA@botObjectiveKind_t#*$@S@idEntity#&1$@S@idVec3#f#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "out",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BOTOBJ_ESCORT",
+                    "usr": "c:@EA@botObjectiveKind_t@BOTOBJ_ESCORT"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "friendlyCarrier",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "carrierOrigin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BOTOBJ_PRIORITY_ESCORT",
+                    "usr": "c:BotObjective.cpp@BOTOBJ_PRIORITY_ESCORT"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "carrierHurt",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveMergeRoles",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveMergeRoles#*b#*1b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "assigned",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "selected",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "oneFlag",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TEAM_MAX",
+                    "usr": "c:@EA@team_t@TEAM_MAX"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "enemyTeam",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveFindFlag",
+                    "usr": "c:@F@BotObjectiveFindFlag#*$@S@idPlayer#I#b#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "fetchTeam",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "flag",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveOrigin",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveOrigin#*$@S@idEntity#&$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "flag",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "flagOrigin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveCountRolePlayers",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveCountRolePlayers#*$@S@idPlayer#S0_#*1b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "friendlyCarrier",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "assigned",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "available",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "available",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveMajoritySlots",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveMajoritySlots#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "available",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveSelectClosestRolePlayers",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveSelectClosestRolePlayers#*$@S@idPlayer#&1$@S@idVec3#I#S0_#*1b#*b#$@EA@botObjectiveKind_t#*1$@S@idEntity#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "flagOrigin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "attackers",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "friendlyCarrier",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "assigned",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "selected",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BOTOBJ_FETCH",
+                    "usr": "c:@EA@botObjectiveKind_t@BOTOBJ_FETCH"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "flag",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "selected",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "selfNum",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveSet",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveSet#&$@S@botObjective_s#$@EA@botObjectiveKind_t#*$@S@idEntity#&1$@S@idVec3#f#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "out",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BOTOBJ_FETCH",
+                    "usr": "c:@EA@botObjectiveKind_t@BOTOBJ_FETCH"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "flag",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "flagOrigin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BOTOBJ_PRIORITY_FETCH",
+                    "usr": "c:BotObjective.cpp@BOTOBJ_PRIORITY_FETCH"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveMergeRoles",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveMergeRoles#*b#*1b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "assigned",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "selected",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ownTeam",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveFindFlag",
+                    "usr": "c:@F@BotObjectiveFindFlag#*$@S@idPlayer#I#b#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "defendTeam",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "assigned",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "selfNum",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "base",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveOrigin",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveOrigin#*$@S@idEntity#&$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "base",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "baseOrigin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotObjectiveSet",
+                    "usr": "c:BotObjective.cpp@F@BotObjectiveSet#&$@S@botObjective_s#$@EA@botObjectiveKind_t#*$@S@idEntity#&1$@S@idVec3#f#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "out",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BOTOBJ_DEFEND",
+                    "usr": "c:@EA@botObjectiveKind_t@BOTOBJ_DEFEND"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "base",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "baseOrigin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BOTOBJ_PRIORITY_DEFEND",
+                    "usr": "c:BotObjective.cpp@BOTOBJ_PRIORITY_DEFEND"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "enemyCarrier",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ],
+          "jk2": [
+            {
+              "symbol": "game/ai_main.c:CTFTakesPriority"
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "bots.retreat",
@@ -1013823,20 +1015655,26 @@
           "excluded": "Outcast NPC fleeing does not use a bot waypoint retreat deadline."
         },
         "jk2mp": {
-          "reference": "jkx-bots-source-inventory.md#scope-bots-retreat",
+          "reference": "jkx-bots-source-inventory.md#review-bots-retreat",
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "partial",
+              "notes": "StandardBotAI calls GetIdealDestination with the level veto, 40 health threshold and weapon matchup. It retains item intent for ten seconds after retreat, whereas Raven sets the calculation deadline even on a negative evaluation and exempts Rage.",
+              "evidence": "jkx-bots-source-inventory.md#review-bots-retreat"
+            }
           },
           "source": [
             "game/ai_main.c:BotIsAChickenWuss"
           ],
-          "notes": "Outcast checks the map veto, Master exception, hold deadline, health and weapon range.",
-          "classification": "unresolved",
+          "notes": "Outcast checks the map veto, Master exception, hold deadline, health and weapon range. StandardBotAI calls GetIdealDestination with the level veto, 40 health threshold and weapon matchup. It retains item intent for ten seconds after retreat, whereas Raven sets the calculation deadline even on a negative evaluation and exempts Rage.",
+          "classification": "common",
           "status": {
-            "rule": "open"
-          }
+            "rule": "partial"
+          },
+          "owner": "src/game/jkx/mp/ai/Bot.cpp:GetIdealDestination",
+          "decisionOwner": "JKX"
         },
         "jk3sp": {
           "reference": "jkx-bots-source-inventory.md#scope-bots-retreat",
@@ -1013848,22 +1015686,402 @@
           "excluded": "Academy NPC escape scoring runs outside BotIsAChickenWuss."
         },
         "jk3mp": {
-          "reference": "jkx-bots-source-inventory.md#scope-bots-retreat",
+          "reference": "jkx-bots-source-inventory.md#review-bots-retreat",
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "partial",
+              "notes": "StandardBotAI calls GetIdealDestination with the level veto, 40 health threshold and weapon matchup. It retains item intent for ten seconds after retreat, whereas Raven sets the calculation deadline even on a negative evaluation and exempts Rage.",
+              "evidence": "jkx-bots-source-inventory.md#review-bots-retreat"
+            }
           },
           "source": [
             "game/ai_main.c:BotIsAChickenWuss"
           ],
-          "notes": "Academy adds the carrier and active Rage vetoes to BotIsAChickenWuss before normal retreat.",
-          "classification": "unresolved",
+          "notes": "Academy adds the carrier and active Rage vetoes to BotIsAChickenWuss before normal retreat. StandardBotAI calls GetIdealDestination with the level veto, 40 health threshold and weapon matchup. It retains item intent for ten seconds after retreat, whereas Raven sets the calculation deadline even on a negative evaluation and exempts Rage.",
+          "classification": "common",
           "status": {
-            "rule": "open"
-          }
+            "rule": "partial"
+          },
+          "owner": "src/game/jkx/mp/ai/Bot.cpp:GetIdealDestination",
+          "decisionOwner": "JKX"
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "bots",
+          "responsibility": "retreat",
+          "id": "bots.retreat.mp.review1",
+          "mode": "mp",
+          "label": "Review rule through GetIdealDestination",
+          "relationship": "common",
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/mp/ai/Bot.cpp:GetIdealDestination",
+              "descriptor": {
+                "file": "src/game/jkx/mp/ai/Bot.cpp",
+                "function": "GetIdealDestination",
+                "usr": "c:Bot.cpp@F@GetIdealDestination#&$@S@jkxBot#&1$@S@jkxMultiplayerPlayer#&1$@S@idDict#*$@S@idPlayer#I#f#",
+                "kind": "Function",
+                "context": [],
+                "line": 189,
+                "column": 1,
+                "endLine": 217,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "2d1ae740bdd569963dee944bab62e67685be718d1f57b4e7c2e37ba262b6dd3d",
+                "structure": "bbb5459be4c391124808dab7479f0166f160c734b35aa2723e5f4b1e98377014",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "enemy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "targetId",
+                    "usr": "c:@S@jkxBot@FI@targetId"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "chickenWussCalculationTime",
+                    "usr": "c:@S@jkxBot@FI@chickenWussCalculationTime"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "retreatToItem",
+                    "usr": "c:@S@jkxBot@FI@retreatToItem"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "runningToEscapeThreat",
+                    "usr": "c:@S@jkxBot@FI@runningToEscapeThreat"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "seekCover",
+                    "usr": "c:@S@jkxBot@FI@seekCover"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "weapon",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "weapon",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "melee",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "weapon",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "weapon",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "weapon",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "world",
+                    "usr": "c:@S@idGameLocal@FI@world"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "canRetreat",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "chickenWussCalculationTime",
+                    "usr": "c:@S@jkxBot@FI@chickenWussCalculationTime"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "canRetreat",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotIsAChickenWuss",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "weapon",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "profile",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetCurrentWeapon",
+                    "usr": "c:@S@idPlayer@F@GetCurrentWeapon#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "enemy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "distance",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "retreatToItem",
+                    "usr": "c:@S@jkxBot@FI@retreatToItem"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "RetreatToItem",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "retreatToItem",
+                    "usr": "c:@S@jkxBot@FI@retreatToItem"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "holding",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "retreat",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "distance",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "distChange",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "holding",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "retreat",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "chickenWussCalculationTime",
+                    "usr": "c:@S@jkxBot@FI@chickenWussCalculationTime"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "runningToEscapeThreat",
+                    "usr": "c:@S@jkxBot@FI@runningToEscapeThreat"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "holding",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "retreat",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "distance",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "distChange",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "holding",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "retreat",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "seekCover",
+                    "usr": "c:@S@jkxBot@FI@seekCover"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "holding",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "seekCover",
+                    "usr": "c:@S@jkxBot@FI@seekCover"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ],
+          "jk2": [
+            {
+              "symbol": "game/ai_main.c:BotIsAChickenWuss"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/ai_main.c:BotIsAChickenWuss"
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "bots.saga-orders",
@@ -1013883,7 +1016101,7 @@
           "excluded": "Outcast scripted objectives have no GT_SAGA bot orders."
         },
         "jk2mp": {
-          "reference": "jkx-bots-source-inventory.md#scope-bots-saga-orders",
+          "reference": "jkx-bots-source-inventory.md#review-bots-saga-orders",
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
@@ -1013892,10 +1016110,10 @@
           "source": [
             "game/ai_main.c:SagaTakesPriority"
           ],
-          "notes": "GT_SAGA permits SagaTakesPriority before Jedi Master and ordinary destination checks.",
+          "notes": "GT_SAGA permits SagaTakesPriority before Jedi Master and ordinary destination checks. The active match modes expose no Saga objectives or attack team state for SagaTakesPriority. An arena combat target cannot supply that assignment.",
           "classification": "exclusive",
           "status": {
-            "rule": "open"
+            "rule": "blocked"
           },
           "reviewed": [
             "game/ai_main.c:SagaTakesPriority"
@@ -1013957,7 +1016175,7 @@
           "excluded": "Academy campaign mission targets bypass SiegeTakesPriority."
         },
         "jk3mp": {
-          "reference": "jkx-bots-source-inventory.md#scope-bots-siege-orders",
+          "reference": "jkx-bots-source-inventory.md#review-bots-siege-orders",
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
@@ -1013966,10 +1016184,10 @@
           "source": [
             "game/ai_main.c:SiegeTakesPriority"
           ],
-          "notes": "GT_SIEGE allows SiegeTakesPriority in the destination pass even though automatic bot population is suppressed.",
+          "notes": "GT_SIEGE allows SiegeTakesPriority in the destination pass even though automatic bot population is suppressed. CheckMinimumPlayersJK3 suppresses automatic Siege population. No authored Siege trail and objective mapping supplies the navigation destinations consumed by SiegeTakesPriority.",
           "classification": "exclusive",
           "status": {
-            "rule": "open"
+            "rule": "blocked"
           },
           "reviewed": [
             "game/ai_main.c:SiegeTakesPriority"
@@ -1021892,25 +1024110,31 @@
           "excluded": "Outcast campaign sentries do not enter a client bot waypoint camp."
         },
         "jk2mp": {
-          "reference": "jkx-bots-source-inventory.md#reverse-bots-camp-hold",
+          "reference": "jkx-bots-source-inventory.md#review-bots-camp-hold",
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "partial",
+              "notes": "UpdateCamp turns toward the prior point inside 64 units and holds movement or crouch until visibility or expiry (ffa6ce147). It writes commands each frame instead of renewing one-second beStill and duckTime deadlines, so residual holds differ after interruption.",
+              "evidence": "jkx-bots-source-inventory.md#review-bots-camp-hold"
+            }
           },
           "source": [
             "game/ai_main.c:WPTouchRoutine",
             "game/ai_main.c:StandardBotAI"
           ],
-          "notes": "WPTouchRoutine sets wpCamping and StandardBotAI faces the previous point during the hold.",
+          "notes": "WPTouchRoutine sets wpCamping and StandardBotAI faces the previous point during the hold. UpdateCamp turns toward the prior point inside 64 units and holds movement or crouch until visibility or expiry (ffa6ce147). It writes commands each frame instead of renewing one-second beStill and duckTime deadlines, so residual holds differ after interruption.",
           "classification": "common",
           "status": {
-            "rule": "open"
+            "rule": "partial"
           },
           "reviewed": [
             "game/ai_main.c:WPTouchRoutine",
             "game/ai_main.c:StandardBotAI"
-          ]
+          ],
+          "owner": "src/game/jkx/jk2mp/BotRoute.cpp:jkxBotRoute::UpdateCamp",
+          "decisionOwner": "JKX"
         },
         "jk3sp": {
           "reference": "jkx-bots-source-inventory.md#reverse-bots-camp-hold",
@@ -1021922,27 +1024146,938 @@
           "excluded": "Academy NPC combat points lack bot camper personalities and trail index checks."
         },
         "jk3mp": {
-          "reference": "jkx-bots-source-inventory.md#reverse-bots-camp-hold",
+          "reference": "jkx-bots-source-inventory.md#review-bots-camp-hold",
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "partial",
+              "notes": "UpdateCamp turns toward the prior point inside 64 units and holds movement or crouch until visibility or expiry (ffa6ce147). It writes commands each frame instead of renewing one-second beStill and duckTime deadlines, so residual holds differ after interruption.",
+              "evidence": "jkx-bots-source-inventory.md#review-bots-camp-hold"
+            }
           },
           "source": [
             "game/ai_main.c:WPTouchRoutine",
             "game/ai_main.c:StandardBotAI"
           ],
-          "notes": "Academy also checks the previous point and weapon at arrival, then updates or abandons the current camp.",
+          "notes": "Academy also checks the previous point and weapon at arrival, then updates or abandons the current camp. UpdateCamp turns toward the prior point inside 64 units and holds movement or crouch until visibility or expiry (ffa6ce147). It writes commands each frame instead of renewing one-second beStill and duckTime deadlines, so residual holds differ after interruption.",
           "classification": "common",
           "status": {
-            "rule": "open"
+            "rule": "partial"
           },
           "reviewed": [
             "game/ai_main.c:WPTouchRoutine",
             "game/ai_main.c:StandardBotAI"
+          ],
+          "owner": "src/game/jkx/jk2mp/BotRoute.cpp:jkxBotRoute::UpdateCamp",
+          "decisionOwner": "JKX"
+        }
+      },
+      "blockMap": [
+        {
+          "subsystem": "bots",
+          "responsibility": "camp-hold",
+          "id": "bots.camp-hold.mp.review1",
+          "mode": "mp",
+          "label": "Review rule through jkxBotRoute::UpdateCamp",
+          "relationship": "common",
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/jk2mp/BotRoute.cpp:jkxBotRoute::UpdateCamp",
+              "descriptor": {
+                "file": "src/game/jkx/jk2mp/BotRoute.cpp",
+                "function": "jkxBotRoute::UpdateCamp",
+                "usr": "c:@S@jkxBotRoute@F@UpdateCamp#*$@S@idPlayer#&1$@S@idDict#b#f#&$@S@idAngles#&$@S@usercmd_t#S",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 354,
+                "column": 1,
+                "endLine": 412,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "1f7d5ff47269d759d660b984a261e2f129207ffea655184ba3384e50dcb9474b",
+                "structure": "cf1db344064042c0220e46d7a94652e00c05d5065d18d4af1947f0c16ffbdeb4",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "navigation",
+                    "usr": "c:BotRoute.cpp@aN@navigation"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetCurrentWeapon",
+                    "usr": "c:@S@idPlayer@F@GetCurrentWeapon#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idCVar@F@GetBool#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "bot_camp",
+                    "usr": "c:BotRoute.cpp@aN@bot_camp"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+",
+                    "usr": "c:@S@idVec3@F@operator+#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetOrigin",
+                    "usr": "c:@S@idPhysics@F@GetOrigin#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "wpCamping",
+                    "usr": "c:BotRoute.cpp@aN@S@navigation_t@FI@wpCamping"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ContinueCamping",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "isCamping",
+                    "usr": "c:BotRoute.cpp@aN@S@navigation_t@FI@isCamping"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "visible",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "enabled",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "weapon",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "wpCamping",
+                    "usr": "c:BotRoute.cpp@aN@S@navigation_t@FI@wpCamping"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "isCamping",
+                    "usr": "c:BotRoute.cpp@aN@S@navigation_t@FI@isCamping"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "wpDestination",
+                    "usr": "c:BotRoute.cpp@aN@S@navigation_t@FI@wpDestination"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "wpCurrent",
+                    "usr": "c:BotRoute.cpp@aN@S@navigation_t@FI@wpCurrent"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "point",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "enabled",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "visible",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "flags",
+                    "usr": "c:BotRoute.cpp@aN@S@waypoint_t@FI@flags"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@ST>1#T@idList@F@operator[]#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "trail",
+                    "usr": "c:BotRoute.cpp@aN@trail"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "point",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "WPFLAG_SNIPEORCAMP",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "WPFLAG_SNIPEORCAMPSTAND",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotTouchesDestination",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Length",
+                    "usr": "c:@S@idVec3@F@Length#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator-",
+                    "usr": "c:@S@idVec3@F@operator-#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "origin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "origin",
+                    "usr": "c:BotRoute.cpp@aN@S@waypoint_t@FI@origin"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@ST>1#T@idList@F@operator[]#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "trail",
+                    "usr": "c:BotRoute.cpp@aN@trail"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "point",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "NextWaypoint",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "point",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Num",
+                    "usr": "c:@ST>1#T@idList@F@Num#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "trail",
+                    "usr": "c:BotRoute.cpp@aN@trail"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "wpDirection",
+                    "usr": "c:BotRoute.cpp@aN@S@navigation_t@FI@wpDirection"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ForClient",
+                    "usr": "c:@S@jkxBot"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "world",
+                    "usr": "c:@S@idGameLocal@FI@world"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "chickenWussCalculationTime",
+                    "usr": "c:@S@jkxBot@FI@chickenWussCalculationTime"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "bot",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotIsAChickenWuss",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "weapon",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "profile",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "INFINITY",
+                    "usr": "c:@S@idMath"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "campPose",
+                    "usr": "c:BotRoute.cpp@aN@S@navigation_t@FI@campPose"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "CampPose",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "flags",
+                    "usr": "c:BotRoute.cpp@aN@S@waypoint_t@FI@flags"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@ST>1#T@idList@F@operator[]#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "trail",
+                    "usr": "c:BotRoute.cpp@aN@trail"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "point",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "profile",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "enabled",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "retreat",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "weapon",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "previous",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "campPose",
+                    "usr": "c:BotRoute.cpp@aN@S@navigation_t@FI@campPose"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "none",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "wpCamping",
+                    "usr": "c:BotRoute.cpp@aN@S@navigation_t@FI@wpCamping"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "point",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "wpCampingTo",
+                    "usr": "c:BotRoute.cpp@aN@S@navigation_t@FI@wpCampingTo"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "previous",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "wpDestination",
+                    "usr": "c:BotRoute.cpp@aN@S@navigation_t@FI@wpDestination"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "isCamping",
+                    "usr": "c:BotRoute.cpp@aN@S@navigation_t@FI@isCamping"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "CampDeadline",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "RandomInt",
+                    "usr": "c:@S@idRandom@F@RandomInt#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "random",
+                    "usr": "c:@S@idGameLocal@FI@random"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInteger",
+                    "usr": "c:@S@idCVar@F@GetInteger#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "bot_debug",
+                    "usr": "c:@bot_debug"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "point",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "previous",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "campPose",
+                    "usr": "c:BotRoute.cpp@aN@S@navigation_t@FI@campPose"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "crouch",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "isCamping",
+                    "usr": "c:BotRoute.cpp@aN@S@navigation_t@FI@isCamping"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Length",
+                    "usr": "c:@S@idVec3@F@Length#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator-",
+                    "usr": "c:@S@idVec3@F@operator-#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "origin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "origin",
+                    "usr": "c:BotRoute.cpp@aN@S@waypoint_t@FI@origin"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@ST>1#T@idList@F@operator[]#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "trail",
+                    "usr": "c:BotRoute.cpp@aN@trail"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "wpCamping",
+                    "usr": "c:BotRoute.cpp@aN@S@navigation_t@FI@wpCamping"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SetWaypoint",
+                    "usr": "c:BotRoute.cpp@aN@F@SetWaypoint#&$@aN@S@navigation_t#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "wpCamping",
+                    "usr": "c:BotRoute.cpp@aN@S@navigation_t@FI@wpCamping"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ToAngles",
+                    "usr": "c:@S@idVec3@F@ToAngles#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator-",
+                    "usr": "c:@S@idVec3@F@operator-#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "origin",
+                    "usr": "c:BotRoute.cpp@aN@S@waypoint_t@FI@origin"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@ST>1#T@idList@F@operator[]#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "trail",
+                    "usr": "c:BotRoute.cpp@aN@trail"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "wpCampingTo",
+                    "usr": "c:BotRoute.cpp@aN@S@navigation_t@FI@wpCampingTo"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "origin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetFloat",
+                    "usr": "c:@S@idDict@F@GetFloat#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "profile",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "msec",
+                    "usr": "c:@S@idGameLocal@FI@msec"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ClampFloat",
+                    "usr": "c:@S@idMath"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetFloat",
+                    "usr": "c:@S@idDict@F@GetFloat#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "profile",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "skill",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@S@idAngles@F@operator[]#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "angles",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ClampFloat",
+                    "usr": "c:@S@idMath"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "maxTurn",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "maxTurn",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AngleDelta",
+                    "usr": "c:@S@idMath"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@S@idAngles@F@operator[]#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "goal",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@S@idAngles@F@operator[]#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "angles",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rate",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "angles",
+                    "usr": "c:@S@usercmd_t@FI@angles"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cmd",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "forwardmove",
+                    "usr": "c:@S@usercmd_t@FI@forwardmove"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cmd",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "rightmove",
+                    "usr": "c:@S@usercmd_t@FI@rightmove"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cmd",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "upmove",
+                    "usr": "c:@S@usercmd_t@FI@upmove"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cmd",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "campPose",
+                    "usr": "c:BotRoute.cpp@aN@S@navigation_t@FI@campPose"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "crouch",
+                    "usr": "c:@N@jkx"
+                  }
+                ]
+              }
+            }
+          ],
+          "jk2": [
+            {
+              "symbol": "game/ai_main.c:WPTouchRoutine"
+            },
+            {
+              "symbol": "game/ai_main.c:StandardBotAI"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/ai_main.c:WPTouchRoutine"
+            },
+            {
+              "symbol": "game/ai_main.c:StandardBotAI"
+            }
           ]
         }
-      }
+      ]
     },
     {
       "id": "bots.team-aid",
@@ -1021962,20 +1025097,24 @@
           "excluded": "Outcast allies use NPC behavior rather than client bot team commands."
         },
         "jk2mp": {
-          "reference": "jkx-bots-source-inventory.md#reverse-bots-team-aid",
+          "reference": "jkx-bots-source-inventory.md#review-bots-team-aid",
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "missing",
+              "notes": "The JK3MP guard in CheckForFriendInLOF returns before selecting either team power for Outcast. Team play also bypasses the arena command controller.",
+              "evidence": "jkx-bots-source-inventory.md#review-bots-team-aid"
+            }
           },
           "source": [
             "game/ai_main.c:StandardBotAI",
             "game/ai_main.c:CheckForFriendInLOF"
           ],
-          "notes": "StandardBotAI tests low friendly health before low energy. The JKX caller currently gates aid to Academy.",
+          "notes": "StandardBotAI tests low friendly health before low energy. The JKX caller currently gates aid to Academy. The JK3MP guard in CheckForFriendInLOF returns before selecting either team power for Outcast. Team play also bypasses the arena command controller.",
           "classification": "common",
           "status": {
-            "rule": "open"
+            "rule": "missing"
           },
           "reviewed": [
             "game/ai_main.c:StandardBotAI",
@@ -1021992,27 +1025131,805 @@
           "excluded": "Academy companion assistance has no team bot line-of-fire command."
         },
         "jk3mp": {
-          "reference": "jkx-bots-source-inventory.md#reverse-bots-team-aid",
+          "reference": "jkx-bots-source-inventory.md#review-bots-team-aid",
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "partial",
+              "notes": "After the friendly trace, BotTeamPowerJK3 checks health at most 50 before Force at most 50 and requires energy above the rank cost. CheckForFriendInLOF submits the impulse with a one-second cooldown (ff4632a53). Raven selects a power directly and the impulse can lose arbitration.",
+              "evidence": "jkx-bots-source-inventory.md#review-bots-team-aid"
+            }
           },
           "source": [
             "game/ai_main.c:StandardBotAI",
             "game/ai_main.c:CheckForFriendInLOF"
           ],
-          "notes": "StandardBotAI considers a teammate at 50 or less and requires more than the power cost.",
-          "classification": "common",
+          "notes": "StandardBotAI considers a teammate at 50 or less and requires more than the power cost. After the friendly trace, BotTeamPowerJK3 checks health at most 50 before Force at most 50 and requires energy above the rank cost. CheckForFriendInLOF submits the impulse with a one-second cooldown (ff4632a53). Raven selects a power directly and the impulse can lose arbitration.",
+          "classification": "specialized",
           "status": {
-            "rule": "open"
+            "rule": "partial"
           },
           "reviewed": [
             "game/ai_main.c:StandardBotAI",
             "game/ai_main.c:CheckForFriendInLOF"
+          ],
+          "owner": "src/game/jkx/mp/ai/Bot.cpp:jkxBot::CheckForFriendInLOF",
+          "decisionOwner": "JKX"
+        }
+      },
+      "blockMap": [
+        {
+          "subsystem": "bots",
+          "responsibility": "team-aid",
+          "id": "bots.team-aid.mp.review1",
+          "mode": "mp",
+          "label": "Review rule through jkxBot::CheckForFriendInLOF (JK3MP)",
+          "relationship": "specialized",
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/mp/ai/Bot.cpp:jkxBot::CheckForFriendInLOF",
+              "descriptor": {
+                "file": "src/game/jkx/mp/ai/Bot.cpp",
+                "function": "jkxBot::CheckForFriendInLOF",
+                "usr": "c:@S@jkxBot@F@CheckForFriendInLOF#&$@S@jkxMultiplayerPlayer#&$@S@usercmd_t#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 405,
+                "column": 1,
+                "endLine": 460,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "61adab02411c03648c7add6d067cae3fc30c8c5cf6df8450face3d159f8915ac",
+                "structure": "f13f3dacac240c0a670d9be5185e8a54525be28eb87c581fcbcbf3af3e091ad4",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "GameVariant",
+                    "usr": "c:@S@idGameLocal@F@GameVariant#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JK3MP",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetCurrentWeapon",
+                    "usr": "c:@S@idPlayer@F@GetCurrentWeapon#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "weapon",
+                    "usr": "c:@S@idPlayer@FI@weapon"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "weapon",
+                    "usr": "c:@S@idPlayer@FI@weapon"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@jkxWeapon"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "NetworkChargeStart",
+                    "usr": "c:@S@jkxWeapon@F@NetworkChargeStart#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "weapon",
+                    "usr": "c:@S@idPlayer@FI@weapon"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "charging",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "weapon",
+                    "usr": "c:@S@idPlayer@FI@weapon"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@jkxWeaponThermal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ChargeAlternate",
+                    "usr": "c:@S@jkxWeaponThermal@F@ChargeAlternate#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "weapon",
+                    "usr": "c:@S@idPlayer@FI@weapon"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "slot",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "slot",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "charging",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "alternate",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotFiringJK3",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "buttons",
+                    "usr": "c:@S@usercmd_t@FI@buttons"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cmd",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BUTTON_ATTACK",
+                    "usr": "c:UsercmdGen.h@BUTTON_ATTACK"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "primary",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotFiringJK3",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "buttons",
+                    "usr": "c:@S@usercmd_t@FI@buttons"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cmd",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BUTTON_ZOOM",
+                    "usr": "c:UsercmdGen.h@BUTTON_ZOOM"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "alternate",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "firing",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsTeamGame",
+                    "usr": "c:@S@idGameLocal@F@IsTeamGame#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetEyePosition",
+                    "usr": "c:@S@idPlayer@F@GetEyePosition#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idBounds",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "trace_s",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "TraceBounds",
+                    "usr": "c:@S@idGameLocal@F@TraceBounds#*1$@S@idEntity#&$@S@trace_s#&1$@S@idVec3#S4_#&1$@S@idBounds#I#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "trace",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "eye",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+",
+                    "usr": "c:@S@idVec3@F@operator+#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "eye",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@S@idVec3@F@operator*#f#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ToForward",
+                    "usr": "c:@S@idAngles@F@ToForward#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "viewAngles",
+                    "usr": "c:@S@idPlayer@FI@viewAngles"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "bounds",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fraction",
+                    "usr": "c:@S@trace_s@FI@fraction"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "trace",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNum",
+                    "usr": "c:@S@contactInfo_t@FI@entityNum"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c",
+                    "usr": "c:@S@trace_s@FI@c"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "trace",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNum",
+                    "usr": "c:@S@contactInfo_t@FI@entityNum"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c",
+                    "usr": "c:@S@trace_s@FI@c"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "trace",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "numClients",
+                    "usr": "c:@S@idGameLocal@FI@numClients"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetClientByNum",
+                    "usr": "c:@S@idGameLocal@F@GetClientByNum#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNum",
+                    "usr": "c:@S@contactInfo_t@FI@entityNum"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c",
+                    "usr": "c:@S@trace_s@FI@c"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "trace",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@jkxMultiplayerPlayer"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spectating",
+                    "usr": "c:@S@idPlayer@FI@spectating"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OnSameTeam",
+                    "usr": "c:@S@jkxMultiplayerPlayer"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ally",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "PassLovedOneCheck",
+                    "usr": "c:@S@jkxBotPersonality"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "firing",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "buttons",
+                    "usr": "c:@S@usercmd_t@FI@buttons"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cmd",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BUTTON_ATTACK",
+                    "usr": "c:UsercmdGen.h@BUTTON_ATTACK"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BUTTON_ZOOM",
+                    "usr": "c:UsercmdGen.h@BUTTON_ZOOM"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BUTTON_FORCE_GRIP",
+                    "usr": "c:UsercmdGen.h@BUTTON_FORCE_GRIP"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BUTTON_FORCE_LIGHTNING",
+                    "usr": "c:UsercmdGen.h@BUTTON_FORCE_LIGHTNING"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "primary",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "buttons",
+                    "usr": "c:@S@usercmd_t@FI@buttons"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cmd",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BUTTON_ATTACK",
+                    "usr": "c:UsercmdGen.h@BUTTON_ATTACK"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "alternate",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "buttons",
+                    "usr": "c:@S@usercmd_t@FI@buttons"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cmd",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BUTTON_ZOOM",
+                    "usr": "c:UsercmdGen.h@BUTTON_ZOOM"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInteger",
+                    "usr": "c:@S@idCVar@F@GetInteger#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "bot_debug",
+                    "usr": "c:@bot_debug"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "framenum",
+                    "usr": "c:@S@idGameLocal@FI@framenum"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "charging",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ally",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsTeamGame",
+                    "usr": "c:@S@idGameLocal@F@IsTeamGame#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "nextForceTime",
+                    "usr": "c:@S@jkxBot@FI@nextForceTime"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "buttons",
+                    "usr": "c:@S@usercmd_t@FI@buttons"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cmd",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BUTTON_FORCE_GRIP",
+                    "usr": "c:UsercmdGen.h@BUTTON_FORCE_GRIP"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BUTTON_FORCE_LIGHTNING",
+                    "usr": "c:UsercmdGen.h@BUTTON_FORCE_LIGHTNING"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BotTeamPowerJK3",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "forcePower",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@forcePower"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "BotState",
+                    "usr": "c:@S@jkxMultiplayerPlayer@F@BotState#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "forcePower",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@forcePower"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "BotState",
+                    "usr": "c:@S@jkxMultiplayerPlayer@F@BotState#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "self",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "power",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "RequestImpulse",
+                    "usr": "c:@S@jkxBot@F@RequestImpulse#&$@S@usercmd_t#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cmd",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "power",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "nextForceTime",
+                    "usr": "c:@S@jkxBot@FI@nextForceTime"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  }
+                ]
+              }
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/ai_main.c:StandardBotAI"
+            },
+            {
+              "symbol": "game/ai_main.c:CheckForFriendInLOF"
+            }
           ]
         }
-      }
+      ]
     },
     {
       "id": "force.hold-immunity",
