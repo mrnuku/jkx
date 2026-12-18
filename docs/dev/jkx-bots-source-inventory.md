@@ -676,3 +676,96 @@ Separate bot library services from the tactical choices that feed player command
 - supporting `bots.roster` · JK2MP × 4, JK3MP × 4 · `G_GetBotInfoByName`, `G_GetBotInfoByNumber`, `G_LoadBotsFromFile`, `G_ParseInfos`. Read arena and roster info blocks and resolve a named or indexed bot definition.
 - excluded · JK2MP × 1, JK3MP × 1 · `Svcmd_BotList_f`. Administrative bot catalog listing with no allocation or AI request.
 - supporting `bots.join` · JK2MP × 5, JK3MP × 5 · `G_InitBots`, `PlayerIntroSound`, `trap_Cvar_VariableValue`. G_InitGame and addbot use roster settings and optional queued introductions to populate a match.
+
+## Retail-first scope review
+
+### Scope bots-detonation
+
+**Time remote charge detonations** · `bots.detonation`
+
+StandardBotAI weapon choice and player detpack firing do not settle when the bot triggers a placed charge.
+
+- **JK2SP** · excluded · campaign NPCs run actor AI outside multiplayer bot slots.
+- **JK2MP** · applies · BotCheckDetPacks - StandardBotAI checks ownership of an existing detpack and the proximity of the enemy and self before ordering remote detonation. `game/ai_main.c:BotCheckDetPacks`
+- **JK3SP** · excluded · campaign NPCs run actor AI outside multiplayer bot slots.
+- **JK3MP** · applies · BotCheckDetPacks - StandardBotAI checks ownership of an existing detpack and the proximity of the enemy and self before ordering remote detonation. `game/ai_main.c:BotCheckDetPacks`
+
+Discovery evidence in [retail first botlib](jkx-bots-source-inventory.md#retail-first-botlib).
+
+### Scope bots-library-lifetime
+
+**Initialize and release bot library state** · `bots.library-lifetime`
+
+rvBotManager has a different resource lifetime from the Raven export and AAS tables. Combat pathfinding is separate.
+
+- **JK2SP** · excluded · campaign NPCs run actor AI outside multiplayer bot slots.
+- **JK2MP** · applies · Export_BotLibSetup initializes slot capacity and shutdown releases AAS data. No tactical routing inferred. `botlib/be_aas_bspq3.cpp:AAS_DumpBSPData`, `botlib/be_aas_bspq3.cpp:AAS_FreeBSPEntities`, `botlib/be_aas_entity.cpp:AAS_EntityInfo`, `botlib/be_aas_entity.cpp:AAS_InvalidateEntities`, `botlib/be_aas_file.cpp:AAS_DumpAASData`, `botlib/be_aas_main.cpp:AAS_Error`, `botlib/be_aas_main.cpp:AAS_Setup`, `botlib/be_aas_main.cpp:AAS_Shutdown`, `botlib/be_aas_route.cpp:AAS_FreeAllClusterAreaCache`, `botlib/be_aas_route.cpp:AAS_FreeAllPortalCache`, `botlib/be_aas_route.cpp:AAS_FreeOldestCache`, `botlib/be_aas_route.cpp:AAS_FreeRoutingCache`, `botlib/be_aas_route.cpp:AAS_FreeRoutingCaches`, `botlib/be_aas_routealt.cpp:AAS_ShutdownAlternativeRouting`, `botlib/be_aas_sample.cpp:AAS_FreeAASLinkHeap`, `botlib/be_aas_sample.cpp:AAS_FreeAASLinkedEntities`, `botlib/be_interface.cpp:BotLibSetup`, `botlib/be_interface.cpp:Export_BotLibSetup`, `botlib/be_interface.cpp:Export_BotLibShutdown`, `botlib/be_interface.cpp:Export_BotLibVarGet`, `botlib/be_interface.cpp:Export_BotLibVarSet`, `botlib/be_interface.cpp:GetBotLibAPI`, `botlib/be_interface.cpp:Init_AAS_Export`, `botlib/be_interface.cpp:Init_AI_Export`, `botlib/be_interface.cpp:Init_EA_Export`, `botlib/be_interface.cpp:Sys_MilliSeconds`, `botlib/be_interface.cpp:ValidClientNumber`, `botlib/be_interface.cpp:ValidEntityNumber`, `botlib/l_libvar.cpp:LibVar`, `botlib/l_libvar.cpp:LibVarAlloc`, `botlib/l_libvar.cpp:LibVarChanged`, `botlib/l_libvar.cpp:LibVarDeAlloc`, `botlib/l_libvar.cpp:LibVarDeAllocAll`, `botlib/l_libvar.cpp:LibVarGet`, `botlib/l_libvar.cpp:LibVarGetString`, `botlib/l_libvar.cpp:LibVarGetValue`, `botlib/l_libvar.cpp:LibVarSet`, `botlib/l_libvar.cpp:LibVarSetNotModified`, `botlib/l_libvar.cpp:LibVarString`, `botlib/l_libvar.cpp:LibVarStringValue`, `botlib/l_libvar.cpp:LibVarValue`, `game/ai_util.c:B_Alloc`, `game/ai_util.c:B_CleanupAlloc`, `game/ai_util.c:B_Free`, `game/ai_util.c:B_InitAlloc`
+- **JK3SP** · excluded · campaign NPCs run actor AI outside multiplayer bot slots.
+- **JK3MP** · applies · Export_BotLibSetup installs tables and initializes AAS capacity even though StandardBotAI navigates waypoint trails. `botlib/be_aas_bspq3.cpp:AAS_DumpBSPData`, `botlib/be_aas_bspq3.cpp:AAS_FreeBSPEntities`, `botlib/be_aas_entity.cpp:AAS_EntityInfo`, `botlib/be_aas_entity.cpp:AAS_InvalidateEntities`, `botlib/be_aas_file.cpp:AAS_DumpAASData`, `botlib/be_aas_main.cpp:AAS_Error`, `botlib/be_aas_main.cpp:AAS_Setup`, `botlib/be_aas_main.cpp:AAS_Shutdown`, `botlib/be_aas_route.cpp:AAS_FreeAllClusterAreaCache`, `botlib/be_aas_route.cpp:AAS_FreeAllPortalCache`, `botlib/be_aas_route.cpp:AAS_FreeOldestCache`, `botlib/be_aas_route.cpp:AAS_FreeRoutingCache`, `botlib/be_aas_route.cpp:AAS_FreeRoutingCaches`, `botlib/be_aas_routealt.cpp:AAS_ShutdownAlternativeRouting`, `botlib/be_aas_sample.cpp:AAS_FreeAASLinkHeap`, `botlib/be_aas_sample.cpp:AAS_FreeAASLinkedEntities`, `botlib/be_interface.cpp:BotLibSetup`, `botlib/be_interface.cpp:Export_BotLibSetup`, `botlib/be_interface.cpp:Export_BotLibShutdown`, `botlib/be_interface.cpp:Export_BotLibVarGet`, `botlib/be_interface.cpp:Export_BotLibVarSet`, `botlib/be_interface.cpp:GetBotLibAPI`, `botlib/be_interface.cpp:Init_AAS_Export`, `botlib/be_interface.cpp:Init_AI_Export`, `botlib/be_interface.cpp:Init_EA_Export`, `botlib/be_interface.cpp:Sys_MilliSeconds`, `botlib/be_interface.cpp:ValidClientNumber`, `botlib/be_interface.cpp:ValidEntityNumber`, `botlib/l_libvar.cpp:LibVar`, `botlib/l_libvar.cpp:LibVarAlloc`, `botlib/l_libvar.cpp:LibVarChanged`, `botlib/l_libvar.cpp:LibVarDeAlloc`, `botlib/l_libvar.cpp:LibVarDeAllocAll`, `botlib/l_libvar.cpp:LibVarGet`, `botlib/l_libvar.cpp:LibVarGetString`, `botlib/l_libvar.cpp:LibVarGetValue`, `botlib/l_libvar.cpp:LibVarSet`, `botlib/l_libvar.cpp:LibVarSetNotModified`, `botlib/l_libvar.cpp:LibVarString`, `botlib/l_libvar.cpp:LibVarStringValue`, `botlib/l_libvar.cpp:LibVarValue`, `game/ai_util.c:B_Alloc`, `game/ai_util.c:B_CleanupAlloc`, `game/ai_util.c:B_Free`, `game/ai_util.c:B_InitAlloc`
+
+Discovery evidence in [retail first botlib](jkx-bots-source-inventory.md#retail-first-botlib).
+
+### Scope bots-mass-removal
+
+**Remove bots on a successful Siege vote** · `bots.mass-removal`
+
+RemovalCandidateJK3 handles population pressure. CheckVote instead evicts every connected bot when switching to Siege.
+
+- **JK2SP** · excluded · campaign NPCs run actor AI outside multiplayer bot slots.
+- **JK2MP** · excluded · CheckVote targets Siege specifically while Outcast has Saga.
+- **JK3SP** · excluded · campaign NPCs run actor AI outside multiplayer bot slots.
+- **JK3MP** · applies · G_KickAllBots - Server issues kick commands for bot slots as a group instead of choosing an individual replacement. `game/g_main.c:G_KickAllBots`
+
+Discovery evidence in [retail first lifecycle](jkx-systems-source-inventory.md#retail-first-lifecycle).
+
+### Scope bots-melee-approach
+
+**Check footing for close melee** · `bots.melee-approach`
+
+StandardBotAI reaches SaberFloor, but the unarmed approach checks its own path and midpoint.
+
+- **JK2SP** · excluded · campaign NPCs run actor AI outside multiplayer bot slots.
+- **JK2MP** · applies · MeleeCombatHandling - A close-range attack checks support at the enemy, bot and intervening midpoint before committing to movement. `game/ai_main.c:MeleeCombatHandling`
+- **JK3SP** · excluded · campaign NPCs run actor AI outside multiplayer bot slots.
+- **JK3MP** · applies · MeleeCombatHandling - A close-range attack checks support at the enemy, bot and intervening midpoint before committing to movement. `game/ai_main.c:MeleeCombatHandling`
+
+Discovery evidence in [retail first botlib](jkx-bots-source-inventory.md#retail-first-botlib).
+
+### Scope bots-rmg-trail
+
+**Generate procedural bot trails** · `bots.rmg-trail`
+
+BotRoute consumes imported waypoints. RMG path creation is a separate producer.
+
+- **JK2SP** · excluded · campaign NPCs run actor AI outside multiplayer bot slots.
+- **JK2MP** · uncertain · check whether server callers generate procedural bot trails under the same conditions.
+- **JK3SP** · excluded · campaign NPCs run actor AI outside multiplayer bot slots.
+- **JK3MP** · applies · BeginAutoPathRoutine - LoadPath_ThisLevel can construct a generated-map trail using node matching, recursive connection and reverse attachment. `game/ai_wpnav.c:BeginAutoPathRoutine`, `game/ai_wpnav.c:CreateNewWP`, `game/ai_wpnav.c:CreateNewWP_InsertUnder`, `game/ai_wpnav.c:DoorBlockingSection`, `game/ai_wpnav.c:FlagObjects`, `game/ai_wpnav.c:G_BackwardAttachment`, `game/ai_wpnav.c:G_NearestNodeToPoint`, `game/ai_wpnav.c:G_NodeClearFlags`, `game/ai_wpnav.c:G_NodeClearForNext`, `game/ai_wpnav.c:G_NodeMatchingXY`, `game/ai_wpnav.c:G_NodeMatchingXY_BA`, `game/ai_wpnav.c:G_RMGPathing`, `game/ai_wpnav.c:G_RecursiveConnection`, `game/ai_wpnav.c:OpposingEnds`, `game/ai_wpnav.c:RemoveWP`, `game/ai_wpnav.c:RepairPaths`
+
+Discovery evidence in [retail first botlib](jkx-bots-source-inventory.md#retail-first-botlib).
+
+### Scope bots-team-squad
+
+**Coordinate team leaders and followers** · `bots.team-squad`
+
+BotTeamPowerJK3 selects aid. Team command and following decisions also apply away from the flag.
+
+- **JK2SP** · excluded · campaign NPCs run actor AI outside multiplayer bot slots.
+- **JK2MP** · applies · BotDoTeamplayAI - StandardBotAI elects or follows a squad leader. `game/ai_main.c:BotDoTeamplayAI`, `game/ai_main.c:BotScanForLeader`, `game/ai_main.c:CommanderBotAI`, `game/ai_main.c:CommanderBotTeamplayAI`
+- **JK3SP** · excluded · campaign NPCs run actor AI outside multiplayer bot slots.
+- **JK3MP** · applies · BotDoTeamplayAI - StandardBotAI elects or follows a squad leader. `game/ai_main.c:BotDoTeamplayAI`, `game/ai_main.c:BotScanForLeader`, `game/ai_main.c:CommanderBotAI`, `game/ai_main.c:CommanderBotTeamplayAI`
+
+Discovery evidence in [retail first botlib](jkx-bots-source-inventory.md#retail-first-botlib).
+
+### Scope bots-trap-placement
+
+**Check a surface before planting a trap** · `bots.trap-placement`
+
+Bot weapon choice precedes placement. The proximity test belongs to bot intent, separate from player mine contact.
+
+- **JK2SP** · excluded · campaign NPCs run actor AI outside multiplayer bot slots.
+- **JK2MP** · applies · BotSurfaceNear - StandardBotAI probes 64 units forward for a planting surface before choosing a trip mine or detpack. `game/ai_main.c:BotSurfaceNear`
+- **JK3SP** · excluded · campaign NPCs run actor AI outside multiplayer bot slots.
+- **JK3MP** · applies · BotSurfaceNear - StandardBotAI probes 64 units forward for a planting surface before choosing a trip mine or detpack. `game/ai_main.c:BotSurfaceNear`
+
+Discovery evidence in [retail first botlib](jkx-bots-source-inventory.md#retail-first-botlib).
