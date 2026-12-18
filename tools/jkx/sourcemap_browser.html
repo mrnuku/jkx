@@ -107,7 +107,7 @@ function implementation(root,map,open){
     if(side.sharing){
      const review=side.sharing;
      tag(col,'small',review==='pending'?'Implementation sharing pending':
-      'Reviewed scope · '+review.variants.join(', ')+' · '+review.notes+' · '+review.evidence);
+      'Reviewed scope · '+(review.inactive?'inactive':review.variants.join(', '))+' · '+review.notes+' · '+review.evidence);
     }
     if(selection&&(selection[0]===key||(key==='jkx'&&side.symbol===selection[3]))){
      const n=key==='jkx'?4:1,base=data.code[side.location].start;

@@ -350,43 +350,43 @@ One plan per applicable responsibility. Confirmed requires a matching observed p
 
 Each JKX target has an independent review of which variants execute its decision. A repeated range can serve different decisions. Counts describe mapped targets, not unique functions, implementation credit or runtime verification.
 
-Common covers all four variants. SP and MP cover both titles in one mode. JK2 and JK3 cover both modes of one title. Other covers the remaining combinations.
+Common covers all four variants. SP and MP cover both titles in one mode. JK2 and JK3 cover both modes of one title. Other covers the remaining combinations. Inactive means the mapped path cannot execute that decision in its indicated variants. It does not exclude the retail responsibility. Use `--inactive` instead of `--variants` only with evidence of the gate.
 
-| Subsystem | Common | SP | MP | JK2 | JK3 | JK2SP | JK2MP | JK3SP | JK3MP | Other | Pending |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Player | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 151 |
-| Combat | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 56 |
-| World | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 154 |
-| Presentation | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 432 |
-| Systems | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 75 |
-| Npc | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 321 |
-| Jedi | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 131 |
-| Saber | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 353 |
-| Weapon | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 290 |
-| Force | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 111 |
-| Mission | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 227 |
-| Network | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 37 |
-| Modes | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 90 |
-| Bots | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 89 |
-| Vehicle | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 27 |
-| Total | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2544 |
+| Subsystem | Common | SP | MP | JK2 | JK3 | JK2SP | JK2MP | JK3SP | JK3MP | Other | Inactive | Pending |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Player | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 151 |
+| Combat | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 56 |
+| World | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 154 |
+| Presentation | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 432 |
+| Systems | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 75 |
+| Npc | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 321 |
+| Jedi | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 131 |
+| Saber | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 353 |
+| Weapon | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 290 |
+| Force | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 111 |
+| Mission | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 227 |
+| Network | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 37 |
+| Modes | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 90 |
+| Bots | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 89 |
+| Vehicle | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 27 |
+| Total | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2544 |
 
 ### Candidate overlap
 
 The local `.tmp/sourcemap/sharing.json` queue groups exact clangd ranges and lists each mapping, target number and applicable variants. A common address alone cannot establish shared behavior. Only resolved, non-provisional ranges enter the counts below.
 
-| Mapped variants per distinct range | Ranges |
-|---|---:|
-| Common | 229 |
-| SP | 505 |
-| MP | 259 |
-| JK2 | 3 |
-| JK3 | 14 |
-| JK2SP | 120 |
-| JK2MP | 18 |
-| JK3SP | 182 |
-| JK3MP | 78 |
-| Other | 33 |
+| Mapped variants per distinct range | Ranges | With pending reviews |
+|---|---:|---:|
+| Common | 229 | 229 |
+| SP | 505 | 505 |
+| MP | 259 | 259 |
+| JK2 | 3 | 3 |
+| JK3 | 14 | 14 |
+| JK2SP | 120 | 120 |
+| JK2MP | 18 | 18 |
+| JK3SP | 182 | 182 |
+| JK3MP | 78 | 78 |
+| Other | 33 | 33 |
 
 
 ## Semantic blocks

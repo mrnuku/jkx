@@ -33,13 +33,15 @@ def validate_names(register):
             review = target.get("sharing")
             if review == "pending":
                 continue
-            if (not isinstance(review, dict) or set(review) != {"variants", "notes", "evidence"}
+            inactive = isinstance(review, dict) and review.get("inactive") is True
+            fields = {"variants", "notes", "evidence"} | ({"inactive"} if inactive else set())
+            if (not isinstance(review, dict) or set(review) != fields
                     or not all(isinstance(review[k], str) and review[k].strip() for k in ("notes", "evidence"))
                     or not all(review["evidence"].partition("#"))
                     or not isinstance(review["variants"], list)
                     or not all(v in VARIANTS and "excluded" not in parent["variants"][v] for v in review["variants"])
                     or len(set(review["variants"])) != len(review["variants"])
-                    or not applicable(link).intersection(review["variants"])):
+                    or (bool(review["variants"]) if inactive else not applicable(link).intersection(review["variants"]))):
                 raise ValueError(f'Invalid implementation sharing for {link["id"]}')
 
 
