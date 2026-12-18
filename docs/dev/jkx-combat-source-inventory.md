@@ -142,3 +142,27 @@ The [damage handoff](../../src/game/jkx/weapon/SaberMoveController.cpp "ApplySab
 **JK3MP** Academy MP reaches the same server death hook. Raven also handles no-drop flag return, vehicle and mode-specific cases. OpenJK adds a missing-attacker guard. Check repeat damage, a carrier dying in a no-drop volume and Power Duel replacement separately. The shared respawn timer alone cannot establish those outcomes.
 
 Only the common player cleanup is mapped here. The MP scoring consumer and scripted NPC death callbacks belong to their own subsystems. This pass preserves all earlier runtime observations and adds compilation evidence only.
+
+## Lethal hit discovery
+
+The Raven g_combat variants choose death animations from hit location, momentum and interrupted action. Rolling, spinning, airborne and downed deaths require separate decisions. Academy SP also checks get-up rolls. The SP ledge dive checks support near the victim. [NPC death](../../src/game/jkx/ai/NPC.cpp "jkxNPC::Killed") reaches [SDK death](../../src/game/ai/AI.cpp "idAI::Killed") with authored, crouched and rig-available death choices. Player ragdoll fallback and random selection from death1 through death25 give no evidence for the retail pose or ledge tests.
+
+Both MP releases calculate killer-facing yaw. The warm resolver traced [player death](../../src/game/Player.cpp "idPlayer::Killed") to [LookAtKiller](../../src/game/Player.cpp "idPlayer::LookAtKiller"). The inherited 9453fe45b attacker, inflictor and forward fallback supplies this decision. Q4 applies yaw directly and tracks the killer separately. Death drops require another review. The SDK DropWeapon call observes no-drop and fixed-loadout restrictions. SP checks class and primed thermals, and OpenJK Academy 260c59c2 adds a collectible saber path relative to d71d53e. MP checks weapon and powerup eligibility with Academy Siege suppression. SP key drops distinguish goodie and security keys and stop their velocity. Check Academy message transfer and duplicate prevention against the converted def_security_key drop.
+
+The SP and Academy MP NPC paths also schedule class effects, try BSET_VICTORY on the winner and alert eligible allies by distance and visibility. Check SP sight traces separately. Victim death scripts, Jedi opponent tracking and generic alert storage do not establish those reactions. SP team protection uses noDamageTeam for nonclients and Academy has a free-player exception. Removing protection on friendly death has its own mission consequence. Slow death checks the surviving Jedi and timescale, with an Academy camera veto.
+
+[Sever eligibility](../../src/game/jkx/entity/SeveredLimb.cpp "jkxSeveredLimb::CanSever") and SP hit joints support the existing detach review. MP g_dismember probability, Academy arm injury reset and Siege CFL_HEAVYMELEE eligibility need independent verification. Both MP near-capture helpers are disabled.
+
+## Weapon statistics discovery
+
+Raven g_weapon checks damageable living clients, self and allies before crediting accuracy. Academy MP already guards the attacker in d71d53e. SP additionally filters weapons and means of death. Q4 projectile collision credits the original owner on eligible first impacts through WeaponHit. That accounting leaves the retail eligibility tests open. SP weapon damage credit infers a weapon and adds 30 on a kill, distinct from time carried or enemy count. MP impact rounding differs between Outcast integer conversion and Academy floor or ceiling. Preserve Q4 transport. Academy owner cleanup frees charges without the deferred explosions of DetonateDetPacks.
+
+## Client death and team discovery
+
+Both SP respawn paths request session recovery. Inherited [EvaluateControls](../../src/game/Player.cpp "idPlayer::EvaluateControls") drives delayed forceRespawn and the died session command. The mapped boundary ends before checkpoint selection. Academy MP ClientRespawn includes Siege waits and Power Duel elimination. Native CheckRespawns alone cannot establish those rules. Siege team reassignment, round timers and teammate health and ammunition transmission require separate consumers.
+
+The resolver traced [AutoJoinTeam](../../src/game/MultiplayerGame.cpp "idMultiplayerGame::AutoJoinTeam") from join, spawn and user-info paths. The 9453fe45b team census counts active nonspectators. Raven also excludes ignoreClient and Siege can count desired teams. Retail score tiebreaks differ from the Q4 Marine default. [CheckVote](../../src/game/MultiplayerGame.cpp "idMultiplayerGame::CheckVote") uses a fixed electorate. Academy vote withdrawal and team ballot changes need separate checks on disconnect and transfer. Force disable masks gate Jedi versus mercenary splitting. Jedi Master holder searches and death transfers remain mode responsibilities. The SP Outcast team stub and empty drivable walker death hook supply no active policy.
+
+## Client rig discovery
+
+Outcast SP checks a model whitelist and Academy checks the animation library. Review binding separately from appearance, particularly Academy Hoth2 and Hoth3 torso_g1 and lower_e1 substitutions. [Academy MP model setup](../../src/game/jkx/jk3mp/Character.inl "jkxMultiplayerPlayer::SetupGameModelJK3MP") selects a converted roster by variant. Verify Outcast network appearance and Academy bone channel timing independently. Weapon slot removal and saber model setup support the blade attachment review. Re-reading each named Academy SP hilt is a distinct lifecycle operation. All findings here are source review only.
