@@ -337,10 +337,10 @@
         "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
       },
       "game/bg_pmove.cpp:FlyingCreature": {
-        "disposition": "supporting",
-        "parent": "player.support",
-        "reason": "Custom gravity and nonpositive gravity identify a flying creature before fall logic. This is separate from movement by flight physics.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+        "disposition": "mapped",
+        "parent": "npc.flight-classification",
+        "reason": "FlyingCreature requires both nonpositive gravity and SVF_CUSTOM_GRAVITY. Navigation consumes the predicate rather than treating every zero-gravity client as airborne. Also supports player.support. Custom gravity and nonpositive gravity identify a flying creature before fall logic. This is separate from movement by flight physics.",
+        "evidence": "jkx-npc-source-inventory.md#scope-npc-flight-classification"
       },
       "game/bg_pmove.cpp:PM_ControlledByPlayer": {
         "disposition": "supporting",
@@ -2708,10 +2708,10 @@
         "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
       },
       "game/bg_pmove.cpp:FlyingCreature": {
-        "disposition": "supporting",
-        "parent": "player.support",
-        "reason": "Custom gravity and nonpositive gravity identify a flying creature before fall logic. This is separate from movement by flight physics.",
-        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+        "disposition": "mapped",
+        "parent": "npc.flight-classification",
+        "reason": "FlyingCreature requires both nonpositive gravity and SVF_CUSTOM_GRAVITY. Navigation consumes the predicate rather than treating every zero-gravity client as airborne. Also supports player.support. Custom gravity and nonpositive gravity identify a flying creature before fall logic. This is separate from movement by flight physics.",
+        "evidence": "jkx-npc-source-inventory.md#scope-npc-flight-classification"
       },
       "game/bg_pmove.cpp:PM_ControlledByPlayer": {
         "disposition": "supporting",
@@ -1092247,13 +1092247,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "compare display metadata against Academy profile loading and SET routing.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CQuake3GameInterface::Set lacks SET_FULLNAME. NPC profile or spawn metadata is independent of the runtime Q3_SetFullName operation in Outcast and Academy MP."
         },
         "jk3mp": {
           "reference": "jkx-mission-source-inventory.md#implementation-mission-actor-name",
@@ -1150806,13 +1150800,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check jk2sp script or game callbacks for PrisonerObjCheck.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Q3_SetVar writes declared script values without the Academy PrisonerObjCheck hook for ui_prisonerobj_currtotal or maxtotal. A prisoner spawner does not update those counters."
         },
         "jk2mp": {
           "reference": "jkx-mission-source-inventory.md#scope-mission-prisoner-count",
@@ -1157777,9 +1157765,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check jk2sp script or game callbacks for Random.",
+          "source": [
+            "game/Q3_Interface.cpp:Interface_Init",
+            "icarus/TaskManager.cpp:CTaskManager::Wait"
+          ],
+          "notes": "Interface_Init assigns Q_flrand to I_Random (85f5846). The task manager draws ID_RANDOM operands and caches a randomized wait deadline.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1157823,9 +1157813,12 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "inspect the server script bridge for the Random decision.",
+          "source": [
+            "icarus/Q3_Interface.cpp:Interface_Init",
+            "icarus/TaskManager.cpp:CTaskManager::GetFloat",
+            "icarus/TaskManager.cpp:CTaskManager::Wait"
+          ],
+          "notes": "The server ICARUS bridge assigns Q_flrand to I_Random. TaskManager handles numeric draws and timed waits in the server interpreter.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1160835,13 +1160828,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "additional scope. Related source SP track cues under mission.roff, separate from the MP server callback.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Outcast G_Roff calls G_RoffNotetrackCallback for effect and sound cues under mission.roff.events. This row concerns the separate MP server callback."
         },
         "jk2mp": {
           "reference": "jkx-mission-source-inventory.md#implementation-mission-roff-event",
@@ -1160870,13 +1160857,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "additional scope. Related source SP track cues under mission.roff, separate from the MP server callback.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Academy G_Roff also dispatches USE and loop cues through the campaign callback under mission.roff.events. The MP callback is a separate owner."
         },
         "jk3mp": {
           "reference": "jkx-mission-source-inventory.md#implementation-mission-roff-event",
@@ -1170090,13 +1170071,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "additional scope. See mission.actor-stats via Q3_SetAggression.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP Q3_SetAggression is already covered by mission.actor-stats.aggression. There is no separate server-side ICARUS aggression callback in SP."
         },
         "jk2mp": {
           "reference": "jkx-mission-source-inventory.md#scope-mission-server-aggression",
@@ -1170114,13 +1170089,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "additional scope. See mission.actor-stats via Q3_SetAggression.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP Q3_SetAggression is already covered by mission.actor-stats.aggression. There is no separate server-side ICARUS aggression callback in SP."
         },
         "jk3mp": {
           "reference": "jkx-mission-source-inventory.md#implementation-mission-server-aggression",
@@ -1170159,13 +1170128,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "additional scope. See mission.variables via Q3_DeclareVariable.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Q3_SetVar and Q3_GetFloat access the campaign register in mission.variables. There is no additional server-to-game callback boundary."
         },
         "jk2mp": {
           "reference": "jkx-mission-source-inventory.md#scope-mission-server-variables",
@@ -1170183,13 +1170146,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "additional scope. See mission.variables via Q3_DeclareVariable.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CQuake3GameInterface::SetVar and GetFloat use the campaign variable store in mission.variables. The separate multiplayer register bridge is absent."
         },
         "jk3mp": {
           "reference": "jkx-mission-source-inventory.md#implementation-mission-server-variables",
@@ -1173137,9 +1173094,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "additional scope. Related source Q3_SetNoGroups via npc.specialist-troop. Membership recomputation is a distinct consequence.",
+          "source": [
+            "game/Q3_Interface.cpp:CQuake3GameInterface::Set"
+          ],
+          "notes": "CQuake3GameInterface::Set routes SET_NO_GROUPS through Q3_SetNoGroups. Flag mutation is distinct from later NPC_IsTrooper dispatch.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1300398,13 +1300356,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "compare Outcast Jedi combat decisions against Jedi_CheckKataAttack.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Outcast Jedi_AttackDecide issues weapon input after saber checks. PM_SaberKataDone limits a chain and does not request an Academy kata special."
         },
         "jk2mp": {
           "reference": "jkx-jedi-source-inventory.md#scope-jedi-kata-choice",
@@ -1300442,13 +1300394,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "compare NPC_AI_Jedi combat gates against Jedi_CheckKataAttack.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "NPC_AI_Jedi uses WeaponThink in Jedi_AttackDecide. PM_CanDoKata handles input in bg_saber, not an autonomous pre-strike kata choice."
         }
       }
     },
@@ -1300467,13 +1300413,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "compare Outcast Jedi combat decisions against Jedi_DecideKick.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Jedi_CombatDistance chooses advance, retreat and saber throw. Outcast lacks the Academy directional kick selection in this duel path."
         },
         "jk2mp": {
           "reference": "jkx-jedi-source-inventory.md#scope-jedi-kick-choice",
@@ -1300511,13 +1300451,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "compare NPC_AI_Jedi combat gates against Jedi_DecideKick.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Server Jedi_AttackDecide has no contextual kick choice. PM_CheckAltKickAttack and PM_KickMoveForConditions are command consumers, not that decision."
         }
       }
     },
@@ -1300536,13 +1300470,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "compare Outcast Jedi combat decisions against Jedi_StopKnockdown.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "G_Knockdown suppresses incompatible spin, flip and roll animations. No Jedi rank or levitation decision converts the impulse into an evasive recovery."
         },
         "jk2mp": {
           "reference": "jkx-jedi-source-inventory.md#scope-jedi-knockdown-resistance",
@@ -1300580,13 +1300508,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "compare NPC_AI_Jedi combat gates against Jedi_StopKnockdown.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "G_Knockdown uses BG_KnockDownable and a hand-extension timer. Boba_StopKnockdown is a distinct bounty-hunter helper without a Jedi interception caller."
         }
       }
     },
@@ -1300711,13 +1300633,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "verify Tavion-specific equipment in the server Jedi controller.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP_NPC_Tavion_New selects tavion_scepter, but d71d53e has no beam startup and the OpenJK Jedi_InSpecialMove SCEPTER_HOLD branch is commented out."
         }
       }
     },
@@ -1300773,13 +1300689,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "verify Tavion-specific equipment in the server Jedi controller.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The server spawner names the scepter variant, but d71d53e has no slam request and OpenJK comments out the SCEPTERGROUND damage branch."
         }
       }
     },
@@ -1300835,13 +1300745,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "verify Tavion-specific equipment in the server Jedi controller.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "SP_NPC_Tavion_New selects a Sith sword profile in d71d53e without an autonomous recharge window. OpenJK af116f2d adds healing during an existing SWORDPOWER pose, not the recharge decision."
         }
       }
     },
@@ -1300972,13 +1300876,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "server animal vehicle updates require separate herd and entry-time tracing.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "G_SetAnimalVehicleFunctions installs animal vehicle movement and orientation callbacks. NPC_RunBehavior does not dispatch SP free-animal pack selection."
         }
       }
     },
@@ -1301035,13 +1300933,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "server animal vehicle updates require separate herd and entry-time tracing.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The MP animal vehicle updates consume rider state. There is no herd threat selection seeded by a local player after the SP entry delay."
         }
       }
     },
@@ -1301060,9 +1300952,12 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "verify jk2sp NPC consumers against CG_CheckAnimFrameForEventType.",
+          "source": [
+            "cgame/cg_players.cpp:CG_ParseAnimationSndFile",
+            "cgame/cg_players.cpp:CG_PlayerAnimSounds",
+            "cgame/cg_players.cpp:CGG2_AnimSounds"
+          ],
+          "notes": "G_ParseAnimFileSet calls CG_ParseAnimationSndFile. CG_PlayerAnimation dispatches frame crossings for actor sounds. This is the sound-only predecessor to Academy events.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1301075,13 +1300970,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "player or bot equivalents need comparison outside campaign NPC dispatch.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_RegisterClientModelname reads animation.cfg for player and bot models. The MP animation and footstep paths do not bind NPC per-frame event tables."
         },
         "jk3sp": {
           "reference": "jkx-npc-source-inventory.md#implementation-npc-animation-events",
@@ -1301114,9 +1301003,13 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "additional scope. CG player binding calls BG_ParseAnimationEvtFile under player.animation-events. Shared frame/type lookup needs a block comparison before merging actor contexts.",
+          "source": [
+            "game/bg_panimate.c:BG_ParseAnimationEvtFile",
+            "game/bg_panimate.c:ParseAnimationEvtBlock",
+            "cgame/cg_players.c:CG_PlayerAnimEvents",
+            "cgame/cg_players.c:CG_PlayerAnimEventDo"
+          ],
+          "notes": "BG_ParseAnimationEvtFile loads typed animation events. CG_PlayerAnimEvents and CG_PlayerAnimEventDo dispatch client-side actor frame events.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1301668,13 +1301561,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace the MP NPC dispatcher for BubbleShield_PushEnt behavior.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Server NPC_RunBehavior has no Assassin shield controller. OpenJK enables a separate Galak Mech branch disabled in d71d53e. Neither provides Assassin radius repulsion."
         }
       }
     },
@@ -1302795,13 +1302682,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "verify jk2sp NPC consumers against PM_NPCCheckAttackRoll.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Outcast PM_WeaponLightsaber has no forward-roll stab transition. The roll movement check is not an autonomous decision to attack from a roll."
         },
         "jk2mp": {
           "reference": "jkx-npc-source-inventory.md#scope-npc-attack-roll",
@@ -1302839,13 +1302720,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace the MP NPC dispatcher for PM_NPCCheckAttackRoll behavior.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "PM_WeaponLightsaber can convert a final 250 ms forward roll to a stab only on BUTTON_ATTACK. No NPC rank, FOV and chance override supplies the missing input."
         }
       }
     },
@@ -1302967,13 +1302842,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "verify jk3sp NPC consumers against AI_CheckEnemyCollision.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "NPC_MoveToGoal switches between STEER and NAV to avoid blockers. The separate AI_CheckEnemyCollision blocker-to-enemy helper from Outcast is not called by either path."
         },
         "jk3mp": {
           "reference": "jkx-npc-source-inventory.md#implementation-npc-blocker-enemy",
@@ -1303046,13 +1302915,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace the MP NPC dispatcher for Boba_Pain behavior.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Server Boba flight, flame and weapon choices reside in NPC_AI_Jedi. NPC_Pain has no saber-hit tactic reset or flame torso restoration specific to Boba."
         }
       }
     },
@@ -1303161,13 +1303024,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "player or bot equivalents need comparison outside campaign NPC dispatch.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "WP_SaberPositionUpdate reads a weapon bolt and constructs fixed blade endpoints. BotGetWeaponRange rates weapon categories. Neither identifies targets by range around an NPC attachment."
         },
         "jk3sp": {
           "reference": "jkx-npc-source-inventory.md#implementation-npc-bolt-range",
@@ -1303667,13 +1303524,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "verify jk2sp NPC consumers against NPC_BSCivilian_Default.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "NPC_RunBehavior routes neutral protocol and Ugnaught actors through default behavior and other neutral droids through droid behavior. No dedicated civilian emergency selection."
         },
         "jk2mp": {
           "reference": "jkx-npc-source-inventory.md#scope-npc-civilian-default",
@@ -1303711,13 +1303562,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace the MP NPC dispatcher for NPC_BSCivilian_Default behavior.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "NPC_RunBehavior sends neutral protocol, Ugnaught and Jawa actors to the default set. There is no civilian-specific evacuation or idle controller."
         }
       }
     },
@@ -1313983,9 +1313828,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "verify jk2sp NPC consumers against G_DroidSounds.",
+          "source": [
+            "game/AI_Droid.cpp:Droid_Patrol"
+          ],
+          "notes": "NPC_BSDroid_Default reaches Droid_Patrol, which selects Mouse, R2, R5 and Gonk chatter with class-specific sounds and patrolNoise timing.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1314007,9 +1313853,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "verify jk3sp NPC consumers against G_DroidSounds.",
+          "source": [
+            "game/AI_Droid.cpp:Droid_Patrol"
+          ],
+          "notes": "NPC_BSDroid_Default reaches Droid_Patrol, which selects Mouse, R2, R5 and Gonk chatter with class-specific sounds and patrolNoise timing.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1315413,13 +1315260,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace the MP NPC dispatcher for NPC_JawaFleeSound behavior.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "NPC_RunBehavior can dispatch a Jawa, but NPC_StartFlee starts the ordinary flee timer or script and leaves speech as a FIXME. No distinct Jawa flee line."
         }
       }
     },
@@ -1315438,9 +1315279,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace Outcast CNavigator against FlyingCreature.",
+          "source": [
+            "game/bg_pmove.cpp:FlyingCreature"
+          ],
+          "notes": "FlyingCreature requires both nonpositive gravity and SVF_CUSTOM_GRAVITY. Navigation consumes the predicate rather than treating every zero-gravity client as airborne.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1315462,9 +1315304,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace Academy steering against FlyingCreature.",
+          "source": [
+            "game/bg_pmove.cpp:FlyingCreature"
+          ],
+          "notes": "FlyingCreature requires both nonpositive gravity and SVF_CUSTOM_GRAVITY. Navigation consumes the predicate rather than treating every zero-gravity client as airborne.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1315618,9 +1315461,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace Academy steering against NAV_MoveToGoal.",
+          "source": [
+            "game/NPC_move.cpp:NPC_MoveToGoal",
+            "game/g_navigator.cpp:NAV::GoTo@2"
+          ],
+          "notes": "NPC_MoveToGoal enters STEER, tries a direct goal and falls back to the entity overload of NAV::GoTo before producing movement input.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1315827,13 +1315672,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "AI_GalakMech.cpp supplies pilot logic. Trace separate Galak encounter dispatch.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "AI_GalakMech.cpp implements Pilot_MasterUpdate in Academy SP. Retaining CLASS_GALAKMECH and corpse exceptions does not supply a timed fatal explosion sequence."
         },
         "jk3mp": {
           "reference": "jkx-npc-source-inventory.md#implementation-npc-galak-dying",
@@ -1315902,13 +1315741,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "AI_GalakMech.cpp supplies pilot logic. Trace separate Galak encounter dispatch.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "AI_GalakMech.cpp implements Pilot_MasterUpdate in Academy SP. Retaining CLASS_GALAKMECH and corpse exceptions does not supply a post-victory face and gloat change."
         },
         "jk3mp": {
           "reference": "jkx-npc-source-inventory.md#implementation-npc-galak-gloat",
@@ -1315976,13 +1315809,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "AI_GalakMech.cpp supplies pilot logic. Trace separate Galak encounter dispatch.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "AI_GalakMech.cpp implements Pilot_MasterUpdate in Academy SP. Retaining CLASS_GALAKMECH and corpse exceptions does not supply a laser wind-up attack."
         },
         "jk3mp": {
           "reference": "jkx-npc-source-inventory.md#implementation-npc-galak-laser",
@@ -1316055,13 +1315882,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "AI_GalakMech.cpp supplies pilot logic. Trace separate Galak encounter dispatch.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "AI_GalakMech.cpp implements Pilot_MasterUpdate in Academy SP. Retaining CLASS_GALAKMECH and corpse exceptions does not supply an autonomous walker patrol and advance policy."
         },
         "jk3mp": {
           "reference": "jkx-npc-source-inventory.md#implementation-npc-galak-movement",
@@ -1327239,9 +1327060,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "verify jk2sp NPC consumers against NPC_SetBoneAngles.",
+          "source": [
+            "game/AI_Droid.cpp:NPC_Droid_Pain"
+          ],
+          "notes": "R2D2_PartsMove writes skeletal angles through Ghoul2. NPC_Droid_Pain changes individual surfaces directly, without the MP snapshot override helpers.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1327254,13 +1327076,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "player or bot equivalents need comparison outside campaign NPC dispatch.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "G_G2PlayerAngles controls player and bot skeletal poses. No server NPC surface and joint override state is assigned to those clients."
         },
         "jk3sp": {
           "reference": "jkx-npc-source-inventory.md#scope-npc-model-overrides",
@@ -1327269,9 +1327085,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "verify jk3sp NPC consumers against NPC_SetBoneAngles.",
+          "source": [
+            "game/AI_Droid.cpp:NPC_Droid_Pain"
+          ],
+          "notes": "R2D2_PartsMove writes skeletal angles through Ghoul2. NPC_Droid_Pain changes individual surfaces directly, without the MP snapshot override helpers.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1329237,13 +1329054,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace Outcast CNavigator against GetAirRegion.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CNavigator represents connections with node ranks and edges rather than distinct air and island region identifiers."
         },
         "jk2mp": {
           "reference": "jkx-npc-source-inventory.md#scope-npc-nav-regions",
@@ -1329278,13 +1329089,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check server navigation traps against GetAirRegion.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The server queries Nav_Connected and failed edges through navigation traps. That API supplies no Academy SP air or island region classification."
         }
       }
     },
@@ -1329368,9 +1329173,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check server navigation traps against GetChar.",
+          "source": [
+            "game/g_main.c:G_InitGame"
+          ],
+          "notes": "G_InitGame asks the server navigator to load by map and checksum. NAV_CheckCalcPaths saves newly computed routes through the trap interface.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1330555,13 +1330361,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace Outcast CNavigator against TeleportTo.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Svcmd_Nav_f changes route debugging and the current navigation goal. It does not teleport an actor by node name or number as Academy SP does."
         },
         "jk2mp": {
           "reference": "jkx-npc-source-inventory.md#scope-npc-nav-teleport",
@@ -1330600,13 +1330400,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check server navigation traps against TeleportTo.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Svcmd_Nav_f changes route debugging and the current navigation goal. It does not teleport an actor by node name or number as Academy SP does."
         }
       }
     },
@@ -1330625,9 +1330419,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace Outcast CNavigator against G_ConnectNavs.",
+          "source": [
+            "game/g_main.cpp:InitGame",
+            "game/g_navigator.cpp:CNavigator::CalculatePaths"
+          ],
+          "notes": "InitGame links combat points after loading the graph. CNavigator::CalculatePaths invokes CP_FindCombatPointWaypoints again for a rebuilt graph.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1330671,9 +1330467,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check server navigation traps against G_ConnectNavs.",
+          "source": [
+            "game/g_main.c:G_InitGame"
+          ],
+          "notes": "G_InitGame links combat points to a loaded graph. The exported callback invokes CP_FindCombatPointWaypoints on recalculation.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1330935,9 +1330732,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace Outcast CNavigator against NPC_CanTryJump.",
+          "source": [
+            "game/AI_Jedi.cpp:Jedi_TryJump",
+            "game/AI_Jedi.cpp:Jedi_Jumping"
+          ],
+          "notes": "Jedi_Combat and leader pursuit request an autonomous jump through Jedi_TryJump. Jedi_Jumping maintains the chase timer and detects landing. This is narrower than the general Academy SP navigation helper.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1330981,9 +1330780,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check server navigation traps against NPC_CanTryJump.",
+          "source": [
+            "game/NPC_AI_Jedi.c:Jedi_TryJump",
+            "game/NPC_AI_Jedi.c:Jedi_Jumping"
+          ],
+          "notes": "Jedi_Combat and leader pursuit request an autonomous jump through Jedi_TryJump. Jedi_Jumping maintains the chase timer and detects landing. This is narrower than the general Academy SP navigation helper.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1331222,9 +1331023,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace Outcast CNavigator against InCircle.",
+          "source": [
+            "game/g_navnew.cpp:NAVNEW_MoveToGoal",
+            "game/g_nav.cpp:NAV_HitNavGoal"
+          ],
+          "notes": "NAVNEW_MoveToGoal checks adjacent nodes and compares the actor hull with the next node radius through NAV_HitNavGoal. No Academy SP island metadata is required.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1331277,9 +1331080,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check server navigation traps against InCircle.",
+          "source": [
+            "game/g_navnew.c:NAVNEW_MoveToGoal",
+            "game/g_nav.c:NAV_HitNavGoal"
+          ],
+          "notes": "NAVNEW_MoveToGoal checks adjacent nodes and compares the actor hull with the next node radius through NAV_HitNavGoal. No Academy SP island metadata is required.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1335641,13 +1335446,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check whether server Rancor strike traces intentionally select breakables.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "NPC_BSRancor_Default and Rancor_Attack select a living opponent or held victim. Attack traces do not designate breakable brushes as replacement enemies."
         }
       }
     },
@@ -1337603,9 +1337402,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check server navigation traps against CalculatePath.",
+          "source": [
+            "game/NPC_AI_Stormtrooper.c:ST_Commander",
+            "game/g_navnew.c:NAVNEW_MoveToGoal"
+          ],
+          "notes": "NAVNEW_MoveToGoal requests alternate next nodes through the server navigator. ST_Commander requests path cost from server navigation for pursuit.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1338513,13 +1338314,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace Outcast CNavigator against ClassifyEntSize.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "NAVNEW_TestNodeConnectionBlocked traces a live hull and NAV_HitNavGoal uses a node radius. Neither assigns durable actor and edge clearance classes as NAV::ClassifyEntSize does."
         },
         "jk2mp": {
           "reference": "jkx-npc-source-inventory.md#scope-npc-route-size",
@@ -1338560,13 +1338355,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check server navigation traps against ClassifyEntSize.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "NAVNEW_TestNodeConnectionBlocked traces a live hull and NAV_HitNavGoal uses a node radius. Neither assigns durable actor and edge clearance classes as NAV::ClassifyEntSize does."
         }
       },
       "blockMap": [
@@ -1341086,9 +1340875,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "additional scope. See mission.ignition via Q3_SetSaberActive.",
+          "source": [
+            "game/NPC_combat.cpp:G_SetEnemy"
+          ],
+          "notes": "G_SetEnemy sets saberActive directly when acquiring an opponent with a saber equipped. Isolate that side effect from npc.enemy-assignment. Explicit SET remains in mission.ignition.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1341110,9 +1340900,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "additional scope. See mission.ignition via Q3_SetSaberActive.",
+          "source": [
+            "game/NPC_combat.cpp:G_SetEnemy"
+          ],
+          "notes": "G_SetEnemy calls SaberActivate on a saber-equipped NPC during acquisition. This is the automatic branch only. mission.ignition owns explicit SET and npc.enemy-assignment owns target selection.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1341174,9 +1340965,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "additional scope. The same SP function checks wampaInfight and lookForNewEnemy outside its already mapped capture block.",
+          "source": [
+            "game/AI_Wampa.cpp:NPC_BSWampa_Default"
+          ],
+          "notes": "NPC_BehaviorSet_Wampa invokes NPC_BSWampa_Default. wampaInfight, invalid opponent handling and lookForNewEnemy govern target replacement before the attack state.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1348371,13 +1348163,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "verify jk2sp NPC consumers against NPC_CheckEnemiesInSpotlight.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "NPC_BSST_Patrol uses NPC_CheckEnemyStealth and ordinary sight scoring. There is no distinct spotlight sweep to acquire opponents outside those checks."
         },
         "jk2mp": {
           "reference": "jkx-npc-source-inventory.md#scope-npc-spotlight",
@@ -1348415,13 +1348201,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace the MP NPC dispatcher for NPC_CheckEnemiesInSpotlight behavior.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "NPC_BSST_Patrol uses NPC_CheckEnemyStealth and ordinary sight scoring. There is no distinct spotlight sweep to acquire opponents outside those checks."
         }
       }
     },
@@ -1349215,9 +1348995,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace Outcast CNavigator against ClearActor.",
+          "source": [
+            "game/NPC_move.cpp:NPC_GetMoveDirection",
+            "game/NPC_move.cpp:NPC_GetMoveDirectionAltRoute"
+          ],
+          "notes": "NPC_GetMoveDirection and its alternate-route version invoke local collision avoidance during path following. These steering changes are narrower than Academy SP cohesion and formation composition.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1349282,9 +1349064,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "check server navigation traps against ClearActor.",
+          "source": [
+            "game/NPC_move.c:NPC_GetMoveDirection",
+            "game/NPC_move.c:NPC_GetMoveDirectionAltRoute"
+          ],
+          "notes": "NPC_GetMoveDirection and its alternate-route version invoke local collision avoidance during path following. These steering changes are narrower than Academy SP cohesion and formation composition.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1360528,9 +1360312,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "verify jk2sp NPC consumers against G_CheckControlledTurretEnemy.",
+          "source": [
+            "game/AI_Jedi.cpp:Jedi_Attack"
+          ],
+          "notes": "Jedi_Attack explicitly switches from a depleted portable PAS turret to its valid activator. This is a narrower owner handoff than Academy SP generic emplaced-gun validation.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1360572,9 +1360357,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "trace the MP NPC dispatcher for G_CheckControlledTurretEnemy behavior.",
+          "source": [
+            "game/NPC_AI_Jedi.c:Jedi_Attack"
+          ],
+          "notes": "Jedi_Attack explicitly switches from a depleted portable PAS turret to its valid activator. This is a narrower owner handoff than Academy SP generic emplaced-gun validation.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1361491,9 +1361277,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "player or bot equivalents need comparison outside campaign NPC dispatch.",
+          "source": [
+            "game/ai_main.c:ScanForEnemies"
+          ],
+          "notes": "ScanForEnemies compares distance, a 90-degree view test or hearing, and OrgVisible line of sight. This is the bot sensing predicate, distinct from final target selection in bots.perception.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1362148,13 +1361935,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "additional scope. SP G_ATSTCheckPain also selects damage audio before checking arm damage under vehicle.walker-components.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "NPC_ATST_Pain invokes G_ATSTCheckPain, which randomly selects one of two damage sounds before the common NPC_Pain response. Arm damage remains separate. The SP callbacks already belong to vehicle.walker-components under vehicle.autonomous. No separate outcome here."
         },
         "jk2mp": {
           "reference": "jkx-npc-source-inventory.md#scope-npc-walker-component-pain",
@@ -1362172,13 +1361953,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "additional scope. SP G_ATSTCheckPain picks a sound before the component branch indexed under vehicle.walker-components.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "NPC_ATST_Pain invokes G_ATSTCheckPain, which randomly selects one of two damage sounds before the common NPC_Pain response. Arm damage remains separate. The SP callbacks already belong to vehicle.walker-components under vehicle.autonomous. No separate outcome here."
         },
         "jk3mp": {
           "reference": "jkx-npc-source-inventory.md#implementation-npc-walker-component-pain",
@@ -1362218,9 +1361993,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "additional scope. Related source AI_Atst.cpp ATST_Hunt and patrol before firing.",
+          "source": [
+            "game/AI_Atst.cpp:NPC_BSATST_Default"
+          ],
+          "notes": "NPC_BSATST_Default chooses patrol or idle by SCF_LOOK_FOR_ENEMIES and sets a chase goal by SCF_CHASE_ENEMIES. ATST_Attack invokes ATST_Hunt.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1362242,9 +1362018,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "additional scope. Related source AI_Atst.cpp ATST_Hunt and patrol before firing.",
+          "source": [
+            "game/AI_Atst.cpp:NPC_BSATST_Default"
+          ],
+          "notes": "NPC_BSATST_Default chooses patrol or idle by SCF_LOOK_FOR_ENEMIES and sets a chase goal by SCF_CHASE_ENEMIES. ATST_Attack invokes ATST_Hunt.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1362637,9 +1362414,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "verify jk2sp NPC consumers against NPC_SomeoneLookingAtMe.",
+          "source": [
+            "game/AI_Jedi.cpp:Jedi_CheckAmbushPlayer",
+            "game/NPC_behavior.cpp:NPC_CheckSurrender"
+          ],
+          "notes": "The SP ambush and surrender checks compare g_crosshairEntNum with the actor. These serve the watched condition using the sole player instead of iterating multiplayer clients.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1362661,9 +1362440,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "verify jk3sp NPC consumers against NPC_SomeoneLookingAtMe.",
+          "source": [
+            "game/AI_Jedi.cpp:Jedi_CheckAmbushPlayer",
+            "game/NPC_behavior.cpp:NPC_CheckSurrender"
+          ],
+          "notes": "The SP ambush and surrender checks compare g_crosshairEntNum with the actor. These serve the watched condition using the sole player instead of iterating multiplayer clients.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
