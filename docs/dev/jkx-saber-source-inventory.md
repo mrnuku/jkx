@@ -4420,7 +4420,7 @@ Additional variants reviewed against `2909bd671`
 [Read or discard replacement hilt names](#scope-saber-profile-break)
 
 - **JK3SP** · missing. SaberCatalog copies brokenSaber names as text. No hilt replacement follows a damageable surface hit in ApplySaberDamage.
-- **JK3MP** · blocked. Both MP brokenSaber parsers consume tokens with the assignments commented out. SaberCatalog stores raw pairs, while the MP loadout does not apply either name. No active retail break behavior to credit.
+- **JK3MP** · inactive. Both Academy MP brokenSaber parsers consume tokens but leave the assignments commented out. The original and OpenJK parser paths supply no replacement identity to exercise. SP breakage must be assessed separately.
 
 ### Implementation saber-profile-chain
 
@@ -4672,7 +4672,7 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 ### Review saber-hilt-reload
 
-- **JK3SP** · Rebuild equipped hilts and learned styles after reload · blocked. RestoreEquipped calls RestorePlayerStyle to copy saved hilt state. G_ReloadSaberData reparses names and unions learned styles. Verify equivalent rebinding after a changed declaration before accepting the reload path. [Prior evidence](#scope-saber-hilt-reload)
+- **JK3SP** · partial. `saber.hilt-reload.sp.boundary`. RestoreEquipped validates the weapon slot, restores the controller and later BindRestoredModels reinitializes presentation. EquippedSaber uses the saved primary or secondary name. CopySaberState returns immediately on self-copy. Neither that copy nor rebinding unions stylesLearned and singleBladeStyle as G_ReloadSaberData does. [Prior evidence](#scope-saber-hilt-reload)
 
 ### Review saber-missile-deflection
 
