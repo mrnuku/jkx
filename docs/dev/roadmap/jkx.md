@@ -209,6 +209,21 @@ At `48f4d53fa`, the blocked column above covered 277 distinct responsibilities. 
 - Callers and state producers distinguish inactive code from missing features. For example, Outcast MP routes zoom through binoculars and never invokes the old zoom handlers. Academy MP does allocate NPC clients, while the JKX campaign spawner rejects MP. The latter is a dependency for multiple missing decisions.
 - Partial mappings cover native world reset, Academy hilt restoration and presentation. The review added 25 mappings with 48 references to 28 distinct functions. Clangd 23.1.7 resolved all new references. Unchanged targets reused prior checks. All pre-existing mappings, source lists, references and unrelated variant records were compared with the starting revision. No implementation or gameplay verification credit changed.
 
+##### Review of the 17 mapped blockers
+
+The follow-up to `cd2587acc` resolved the remaining source comparisons without changing gameplay. Counts below are individual outcomes. No runtime qualification changed.
+
+| Variant | Implemented | Partial | Missing | Inactive retail path | Blocked |
+|---|---:|---:|---:|---:|---:|
+| JK2SP | 0 | 3 | 1 | 0 | 0 |
+| JK2MP | 1 | 3 | 0 | 1 | 0 |
+| JK3SP | 0 | 2 | 1 | 1 | 0 |
+| JK3MP | 0 | 3 | 0 | 1 | 0 |
+
+- Outcast MP excludes [optical zoom during saber use](../jkx-saber-source-inventory.md#review-saber-throw) through weapon eligibility and scope cancellation. The [Moves page](../jkx-presentation-source-inventory.md#deferred-academy-moves-page) and [full Galak encounter](../jkx-npc-source-inventory.md#npc-galak) remain absent.
+- Three [stride comparisons](../jkx-player-source-inventory.md#review-player-stride) establish audible clip events without matching cadence in every movement state. Neither retail MP title has the registered terrain IK release rule. Academy SP uses a slow-fall flag rather than MP's 500 ms gravity cutoff.
+- The [flip](../jkx-saber-source-inventory.md#review-saber-flip) and [strong leap](../jkx-saber-source-inventory.md#review-saber-strong-leap) have damage paths in four variants. First contact against a crossing target remains unverified. For Academy MP, the tracked dispatch is in Player.h. Revisit changes inside jk3mp/SaberContact.h manually because its standalone clangd block was provisional.
+
 For JKX-first proposals retain the complete original `reverseDiscovery` evidence. Record the original ID in `reverseConsolidation` with its sorted decision definitions, four-variant crosswalk reference and canonical responsibility. Use `extension` only for additions with no retail decision to score. Link narrower adaptations to the existing decision they implement. Recheck the target when the definition set changes. A consolidated proposal retains its original name for traceability. The dashboard resolves it before counting pending proposals and registered decisions.
 
 Compare the observable decision with existing outcomes before adding weight. Preserve each original proposal in the register's `consolidation` index with its final target, crosswalk heading and original source definitions. A supporting definition may join an existing decision without changing that decision's reviewed blocks. Every original definition must remain connected to its target. Preserve variant differences and source evidence in the owning crosswalk.
