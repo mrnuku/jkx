@@ -4926,7 +4926,9 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 ### Review npc-mp-flight-stop
 
-- **JK3SP** · Clear Boba Fett flight state on interruption or death · partial · `src/game/jkx/jk3sp/ai/RocketTrooper.inl:jkxStormtrooper::FlyStopJK3`. ThinkNPC calls FlyStopJK3 on expiry, death or interrupted autonomous ownership. It clears jet timers, stops the motor, sets recharge and returns flight physics to animated motion. Death paths bypassing ThinkNPC remain unverified. The primary owner lacks a confirmed clangd block. [Prior evidence](#scope-npc-mp-flight-stop)
+- **JK3SP** · Clear Boba Fett flight state on interruption or death · partial · `src/game/jkx/jk3sp/ai/RocketTrooper.inl:jkxStormtrooper::FlyStopJK3`. ThinkNPC calls FlyStopJK3 on expiry, death or interrupted autonomous ownership. It clears jet timers, stops the motor, sets recharge and returns flight physics to animated motion. Death paths bypassing ThinkNPC remain unverified. Bound through `npc.mp-flight-stop.sp.inline`. [Prior evidence](#scope-npc-mp-flight-stop)
+  - JK3SP · direct · adapted. ThinkNPC releases expired or interrupted flight. FlyStopJK3 clears the loop and returns to animated physics with 1000–5000 ms recharge and 500–2000 ms chase delay. Death outside this tick remains unverified.
+  - `Boba_FlyStop → FlyStopJK3`
 - **JK3MP** · Clear Boba Fett flight state on interruption or death · blocked. The SP trooper flight controller does not run for an MP Boba NPC. Player jet equipment cannot restore NPC flight timers or Boba loop ownership. [Prior evidence](#scope-npc-mp-flight-stop)
 
 ### Review npc-officer-loss
@@ -4944,16 +4946,22 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 ### Review npc-boba-flame
 
-- **JK3SP** · Sustain flame attacks and apply damage · partial · `src/game/jkx/jk3sp/ai/BobaFett.inl:jkxStormtrooper::BobaUpdate`. BobaUpdate services a timed flame window, triggering jet effects and BobaFireFlameThrower trace damage. State_BobaFlame stops weapon sound. Exact retail damage cadence remains unverified. The primary owner lacks a confirmed clangd block. [Prior evidence](#reverse-npc-boba-flame)
+- **JK3SP** · Sustain flame attacks and apply damage · partial · `src/game/jkx/jk3sp/ai/BobaFett.inl:jkxStormtrooper::BobaUpdate`. BobaUpdate services a timed flame window, triggering jet effects and BobaFireFlameThrower trace damage. State_BobaFlame stops weapon sound. Exact retail damage cadence remains unverified. Bound through `npc.boba-flame.sp.inline`. [Prior evidence](#reverse-npc-boba-flame)
+  - JK3SP · direct · adapted. BobaUpdate owns the attack window, BobaFireFlameThrower traces damage and State_BobaFlame ends the sound. OpenJK adds player checks to the flame helpers. This NPC path leaves exact cadence unqualified.
+  - `Boba_DoFlameThrower → BobaUpdate / Boba_FireFlameThrower → BobaFireFlameThrower / Boba_StopFlameThrower → State_BobaFlame`
 - **JK3MP** · Sustain flame attacks and apply damage · blocked. No MP server Boba_FireDecide owner drives a timed flamethrower attack. The Academy campaign trooper state cannot take bot input. [Prior evidence](#reverse-npc-boba-flame)
 
 ### Review npc-boba-knockdown
 
-- **JK3SP** · Resist knockdown or select a directional evasion · partial · `src/game/jkx/jk3sp/ai/BobaFett.inl:jkxStormtrooper::BobaStopKnockdown`. NPC weapon knockdown checks BobaStopKnockdown before falling. It tests flight and chooses an evasion direction from the impact vector. Coverage of every Force knockdown entry remains unconfirmed. The primary owner lacks a confirmed clangd block. [Prior evidence](#reverse-npc-boba-knockdown)
+- **JK3SP** · Resist knockdown or select a directional evasion · partial · `src/game/jkx/jk3sp/ai/BobaFett.inl:jkxStormtrooper::BobaStopKnockdown`. NPC weapon knockdown checks BobaStopKnockdown before falling. It tests flight and chooses an evasion direction from the impact vector. Coverage of every Force knockdown entry remains unconfirmed. Bound through `npc.boba-knockdown.sp.inline`. [Prior evidence](#reverse-npc-boba-knockdown)
+  - JK3SP · direct · different. StaffKnockdown consults BobaStopKnockdown before taking the fall. This covers the weapon caller without establishing interception at every Force entry.
+  - `WP_ForceKnockdown → StaffKnockdown / Boba_StopKnockdown → BobaStopKnockdown`
 
 ### Review npc-boba-survival
 
-- **JK3SP** · Keep Boba alive and extend early escape windows · implemented · `src/game/jkx/jk3sp/ai/BobaFett.inl:jkxStormtrooper::BobaUpdate`. Q3Duelists sets boba_undying and AdjustHealthByDamage caps lethal hits at one remaining health. BobaUpdate extends low-health flight by one second per encounter below six. The primary owner lacks a confirmed clangd block. [Prior evidence](#reverse-npc-boba-survival)
+- **JK3SP** · Keep Boba alive and extend early escape windows · implemented · `src/game/jkx/jk3sp/ai/BobaFett.inl:jkxStormtrooper::BobaUpdate`. Q3Duelists sets boba_undying and AdjustHealthByDamage caps lethal hits at one remaining health. BobaUpdate extends low-health flight by one second per encounter below six. Bound through `npc.boba-survival.sp.inline`. [Prior evidence](#reverse-npc-boba-survival)
+  - JK3SP · direct · adapted. InfantryDefinition marks the profile. AdjustHealthByDamage caps lethal damage at one remaining health. BobaUpdate extends escape below six encounters after finding a flee point.
+  - `NPC_SetMiscDefaultData → InfantryDefinition / G_Damage → AdjustHealthByDamage / Boba_Update → BobaUpdate`
 
 ### Review npc-footstep-alert
 
@@ -4962,7 +4970,9 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 ### Review npc-hazard-throw
 
-- **JK3SP** · Resist Force throws and choose stumble direction · implemented · `src/game/jkx/jk3sp/ai/Troop.inl:jkxStormtrooper::ReceiveForceThrow`. ReceiveForceThrow diverts Hazard targets from the ordinary throw. Low ranks stop before the stumble and higher ranks select direction from caster side, push or pull and rank, then impose hazardStunUntil. The primary owner lacks a confirmed clangd block. [Prior evidence](#reverse-npc-hazard-throw)
+- **JK3SP** · Resist Force throws and choose stumble direction · implemented · `src/game/jkx/jk3sp/ai/Troop.inl:jkxStormtrooper::ReceiveForceThrow`. ReceiveForceThrow diverts Hazard targets from the ordinary throw. Low ranks stop before the stumble and higher ranks select direction from caster side, push or pull and rank, then impose hazardStunUntil. Bound through `npc.hazard-throw.sp.inline`. [Prior evidence](#reverse-npc-hazard-throw)
+  - JK3SP · merged · adapted. ReceiveForceThrow bypasses ordinary displacement. Rank one returns after alert, stronger ranks apply pain and directional stumble eligibility before writing the stun deadline.
+  - `ForceThrow → ReceiveForceThrow / WP_ForceThrowHazardTrooper → ReceiveForceThrow`
 
 ### Review npc-howler-contact
 
@@ -4986,12 +4996,16 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 ### Review npc-jet-cycle
 
-- **JK3SP** · Start powered flight and gate repeat activation · partial · `src/game/jkx/jk3sp/ai/RocketTrooper.inl:jkxStormtrooper::FlyStartJK3`. Rocket and Fett decisions share FlyStartJK3, checking jetRecharge and existing flight before starting a timed or indefinite jet loop. FlyStopJK3 arms recharge and chase delays. Exact title-specific timing is unconfirmed. The primary owner lacks a confirmed clangd block. [Prior evidence](#reverse-npc-jet-cycle)
+- **JK3SP** · Start powered flight and gate repeat activation · partial · `src/game/jkx/jk3sp/ai/RocketTrooper.inl:jkxStormtrooper::FlyStartJK3`. Rocket and Fett decisions share FlyStartJK3, checking jetRecharge and existing flight before starting a timed or indefinite jet loop. FlyStopJK3 arms recharge and chase delays. Exact title-specific timing is unconfirmed. Bound through `npc.jet-cycle.sp.inline`. [Prior evidence](#reverse-npc-jet-cycle)
+  - JK3SP · merged · adapted. RT and Boba starts converge on a recharge and overhead check with indefinite or timed flight. Both stop paths release sound and restore movement. OpenJK guards NPC state on RT start. Exact effect and deadline coverage remains partial.
+  - `RT_FlyStart → FlyStartJK3 / Boba_FlyStart → FlyStartJK3 / RT_FlyStop → FlyStopJK3 / Boba_FlyStop → FlyStopJK3`
 - **JK3MP** · Start powered flight and gate repeat activation · blocked. Boba_FireDecide requires an MP NPC deciding when to fly. The campaign FlyStartJK3 is not reached through MP player jet commands. [Prior evidence](#reverse-npc-jet-cycle)
 
 ### Review npc-jet-jump
 
-- **JK3SP** · Check a jet-assisted chase jump · partial · `src/game/jkx/jk3sp/ai/RocketTrooper.inl:jkxStormtrooper::CheckJetJump`. Rocket pursuit and blocked Fett perch travel call CheckJetJump, requiring ground, route permission, available jet state and chase deadlines. This does not cover every NPC_TryJump flee overload. The primary owner lacks a confirmed clangd block. [Prior evidence](#reverse-npc-jet-jump)
+- **JK3SP** · Check a jet-assisted chase jump · partial · `src/game/jkx/jk3sp/ai/RocketTrooper.inl:jkxStormtrooper::CheckJetJump`. Rocket pursuit and blocked Fett perch travel call CheckJetJump, requiring ground, route permission, available jet state and chase deadlines. This does not cover every NPC_TryJump flee overload. Bound through `npc.jet-jump.sp.inline`. [Prior evidence](#reverse-npc-jet-jump)
+  - JK3SP · merged · different. BobaUpdate submits a blocked perch after three seconds or pursues an enemy outside flight from danger. CheckJetJump requires ground, route permission and expired deadlines. The retail flee overloads are only partly represented.
+  - `NPC_TryJump@1 → CheckJetJump / NPC_TryJump@2 → CheckJetJump / NPC_TryJump@3 → CheckJetJump / Boba_DoSniper → BobaUpdate / Boba_Flee → BobaUpdate`
 - **JK3MP** · Check a jet-assisted chase jump · blocked. MP NPC Jedi_TryJump has no active jet-assisted server actor caller in JKX. Bot route jumps are player movement requests. [Prior evidence](#reverse-npc-jet-jump)
 
 ### Review npc-mouse-motor
@@ -5057,7 +5071,9 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 ### Review npc-troop-flank
 
-- **JK3SP** · Select and retain troop flanking destinations · partial · `src/game/jkx/jk3sp/ai/Troop.inl:jkxStormtrooper::TroopFlank`. TrooperThinkJK3 reserves flank combat points per member (d06efde7f), retaining progress and releasing stalled destinations. Retail leader assignment across all formation orders remains unverified. The primary owner lacks a confirmed clangd block. [Prior evidence](#reverse-npc-troop-flank)
+- **JK3SP** · Select and retain troop flanking destinations · partial · `src/game/jkx/jk3sp/ai/Troop.inl:jkxStormtrooper::TroopFlank`. TrooperThinkJK3 reserves flank combat points per member (d06efde7f), retaining progress and releasing stalled destinations. Retail leader assignment across all formation orders remains unverified. Bound through `npc.troop-flank.sp.inline`. [Prior evidence](#reverse-npc-troop-flank)
+  - JK3SP · direct · different. TrooperThinkJK3 delegates eligible flank orders to TroopFlank, which tracks reservations and stalled arrival. Raven leader orders extend beyond this branch. OpenJK also changes blaster command handling.
+  - `LeaderIssueAndUpdateOrders → TroopFlank / Trooper_Think → TrooperThinkJK3`
 
 ### Review npc-blocker-enemy
 
