@@ -692,6 +692,7 @@ The airborne legs request depends on velocity in view space and existing Force j
   - JKX `bfbc90e79` · blocked · Retail g_active selects PM_JETPACK and PmoveSingle continues lateral-first flight poses. PlayerAnimation instead calls JumpPose for timed predicted jumpMove clips (abc7b9e54). The MP command and prediction state lack an active jetpack mode to drive sustained directional poses. Campaign rocket troopers are separate.
 
 Discovery evidence in [native movement discovery](jkx-player-source-inventory.md#native-movement-discovery).
+- **JK3MP** · missing. codemp PmoveSingle handles PM_JETPACK with right and left commands before forward or backward. MP BeginMove has no PM_JETPACK owner. PlayerAnimation.inl includes the directional in-air names in its jump table but never selects them from an active MP jetpack.
 
 ### Scope player-jump-attack-hull
 
@@ -1428,7 +1429,7 @@ Additional variants reviewed against `2909bd671`
 
 - **JK2SP** · partial · `player.flight-dispatch.sp.owner2` · `src/game/jkx/ai/ImperialProbe.cpp:jkxImperialProbe::Spawn`. Imperial Probe Spawn selects MOVETYPE_FLY for JK2SP. This covers a flying actor through native movement. G_PilotXWing cheat dispatch and all PM_SetSpecialMoveValues cases are not reproduced here.
 - **JK3SP** · partial · `player.flight-dispatch.sp.owner1` · `src/game/jkx/vehicle/Mount.cpp:jkxMount::ProcessMoveCommandsJK3`. RunPrePhysics dispatches ProcessMoveCommandsJK3. A speeder uses HoverSupport while grounded mounts resume normal movement. This does not cover fighters or all NPC flight modes.
-- **JK3MP** · blocked. BeginMove operates on MP players. Non-player vehicle hover and fighter dispatch depend on unported MP vehicles.
+- **JK3MP** · missing. PM_SetSpecialMoveValues returns FLY_NONE immediately for real clients. Its live branches inspect non-player EF2_FLYING, fighter type and hover height. MP BeginMove affects players and WriteCampaignVehicles rejects arenas, so no non-player MP solver receives those inputs.
 
 Additional variants reviewed against `2909bd671`
 
@@ -1438,7 +1439,8 @@ Additional variants reviewed against `2909bd671`
 
 [Select looping hazard audio](#scope-player-hazard-loop)
 
-- **JK2SP, JK3SP** · blocked. Both the G_SetClientSound fry loop and its end-frame call are commented out in campaign code. No active retail loop to reconcile. JKX UpdateLiquid entry and exit cues represent other decisions.
+- **JK3SP** · inactive. Both pinned SP g_active.cpp files comment out all G_SetClientSound loop writes and their only end-frame call, at Outcast 85f5846:3059 and Academy d71d53e8:5801. OpenJK keeps these inactive. MP sound logic and liquid transition cues are separate.
+- **JK2SP** · inactive. Both pinned SP g_active.cpp files comment out all G_SetClientSound loop writes and their only end-frame call, at Outcast 85f5846:3059 and Academy d71d53e8:5801. OpenJK keeps these inactive. MP sound logic and liquid transition cues are separate.
 - **JK2MP** · missing. G_SetClientSound assigns a continuous fry loop while immersed in lava or slime. UpdateLiquid fires transition sounds and supplies no corresponding held hazard loop.
 - **JK3MP** · missing. No MP loop arbitration for hacking, med healing, supplies and submerged hazards. UpdateLiquid transition cues cannot sustain or prioritize these sounds.
 
@@ -1446,13 +1448,15 @@ Additional variants reviewed against `2909bd671`
 
 [Drive a limb to a constrained target](#scope-player-limb-ik)
 
-- **JK3SP, JK3MP** · blocked. Retail IK requires a held-by entity and a bolt target. No heldByClient relationship drives an arm target in this variant. Walking IK and static grip attachments do not supply that relationship.
+- **JK3MP** · missing. The paired IK decision requires a held-client relationship and an updated partner bolt position. JKX static weapon attachments and walking IK have neither an arm constraint owner nor a partner release path. No heldByClient state enters the actor update.
+- **JK3SP** · missing. The paired IK decision requires a held-client relationship and an updated partner bolt position. JKX static weapon attachments and walking IK have neither an arm constraint owner nor a partner release path. No heldByClient state enters the actor update.
 
 ### Implementation player-monster-capture
 
 [Constrain a captured player to the monster](#scope-player-monster-capture)
 
-- **JK3SP, JK3MP** · blocked. The Rancor interaction lacks a verified capturing actor and animated attachment path. Recognizing the class in threat selection cannot position a held client.
+- **JK3MP** · missing. Rancor and Wampa strings in JKX identify immunity or threat exceptions. The NPC and arena converters do not create a combat captor that drives player view angles or binds a victim to a Rancor bolt. No held-monster update runs.
+- **JK3SP** · missing. Rancor and Wampa strings in JKX identify immunity or threat exceptions. The NPC and arena converters do not create a combat captor that drives player view angles or binds a victim to a Rancor bolt. No held-monster update runs.
 
 ### Implementation player-movement-trace
 
@@ -1527,7 +1531,7 @@ Additional variants reviewed against `2909bd671`
 
 [Break wall attachment on impact](#scope-player-wall-interruption)
 
-- **JK3MP** · blocked. AdjustAngleForWallRun maintains lateral wall runs. The Academy rebound grab state needed for G_LetGoOfWall interruption is absent from predicted MP movement.
+- **JK3MP** · missing. codemp G_Damage and ForceThrow both call G_LetGoOfWall. JKX ApplyThrow can end grip and set knockdown deadlines, without cancelling a persistent wall-attachment state. A side-support test for running cannot release a stationary rebound hold.
 
 ### Implementation player-water-events
 
@@ -1548,7 +1552,8 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 ### Review player-roll
 
-- **JK2MP, JK3MP** · Match the live opponent clearance exception · blocked. PM_TryRoll uses a solid trace without the campaign live-opponent exception. JKX excludes MP at both TryRoll callers. Resolve applicability of this SP-only outcome independently from missing MP admission and clearance. [Prior evidence](#player-roll)
+- **JK3MP** · inactive. Only the enemy exception is inactive. Both MP PM_TryRoll callers reach the same 64-unit CONTENTS_SOLID trace. It admits a clear fraction and never inspects the struck actor or its health. Keep the missing MP admission and clearance outcomes. [Prior evidence](#player-roll)
+- **JK2MP** · inactive. Only the enemy exception is inactive. Both MP PM_TryRoll callers reach the same 64-unit CONTENTS_SOLID trace. It admits a clear fraction and never inspects the struck actor or its health. Keep the missing MP admission and clearance outcomes. [Prior evidence](#player-roll)
 
 ### Review player-stride
 
@@ -1568,7 +1573,7 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 ### Review player-look
 
-- **JK2MP** · Choose an actor for automatic facing · blocked. CG_G2PlayerAngles uses movement and view angles, with no autonomous SP-style target choice demonstrated. Verify an applicable Outcast MP target source before comparing JKX yaw. [Prior evidence](#player-look)
+- **JK2MP** · inactive. Outcast 85f5846 CG_Player calls CG_G2PlayerAngles with lerpAngles and the movement direction in angles2. It adjusts yaw and pitch without selecting an actor. No autonomous look target producer or consumer appears in CODE-mp game or cgame. Remote view-angle interpolation is separate. [Prior evidence](#player-look)
 - **JK3MP** · Choose an actor for automatic facing · missing. Academy CG_G2PlayerAngles extends lookTime on a replicated lookTarget. MP snapshot restoration and AdjustBodyAngles have no matching gaze target input. [Prior evidence](#player-look)
 
 ### Review player-channel-holds

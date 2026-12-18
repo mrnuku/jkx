@@ -2554,7 +2554,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 Additional variants reviewed against `2909bd671`
 
 - **JK2SP** · partial · `mission.random.sp.owner2` · `src/game/script/Script_Thread.cpp:idThread::Event_Random`. The ICARUS writer lowers random waits and conditions to inherited sys.random scaling. Arbitrary operands at every task argument remain unverified.
-- **JK3MP** · blocked. The campaign runner rejects multiplayer. No Academy server ICARUS random operand evaluator is bound to the task stream.
+- **JK3MP** · missing. ICARUS audit and translation can emit campaign code. The Academy MP arena path reads .arena, .wnt and Siege data without binding a server task evaluator for random operands or timed WAIT draws. Native gameplay random draws have no ICARUS task consumer.
 
 ### Implementation mission-render-flags
 
@@ -2699,7 +2699,7 @@ These findings trace the remaining open outcomes to active callers or missing de
 ### Review mission-signal
 
 - **JK3SP** · Preserve an unconsumed signal across a save · implemented · `src/game/jkx/sp/script/AffectEvents.inl:idEntity::Event_ScriptSignal` · `mission.signal.sp.1`. Event_ScriptSignal stores the case-encoded latch on world spawnArgs until deletion by a successful consumer. idEntity::Save and Restore write and read that dictionary, preserving outstanding names by construction. A pending-at-save gameplay test remains separate. [Prior evidence](#yavin-script-dispatch-and-waits--2026-12-12)
-- **JK3MP** · Preserve an unconsumed signal across a save · blocked. Event_ScriptSignal rejects MP and MP worldspawn bypasses campaign programs. No equivalent saved ICARUS world latch can be tested until an Academy MP script lifetime and persistence path is established. [Prior evidence](#mission-signal)
+- **JK3MP** · missing. The native EV_ScriptSignal handler in AffectEvents.inl exits on gameLocal.isMultiplayer before even constructing its icarus_signal_ key. Neither an MP world latch nor an MP task save/restore path receives the signal. Q4 idEntity::SetSignal registers thread callbacks instead. [Prior evidence](#mission-signal)
 
 ### Review mission-voice
 
@@ -2725,7 +2725,7 @@ These findings trace the remaining open outcomes to active callers or missing de
 ### Review mission-key-drop
 
 - **JK2SP** · Transfer mission key identity to a stationary drop · partial · `src/game/ai/AI.cpp:idAI::Killed` · `mission.key-drop.sp.review1`. idAI::Killed spawns the actor’s def_security_key eight units above its origin. Converted Kejim officers supply separate goodie and security definitions, without general message transfer, clearing and explicit stationary trajectory setup. [Prior evidence](#scope-mission-key-drop)
-- **JK3SP** · Transfer mission key identity to a stationary drop · blocked. idAI::Killed accepts a converted def_security_key in both campaigns. The identified key definitions belong to Kejim. Academy actor conversion still needs an authored goodie or security donor and corresponding key definition before the transfer path can be credited. [Prior evidence](#scope-mission-key-drop)
+- **JK3SP** · missing. Academy G_DropKey selects by message, transfers the identity and clears the donor. idAI::Killed instead spawns an explicitly named def_security_key. ReadAcademyScenery emits no such donor and the post_goodie_key binding in Q3Convert belongs to Kejim. No message-to-drop route exists for Academy. [Prior evidence](#scope-mission-key-drop)
 
 ### Review mission-pilot-quota
 

@@ -492,7 +492,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Release a dragged body outside reach](#scope-combat-body-drag)
 
-- **JK3SP** · blocked. G_BodyDragUpdate requires heldByClient and a valid dragger. No SP player corpse-grab linkage supplies the hand-to-torso constraint. Force displacement is a separate action.
+- **JK3SP** · missing. Academy g_main calls G_BodyDragUpdate only through heldByClient. JKX ragdoll and Force impulses do not maintain the paired held-client pointers or test distance to break a corpse grip. The debug dragger has no campaign ownership.
 
 ### Implementation combat-campaign-suicide
 
@@ -549,9 +549,9 @@ Additional variants reviewed against `2909bd671`
 [Resolve explosive object destruction](#scope-combat-object-destruction)
 
 - **JK2SP** · missing. CeilingTurret::Killed fires targets only when a damaged model exists. Retail turret death otherwise calls ObjectDie to fire targets and free itself. The deferred cargo barrel callback also lacks an import.
-- **JK2MP** · blocked. ExplodeDeath calls ObjectDie, but the g_items invocation is commented out and no active JK2MP callback assignment was found. Campaign breakables are separate.
-- **JK3SP** · blocked. SP_object_cargo_barrel1 assigns ExplodeDeath_Wait, but the converter does not emit that spawner. CeilingTurret rejects Academy, blocking the alternate turret ObjectDie caller.
-- **JK3MP** · blocked. Retail g_turret and g_turret_G2 invoke ObjectDie when no wreck model remains. CeilingTurret rejects MP, and SiegeBrush uses the separate funcBBrushDie path.
+- **JK2MP** · inactive. CODE-mp at 85f5846 has a single ObjectDie invocation inside ExplodeDeath. Its only external invocation is commented at g_items.c:939, with no callback assignment or other actor calling either function. This chain is unreachable.
+- **JK3SP** · missing. The Academy actor and scenery import omits object_cargo_barrel1, so GoExplodeDeath cannot be scheduled from its delayed callback. CeilingTurret::Spawn rejects GAME_JK3 before a no-wreck ObjectDie branch could run.
+- **JK3MP** · missing. codemp g_turret.c and g_turret_G2.c call ObjectDie when no wreck remains. Neither misc_turret nor misc_turretG2 is imported by ReadAcademyScenery. CeilingTurret rejects MP, and SiegeBrush target activation is unrelated to turret removal.
 
 ### Implementation combat-ragdoll-response
 
@@ -563,7 +563,8 @@ Additional variants reviewed against `2909bd671`
 
 [Reattach lost limbs and restore caps](#scope-combat-reattach)
 
-- **JK2MP, JK3MP** · blocked. Detach sets the victim renderEntity suppression mask. No corresponding MP cut-state or cap-restore record was found in the player snapshot or respawn path. A separate limb entity does not identify a reattachment.
+- **JK3MP** · missing. Retail cg_players calls CG_ReattachLimb when a living actor still carries the missing-limb marker. JKX Detach sets suppressSurfaceMask on the body and detached model without a replicated limb marker, matching live-player transition or cap reset in the MP client.
+- **JK2MP** · missing. Retail cg_players calls CG_ReattachLimb when a living actor still carries the missing-limb marker. JKX Detach sets suppressSurfaceMask on the body and detached model without a replicated limb marker, matching live-player transition or cap reset in the MP client.
 
 ### Implementation combat-region-multiplier
 
