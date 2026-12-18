@@ -31078,6 +31078,309 @@
         "jk3mp/game/tri_coll_test.c:coplanar_tri_tri",
         "jk3mp/game/tri_coll_test.c:tri_tri_intersect"
       ]
+    },
+    {
+      "disposition": "new",
+      "reason": "Select the receiving clients and transmit the completed team objective. Compare Saga and Siege payloads independently of winning points.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
+      "definitions": [
+        "jk2mp/game/g_saga.c:BroadcastObjectiveCompletion",
+        "jk3mp/game/g_saga.c:BroadcastObjectiveCompletion"
+      ],
+      "proposal": "modes.objective-notice"
+    },
+    {
+      "disposition": "new",
+      "reason": "Load the map .saga file only for GT_SAGA and advance the corresponding team objective chain to the winning condition.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
+      "definitions": [
+        "jk2mp/game/g_saga.c:InitSagaMode",
+        "jk2mp/game/g_saga.c:SP_info_saga_objective",
+        "jk2mp/game/g_saga.c:SagaObjectiveCompleted",
+        "jk2mp/game/g_saga.c:SagaRoundComplete",
+        "jk2mp/game/g_saga.c:StripTabs",
+        "jk2mp/game/g_saga.c:UseSagaTarget",
+        "jk2mp/game/g_saga.c:sagaTriggerUse"
+      ],
+      "proposal": "modes.saga-round"
+    },
+    {
+      "disposition": "new",
+      "reason": "Notify the team and client of objective and round completion through the Saga message path.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
+      "definitions": [
+        "jk2mp/game/g_saga.c:SagaBroadcast_OBJECTIVECOMPLETE",
+        "jk2mp/game/g_saga.c:SagaBroadcast_ROUNDOVER"
+      ],
+      "proposal": "modes.saga-notice"
+    },
+    {
+      "disposition": "new",
+      "reason": "Credit eligible members of the winning side independently of round activation.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
+      "definitions": [
+        "jk2mp/game/g_saga.c:AddSagaWinningTeamPoints",
+        "jk3mp/game/g_saga.c:AddSiegeWinningTeamPoints"
+      ],
+      "proposal": "modes.objective-award"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Track team objective completion and route final target use into the active Siege round.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
+      "definitions": [
+        "jk3mp/game/g_saga.c:G_SiegeGetCompletionStatus",
+        "jk3mp/game/g_saga.c:G_SiegeSetObjectiveComplete",
+        "jk3mp/game/g_saga.c:SP_info_siege_objective",
+        "jk3mp/game/g_saga.c:SP_target_siege_end",
+        "jk3mp/game/g_saga.c:SiegeBeginRound",
+        "jk3mp/game/g_saga.c:SiegeRoundComplete",
+        "jk3mp/game/g_saga.c:SiegeSetCompleteData",
+        "jk3mp/game/g_saga.c:UseSiegeTarget",
+        "jk3mp/game/g_saga.c:siegeEndUse"
+      ],
+      "parent": "modes.siege-round"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Check team class eligibility and register required equipment for eligible classes.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
+      "definitions": [
+        "jk3mp/game/g_saga.c:G_SiegeRegisterWeaponsAndHoldables",
+        "jk3mp/game/g_saga.c:G_ValidateSiegeClassForTeam"
+      ],
+      "parent": "modes.siege-class"
+    },
+    {
+      "disposition": "new",
+      "reason": "Reverse an already completed objective when the authored decomplete trigger fires.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
+      "definitions": [
+        "jk3mp/game/g_saga.c:SP_info_siege_decomplete",
+        "jk3mp/game/g_saga.c:decompTriggerUse"
+      ],
+      "proposal": "modes.siege-undo"
+    },
+    {
+      "disposition": "new",
+      "reason": "Carry side-switch state into the next round and clear it after assignment.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
+      "definitions": [
+        "jk3mp/game/g_saga.c:SiegeClearSwitchData",
+        "jk3mp/game/g_saga.c:SiegeDoTeamAssign",
+        "jk3mp/game/g_saga.c:SiegeTeamSwitch"
+      ],
+      "proposal": "modes.siege-switch"
+    },
+    {
+      "disposition": "new",
+      "reason": "At round start, switch to siegeDesiredTeam when it differs from sessionTeam and call ClientSpawn otherwise.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
+      "definitions": [
+        "jk3mp/game/g_saga.c:SiegeRespawn"
+      ],
+      "proposal": "modes.siege-round-spawn"
+    },
+    {
+      "disposition": "new",
+      "reason": "Expose or withdraw an authored objective radar marker on activation.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
+      "definitions": [
+        "jk3mp/game/g_saga.c:SP_info_siege_radaricon",
+        "jk3mp/game/g_saga.c:SiegeIconUse"
+      ],
+      "proposal": "presentation.siege-radar"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Forward Siege objective and round results from authoritative state to the announcement path.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
+      "definitions": [
+        "jk3mp/game/g_saga.c:SiegeBroadcast_OBJECTIVECOMPLETE",
+        "jk3mp/game/g_saga.c:SiegeBroadcast_ROUNDOVER"
+      ],
+      "parent": "modes.siege-round"
+    },
+    {
+      "disposition": "new",
+      "reason": "Bind a mission item to an eligible carrier and manage its use and release separately from objective counters.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
+      "definitions": [
+        "jk3mp/game/g_saga.c:SP_misc_siege_item",
+        "jk3mp/game/g_saga.c:SiegeItemRemoveOwner",
+        "jk3mp/game/g_saga.c:SiegeItemThink",
+        "jk3mp/game/g_saga.c:SiegeItemTouch",
+        "jk3mp/game/g_saga.c:SiegeItemUse"
+      ],
+      "proposal": "modes.siege-carry"
+    },
+    {
+      "disposition": "new",
+      "reason": "Reset the objective item at its authored point and emit respawn feedback.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
+      "definitions": [
+        "jk3mp/game/g_saga.c:SiegeItemRespawnEffect",
+        "jk3mp/game/g_saga.c:SiegeItemRespawnOnOriginalSpot"
+      ],
+      "proposal": "modes.siege-item-return"
+    },
+    {
+      "disposition": "new",
+      "reason": "Respond to damage or destruction of the carried or loose objective object independently of a brush target.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
+      "definitions": [
+        "jk3mp/game/g_saga.c:SiegeItemDie",
+        "jk3mp/game/g_saga.c:SiegeItemPain"
+      ],
+      "proposal": "modes.siege-item-damage"
+    },
+    {
+      "disposition": "excluded",
+      "reason": "The indexed fighter rider animation callbacks have no active body. Separate seat and vehicle animations still require review.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
+      "definitions": [
+        "jk3mp/game/FighterNPC.c:AnimateRiders",
+        "jk3sp/game/FighterNPC.cpp:AnimateRiders"
+      ]
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Resolve orientation commands and damp angular movement under fighter turn limits. Alternative preprocessor implementations remain separate anchors.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
+      "definitions": [
+        "jk3mp/game/FighterNPC.c:FighterPitchAdjust@1",
+        "jk3mp/game/FighterNPC.c:FighterPitchAdjust@2",
+        "jk3mp/game/FighterNPC.c:FighterPitchClamp",
+        "jk3mp/game/FighterNPC.c:FighterRollAdjust",
+        "jk3mp/game/FighterNPC.c:FighterYawAdjust@1",
+        "jk3mp/game/FighterNPC.c:FighterYawAdjust@2",
+        "jk3mp/game/FighterNPC.c:PredictedAngularDecrement",
+        "jk3mp/game/FighterNPC.c:ProcessOrientCommands",
+        "jk3sp/game/FighterNPC.cpp:FighterPitchAdjust",
+        "jk3sp/game/FighterNPC.cpp:FighterYawAdjust",
+        "jk3sp/game/FighterNPC.cpp:PredictedAngularDecrement"
+      ],
+      "parent": "vehicle.fighter-turn"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Determine whether the surface and approach permit a landing before testing the stopped condition.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
+      "definitions": [
+        "jk3mp/game/FighterNPC.c:FighterIsLanding",
+        "jk3mp/game/FighterNPC.c:FighterOverValidLandingSurface",
+        "jk3sp/game/FighterNPC.cpp:FighterIsLanding",
+        "jk3sp/game/FighterNPC.cpp:FighterOverValidLandingSurface"
+      ],
+      "parent": "vehicle.fighter-landing"
+    },
+    {
+      "disposition": "new",
+      "reason": "Apply fighter boarding state only after the base seat operation succeeds.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
+      "definitions": [
+        "jk3mp/game/FighterNPC.c:Board",
+        "jk3sp/game/FighterNPC.cpp:Board"
+      ],
+      "proposal": "vehicle.fighter-boarding"
+    },
+    {
+      "disposition": "new",
+      "reason": "Interpret thrust and update airborne state across launch, suspension and space flight. Prediction and server update each need separate comparison.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
+      "definitions": [
+        "jk3mp/game/FighterNPC.c:BG_FighterUpdate",
+        "jk3mp/game/FighterNPC.c:FighterIsInSpace",
+        "jk3mp/game/FighterNPC.c:FighterIsLaunching",
+        "jk3mp/game/FighterNPC.c:FighterSuspended",
+        "jk3mp/game/FighterNPC.c:ProcessMoveCommands",
+        "jk3mp/game/FighterNPC.c:Update",
+        "jk3sp/game/FighterNPC.cpp:BG_FighterUpdate",
+        "jk3sp/game/FighterNPC.cpp:FighterIsInSpace",
+        "jk3sp/game/FighterNPC.cpp:FighterIsLaunching",
+        "jk3sp/game/FighterNPC.cpp:FighterSuspended",
+        "jk3sp/game/FighterNPC.cpp:ProcessMoveCommands",
+        "jk3sp/game/FighterNPC.cpp:Update"
+      ],
+      "proposal": "vehicle.fighter-control"
+    },
+    {
+      "disposition": "new",
+      "reason": "Change fighter control after component damage and evaluate wing and nose malfunction conditions.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
+      "definitions": [
+        "jk3mp/game/FighterNPC.c:FighterDamageRoutine",
+        "jk3mp/game/FighterNPC.c:FighterNoseMalfunctionCheck",
+        "jk3mp/game/FighterNPC.c:FighterWingMalfunctionCheck",
+        "jk3sp/game/FighterNPC.cpp:FighterDamageRoutine",
+        "jk3sp/game/FighterNPC.cpp:FighterNoseMalfunctionCheck",
+        "jk3sp/game/FighterNPC.cpp:FighterWingMalfunctionCheck"
+      ],
+      "proposal": "vehicle.fighter-failure"
+    },
+    {
+      "disposition": "new",
+      "reason": "Select vehicle animation from flight and landing state independently of rider animation.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
+      "definitions": [
+        "jk3mp/game/FighterNPC.c:AnimateVehicle",
+        "jk3sp/game/FighterNPC.cpp:AnimateVehicle"
+      ],
+      "proposal": "vehicle.fighter-animation"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Resolve the fighter implementation and install movement, seat and game-side callbacks.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
+      "definitions": [
+        "jk3mp/game/FighterNPC.c:G_CreateFighterNPC",
+        "jk3mp/game/FighterNPC.c:G_SetFighterVehicleFunctions",
+        "jk3sp/game/FighterNPC.cpp:G_CreateFighterNPC",
+        "jk3sp/game/FighterNPC.cpp:G_SetFighterVehicleFunctions"
+      ],
+      "parent": "vehicle.profile"
+    },
+    {
+      "disposition": "new",
+      "reason": "Quantize positions into rail cells, test candidate occupancy and insert movers while advancing track traffic.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
+      "definitions": [
+        "jk3sp/game/g_rail.cpp:CRailTrack::InsertMoverInCells",
+        "jk3sp/game/g_rail.cpp:CRailTrack::RandomizeTestCols",
+        "jk3sp/game/g_rail.cpp:CRailTrack::TestMoverInCells",
+        "jk3sp/game/g_rail.cpp:CRailTrack::Update",
+        "jk3sp/game/g_rail.cpp:SnapFloatToGrid",
+        "jk3sp/game/g_rail.cpp:SnapVectorToGrid"
+      ],
+      "proposal": "world.rail-occupancy"
+    },
+    {
+      "disposition": "new",
+      "reason": "Reserve or release the central corridor independently of vehicle spawn timing.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
+      "definitions": [
+        "jk3sp/game/g_rail.cpp:Rail_LockCenterOfTrack",
+        "jk3sp/game/g_rail.cpp:Rail_UnLockCenterOfTrack"
+      ],
+      "proposal": "world.rail-lock"
+    },
+    {
+      "disposition": "supporting",
+      "reason": "Build the track, lane and mover configuration used by Rail_Update and reset it with the level.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-encounters",
+      "definitions": [
+        "jk3sp/game/g_rail.cpp:Initialize@1",
+        "jk3sp/game/g_rail.cpp:Initialize@2",
+        "jk3sp/game/g_rail.cpp:Rail_Initialize",
+        "jk3sp/game/g_rail.cpp:Rail_Reset",
+        "jk3sp/game/g_rail.cpp:SP_rail_lane",
+        "jk3sp/game/g_rail.cpp:SP_rail_mover",
+        "jk3sp/game/g_rail.cpp:SP_rail_track",
+        "jk3sp/game/g_rail.cpp:Setup@1",
+        "jk3sp/game/g_rail.cpp:Setup@2",
+        "jk3sp/game/g_rail.cpp:Setup@3"
+      ],
+      "parent": "world.rail-schedule"
     }
   ],
   "responsibilities": [
