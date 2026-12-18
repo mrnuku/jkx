@@ -25,10 +25,10 @@ Discovery counts eligible retail definitions with a reviewed mapping, a supporti
 
 | Variant | Eligible | Mapped | Supporting | Native | Excluded | New | Unresolved | Discovery |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| JK2SP | 3,504 | 689 | 408 | 35 | 218 | 336 | 1,818 | 38.5% |
-| JK2MP | 3,382 | 460 | 344 | 50 | 1,367 | 673 | 488 | 65.7% |
-| JK3SP | 4,675 | 789 | 563 | 34 | 306 | 725 | 2,258 | 36.2% |
-| JK3MP | 6,006 | 788 | 529 | 48 | 1,465 | 823 | 2,353 | 47.1% |
+| JK2SP | 3,504 | 689 | 417 | 35 | 244 | 358 | 1,761 | 39.5% |
+| JK2MP | 3,382 | 460 | 370 | 50 | 1,377 | 708 | 417 | 66.7% |
+| JK3SP | 4,675 | 789 | 573 | 34 | 336 | 752 | 2,191 | 37.0% |
+| JK3MP | 6,006 | 788 | 558 | 48 | 1,487 | 873 | 2,252 | 48.0% |
 
 ### Consolidated proposals
 
@@ -61,14 +61,14 @@ Each independent responsibility counts once per variant. Pending scope stays in 
 
 ### Pending source review
 
-The first two columns count unexamined definitions. Native and mixed leads come from related definitions or callers. Documented dependencies and proposals stay pending even when a caller changes. The register contains 229 distinct proposal IDs. Several definitions can support one proposal. No pending entry earns gameplay credit.
+The first two columns count unexamined definitions. Native and mixed leads come from related definitions or callers. Documented dependencies and proposals stay pending even when a caller changes. The register contains 257 distinct proposal IDs. Several definitions can support one proposal. No pending entry earns gameplay credit.
 
 | Variant | Native or mixed leads | Other leads | Proposal definitions | Documented dependencies |
 |---|---:|---:|---:|---:|
-| JK2SP | 0 | 1,797 | 336 | 21 |
-| JK2MP | 0 | 391 | 673 | 97 |
-| JK3SP | 0 | 2,236 | 725 | 22 |
-| JK3MP | 0 | 2,287 | 823 | 66 |
+| JK2SP | 0 | 1,740 | 358 | 21 |
+| JK2MP | 0 | 320 | 708 | 97 |
+| JK3SP | 0 | 2,169 | 752 | 22 |
+| JK3MP | 0 | 2,185 | 873 | 67 |
 
 ### Retail-first proposals
 
@@ -76,12 +76,16 @@ Counts use the proposed decision's subsystem. A proposal with definitions in sev
 
 | Subsystem | JK2SP | JK2MP | JK3SP | JK3MP | Distinct IDs |
 |---|---:|---:|---:|---:|---:|
-| combat | 0 | 1 | 0 | 1 | 1 |
+| player | 1 | 0 | 2 | 0 | 2 |
+| combat | 1 | 1 | 1 | 1 | 2 |
 | world | 1 | 1 | 3 | 1 | 3 |
 | presentation | 81 | 116 | 118 | 145 | 199 |
-| systems | 3 | 0 | 3 | 2 | 3 |
-| weapon | 1 | 1 | 1 | 1 | 1 |
-| modes | 0 | 5 | 0 | 9 | 11 |
+| systems | 5 | 2 | 5 | 4 | 5 |
+| saber | 1 | 0 | 2 | 1 | 3 |
+| weapon | 6 | 1 | 5 | 1 | 6 |
+| force | 0 | 1 | 0 | 1 | 1 |
+| network | 1 | 2 | 1 | 3 | 4 |
+| modes | 0 | 13 | 0 | 17 | 21 |
 | bots | 0 | 5 | 0 | 6 | 6 |
 | vehicle | 1 | 0 | 5 | 4 | 5 |
 
@@ -102,11 +106,11 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 | Weapon | 33.9% · 69.8% · 0.0% | 58.3% · 64.7% · 0.0% | 32.0% · 64.7% · 0.0% | 49.4% · 41.4% · 0.0% |
 | Force | N/A · 40.0% · 0.0% | 71.0% · 28.1% · 0.0% | N/A · 43.3% · 0.0% | 67.2% · 17.1% · 0.0% |
 | Mission | 10.5% · 63.2% · 0.0% | N/A · 0.0% · N/A | 14.5% · 58.0% · 0.0% | 5.6% · 0.0% · N/A |
-| Network | 16.4% · N/A · N/A | 25.4% · 57.1% · 0.0% | 17.5% · N/A · N/A | 23.2% · 26.3% · 0.0% |
-| Modes | 40.0% · 0.0% · N/A | 56.1% · 12.5% · 0.0% | 40.0% · 0.0% · N/A | 60.0% · 20.0% · 0.0% |
+| Network | 67.2% · N/A · N/A | 52.1% · 57.1% · 0.0% | 66.2% · N/A · N/A | 54.5% · 26.3% · 0.0% |
+| Modes | 60.0% · 0.0% · N/A | 97.6% · 12.5% · 0.0% | 60.0% · 0.0% · N/A | 100.0% · 20.0% · 0.0% |
 | Bots | N/A · N/A · N/A | 93.3% · 25.7% · 0.0% | N/A · N/A · N/A | 91.6% · 16.7% · 0.0% |
 | Vehicle | 10.0% · 50.0% · 0.0% | N/A · 0.0% · N/A | 13.7% · 40.0% · 0.0% | 11.5% · 0.0% · N/A |
-| All | 38.5% · 57.3% · 0.0% | 65.7% · 32.6% · 0.0% | 36.2% · 40.4% · 0.0% | 47.1% · 13.9% · 0.0% |
+| All | 39.5% · 57.3% · 0.0% | 66.7% · 32.6% · 0.0% | 37.0% · 40.4% · 0.0% | 48.0% · 13.9% · 0.0% |
 
 ## JKX reverse discovery
 
