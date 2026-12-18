@@ -168,7 +168,10 @@ def implementation_maps(register, index, rows, code):
                                   origin="Working reference" if variant else "JKX")
         body = code[location]
         first, end = sourcemap.block_range(body["text"].splitlines(), spec, start)
-        return dict(symbol=symbol, location=location, first=first, end=end)
+        span = dict(symbol=symbol, location=location, first=first, end=end)
+        if "sharing" in spec:
+            span["sharing"] = spec["sharing"]
+        return span
 
     for item in register:
         for link in item.get("blockMap", []):

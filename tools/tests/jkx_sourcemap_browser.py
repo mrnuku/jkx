@@ -53,6 +53,7 @@ class SourceMapTest(unittest.TestCase):
             self.assertEqual(rows[0]["maps"][0]["subsystem"], "test")
             self.assertEqual(rows[0]["maps"][0]["responsibility"], "step")
             self.assertEqual(len(rows[0]["maps"][0]["jkx"]), 2)
+            self.assertEqual(rows[0]["maps"][0]["jkx"][0]["sharing"], "pending")
             del link["jk3"]
             with self.assertRaisesRegex(ValueError, "counterpart"):
                 sm.sourcemap.function_links(item, index)

@@ -346,6 +346,49 @@ One plan per applicable responsibility. Confirmed requires a matching observed p
 | JK3SP | 3 | 5 | 26 | 0 | 0 | 1 | 1038 |
 | JK3MP | 3 | 0 | 1 | 0 | 1 | 2 | 1069 |
 
+## Implementation sharing
+
+Each JKX target has an independent review of which variants execute its decision. A repeated range can serve different decisions. Counts describe mapped targets, not unique functions, implementation credit or runtime verification.
+
+Common covers all four variants. SP and MP cover both titles in one mode. JK2 and JK3 cover both modes of one title. Other covers the remaining combinations.
+
+| Subsystem | Common | SP | MP | JK2 | JK3 | JK2SP | JK2MP | JK3SP | JK3MP | Other | Pending |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Player | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 151 |
+| Combat | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 56 |
+| World | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 154 |
+| Presentation | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 432 |
+| Systems | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 75 |
+| Npc | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 321 |
+| Jedi | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 131 |
+| Saber | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 353 |
+| Weapon | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 290 |
+| Force | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 111 |
+| Mission | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 227 |
+| Network | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 37 |
+| Modes | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 90 |
+| Bots | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 89 |
+| Vehicle | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 27 |
+| Total | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2544 |
+
+### Candidate overlap
+
+The local `.tmp/sourcemap/sharing.json` queue groups exact clangd ranges and lists each mapping, target number and applicable variants. A common address alone cannot establish shared behavior. Only resolved, non-provisional ranges enter the counts below.
+
+| Mapped variants per distinct range | Ranges |
+|---|---:|
+| Common | 229 |
+| SP | 505 |
+| MP | 259 |
+| JK2 | 3 |
+| JK3 | 14 |
+| JK2SP | 120 |
+| JK2MP | 18 |
+| JK3SP | 182 |
+| JK3MP | 78 |
+| Other | 33 |
+
+
 ## Semantic blocks
 
 1766 explicit mappings · 1629 whole function · 137 partial function · 220 common · 750 specialized.
@@ -379,7 +422,7 @@ The four columns partition the unmapped total above. Pending means at least one 
 
 ## Source reconciliation
 
-Schema 4 tracks three independent reviews per variant. Counts below are pending records, including exclusions. Existing implementation scores and historical gameplay observations remain separate. A pending review neither grants nor removes credit.
+Schema 5 tracks three independent reviews per variant. Counts below are pending records, including exclusions. Existing implementation scores and historical gameplay observations remain separate. A pending review neither grants nor removes credit.
 
 | Variant | Structure | Call tree | Behavior | Any pending | Of which excluded |
 |---|---:|---:|---:|---:|---:|
@@ -410,9 +453,10 @@ Add a `blockMap` array to a responsibility. For `saber.chain-link`, set `subsyst
 
 Start the named `jkx` service with LLVM 23.1.7 and the active compilation database. Use clangd-resolverator `1d0454d` or a compatible revision. Run from the workspace root.
 
-- Seed new JKX targets with `symbol` and optional first/last lines and clangd `kind` (default If, or Statements for a contiguous selection). Run `--migrate` once. This also upgrades schemas 2 and 3. Existing descriptors stay pinned. Use `variants` to narrow affected reviews when a block shows both source contexts but only one variant executes it.
+- Seed new JKX targets with `symbol` and optional first/last lines and clangd `kind` (default If, or Statements for a contiguous selection). Run `--migrate` once. This also upgrades schemas 2, 3 and 4. Existing descriptors stay pinned. Use `variants` to narrow affected reviews when a block shows both source contexts but only one variant executes it.
 - Run `--generate-candidates` to regenerate .tmp/sourcemap/candidates.json. The syntax cache keys include source bytes, indexed lines and parser code. Tree-sitter ranks matching syntax kinds by tokens, numeric shape and identifier overlap. The browser lists up to three suggestions. Working references may differ from the pinned releases. Check the original and OpenJK comparisons before accepting a correspondence.
 - Run `--check-blocks` before and after refactoring. Inspect `--affected` or `--affected --location src/game/jkx/sp/script/AffectEvents.inl:32` for reverse lookup. The local blocks.json contains direct callers, current ranges and causal paths. Only resolved USRs between registered targets propagate automatically. Inspect indirect calls, macro changes, unresolved locals and inactive branches separately.
+- For each JKX endpoint, start with `sharing` set to `pending`. Trace actual callers and runtime gates, then run `--review-sharing BLOCK_ID --target 1 --variants jk2sp jk3sp --notes "dispatch and consumer" --evidence report.md#heading` with the exact participating variants. Target numbers start at one. Split divergent decisions before review. Changed targets and affected callers return to pending on reconciliation. Prior sharing reviews remain in block history.
 - Checks reject stale or unavailable targets. Generation displays affected axes as pending and preserves the prior evidence. After reviewing every listed impact and updating evidence, run `--reconcile BLOCK_ID --notes "review findings" --evidence report.md#heading`. This records the prior descriptor and impacts. It does not award review credit. Rebind deleted, ambiguous and extracted selections manually after checking callers.
 
 The generator reads pinned Git objects from the grayj mirrors of the Raven releases (Jedi-Outcast 85f5846 and Jedi-Academy d71d53e), independently of working edits. These mirrors have no independent publisher checksum here. Compare the first OpenJK imports (a09d4827 for Outcast, 14cea156 for Academy) with clean 260c59c2 before attributing a change. JK2MP has no OpenJK counterpart. Local edits have a separate diff.
