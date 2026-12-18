@@ -61,6 +61,24 @@ Of the original anchors, 6,496 remain in the consolidation index. Thirteen chang
 
 Across the 737 independent decisions, 1,685 variant assignments have source anchors, 718 have reasoned exclusions and 545 still need a source or a justified exclusion. These counts describe the scope review at consolidation. An active caller, implementation match and runtime result each need their own evidence. The earlier 646 records retain their verification and reconciliation state.
 
+#### Retail-first implementation review, 2026-12-18
+
+The following source findings cover the 737 additions at `3f31f11e2` only. The [live dashboard](../jkx-sourcemap.md#implementation-of-consolidated-proposals) also includes the earlier native-first proposals. Each sourced outcome has a finding in its subsystem inventory. No runtime results were added.
+
+| Variant | Sourced | Implemented | Partial | Missing | Blocked | Open |
+|---|---:|---:|---:|---:|---:|---:|
+| JK2SP | 371 | 13 | 209 | 117 | 22 | 10 |
+| JK2MP | 237 | 4 | 111 | 61 | 61 | 0 |
+| JK3SP | 540 | 13 | 265 | 196 | 56 | 10 |
+| JK3MP | 537 | 6 | 150 | 221 | 149 | 11 |
+| Total | 1,685 | 36 | 735 | 595 | 288 | 31 |
+
+Of the 771 implemented or partial outcomes, JKX owns 436 decisions, Q4 owns 274 and both contribute to 61. The review traced actual consumers, including the [navigation marker hull checks](../jkx-world-source-inventory.md#implementation-world-nav-markers) and [Kejim music targets](../jkx-world-source-inventory.md#implementation-world-target-music). An available SDK callback cannot complete a path if the map converter never creates its receiver.
+
+The pass added 466 block mappings covering 296 distinct target symbols. Behavior reviews record 714 partial matches and 595 gaps. Another 21 partial outcomes retain pending behavior reviews because clangd returned no block for 12 inline owners or timed out on `PrepareCampaignRunners`. The 36 implementation findings also await independent behavior review. Existing block evidence was reused for unchanged sources. New targets used LLVM 23.1.7 resolverator descriptors. Structure, call tree and gameplay verification remain independent.
+
+The 31 open outcomes concern NPC source scope. For example, [ally defense](../jkx-npc-source-inventory.md#implementation-npc-defend-ally) groups a disabled greeting with a live self-defense decision. Resolve the caller or split the scope before counting these as gameplay omissions. Blocked findings include unavailable server NPC dispatch, unported vehicle dependencies and inactive retail paths.
+
 For JKX-first proposals retain the complete original `reverseDiscovery` evidence. Record the original ID in `reverseConsolidation` with its sorted decision definitions, four-variant crosswalk reference and canonical responsibility. Use `extension` only for additions with no retail decision to score. Link narrower adaptations to the existing decision they implement. Recheck the target when the definition set changes. A consolidated proposal retains its original name for traceability. The dashboard resolves it before counting pending proposals and registered decisions.
 
 Compare the observable decision with existing outcomes before adding weight. Preserve each original proposal in the register's `consolidation` index with its final target, crosswalk heading and original source definitions. A supporting definition may join an existing decision without changing that decision's reviewed blocks. Every original definition must remain connected to its target. Preserve variant differences and source evidence in the owning crosswalk.
