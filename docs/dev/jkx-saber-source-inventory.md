@@ -4690,7 +4690,9 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 ### Review saber-attack-motion
 
-- **JK3SP** · Constrain movement during Academy staff, dual and kata windows · partial · `src/game/jkx/jk3sp/weapon/Saber.inl:jkxWeaponSaber::AdjustAttackJK3`. Campaign input filtering calls AdjustAttackJK3 only on JK3SP. Matching special torso motion clamps commands and sets a timed jump. Coverage of the complete G_CheckClampUcmd move windows remains incomplete. The primary owner lacks a confirmed clangd block. [Prior evidence](#reverse-saber-attack-motion)
+- **JK3SP** · Constrain movement during Academy staff, dual and kata windows · partial · `src/game/jkx/jk3sp/weapon/Saber.inl:jkxWeaponSaber::AdjustAttackJK3`. Campaign input filtering calls AdjustAttackJK3 only on JK3SP. Matching special torso motion clamps commands and sets a timed jump. Coverage of the complete G_CheckClampUcmd move windows remains incomplete. Bound through `saber.attack-motion.sp.inline`. [Prior evidence](#reverse-saber-attack-motion)
+  - JK3SP · direct · different. Campaign input reaches AdjustAttackJK3 for eligible held sabers and defers paired or locked control. G_CheckClampUcmd covers additional windows. OpenJK changes the impossible Raven grapple lower bound from 10500 to 1050 ms under an upper bound of 1150 ms. That fix is outside this mapped attack subset.
+  - `G_CheckClampUcmd → AdjustAttackJK3`
 - **JK3MP** · Constrain movement during Academy staff, dual and kata windows · missing. The AdjustAttackJK3 caller excludes multiplayer. Replaying a launch does not apply the PM_MoveForKata staff and dual command clamps. [Prior evidence](#reverse-saber-attack-motion)
 
 ### Review saber-flight-gesture

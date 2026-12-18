@@ -1077,7 +1077,9 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 ### Review vehicle-mp-impact
 
-- **JK3SP** · Resolve vehicle impact severity and exemptions · partial · `src/game/jkx/jk3sp/vehicle/Speeder.inl:jkxMount::Collide`. Collide evaluates closing speed, incidence, toughness, turbo and debounce for speeders. It does not cover every DoImpact paired vehicle mass and exemption branch. The primary owner lacks a confirmed clangd block. [Prior evidence](#scope-vehicle-mp-impact)
+- **JK3SP** · Resolve vehicle impact severity and exemptions · partial · `src/game/jkx/jk3sp/vehicle/Speeder.inl:jkxMount::Collide`. Collide evaluates closing speed, incidence, toughness, turbo and debounce for speeders. It does not cover every DoImpact paired vehicle mass and exemption branch. Bound through `vehicle.mp-impact.sp.inline`. [Prior evidence](#scope-vehicle-mp-impact)
+  - JK3SP · direct · different. The occupied speeder collision callback gates damage by closing speed, incidence and debounce. The broader paired mass and exemption cases in DoImpact remain partial.
+  - `DoImpact → Collide`
 - **JK3MP** · Resolve vehicle impact severity and exemptions · blocked. Mount::Spawn rejects MP. No predicted vehicle impact history feeds PM_VehicleImpact on the MP command path. [Prior evidence](#scope-vehicle-mp-impact)
 
 ### Review vehicle-mp-walker-boxes
@@ -1090,7 +1092,9 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 ### Review vehicle-strafe-ram
 
-- **JK3SP** · Turn a brief lateral input into a speeder ram · implemented · `src/game/jkx/jk3sp/vehicle/Speeder.inl:jkxMount::StrafeRam`. Speeder movement records the signed strafe start and on release within 300 ms above speed 400 requests StartStrafeRam on that side. Active rams and flying suppress the tap. The primary owner lacks a confirmed clangd block. [Prior evidence](#reverse-vehicle-strafe-ram)
+- **JK3SP** · Turn a brief lateral input into a speeder ram · implemented · `src/game/jkx/jk3sp/vehicle/Speeder.inl:jkxMount::StrafeRam`. Speeder movement records the signed strafe start and on release within 300 ms above speed 400 requests StartStrafeRam on that side. Active rams and flying suppress the tap. Bound through `vehicle.strafe-ram.sp.inline`. [Prior evidence](#reverse-vehicle-strafe-ram)
+  - JK3SP · split · adapted. The tap deadline and signed side select StartStrafeRam, which rechecks occupancy, speed, profile and active ram before writing eight signed frames. Raven SpeederNPC.c and OpenJK SpeederNPC.cpp agree on the start decision.
+  - `VEH_StartStrafeRam@1 → StrafeRam, StartStrafeRam`
 
 ### Review vehicle-weapon-recharge
 

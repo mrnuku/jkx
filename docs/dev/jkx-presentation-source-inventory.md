@@ -6094,7 +6094,9 @@ These findings trace the remaining open outcomes to active callers or missing de
 ### Review presentation-cvar-reactions
 
 - **JK2MP** · Refresh client presentation after setting changes · missing. UserInfoChanged reaches UpdateModelSetup, but the JKX route only processes Academy roster models. The Outcast forced model refresh and team overlay setting callbacks are not consumed. [Prior evidence](#scope-presentation-cvar-reactions)
-- **JK3MP** · Refresh client presentation after setting changes · partial · `src/game/jkx/jk3mp/Character.inl:jkxMultiplayerPlayer::SetupGameModelJK3MP`. UserInfoChanged reaches SetupGameModelJK3MP to apply validated model and team skin changes. General modified-cvar callback coverage remains unverified (571fe5c9d). The primary owner lacks a confirmed clangd block. [Prior evidence](#scope-presentation-cvar-reactions)
+- **JK3MP** · Refresh client presentation after setting changes · partial · `src/game/jkx/jk3mp/Character.inl:jkxMultiplayerPlayer::SetupGameModelJK3MP`. UserInfoChanged reaches SetupGameModelJK3MP to apply validated model and team skin changes. General modified-cvar callback coverage remains unverified (571fe5c9d). Bound through `presentation.cvar-reactions.mp.inline`. [Prior evidence](#scope-presentation-cvar-reactions)
+  - JK3MP · direct · different. Raven cg_main.c explicitly checks cg_forceModel and disables teamoverlay. OpenJK cg_cvar.c dispatches modified-cvar callbacks. UserInfoChanged refreshes validated Academy player models without the full callback table.
+  - `CG_UpdateCvars → SetupGameModelJK3MP`
 
 ### Review presentation-deferred-models
 
@@ -6135,7 +6137,9 @@ These findings trace the remaining open outcomes to active callers or missing de
 ### Review presentation-moving-loops
 
 - **JK2SP** · Start and clear class-specific movement sounds · partial · `src/game/jkx/ai/MouseDroid.cpp:jkxMouseDroid::Think` · `presentation.moving-loops.sp.review1`. MouseDroid::Think starts snd_motor on commanded movement and stops the body channel on rest. Other droid and flight loop policies require separate checks. [Prior evidence](#scope-presentation-moving-loops)
-- **JK3SP** · Start and clear class-specific movement sounds · partial · `src/game/jkx/jk3sp/ai/RocketTrooper.inl:jkxStormtrooper::FlyStartJK3`. FlyStartJK3 starts the body jet loop and FlyStopJK3 releases flight sound with the movement state. This covers rocket flight, not the full retail class and velocity switch. The primary owner lacks a confirmed clangd block. [Prior evidence](#scope-presentation-moving-loops)
+- **JK3SP** · Start and clear class-specific movement sounds · partial · `src/game/jkx/jk3sp/ai/RocketTrooper.inl:jkxStormtrooper::FlyStartJK3`. FlyStartJK3 starts the body jet loop and FlyStopJK3 releases flight sound with the movement state. This covers rocket flight, not the full retail class and velocity switch. Bound through `presentation.moving-loops.sp.inline`. [Prior evidence](#scope-presentation-moving-loops)
+  - JK3SP · split · different. The flight pair starts and stops the body loop on state changes. Raven polls movement and class, including other actors. The OpenJK default arm adds no such actor to JKX.
+  - `G_CheckMovingLoopingSounds → FlyStartJK3, FlyStopJK3`
 - **JK3MP** · Start and clear class-specific movement sounds · blocked. The on-foot MP update has player sound handling but lacks the flying and ground NPC state needed to drive the Academy class-specific moving loops. [Prior evidence](#scope-presentation-moving-loops)
 
 ### Review presentation-npc-death-effects

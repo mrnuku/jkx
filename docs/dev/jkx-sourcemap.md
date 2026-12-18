@@ -108,13 +108,13 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 
 ## JKX reverse discovery
 
-Of 2,313 indexed functions under `src/game/jkx/`, 848 have an owner or block link. Reverse triage covers 1,634 functions, including 1,465 without those links. 0 have neither. A function can contain several decisions. These figures describe traceability only.
+Of 2,313 indexed functions under `src/game/jkx/`, 849 have an owner or block link. Reverse triage covers 1,634 functions, including 1,464 without those links. 0 have neither. A function can contain several decisions. These figures describe traceability only.
 
 | Variant | Linked | JKX decisions | Supporting | Mixed | Pending | Registered IDs | Proposed IDs |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 533 | 561 | 342 | 94 | 0 | 193 | 0 |
 | JK2MP | 247 | 241 | 118 | 13 | 0 | 73 | 0 |
-| JK3SP | 574 | 750 | 354 | 92 | 0 | 227 | 0 |
+| JK3SP | 575 | 750 | 354 | 92 | 0 | 227 | 0 |
 | JK3MP | 296 | 286 | 125 | 17 | 0 | 88 | 0 |
 
 Run `--discover-jkx` for the local function inventory, Git line attribution and caller leads. Only explicit review records identify JKX policy. Links, file locations and lexical calls do not establish ownership or behavior. Unlisted variants remain unassessed by this pass.
@@ -348,11 +348,11 @@ One plan per applicable responsibility. Confirmed requires a matching observed p
 
 ## Semantic blocks
 
-1649 explicit mappings · 1517 whole function · 132 partial function · 218 common · 722 specialized.
+1654 explicit mappings · 1522 whole function · 132 partial function · 218 common · 725 specialized.
 
 9,995 indexed symbols · 112,191 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-2008 unchanged | 269 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+2015 unchanged | 269 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 
@@ -360,8 +360,8 @@ One plan per applicable responsibility. Confirmed requires a matching observed p
 |---|---:|---:|---:|---:|---:|
 | jk2mp | 383 | 0 | 0 | 196 | 804 |
 | jk2sp | 608 | 6 | 0 | 236 | 533 |
-| jk3mp | 434 | 2 | 0 | 640 | 307 |
-| jk3sp | 665 | 32 | 0 | 376 | 310 |
+| jk3mp | 435 | 1 | 0 | 640 | 307 |
+| jk3sp | 669 | 28 | 0 | 376 | 310 |
 
 Each row counts responsibilities once. An explicit range can cover only part of one decision. Candidates include owner-only suggestions. No candidate changes implementation or review scores.
 
@@ -374,8 +374,8 @@ Schema 4 tracks three independent reviews per variant. Counts below are pending 
 |---|---:|---:|---:|---:|---:|
 | JK2SP | 957 | 956 | 491 | 958 | 396 |
 | JK2MP | 960 | 958 | 689 | 960 | 601 |
-| JK3SP | 960 | 956 | 362 | 960 | 220 |
-| JK3MP | 961 | 960 | 469 | 962 | 231 |
+| JK3SP | 956 | 952 | 358 | 956 | 220 |
+| JK3MP | 960 | 959 | 468 | 961 | 231 |
 
 Use `python tools/jkx/sourcemap.py --audit` for the queue keyed by variant and responsibility. Each axis starts as `pending`. Replace only reviewed axes with an object containing `result`, `notes` and an `evidence` report heading (file.md#anchor). For excluded rows confirm the exclusion with result `excluded`. Reopen a review by resetting that axis to `pending`.
 
