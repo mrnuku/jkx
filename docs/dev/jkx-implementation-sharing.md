@@ -39,3 +39,9 @@ The SP overlap review uses live clangd ranges at `bcf6d40f1` on 2026-12-18. Each
 - The script interpreter, event dispatch and task machinery can serve both titles even where a particular generated request comes from one campaign. Yavin-specific progression, ceremony and alignment remain Academy decisions.
 - The security camera removes itself outside Outcast. The camera implementation alone cannot qualify Academy use. The ROFF asset path likewise depends on the clips actually emitted by conversion.
 - The [mission inventory](jkx-mission-source-inventory.md) retains the separate gameplay findings. The register records the relevant gate and revision for each endpoint.
+
+## Campaign actors
+
+- Both campaigns enter native driver removal for the legacy walker. The configured animal boarding and pilot cleanup decisions belong to Academy (`8cf49b7ee`, `4a7388cde`).
+- Leader loss, specialist patrol and weapon selection narrow inside shared NPC execution. The squad refresh in `db44a174f` subtracts a dead member's rank during validation. Its Outcast officer-loss mapping covers that adjustment only.
+- Native thinker rotation and contact dispatch supply shared execution. They do not prove route revalidation or specialist combat parity.
