@@ -536,3 +536,148 @@ Trace initialization, shutdown and utility dispatch through the game exports. Ke
 - excluded · JK2MP × 3, JK2SP × 3, JK3MP × 6, JK3SP × 4 · `G_BSPIndex`, `G_IconIndex`, `G_SoundSetIndex`. Resource name indexing and configstring lookup provide handles to gameplay callers.
 - excluded · JK2MP × 3, JK2SP × 4, JK3MP × 4, JK3SP × 3 · `G_ClearTrace`, `ShortestLineSegBewteen2LineSegs`, `tv`. Reusable trace, spatial query and vector helpers supply inputs. Consumers set the action and thresholds.
 - excluded · JK2SP × 1, JK3SP × 1 · `Svcmd_Use_f`. Developer console activation entry bypasses ordinary player interaction selection.
+
+## Retail-first scope review
+
+### Scope systems-client-commands
+
+**Dispatch client console requests and resolve player arguments** · `systems.client-commands`
+
+Compare recipient lookup and argument parsing separately from movement command replay. The Academy server adds integer and command-table tests.
+
+- **JK2SP** · applies · ClientCommand identifies a client request and resolves argument text and recipients for the command handlers. This is independent of movement input. `game/g_cmds.cpp:ClientCommand`, `game/g_cmds.cpp:ClientNumberFromString`, `game/g_cmds.cpp:ConcatArgs`, `game/g_cmds.cpp:SanitizeString`
+- **JK2MP** · applies · ClientCommand identifies a client request and resolves argument text and recipients for the command handlers. This is independent of movement input. `game/g_cmds.c:ClientCommand`, `game/g_cmds.c:ClientNumberFromString`, `game/g_cmds.c:ConcatArgs`, `game/g_cmds.c:SanitizeString`
+- **JK3SP** · applies · ClientCommand identifies a client request and resolves argument text and recipients for the command handlers. This is independent of movement input. `game/g_cmds.cpp:ClientCommand`, `game/g_cmds.cpp:ClientNumberFromString`, `game/g_cmds.cpp:ConcatArgs`, `game/g_cmds.cpp:SanitizeString`
+- **JK3MP** · applies · ClientCommand identifies a client request and resolves argument text and recipients for the command handlers. This is independent of movement input. `game/g_cmds.c:ClientCommand`, `game/g_cmds.c:ClientNumberFromString`, `game/g_cmds.c:ConcatArgs`, `game/g_cmds.c:StringIsInteger`, `game/g_cmds.c:cmdcmp`
+
+Discovery evidence in [retail first netplay](jkx-network-source-inventory.md#retail-first-netplay).
+
+### Scope systems-cvar-registration
+
+**Register gameplay defaults and cvar flags** · `systems.cvar-registration`
+
+Q4 constructs native cvars before level population. Compare registration values separately from the change callbacks in systems.server-cvar-change.
+
+- **JK2SP** · applies · Game startup installs defaults and flags before later changes are observed. `game/g_main.cpp:G_Cvar_Create`, `game/g_main.cpp:G_InitCvars`
+- **JK2MP** · applies · Game startup installs defaults and flags before later changes are observed. `game/g_main.c:G_RegisterCvars`
+- **JK3SP** · applies · Game startup installs defaults and flags before later changes are observed. `game/g_main.cpp:G_Cvar_Create`, `game/g_main.cpp:G_InitCvars`
+- **JK3MP** · applies · Game startup installs defaults and flags before later changes are observed. `game/g_cvar.c:G_RegisterCvars`
+
+Discovery evidence in [retail first lifecycle](jkx-systems-source-inventory.md#retail-first-lifecycle).
+
+### Scope systems-entity-occupancy
+
+**Reset entity occupancy and test available slots** · `systems.entity-occupancy`
+
+SP clears occupancy at startup. MP tests for free slots. The JK3SP PInUse2 body is commented out. Neither operation validates deferred references.
+
+- **JK2SP** · applies · Slot clearing, availability and capacity checks condition allocation before an entity starts thinking. `game/g_main.cpp:ClearAllInUse`, `game/g_main.cpp:PInUse2`
+- **JK2MP** · applies · Slot clearing, availability and capacity checks condition allocation before an entity starts thinking. `game/g_utils.c:G_EntitiesFree`
+- **JK3SP** · applies · Slot clearing, availability and capacity checks condition allocation before an entity starts thinking. `game/g_main.cpp:ClearAllInUse`
+- **JK3MP** · applies · Slot clearing, availability and capacity checks condition allocation before an entity starts thinking. `game/g_utils.c:G_EntitiesFree`
+
+Discovery evidence in [retail first lifecycle](jkx-systems-source-inventory.md#retail-first-lifecycle).
+
+### Scope systems-legacy-fix-switches
+
+**Publish OpenJK legacy animation and saber fixes** · `systems.legacy-fix-switches`
+
+These compatibility switches belong to OpenJK. Keep them separate from release behavior even when the data they patch are shared.
+
+- **JK2SP** · excluded · The comparison is specific to the OpenJK Academy multiplayer legacy-fix configstring.
+- **JK2MP** · excluded · The comparison is specific to the OpenJK Academy multiplayer legacy-fix configstring.
+- **JK3SP** · excluded · The comparison is specific to the OpenJK Academy multiplayer legacy-fix configstring.
+- **JK3MP** · applies · OpenJK compatibility callbacks change shared animation or saber data and advertise fix settings. Compare separately with release defaults. `game/g_cvar.c:CVU_FixRunWalkAnims`, `game/g_cvar.c:CVU_FixSaberMoveData`, `game/g_cvar.c:CVU_FixWeaponAttackAnim`, `game/g_cvar.c:UpdateLegacyFixesConfigstring`
+
+Discovery evidence in [retail first lifecycle](jkx-systems-source-inventory.md#retail-first-lifecycle).
+
+### Scope systems-level-shutdown
+
+**Release level-owned state on shutdown** · `systems.level-shutdown`
+
+Trace idGameLocal::MapShutdown through session teardown. History 5c5de5caa changed disconnect cleanup. Verify what survives before linking to campaign travel.
+
+- **JK2SP** · applies · Shutdown releases level state and runs mode-specific cleanup independently of next-map selection. `game/g_main.cpp:ShutdownGame`
+- **JK2MP** · applies · Shutdown releases level state and runs mode-specific cleanup independently of next-map selection. `game/g_main.c:G_ShutdownGame`
+- **JK3SP** · applies · Shutdown releases level state and runs mode-specific cleanup independently of next-map selection. `game/g_main.cpp:ShutdownGame`
+- **JK3MP** · applies · Shutdown releases level state and runs mode-specific cleanup independently of next-map selection. `game/g_main.c:G_ShutdownGame`
+
+Discovery evidence in [retail first lifecycle](jkx-systems-source-inventory.md#retail-first-lifecycle).
+
+### Scope systems-level-startup
+
+**Order level initialization before world population** · `systems.level-startup`
+
+Trace idGameLocal::InitFromNewMap and rvInstance::Populate into SpawnMapEntities. Startup orders state before the first frame and also runs on a fresh match.
+
+- **JK2SP** · applies · Game initialization orders level state setup and world population before the frame loop. `game/g_main.cpp:InitGame`
+- **JK2MP** · applies · Game initialization orders level state setup and world population before the frame loop. `game/g_main.c:G_InitGame`
+- **JK3SP** · applies · Game initialization orders level state setup and world population before the frame loop. `game/g_main.cpp:InitGame`
+- **JK3MP** · applies · Game initialization orders level state setup and world population before the frame loop. `game/g_main.c:G_InitGame`
+
+Discovery evidence in [retail first lifecycle](jkx-systems-source-inventory.md#retail-first-lifecycle).
+
+### Scope systems-npc-client-storage
+
+**Manage server-side client storage for Academy NPCs and vehicles** · `systems.npc-client-storage`
+
+Check ownership of fake client slots through cleanup separately from player connection state and rider input.
+
+- **JK2SP** · uncertain · Compare actor backing storage with Academy MP fake clients before attributing the same lifecycle.
+- **JK2MP** · uncertain · Compare actor backing storage with Academy MP fake clients before attributing the same lifecycle.
+- **JK3SP** · uncertain · Compare actor backing storage with Academy MP fake clients before attributing the same lifecycle.
+- **JK3MP** · applies · Manage backing client and vehicle objects for non-player entities across allocation and teardown. `game/g_utils.c:G_AllocateVehicleObject`, `game/g_utils.c:G_CleanAllFakeClients`, `game/g_utils.c:G_CreateFakeClient`
+
+Discovery evidence in [retail first lifecycle](jkx-systems-source-inventory.md#retail-first-lifecycle).
+
+### Scope systems-save-eligibility
+
+**Gate campaign saves on camera and delayed death state** · `systems.save-eligibility`
+
+Both GameAllowedToSaveHere exports require !in_camera and !killPlayerTimer. This precedes saving objects or restoring script tasks.
+
+- **JK2SP** · applies · Reject a campaign save while a camera owns the scene or the deferred player kill timer is active. `game/g_savegame.cpp:GameAllowedToSaveHere`
+- **JK2MP** · excluded · Multiplayer match continuity uses session and snapshot state without the campaign save gate.
+- **JK3SP** · applies · Reject a campaign save while a camera owns the scene or the deferred player kill timer is active. `game/g_savegame.cpp:GameAllowedToSaveHere`
+- **JK3MP** · excluded · Multiplayer match continuity uses session and snapshot state without the campaign save gate.
+
+Discovery evidence in [retail first services](jkx-systems-source-inventory.md#retail-first-services).
+
+### Scope systems-server-commands
+
+**Route server console commands and resolve command subjects** · `systems.server-commands`
+
+The issuer is the server console. Check permissions there independently of client request parsing.
+
+- **JK2SP** · applies · ConsoleCommand handles server-side command dispatch and server client lookup separately from player movement and user commands. `game/g_svcmds.cpp:ClientForString`, `game/g_svcmds.cpp:ConsoleCommand`, `game/g_svcmds.cpp:svcmdcmp`
+- **JK2MP** · applies · ConsoleCommand handles server-side command dispatch and server client lookup separately from player movement and user commands. `game/g_svcmds.c:ClientForString`, `game/g_svcmds.c:ConsoleCommand`
+- **JK3SP** · applies · ConsoleCommand handles server-side command dispatch and server client lookup separately from player movement and user commands. `game/g_svcmds.cpp:ConsoleCommand`, `game/g_svcmds.cpp:svcmdcmp`
+- **JK3MP** · applies · ConsoleCommand handles server-side command dispatch and server client lookup separately from player movement and user commands. `game/g_svcmds.c:ClientForString`, `game/g_svcmds.c:ConsoleCommand`, `game/g_svcmds.c:svcmdcmp`
+
+Discovery evidence in [retail first netplay](jkx-network-source-inventory.md#retail-first-netplay).
+
+### Scope systems-timer-cleanup
+
+**Clear named timers when the owning entity resets** · `systems.timer-cleanup`
+
+Trace explicit removal, pooled entries and level reset. Reusing an entity slot must not revive an old deadline.
+
+- **JK2SP** · applies · Remove per-entity timer entries on explicit removal or slot reset so a later occupant cannot inherit a deadline. `game/G_Timer.cpp:TIMER_Clear@1`, `game/G_Timer.cpp:TIMER_Clear@2`, `game/G_Timer.cpp:TIMER_Clear@3`, `game/G_Timer.cpp:TIMER_GetNew`, `game/G_Timer.cpp:TIMER_Remove`, `game/G_Timer.cpp:TIMER_RemoveHelper`
+- **JK2MP** · uncertain · Verify equivalent per-entity timer cleanup in the Outcast server independently of client respawn time.
+- **JK3SP** · applies · Remove per-entity timer entries on explicit removal or slot reset so a later occupant cannot inherit a deadline. `game/G_Timer.cpp:TIMER_Clear@1`, `game/G_Timer.cpp:TIMER_Clear@2`, `game/G_Timer.cpp:TIMER_GetNew`, `game/G_Timer.cpp:TIMER_Remove`, `game/G_Timer.cpp:TIMER_RemoveHelper`
+- **JK3MP** · applies · Remove per-entity timer entries on explicit removal or slot reset so a later occupant cannot inherit a deadline. `game/g_timer.c:TIMER_Clear`, `game/g_timer.c:TIMER_GetNew`, `game/g_timer.c:TIMER_Remove`, `game/g_timer.c:TIMER_RemoveHelper`
+
+Discovery evidence in [retail first services](jkx-systems-source-inventory.md#retail-first-services).
+
+### Scope systems-timer-expiry
+
+**Test named deadlines and admit timer restarts** · `systems.timer-expiry`
+
+A missing key can permit a restart while failing an existence-sensitive completion query. Compare these callers separately from timer storage cleanup.
+
+- **JK2SP** · applies · Distinguish a missing timer from an expired timer. Done admits absence and Done2 rejects it. Compare the strict deadline before permitting restart. `game/G_Timer.cpp:TIMER_Done`, `game/G_Timer.cpp:TIMER_Done2`, `game/G_Timer.cpp:TIMER_Exists`, `game/G_Timer.cpp:TIMER_Get`, `game/G_Timer.cpp:TIMER_GetExisting`, `game/G_Timer.cpp:TIMER_Set`, `game/G_Timer.cpp:TIMER_Start`
+- **JK2MP** · uncertain · Trace Outcast server deadline checks before assigning equivalent missing-key behavior.
+- **JK3SP** · applies · Distinguish a missing timer from an expired timer. Done admits absence and Done2 rejects it. Compare the strict deadline before permitting restart. `game/G_Timer.cpp:TIMER_Done`, `game/G_Timer.cpp:TIMER_Done2`, `game/G_Timer.cpp:TIMER_Exists`, `game/G_Timer.cpp:TIMER_Get`, `game/G_Timer.cpp:TIMER_GetExisting`, `game/G_Timer.cpp:TIMER_Set`, `game/G_Timer.cpp:TIMER_Start`
+- **JK3MP** · applies · Distinguish a missing timer from an expired timer. Done admits absence and Done2 rejects it. Compare the strict deadline before permitting restart. `game/g_timer.c:TIMER_Done`, `game/g_timer.c:TIMER_Done2`, `game/g_timer.c:TIMER_Exists`, `game/g_timer.c:TIMER_Get`, `game/g_timer.c:TIMER_GetExisting`, `game/g_timer.c:TIMER_Set`, `game/g_timer.c:TIMER_Start`
+
+Discovery evidence in [retail first services](jkx-systems-source-inventory.md#retail-first-services).
