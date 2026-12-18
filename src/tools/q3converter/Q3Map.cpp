@@ -3943,6 +3943,18 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		out.Integer( start.sourceEntity );
 		out.Text( "\"\n\"q3_source_entity\" \"" );
 		out.Integer( start.sourceEntity );
+		if ( settings.academyScene && !settings.multiplayerArena ) {
+			float flags = 0.0f;
+			bool  found;
+			if ( !settings.entities->Scalar( start.sourceEntity, "spawnflags", flags, found ) ||
+				 ( found && ( !( flags >= 0.0f && flags <= 65535.0f ) || flags != int( flags ) ) ) ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			if ( found && ( static_cast<int>( flags ) & 1 ) ) {
+				out.Text( "\"\n\"keep_prev\" \"1" );
+			}
+		}
 		if ( siegeStart ) {
 			float disabled = 0.0f;
 			bool  found;

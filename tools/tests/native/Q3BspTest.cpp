@@ -693,7 +693,7 @@ static void TestEntities( ) {
 			   strstr( mapText, "\"origin\" \"1 -2.5 30\"" ) != NULL,
 		   "source start identity/pose changed" );
 	Check( strstr( mapText, "\"classname\" \"info_player_start\"" ) != NULL, "single-player spawn lost" );
-	const char mixed[]				 = "{ classname worldspawn }\n{ classname info_player_start }\n"
+	const char mixed[]				 = "{ classname worldspawn }\n{ classname info_player_start spawnflags 65 }\n"
 									   "{ classname info_player_deathmatch nobots 1 }\n{ classname info_player_duel nohumans 1 }\n"
 									   "{ classname info_player_duel1 }\n{ classname info_player_duel2 }\n"
 									   "{ classname team_CTF_redplayer }\n{ classname team_CTF_bluespawn }\n{ classname "
@@ -710,6 +710,14 @@ static void TestEntities( ) {
 	arena.entities			  = &mixedEntities;
 	arena.starts			  = markers;
 	arena.startCount		  = 2;
+	mapSettings_t campaign	  = arena;
+	campaign.academyScene	  = true;
+	campaign.startCount		  = 1;
+	testFile_t campaignMap;
+	Check( WriteCollisionMap( mixedBsp, 0, campaignMap, campaign, report ), "Academy campaign start export failed" );
+	campaignMap.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( campaignMap.bytes.Ptr( ) ), "\"keep_prev\" \"1\"" ) != NULL,
+		   "Academy KEEP_PREV lost when combined with other start flags" );
 	arena.multiplayerArena	  = true;
 	arena.botLevelFlags		  = 3;
 	testFile_t arenaMap;
@@ -734,6 +742,7 @@ static void TestEntities( ) {
 		   "Academy multiplayer starts lost" );
 	academyMap.bytes.Append( 0 );
 	const char *academyText = reinterpret_cast<const char *>( academyMap.bytes.Ptr( ) );
+	Check( !strstr( academyText, "\"keep_prev\"" ), "Campaign shield policy leaked into multiplayer" );
 	Check( strstr( academyText, "\"team\" \"marine\"\n\"arena_start\" \"info_player_siegeteam1\"" ) &&
 			   strstr( academyText,
 					   "\"q3_source_entity\" \"10\"\n\"startoff\" \"1\"\n\"source_targetname\" \"stage2\"" ) &&

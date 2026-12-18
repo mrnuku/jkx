@@ -3938,6 +3938,10 @@ bool idPlayer::SelectSpawnPoint( idVec3 &origin, idAngles &angles ) {
 		return false;
 	}
 
+	if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ) {
+		spawnArgs.SetBool( "spawn_keep_prev", spot->spawnArgs.GetBool( "keep_prev" ) );
+	}
+
 	// set the player skin from the spawn location
 	if ( spot->spawnArgs.GetString( "skin", NULL, skin ) ) {
 		spawnArgs.Set( "spawn_skin", skin );
@@ -4407,10 +4411,14 @@ void idPlayer::RestorePersistantInfo( void ) {
 		spawnArgs.SetInt( "openq4_playSeconds", 0 );
 	}
 
-	// Authored JK2 startup grants any initial armor. Carried armor comes from the native inventory.
-	if ( !gameLocal.isMultiplayer && gameLocal.world != NULL && persistent.FindKey( "armor" ) == NULL &&
-		 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
-		spawnArgs.SetInt( "armor", spawnArgs.GetInt( "start_armor" ) );
+	// Academy ClientSpawn refills shields after importing the previous level, unless
+	// the selected start requests KEEP_PREV. Outcast leaves initial grants to the map.
+	if ( gameLocal.world != NULL && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
+		if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 && !spawnArgs.GetBool( "spawn_keep_prev" ) ) {
+			spawnArgs.SetInt( "armor", spawnArgs.GetInt( "maxhealth", "100" ) );
+		} else if ( persistent.FindKey( "armor" ) == NULL ) {
+			spawnArgs.SetInt( "armor", spawnArgs.GetInt( "start_armor" ) );
+		}
 	}
 	inventory.RestoreInventory( this, spawnArgs );
 	if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 && persistent.GetBool( "tier_loadout" ) ) {

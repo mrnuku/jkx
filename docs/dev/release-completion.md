@@ -1,5 +1,7 @@
 # openQ4 release completion and evidence record
 
+JKX candidate. Jaden starts both Yavin maps with a full shield. Loading a save preserves the shield level you saved.
+
 JKX candidate. Saber combinations now count NPC follow-ups after a bounce. Academy characters slow their swings during Rage recovery, and Howler hits use organic feedback. Single-player Bryar and E-11 bolts retain their heading when velocity briefly reaches zero.
 
 JKX candidate. Reconvert mission scripts for corrected Outcast dialogue timing and Academy cinematic gunfire. Fast-forward now skips scripted voices and Academy NPCs can hear a new sound when a stronger sight alert is their own or already known.
