@@ -1150,7 +1150,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", type=Path, required=True, help="GameData/base")
-    parser.add_argument("step", choices=("vegetation", "score", "selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "refresh-script", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
+    parser.add_argument("step", choices=("sight-grid", "vegetation", "score", "selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "refresh-script", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
@@ -1562,9 +1562,28 @@ def main():
         return
 
     stem = args.map
-    if args.step == "scene":
+    if args.step in ("scene", "sight-grid"):
         src = ROOT / ".tmp/jkx" / f"{stem}.bsp"
         src.write_bytes(read_member(members[f"maps/{stem}.bsp"]))
+        if args.step == "sight-grid" and stem != "yavin1b":
+            parser.error("Standalone sight grid staging requires --map yavin1b")
+        if stem == "yavin1b":
+            key = f"maps/jk3/{stem}.sightgrid"
+            target = RUNTIME / "jkx" / key
+            if args.step == "sight-grid":
+                receipt = ROOT / f".tmp/jkx/{stem}-published.json"
+                previous = json.loads(receipt.read_text(encoding="utf-8"))
+                if target.resolve() != target:
+                    raise ValueError(target)
+                if target.exists():
+                    if sha256(target.read_bytes()).hexdigest() != previous.get(key):
+                        raise FileExistsError(target)
+                    return
+            run(f"{stem}-sight-grid", CONVERT + ["sight-grid", str(src), stem, "+quit"])
+            require_file(PROFILE / "jkx" / key)
+            if args.step == "sight-grid":
+                promote_scene(PROFILE / "jkx", RUNTIME / "jkx", [key], previous, receipt)
+                return
         run(f"{stem}-scene", CONVERT + ["scene", str(src), "0", stem, str(base), "trim-lights", "8",
                                         "64", "surface-lights", "group-points", "brush-world"])
         require_file(maps / f"{stem}.map")
