@@ -1067,3 +1067,200 @@ Discovery evidence in [client transition discovery](jkx-presentation-source-inve
 ## JKX reverse discovery of mission statistics
 
 The Academy tier interface calls [Statistics](../../src/game/jkx/jk3sp/script/Campaign.cpp "Statistics") from selectionView_t::Summary. It reads mission counters and Force uses, suppressing the secret tally when the level contains none. Track this under presentation.tier-statistics independently of Outcast CG_MissionCompletion. The [reverse register](../../tools/jkx/sourcemap.json) separates rendering these totals from maintaining systems.force-use-stats. Neither observation verifies the complete summary sequence.
+
+## JKX reverse scope
+
+### Reverse presentation-actor-wind
+
+**Bend vegetation around passing actors** · `presentation.actor-wind` → `extension`
+
+Each retail build does not provide JKX actor-driven foliage gust submission. This is a visual addition independent of player motion.
+
+- **JK2SP** · excluded · Outcast SP does not provide JKX actor-driven foliage gust submission. This is a visual addition independent of player motion.
+- **JK2MP** · excluded · Outcast MP does not provide JKX actor-driven foliage gust submission. This is a visual addition independent of player motion.
+- **JK3SP** · excluded · Academy SP does not provide JKX actor-driven foliage gust submission. This is a visual addition independent of player motion.
+- **JK3MP** · excluded · Academy MP does not provide JKX actor-driven foliage gust submission. This is a visual addition independent of player motion.
+
+JKX caller evidence in `reverseDiscovery` under `presentation.actor-wind` covers `jk2sp`, `jk3sp`.
+
+### Reverse presentation-blast-wind
+
+**Bend vegetation at blast sites** · `presentation.blast-wind` → `extension`
+
+Each retail build does not supply the JKX vegetation blast impulse. Damage radius remains separate.
+
+- **JK2SP** · excluded · Outcast SP does not supply the JKX vegetation blast impulse. Damage radius remains separate.
+- **JK2MP** · excluded · Outcast MP does not supply the JKX vegetation blast impulse. Damage radius remains separate.
+- **JK3SP** · excluded · Academy SP does not supply the JKX vegetation blast impulse. Damage radius remains separate.
+- **JK3MP** · excluded · Academy MP does not supply the JKX vegetation blast impulse. Damage radius remains separate.
+
+JKX caller evidence in `reverseDiscovery` under `presentation.blast-wind` covers `jk2sp`, `jk3sp`.
+
+### Reverse presentation-boss-frame
+
+**Render the designated boss in the walker frame** · `presentation.boss-frame` → `extension`
+
+Each retail build has no JKX top-center inverted boss frame. Actor bars, duel vitals and vehicle health select different subjects.
+
+- **JK2SP** · excluded · Outcast SP has no JKX top-center inverted boss frame. Actor bars, duel vitals and vehicle health select different subjects.
+- **JK2MP** · excluded · Outcast MP has no JKX top-center inverted boss frame. Actor bars, duel vitals and vehicle health select different subjects.
+- **JK3SP** · excluded · Academy SP has no JKX top-center inverted boss frame. Actor bars, duel vitals and vehicle health select different subjects.
+- **JK3MP** · excluded · Academy MP has no JKX top-center inverted boss frame. Actor bars, duel vitals and vehicle health select different subjects.
+
+JKX caller evidence in `reverseDiscovery` under `presentation.boss-frame` covers `jk2sp`, `jk3sp`.
+
+### Reverse presentation-charge-light
+
+**Illuminate the charging muzzle** · `presentation.charge-light` → `presentation.muzzle-charge`
+
+JKX adds a traced, timed charge light to the existing charge cue. The linked retail sprite consumers do not establish retail wall-bleed prevention or identical light ramps.
+
+- **JK2SP** · applies · Outcast presents charged weapons in view and actor paths. `cgame/cg_weapons.cpp:CG_AddViewWeapon`, `cgame/cg_players.cpp:CG_Player`
+- **JK2MP** · applies · Outcast MP resolves the charging weapon sprite. `cgame/cg_weapons.c:CG_AddPlayerWeapon`
+- **JK3SP** · applies · Academy renders a Bryar front flash along with charge variants. `cgame/cg_weapons.cpp:CG_AddViewWeapon`, `cgame/cg_players.cpp:CG_Player`
+- **JK3MP** · applies · Academy MP uses cached charge materials. `cgame/cg_weapons.c:CG_AddPlayerWeapon`
+
+JKX caller evidence in `reverseDiscovery` under `presentation.charge-light` covers `jk2mp`, `jk2sp`, `jk3mp`, `jk3sp`.
+
+### Reverse presentation-muzzle-charge
+
+**Display charging at the weapon muzzle** · `presentation.muzzle-charge`
+
+The charge cue exists before release, distinct from projectile layers in presentation.bolt-flight and weapon.muzzle shot origin.
+
+- **JK2SP** · applies · Outcast presents charged weapons in view and actor paths. `cgame/cg_weapons.cpp:CG_AddViewWeapon`, `cgame/cg_players.cpp:CG_Player`
+- **JK2MP** · applies · Outcast MP resolves the charging weapon sprite. `cgame/cg_weapons.c:CG_AddPlayerWeapon`
+- **JK3SP** · applies · Academy renders a Bryar front flash along with charge variants. `cgame/cg_weapons.cpp:CG_AddViewWeapon`, `cgame/cg_players.cpp:CG_Player`
+- **JK3MP** · applies · Academy MP uses cached charge materials. `cgame/cg_weapons.c:CG_AddPlayerWeapon`
+
+JKX caller evidence in `reverseDiscovery` under `presentation.muzzle-charge` covers `jk2mp`, `jk2sp`, `jk3mp`, `jk3sp`.
+
+### Reverse presentation-classic-dispatch
+
+**Route the graphical player HUD** · `presentation.classic-dispatch` → `presentation.dials`
+
+The Classic or Stock switch is JKX policy around existing graphical meters, not another retail gauge. MP excludes campaign datapads and bosses.
+
+- **JK2SP** · applies · Outcast SP supplies local campaign meters. `cgame/cg_draw.cpp:CG_DrawHUD`
+- **JK2MP** · applies · Outcast MP supplies match gauges. `cgame/cg_draw.c:CG_DrawHUD`
+- **JK3SP** · applies · Academy SP supplies its own meter layout. `cgame/cg_draw.cpp:CG_DrawHUD`
+- **JK3MP** · applies · Academy MP selects multiplayer meters. `cgame/cg_draw.c:CG_DrawHUD`
+
+JKX caller evidence in `reverseDiscovery` under `presentation.classic-dispatch` covers `jk2mp`, `jk2sp`, `jk3mp`, `jk3sp`.
+
+### Reverse presentation-emplaced-health
+
+**Draw mounted gun health** · `presentation.emplaced-health`
+
+Using gun versus rider health is independent of vehicle throttle, weapon aim and the gun camera.
+
+- **JK2SP** · applies · EF_LOCKED_TO_WEAPON selects the Outcast emplaced display. `cgame/cg_draw.cpp:CG_DrawCustomHealthHud`
+- **JK2MP** · excluded · No dedicated mounted health bar in Outcast MP CG_Draw2D.
+- **JK3SP** · applies · Academy reads emplaced health separately from walker meters. `cgame/cg_draw.cpp:CG_DrawEmplacedGunHealth`, `cgame/cg_draw.cpp:CG_DrawEmplacedGunHud`
+- **JK3MP** · applies · Academy MP uses predicted emplacedIndex for the E-Web display. `cgame/cg_draw.c:CG_Draw2D`, `cgame/cg_draw.c:CG_DrawEWebHealth`
+
+JKX caller evidence in `reverseDiscovery` under `presentation.emplaced-health` covers `jk2sp`, `jk3sp`.
+
+### Reverse presentation-inventory-command
+
+**Cycle usable campaign inventory** · `presentation.inventory-command`
+
+Inventory command acceptance is separate from slot restoration and multiplayer holdables. JKX gates this handler to Academy Classic.
+
+- **JK2SP** · applies · The first press can show the current Outcast slot before advancing. `cgame/cg_main.cpp:CG_NextInventory_f`, `cgame/cg_main.cpp:CG_PrevInventory_f`, `cgame/cg_main.cpp:CG_InventorySelectable`
+- **JK2MP** · excluded · CG_NextInventory_f edits a match holdable already under presentation.mp-holdables.
+- **JK3SP** · applies · Academy tests carried inventory while cycling campaign items. `cgame/cg_main.cpp:CG_NextInventory_f`, `cgame/cg_main.cpp:CG_PrevInventory_f`, `cgame/cg_main.cpp:CG_InventorySelectable`
+- **JK3MP** · excluded · CG_NextInventory_f cycles predicted match holdables under presentation.mp-holdables.
+
+JKX caller evidence in `reverseDiscovery` under `presentation.inventory-command` covers `jk3sp`.
+
+### Reverse presentation-objective-notice
+
+**Flash the objective update indicator** · `presentation.objective-notice`
+
+The message deadline and datapad acknowledgement can change without altering objective state.
+
+- **JK2SP** · applies · Outcast starts missionInfoFlashTime and datapad viewing clears it. `cgame/cg_draw.cpp:CG_Draw2D`, `cgame/cg_draw.cpp:CG_DrawMessageLit`, `cgame/cg_draw.cpp:CG_DrawDataPadHUD`
+- **JK2MP** · excluded · Outcast MP lacks a campaign datapad notification timer.
+- **JK3SP** · applies · Academy separately starts, draws and clears the mission flash. `cgame/cg_draw.cpp:CG_Draw2D`, `cgame/cg_draw.cpp:CG_DrawMessageLit`, `cgame/cg_draw.cpp:CG_DrawDataPadHUD`
+- **JK3MP** · excluded · Siege objective updates do not use the campaign datapad timer.
+
+JKX caller evidence in `reverseDiscovery` under `presentation.objective-notice` covers `jk2sp`, `jk3sp`.
+
+### Reverse presentation-selection-portrait
+
+**Animate the responding speaker portrait** · `presentation.selection-portrait` → `mission.selection`
+
+The response outcome already calls for the speaker model. JKX uses its own portrait world and checks talk and cranium bindings.
+
+- **JK2SP** · excluded · Outcast advances directly between campaign levels without a selectable tier debrief.
+- **JK2MP** · excluded · Outcast MP arena selection has no campaign tier state.
+- **JK3SP** · applies · The Academy menu item animates the speaking head. `ui/ui_shared.cpp:UI_TalkingHead`
+- **JK3MP** · excluded · Academy MP loadouts do not consume SP tier completion data.
+
+JKX caller evidence in `reverseDiscovery` under `presentation.selection-portrait` covers `jk3sp`.
+
+### Reverse presentation-tier-statistics
+
+**Report mission statistics at tier completion** · `presentation.tier-statistics` → `mission.selection`
+
+The statistics outcome already covers kills, secrets, contacts and Force uses. The Outcast loading summary has a separate owner.
+
+- **JK2SP** · excluded · Outcast advances directly between campaign levels without a selectable tier debrief.
+- **JK2MP** · excluded · Outcast MP arena selection has no campaign tier state.
+- **JK3SP** · applies · Academy publishes mission counters for the tier menu. `game/g_target.cpp:set_mission_stats_cvars`
+- **JK3MP** · excluded · Academy MP loadouts do not consume SP tier completion data.
+
+JKX caller evidence in `reverseDiscovery` under `presentation.tier-statistics` covers `jk3sp`.
+
+### Reverse presentation-selector-timing
+
+**Animate selection changes and expiration** · `presentation.selector-timing`
+
+Icon timing differs from input, restored indices and actual weapon changes. Do not infer the Outcast prong animation is active in Academy SP.
+
+- **JK2SP** · applies · Outcast animates selector prongs over 130 ms. `cgame/cg_weapons.cpp:CG_DrawIconBackground`, `cgame/cg_weapons.cpp:CG_DrawWeaponSelect`, `cgame/cg_main.cpp:CG_DrawForceSelect`
+- **JK2MP** · applies · Outcast MP compares holdable, weapon and Force selection times. `cgame/cg_weapons.c:CG_DrawIconBackground`, `cgame/cg_weapons.c:CG_DrawWeaponSelect`, `cgame/cg_draw.c:CG_DrawForceSelect`
+- **JK3SP** · applies · Academy draws timed selectors but the CG_Draw2D background call is commented out. `cgame/cg_weapons.cpp:CG_DrawWeaponSelect`, `cgame/cg_main.cpp:CG_DrawForceSelect`
+- **JK3MP** · applies · Academy MP selects an active strip from its deadlines. `cgame/cg_weapons.c:CG_DrawIconBackground`, `cgame/cg_weapons.c:CG_DrawWeaponSelect`, `cgame/cg_draw.c:CG_DrawForceSelect`
+
+JKX caller evidence in `reverseDiscovery` under `presentation.selector-timing` covers `jk2mp`, `jk2sp`.
+
+### Reverse presentation-shield-impact
+
+**Show shield impacts after absorption** · `presentation.shield-impact`
+
+Separate the visual hit from combat.shields damage distribution. JKX places a short-lived shell at a joint. MP uses a damage-dependent deadline.
+
+- **JK2SP** · applies · Outcast uses PW_BATTLESUIT and personalShieldShader after shield damage. `game/g_combat.cpp:G_Damage`, `cgame/cg_players.cpp:CG_AddRefEntityWithPowerups`
+- **JK2MP** · applies · Outcast MP updates client shield direction and duration by amount. `cgame/cg_players.c:CG_PlayerShieldHit`, `cgame/cg_players.c:CG_Player`
+- **JK3SP** · applies · Academy uses the armor effect deadline with a personal shield shader. `game/g_combat.cpp:G_Damage`, `cgame/cg_players.cpp:CG_AddRefEntityWithPowerups`
+- **JK3MP** · applies · Academy MP accepts entity indices through MAX_GENTITIES and extends damageTime. `cgame/cg_players.c:CG_PlayerShieldHit`, `cgame/cg_players.c:CG_Player`
+
+JKX caller evidence in `reverseDiscovery` under `presentation.shield-impact` covers `jk2sp`, `jk3sp`.
+
+### Reverse presentation-vehicle-gauges
+
+**Show vehicle condition and available resources** · `presentation.vehicle-gauges`
+
+Vehicle health and throttle depend on the occupied mount independently of ordinary player dials. No MP vehicle support follows from the SP renderer.
+
+- **JK2SP** · applies · EF_IN_ATST selects the Outcast walker meter. `cgame/cg_draw.cpp:CG_DrawCustomHealthHud`
+- **JK2MP** · excluded · CG_FireATST is not a rider HUD. No equivalent occupied vehicle gauge found.
+- **JK3SP** · applies · Legacy walkers and configurable vehicles use distinct layouts. `cgame/cg_draw.cpp:CG_DrawATSTHud`, `cgame/cg_draw.cpp:CG_DrawVehicleHud`, `cgame/cg_draw.cpp:CG_DrawVehicleTurboRecharge`
+- **JK3MP** · applies · Academy MP also shows weapon linking on supported vehicles. `cgame/cg_draw.c:CG_DrawVehicleHud`, `cgame/cg_draw.c:CG_DrawVehicleWeaponsLinked`
+
+JKX caller evidence in `reverseDiscovery` under `presentation.vehicle-gauges` covers `jk2sp`, `jk3sp`.
+
+### Reverse presentation-weapon-discharge
+
+**Play discharge audio and muzzle flash** · `presentation.weapon-discharge`
+
+Discharge terminates charge and starts flash timing independently of projectile flight or impact. JKX falls back to primary cues when alternate assets are absent.
+
+- **JK2SP** · applies · Outcast marks flash time on fire and separately draws the effect. `cgame/cg_weapons.cpp:CG_FireWeapon`, `cgame/cg_weapons.cpp:CG_DoMuzzleFlash`
+- **JK2MP** · applies · Outcast MP chooses shot sound and weapon flash. `cgame/cg_weapons.c:CG_FireWeapon`, `cgame/cg_weapons.c:CG_AddPlayerWeapon`
+- **JK3SP** · applies · Academy applies weapon-specific firing exceptions before flash presentation. `cgame/cg_weapons.cpp:CG_FireWeapon`, `cgame/cg_weapons.cpp:CG_DoMuzzleFlash`
+- **JK3MP** · applies · Academy MP uses separate alternate flash sound selection. `cgame/cg_weapons.c:CG_FireWeapon`, `cgame/cg_weapons.c:CG_AddPlayerWeapon`
+
+JKX caller evidence in `reverseDiscovery` under `presentation.weapon-discharge` covers `jk2mp`, `jk2sp`, `jk3mp`, `jk3sp`.

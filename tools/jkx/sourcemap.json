@@ -27437,6 +27437,116 @@
       "definitions": [
         "src/game/jkx/jk3sp/script/Campaign.cpp:jkxCampaign::RecordPower"
       ]
+    },
+    "presentation.actor-wind": {
+      "target": "extension",
+      "reference": "jkx-presentation-source-inventory.md#reverse-presentation-actor-wind",
+      "definitions": [
+        "src/game/jkx/sp/Vegetation.inl:SubmitVegetationMovement"
+      ]
+    },
+    "presentation.blast-wind": {
+      "target": "extension",
+      "reference": "jkx-presentation-source-inventory.md#reverse-presentation-blast-wind",
+      "definitions": [
+        "src/game/jkx/sp/Vegetation.inl:SubmitVegetationBlast"
+      ]
+    },
+    "presentation.boss-frame": {
+      "target": "extension",
+      "reference": "jkx-presentation-source-inventory.md#reverse-presentation-boss-frame",
+      "definitions": [
+        "src/game/jkx/hud/ClassicHud.cpp:jkxClassicHud::DrawClassicHealthMeter"
+      ]
+    },
+    "presentation.charge-light": {
+      "target": "presentation.muzzle-charge",
+      "reference": "jkx-presentation-source-inventory.md#reverse-presentation-charge-light",
+      "definitions": [
+        "src/game/jkx/weapon/WeaponPresentation.cpp:jkxWeaponPresentation::PresentChargeLight"
+      ]
+    },
+    "presentation.muzzle-charge": {
+      "target": "presentation.muzzle-charge",
+      "reference": "jkx-presentation-source-inventory.md#reverse-presentation-muzzle-charge",
+      "definitions": [
+        "src/game/jkx/weapon/WeaponPresentation.cpp:jkxWeaponPresentation::PresentCharge"
+      ]
+    },
+    "presentation.classic-dispatch": {
+      "target": "presentation.dials",
+      "reference": "jkx-presentation-source-inventory.md#reverse-presentation-classic-dispatch",
+      "definitions": [
+        "src/game/jkx/hud/ClassicHud.cpp:jkxClassicHud::ClassicHudActive",
+        "src/game/jkx/hud/ClassicHud.cpp:jkxClassicHud::DrawClassicHud",
+        "src/game/jkx/hud/ClassicHud.cpp:jkxClassicHud::MultiplayerActive"
+      ]
+    },
+    "presentation.emplaced-health": {
+      "target": "presentation.emplaced-health",
+      "reference": "jkx-presentation-source-inventory.md#reverse-presentation-emplaced-health",
+      "definitions": [
+        "src/game/jkx/hud/ClassicHudJK2.cpp:jkxClassicHud::DrawClassicEmplaced"
+      ]
+    },
+    "presentation.inventory-command": {
+      "target": "presentation.inventory-command",
+      "reference": "jkx-presentation-source-inventory.md#reverse-presentation-inventory-command",
+      "definitions": [
+        "src/game/jkx/hud/ClassicHudJK3.cpp:HasItem",
+        "src/game/jkx/hud/ClassicHudJK3.cpp:jkxClassicHud::InventoryCommand"
+      ]
+    },
+    "presentation.objective-notice": {
+      "target": "presentation.objective-notice",
+      "reference": "jkx-presentation-source-inventory.md#reverse-presentation-objective-notice",
+      "definitions": [
+        "src/game/jkx/hud/ClassicHud.cpp:jkxClassicHud::MissionInfoFlashTime"
+      ]
+    },
+    "presentation.selection-portrait": {
+      "target": "mission.selection",
+      "reference": "jkx-presentation-source-inventory.md#reverse-presentation-selection-portrait",
+      "definitions": [
+        "src/game/jkx/jk3sp/script/Campaign.cpp:Portrait"
+      ]
+    },
+    "presentation.tier-statistics": {
+      "target": "mission.selection",
+      "reference": "jkx-presentation-source-inventory.md#reverse-presentation-tier-statistics",
+      "definitions": [
+        "src/game/jkx/jk3sp/script/Campaign.cpp:Statistics"
+      ]
+    },
+    "presentation.selector-timing": {
+      "target": "presentation.selector-timing",
+      "reference": "jkx-presentation-source-inventory.md#reverse-presentation-selector-timing",
+      "definitions": [
+        "src/game/jkx/hud/ClassicHudJK2.cpp:ClassicSelection",
+        "src/game/jkx/hud/ClassicHudJK2.cpp:DrawClassicSelector"
+      ]
+    },
+    "presentation.shield-impact": {
+      "target": "presentation.shield-impact",
+      "reference": "jkx-presentation-source-inventory.md#reverse-presentation-shield-impact",
+      "definitions": [
+        "src/game/jkx/gamesys/ShieldImpact.inl:idPlayerView::AddShieldHit",
+        "src/game/jkx/gamesys/ShieldImpact.inl:idPlayerView::PresentShieldShell"
+      ]
+    },
+    "presentation.vehicle-gauges": {
+      "target": "presentation.vehicle-gauges",
+      "reference": "jkx-presentation-source-inventory.md#reverse-presentation-vehicle-gauges",
+      "definitions": [
+        "src/game/jkx/hud/ClassicHudJK3.cpp:jkxClassicHud::DrawVehicleHud"
+      ]
+    },
+    "presentation.weapon-discharge": {
+      "target": "presentation.weapon-discharge",
+      "reference": "jkx-presentation-source-inventory.md#reverse-presentation-weapon-discharge",
+      "definitions": [
+        "src/game/jkx/weapon/WeaponPresentation.cpp:jkxWeaponPresentation::Fired"
+      ]
     }
   },
   "responsibilities": [
@@ -987599,6 +987709,694 @@
             "behavior": "pending"
           },
           "excluded": "Academy MP UI Force allocation points are not mission-use counters."
+        }
+      }
+    },
+    {
+      "id": "presentation.muzzle-charge",
+      "area": "presentation",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Display charging at the weapon muzzle"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-presentation-source-inventory.md#reverse-presentation-muzzle-charge",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_weapons.cpp:CG_AddViewWeapon",
+            "cgame/cg_players.cpp:CG_Player"
+          ],
+          "notes": "Outcast presents charged weapons in view and actor paths. Outcast presents charged weapons in view and actor paths.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "cgame/cg_weapons.cpp:CG_AddViewWeapon",
+            "cgame/cg_players.cpp:CG_Player"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-presentation-source-inventory.md#reverse-presentation-muzzle-charge",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_weapons.c:CG_AddPlayerWeapon"
+          ],
+          "notes": "Outcast MP resolves the charging weapon sprite. Outcast MP resolves the charging weapon sprite.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "cgame/cg_weapons.c:CG_AddPlayerWeapon"
+          ]
+        },
+        "jk3sp": {
+          "reference": "jkx-presentation-source-inventory.md#reverse-presentation-muzzle-charge",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_weapons.cpp:CG_AddViewWeapon",
+            "cgame/cg_players.cpp:CG_Player"
+          ],
+          "notes": "Academy renders a Bryar front flash along with charge variants. Academy renders a Bryar front flash along with charge variants.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "cgame/cg_weapons.cpp:CG_AddViewWeapon",
+            "cgame/cg_players.cpp:CG_Player"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-presentation-source-inventory.md#reverse-presentation-muzzle-charge",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_weapons.c:CG_AddPlayerWeapon"
+          ],
+          "notes": "Academy MP uses cached charge materials. Academy MP uses cached charge materials.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "cgame/cg_weapons.c:CG_AddPlayerWeapon"
+          ]
+        }
+      }
+    },
+    {
+      "id": "presentation.emplaced-health",
+      "area": "presentation",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Draw mounted gun health"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-presentation-source-inventory.md#reverse-presentation-emplaced-health",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_draw.cpp:CG_DrawCustomHealthHud"
+          ],
+          "notes": "EF_LOCKED_TO_WEAPON selects the Outcast emplaced display.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "cgame/cg_draw.cpp:CG_DrawCustomHealthHud"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-presentation-source-inventory.md#reverse-presentation-emplaced-health",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "No dedicated mounted health bar in Outcast MP CG_Draw2D."
+        },
+        "jk3sp": {
+          "reference": "jkx-presentation-source-inventory.md#reverse-presentation-emplaced-health",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_draw.cpp:CG_DrawEmplacedGunHealth",
+            "cgame/cg_draw.cpp:CG_DrawEmplacedGunHud"
+          ],
+          "notes": "Academy reads emplaced health separately from walker meters.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "cgame/cg_draw.cpp:CG_DrawEmplacedGunHealth",
+            "cgame/cg_draw.cpp:CG_DrawEmplacedGunHud"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-presentation-source-inventory.md#reverse-presentation-emplaced-health",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_draw.c:CG_Draw2D",
+            "cgame/cg_draw.c:CG_DrawEWebHealth"
+          ],
+          "notes": "Academy MP uses predicted emplacedIndex for the E-Web display.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "cgame/cg_draw.c:CG_Draw2D",
+            "cgame/cg_draw.c:CG_DrawEWebHealth"
+          ]
+        }
+      }
+    },
+    {
+      "id": "presentation.inventory-command",
+      "area": "presentation",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Cycle usable campaign inventory"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-presentation-source-inventory.md#reverse-presentation-inventory-command",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_main.cpp:CG_NextInventory_f",
+            "cgame/cg_main.cpp:CG_PrevInventory_f",
+            "cgame/cg_main.cpp:CG_InventorySelectable"
+          ],
+          "notes": "The first press can show the current Outcast slot before advancing.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "cgame/cg_main.cpp:CG_NextInventory_f",
+            "cgame/cg_main.cpp:CG_PrevInventory_f",
+            "cgame/cg_main.cpp:CG_InventorySelectable"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-presentation-source-inventory.md#reverse-presentation-inventory-command",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "CG_NextInventory_f edits a match holdable already under presentation.mp-holdables."
+        },
+        "jk3sp": {
+          "reference": "jkx-presentation-source-inventory.md#reverse-presentation-inventory-command",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_main.cpp:CG_NextInventory_f",
+            "cgame/cg_main.cpp:CG_PrevInventory_f",
+            "cgame/cg_main.cpp:CG_InventorySelectable"
+          ],
+          "notes": "Academy tests carried inventory while cycling campaign items.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "cgame/cg_main.cpp:CG_NextInventory_f",
+            "cgame/cg_main.cpp:CG_PrevInventory_f",
+            "cgame/cg_main.cpp:CG_InventorySelectable"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-presentation-source-inventory.md#reverse-presentation-inventory-command",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "CG_NextInventory_f cycles predicted match holdables under presentation.mp-holdables."
+        }
+      }
+    },
+    {
+      "id": "presentation.objective-notice",
+      "area": "presentation",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Flash the objective update indicator"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-presentation-source-inventory.md#reverse-presentation-objective-notice",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_draw.cpp:CG_Draw2D",
+            "cgame/cg_draw.cpp:CG_DrawMessageLit",
+            "cgame/cg_draw.cpp:CG_DrawDataPadHUD"
+          ],
+          "notes": "Outcast starts missionInfoFlashTime and datapad viewing clears it.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "cgame/cg_draw.cpp:CG_Draw2D",
+            "cgame/cg_draw.cpp:CG_DrawMessageLit",
+            "cgame/cg_draw.cpp:CG_DrawDataPadHUD"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-presentation-source-inventory.md#reverse-presentation-objective-notice",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP lacks a campaign datapad notification timer."
+        },
+        "jk3sp": {
+          "reference": "jkx-presentation-source-inventory.md#reverse-presentation-objective-notice",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_draw.cpp:CG_Draw2D",
+            "cgame/cg_draw.cpp:CG_DrawMessageLit",
+            "cgame/cg_draw.cpp:CG_DrawDataPadHUD"
+          ],
+          "notes": "Academy separately starts, draws and clears the mission flash.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "cgame/cg_draw.cpp:CG_Draw2D",
+            "cgame/cg_draw.cpp:CG_DrawMessageLit",
+            "cgame/cg_draw.cpp:CG_DrawDataPadHUD"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-presentation-source-inventory.md#reverse-presentation-objective-notice",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Siege objective updates do not use the campaign datapad timer."
+        }
+      }
+    },
+    {
+      "id": "presentation.selector-timing",
+      "area": "presentation",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Animate selection changes and expiration"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-presentation-source-inventory.md#reverse-presentation-selector-timing",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_weapons.cpp:CG_DrawIconBackground",
+            "cgame/cg_weapons.cpp:CG_DrawWeaponSelect",
+            "cgame/cg_main.cpp:CG_DrawForceSelect"
+          ],
+          "notes": "Outcast animates selector prongs over 130 ms.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "cgame/cg_weapons.cpp:CG_DrawIconBackground",
+            "cgame/cg_weapons.cpp:CG_DrawWeaponSelect",
+            "cgame/cg_main.cpp:CG_DrawForceSelect"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-presentation-source-inventory.md#reverse-presentation-selector-timing",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_weapons.c:CG_DrawIconBackground",
+            "cgame/cg_weapons.c:CG_DrawWeaponSelect",
+            "cgame/cg_draw.c:CG_DrawForceSelect"
+          ],
+          "notes": "Outcast MP compares holdable, weapon and Force selection times.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "cgame/cg_weapons.c:CG_DrawIconBackground",
+            "cgame/cg_weapons.c:CG_DrawWeaponSelect",
+            "cgame/cg_draw.c:CG_DrawForceSelect"
+          ]
+        },
+        "jk3sp": {
+          "reference": "jkx-presentation-source-inventory.md#reverse-presentation-selector-timing",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_weapons.cpp:CG_DrawWeaponSelect",
+            "cgame/cg_main.cpp:CG_DrawForceSelect"
+          ],
+          "notes": "Academy draws timed selectors but the CG_Draw2D background call is commented out.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "cgame/cg_weapons.cpp:CG_DrawWeaponSelect",
+            "cgame/cg_main.cpp:CG_DrawForceSelect"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-presentation-source-inventory.md#reverse-presentation-selector-timing",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_weapons.c:CG_DrawIconBackground",
+            "cgame/cg_weapons.c:CG_DrawWeaponSelect",
+            "cgame/cg_draw.c:CG_DrawForceSelect"
+          ],
+          "notes": "Academy MP selects an active strip from its deadlines.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "cgame/cg_weapons.c:CG_DrawIconBackground",
+            "cgame/cg_weapons.c:CG_DrawWeaponSelect",
+            "cgame/cg_draw.c:CG_DrawForceSelect"
+          ]
+        }
+      }
+    },
+    {
+      "id": "presentation.shield-impact",
+      "area": "presentation",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Show shield impacts after absorption"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-presentation-source-inventory.md#reverse-presentation-shield-impact",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_combat.cpp:G_Damage",
+            "cgame/cg_players.cpp:CG_AddRefEntityWithPowerups"
+          ],
+          "notes": "Outcast uses PW_BATTLESUIT and personalShieldShader after shield damage.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_combat.cpp:G_Damage",
+            "cgame/cg_players.cpp:CG_AddRefEntityWithPowerups"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-presentation-source-inventory.md#reverse-presentation-shield-impact",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_players.c:CG_PlayerShieldHit",
+            "cgame/cg_players.c:CG_Player"
+          ],
+          "notes": "Outcast MP updates client shield direction and duration by amount.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "cgame/cg_players.c:CG_PlayerShieldHit",
+            "cgame/cg_players.c:CG_Player"
+          ]
+        },
+        "jk3sp": {
+          "reference": "jkx-presentation-source-inventory.md#reverse-presentation-shield-impact",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_combat.cpp:G_Damage",
+            "cgame/cg_players.cpp:CG_AddRefEntityWithPowerups"
+          ],
+          "notes": "Academy uses the armor effect deadline with a personal shield shader.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_combat.cpp:G_Damage",
+            "cgame/cg_players.cpp:CG_AddRefEntityWithPowerups"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-presentation-source-inventory.md#reverse-presentation-shield-impact",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_players.c:CG_PlayerShieldHit",
+            "cgame/cg_players.c:CG_Player"
+          ],
+          "notes": "Academy MP accepts entity indices through MAX_GENTITIES and extends damageTime.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "cgame/cg_players.c:CG_PlayerShieldHit",
+            "cgame/cg_players.c:CG_Player"
+          ]
+        }
+      }
+    },
+    {
+      "id": "presentation.vehicle-gauges",
+      "area": "presentation",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Show vehicle condition and available resources"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-presentation-source-inventory.md#reverse-presentation-vehicle-gauges",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_draw.cpp:CG_DrawCustomHealthHud"
+          ],
+          "notes": "EF_IN_ATST selects the Outcast walker meter.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "cgame/cg_draw.cpp:CG_DrawCustomHealthHud"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-presentation-source-inventory.md#reverse-presentation-vehicle-gauges",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "CG_FireATST is not a rider HUD. No equivalent occupied vehicle gauge found."
+        },
+        "jk3sp": {
+          "reference": "jkx-presentation-source-inventory.md#reverse-presentation-vehicle-gauges",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_draw.cpp:CG_DrawATSTHud",
+            "cgame/cg_draw.cpp:CG_DrawVehicleHud",
+            "cgame/cg_draw.cpp:CG_DrawVehicleTurboRecharge"
+          ],
+          "notes": "Legacy walkers and configurable vehicles use distinct layouts.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "cgame/cg_draw.cpp:CG_DrawATSTHud",
+            "cgame/cg_draw.cpp:CG_DrawVehicleHud",
+            "cgame/cg_draw.cpp:CG_DrawVehicleTurboRecharge"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-presentation-source-inventory.md#reverse-presentation-vehicle-gauges",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_draw.c:CG_DrawVehicleHud",
+            "cgame/cg_draw.c:CG_DrawVehicleWeaponsLinked"
+          ],
+          "notes": "Academy MP also shows weapon linking on supported vehicles.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "cgame/cg_draw.c:CG_DrawVehicleHud",
+            "cgame/cg_draw.c:CG_DrawVehicleWeaponsLinked"
+          ]
+        }
+      }
+    },
+    {
+      "id": "presentation.weapon-discharge",
+      "area": "presentation",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Play discharge audio and muzzle flash"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-presentation-source-inventory.md#reverse-presentation-weapon-discharge",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_weapons.cpp:CG_FireWeapon",
+            "cgame/cg_weapons.cpp:CG_DoMuzzleFlash"
+          ],
+          "notes": "Outcast marks flash time on fire and separately draws the effect.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "cgame/cg_weapons.cpp:CG_FireWeapon",
+            "cgame/cg_weapons.cpp:CG_DoMuzzleFlash"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-presentation-source-inventory.md#reverse-presentation-weapon-discharge",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_weapons.c:CG_FireWeapon",
+            "cgame/cg_weapons.c:CG_AddPlayerWeapon"
+          ],
+          "notes": "Outcast MP chooses shot sound and weapon flash.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "cgame/cg_weapons.c:CG_FireWeapon",
+            "cgame/cg_weapons.c:CG_AddPlayerWeapon"
+          ]
+        },
+        "jk3sp": {
+          "reference": "jkx-presentation-source-inventory.md#reverse-presentation-weapon-discharge",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_weapons.cpp:CG_FireWeapon",
+            "cgame/cg_weapons.cpp:CG_DoMuzzleFlash"
+          ],
+          "notes": "Academy applies weapon-specific firing exceptions before flash presentation.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "cgame/cg_weapons.cpp:CG_FireWeapon",
+            "cgame/cg_weapons.cpp:CG_DoMuzzleFlash"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-presentation-source-inventory.md#reverse-presentation-weapon-discharge",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_weapons.c:CG_FireWeapon",
+            "cgame/cg_weapons.c:CG_AddPlayerWeapon"
+          ],
+          "notes": "Academy MP uses separate alternate flash sound selection.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "cgame/cg_weapons.c:CG_FireWeapon",
+            "cgame/cg_weapons.c:CG_AddPlayerWeapon"
+          ]
         }
       }
     }
