@@ -21,7 +21,8 @@ class ReviewTests(unittest.TestCase):
 
     def change(self, key, *changes):
         old = self.links[key]["jkx"][0]["descriptor"]
-        self.results[key] = [dict(status="modified", changed=changes, current=dict(old, fingerprint="updated"))]
+        self.results[key] = [dict(status="modified", changed=changes, current=dict(old, fingerprint="updated")),
+                             *self.results[key][1:]]
         return dict(results=self.results, affected=blocks.impacts(self.data, self.results))
 
     def test_migration(self):
@@ -108,6 +109,42 @@ class ReviewTests(unittest.TestCase):
             for result in blocks.inspect_targets(reg, index)["test"]:
                 self.assertEqual(result["status"], "unchanged")
             self.assertEqual(query.call_args.args[0][0]["operation"], "block-list")
+
+    def test_inline_impact_is_scoped_to_the_including_variant(self):
+        for key, variant in (("presentation.cvar-reactions.mp.inline", "jk3mp"),
+                             ("presentation.moving-loops.sp.inline", "jk3sp")):
+            with self.subTest(key=key):
+                target = self.links[key]["jkx"][0]["descriptor"]
+                self.assertTrue(target["file"].endswith(".inl"))
+                self.assertTrue(target["usr"])
+                self.assertFalse(target["provisional"])
+                with patch.object(self, "results", self.results.copy()):
+                    report = self.change(key, "dependencies")
+                self.assertEqual({entry["variant"] for entry in report["affected"]}, {variant})
+                current = blocks.effective(self.data, report)
+                item = next(entry for entry in report["affected"] if entry["chain"] == [key])
+                row = next(p for p in current["responsibilities"] if p["id"] == item["id"])
+                review = row["variants"][variant]["reconciliation"]
+                self.assertEqual(review["callTree"], "pending")
+                self.assertEqual(review["behavior"], "pending")
+                self.assertNotEqual(review["structure"], "pending")
+                for other, value in row["variants"].items():
+                    if other != variant:
+                        self.assertEqual(value, self.rows[item["id"]]["variants"][other])
+
+    @unittest.skipUnless(os.environ.get("JKX_LIVE_INLINE") == "1", "requires warm jkx service")
+    def test_live_inline_contexts(self):
+        links = [link for key, link in self.links.items() if key.endswith(".inline")]
+        self.assertTrue(links)
+        register = {"responsibilities": [{"blockMap": links}]}
+        import sourcemap as sm
+        index, *_ = sm.source_index(json.loads(sm.mp.INDEX.read_bytes()), self.data)
+        results = blocks.inspect_targets(register, index)
+        for link in links:
+            entries = results[link["id"]]
+            self.assertEqual(len(entries), len(link["jkx"]))
+            for entry in entries:
+                self.assertIn(entry["status"], blocks.OK, link["id"])
 
     def test_sibling_and_evidence(self):
         row = self.rows["mission.signal"]["variants"]["jk2sp"]["reconciliation"]

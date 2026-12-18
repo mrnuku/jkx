@@ -92,6 +92,22 @@ versioned publication; stale results and timeouts cannot become clean checks.
 Regenerate the database through the build wrapper when source lists or flags
 change. New worktrees need their own database and service identity.
 
+## Implementation fragments
+
+Use clangd-resolverator `18dd5cc` or later for context-dependent block queries. Restart the named service when upgrading the resolver. A fragment such as `Speeder.inl` relies on declarations in `Mount.cpp`. If standalone block lookup fails, the resolver asks clangd to confirm a unique direct quoted include from a compiled source. It expands the fragment in that translation unit in memory, projects coordinates back to the fragment and restores the original buffer. Ambiguous parents and unconfirmed includes do not qualify. Run fresh diagnostics against the including source.
+
+After refreshing the [sourcemap inventory](jkx-sourcemap.md#reproduction), check the inline bindings with the warm service.
+
+```powershell
+python -m clangd_rslvr --root "$PWD" --instance jkx block-at src/game/jkx/jk3sp/vehicle/Speeder.inl 137 1
+python -m clangd_rslvr --root "$PWD" --instance jkx diagnostics src/game/jkx/vehicle/Mount.cpp
+$env:JKX_LIVE_INLINE = "1"
+python -m unittest discover -s tools/tests -p "jkx_sourcemap_blocks.py"
+Remove-Item Env:JKX_LIVE_INLINE
+```
+
+The example line identifies `jkxMount::StrafeRam` at JKX `50b5e0bb3`. The test uses the current source index. It checks every target of the inline mappings, including supporting ordinary functions.
+
 ## Windows qualification, 13 December 2026
 
 LLVM 23.1.7 (6532c21545b7) built the Release client, dedicated server,
