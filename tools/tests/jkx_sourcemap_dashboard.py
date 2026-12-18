@@ -278,6 +278,20 @@ class DashboardTest(unittest.TestCase):
                          ["jk3sp/game/test.cpp:Move@1", "jk3sp/game/test.cpp:Move@2"])
         self.assertEqual(export["queue"][0]["related"], [])
 
+    def test_native_target_index_is_scoped_to_referenced_files(self):
+        path = "src/game/QuickChat.inl"
+        target = {"symbol": path + ":idPlayer::UpdateQuickChat"}
+        self.parent["blockMap"] = [{"jkx": [target, target]}]
+        with patch.dict(sys.modules, gameplay_inventory=unittest.mock.Mock()):
+            parser = sys.modules["gameplay_inventory"].index
+            parser.return_value = []
+            self.assertEqual(list(sourcemap.native_targets({}, self.data)), [(path, [])])
+            self.assertEqual(list(sourcemap.native_targets({path: []}, self.data)), [])
+            parser.assert_called_once_with(path)
+            target["symbol"] = "src/../AGENTS.md:Fake"
+            with self.assertRaisesRegex(ValueError, "Invalid native target"):
+                list(sourcemap.native_targets({}, self.data))
+
     def test_unmapped_review_requires_evidence_and_preserves_blockers(self):
         row = self.row
         del row["owner"]
