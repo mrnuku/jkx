@@ -1178158,7 +1178158,7 @@
         {
           "subsystem": "player",
           "responsibility": "flight-dispatch",
-          "id": "player.flight-dispatch.sp.owner1",
+          "id": "player.flight-dispatch.sp.owner2",
           "mode": "sp",
           "label": "Choose ground, flight or hover movement in jkxImperialProbe::Spawn (JK2SP)",
           "relationship": "specialized",
@@ -1178310,7 +1178310,7 @@
         {
           "subsystem": "player",
           "responsibility": "flight-dispatch",
-          "id": "player.flight-dispatch.sp.owner2",
+          "id": "player.flight-dispatch.sp.owner1",
           "mode": "sp",
           "label": "Choose ground, flight or hover movement in jkxMount::ProcessMoveCommandsJK3 (JK3SP)",
           "relationship": "specialized",
@@ -1282205,7 +1282205,7 @@
         {
           "subsystem": "weapon",
           "responsibility": "presentation-definitions",
-          "id": "weapon.presentation-definitions.sp.owner1",
+          "id": "weapon.presentation-definitions.sp.owner2",
           "mode": "sp",
           "label": "Load weapon presentation bindings in ExportJK2PlayerBryar (JK2SP)",
           "relationship": "specialized",
@@ -1282873,7 +1282873,7 @@
         {
           "subsystem": "weapon",
           "responsibility": "presentation-definitions",
-          "id": "weapon.presentation-definitions.sp.owner2",
+          "id": "weapon.presentation-definitions.sp.owner1",
           "mode": "sp",
           "label": "Load weapon presentation bindings in ArsenalTable (JK3SP)",
           "relationship": "specialized",
