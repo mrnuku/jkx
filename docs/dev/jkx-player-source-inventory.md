@@ -1366,7 +1366,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Bind animation events to frames](#scope-player-animation-events)
 
-- **JK3MP** · open. LoadAnimationLibrary resolves converted clips. Trace the model event conversion and MP frame command delivery before equating this with animation event files.
+- **JK3MP** · partial · `player.animation-events.mp.owner1` · `src/tools/q3converter/Q3Academy.cpp:PlayerSteps`. player_academy_mp inherits player_jaden. PlayerSteps (4d59dcc09) converts humanoid walk and run AEV_FOOTSTEP events to one-based frame commands. Other model event types are not parsed here.
 
 ### Implementation player-animation-library
 
@@ -1379,7 +1379,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Scale campaign animation time](#scope-player-animation-timescale)
 
-- **JK2SP, JK3SP** · open. SaberStartTransAnimJK3 changes selected saber rates. The global SP PM_GetTimeScaleMod adjustment still needs a caller-level comparison with the native animator clock.
+- **JK2SP, JK3SP** · partial · `player.animation-timescale.sp.owner1` · `src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::BindPose`. BindPose multiplies saber torso rate and matching legs by ForceMovementRate, using inverse local speed scale for affected actors. General PM_GetTimeScaleMod exclusions and other channels remain unverified.
 
 ### Implementation player-campaign-model-swap
 
@@ -1391,13 +1391,13 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Admit campaign taunts and victory gestures](#scope-player-campaign-taunt)
 
-- **JK2SP, JK3SP** · open. GestureTime serves MP, and NPC taunts have a different owner. Confirm an SP player taunt request before crediting speech and victory variants.
+- **JK2SP, JK3SP** · missing. SetEmote queues the native player emote. No campaign player input path dispatches G_TauntSound or the victory speech selection. Autonomous Jedi taunts have a different owner.
 
 ### Implementation player-campaign-userinfo
 
 [Initialize campaign player information](#scope-player-campaign-userinfo)
 
-- **JK2SP, JK3SP** · open. Native SetUserInfo updates a client and Academy selection applies appearance. Verify campaign name sanitation and connection initialization separately.
+- **JK2SP, JK3SP** · partial · `player.campaign-userinfo.sp.owner1` · `src/game/Game_local.cpp:idGameLocal::SetUserInfo`. Session map setup and CVAR_USERINFO changes call SetUserInfo. It stores the local dictionary and suffixes numeric names, while MPModCleanName is MP-only. Full ClientCleanName parity unverified.
 
 ### Implementation player-cartwheel-input
 
@@ -1415,22 +1415,23 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Choose ground, flight or hover movement](#scope-player-flight-dispatch)
 
-- **JK2SP** · open. Review MT_FLYSWIM and vehicleModel selection against native NPC movement. DriveATST alone does not establish solver dispatch.
-- **JK3SP** · partial · `player.flight-dispatch.sp.owner1` · `src/game/jkx/vehicle/Mount.cpp:jkxMount::ProcessMoveCommandsJK3`. RunPrePhysics dispatches ProcessMoveCommandsJK3. A speeder uses HoverSupport while grounded mounts resume normal movement. This does not cover fighters or all NPC flight modes.
+- **JK2SP** · partial · `player.flight-dispatch.sp.owner1` · `src/game/jkx/ai/ImperialProbe.cpp:jkxImperialProbe::Spawn`. Imperial Probe Spawn selects MOVETYPE_FLY for JK2SP. This covers a flying actor through native movement. G_PilotXWing cheat dispatch and all PM_SetSpecialMoveValues cases are not reproduced here.
+- **JK3SP** · partial · `player.flight-dispatch.sp.owner2` · `src/game/jkx/vehicle/Mount.cpp:jkxMount::ProcessMoveCommandsJK3`. RunPrePhysics dispatches ProcessMoveCommandsJK3. A speeder uses HoverSupport while grounded mounts resume normal movement. This does not cover fighters or all NPC flight modes.
 - **JK3MP** · blocked. BeginMove operates on MP players. Non-player vehicle hover and fighter dispatch depend on unported MP vehicles.
 
 ### Implementation player-hazard-loop
 
 [Select looping hazard audio](#scope-player-hazard-loop)
 
-- **JK2SP, JK3SP** · open. The retail G_SetClientSound hook is empty in SP. Check native liquid and other loop emitters before asserting deliberate silence.
-- **JK2MP, JK3MP** · open. UpdateLiquid emits transition sounds. Verify a continuous slime or lava loop in addition to entry sounds and Academy hacking or medical loop priority.
+- **JK2SP, JK3SP** · blocked. Both the G_SetClientSound fry loop and its end-frame call are commented out in campaign code. No active retail loop to reconcile. JKX UpdateLiquid entry and exit cues represent other decisions.
+- **JK2MP** · missing. G_SetClientSound assigns a continuous fry loop while immersed in lava or slime. UpdateLiquid fires transition sounds and supplies no corresponding held hazard loop.
+- **JK3MP** · missing. No MP loop arbitration for hacking, med healing, supplies and submerged hazards. UpdateLiquid transition cues cannot sustain or prioritize these sounds.
 
 ### Implementation player-limb-ik
 
 [Drive a limb to a constrained target](#scope-player-limb-ik)
 
-- **JK3SP, JK3MP** · open. Native joint transforms and walk IK provide limb infrastructure. No verified arm-target caller for the held-actor or constrained-arm cases has been mapped.
+- **JK3SP, JK3MP** · blocked. Retail IK requires a held-by entity and a bolt target. No heldByClient relationship drives an arm target in this variant. Walking IK and static grip attachments do not supply that relationship.
 
 ### Implementation player-monster-capture
 
@@ -1460,7 +1461,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Build the multiplayer torso and head pose](#scope-player-network-pose)
 
-- **JK2MP, JK3MP** · open. UpdateAnimState plays channel clips on networked bodies. Check model-axis swing, neck and spine overrides separately from gait animation.
+- **JK2MP, JK3MP** · partial · `player.network-pose.mp.owner1` · `src/game/Player.cpp:idPlayer::AdjustBodyAngles`. ClientPredictionThink calls AdjustBodyAngles. MP bypasses the SP player_body branch, blending legsYaw into the hip joint with optional movement lean. Full neck, spine and NPC pose parity unverified.
 
 ### Implementation player-pose-bounds
 
@@ -1479,13 +1480,14 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Select matching turn poses](#scope-player-turn-pose)
 
-- **JK2SP, JK3SP** · open. UpdateAnimState switches stand and move clips. Confirm yaw-dependent matching turn substitutions before counting PM_GetTurnAnim.
+- **JK2SP, JK3SP** · missing. The SP player_body branch of AdjustBodyAngles rotates the root toward movement and returns before native turn flags. UpdateAnimState does not select retail standing turn clips on stationary yaw changes.
 
 ### Implementation player-use-repeat
 
 [Debounce held use commands](#scope-player-use-repeat)
 
-- **JK2SP, JK2MP, JK3SP, JK3MP** · open. Native use impulses and repeated action handling have different entry points. Locate the held-button cooldown and release path before assigning PM_Use.
+- **JK2SP, JK3SP** · partial · `player.use-repeat.sp.owner1` · `src/game/Player.cpp:idPlayer::UpdateWeapon`. UpdateWeapon sends BUTTON_USE rising edges to controls and usable actors and sustained activation to floor stations. This differs from a shared PM_Use repeat deadline.
+- **JK2MP, JK3MP** · missing. UpdateWeapon gates the BUTTON_USE actor and control path behind SP. MP holdable impulses and the bot inventory deadline do not emit the timed PM_Use interaction.
 
 ### Implementation player-walk-classification
 

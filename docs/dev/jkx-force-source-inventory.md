@@ -781,7 +781,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Grant a campaign holocron rank](#scope-force-holocron-grant)
 
-- **JK2SP, JK3SP** · open. Arsenal pickups and Force spawn ranks do not prove an authored holocron grant. Verify map class conversion and pickup-time rank assignment.
+- **JK2SP, JK3SP** · missing. Neither native pickup conversion nor campaign grant dispatch supplies a tagged Holocron rank pickup. Initial Force loadout does not compare the pickup count against the current power level.
 
 ### Implementation force-lightning-pose
 
