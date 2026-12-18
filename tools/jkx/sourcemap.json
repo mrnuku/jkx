@@ -1118269,8 +1118269,19 @@
         "jk3mp": {
           "reference": "jkx-combat-source-inventory.md#review-combat-arm-injury",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_BreakArm. G_Damage with g_armBreakage sums hand and arm damage to 80, checks right before left and clears injury through G_BreakArm on death. MP injury handling lacks a persistent brokenLimbs mask and G_BreakArm clearing and offhand suppression. A lethal sever cannot restore an arm on a living player.",
+              "evidence": "jkx-combat-source-inventory.md#review-combat-arm-injury",
+              "bindings": {
+                "game/g_client.c:G_BreakArm": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Damage and MP state updates expose health and armor, without separate hand-plus-arm damage accumulators, the g_armBreakage switch or a broken-limb transition at 80. Death dismemberment cannot affect a surviving player's aim.",
+              "evidence": "jkx-combat-source-inventory.md#review-combat-arm-injury"
+            },
             "behavior": {
               "result": "missing",
               "notes": "MP injury handling lacks a persistent brokenLimbs mask and G_BreakArm clearing and offhand suppression. A lethal sever cannot restore an arm on a living player.",
@@ -1118302,8 +1118313,19 @@
         "jk2sp": {
           "reference": "jkx-combat-source-inventory.md#review-combat-campaign-score",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "AddScore. Outcast g_combat credits kills and subtracts penalties from client score. AI death announces the kill and checks objectives. No SP client score award or penalty equivalent to AddScore was found. PlayerDeath scoring belongs to MP.",
+              "evidence": "jkx-combat-source-inventory.md#review-combat-campaign-score",
+              "bindings": {
+                "game/g_combat.cpp:AddScore": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "AI death notifies objectives and RecordOpponentDeath handles duelist response. Neither transfers credit or a penalty into an SP client score. Multiplayer PlayerDeath scoring is outside these campaign callers.",
+              "evidence": "jkx-combat-source-inventory.md#review-combat-campaign-score"
+            },
             "behavior": {
               "result": "missing",
               "notes": "AI death announces the kill and checks objectives. No SP client score award or penalty equivalent to AddScore was found. PlayerDeath scoring belongs to MP.",
@@ -1118331,8 +1118353,19 @@
         "jk3sp": {
           "reference": "jkx-combat-source-inventory.md#review-combat-campaign-score",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "AddScore. Academy SP target_score and deaths feed the persistent AddScore path. AI death announces the kill and checks objectives. No SP client score award or penalty equivalent to AddScore was found. PlayerDeath scoring belongs to MP.",
+              "evidence": "jkx-combat-source-inventory.md#review-combat-campaign-score",
+              "bindings": {
+                "game/g_combat.cpp:AddScore": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "AI death notifies objectives and RecordOpponentDeath handles duelist response. Neither transfers credit or a penalty into an SP client score. Multiplayer PlayerDeath scoring is outside these campaign callers.",
+              "evidence": "jkx-combat-source-inventory.md#review-combat-campaign-score"
+            },
             "behavior": {
               "result": "missing",
               "notes": "AI death announces the kill and checks objectives. No SP client score award or penalty equivalent to AddScore was found. PlayerDeath scoring belongs to MP.",
@@ -1123179,8 +1123212,19 @@
         "jk2mp": {
           "reference": "jkx-combat-source-inventory.md#review-combat-death-pose",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_PickDeathAnim. Outcast player_die requests G_PickDeathAnim before checking dismemberment. Player Killed enters ragdoll or the native death path. UpdateAnimState delegates dead MP players to idActor without Raven hit-specific and interrupted-action death selection.",
+              "evidence": "jkx-combat-source-inventory.md#review-combat-death-pose",
+              "bindings": {
+                "game/g_combat.c:G_PickDeathAnim": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The network death path in UpdateAnimState exits to idActor before BodyLegClip selection. Killed and ragdoll activation supply no pre-playback choice keyed to hit location or the interrupted move.",
+              "evidence": "jkx-combat-source-inventory.md#review-combat-death-pose"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Player Killed enters ragdoll or the native death path. UpdateAnimState delegates dead MP players to idActor without Raven hit-specific and interrupted-action death selection.",
@@ -1123222,8 +1123266,20 @@
         "jk3mp": {
           "reference": "jkx-combat-source-inventory.md#review-combat-death-pose",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_PickDeathAnim, G_CheckSpecialDeathAnim. Academy G_CheckSpecialDeathAnim and G_PickDeathAnim select the death pose before playback. Player Killed enters ragdoll or the native death path. UpdateAnimState delegates dead MP players to idActor without Raven hit-specific and interrupted-action death selection.",
+              "evidence": "jkx-combat-source-inventory.md#review-combat-death-pose",
+              "bindings": {
+                "game/g_combat.c:G_PickDeathAnim": [],
+                "game/g_combat.c:G_CheckSpecialDeathAnim": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The network death path in UpdateAnimState exits to idActor before BodyLegClip selection. Killed and ragdoll activation supply no pre-playback choice keyed to hit location or the interrupted move.",
+              "evidence": "jkx-combat-source-inventory.md#review-combat-death-pose"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Player Killed enters ragdoll or the native death path. UpdateAnimState delegates dead MP players to idActor without Raven hit-specific and interrupted-action death selection.",
@@ -1125163,8 +1125219,19 @@
         "jk2sp": {
           "reference": "jkx-combat-source-inventory.md#review-combat-ledge-dive",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_CheckLedgeDive. Outcast death checks 128 units along velocity and saber impulses probe 72 along push direction. Damage applies knockback and Killed selects the death response without probing alternative ledge destinations or redirecting the lethal impulse as G_CheckLedgeDive does.",
+              "evidence": "jkx-combat-source-inventory.md#review-combat-ledge-dive",
+              "bindings": {
+                "game/g_combat.cpp:G_CheckLedgeDive": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Damage and Killed consume the incoming impulse directly. No alternate drop search ahead of the dying actor or along saber push redirects the launch. Ordinary collision after knockback cannot supply that earlier choice.",
+              "evidence": "jkx-combat-source-inventory.md#review-combat-ledge-dive"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Damage applies knockback and Killed selects the death response without probing alternative ledge destinations or redirecting the lethal impulse as G_CheckLedgeDive does.",
@@ -1125192,8 +1125259,19 @@
         "jk3sp": {
           "reference": "jkx-combat-source-inventory.md#review-combat-ledge-dive",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_CheckLedgeDive. Academy SP g_combat and wp_saber call G_CheckLedgeDive with distinct velocity and push probes. Damage applies knockback and Killed selects the death response without probing alternative ledge destinations or redirecting the lethal impulse as G_CheckLedgeDive does.",
+              "evidence": "jkx-combat-source-inventory.md#review-combat-ledge-dive",
+              "bindings": {
+                "game/g_combat.cpp:G_CheckLedgeDive": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Damage and Killed consume the incoming impulse directly. No alternate drop search ahead of the dying actor or along saber push redirects the launch. Ordinary collision after knockback cannot supply that earlier choice.",
+              "evidence": "jkx-combat-source-inventory.md#review-combat-ledge-dive"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Damage applies knockback and Killed selects the death response without probing alternative ledge destinations or redirecting the lethal impulse as G_CheckLedgeDive does.",
@@ -1131704,8 +1131782,19 @@
         "jk3mp": {
           "reference": "jkx-combat-source-inventory.md#review-combat-siege-heavy-melee",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_HeavyMelee. G_HeavyMelee requires GT_SIEGE and a valid class flag for melee damage exceptions and dismemberment eligibility. The Siege loadout and melee attack paths have no CFL_HEAVYMELEE eligibility query for the class-specific damage and dismemberment exceptions.",
+              "evidence": "jkx-combat-source-inventory.md#review-combat-siege-heavy-melee",
+              "bindings": {
+                "game/g_combat.c:G_HeavyMelee": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The JK3MP WeaponMelee path and damage checks consume no CFL_HEAVYMELEE class permission. Siege equipment assignment alone cannot authorize the class exception.",
+              "evidence": "jkx-combat-source-inventory.md#review-combat-siege-heavy-melee"
+            },
             "behavior": {
               "result": "missing",
               "notes": "The Siege loadout and melee attack paths have no CFL_HEAVYMELEE eligibility query for the class-specific damage and dismemberment exceptions.",
@@ -1158559,8 +1158648,19 @@
         "jk2sp": {
           "reference": "jkx-player-source-inventory.md#review-player-fatal-fall",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "PM_FallToDeath. Ground loss can call PM_FallToDeath before impact. Move calls CrashLand after displacement. Airborne pose selection and shallow-step probing do not initiate PM_FallToDeath before landing.",
+              "evidence": "jkx-player-source-inventory.md#review-player-fatal-fall",
+              "bindings": {
+                "game/bg_pmove.cpp:PM_FallToDeath": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Move chooses airborne presentation and evaluates CrashLand after physics. No pre-impact fatality request follows ground loss. The d9b61956d StartFallingToDeath timer is selected by Academy MP map volumes.",
+              "evidence": "jkx-player-source-inventory.md#review-player-fatal-fall"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Move calls CrashLand after displacement. Airborne pose selection and shallow-step probing do not initiate PM_FallToDeath before landing.",
@@ -1158588,8 +1158688,20 @@
         "jk3sp": {
           "reference": "jkx-player-source-inventory.md#review-player-fatal-fall",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "PM_FallToDeath, PM_RocketeersAvoidDangerousFalls. PM_RocketeersAvoidDangerousFalls can intervene before PM_FallToDeath. Move calls CrashLand after displacement. Airborne pose selection and shallow-step probing do not initiate PM_FallToDeath before landing.",
+              "evidence": "jkx-player-source-inventory.md#review-player-fatal-fall",
+              "bindings": {
+                "game/bg_pmove.cpp:PM_FallToDeath": [],
+                "game/bg_pmove.cpp:PM_RocketeersAvoidDangerousFalls": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Move chooses airborne presentation and evaluates CrashLand after physics. No pre-impact fatality request follows ground loss. The d9b61956d StartFallingToDeath timer is selected by Academy MP map volumes.",
+              "evidence": "jkx-player-source-inventory.md#review-player-fatal-fall"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Move calls CrashLand after displacement. Airborne pose selection and shallow-step probing do not initiate PM_FallToDeath before landing.",
@@ -1160785,8 +1160897,19 @@
         "jk2sp": {
           "reference": "jkx-player-source-inventory.md#review-player-idle-variation",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_CheckClientIdle. G_CheckClientIdle filters player input and camera state in client processing. UpdateAnimState returns to an equipment stance on inactivity. No G_CheckClientIdle delayed random variation with command interruption was found in the player loop.",
+              "evidence": "jkx-player-source-inventory.md#review-player-idle-variation",
+              "bindings": {
+                "game/g_active.cpp:G_CheckClientIdle": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "UpdateAnimState falls back to BodyLegClip equipment stances when motion stops. No idle deadline with random clip selection and input-driven cancellation spans client frames there.",
+              "evidence": "jkx-player-source-inventory.md#review-player-idle-variation"
+            },
             "behavior": {
               "result": "missing",
               "notes": "UpdateAnimState returns to an equipment stance on inactivity. No G_CheckClientIdle delayed random variation with command interruption was found in the player loop.",
@@ -1160814,8 +1160937,19 @@
         "jk3sp": {
           "reference": "jkx-player-source-inventory.md#review-player-idle-variation",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_CheckClientIdle. G_CheckClientIdle filters zoom and animation state after movement. UpdateAnimState returns to an equipment stance on inactivity. No G_CheckClientIdle delayed random variation with command interruption was found in the player loop.",
+              "evidence": "jkx-player-source-inventory.md#review-player-idle-variation",
+              "bindings": {
+                "game/g_active.cpp:G_CheckClientIdle": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "UpdateAnimState falls back to BodyLegClip equipment stances when motion stops. No idle deadline with random clip selection and input-driven cancellation spans client frames there.",
+              "evidence": "jkx-player-source-inventory.md#review-player-idle-variation"
+            },
             "behavior": {
               "result": "missing",
               "notes": "UpdateAnimState returns to an equipment stance on inactivity. No G_CheckClientIdle delayed random variation with command interruption was found in the player loop.",
@@ -1160834,8 +1160968,19 @@
         "jk3mp": {
           "reference": "jkx-player-source-inventory.md#review-player-idle-variation",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_CheckClientIdle. G_CheckClientIdle checks spectator eligibility and requests a held idle through G_SetAnim. UpdateAnimState returns to an equipment stance on inactivity. No G_CheckClientIdle delayed random variation with command interruption was found in the player loop.",
+              "evidence": "jkx-player-source-inventory.md#review-player-idle-variation",
+              "bindings": {
+                "game/g_active.c:G_CheckClientIdle": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "UpdateAnimState falls back to BodyLegClip equipment stances when motion stops. No idle deadline with random clip selection and input-driven cancellation spans client frames there.",
+              "evidence": "jkx-player-source-inventory.md#review-player-idle-variation"
+            },
             "behavior": {
               "result": "missing",
               "notes": "UpdateAnimState returns to an equipment stance on inactivity. No G_CheckClientIdle delayed random variation with command interruption was found in the player loop.",
@@ -1160864,8 +1161009,19 @@
         "jk2sp": {
           "reference": "jkx-player-source-inventory.md#review-player-item-gaze",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_FindLookItem. Client processing falls back to G_FindLookItem when choosing a look target. UpdatePlayerLookEnemy picks combat targets. Neither it nor AdjustBodyAngles falls back to G_FindLookItem for nearby pickups.",
+              "evidence": "jkx-player-source-inventory.md#review-player-item-gaze",
+              "bindings": {
+                "game/g_active.cpp:G_FindLookItem": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "UpdatePlayerLookEnemy and AdjustBodyAngles have enemy and view-angle inputs. No nearby eligible pickup search supplies a fallback gaze target after enemy selection fails.",
+              "evidence": "jkx-player-source-inventory.md#review-player-item-gaze"
+            },
             "behavior": {
               "result": "missing",
               "notes": "UpdatePlayerLookEnemy picks combat targets. Neither it nor AdjustBodyAngles falls back to G_FindLookItem for nearby pickups.",
@@ -1160893,8 +1161049,19 @@
         "jk3sp": {
           "reference": "jkx-player-source-inventory.md#review-player-item-gaze",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_FindLookItem. G_FindLookItem supplies newLookTarget during Academy client processing. UpdatePlayerLookEnemy picks combat targets. Neither it nor AdjustBodyAngles falls back to G_FindLookItem for nearby pickups.",
+              "evidence": "jkx-player-source-inventory.md#review-player-item-gaze",
+              "bindings": {
+                "game/g_active.cpp:G_FindLookItem": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "UpdatePlayerLookEnemy and AdjustBodyAngles have enemy and view-angle inputs. No nearby eligible pickup search supplies a fallback gaze target after enemy selection fails.",
+              "evidence": "jkx-player-source-inventory.md#review-player-item-gaze"
+            },
             "behavior": {
               "result": "missing",
               "notes": "UpdatePlayerLookEnemy picks combat targets. Neither it nor AdjustBodyAngles falls back to G_FindLookItem for nearby pickups.",
@@ -1160950,8 +1161117,19 @@
         "jk3sp": {
           "reference": "jkx-player-source-inventory.md#review-player-jetpack-pose",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "PM_JetPackAnim. PM_JetPackAnim compares lateral and forward speed while protecting a current Force jump. RocketTrooper flight controls NPC physics. Player leg selection has no PM_JetPackAnim comparison of horizontal velocity axes or protected jump exception.",
+              "evidence": "jkx-player-source-inventory.md#review-player-jetpack-pose",
+              "bindings": {
+                "game/bg_pmove.cpp:PM_JetPackAnim": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "UpdateAnimState chooses an air clip or BodyLegClip without comparing jetpack forward and side velocity or preserving an active Force jump against that selection. Rocket-trooper flight targets NPCs.",
+              "evidence": "jkx-player-source-inventory.md#review-player-jetpack-pose"
+            },
             "behavior": {
               "result": "missing",
               "notes": "RocketTrooper flight controls NPC physics. Player leg selection has no PM_JetPackAnim comparison of horizontal velocity axes or protected jump exception.",
@@ -1160970,9 +1161148,24 @@
         "jk3mp": {
           "reference": "jkx-player-source-inventory.md#scope-player-jetpack-pose",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "PmoveSingle. UpdateAnimState chooses an air clip or BodyLegClip without comparing jetpack forward and side velocity or preserving an active Force jump against that selection.",
+              "evidence": "jkx-player-source-inventory.md#scope-player-jetpack-pose",
+              "bindings": {
+                "game/bg_pmove.c:PmoveSingle": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "Rocket-trooper flight targets NPCs.",
+              "evidence": "jkx-player-source-inventory.md#scope-player-jetpack-pose"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "PmoveSingle handles PM_JETPACK directly. Right and left commands take precedence over forward and back when continuing the airborne legs pose. Retail g_active selects PM_JETPACK and PmoveSingle continues lateral-first flight poses. PlayerAnimation instead calls JumpPose for timed predicted jumpMove clips (abc7b9e54). The MP command and prediction state lack an active jetpack mode to drive sustained directional poses. Campaign rocket troopers are separate.",
+              "evidence": "jkx-player-source-inventory.md#scope-player-jetpack-pose"
+            }
           },
           "source": [
             "game/bg_pmove.c:PmoveSingle"
@@ -1161014,8 +1161207,19 @@
         "jk3sp": {
           "reference": "jkx-player-source-inventory.md#review-player-jump-attack-hull",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_FixMins. G_CheckClampUcmd changes mins for BOTH_JUMPATTACK6 and G_FixMins retries recovery. CheckDuck and TryRoll adjust crouch or roll clearance. They do not raise and later restore the lower hull for the dual jump animation as G_FixMins requires.",
+              "evidence": "jkx-player-source-inventory.md#review-player-jump-attack-hull",
+              "bindings": {
+                "game/g_active.cpp:G_FixMins": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "BOTH_JUMPATTACK6 has a saber move binding. MovementHullHeight and CheckDuck change standing or crouch dimensions without lifting the hull bottom for that clip or retrying restoration against obstructions.",
+              "evidence": "jkx-player-source-inventory.md#review-player-jump-attack-hull"
+            },
             "behavior": {
               "result": "missing",
               "notes": "CheckDuck and TryRoll adjust crouch or roll clearance. They do not raise and later restore the lower hull for the dual jump animation as G_FixMins requires.",
@@ -1161034,8 +1161238,20 @@
         "jk3mp": {
           "reference": "jkx-player-source-inventory.md#review-player-jump-attack-hull",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "PM_CheckDualForwardJumpDuck, PM_CheckFixMins. PM_CheckDualForwardJumpDuck and PM_CheckFixMins handle the predicted attack hull. CheckDuck and TryRoll adjust crouch or roll clearance. They do not raise and later restore the lower hull for the dual jump animation as G_FixMins requires.",
+              "evidence": "jkx-player-source-inventory.md#review-player-jump-attack-hull",
+              "bindings": {
+                "game/bg_pmove.c:PM_CheckDualForwardJumpDuck": [],
+                "game/bg_pmove.c:PM_CheckFixMins": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "BOTH_JUMPATTACK6 has a saber move binding. MovementHullHeight and CheckDuck change standing or crouch dimensions without lifting the hull bottom for that clip or retrying restoration against obstructions.",
+              "evidence": "jkx-player-source-inventory.md#review-player-jump-attack-hull"
+            },
             "behavior": {
               "result": "missing",
               "notes": "CheckDuck and TryRoll adjust crouch or roll clearance. They do not raise and later restore the lower hull for the dual jump animation as G_FixMins requires.",
@@ -1161065,8 +1161281,19 @@
         "jk2sp": {
           "reference": "jkx-player-source-inventory.md#review-player-lean-eligibility",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "PM_UpdateViewAngles. PM_UpdateViewAngles handles lateral lean offsets and debounce inline. The velocity-driven body tilt in AdjustBodyAngles has no use-plus-strafe lean request or interrupted dodge admission in the campaign input path.",
+              "evidence": "jkx-player-source-inventory.md#review-player-lean-eligibility",
+              "bindings": {
+                "game/bg_pangles.cpp:PM_UpdateViewAngles": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The view and AdjustBodyAngles paths apply motion tilt. BUTTON_USE reaches UpdateWeapon interaction, without a lateral lean offset, permission check and debounce feeding the view.",
+              "evidence": "jkx-player-source-inventory.md#review-player-lean-eligibility"
+            },
             "behavior": {
               "result": "missing",
               "notes": "The velocity-driven body tilt in AdjustBodyAngles has no use-plus-strafe lean request or interrupted dodge admission in the campaign input path.",
@@ -1161094,8 +1161321,19 @@
         "jk3sp": {
           "reference": "jkx-player-source-inventory.md#review-player-lean-eligibility",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_OkayToLean. G_OkayToLean receives different interruption permissions from view and saber callers. The velocity-driven body tilt in AdjustBodyAngles has no use-plus-strafe lean request or interrupted dodge admission in the campaign input path.",
+              "evidence": "jkx-player-source-inventory.md#review-player-lean-eligibility",
+              "bindings": {
+                "game/bg_pangles.cpp:G_OkayToLean": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The view and AdjustBodyAngles paths apply motion tilt. BUTTON_USE reaches UpdateWeapon interaction, without a lateral lean offset, permission check and debounce feeding the view.",
+              "evidence": "jkx-player-source-inventory.md#review-player-lean-eligibility"
+            },
             "behavior": {
               "result": "missing",
               "notes": "The velocity-driven body tilt in AdjustBodyAngles has no use-plus-strafe lean request or interrupted dodge admission in the campaign input path.",
@@ -1164422,8 +1164660,19 @@
         "jk3mp": {
           "reference": "jkx-player-source-inventory.md#review-player-mp-runwalk-fix",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "BG_AreRunWalkAnimsFixed. BG_AreRunWalkAnimsFixed reads g_fixRunWalkAnims on the server and CS_LEGACY_FIXES on clients for non-saber locomotion. BodyLegClip uses available converted clips. No server-advertised BG_AreRunWalkAnimsFixed option selects matching local and remote playback.",
+              "evidence": "jkx-player-source-inventory.md#review-player-mp-runwalk-fix",
+              "bindings": {
+                "game/bg_pmove.c:BG_AreRunWalkAnimsFixed": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "BodyLegClip uses local asset and movement state. Neither the MP simulation nor its client state carries a g_fixRunWalkAnims choice equivalent to the replicated CS_LEGACY_FIXES selection.",
+              "evidence": "jkx-player-source-inventory.md#review-player-mp-runwalk-fix"
+            },
             "behavior": {
               "result": "missing",
               "notes": "BodyLegClip uses available converted clips. No server-advertised BG_AreRunWalkAnimsFixed option selects matching local and remote playback.",
@@ -1164464,8 +1164713,19 @@
         "jk2mp": {
           "reference": "jkx-player-source-inventory.md#review-player-mp-taunt",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "PM_Animate. PM_Animate checks BUTTON_GESTURE, timers and hand extension before EV_TAUNT. SetEmote can carry a native PE_TAUNT request but the JKX player animator lacks Raven gesture admission and clip choice. NPC Jedi gestures are separate.",
+              "evidence": "jkx-player-source-inventory.md#review-player-mp-taunt",
+              "bindings": {
+                "game/bg_pmove.c:PM_Animate": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "SetEmote can carry PE_TAUNT, but the Outcast MP player path does not turn held gesture input, hand extension and animation timers into EV_TAUNT.",
+              "evidence": "jkx-player-source-inventory.md#review-player-mp-taunt"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SetEmote can carry a native PE_TAUNT request but the JKX player animator lacks Raven gesture admission and clip choice. NPC Jedi gestures are separate.",
@@ -1164484,8 +1164744,19 @@
         "jk3sp": {
           "reference": "jkx-player-source-inventory.md#review-player-mp-taunt",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_SetTauntAnim. G_SetTauntAnim handles commands including bow, meditate and flourish. SetEmote can carry a native PE_TAUNT request but the JKX player animator lacks Raven gesture admission and clip choice. NPC Jedi gestures are separate.",
+              "evidence": "jkx-player-source-inventory.md#review-player-mp-taunt",
+              "bindings": {
+                "game/g_cmds.cpp:G_SetTauntAnim": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "SetEmote only transports an emote. No Academy campaign command selection for bow, meditation or flourish reaches UpdateAnimState. Jedi NPC taunts run separately.",
+              "evidence": "jkx-player-source-inventory.md#review-player-mp-taunt"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SetEmote can carry a native PE_TAUNT request but the JKX player animator lacks Raven gesture admission and clip choice. NPC Jedi gestures are separate.",
@@ -1164504,8 +1164775,19 @@
         "jk3mp": {
           "reference": "jkx-player-source-inventory.md#review-player-mp-taunt",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_SetTauntAnim. G_SetTauntAnim checks movement and mode before accepting the selected request. SetEmote can carry a native PE_TAUNT request but the JKX player animator lacks Raven gesture admission and clip choice. NPC Jedi gestures are separate.",
+              "evidence": "jkx-player-source-inventory.md#review-player-mp-taunt",
+              "bindings": {
+                "game/g_active.c:G_SetTauntAnim": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "PE_TAUNT handling lacks the Academy MP movement and mode tests that admit a requested gesture and choose its clip before playback.",
+              "evidence": "jkx-player-source-inventory.md#review-player-mp-taunt"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SetEmote can carry a native PE_TAUNT request but the JKX player animator lacks Raven gesture admission and clip choice. NPC Jedi gestures are separate.",
@@ -1167290,8 +1167572,19 @@
         "jk3mp": {
           "reference": "jkx-player-source-inventory.md#review-player-paired-holds",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "BG_InGrappleMove. BG_InGrappleMove gates command processing and partner eligibility in w_saber. The network saber lock pose is separate. No MP grapple pair state protects the BG_InGrappleMove attacker and victim channels.",
+              "evidence": "jkx-player-source-inventory.md#review-player-paired-holds",
+              "bindings": {
+                "game/bg_panimate.c:BG_InGrappleMove": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "SaberMoveController paired deadlines serve story grapples. The MP melee and saber-lock paths have no equivalent grapple partner state to restrict both participants' commands while a paired move runs.",
+              "evidence": "jkx-player-source-inventory.md#review-player-paired-holds"
+            },
             "behavior": {
               "result": "missing",
               "notes": "The network saber lock pose is separate. No MP grapple pair state protects the BG_InGrappleMove attacker and victim channels.",
@@ -1168019,8 +1168312,19 @@
         "jk2sp": {
           "reference": "jkx-player-source-inventory.md#review-player-push-command",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "BG_AddPushVecToUcmd. BG_AddPushVecToUcmd transforms a pending push before movement. MovePlayer subtracts and restores mover pushVelocity, while damage applies velocity directly. Neither projects the timed pushVec into forward and right command components.",
+              "evidence": "jkx-player-source-inventory.md#review-player-push-command",
+              "bindings": {
+                "game/g_active.cpp:BG_AddPushVecToUcmd": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "GetPushedLinearVelocity feeds platform-relative motion and bobbing. The movement input path lacks the timed push-vector projection into forward and right commands before running player physics.",
+              "evidence": "jkx-player-source-inventory.md#review-player-push-command"
+            },
             "behavior": {
               "result": "missing",
               "notes": "MovePlayer subtracts and restores mover pushVelocity, while damage applies velocity directly. Neither projects the timed pushVec into forward and right command components.",
@@ -1168048,8 +1168352,19 @@
         "jk3sp": {
           "reference": "jkx-player-source-inventory.md#review-player-push-command",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "BG_AddPushVecToUcmd. BG_AddPushVecToUcmd projects onto the current movement axes and expires the request. MovePlayer subtracts and restores mover pushVelocity, while damage applies velocity directly. Neither projects the timed pushVec into forward and right command components.",
+              "evidence": "jkx-player-source-inventory.md#review-player-push-command",
+              "bindings": {
+                "game/g_active.cpp:BG_AddPushVecToUcmd": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "GetPushedLinearVelocity feeds platform-relative motion and bobbing. The movement input path lacks the timed push-vector projection into forward and right commands before running player physics.",
+              "evidence": "jkx-player-source-inventory.md#review-player-push-command"
+            },
             "behavior": {
               "result": "missing",
               "notes": "MovePlayer subtracts and restores mover pushVelocity, while damage applies velocity directly. Neither projects the timed pushVec into forward and right command components.",
@@ -1168068,8 +1168383,19 @@
         "jk3mp": {
           "reference": "jkx-player-source-inventory.md#review-player-push-command",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_AddPushVecToUcmd. G_AddPushVecToUcmd manipulates authoritative commands for the active push. MovePlayer subtracts and restores mover pushVelocity, while damage applies velocity directly. Neither projects the timed pushVec into forward and right command components.",
+              "evidence": "jkx-player-source-inventory.md#review-player-push-command",
+              "bindings": {
+                "game/g_active.c:G_AddPushVecToUcmd": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "GetPushedLinearVelocity feeds platform-relative motion and bobbing. The movement input path lacks the timed push-vector projection into forward and right commands before running player physics.",
+              "evidence": "jkx-player-source-inventory.md#review-player-push-command"
+            },
             "behavior": {
               "result": "missing",
               "notes": "MovePlayer subtracts and restores mover pushVelocity, while damage applies velocity directly. Neither projects the timed pushVec into forward and right command components.",
@@ -1168098,8 +1168424,19 @@
         "jk2sp": {
           "reference": "jkx-player-source-inventory.md#review-player-slope-poses",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "PM_AdjustStandAnimForSlope. PM_AdjustStandAnimForSlope compares foot traces during standing. The standing branch of BodyLegClip selects equipment stance. walkIK placement does not request or step down the Raven slope animation series.",
+              "evidence": "jkx-player-source-inventory.md#review-player-slope-poses",
+              "bindings": {
+                "game/bg_pmove.cpp:PM_AdjustStandAnimForSlope": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "BodyLegClip selects stationary equipment poses. Native walking IK adjusts joints without stepping among slope-specific standing clips according to the difference between foot traces.",
+              "evidence": "jkx-player-source-inventory.md#review-player-slope-poses"
+            },
             "behavior": {
               "result": "missing",
               "notes": "The standing branch of BodyLegClip selects equipment stance. walkIK placement does not request or step down the Raven slope animation series.",
@@ -1168127,8 +1168464,19 @@
         "jk3sp": {
           "reference": "jkx-player-source-inventory.md#review-player-slope-poses",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "PM_AdjustStandAnimForSlope. PM_AdjustStandAnimForSlope checks compatible actors and rate-limits changes. The standing branch of BodyLegClip selects equipment stance. walkIK placement does not request or step down the Raven slope animation series.",
+              "evidence": "jkx-player-source-inventory.md#review-player-slope-poses",
+              "bindings": {
+                "game/bg_pmove.cpp:PM_AdjustStandAnimForSlope": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "BodyLegClip selects stationary equipment poses. Native walking IK adjusts joints without stepping among slope-specific standing clips according to the difference between foot traces.",
+              "evidence": "jkx-player-source-inventory.md#review-player-slope-poses"
+            },
             "behavior": {
               "result": "missing",
               "notes": "The standing branch of BodyLegClip selects equipment stance. walkIK placement does not request or step down the Raven slope animation series.",
@@ -1168147,8 +1168495,20 @@
         "jk3mp": {
           "reference": "jkx-player-source-inventory.md#review-player-slope-poses",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "PM_AdjustStandAnimForSlope, PM_LegsSlopeBackTransition. PM_LegsSlopeBackTransition unwinds the standing adjustment selected by PM_AdjustStandAnimForSlope. The standing branch of BodyLegClip selects equipment stance. walkIK placement does not request or step down the Raven slope animation series.",
+              "evidence": "jkx-player-source-inventory.md#review-player-slope-poses",
+              "bindings": {
+                "game/bg_pmove.c:PM_AdjustStandAnimForSlope": [],
+                "game/bg_pmove.c:PM_LegsSlopeBackTransition": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "BodyLegClip selects stationary equipment poses. Native walking IK adjusts joints without stepping among slope-specific standing clips according to the difference between foot traces.",
+              "evidence": "jkx-player-source-inventory.md#review-player-slope-poses"
+            },
             "behavior": {
               "result": "missing",
               "notes": "The standing branch of BodyLegClip selects equipment stance. walkIK placement does not request or step down the Raven slope animation series.",
@@ -1168178,8 +1168538,19 @@
         "jk2sp": {
           "reference": "jkx-player-source-inventory.md#review-player-touch-dedup",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "ClientImpacts. ClientImpacts filters the campaign touch list before dispatch. SlideMove and CheckGround both call Collide directly. It signals touch per callback without the per-movement entity deduplication in ClientImpacts.",
+              "evidence": "jkx-player-source-inventory.md#review-player-touch-dedup",
+              "bindings": {
+                "game/g_active.cpp:ClientImpacts": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Physics_Player SlideMove and CheckGround invoke Collide directly. The touch signal has no per-command set of contacted entities suppressing repeated callbacks. Trigger overlap handling is independent.",
+              "evidence": "jkx-player-source-inventory.md#review-player-touch-dedup"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SlideMove and CheckGround both call Collide directly. It signals touch per callback without the per-movement entity deduplication in ClientImpacts.",
@@ -1168198,8 +1168569,19 @@
         "jk2mp": {
           "reference": "jkx-player-source-inventory.md#review-player-touch-dedup",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "ClientImpacts. ClientImpacts checks repeated entries in the MP movement result. SlideMove and CheckGround both call Collide directly. It signals touch per callback without the per-movement entity deduplication in ClientImpacts.",
+              "evidence": "jkx-player-source-inventory.md#review-player-touch-dedup",
+              "bindings": {
+                "game/g_active.c:ClientImpacts": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Physics_Player SlideMove and CheckGround invoke Collide directly. The touch signal has no per-command set of contacted entities suppressing repeated callbacks. Trigger overlap handling is independent.",
+              "evidence": "jkx-player-source-inventory.md#review-player-touch-dedup"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SlideMove and CheckGround both call Collide directly. It signals touch per callback without the per-movement entity deduplication in ClientImpacts.",
@@ -1168218,8 +1168600,19 @@
         "jk3sp": {
           "reference": "jkx-player-source-inventory.md#review-player-touch-dedup",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "ClientImpacts. ClientImpacts deduplicates solid contacts independently of G_TouchTriggersLerped. SlideMove and CheckGround both call Collide directly. It signals touch per callback without the per-movement entity deduplication in ClientImpacts.",
+              "evidence": "jkx-player-source-inventory.md#review-player-touch-dedup",
+              "bindings": {
+                "game/g_active.cpp:ClientImpacts": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Physics_Player SlideMove and CheckGround invoke Collide directly. The touch signal has no per-command set of contacted entities suppressing repeated callbacks. Trigger overlap handling is independent.",
+              "evidence": "jkx-player-source-inventory.md#review-player-touch-dedup"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SlideMove and CheckGround both call Collide directly. It signals touch per callback without the per-movement entity deduplication in ClientImpacts.",
@@ -1168238,8 +1168631,19 @@
         "jk3mp": {
           "reference": "jkx-player-source-inventory.md#review-player-touch-dedup",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "ClientImpacts. ClientImpacts handles movement contacts separately from G_TouchTriggers. SlideMove and CheckGround both call Collide directly. It signals touch per callback without the per-movement entity deduplication in ClientImpacts.",
+              "evidence": "jkx-player-source-inventory.md#review-player-touch-dedup",
+              "bindings": {
+                "game/g_active.c:ClientImpacts": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Physics_Player SlideMove and CheckGround invoke Collide directly. The touch signal has no per-command set of contacted entities suppressing repeated callbacks. Trigger overlap handling is independent.",
+              "evidence": "jkx-player-source-inventory.md#review-player-touch-dedup"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SlideMove and CheckGround both call Collide directly. It signals touch per callback without the per-movement entity deduplication in ClientImpacts.",
@@ -1179946,8 +1180350,19 @@
         "jk3mp": {
           "reference": "jkx-player-source-inventory.md#review-player-saber-gait",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "PM_Footsteps. Prediction uses style and holster state to choose ordinary or extended gait. BodyLegClip calls SaberGaitJK3 only in JK3SP. Network SaberStyle supplies dual and staff stance in UpdateAnimState but run and walk retain the generic path.",
+              "evidence": "jkx-player-source-inventory.md#review-player-saber-gait",
+              "bindings": {
+                "game/bg_pmove.c:PM_Footsteps": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The 866affc89 SaberGaitJK3 call in BodyLegClip is gated to JK3SP. Network SaberStyle selects ready stances without choosing the MP moving gait based on style and holster state.",
+              "evidence": "jkx-player-source-inventory.md#review-player-saber-gait"
+            },
             "behavior": {
               "result": "missing",
               "notes": "BodyLegClip calls SaberGaitJK3 only in JK3SP. Network SaberStyle supplies dual and staff stance in UpdateAnimState but run and walk retain the generic path.",
@@ -1180088,8 +1180503,19 @@
         "jk2mp": {
           "reference": "jkx-player-source-inventory.md#review-player-saber-speed",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "BG_AdjustClientSpeed. Apply attack slowdown to the command using shared prediction state. AdjustSpeed gates MovementSpeed on CampaignTitle. ForceSpeedScale and special launch impulses do not apply the MP directional saber attack speed limits.",
+              "evidence": "jkx-player-source-inventory.md#review-player-saber-speed",
+              "bindings": {
+                "game/bg_pmove.c:BG_AdjustClientSpeed": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "AdjustSpeed calls saber MovementSpeed only for a valid CampaignTitle. The MP ForceSpeedScale path from 38a6aae20 changes power speed without applying directional attack limits.",
+              "evidence": "jkx-player-source-inventory.md#review-player-saber-speed"
+            },
             "behavior": {
               "result": "missing",
               "notes": "AdjustSpeed gates MovementSpeed on CampaignTitle. ForceSpeedScale and special launch impulses do not apply the MP directional saber attack speed limits.",
@@ -1180136,8 +1180562,19 @@
         "jk3mp": {
           "reference": "jkx-player-source-inventory.md#review-player-saber-speed",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "BG_AdjustClientSpeed. Apply attack limits and per-hilt movement scaling. AdjustSpeed gates MovementSpeed on CampaignTitle. ForceSpeedScale and special launch impulses do not apply the MP directional saber attack speed limits.",
+              "evidence": "jkx-player-source-inventory.md#review-player-saber-speed",
+              "bindings": {
+                "game/bg_pmove.c:BG_AdjustClientSpeed": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "AdjustSpeed calls saber MovementSpeed only for a valid CampaignTitle. The MP ForceSpeedScale path from 38a6aae20 changes power speed without applying directional attack limits.",
+              "evidence": "jkx-player-source-inventory.md#review-player-saber-speed"
+            },
             "behavior": {
               "result": "missing",
               "notes": "AdjustSpeed gates MovementSpeed on CampaignTitle. ForceSpeedScale and special launch impulses do not apply the MP directional saber attack speed limits.",
@@ -1413118,9 +1413555,24 @@
         "jk3sp": {
           "reference": "jkx-combat-source-inventory.md#implementation-combat-body-drag",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "G_BodyDragUpdate. No held corpse link reaches the ragdoll update to maintain a drag attachment and break it at distance.",
+              "evidence": "jkx-combat-source-inventory.md#implementation-combat-body-drag",
+              "bindings": {
+                "game/g_main.cpp:G_BodyDragUpdate": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "A Force impulse is instantaneous and the debug entity dragger is outside campaign commands.",
+              "evidence": "jkx-combat-source-inventory.md#implementation-combat-body-drag"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "G_BodyDragUpdate - Ragdoll update checks the grab distance and breaks the victim link outside reach. G_BodyDragUpdate requires heldByClient and a valid dragger. No SP player corpse-grab linkage supplies the hand-to-torso constraint. Force displacement is a separate action.",
+              "evidence": "jkx-combat-source-inventory.md#implementation-combat-body-drag"
+            }
           },
           "source": [
             "game/g_main.cpp:G_BodyDragUpdate"
@@ -1418158,8 +1418610,20 @@
         "jk2sp": {
           "reference": "jkx-combat-source-inventory.md#implementation-combat-knockdown-entry",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_CheckKnockdown, G_Knockdown. G_CheckKnockdown - Check and apply knockdown before later get-up selection. G_CheckKnockdown accepts grounded humanoids hit by explosive or radius damage. Player and actor damage apply impulses without that fall-selection branch. Parry, staff and landing knockdowns have separate triggers.",
+              "evidence": "jkx-combat-source-inventory.md#implementation-combat-knockdown-entry",
+              "bindings": {
+                "game/g_combat.cpp:G_CheckKnockdown": [],
+                "game/g_combat.cpp:G_Knockdown": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The player and AI damage paths apply impulses without the grounded victim admission test for explosive knockdown in G_CheckKnockdown. Melee and saber knockdowns are separately initiated.",
+              "evidence": "jkx-combat-source-inventory.md#implementation-combat-knockdown-entry"
+            },
             "behavior": {
               "result": "missing",
               "notes": "G_CheckKnockdown accepts grounded humanoids hit by explosive or radius damage. Player and actor damage apply impulses without that fall-selection branch. Parry, staff and landing knockdowns have separate triggers.",
@@ -1420318,8 +1420782,23 @@
         "jk2sp": {
           "reference": "jkx-combat-source-inventory.md#implementation-combat-object-destruction",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "ExplodeDeath@1, ExplodeDeath@2, ExplodeDeath_Wait, GoExplodeDeath, ObjectDie. ExplodeDeath@1 - Handle object death and immediate or scheduled explosion callbacks. CeilingTurret::Killed fires targets only when a damaged model exists. Retail turret death otherwise calls ObjectDie to fire targets and free itself. The deferred cargo barrel callback also lacks an import.",
+              "evidence": "jkx-combat-source-inventory.md#implementation-combat-object-destruction",
+              "bindings": {
+                "game/g_combat.cpp:ExplodeDeath@1": [],
+                "game/g_combat.cpp:ExplodeDeath@2": [],
+                "game/g_combat.cpp:ExplodeDeath_Wait": [],
+                "game/g_combat.cpp:GoExplodeDeath": [],
+                "game/g_combat.cpp:ObjectDie": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "CeilingTurret::Killed checks turret_damaged_model before ActivateNamedTargets and then publishes state. Absent a wreck it skips the ObjectDie target-and-free path. No imported deferred cargo explosion supplies the other callback.",
+              "evidence": "jkx-combat-source-inventory.md#implementation-combat-object-destruction"
+            },
             "behavior": {
               "result": "missing",
               "notes": "CeilingTurret::Killed fires targets only when a damaged model exists. Retail turret death otherwise calls ObjectDie to fire targets and free itself. The deferred cargo barrel callback also lacks an import.",
@@ -1420342,9 +1420821,25 @@
         "jk2mp": {
           "reference": "jkx-combat-source-inventory.md#implementation-combat-object-destruction",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "ExplodeDeath, ObjectDie. The Outcast MP g_items call is commented out and no active assignment of ExplodeDeath was established.",
+              "evidence": "jkx-combat-source-inventory.md#implementation-combat-object-destruction",
+              "bindings": {
+                "game/g_combat.c:ExplodeDeath": [],
+                "game/g_combat.c:ObjectDie": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "Campaign turret callbacks cannot supply a missing MP caller. Treat reachability as unresolved.",
+              "evidence": "jkx-combat-source-inventory.md#implementation-combat-object-destruction"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "ExplodeDeath - Handle object death and immediate or scheduled explosion callbacks. ExplodeDeath calls ObjectDie, but the g_items invocation is commented out and no active JK2MP callback assignment was found. Campaign breakables are separate.",
+              "evidence": "jkx-combat-source-inventory.md#implementation-combat-object-destruction"
+            }
           },
           "source": [
             "game/g_combat.c:ExplodeDeath",
@@ -1420359,9 +1420854,28 @@
         "jk3sp": {
           "reference": "jkx-combat-source-inventory.md#implementation-combat-object-destruction",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "ExplodeDeath@1, ExplodeDeath@2, ExplodeDeath_Wait, GoExplodeDeath, ObjectDie. The converter has no object_cargo_barrel1 spawner binding for ExplodeDeath_Wait.",
+              "evidence": "jkx-combat-source-inventory.md#implementation-combat-object-destruction",
+              "bindings": {
+                "game/g_combat.cpp:ExplodeDeath@1": [],
+                "game/g_combat.cpp:ExplodeDeath@2": [],
+                "game/g_combat.cpp:ExplodeDeath_Wait": [],
+                "game/g_combat.cpp:GoExplodeDeath": [],
+                "game/g_combat.cpp:ObjectDie": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "The Outcast-only CeilingTurret path also cannot receive Academy object death.",
+              "evidence": "jkx-combat-source-inventory.md#implementation-combat-object-destruction"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "ExplodeDeath@1 - Handle object death and immediate or scheduled explosion callbacks. SP_object_cargo_barrel1 assigns ExplodeDeath_Wait, but the converter does not emit that spawner. CeilingTurret rejects Academy, blocking the alternate turret ObjectDie caller.",
+              "evidence": "jkx-combat-source-inventory.md#implementation-combat-object-destruction"
+            }
           },
           "source": [
             "game/g_combat.cpp:ExplodeDeath@1",
@@ -1420379,9 +1420893,25 @@
         "jk3mp": {
           "reference": "jkx-combat-source-inventory.md#implementation-combat-object-destruction",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "ExplodeDeath, ObjectDie. The no-wreck ObjectDie branch of g_turret and g_turret_G2 needs a multiplayer turret death owner.",
+              "evidence": "jkx-combat-source-inventory.md#implementation-combat-object-destruction",
+              "bindings": {
+                "game/g_combat.c:ExplodeDeath": [],
+                "game/g_combat.c:ObjectDie": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "CeilingTurret is campaign-only and SiegeBrush uses breakable brush destruction instead.",
+              "evidence": "jkx-combat-source-inventory.md#implementation-combat-object-destruction"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "ExplodeDeath - Handle object death and immediate or scheduled explosion callbacks. Retail g_turret and g_turret_G2 invoke ObjectDie when no wreck model remains. CeilingTurret rejects MP, and SiegeBrush uses the separate funcBBrushDie path.",
+              "evidence": "jkx-combat-source-inventory.md#implementation-combat-object-destruction"
+            }
           },
           "source": [
             "game/g_combat.c:ExplodeDeath",
@@ -1421220,9 +1421750,24 @@
         "jk2mp": {
           "reference": "jkx-combat-source-inventory.md#implementation-combat-reattach",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "CG_ReattachLimb. MP respawn rebuilds player state without a per-limb restoration event or a mapping from a severed limb to its exposed cap surfaces.",
+              "evidence": "jkx-combat-source-inventory.md#implementation-combat-reattach",
+              "bindings": {
+                "cgame/cg_event.c:CG_ReattachLimb": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "Resetting the whole player model does not express CG_ReattachLimb.",
+              "evidence": "jkx-combat-source-inventory.md#implementation-combat-reattach"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "CG_ReattachLimb - Restore a severed limb and hide the matching cap surfaces on reattachment. Detach sets the victim renderEntity suppression mask. No corresponding MP cut-state or cap-restore record was found in the player snapshot or respawn path. A separate limb entity does not identify a reattachment.",
+              "evidence": "jkx-combat-source-inventory.md#implementation-combat-reattach"
+            }
           },
           "source": [
             "cgame/cg_event.c:CG_ReattachLimb"
@@ -1421245,9 +1421790,24 @@
         "jk3mp": {
           "reference": "jkx-combat-source-inventory.md#implementation-combat-reattach",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "CG_ReattachLimb. MP respawn rebuilds player state without a per-limb restoration event or a mapping from a severed limb to its exposed cap surfaces.",
+              "evidence": "jkx-combat-source-inventory.md#implementation-combat-reattach",
+              "bindings": {
+                "cgame/cg_event.c:CG_ReattachLimb": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "Resetting the whole player model does not express CG_ReattachLimb.",
+              "evidence": "jkx-combat-source-inventory.md#implementation-combat-reattach"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "CG_ReattachLimb - Restore a severed limb and hide the matching cap surfaces on reattachment. Detach sets the victim renderEntity suppression mask. No corresponding MP cut-state or cap-restore record was found in the player snapshot or respawn path. A separate limb entity does not identify a reattachment.",
+              "evidence": "jkx-combat-source-inventory.md#implementation-combat-reattach"
+            }
           },
           "source": [
             "cgame/cg_event.c:CG_ReattachLimb"
@@ -1426608,8 +1427168,20 @@
         "jk2sp": {
           "reference": "jkx-player-source-inventory.md#implementation-player-campaign-taunt",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_Taunt, G_Victory. G_Taunt - ClientCommand initiates a campaign taunt or victory cue independently of multiplayer gesture events. SetEmote queues the native player emote. No campaign player input path dispatches G_TauntSound or the victory speech selection. Autonomous Jedi taunts have a different owner.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-campaign-taunt",
+              "bindings": {
+                "game/g_cmds.cpp:G_Taunt": [],
+                "game/g_cmds.cpp:G_Victory": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "No campaign ClientCommand equivalent selects the G_Taunt victory or ordinary line for the player. SetEmote handles native gestures and the Jedi AI selects its own taunts.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-campaign-taunt"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SetEmote queues the native player emote. No campaign player input path dispatches G_TauntSound or the victory speech selection. Autonomous Jedi taunts have a different owner.",
@@ -1426638,8 +1427210,21 @@
         "jk3sp": {
           "reference": "jkx-player-source-inventory.md#implementation-player-campaign-taunt",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_Taunt, G_TauntSound, G_Victory. G_Taunt - ClientCommand initiates a campaign taunt or victory cue independently of multiplayer gesture events. SetEmote queues the native player emote. No campaign player input path dispatches G_TauntSound or the victory speech selection. Autonomous Jedi taunts have a different owner.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-campaign-taunt",
+              "bindings": {
+                "game/g_cmds.cpp:G_Taunt": [],
+                "game/g_cmds.cpp:G_TauntSound": [],
+                "game/g_cmds.cpp:G_Victory": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "No campaign ClientCommand equivalent selects the G_Taunt victory or ordinary line for the player. SetEmote handles native gestures and the Jedi AI selects its own taunts.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-campaign-taunt"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SetEmote queues the native player emote. No campaign player input path dispatches G_TauntSound or the victory speech selection. Autonomous Jedi taunts have a different owner.",
@@ -1427896,8 +1428481,19 @@
         "jk3mp": {
           "reference": "jkx-player-source-inventory.md#implementation-player-cartwheel-input",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "PM_SaberAttackForMovement. PM_SaberAttackForMovement tests lateral input and equipment restrictions before selecting the left or right aerial attack. TryingCartwheelJK3 is gated to Academy SP. The MP attack path lacks the lateral equipment-gated cartwheel request in PM_SaberAttackForMovement.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-cartwheel-input",
+              "bindings": {
+                "game/bg_saber.c:PM_SaberAttackForMovement": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The 981fa7264 TryingCartwheelJK3 dispatch in WeaponSaber requires Academy SP. MP attack selection lacks the lateral input and equipment gate before committing a cartwheel.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-cartwheel-input"
+            },
             "behavior": {
               "result": "missing",
               "notes": "TryingCartwheelJK3 is gated to Academy SP. The MP attack path lacks the lateral equipment-gated cartwheel request in PM_SaberAttackForMovement.",
@@ -1428013,8 +1428609,21 @@
         "jk3sp": {
           "reference": "jkx-player-source-inventory.md#implementation-player-drag-target",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_GrabEntity, G_ReleaseEntity, Svcmd_Grab_f. G_GrabEntity - Establish or clear the selected held actor. Campaign Force manipulation handles impulses but the player command set has no grab-and-release target pair for Svcmd_Grab_f.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-drag-target",
+              "bindings": {
+                "game/g_svcmds.cpp:G_GrabEntity": [],
+                "game/g_svcmds.cpp:G_ReleaseEntity": [],
+                "game/g_svcmds.cpp:Svcmd_Grab_f": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The console and player command paths lack a Grab command assigning or releasing a persistent held actor. Force targeting and g_dragEntity do not establish that campaign relationship.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-drag-target"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Campaign Force manipulation handles impulses but the player command set has no grab-and-release target pair for Svcmd_Grab_f.",
@@ -1428121,9 +1428730,24 @@
         "jk3mp": {
           "reference": "jkx-player-source-inventory.md#implementation-player-flight-dispatch",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "PM_SetSpecialMoveValues. PM_SetSpecialMoveValues clears flight for real clients before inspecting EF2_FLYING or vehicle type.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-flight-dispatch",
+              "bindings": {
+                "game/bg_pmove.c:PM_SetSpecialMoveValues": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "BeginMove serves real clients and its grip lift is unrelated. No MP NPC or vehicle solver dispatch supplies the hover and fighter cases.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-flight-dispatch"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "PM_SetSpecialMoveValues - Set the movement solver mode from actor flight state. BeginMove operates on MP players. Non-player vehicle hover and fighter dispatch depend on unported MP vehicles.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-flight-dispatch"
+            }
           },
           "source": [
             "game/bg_pmove.c:PM_SetSpecialMoveValues"
@@ -1432418,9 +1433042,24 @@
         "jk2sp": {
           "reference": "jkx-player-source-inventory.md#implementation-player-hazard-loop",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "G_SetClientSound. The SP G_SetClientSound fry logic and its end-frame call are inactive.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-hazard-loop",
+              "bindings": {
+                "game/g_active.cpp:G_SetClientSound": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "UpdateLiquid transition cues have no continuous retail loop to match here. Do not infer a missing campaign feature.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-hazard-loop"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "G_SetClientSound has an empty body, so this hook supplies no hazard loop. Both the G_SetClientSound fry loop and its end-frame call are commented out in campaign code. No active retail loop to reconcile. JKX UpdateLiquid entry and exit cues represent other decisions.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-hazard-loop"
+            }
           },
           "source": [
             "game/g_active.cpp:G_SetClientSound"
@@ -1432434,8 +1433073,19 @@
         "jk2mp": {
           "reference": "jkx-player-source-inventory.md#implementation-player-hazard-loop",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_SetClientSound. G_SetClientSound selects snd_fry in slime or lava and otherwise clears the loop. G_SetClientSound assigns a continuous fry loop while immersed in lava or slime. UpdateLiquid fires transition sounds and supplies no corresponding held hazard loop.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-hazard-loop",
+              "bindings": {
+                "game/g_active.c:G_SetClientSound": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "UpdateLiquid emits transition sounds. The MP player update does not maintain snd_fry throughout slime or lava immersion and clear the loop on exit.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-hazard-loop"
+            },
             "behavior": {
               "result": "missing",
               "notes": "G_SetClientSound assigns a continuous fry loop while immersed in lava or slime. UpdateLiquid fires transition sounds and supplies no corresponding held hazard loop.",
@@ -1432454,9 +1433104,24 @@
         "jk3sp": {
           "reference": "jkx-player-source-inventory.md#implementation-player-hazard-loop",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "G_SetClientSound. The SP G_SetClientSound fry logic and its end-frame call are inactive.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-hazard-loop",
+              "bindings": {
+                "game/g_active.cpp:G_SetClientSound": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "UpdateLiquid transition cues have no continuous retail loop to match here. Do not infer a missing campaign feature.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-hazard-loop"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "G_SetClientSound has an empty body, so this hook supplies no hazard loop. Both the G_SetClientSound fry loop and its end-frame call are commented out in campaign code. No active retail loop to reconcile. JKX UpdateLiquid entry and exit cues represent other decisions.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-hazard-loop"
+            }
           },
           "source": [
             "game/g_active.cpp:G_SetClientSound"
@@ -1432470,8 +1433135,19 @@
         "jk3mp": {
           "reference": "jkx-player-source-inventory.md#implementation-player-hazard-loop",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_SetClientSound. G_SetClientSound prioritizes hacking, healing and supply loops before slime or lava and clears inactive loops. No MP loop arbitration for hacking, med healing, supplies and submerged hazards. UpdateLiquid transition cues cannot sustain or prioritize these sounds.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-hazard-loop",
+              "bindings": {
+                "game/g_active.c:G_SetClientSound": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "UpdateLiquid has no persistent loop selection. No MP end-frame caller ranks hacking, healing and resupply over slime or lava sound or clears that selection when conditions expire.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-hazard-loop"
+            },
             "behavior": {
               "result": "missing",
               "notes": "No MP loop arbitration for hacking, med healing, supplies and submerged hazards. UpdateLiquid transition cues cannot sustain or prioritize these sounds.",
@@ -1432518,9 +1433194,24 @@
         "jk3sp": {
           "reference": "jkx-player-source-inventory.md#implementation-player-limb-ik",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "BG_IK_MoveLimb. Walking IK uses ground traces and grip attachments use fixed bindings.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-limb-ik",
+              "bindings": {
+                "game/bg_pangles.cpp:BG_IK_MoveLimb": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "Neither consumes a heldByClient partner and bolt target to continuously solve the held arm.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-limb-ik"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "BG_IK_MoveLimb - Drive the constrained limb toward its target using the active rig. Retail IK requires a held-by entity and a bolt target. No heldByClient relationship drives an arm target in this variant. Walking IK and static grip attachments do not supply that relationship.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-limb-ik"
+            }
           },
           "source": [
             "game/bg_pangles.cpp:BG_IK_MoveLimb"
@@ -1432534,9 +1433225,24 @@
         "jk3mp": {
           "reference": "jkx-player-source-inventory.md#implementation-player-limb-ik",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "BG_IK_MoveArm. Walking IK uses ground traces and grip attachments use fixed bindings.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-limb-ik",
+              "bindings": {
+                "game/bg_pmove.c:BG_IK_MoveArm": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "Neither consumes a heldByClient partner and bolt target to continuously solve the held arm.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-limb-ik"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "BG_IK_MoveArm - Drive the constrained limb toward its target using the active rig. Retail IK requires a held-by entity and a bolt target. No heldByClient relationship drives an arm target in this variant. Walking IK and static grip attachments do not supply that relationship.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-limb-ik"
+            }
           },
           "source": [
             "game/bg_pmove.c:BG_IK_MoveArm"
@@ -1432578,9 +1433284,24 @@
         "jk3sp": {
           "reference": "jkx-player-source-inventory.md#implementation-player-monster-capture",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "PM_AdjustAnglesForHeldByMonster. The player view and movement path has no live Wampa or Rancor captor reference constraining victim orientation.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-monster-capture",
+              "bindings": {
+                "game/bg_pangles.cpp:PM_AdjustAnglesForHeldByMonster": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "Ordinary scripted camera control cannot dispatch the held-by-monster adjustment.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-monster-capture"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "PM_AdjustAnglesForHeldByMonster - G_HeldByMonster constrains victim orientation while another actor owns movement. The Rancor interaction lacks a verified capturing actor and animated attachment path. Recognizing the class in threat selection cannot position a held client.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-monster-capture"
+            }
           },
           "source": [
             "game/bg_pangles.cpp:PM_AdjustAnglesForHeldByMonster"
@@ -1432594,9 +1433315,24 @@
         "jk3mp": {
           "reference": "jkx-player-source-inventory.md#implementation-player-monster-capture",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "BG_AttachToRancor. The player view and movement path has no live Wampa or Rancor captor reference constraining victim orientation.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-monster-capture",
+              "bindings": {
+                "game/bg_g2_utils.c:BG_AttachToRancor": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "Ordinary scripted camera control cannot dispatch the held-by-monster adjustment.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-monster-capture"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "BG_AttachToRancor - G_HeldByMonster and CG_Player attach the victim to the animated Rancor. The Rancor interaction lacks a verified capturing actor and animated attachment path. Recognizing the class in threat selection cannot position a held client.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-monster-capture"
+            }
           },
           "source": [
             "game/bg_g2_utils.c:BG_AttachToRancor"
@@ -1445062,8 +1445798,19 @@
         "jk2mp": {
           "reference": "jkx-player-source-inventory.md#implementation-player-roll-command",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "BG_CmdForRoll. BG_CmdForRoll - Translate an active roll animation into movement commands for its direction, after roll admission. BeginMove uses jump, saber and knockdown requests. The roll_direction override in idPlayer::Move is campaign-only, leaving MP without BG_CmdForRoll.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-roll-command",
+              "bindings": {
+                "game/bg_pmove.c:BG_CmdForRoll": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Move overrides forward, right and crouch from roll_direction only inside the campaign branch. MP BeginMove replays jump and combat actions without a directional override keyed to the active roll clip.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-roll-command"
+            },
             "behavior": {
               "result": "missing",
               "notes": "BeginMove uses jump, saber and knockdown requests. The roll_direction override in idPlayer::Move is campaign-only, leaving MP without BG_CmdForRoll.",
@@ -1445104,8 +1445851,19 @@
         "jk3mp": {
           "reference": "jkx-player-source-inventory.md#implementation-player-roll-command",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "BG_CmdForRoll. BG_CmdForRoll - Translate an active roll animation into movement commands for its direction, after roll admission. BeginMove uses jump, saber and knockdown requests. The roll_direction override in idPlayer::Move is campaign-only, leaving MP without BG_CmdForRoll.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-roll-command",
+              "bindings": {
+                "game/bg_pmove.c:BG_CmdForRoll": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Move overrides forward, right and crouch from roll_direction only inside the campaign branch. MP BeginMove replays jump and combat actions without a directional override keyed to the active roll clip.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-roll-command"
+            },
             "behavior": {
               "result": "missing",
               "notes": "BeginMove uses jump, saber and knockdown requests. The roll_direction override in idPlayer::Move is campaign-only, leaving MP without BG_CmdForRoll.",
@@ -1449043,8 +1449801,21 @@
         "jk2sp": {
           "reference": "jkx-player-source-inventory.md#implementation-player-turn-pose",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "PM_GetTurnAnim, PM_StandingAnim, PM_TurnAnimForLegsAnim. PM_GetTurnAnim - CG_PlayerAnimation and torso processing classify standing clips and choose matching directional turn animations. The SP player_body branch of AdjustBodyAngles rotates the root toward movement and returns before native turn flags. UpdateAnimState does not select retail standing turn clips on stationary yaw changes.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-turn-pose",
+              "bindings": {
+                "game/bg_panimate.cpp:PM_GetTurnAnim": [],
+                "game/bg_panimate.cpp:PM_StandingAnim": [],
+                "game/bg_panimate.cpp:PM_TurnAnimForLegsAnim": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "AdjustBodyAngles turns the model root, but BodyLegClip remains on the standing stance. No stationary yaw transition requests left or right turn clips from that stance.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-turn-pose"
+            },
             "behavior": {
               "result": "missing",
               "notes": "The SP player_body branch of AdjustBodyAngles rotates the root toward movement and returns before native turn flags. UpdateAnimState does not select retail standing turn clips on stationary yaw changes.",
@@ -1449074,8 +1449845,21 @@
         "jk3sp": {
           "reference": "jkx-player-source-inventory.md#implementation-player-turn-pose",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "PM_GetTurnAnim, PM_StandingAnim, PM_TurnAnimForLegsAnim. PM_GetTurnAnim - CG_PlayerAnimation and torso processing classify standing clips and choose matching directional turn animations. The SP player_body branch of AdjustBodyAngles rotates the root toward movement and returns before native turn flags. UpdateAnimState does not select retail standing turn clips on stationary yaw changes.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-turn-pose",
+              "bindings": {
+                "game/bg_panimate.cpp:PM_GetTurnAnim": [],
+                "game/bg_panimate.cpp:PM_StandingAnim": [],
+                "game/bg_panimate.cpp:PM_TurnAnimForLegsAnim": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "AdjustBodyAngles turns the model root, but BodyLegClip remains on the standing stance. No stationary yaw transition requests left or right turn clips from that stance.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-turn-pose"
+            },
             "behavior": {
               "result": "missing",
               "notes": "The SP player_body branch of AdjustBodyAngles rotates the root toward movement and returns before native turn flags. UpdateAnimState does not select retail standing turn clips on stationary yaw changes.",
@@ -1449137,8 +1449921,19 @@
         "jk2mp": {
           "reference": "jkx-player-source-inventory.md#implementation-player-use-repeat",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "PM_Use. PM_Use - Debounce held use requests before emitting another use event. UpdateWeapon gates the BUTTON_USE actor and control path behind SP. MP holdable impulses and the bot inventory deadline do not emit the timed PM_Use interaction.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-use-repeat",
+              "bindings": {
+                "game/bg_pmove.c:PM_Use": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "UpdateWeapon gates BUTTON_USE interactions behind the SP world test. Multiplayer inventory impulses and bot use deadlines do not schedule repeated player interaction events while use stays held.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-use-repeat"
+            },
             "behavior": {
               "result": "missing",
               "notes": "UpdateWeapon gates the BUTTON_USE actor and control path behind SP. MP holdable impulses and the bot inventory deadline do not emit the timed PM_Use interaction.",
@@ -1449179,8 +1449974,19 @@
         "jk3mp": {
           "reference": "jkx-player-source-inventory.md#implementation-player-use-repeat",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "PM_Use. PM_Use - Debounce held use requests before emitting another use event. UpdateWeapon gates the BUTTON_USE actor and control path behind SP. MP holdable impulses and the bot inventory deadline do not emit the timed PM_Use interaction.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-use-repeat",
+              "bindings": {
+                "game/bg_pmove.c:PM_Use": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "UpdateWeapon gates BUTTON_USE interactions behind the SP world test. Multiplayer inventory impulses and bot use deadlines do not schedule repeated player interaction events while use stays held.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-use-repeat"
+            },
             "behavior": {
               "result": "missing",
               "notes": "UpdateWeapon gates the BUTTON_USE actor and control path behind SP. MP holdable impulses and the bot inventory deadline do not emit the timed PM_Use interaction.",
@@ -1458547,9 +1459353,24 @@
         "jk3mp": {
           "reference": "jkx-player-source-inventory.md#implementation-player-wall-interruption",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "G_LetGoOfWall. The MP wall-run branch checks side support, without a persistent wall attachment for damage or a Force throw to cancel.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-wall-interruption",
+              "bindings": {
+                "game/w_force.c:G_LetGoOfWall": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "Losing run clearance is a different exit from G_LetGoOfWall.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-wall-interruption"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "G_LetGoOfWall - Damage or a Force throw can interrupt the current wall attachment. AdjustAngleForWallRun maintains lateral wall runs. The Academy rebound grab state needed for G_LetGoOfWall interruption is absent from predicted MP movement.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-wall-interruption"
+            }
           },
           "source": [
             "game/w_force.c:G_LetGoOfWall"
@@ -1460395,8 +1461216,19 @@
         "jk3sp": {
           "reference": "jkx-player-source-inventory.md#implementation-player-wind-pose",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "TorsoAgainstWindTest. TorsoAgainstWindTest - PM_TorsoAnimation can substitute an environmental wind reaction when the player is free to pose. UpdateAnimState prioritizes weapons and traversal without an environmental wind test for the torso. Rendered vegetation wind has no authority over player poses.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-wind-pose",
+              "bindings": {
+                "game/bg_panimate.cpp:TorsoAgainstWindTest": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "UpdateAnimState supplies Force and weapon poses without querying outdoor wind exposure for torso playback. Renderer foliage deformation has no player animation consumer.",
+              "evidence": "jkx-player-source-inventory.md#implementation-player-wind-pose"
+            },
             "behavior": {
               "result": "missing",
               "notes": "UpdateAnimState prioritizes weapons and traversal without an environmental wind test for the torso. Rendered vegetation wind has no authority over player poses.",
