@@ -95,6 +95,24 @@ Of the 69 new JK2SP assignments, 29 trace into OpenJK's shared `code/ui` build. 
 
 The 176 newly sourced outcomes remain open for implementation comparison. Structure, call tree and behavior retain their independent review states. No gameplay verification was added. The earlier 646 responsibilities are unchanged and still contain 34 pending scope assignments.
 
+#### Remaining scope and implementation review, 2026-12-18
+
+Against `2909bd671`, the last 34 pending variant assignments yielded 12 source matches and 22 exclusions. The [dashboard](../jkx-sourcemap.md#consolidated-proposals) has no outstanding scope assignments. The new 12 remain open for implementation comparison. They include [static fighter bounds](../jkx-vehicle-source-inventory.md#scope-vehicle-oriented-hull) and [shared campaign score transitions](../jkx-mission-source-inventory.md#reverse-mission-score-exit). The discovery index records explicit source roles for 67 UI definitions in the Outcast build and three music decisions in each SP title. These are source links only.
+
+The separate 176-outcome batch from the preceding review now has the following source findings.
+
+| Variant | Outcomes | Implemented | Partial | Missing | Blocked |
+|---|---:|---:|---:|---:|---:|
+| JK2SP | 69 | 5 | 27 | 8 | 29 |
+| JK2MP | 38 | 3 | 19 | 6 | 10 |
+| JK3SP | 33 | 2 | 16 | 9 | 6 |
+| JK3MP | 36 | 0 | 10 | 7 | 19 |
+| Total | 176 | 10 | 72 | 30 | 64 |
+
+JKX owns 57 of the implemented or partial decisions, native Q4 owns 23 and two are mixed. Examples include [upper diagonal parry counters](../jkx-saber-source-inventory.md#implementation-saber-parry-counter), [wall kick contact](../jkx-saber-source-inventory.md#implementation-saber-kick-contact) and [lightning pose selection](../jkx-force-source-inventory.md#implementation-force-lightning-pose). The 64 blockers include engine menu controls outside the game index, unconfirmed MP effect bindings and unavailable server NPC dispatch. A blocked outcome does not establish a missing feature.
+
+The pass added 60 mappings. LLVM 23.1.7 resolverator traced the [walker attack call](../jkx-npc-source-inventory.md#implementation-npc-walker-pursuit) to `Walker.inl` but returned no block for `ATSTAttack`. Both walker behavior reviews therefore remain pending alongside 10 implementation findings and 64 dependencies. The other 100 behavior reviews record 70 partial matches and 30 omissions. Structure, call tree and runtime evidence remain independent. No gameplay or runtime verification changed.
+
 For JKX-first proposals retain the complete original `reverseDiscovery` evidence. Record the original ID in `reverseConsolidation` with its sorted decision definitions, four-variant crosswalk reference and canonical responsibility. Use `extension` only for additions with no retail decision to score. Link narrower adaptations to the existing decision they implement. Recheck the target when the definition set changes. A consolidated proposal retains its original name for traceability. The dashboard resolves it before counting pending proposals and registered decisions.
 
 Compare the observable decision with existing outcomes before adding weight. Preserve each original proposal in the register's `consolidation` index with its final target, crosswalk heading and original source definitions. A supporting definition may join an existing decision without changing that decision's reviewed blocks. Every original definition must remain connected to its target. Preserve variant differences and source evidence in the owning crosswalk.

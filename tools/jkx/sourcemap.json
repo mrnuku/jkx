@@ -56485,6 +56485,327 @@
       "definitions": [
         "jk2mp/cgame/cg_players.c:CG_RegisterClientModelname"
       ]
+    },
+    {
+      "disposition": "mapped",
+      "parent": "mission.score-crossfade",
+      "reason": "OpenJK builds the client mixer for both campaigns. S_UpdateBackgroundTrack updates the active and outgoing tracks and the inner update applies the fade volume.",
+      "evidence": "jkx-mission-source-inventory.md#reverse-mission-score-crossfade",
+      "definitions": [
+        "jk2sp/client/snd_dma.cpp:S_UpdateBackgroundTrack",
+        "jk2sp/client/snd_dma.cpp:S_UpdateBackgroundTrack_Actual",
+        "jk3sp/client/snd_dma.cpp:S_UpdateBackgroundTrack",
+        "jk3sp/client/snd_dma.cpp:S_UpdateBackgroundTrack_Actual"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "parent": "mission.score-exit",
+      "reason": "The shared SP music engine tests elapsed playback against authored exits and returns the transition and destination entry time.",
+      "evidence": "jkx-mission-source-inventory.md#reverse-mission-score-exit",
+      "definitions": [
+        "jk2sp/client/snd_music.cpp:Music_AllowedToTransition",
+        "jk3sp/client/snd_music.cpp:Music_AllowedToTransition"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "parent": "presentation.character-choice",
+      "reason": "OpenJK builds code/ui under JK2_MODE. Shared OpenJK UI_Init builds the species list even in JK2_MODE and registers a character cvar action. Count the compiled menu adapter only. Outcast's fixed Kyle campaign does not imply Academy customization.",
+      "evidence": "jkx-presentation-source-inventory.md#scope-presentation-character-choice",
+      "definitions": [
+        "jk2sp/ui/ui_main.cpp:UI_BuildPlayerModel_List",
+        "jk2sp/ui/ui_main.cpp:UI_UpdateCharacterCvars"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "parent": "presentation.connection-progress",
+      "reason": "OpenJK builds code/ui under JK2_MODE. SCR_DrawScreenField routes connecting states to the shared screen. Only a legacy transition guard is disabled. JK2_MODE uses a save thumbnail or fallback background, not MP download counters.",
+      "evidence": "jkx-presentation-source-inventory.md#scope-presentation-connection-progress",
+      "definitions": [
+        "jk2sp/ui/ui_connect.cpp:UI_DrawConnect",
+        "jk2sp/ui/ui_connect.cpp:UI_DrawThumbNail"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "parent": "presentation.crosshair-choice",
+      "reason": "OpenJK builds code/ui under JK2_MODE. UI_OwnerDrawHandleKey wraps the current index and updates cg_drawCrosshair. UI_OwnerDraw paints the selected shader in the JK2_MODE build too.",
+      "evidence": "jkx-presentation-source-inventory.md#scope-presentation-crosshair-choice",
+      "definitions": [
+        "jk2sp/ui/ui_main.cpp:UI_Crosshair_HandleKey",
+        "jk2sp/ui/ui_main.cpp:UI_DrawCrosshair"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "parent": "presentation.display-input",
+      "reason": "OpenJK builds code/ui under JK2_MODE. Shared SP UI captures key and mouse events through its menu input callbacks instead of a separate MP cgame event handler.",
+      "evidence": "jkx-presentation-source-inventory.md#scope-presentation-display-input",
+      "definitions": [
+        "jk2sp/ui/ui_main.cpp:_UI_KeyEvent",
+        "jk2sp/ui/ui_main.cpp:_UI_MouseEvent"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "parent": "presentation.menu-actions",
+      "reason": "OpenJK builds code/ui under JK2_MODE. Shared display callbacks dispatch item keys and action scripts. JK2_MODE changes available actions, not the handler contract.",
+      "evidence": "jkx-presentation-source-inventory.md#scope-presentation-menu-actions",
+      "definitions": [
+        "jk2sp/ui/ui_main.cpp:UI_RunMenuScript",
+        "jk2sp/ui/ui_shared.cpp:Item_Action",
+        "jk2sp/ui/ui_shared.cpp:Item_HandleKey"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "parent": "presentation.menu-bind",
+      "reason": "OpenJK builds code/ui under JK2_MODE. Bind control key capture updates the binding table and applies the resulting assignments through shared controls code.",
+      "evidence": "jkx-presentation-source-inventory.md#scope-presentation-menu-bind",
+      "definitions": [
+        "jk2sp/ui/ui_shared.cpp:Controls_SetConfig",
+        "jk2sp/ui/ui_shared.cpp:Item_Bind_HandleKey"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "parent": "presentation.menu-cinematic",
+      "reason": "OpenJK builds code/ui under JK2_MODE. The SP menu parser accepts a cinematic name and closing an active movie window stops the handle. Menu rectangle playback remains separate from the full-screen client command.",
+      "evidence": "jkx-presentation-source-inventory.md#scope-presentation-menu-cinematic",
+      "definitions": [
+        "jk2sp/ui/ui_main.cpp:UI_StopCinematic",
+        "jk2sp/ui/ui_shared.cpp:MenuParse_cinematic",
+        "jk2sp/ui/ui_shared.cpp:Window_CloseCinematic"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "parent": "presentation.menu-conditions",
+      "reason": "OpenJK builds code/ui under JK2_MODE. Shared menu predicates test cvar values before enabling or showing configured controls.",
+      "evidence": "jkx-presentation-source-inventory.md#scope-presentation-menu-conditions",
+      "definitions": [
+        "jk2sp/ui/ui_shared.cpp:ItemParse_cvarTest",
+        "jk2sp/ui/ui_shared.cpp:Item_EnableShowViaCvar"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "parent": "presentation.menu-edit",
+      "reason": "OpenJK builds code/ui under JK2_MODE. The shared text field key handler edits cvar-backed input while painting uses the visible field limits.",
+      "evidence": "jkx-presentation-source-inventory.md#scope-presentation-menu-edit",
+      "definitions": [
+        "jk2sp/ui/ui_shared.cpp:Item_TextField_HandleKey",
+        "jk2sp/ui/ui_shared.cpp:Item_TextField_Paint"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "parent": "presentation.menu-focus",
+      "reason": "OpenJK builds code/ui under JK2_MODE. Pointer traversal and item focus updates apply to the JK2_MODE menu tree, including enter and leave callbacks.",
+      "evidence": "jkx-presentation-source-inventory.md#scope-presentation-menu-focus",
+      "definitions": [
+        "jk2sp/ui/ui_shared.cpp:Display_MouseMove",
+        "jk2sp/ui/ui_shared.cpp:Item_SetFocus"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "parent": "presentation.menu-groups",
+      "reason": "OpenJK builds code/ui under JK2_MODE. Named show and hide commands match item names or groups before updating visibility and active cinematics.",
+      "evidence": "jkx-presentation-source-inventory.md#scope-presentation-menu-groups",
+      "definitions": [
+        "jk2sp/ui/ui_shared.cpp:Menu_ItemsMatchingGroup",
+        "jk2sp/ui/ui_shared.cpp:Menu_ShowItemByName"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "parent": "presentation.menu-layout",
+      "reason": "OpenJK builds code/ui under JK2_MODE. The shared parser and position update translate item rectangles relative to their containing menu.",
+      "evidence": "jkx-presentation-source-inventory.md#scope-presentation-menu-layout",
+      "definitions": [
+        "jk2sp/ui/ui_shared.cpp:Item_SetScreenCoords",
+        "jk2sp/ui/ui_shared.cpp:Item_UpdatePosition"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "parent": "presentation.menu-lifecycle",
+      "reason": "OpenJK builds code/ui under JK2_MODE. The SP client opens mainMenu via UI_SetActiveMenu. Shared menu loading and closing are compiled for the JK2_MODE executable.",
+      "evidence": "jkx-presentation-source-inventory.md#scope-presentation-menu-lifecycle",
+      "definitions": [
+        "jk2sp/ui/ui_atoms.cpp:UI_SetActiveMenu",
+        "jk2sp/ui/ui_main.cpp:UI_LoadMenus",
+        "jk2sp/ui/ui_shared.cpp:Menus_CloseAll"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "parent": "presentation.menu-list",
+      "reason": "OpenJK builds code/ui under JK2_MODE. The shared list control asks feeder callbacks for rows and forwards selection. Save entries provide an Outcast consumer.",
+      "evidence": "jkx-presentation-source-inventory.md#scope-presentation-menu-list",
+      "definitions": [
+        "jk2sp/ui/ui_main.cpp:UI_FeederCount",
+        "jk2sp/ui/ui_main.cpp:UI_FeederSelection",
+        "jk2sp/ui/ui_shared.cpp:Item_ListBox_Paint"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "parent": "presentation.menu-option",
+      "reason": "OpenJK builds code/ui under JK2_MODE. Shared item dispatch cycles discrete cvar choices or toggles yes and no according to the item type.",
+      "evidence": "jkx-presentation-source-inventory.md#scope-presentation-menu-option",
+      "definitions": [
+        "jk2sp/ui/ui_shared.cpp:Item_Multi_HandleKey",
+        "jk2sp/ui/ui_shared.cpp:Item_YesNo_HandleKey"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "parent": "presentation.menu-override",
+      "reason": "OpenJK builds code/ui under JK2_MODE. Owner-drawn controls call the registered SP draw function, including the crosshair preview. The visibility helper alone does not establish that dispatch.",
+      "evidence": "jkx-presentation-source-inventory.md#scope-presentation-menu-override",
+      "definitions": [
+        "jk2sp/ui/ui_main.cpp:UI_OwnerDraw",
+        "jk2sp/ui/ui_shared.cpp:Item_OwnerDraw_Paint"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "parent": "presentation.menu-paint",
+      "reason": "OpenJK builds code/ui under JK2_MODE. Shared window and item rendering order draws backgrounds and borders before type-specific content in JK2_MODE.",
+      "evidence": "jkx-presentation-source-inventory.md#scope-presentation-menu-paint",
+      "definitions": [
+        "jk2sp/ui/ui_shared.cpp:Item_Paint",
+        "jk2sp/ui/ui_shared.cpp:Window_Paint"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "parent": "presentation.menu-preview",
+      "reason": "OpenJK builds code/ui under JK2_MODE. Shared menu parsing accepts a model and the model control paints a framed preview. This concerns model display, not Academy saber customization.",
+      "evidence": "jkx-presentation-source-inventory.md#scope-presentation-menu-preview",
+      "definitions": [
+        "jk2sp/ui/ui_shared.cpp:ItemParse_asset_model",
+        "jk2sp/ui/ui_shared.cpp:Item_Model_Paint"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "parent": "presentation.menu-script-delay",
+      "reason": "OpenJK builds code/ui under JK2_MODE. The registered delay action suspends the item and defer retains a script for subsequent execution. Their shared command table is compiled for Outcast.",
+      "evidence": "jkx-presentation-source-inventory.md#scope-presentation-menu-script-delay",
+      "definitions": [
+        "jk2sp/ui/ui_shared.cpp:Script_Defer",
+        "jk2sp/ui/ui_shared.cpp:Script_Delay",
+        "jk2sp/ui/ui_shared.cpp:Script_RunDeferred"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "parent": "presentation.menu-script-state",
+      "reason": "OpenJK builds code/ui under JK2_MODE. The item script dispatcher routes exec and setcvar to command and variable callbacks.",
+      "evidence": "jkx-presentation-source-inventory.md#scope-presentation-menu-script-state",
+      "definitions": [
+        "jk2sp/ui/ui_shared.cpp:Script_Exec",
+        "jk2sp/ui/ui_shared.cpp:Script_SetCvar"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "parent": "presentation.menu-slider",
+      "reason": "OpenJK builds code/ui under JK2_MODE. The shared slider maps keys and pointer position to its cvar range and derives the thumb location from that value.",
+      "evidence": "jkx-presentation-source-inventory.md#scope-presentation-menu-slider",
+      "definitions": [
+        "jk2sp/ui/ui_shared.cpp:Item_Slider_HandleKey",
+        "jk2sp/ui/ui_shared.cpp:Item_Slider_ThumbPosition"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "parent": "presentation.menu-sound",
+      "reason": "OpenJK builds code/ui under JK2_MODE. Shared menu scripts expose sound and voice commands and parse the looping track on menu activation.",
+      "evidence": "jkx-presentation-source-inventory.md#scope-presentation-menu-sound",
+      "definitions": [
+        "jk2sp/ui/ui_shared.cpp:MenuParse_soundLoop",
+        "jk2sp/ui/ui_shared.cpp:Script_Play",
+        "jk2sp/ui/ui_shared.cpp:Script_PlayVoice"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "parent": "presentation.menu-text",
+      "reason": "OpenJK builds code/ui under JK2_MODE. Text painting consumes measured labels. JK2_MODE includes the JK2 string-table lookup for SP labels.",
+      "evidence": "jkx-presentation-source-inventory.md#scope-presentation-menu-text",
+      "definitions": [
+        "jk2sp/ui/ui_main.cpp:Text_Width",
+        "jk2sp/ui/ui_shared.cpp:Item_Text_Paint"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "parent": "presentation.menu-text-scroll",
+      "reason": "OpenJK builds code/ui under JK2_MODE. Shared text-scroll controls build lines and clamp input-driven scrolling before painting the visible range.",
+      "evidence": "jkx-presentation-source-inventory.md#scope-presentation-menu-text-scroll",
+      "definitions": [
+        "jk2sp/ui/ui_shared.cpp:Item_TextScroll_BuildLines",
+        "jk2sp/ui/ui_shared.cpp:Item_TextScroll_HandleKey",
+        "jk2sp/ui/ui_shared.cpp:Item_TextScroll_Paint"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "parent": "presentation.menu-transitions",
+      "reason": "OpenJK builds code/ui under JK2_MODE. The shared menu dispatcher schedules rectangle, orbit and fade changes. This does not rely on the optional _TRANS3 path.",
+      "evidence": "jkx-presentation-source-inventory.md#scope-presentation-menu-transitions",
+      "definitions": [
+        "jk2sp/ui/ui_shared.cpp:Fade",
+        "jk2sp/ui/ui_shared.cpp:Menu_OrbitItemByName",
+        "jk2sp/ui/ui_shared.cpp:Menu_TransitionItemByName"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "parent": "presentation.mod-selection",
+      "reason": "OpenJK builds code/ui under JK2_MODE. UI_RunMenuScript invokes the shared mod-directory listing action under JK2_MODE. This is separate from MP server filtering.",
+      "evidence": "jkx-presentation-source-inventory.md#scope-presentation-mod-selection",
+      "definitions": [
+        "jk2sp/ui/ui_main.cpp:UI_LoadMods"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "parent": "presentation.save-list",
+      "reason": "OpenJK builds code/ui under JK2_MODE. Shared SP menu actions enumerate saves, update load selection and choose the next available save name for the active title.",
+      "evidence": "jkx-presentation-source-inventory.md#scope-presentation-save-list",
+      "definitions": [
+        "jk2sp/ui/ui_main.cpp:CreateNextSaveName",
+        "jk2sp/ui/ui_main.cpp:ReadSaveDirectory",
+        "jk2sp/ui/ui_main.cpp:UI_HandleLoadSelection"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "parent": "presentation.screenshot-format",
+      "reason": "OpenJK builds code/ui under JK2_MODE. UI_RegisterCvars includes the ui_screenshotType update callback in the shared SP client. It translates the format token to a selection index.",
+      "evidence": "jkx-presentation-source-inventory.md#scope-presentation-screenshot-format",
+      "definitions": [
+        "jk2sp/ui/ui_main.cpp:UI_GetScreenshotFormatForString",
+        "jk2sp/ui/ui_main.cpp:UI_UpdateScreenshot"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "parent": "presentation.ui-settings",
+      "reason": "OpenJK builds code/ui under JK2_MODE. The shared SP script dispatch stages and applies video settings and exposes reset-default commands. JK2_MODE selects its own HUD file.",
+      "evidence": "jkx-presentation-source-inventory.md#scope-presentation-ui-settings",
+      "definitions": [
+        "jk2sp/ui/ui_main.cpp:UI_GetVideoSetup",
+        "jk2sp/ui/ui_main.cpp:UI_ResetDefaults",
+        "jk2sp/ui/ui_main.cpp:UI_UpdateVideoSetup"
+      ]
     }
   ],
   "responsibilities": [
