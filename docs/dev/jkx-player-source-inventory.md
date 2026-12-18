@@ -873,3 +873,30 @@ A change to the speed cap can occur without a gait change. The existing multipla
 - **JK3MP** · applies · Apply attack limits and per-hilt movement scaling. `game/bg_pmove.c:BG_AdjustClientSpeed`
 
 JKX caller evidence in `reverseDiscovery` under `player.saber-speed` covers `jk2sp`, `jk3sp`.
+
+## Retail-first discovery
+
+### Retail first callers
+
+These definitions already had candidate assignments. The findings below confirm only the source consumer or explain why it remains uncertain. They preserve the original comparison axes, implementation state and gameplay evidence.
+
+- mapped `player.mp-taunt` · JK2MP × 1 · `PM_Animate`. PmoveSingle calls PM_Animate. Gesture requires free torso, legs, weapon and hand state before HANDEXTEND_TAUNT, a one-second deadline and EV_TAUNT. This verifies the source scope only. The registered retail relationship is unresolved.
+- mapped `saber.phase` · JK2SP × 1, JK3SP × 1 · `PM_SaberInBounce`. PM_WeaponLightsaber consumes the bounce predicate for B1 and D1 ranges ending at BL. Do not equate that overlap to all deflections.
+- mapped `saber.phase` · JK2SP × 1, JK3SP × 1 · `PM_SaberInIdle`. PM_SetSaberMove and G_ReflectMissile use the idle set NONE, READY, DRAW and PUTAWAY to distinguish non-cut phases.
+- mapped `saber.phase` · JK2SP × 1, JK3SP × 1 · `PM_SaberInKnockaway`. PM_SetSaberMove and Jedi_AttackDecide consume the K1 knockaway range independently of ordinary parry.
+- mapped `saber.phase` · JK2SP × 1, JK3SP × 1 · `PM_SaberInParry`. PM_SetSaberMove and Jedi_AttackDecide recognize the five directional PARRY values separately from missile reflection.
+- mapped `saber.phase` · JK2SP × 1, JK3SP × 1 · `PM_SaberInReflect`. PM_SetSaberMove distinguishes REFLECT_UP through REFLECT_LL. Academy also consults this range in interruption checks.
+- mapped `saber.phase` · JK2SP × 1 · `PM_SaberInReturn`. Outcast PM_SaberInTransitionAny and G_CheckForStrongAttackMomentum call PM_SaberInReturn. Both bounds are LS_R_TL2BR, unlike the wider Academy test. This is a scope match only.
+- mapped `saber.phase` · JK2SP × 1, JK3SP × 1 · `PM_SaberInSpecial`. PM_SetSaberMove and PM_NPCSaberAttackFromQuad consume the special-move switch. Academy adds moves including roll stab. The phase classification does not establish special availability.
+- mapped `saber.phase` · JK2SP × 1, JK3SP × 1 · `PM_SaberInStart`. PM_SaberInTransitionAny and PM_TryRoll check the start range LS_S_TL2BR through LS_S_T2B before applying their own movement rules.
+- mapped `player.humanoid-binding` · JK2SP × 1 · `G_SetG2PlayerModelInfo`. G_SetG2PlayerModel and G_DriveATST enter this binding routine. It invalidates bolt handles and consults G_StandardHumanoid before installing head and cervical bolts. The registered retail relationship is unresolved.
+- mapped `saber.broken-response` · JK3SP × 1 · `PM_BrokenParryForParry`. PM_SaberLocked and PM_SaberBlocking translate the defending parry to an H1 reaction. The upper parry randomizes between top and bottom, while READY selects bottom.
+- mapped `saber.chain-link` · JK3SP × 1 · `PM_SaberAnimTransitionMove`. PM_WeaponLightsaber and PM_SaberLocked request PM_SaberAnimTransitionMove to insert a move between the current pose and intended cut when needed.
+- mapped `saber.bounce` · JK3SP × 1 · `PM_SaberBounceForAttack`. PM_SaberBlocking and WP_GetSaberDeflectionAngle use startQuad to choose B1 recoil, including the bottom-to-bottom-right fallback.
+- mapped `saber.phase` · JK3SP × 1 · `PM_SaberInDeflect`. Academy PM_SaberCanInterruptMove checks the deflection range through LS_D1_B_ independently of the shorter bounce overlap.
+- mapped `saber.phase` · JK3SP × 1 · `PM_SaberInReturn`. Academy PM_SaberInTransitionAny and PM_WeaponLightsaber accept return moves through LS_R_T2B. Outcast uses a single matching value.
+- mapped `saber.transition` · JK3SP × 1 · `PM_SaberInTransition`. The inclusive LS_T1_BR__R through LS_T1_BL__L predicate feeds PM_SaberInTransitionAny, PM_SaberCanInterruptMove and PM_WeaponLightsaber. It is also a supporting predicate for saber.phase, not an extra action.
+- mapped `player.jump-attack-hull` · JK3SP × 1 · `G_FixMins`. G_CheckClampUcmd retries G_FixMins after jump attack hull changes. A traced clearance test restores default mins or leads to a crouched fallback. The registered retail relationship is unresolved.
+- unresolved · JK2SP × 1, JK3SP × 1 · `PM_BrokenParryForAttack`. M021 groups both break helpers. WP_SaberDamageTrace maps the attacking startQuad to LS_V1 variants here. The registered broken-response outcome only covers a defending quadrant mapped to LS_H1. Separate attacker recoil or identify its owning outcome.
+- unresolved · JK2SP × 1 · `PM_SaberInDeflect`. The Outcast PM_SaberInDeflect predicate includes LS_D1_B_ but AI_Jedi.cpp only declares it and comments out the test. No active caller identified. Academy PM_SaberCanInterruptMove cannot establish Outcast reachability.
+- unresolved · JK3SP × 1 · `PM_SaberStartTransAnim`. M011 references PM_SaberStartTransAnim, but PM_SetAnimFinal uses this helper to multiply playback speed by override, equipped hilt and style factors. The registered chain-link outcome chooses an intermediate move. Identify the playback-rate owner separately.

@@ -373,3 +373,11 @@ G_CheckClientTimeouts compares level time against the last command timestamp, in
 - **JK3MP** · applies · Academy forces spectator mode when the command age exceeds the configured seconds converted to milliseconds. `game/g_active.c:G_CheckClientTimeouts`
 
 Discovery evidence in [native active client discovery](jkx-player-source-inventory.md#native-active-client-discovery).
+
+## Retail-first discovery
+
+### Retail first callers
+
+These definitions already had candidate assignments. The findings below confirm only the source consumer or explain why it remains uncertain. They preserve the original comparison axes, implementation state and gameplay evidence.
+
+- mapped `player.mp-taunt` · JK3SP × 1 · `G_SetTauntAnim`. Academy SP ClientCommand invokes G_SetTauntAnim despite the mp-taunt ID. Free torso, legs, weapon and lock state gate the request before hilt or stance animation selection. The registered retail relationship is unresolved.

@@ -1636,3 +1636,17 @@ Formation eligibility belongs to npc.specialist-troop. Flank orders independentl
 - **JK3MP** · excluded · Server stormtrooper combat points do not use the SP troop leader and TS_ATTACK_FLANK formation.
 
 JKX caller evidence in `reverseDiscovery` under `npc.troop-flank` covers `jk3sp`.
+
+## Retail-first discovery
+
+### Retail first callers
+
+These definitions already had candidate assignments. The findings below confirm only the source consumer or explain why it remains uncertain. They preserve the original comparison axes, implementation state and gameplay evidence.
+
+- mapped `npc.alert-pool` · JK2SP × 1, JK3SP × 1 · `G_CheckSightEvents`. G_CheckAlertEvents calls G_CheckSightEvents to filter candidates by visual range and LOS and retain the strongest sight result before comparing hearing. Academy ground-only behavior requires separate verification.
+- mapped `npc.alert-pool` · JK2SP × 1, JK3SP × 1 · `G_CheckSoundEvents`. G_CheckAlertEvents independently obtains a hearing candidate by sound radius, hearing range and conditional LOS. The caller handles the final sound versus sight comparison.
+- mapped `npc.alert-pool` · JK2SP × 1, JK3SP × 1 · `G_GetLightLevel`. The sight-result branch in G_CheckAlertEvents adds the renderer lighting sample at the event to its authored extra light. N09 links this to alert perception, separately from enemy acquisition.
+- mapped `npc.cinematic` · JK3SP × 1 · `NPC_BSCinematic`. NPC_RunBehavior and NPC_BehaviorSet_Default reach NPC_BSCinematic. Scripted fire, movement goal and watch target are serviced under this behavior rather than ordinary tactical selection.
+- mapped `npc.cinematic` · JK3SP × 1 · `NPC_AttackDebounceForWeapon`. CQuake3GameInterface::Set switches SCF_FIRE_WEAPON_NO_ANIM. NPC_BSCinematic gates direct FireWeapon by NoAnimFireDelay and resets it via NPC_AttackDebounceForWeapon. Only this consumer is in cinematic scope. ShootThink also uses the timing helper.
+- unresolved · JK3MP × 1 · `G_ParseAnimFileSet`. Existing animation-library evidence describes BG_ParseAnimationFile forwarding only. In codemp/game/NPC_stats.c both precache calls are under #if 0 and the legsModel call is block-commented. Find an active binding path before counting the wrapper. The registered relationship is unresolved.
+- unresolved · JK3SP × 1 · `G_RememberAlertEvent`. G_RememberAlertEvent rejects duplicate and self events after ranking, writes lastAlertID and registers danger through NAV::RegisterDangerSense. The current alert-pool outcome only ranks the two senses. Resolve downstream memory and routing ownership separately.
