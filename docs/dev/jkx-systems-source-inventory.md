@@ -689,3 +689,81 @@ Academy MP UI_StartServerRefresh uses GetMonthAbbrevString to format the server 
 ### Menu compilation and tier scope
 
 Both multiplayer UI_DrawTier callbacks read ui_currentTier to display the arena tier. Move these definitions from presentation.postgame-record to presentation.arena-list. In code/ui/ui_connect.cpp the JK2_MODE guard excludes UI_DrawThumbNail from Academy SP. Keep the active connection callbacks separate.
+
+## Retail-first implementation review
+
+Source comparison against `3f31f11e2`. Each block names the primary implementation under review. The linked scope lists the retail functions and variant exclusions. A primary owner does not establish a one-to-one binding for every helper. Runtime tests and unconfirmed axes remain separate.
+
+### Implementation systems-client-commands
+
+[Dispatch client console requests and resolve player arguments](#scope-systems-client-commands)
+
+- **JK2SP, JK3SP** · partial · `systems.client-commands.sp.owner1` · `src/game/gamesys/SysCmds.cpp:Cmd_ForceBinding_f`. InitConsoleCommands routes Force arguments through Cmd_ForceBinding_f to the local player. This covers a subset of ClientCommand. It does not settle recipient lookup or the complete command table.
+- **JK2MP, JK3MP** · partial · `systems.client-commands.mp.owner2` · `src/game/Game_network.cpp:idGameLocal::ServerProcessReliableMessage`. Q4 decodes client requests by reliable message type on the server. Check name sanitization and argument routing against each Raven text command before treating the sets as equal.
+
+### Implementation systems-cvar-registration
+
+[Register gameplay defaults and cvar flags](#scope-systems-cvar-registration)
+
+- **JK2SP, JK3SP** · partial · `systems.cvar-registration.sp.owner1` · `src/game/Game_local.cpp:idGameLocal::Init`. Q4 initializes the cvar system and applies module-mode defaults via idModeCVar before map population. Raven flag and default coverage still needs a per-cvar comparison.
+- **JK2MP, JK3MP** · partial · `systems.cvar-registration.mp.owner2` · `src/game/Game_local.cpp:idGameLocal::Init`. Q4 initializes the cvar system and applies module-mode defaults via idModeCVar before map population. Raven flag and default coverage still needs a per-cvar comparison.
+
+### Implementation systems-entity-occupancy
+
+[Reset entity occupancy and test available slots](#scope-systems-entity-occupancy)
+
+- **JK2SP, JK3SP** · implemented · `systems.entity-occupancy.sp.owner1` · `src/game/Game_local.cpp:idGameLocal::MapClear`. Level teardown unregisters occupants and resets firstFreeIndex. RegisterEntity subsequently tests live slots. Q4 uses the entity table directly instead of maintaining the campaign in-use bitset.
+- **JK2MP, JK3MP** · partial · `systems.entity-occupancy.mp.owner2` · `src/game/Game_local.cpp:idGameLocal::RegisterEntity`. Q4 scans from firstFreeIndex on allocation and errors on exhaustion. Raven G_EntitiesFree supplies a preflight availability result to callers. The allocation guard does not supply that query.
+
+### Implementation systems-legacy-fix-switches
+
+[Publish OpenJK legacy animation and saber fixes](#scope-systems-legacy-fix-switches)
+
+- **JK3MP** · blocked. The CVU callbacks patch OpenJK animation and saber data through a legacy fixes configstring. JKX keeps Q4 protocol state. Establish whether these later compatibility switches belong in scope before scoring.
+
+### Implementation systems-level-shutdown
+
+[Release level-owned state on shutdown](#scope-systems-level-shutdown)
+
+- **JK2SP, JK3SP** · implemented · `systems.level-shutdown.sp.owner1` · `src/game/Game_local.cpp:idGameLocal::MapShutdown`. JKX clears the title, alert pool and squads before the empty-map return and frees campaign portraits on the active path. Q4 clears level objects and shuts down the camera rig. See dc505dc90 and 5c5de5caa.
+- **JK2MP, JK3MP** · implemented · `systems.level-shutdown.mp.owner2` · `src/game/Game_local.cpp:idGameLocal::MapShutdown`. JKX clears the title, alert pool and squads before the empty-map return and frees campaign portraits on the active path. Q4 clears level objects and shuts down the camera rig. See dc505dc90 and 5c5de5caa.
+
+### Implementation systems-level-startup
+
+[Order level initialization before world population](#scope-systems-level-startup)
+
+- **JK2SP, JK3SP** · implemented · `systems.level-startup.sp.owner1` · `src/game/Game_local.cpp:idGameLocal::InitFromNewMap`. Q4 selects the game type, loads the map, initializes scripts and populates entities in that order. JKX resolves world title inside LoadMap before script initialization (dc505dc90). Check the fresh-map path separately from save restore.
+- **JK2MP, JK3MP** · implemented · `systems.level-startup.mp.owner2` · `src/game/Game_local.cpp:idGameLocal::InitFromNewMap`. Q4 selects the game type, loads the map, initializes scripts and populates entities in that order. JKX resolves world title inside LoadMap before script initialization (dc505dc90). Check the fresh-map path separately from save restore.
+
+### Implementation systems-npc-client-storage
+
+[Manage server-side client storage for Academy NPCs and vehicles](#scope-systems-npc-client-storage)
+
+- **JK3MP** · blocked. The Academy server allocates NPC client and vehicle backing data together. JKX uses actors independently of network player slots. A live MP vehicle owner is required to compare teardown of both allocations.
+
+### Implementation systems-save-eligibility
+
+[Gate campaign saves on camera and delayed death state](#scope-systems-save-eligibility)
+
+- **JK2SP, JK3SP** · partial · `systems.save-eligibility.sp.owner1` · `src/game/Player.cpp:idPlayer::StartGuiltDeathTimer`. JKX posts the delayed death and sends objectiveFailed. Q4 idSessionLocal::SaveGame rejects failed missions and manual saves in a cinematic. Check the interval before session command delivery and the ST_AUTO exception against the direct retail timer gate.
+
+### Implementation systems-server-commands
+
+[Route server console commands and resolve command subjects](#scope-systems-server-commands)
+
+- **JK2SP, JK3SP** · partial · `systems.server-commands.sp.owner1` · `src/game/gamesys/SysCmds.cpp:idGameLocal::InitConsoleCommands`. Q4 registers named server handlers including gameKick. JKX adds Force and saber commands to the same dispatcher. The handler set and client name lookup need separate comparison with ConsoleCommand.
+- **JK2MP, JK3MP** · partial · `systems.server-commands.mp.owner2` · `src/game/gamesys/SysCmds.cpp:idGameLocal::InitConsoleCommands`. Q4 registers named server handlers including gameKick. JKX adds Force and saber commands to the same dispatcher. The handler set and client name lookup need separate comparison with ConsoleCommand.
+
+### Implementation systems-timer-cleanup
+
+[Clear named timers when the owning entity resets](#scope-systems-timer-cleanup)
+
+- **JK2SP, JK3SP** · partial · `systems.timer-cleanup.sp.owner1` · `src/game/Game_local.cpp:idGameLocal::UnregisterEntity`. Entity removal retires the Q4 slot and its generation. JKX stores AI deadlines on the actor, so another occupant has its own dictionary. This does not cover explicit removal on a live actor.
+- **JK3MP** · open. Check NPC deadline cleanup on a live Academy server. Unregistering a Q4 player slot alone cannot establish cleanup of a separate server NPC timer pool.
+
+### Implementation systems-timer-expiry
+
+[Test named deadlines and admit timer restarts](#scope-systems-timer-expiry)
+
+- **JK2SP, JK3SP** · partial · `systems.timer-expiry.sp.owner1` · `src/game/jkx/ai/JediTactics.h:JediTimerActive`. JediWalkButton and the combat loop read actor deadlines. A zero value is inactive and equality still holds. This covers ordinary TIMER_Done but does not establish TIMER_Done2 removal or its missing-key rule.
+- **JK3MP** · open. Server NPC timer consumers must be identified independently. Campaign JediTimerActive on its own cannot establish Academy MP restart or remove-on-expiry semantics.
