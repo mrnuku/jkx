@@ -4724,7 +4724,9 @@ Additional variants reviewed against `2909bd671`
 
 [Report connection and transfer progress](#scope-presentation-connection-progress)
 
-- **JK2MP, JK3SP, JK3MP** · blocked. AsyncClient.cpp hands transfers to idSessionLocal::DownloadProgressBox in framework/Session_menu.cpp. The progress and connect screen owners are outside the gameplay source index.
+- **JK3SP** · blocked. AsyncClient.cpp hands transfers to idSessionLocal::DownloadProgressBox in framework/Session_menu.cpp. The progress and connect screen owners are outside the gameplay source index.
+- **JK2MP** · partial · `presentation.connection-progress.mp.native`. AsyncClient.cpp forwards transfer progress to idSessionLocal::DownloadProgressBox in Session_menu.cpp (c5cc2b3fe). That engine path is a concrete adapter for downloads, separate from retail map screenshots, connect pages and their cancellation keys.
+- **JK3MP** · partial · `presentation.connection-progress.mp.native`. AsyncClient.cpp forwards transfer progress to idSessionLocal::DownloadProgressBox in Session_menu.cpp (c5cc2b3fe). That engine path is a concrete adapter for downloads, separate from retail map screenshots, connect pages and their cancellation keys.
 
 Additional variants reviewed against `2909bd671`
 
@@ -4758,7 +4760,8 @@ Additional variants reviewed against `2909bd671`
 
 [Enumerate and select recorded demos](#scope-presentation-demo-list)
 
-- **JK2MP, JK3MP** · blocked. Session_menu.cpp routes selected demo rows to PlayDemoLibraryEntry. Catalog filtering and playback belong to the engine demo library, outside this game index.
+- **JK2MP** · partial · `presentation.demo-list.mp.native`. The Session_menu.cpp demo selection dispatches idSessionLocal::PlayDemoLibraryEntry in Session_demo.cpp (c5cc2b3fe). This is an engine playback owner, independent of Raven demo directory filtering and automatic loop selection.
+- **JK3MP** · partial · `presentation.demo-list.mp.native`. The Session_menu.cpp demo selection dispatches idSessionLocal::PlayDemoLibraryEntry in Session_demo.cpp (c5cc2b3fe). This is an engine playback owner, independent of Raven demo directory filtering and automatic loop selection.
 
 ### Implementation presentation-direct-chat
 
@@ -5460,11 +5463,13 @@ Additional variants reviewed against `2909bd671`
 
 [Enumerate installed mods](#scope-presentation-mod-selection)
 
-- **JK2MP, JK3SP, JK3MP** · blocked. Session_menu.cpp enumerates fileSystem->ListMods and updates the mods GUI. This installed-mod chooser is outside game ownership and distinct from BuildModList server filtering.
+- **JK2MP** · partial · `presentation.mod-selection.mp.native`. The retained home mods page enumerates ListMods, selects fs_game and publishes the selected mod metadata. Native directory filtering and metadata differ from Raven UI_LoadMods.
+- **JK3SP** · partial · `presentation.mod-selection.sp.native`. The retained home mods page enumerates ListMods, selects fs_game and publishes the selected mod metadata. Native directory filtering and metadata differ from Raven UI_LoadMods.
+- **JK3MP** · partial · `presentation.mod-selection.mp.native`. The retained home mods page enumerates ListMods, selects fs_game and publishes the selected mod metadata. Native directory filtering and metadata differ from Raven UI_LoadMods.
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2SP** · blocked. Session_menu.cpp enumerates fileSystem->ListMods and updates the mods GUI. This installed-mod chooser is outside game ownership and distinct from BuildModList server filtering.
+- **JK2SP** · partial · `presentation.mod-selection.sp.native`. The retained home mods page enumerates ListMods, selects fs_game and publishes the selected mod metadata. Native directory filtering and metadata differ from Raven UI_LoadMods.
 
 ### Implementation presentation-mounted-camera
 
@@ -5633,11 +5638,11 @@ Additional variants reviewed against `2909bd671`
 
 [Name and select campaign saves](#scope-presentation-save-list)
 
-- **JK3SP** · blocked. idSessionLocal::GetSaveGameList enumerates .save files and Session_menu.cpp refreshSaveGameList and updateSaveGameInfo bind rows to previews. The save chooser is engine-side outside the game index.
+- **JK3SP** · partial · `presentation.save-list.sp.native`. Session_menu.cpp BuildRetainedSaveList and PublishRetainedSaveSelection populate the chooser, while HandleSaveGameMenuCommand handles the action. This concrete native adapter lies beyond the game save serialization owner. Raven save naming policy needs a separate comparison.
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2SP** · blocked. idSessionLocal::BuildRetainedSaveList, PublishRetainedSaveSelection and HandleSaveGameMenuCommand populate the native front end. These SP menu owners are outside the indexed game module.
+- **JK2SP** · partial · `presentation.save-list.sp.native`. Session_menu.cpp BuildRetainedSaveList and PublishRetainedSaveSelection populate the chooser, while HandleSaveGameMenuCommand handles the action. This concrete native adapter lies beyond the game save serialization owner. Raven save naming policy needs a separate comparison.
 
 ### Implementation presentation-scene-dispatch
 
@@ -5668,11 +5673,12 @@ Additional variants reviewed against `2909bd671`
 
 [Select screenshot encoding](#scope-presentation-screenshot-format)
 
-- **JK3SP, JK3MP** · blocked. ui/UserInterfaceRetained.cpp whitelists r_screenshotFormat indices 0–2. Label-to-encoding mapping is an engine setting outside this gameplay inventory.
+- **JK3SP** · partial · `presentation.screenshot-format.sp.native`. The game.rui set.r_screenshotFormat action reaches typed cvar validation. R_ScreenShot_f uses R_ScreenshotExtension for automatic names, selecting TGA, PNG or JPG (18d17e9ba). This differs from retail format strings and explicit filenames can override it.
+- **JK3MP** · partial · `presentation.screenshot-format.mp.native`. The game.rui set.r_screenshotFormat action reaches typed cvar validation. R_ScreenShot_f uses R_ScreenshotExtension for automatic names, selecting TGA, PNG or JPG (18d17e9ba). This differs from retail format strings and explicit filenames can override it.
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2SP** · blocked. ui/UserInterfaceRetained.cpp whitelists r_screenshotFormat indices 0–2. Label-to-encoding mapping is an engine setting outside this gameplay inventory.
+- **JK2SP** · partial · `presentation.screenshot-format.sp.native`. The game.rui set.r_screenshotFormat action reaches typed cvar validation. R_ScreenShot_f uses R_ScreenshotExtension for automatic names, selecting TGA, PNG or JPG (18d17e9ba). This differs from retail format strings and explicit filenames can override it.
 
 ### Implementation presentation-script-input-lock
 
@@ -5709,7 +5715,8 @@ Additional variants reviewed against `2909bd671`
 
 [Submit a connection request for a selected server](#scope-presentation-server-join)
 
-- **JK2MP, JK3MP** · blocked. Session_menu.cpp joinServer checks selection and retainedJoinAddress, sets ui_spectate and submits connect with the selected address. That engine owner is outside this gameplay index.
+- **JK2MP** · partial · `presentation.server-join.mp.native`. Session_menu.cpp HandleRetainedJoinGameRequest requires a selected row and retainedJoinAddress, sets ui_spectate and submits connect. This native engine adapter handles ordinary joins. Password and found-player join behavior need separate checks.
+- **JK3MP** · partial · `presentation.server-join.mp.native`. Session_menu.cpp HandleRetainedJoinGameRequest requires a selected row and retainedJoinAddress, sets ui_spectate and submits connect. This native engine adapter handles ordinary joins. Password and found-player join behavior need separate checks.
 
 ### Implementation presentation-server-print
 
@@ -5726,13 +5733,15 @@ Additional variants reviewed against `2909bd671`
 
 [Schedule server list refreshes](#scope-presentation-server-refresh)
 
-- **JK2MP, JK3MP** · blocked. framework/async/ServerScan.cpp StartServers, UpdateBrowserStatus and UpdateLoadProgress drive list refresh. This engine browser is outside the game index and independent of connected-match state.
+- **JK2MP** · partial · `presentation.server-refresh.mp.native`. HandleRetainedJoinGameRequest dispatches joinNewList and joinRefresh to Session_ScanServers. PublishRetainedJoinGame uses GetLoadProgress to update the page. This is an engine refresh adapter, independent of a connected match timer (74778baeb).
+- **JK3MP** · partial · `presentation.server-refresh.mp.native`. HandleRetainedJoinGameRequest dispatches joinNewList and joinRefresh to Session_ScanServers. PublishRetainedJoinGame uses GetLoadProgress to update the page. This is an engine refresh adapter, independent of a connected match timer (74778baeb).
 
 ### Implementation presentation-server-status
 
 [Display server details and player search](#scope-presentation-server-status)
 
-- **JK2MP, JK3MP** · blocked. Session_menu.cpp maps retained join rows to the selected server and idServerScan::SetPlayerSearch filters by player. Both browser owners are outside the game inventory.
+- **JK2MP** · partial · `presentation.server-status.mp.native`. PublishRetainedJoinDetail displays the selected server. HandleRetainedJoinGameRequest drives idServerScan::SetPlayerSearch (74778baeb). Native search and detail support exist, with no established Raven MOTD and status polling parity.
+- **JK3MP** · partial · `presentation.server-status.mp.native`. PublishRetainedJoinDetail displays the selected server. HandleRetainedJoinGameRequest drives idServerScan::SetPlayerSearch (74778baeb). Native search and detail support exist, with no established Raven MOTD and status polling parity.
 
 ### Implementation presentation-shader-cvar
 
@@ -5911,11 +5920,13 @@ Additional variants reviewed against `2909bd671`
 
 [Apply staged UI settings](#scope-presentation-ui-settings)
 
-- **JK2MP, JK3SP, JK3MP** · blocked. ui/SettingsService.cpp stages a settings transaction, rejects renderer restart with unapplied changes and handles restartRenderer. The transaction and restart policy are outside this gameplay index.
+- **JK2MP** · partial · `presentation.ui-settings.mp.native`. DispatchApplicationActions calls UI_SettingsDispatch. Apply uses the owner transaction and restartRenderer refuses a dirty transaction or a missing pending restart. This is native staged settings handling, with no claim for every retail display option or reset.
+- **JK3SP** · partial · `presentation.ui-settings.sp.native`. DispatchApplicationActions calls UI_SettingsDispatch. Apply uses the owner transaction and restartRenderer refuses a dirty transaction or a missing pending restart. This is native staged settings handling, with no claim for every retail display option or reset.
+- **JK3MP** · partial · `presentation.ui-settings.mp.native`. DispatchApplicationActions calls UI_SettingsDispatch. Apply uses the owner transaction and restartRenderer refuses a dirty transaction or a missing pending restart. This is native staged settings handling, with no claim for every retail display option or reset.
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2SP** · blocked. ui/SettingsService.cpp stages a settings transaction, rejects renderer restart with unapplied changes and handles restartRenderer. The transaction and restart policy are outside this gameplay index.
+- **JK2SP** · partial · `presentation.ui-settings.sp.native`. DispatchApplicationActions calls UI_SettingsDispatch. Apply uses the owner transaction and restartRenderer refuses a dirty transaction or a missing pending restart. This is native staged settings handling, with no claim for every retail display option or reset.
 
 ### Implementation presentation-unavailable-pickup
 
