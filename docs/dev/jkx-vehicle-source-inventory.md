@@ -521,6 +521,7 @@ Hull dimensions and orientation affect trace feasibility before movement. networ
 - **JK2SP** · excluded · Outcast SP uses the legacy G_DriveATST path without Academy vehicle profiles.
 - **JK2MP** · excluded · Outcast MP handles the walker through usingATST without Academy vehicle profiles.
 - **JK3SP** · applies · Fighter Update passes the parent mins and maxs to BG_FighterUpdate for the landing probe. This is the static bounds path. G_VehicleTrace forwards those extents without the MP orientation adjustment. `game/FighterNPC.cpp:BG_FighterUpdate`
+  - JKX `bfbc90e79` · blocked · BG_FighterUpdate passes static parent extents to G_VehicleTrace for landing. Q3Vehicles.inl explicitly defers fighters, so walker and speeder hulls cannot establish this probe or the separate MP rotation rule.
 - **JK3MP** · applies · BG_VehicleAdjustBBoxForOrientation selects dynamic bounds for fighters and fliers and static bounds for other dimensioned profiles. `game/bg_pmove.c:BG_VehicleAdjustBBoxForOrientation`
 
 Discovery evidence in [native movement discovery](jkx-player-source-inventory.md#native-movement-discovery).

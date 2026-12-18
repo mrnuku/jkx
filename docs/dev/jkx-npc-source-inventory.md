@@ -1274,9 +1274,11 @@ Discovery evidence in [native npc context discovery](jkx-npc-source-inventory.md
 Changes to the navigation graph outlive a steering decision.
 
 - **JK2SP** · applies · G_RunFrame polls failed edges. CheckFailedEdge retries a hull test after the deadline and allows the graph to recover without a scripted removal notification. `game/g_navigator.cpp:CNavigator::CheckFailedEdge`
+  - JKX `bfbc90e79` · partial · AnimMove passes a goal reach to CheckObstacleAvoidance. The inherited manager (9453fe45b) reopens blocked reaches after blocker loss, movement or five seconds. CheckFailedEdge instead retries a PVS and hull trace with an unlocked-door exception. `npc.route-clearance.sp.decision`
 - **JK2MP** · excluded · Outcast bot waypoints have no campaign NPC edge invalidation state.
 - **JK3SP** · applies · Verify when formerly blocked edges become usable after their blocking entity clears. `game/g_navigator.cpp:NAV::WayEdgesNowClear`
 - **JK3MP** · applies · G_RunFrame calls Nav_CheckAllFailedEdges. The server navigator checks PVS and traces the edge with the actor hull before clearing a failure. `game/g_main.c:G_RunFrame`
+  - JKX `bfbc90e79` · blocked · The inherited rvAIManager can reopen reaches on a server, but the campaign spawner rejects MP and no Academy NPC route producer was traced for the g_allowNPC and d_altRoutes path. Bot waypoints are separate.
 
 Discovery evidence in [native npc context discovery](jkx-npc-source-inventory.md#native-npc-context-discovery).
 
