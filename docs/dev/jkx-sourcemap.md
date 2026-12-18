@@ -377,6 +377,8 @@ The local `.tmp/sourcemap/sharing.json` queue groups exact clangd ranges and lis
 
 Of 229 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 167 share every mapped decision, 38 mix common and narrower decisions, and 24 have no confirmed four-way decision.
 
+Of 505 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both campaigns share every mapped decision in 453, some decisions in 40 and no confirmed decision in 12. These figures include decisions also used in multiplayer.
+
 | Mapped variants per distinct range | Ranges | With pending reviews |
 |---|---:|---:|
 | Common | 229 | 0 |
