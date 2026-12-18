@@ -6,6 +6,22 @@ import re
 import subprocess
 
 PREFIX = "src/game/jkx/"
+KINDS = ("decision", "support", "mixed", "unresolved")
+
+
+def reviews(sm, register):
+    """Share one account of a decision without losing per-definition provenance."""
+    for record in register.get("reverseDiscovery", []):
+        if "targets" not in record:
+            yield dict(record, kind="decision", proposal=record.get("proposal", False))
+            continue
+        sm.require(set(record) == {"responsibility", "variants", "kind", "caller", "decision", "targets"}
+                   and record["kind"] in KINDS and isinstance(record["targets"], list) and record["targets"],
+                   "Invalid reverse discovery group")
+        common = {k: v for k, v in record.items() if k != "targets"}
+        for target in record["targets"]:
+            sm.require(set(target) == {"target", "commit", "digest"}, "Invalid reverse discovery anchor")
+            yield dict(common, **target)
 
 
 def blame(path):
@@ -74,6 +90,8 @@ def propose_comparisons(rows, register):
                 for label in labels:
                     leads[variant][keys.get(label, label)].add(peer)
             for review in neighbor["decisions"]:
+                if review["kind"] == "unresolved":
+                    continue
                 for variant in review["variants"]:
                     leads[variant][review["responsibility"]].add(peer)
         row["comparisonLeads"] = {
@@ -127,22 +145,25 @@ def inventory(sm, register, index):
                     for item in block["jkx"]:
                         link(item["symbol"], variant, block["id"])
     seen = set()
-    for review in register.get("reverseDiscovery", []):
+    for review in reviews(sm, register):
         target = review["target"]
         key = review["responsibility"]
         variants = review["variants"]
         label = f"Invalid reverse discovery {target} -> {key}"
-        sm.require(target in rows and isinstance(variants, list) and variants
+        pending = review["kind"] == "unresolved"
+        sm.require(target in rows and isinstance(variants, list) and (variants or pending)
                    and all(v in sm.ROOTS for v in variants)
                    and re.fullmatch("[0-9a-f]{9,40}", review["commit"])
                    and review["caller"].strip() and review["decision"].strip()
                    and key.partition(".")[0] in sm.AREAS and key.partition(".")[2], label)
         sm.resolve(index, target)
-        proposed = review.get("proposal", False)
-        sm.require(isinstance(proposed, bool) and proposed == (key not in parents), label)
-        for variant in variants:
+        proposed = key not in parents
+        sm.require(review.get("proposal", proposed) is proposed, label)
+        if review["kind"] == "decision":
+            review["proposal"] = proposed
+        for variant in variants or [None]:
             identity = target, key, variant
-            sm.require(identity not in seen and (proposed or "excluded" not in parents[key]["variants"][variant]), label)
+            sm.require(identity not in seen and (pending or proposed or "excluded" not in parents[key]["variants"][variant]), label)
             seen.add(identity)
         current = digest(sm, rows[target])
         sm.require(review["digest"] == current, f"Recheck changed JKX decision {target}")
@@ -158,32 +179,38 @@ def summary(sm, rows, detailed=False):
     both = sum(bool(r["decisions"] and r["links"]) for r in rows.values())
     lines = ["## JKX reverse discovery", "",
              f"Of {len(rows):,} indexed functions under `src/game/jkx/`, {linked:,} have an owner or block link. "
-             f"Reverse review covers {reviewed:,} functions, including {reviewed - both:,} without those links. "
+             f"Reverse triage covers {reviewed:,} functions, including {reviewed - both:,} without those links. "
              f"{len(rows) - linked - reviewed + both:,} have neither. A function can contain several decisions. "
              "These figures describe traceability only.", "",
-             "| Variant | Linked functions | Reverse reviewed functions | Registered decisions | Proposed decisions |",
-             "|---|---:|---:|---:|---:|"]
+             "| Variant | Linked | JKX decisions | Supporting | Mixed | Pending | Registered IDs | Proposed IDs |",
+             "|---|---:|---:|---:|---:|---:|---:|---:|"]
     for variant in sm.ROOTS:
         linked = sum(variant in r["links"] for r in rows.values())
         reviews = [d for r in rows.values() for d in r["decisions"] if variant in d["variants"]]
-        functions = {d["target"] for d in reviews}
-        keys = {d["responsibility"] for d in reviews}
+        counts = [len({d["target"] for d in reviews if d["kind"] == kind}) for kind in KINDS]
+        keys = {d["responsibility"] for d in reviews if d["kind"] == "decision"}
         proposals = {d["responsibility"] for d in reviews if d.get("proposal")}
-        lines.append(f"| {variant.upper()} | {linked} | {len(functions)} | {len(keys - proposals)} | {len(proposals)} |")
+        cells = " | ".join(map(str, counts))
+        lines.append(f"| {variant.upper()} | {linked} | {cells} | {len(keys - proposals)} | {len(proposals)} |")
     lines.extend(["", "Run `--discover-jkx` for the local function inventory, Git line attribution and caller leads. "
                     "Only explicit review records identify JKX policy. Links, file locations and lexical calls do not "
                     "establish ownership or behavior. Unlisted variants remain unassessed by this pass.", ""])
     reviews = [d for row in rows.values() for d in row["decisions"]]
     if reviews:
         proposed = {d["responsibility"] for d in reviews if d.get("proposal")}
-        registered = {d["responsibility"] for d in reviews} - proposed
-        lines.extend([f"Reverse findings touch {len(registered)} registered responsibilities and "
-                      f"{len(proposed)} proposals outside the scored register. Each row counts distinct functions. "
+        registered = {d["responsibility"] for d in reviews if d["kind"] == "decision"} - proposed
+        counts = [len({d["target"] for d in reviews if d["kind"] == kind}) for kind in KINDS]
+        lines.extend([f"Across titles, {counts[0]} functions supply JKX decisions, {counts[1]} support them, "
+                      f"{counts[2]} involve mixed policy and {counts[3]} need further investigation. "
+                      "Pending entries without a known variant appear only in the overall count. "
+                      "Linked functions can also have reverse findings.", "",
+                      f"JKX decisions touch {len(registered)} registered responsibilities and "
+                      f"{len(proposed)} proposals outside the scored register. Each row counts distinct JKX decision functions. "
                       "Proposal names use the subsystem prefix in the first column.", "",
                       "| Subsystem | JK2SP | JK2MP | JK3SP | JK3MP | Pending proposals |",
                       "|---|---:|---:|---:|---:|---|"])
         for area in sm.AREAS:
-            selected = [d for d in reviews if d["responsibility"].startswith(area + ".")]
+            selected = [d for d in reviews if d["kind"] == "decision" and d["responsibility"].startswith(area + ".")]
             if selected:
                 counts = [len({d["target"] for d in selected if v in d["variants"]}) for v in sm.ROOTS]
                 names = sorted({d["responsibility"].partition(".")[2] for d in selected if d.get("proposal")})
@@ -193,7 +220,7 @@ def summary(sm, rows, detailed=False):
     if detailed:
         for item in sorted(reviews, key=lambda d: (d["responsibility"], d["target"])):
             row = rows[item["target"]]
-            lines.extend([f"- **{item['responsibility']}** ({', '.join(item['variants'])}) · "
+            lines.extend([f"- **{item['responsibility']}** ({item['kind']}, {', '.join(item['variants']) or 'scope pending'}) · "
                           f"[`{item['target'].partition(':')[2]}`](../../{row['file']}#L{row['line']}) · "
                           f"`{item['commit']}` · {item['caller']}. {item['decision']}"])
         lines.append("")
@@ -207,6 +234,11 @@ def queue(rows):
              "neighboring comparisons to inspect, never proof that this target runs in those variants. "
              "See comparisonLeads in jkx.json for their retail sources and provenance.", ""]
     for target, row in sorted(rows.items()):
+        pending = [d for d in row["decisions"] if d["kind"] == "unresolved"]
+        if pending:
+            for item in pending:
+                lines.append(f"- `{target}` · {item['caller']} · {item['decision']}")
+            continue
         if row["links"] or row["decisions"]:
             continue
         commit = primary_commit(row)

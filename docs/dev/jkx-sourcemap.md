@@ -95,18 +95,20 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 
 ## JKX reverse discovery
 
-Of 2,313 indexed functions under `src/game/jkx/`, 680 have an owner or block link. Reverse review covers 195 functions, including 194 without those links. 1,439 have neither. A function can contain several decisions. These figures describe traceability only.
+Of 2,313 indexed functions under `src/game/jkx/`, 680 have an owner or block link. Reverse triage covers 195 functions, including 194 without those links. 1,439 have neither. A function can contain several decisions. These figures describe traceability only.
 
-| Variant | Linked functions | Reverse reviewed functions | Registered decisions | Proposed decisions |
-|---|---:|---:|---:|---:|
-| JK2SP | 442 | 79 | 27 | 41 |
-| JK2MP | 221 | 44 | 17 | 11 |
-| JK3SP | 448 | 126 | 47 | 54 |
-| JK3MP | 262 | 65 | 27 | 14 |
+| Variant | Linked | JKX decisions | Supporting | Mixed | Pending | Registered IDs | Proposed IDs |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| JK2SP | 442 | 79 | 0 | 0 | 0 | 27 | 41 |
+| JK2MP | 221 | 44 | 0 | 0 | 0 | 17 | 11 |
+| JK3SP | 448 | 126 | 0 | 0 | 0 | 47 | 54 |
+| JK3MP | 262 | 65 | 0 | 0 | 0 | 27 | 14 |
 
 Run `--discover-jkx` for the local function inventory, Git line attribution and caller leads. Only explicit review records identify JKX policy. Links, file locations and lexical calls do not establish ownership or behavior. Unlisted variants remain unassessed by this pass.
 
-Reverse findings touch 73 registered responsibilities and 68 proposals outside the scored register. Each row counts distinct functions. Proposal names use the subsystem prefix in the first column.
+Across titles, 195 functions supply JKX decisions, 0 support them, 0 involve mixed policy and 0 need further investigation. Pending entries without a known variant appear only in the overall count. Linked functions can also have reverse findings.
+
+JKX decisions touch 73 registered responsibilities and 68 proposals outside the scored register. Each row counts distinct JKX decision functions. Proposal names use the subsystem prefix in the first column.
 
 | Subsystem | JK2SP | JK2MP | JK3SP | JK3MP | Pending proposals |
 |---|---:|---:|---:|---:|---|
