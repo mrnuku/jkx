@@ -53,6 +53,8 @@ The native-first review starting at `098d4eeac` covered 611 groups and 1,236 def
 
 ### Proposal consolidation
 
+For JKX-first proposals retain the complete original `reverseDiscovery` evidence. Record the original ID in `reverseConsolidation` with its sorted decision definitions, four-variant crosswalk reference and canonical responsibility. Use `extension` only for additions with no retail decision to score. Link narrower adaptations to the existing decision they implement. Recheck the target when the definition set changes. A consolidated proposal retains its original name for traceability. The dashboard resolves it before counting pending proposals and registered decisions.
+
 Compare the observable decision with existing outcomes before adding weight. Preserve each original proposal in the register's `consolidation` index with its final target, crosswalk heading and original source definitions. A supporting definition may join an existing decision without changing that decision's reviewed blocks. Every original definition must remain connected to its target. Preserve variant differences and source evidence in the owning crosswalk.
 
 An independent decision starts with one provisional weight unit and open outcomes. Reviewing its scope establishes which definitions belong together. Structure, call tree, behavior, JKX implementation and runtime evidence still need independent review. If the variant could apply but no source has been established, record `scopePending: true`, an empty source list, unresolved classification, pending axes and a linked investigation note. This keeps the outcome open and prevents scope approval. Replace this state with a verified source or reasoned exclusion once resolved.
