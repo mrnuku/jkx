@@ -443,3 +443,25 @@ History separates player-rule costs (b0efcf9c9) from Academy firing lanes and ch
 **JK3MP** Academy checks the small medpac at 75 and the large one at 50 before seeker, sentry and shield. JKX requests one supported item through the shared command edge. A single 50-health gate delays small medpac use at 51–75 health. A visible retreat can consume a shield before seeker or sentry. OpenJK retains the two retail thresholds.
 
 32e5ce342 consolidated the command producer. The shared implementation does not imply identical retail inventory policy.
+
+## Server cadence and population leads
+
+Both MP `ai_main.c` implementations set `BOT_THINK_TIME` to zero. `BotScheduleBotThink` distributes a zero residual across active slots. [Think](../../src/game/bots/Bot.cpp "rvBotManager::Think") supplies the inherited server frame at `9453fe45b`. The client command policy remains under `bots.frame`. The separate `BotWaypointRender` path requires edit mode and broadcasts debug markers. Neither SP tree schedules simulated multiplayer clients.
+
+The manager calls [CheckMinPlayers](../../src/game/bots/Bot.cpp "rvBotManager::CheckMinPlayers") before the active bot loop. The inherited Outcast path skips human spectators, whereas Raven counts connected nonbots matching the requested team. Academy counts connections including spectators. Raven `d71d53e` clamps the human total to one in the caller, while OpenJK `260c59c2` and JKX allow an empty server. [SelectProfile](../../src/game/jkx/mp/ai/Bot.cpp "jkxBot::SelectProfile") samples valid unused names across all active slots. Retail `G_AddRandomBot` filters duplicates by requested team when supplied. Compare the same identity on opposing teams and first fill with zero humans.
+
+`G_CheckBotSpawn` also starts due slots after polling. Client disconnect calls `G_RemoveQueuedBotBegin`. JKX allocates immediately through AddBot. Keep delayed entry proposed until a queued start followed by disconnect and slot reuse can be checked. A successful immediate join gives no evidence for that sequence.
+
+## Route and threat leads
+
+Both MP trees probe 64 units down for a `func_` entity. JKX [CheckForFunc](../../src/game/jkx/jk2mp/BotRoute.cpp "CheckForFunc") tests Q4 mover types. Resolverator traced UpdateMoverWait and PickRoamGoal to that test. Exercise both wait flags on a moving lift and a nonmoving brush. [WPOrgVisible](../../src/game/jkx/jk2mp/BotRoute.cpp "WPOrgVisible") uses the shared shield-aware sweep. Academy checks separate solid and player-solid masks and permits a teammate's field. JKX checks ownership in TraceWaypoint. Compare owner, teammate and hostile blockers.
+
+Resolverator traced EscapeHazard to [GetNearestBadThing](../../src/game/jkx/jk2mp/BotRoute.cpp "GetNearestBadThing"). Q4 provides PVS and collision. JKX ranks visible threats from an initial 800-unit search. Academy additionally handles friendly sentries, team rocket and charge exceptions and close projectile push requests. Check those independently of escape direction. Both retail enemy filters test connected, solid, damageable opponents, fallback flags and concealment. [ScanForEnemies](../../src/game/jkx/jk2mp/ai/BotCombat.cpp "jkxBotCombat::ScanForEnemies") combines native match admission with JKX team, instance, relationship and trick checks. A successful acquisition leaves fallback and danger-time semantics unverified.
+
+Both retail range helpers feed retreat and separation. Academy adds unarmed melee. [GetIdealDestination](../../src/game/jkx/mp/ai/Bot.cpp "GetIdealDestination") uses slot groups and retains a retreat deadline. Raven sets the calculation deadline before ordinary health and weapon tests. JKX starts its ten-second hold on a positive retreat. Academy also suppresses retreat against flag carriers and during Rage. Compare a healthy first check followed by a low-health tick and repeat while raging. Keep retreat as separate proposed scope.
+
+## Objective priority leads
+
+Resolverator traced [CTFTakesPriority](../../src/game/jkx/jk2mp/BotRoute.cpp "jkxBotRoute::CTFTakesPriority") to rvBot::Think. The shared policy consumes native flag state, chooses a role, allows early weapon collection and refreshes the waypoint on changes. Compare Outcast attack, recovery and escort destinations independently of Academy. Both retail CTF and CTY defenders can satisfy the camper disposition test without retreat. JKX CampPose receives personality and retreat only. Test a normal camper defending a marked point with a ranged weapon while healthy.
+
+Both MP `JMTakesPriority` paths direct nonmasters to the Master or dropped saber. Outcast Saga and Academy Siege each arbitrate objectives after initial weapon collection. Neither SP companion orders nor Q4 flag roles supply these objective identities. Keep the three proposals separate pending mode state, authored destinations and team-order tests. Siege automatic population remains suppressed. These are source findings only.
