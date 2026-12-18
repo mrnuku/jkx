@@ -1945,3 +1945,63 @@ Additional variants reviewed against `2909bd671`
 [Apply Wampa weapon timing](#scope-weapon-wampa-timing)
 
 - **JK3SP** · blocked. NPC and Force code recognize the Wampa class, but no active Wampa attack controller or PM_WeaponWampa timing path was traced.
+
+## Open outcome review at d4b7b7584
+
+These findings trace the remaining open outcomes to active callers or missing dependencies. Each block identifies the primary owner for comparison. Source findings do not establish runtime verification.
+
+### Review weapon-trigger
+
+- **JK2SP** · Match all mode and holdable restrictions · partial · `src/game/jkx/weapon/Weapon.cpp:jkxWeapon::State_Idle` · `weapon.trigger.sp.1`. State_Idle receives GetHeldWeaponInput gates for rolls, death, cameras, GUI, script locks and pending switches. The common gate does not enumerate every holdable and mode interruption across specialized states. [Prior evidence](#weapon-trigger)
+
+### Review weapon-detpack-cleanup
+
+- **JK3MP** · Remove owned detpacks without detonation · missing. DeployedCharge queues detonation on alternate fire and limits old deployments. The retail RemoveDetpacks owner sweep for silent cleanup is absent from the MP player lifecycle. [Prior evidence](#scope-weapon-detpack-cleanup)
+
+### Review weapon-large-medpack
+
+- **JK3MP** · Apply the large medpack heal with a maximum-health cap · missing. PickupArenaItem grants only item_medpac. UseMedPack caps the normal Academy 25-point heal but has no large medpack identity or MAX_MEDPACK_BIG_HEAL_AMOUNT branch. [Prior evidence](#scope-weapon-large-medpack)
+
+### Review weapon-mp-eweb
+
+- **JK3MP** · Admit player E-Web deployment and retrieval · missing. MP ApplyImpulseCommand has no E-Web holdable, placement or retrieval path. Campaign emplacements do not implement ItemUse_UseEWeb. [Prior evidence](#scope-weapon-mp-eweb)
+
+### Review weapon-mp-jetpack
+
+- **JK3MP** · Toggle and force off a player jetpack · missing. MP holdable impulses and prediction state have no jetpack toggle or forced shutdown. Campaign rocket trooper flight cannot supply the player item. [Prior evidence](#scope-weapon-mp-jetpack)
+
+### Review weapon-portable-shield
+
+- **JK2MP, JK3MP** · Place a portable shield and resolve unsuccessful use · partial · `src/game/jkx/jk2mp/PortableShield.cpp:jkxPortableShield::Place` · `weapon.portable-shield.mp.review1`. ApplyImpulseCommand spends a held shield only if Place succeeds after the 64-unit forward and 4096-unit down traces. Failed placement keeps the item. Start-solid and failure feedback differences remain to check. [Prior evidence](#scope-weapon-portable-shield)
+
+### Review weapon-ricochet-fx
+
+- **JK2SP, JK3SP** · Emit the appropriate bounce or reflection event · partial · `src/game/Projectile.cpp:idProjectile::Collide@2` · `weapon.ricochet-fx.sp.review1`. Collide starts snd_ricochet and material fx_bounce above the native threshold. JKX special bolt guards can redirect or consume before that branch. Raven weapon-specific reflection events are not reproduced for every missile. [Prior evidence](#scope-weapon-ricochet-fx)
+- **JK2MP, JK3MP** · Emit the appropriate bounce or reflection event · partial · `src/game/Projectile.cpp:idProjectile::Collide@2` · `weapon.ricochet-fx.mp.review2`. Collide starts snd_ricochet and material fx_bounce above the native threshold. JKX special bolt guards can redirect or consume before that branch. Raven weapon-specific reflection events are not reproduced for every missile. [Prior evidence](#scope-weapon-ricochet-fx)
+
+### Review weapon-rolling-missile
+
+- **JK2SP, JK3SP** · Continue missile motion along supporting planes · partial · `src/game/Projectile.cpp:idProjectile::Launch` · `weapon.rolling-missile.sp.review1`. ThermalProjectile delegates contact to idProjectile then records hasBounced. Rigid-body friction and bounce continue motion rather than the explicit G_RollMissile support-plane clipping and stop tests. [Prior evidence](#scope-weapon-rolling-missile)
+
+### Review weapon-stuck-support
+
+- **JK2SP, JK2MP, JK3SP, JK3MP** · Respond to motion of a missile support · missing. DeployedCharge calls Stick and BindToStruck to ride the support. No G_RunStuckMissile crush response to linear or angular support movement is applied to a damageable charge. [Prior evidence](#scope-weapon-stuck-support)
+
+### Review weapon-academy-melee
+
+- **JK2SP** · Trace a campaign melee strike at actor-dependent reach · missing. Outcast FireWeapon dispatches WP_MELEE. WeaponMelee State_Idle requires GAME_JK3 and the NPC WP_MELEE branch requires AcademyBehavior, leaving Outcast without that attack path. [Prior evidence](#reverse-weapon-academy-melee)
+- **JK3SP** · Trace a campaign melee strike at actor-dependent reach · implemented · `src/game/jkx/weapon/WeaponMelee.cpp:jkxWeaponMelee::Melee` · `weapon.academy-melee.sp.review1`. State_Idle and NPC weapon firing call Melee. The campaign trace uses a six-unit box and reach 32 for the player or 64 for other actors, matching WP_Melee. Secondary knockdown is separate. [Prior evidence](#reverse-weapon-academy-melee)
+
+### Review weapon-mp-holdable-grant
+
+- **JK2MP, JK3MP** · Grant an unowned multiplayer holdable on pickup · partial · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::PickupArenaItem` · `weapon.mp-holdable-grant.mp.review1`. Server PickupArenaItem checks mode and player eligibility, rejects duplicates and grants medpac, sentry, shield and seeker through separate state. The code does not reproduce the full retail bitset and current selection behavior. [Prior evidence](#reverse-weapon-mp-holdable-grant)
+
+### Review weapon-npc-charge
+
+- **JK2SP, JK3SP** · Cancel interrupted NPC charges and reject stale releases · partial · `src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::Event_WeaponChargeFire` · `weapon.npc-charge.sp.review1`. Event_WeaponChargeFire rejects stale attack names, death, hidden actors and changed target spawn IDs unless forced. CancelWeaponCharge cancels queued events and clears presentation. The delayed-event gates do not establish every PM_Weapon interruption. [Prior evidence](#reverse-weapon-npc-charge)
+
+### Review weapon-pull-disarm
+
+- **JK2SP, JK3SP** · Remove and launch a carried weapon when Force Pull disarms its owner · missing. ApplyForceThrow handles loose pickups and target reactions. No campaign pull path calls Disarm and launches the equipped weapon. Surrender drops are a separate caller. [Prior evidence](#reverse-weapon-pull-disarm)
+- **JK2MP** · Remove and launch a carried weapon when Force Pull disarms its owner · partial · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::TossClientWeapon` · `weapon.pull-disarm.mp.review1`. ApplyThrow tests rank, counter and distance up to 256 before TossClientWeapon launches a def_toss pickup at 500. Ammo and RemoveOnToss determine loss. Eligibility for every retail slot remains unverified. [Prior evidence](#reverse-weapon-pull-disarm)
+- **JK3MP** · Remove and launch a carried weapon when Force Pull disarms its owner · missing. ApplyThrow can request TossClientWeapon, but it returns before DropItem when def_toss is empty. The slot declarations belong to player_outcast_mp and are absent from player_academy_mp and player_jaden. [Prior evidence](#reverse-weapon-pull-disarm)
