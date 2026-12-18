@@ -1091709,8 +1091709,19 @@
         "jk2sp": {
           "reference": "jkx-systems-source-inventory.md#review-systems-weapon-damage-stats",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_TrackWeaponUsage. Credit damage plus a kill bonus to the weapon inferred from inflictor or means of death. Damage and kill processing do not accumulate a campaign weapon score from inflictor or damage type plus a kill bonus. Multiplayer awards cannot supply it.",
+              "evidence": "jkx-systems-source-inventory.md#review-systems-weapon-damage-stats",
+              "bindings": {
+                "game/g_combat.cpp:G_TrackWeaponUsage": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "idPlayer damage feedback and kills do not write campaign missionStats.weaponUsed. MP StatEvent weaponKills accounting (22159d559) is separate from inflictor-based damage credit and the retail 30-point kill bonus.",
+              "evidence": "jkx-systems-source-inventory.md#review-systems-weapon-damage-stats"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Damage and kill processing do not accumulate a campaign weapon score from inflictor or damage type plus a kill bonus. Multiplayer awards cannot supply it.",
@@ -1091738,8 +1091749,19 @@
         "jk3sp": {
           "reference": "jkx-systems-source-inventory.md#review-systems-weapon-damage-stats",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_TrackWeaponUsage. Credit damage plus a kill bonus to the weapon inferred from inflictor or means of death. Damage and kill processing do not accumulate a campaign weapon score from inflictor or damage type plus a kill bonus. Multiplayer awards cannot supply it.",
+              "evidence": "jkx-systems-source-inventory.md#review-systems-weapon-damage-stats",
+              "bindings": {
+                "game/g_combat.cpp:G_TrackWeaponUsage": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "idPlayer damage feedback and kills do not write campaign missionStats.weaponUsed. MP StatEvent weaponKills accounting (22159d559) is separate from inflictor-based damage credit and the retail 30-point kill bonus.",
+              "evidence": "jkx-systems-source-inventory.md#review-systems-weapon-damage-stats"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Damage and kill processing do not accumulate a campaign weapon score from inflictor or damage type plus a kill bonus. Multiplayer awards cannot supply it.",
@@ -1091777,8 +1091799,19 @@
         "jk2sp": {
           "reference": "jkx-systems-source-inventory.md#review-systems-weapon-use-time",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "ClientTimerActions. Accumulate elapsed milliseconds and count equipped weapon seconds in mission statistics. Academy additionally handles overcharged health. Think runs player timers without accumulating equipped seconds by weapon into mission statistics. Current weapon selection alone cannot recover this duration.",
+              "evidence": "jkx-systems-source-inventory.md#review-systems-weapon-use-time",
+              "bindings": {
+                "game/g_active.cpp:ClientTimerActions": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "idPlayer::Think keeps the selected weapon but has no per-second campaign weaponUsed accumulator. MP StatEvent kills and shots (22159d559) cannot establish equipped duration.",
+              "evidence": "jkx-systems-source-inventory.md#review-systems-weapon-use-time"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Think runs player timers without accumulating equipped seconds by weapon into mission statistics. Current weapon selection alone cannot recover this duration.",
@@ -1091806,8 +1091839,19 @@
         "jk3sp": {
           "reference": "jkx-systems-source-inventory.md#review-systems-weapon-use-time",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "ClientTimerActions. Accumulate elapsed milliseconds and count equipped weapon seconds in mission statistics. Academy additionally handles overcharged health. Think runs player timers without accumulating equipped seconds by weapon into mission statistics. Current weapon selection alone cannot recover this duration.",
+              "evidence": "jkx-systems-source-inventory.md#review-systems-weapon-use-time",
+              "bindings": {
+                "game/g_active.cpp:ClientTimerActions": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "idPlayer::Think keeps the selected weapon but has no per-second campaign weaponUsed accumulator. MP StatEvent kills and shots (22159d559) cannot establish equipped duration.",
+              "evidence": "jkx-systems-source-inventory.md#review-systems-weapon-use-time"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Think runs player timers without accumulating equipped seconds by weapon into mission statistics. Current weapon selection alone cannot recover this duration.",
@@ -1104946,8 +1104990,20 @@
         "jk2mp": {
           "reference": "jkx-bots-source-inventory.md#review-bots-delayed-entry",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_CheckBotSpawn, G_RemoveQueuedBotBegin. BotAIStartFrame polls G_CheckBotSpawn after allocation. ClientDisconnect removes queued entries. rvBotManager::AddBot allocates a client through the engine and enters ServerClientBegin. Population deadlines schedule additions but no per-slot pending begin time survives allocation for disconnect to cancel.",
+              "evidence": "jkx-bots-source-inventory.md#review-bots-delayed-entry",
+              "bindings": {
+                "game/g_bot.c:G_CheckBotSpawn": [],
+                "game/g_bot.c:G_RemoveQueuedBotBegin": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "rvBotManager::AddBot allocates the slot and the engine immediately calls ServerClientBegin (1b686ad6b). Population check deadlines never queue a separate begin per allocated client for cancellation.",
+              "evidence": "jkx-bots-source-inventory.md#review-bots-delayed-entry"
+            },
             "behavior": {
               "result": "missing",
               "notes": "rvBotManager::AddBot allocates a client through the engine and enters ServerClientBegin. Population deadlines schedule additions but no per-slot pending begin time survives allocation for disconnect to cancel.",
@@ -1104976,8 +1105032,20 @@
         "jk3mp": {
           "reference": "jkx-bots-source-inventory.md#review-bots-delayed-entry",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_CheckBotSpawn, G_RemoveQueuedBotBegin. G_CheckBotSpawn also checks pending ClientBegin after minimum-player polling, including manually queued bots. rvBotManager::AddBot allocates a client through the engine and enters ServerClientBegin. Population deadlines schedule additions but no per-slot pending begin time survives allocation for disconnect to cancel.",
+              "evidence": "jkx-bots-source-inventory.md#review-bots-delayed-entry",
+              "bindings": {
+                "game/g_bot.c:G_CheckBotSpawn": [],
+                "game/g_bot.c:G_RemoveQueuedBotBegin": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "rvBotManager::AddBot allocates the slot and the engine immediately calls ServerClientBegin (1b686ad6b). Population check deadlines never queue a separate begin per allocated client for cancellation.",
+              "evidence": "jkx-bots-source-inventory.md#review-bots-delayed-entry"
+            },
             "behavior": {
               "result": "missing",
               "notes": "rvBotManager::AddBot allocates a client through the engine and enters ServerClientBegin. Population deadlines schedule additions but no per-slot pending begin time survives allocation for disconnect to cancel.",
@@ -1105016,9 +1105084,24 @@
         "jk2mp": {
           "reference": "jkx-bots-source-inventory.md#review-bots-guard-camp",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "BotCTFGuardDuty. UsesArenaCommands permits Outcast DM only (1b686ad6b).",
+              "evidence": "jkx-bots-source-inventory.md#review-bots-guard-camp",
+              "bindings": {
+                "game/ai_main.c:BotCTFGuardDuty": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "CTF skips the arena Think branch calling UpdateCamp even if UsesRoutes accepts the title.",
+              "evidence": "jkx-bots-source-inventory.md#review-bots-guard-camp"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "BotCTFGuardDuty tests CTF or CTY and CTFSTATE_DEFENDER before the waypoint camp check. UsesArenaCommands restricts the Outcast controller to FFA. CTF runs the native objective planner without the Raven waypoint camping pass.",
+              "evidence": "jkx-bots-source-inventory.md#review-bots-guard-camp"
+            }
           },
           "source": [
             "game/ai_main.c:BotCTFGuardDuty"
@@ -1105041,8 +1105124,19 @@
         "jk3mp": {
           "reference": "jkx-bots-source-inventory.md#review-bots-guard-camp",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "BotCTFGuardDuty. The CTFSTATE_DEFENDER exception in BotCTFGuardDuty still requires a camp flag and eligible camper. UpdateCamp passes camper preference and retreat to CampPose. A regular camper on defense has no BotCTFGuardDuty exception and can decline a marked post while healthy.",
+              "evidence": "jkx-bots-source-inventory.md#review-bots-guard-camp",
+              "bindings": {
+                "game/ai_main.c:BotCTFGuardDuty": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "UpdateCamp passes camper preference, retreat, weapon and previous waypoint to CampPose. CTF assignment (08601acf2) does not override retreat for a healthy defender.",
+              "evidence": "jkx-bots-source-inventory.md#review-bots-guard-camp"
+            },
             "behavior": {
               "result": "missing",
               "notes": "UpdateCamp passes camper preference and retreat to CampPose. A regular camper on defense has no BotCTFGuardDuty exception and can decline a marked post while healthy.",
@@ -1105080,9 +1105174,24 @@
         "jk2mp": {
           "reference": "jkx-bots-source-inventory.md#review-bots-master-pursuit",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "JMTakesPriority. No Jedi Master match state supplies a neutral saber or its holder to GetIdealDestination in StandardBotAI.",
+              "evidence": "jkx-bots-source-inventory.md#review-bots-master-pursuit",
+              "bindings": {
+                "game/ai_main.c:JMTakesPriority": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "Multiplayer thrown saber handling (88b7e2fb4) returns a weapon to its owner instead of relocating a Master pickup.",
+              "evidence": "jkx-bots-source-inventory.md#review-bots-master-pursuit"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "Outcast checks JMTakesPriority after Saga orders when no hazard has priority. Neither the unclaimed Master saber nor the current Master is bound to a JKX match ruleset. StandardBotAI cannot prioritize that actor or pickup.",
+              "evidence": "jkx-bots-source-inventory.md#review-bots-master-pursuit"
+            }
           },
           "source": [
             "game/ai_main.c:JMTakesPriority"
@@ -1105105,9 +1105214,24 @@
         "jk3mp": {
           "reference": "jkx-bots-source-inventory.md#review-bots-master-pursuit",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "JMTakesPriority. No Jedi Master match state supplies a neutral saber or its holder to GetIdealDestination in StandardBotAI.",
+              "evidence": "jkx-bots-source-inventory.md#review-bots-master-pursuit",
+              "bindings": {
+                "game/ai_main.c:JMTakesPriority": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "Multiplayer thrown saber handling (88b7e2fb4) returns a weapon to its owner instead of relocating a Master pickup.",
+              "evidence": "jkx-bots-source-inventory.md#review-bots-master-pursuit"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "Academy checks JMTakesPriority after Siege goals and selects the holder or saber destination. Neither the unclaimed Master saber nor the current Master is bound to a JKX match ruleset. StandardBotAI cannot prioritize that actor or pickup.",
+              "evidence": "jkx-bots-source-inventory.md#review-bots-master-pursuit"
+            }
           },
           "source": [
             "game/ai_main.c:JMTakesPriority"
@@ -1107462,9 +1107586,24 @@
         "jk2mp": {
           "reference": "jkx-bots-source-inventory.md#review-bots-saga-orders",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "SagaTakesPriority. SiegeJK3MP requires an Academy team map (517e36b5f).",
+              "evidence": "jkx-bots-source-inventory.md#review-bots-saga-orders",
+              "bindings": {
+                "game/ai_main.c:SagaTakesPriority": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "No Outcast Saga role, objective graph or attack side is available to drive faction starts, bot destinations, teamnodmg filtering, awards or notices.",
+              "evidence": "jkx-bots-source-inventory.md#review-bots-saga-orders"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "GT_SAGA permits SagaTakesPriority before Jedi Master and ordinary destination checks. The active match modes expose no Saga objectives or attack team state for SagaTakesPriority. An arena combat target cannot supply that assignment.",
+              "evidence": "jkx-bots-source-inventory.md#review-bots-saga-orders"
+            }
           },
           "source": [
             "game/ai_main.c:SagaTakesPriority"
@@ -1107536,9 +1107675,24 @@
         "jk3mp": {
           "reference": "jkx-bots-source-inventory.md#review-bots-siege-orders",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "SiegeTakesPriority. CheckMinimumPlayersJK3 suppresses automatic Siege bots (517e36b5f).",
+              "evidence": "jkx-bots-source-inventory.md#review-bots-siege-orders",
+              "bindings": {
+                "game/ai_main.c:SiegeTakesPriority": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "The flag assignments in BotRoute (08601acf2) have no Siege objective-to-waypoint mapping.",
+              "evidence": "jkx-bots-source-inventory.md#review-bots-siege-orders"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "GT_SIEGE allows SiegeTakesPriority in the destination pass even though automatic bot population is suppressed. CheckMinimumPlayersJK3 suppresses automatic Siege population. No authored Siege trail and objective mapping supplies the navigation destinations consumed by SiegeTakesPriority.",
+              "evidence": "jkx-bots-source-inventory.md#review-bots-siege-orders"
+            }
           },
           "source": [
             "game/ai_main.c:SiegeTakesPriority"
@@ -1131766,9 +1131920,24 @@
         "jk3mp": {
           "reference": "jkx-modes-source-inventory.md#review-modes-force-team-eligibility",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "WP_HasForcePowers. InitForcePowersJK3 consumes rank, alignment and disabled powers (8d42b69b1).",
+              "evidence": "jkx-modes-source-inventory.md#review-modes-force-team-eligibility",
+              "bindings": {
+                "game/w_force.c:WP_HasForcePowers": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "No Jedi versus mercenary admission checks Levitation-only builds or suppresses the mode against conflicting rules.",
+              "evidence": "jkx-modes-source-inventory.md#review-modes-force-team-eligibility"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "WP_HasForcePowers ignores rank-one Levitation alone when ClientSpawn considers SetTeam or the saber-only loadout. No Jedi versus mercenary admission mode consumes this distinction. Free saber allocation does not classify Levitation-only players.",
+              "evidence": "jkx-modes-source-inventory.md#review-modes-force-team-eligibility"
+            }
           },
           "source": [
             "game/w_force.c:WP_HasForcePowers"
@@ -1131804,8 +1131973,19 @@
         "jk2mp": {
           "reference": "jkx-modes-source-inventory.md#review-modes-initial-start",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "SelectInitialSpawnPoint. Outcast SelectInitialSpawnPoint checks the marked spot, then ClientSpawn retries prohibited participant types. SelectSpawnPoint lacks the marked first deathmatch spot and the participant-specific retry.",
+              "evidence": "jkx-modes-source-inventory.md#review-modes-initial-start",
+              "bindings": {
+                "game/g_client.c:SelectInitialSpawnPoint": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "idGameLocal::SelectSpawnPoint routes ArenaStartsJK3MP only to Academy (0c587fcc1). Outcast's native weighted starts do not honor a marked initial spawn or retry human/bot restrictions.",
+              "evidence": "jkx-modes-source-inventory.md#review-modes-initial-start"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SelectSpawnPoint lacks the marked first deathmatch spot and the participant-specific retry.",
@@ -1135273,9 +1135453,24 @@
         "jk3mp": {
           "reference": "jkx-modes-source-inventory.md#review-modes-jedi-mercenary",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "AllForceDisabled. InitForcePowersJK3 consumes rank, alignment and disabled powers (8d42b69b1).",
+              "evidence": "jkx-modes-source-inventory.md#review-modes-jedi-mercenary",
+              "bindings": {
+                "game/g_client.c:AllForceDisabled": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "No Jedi versus mercenary admission checks Levitation-only builds or suppresses the mode against conflicting rules.",
+              "evidence": "jkx-modes-source-inventory.md#review-modes-jedi-mercenary"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "Academy ClientSpawn disables g_jediVmerc for Holocron, Jedi Master, saber-only or a fully disabled Force mask. The match selector lacks Jedi versus mercenary rules. The saber-only loadout does not enable this mode or resolve its conflicts.",
+              "evidence": "jkx-modes-source-inventory.md#review-modes-jedi-mercenary"
+            }
           },
           "source": [
             "game/g_client.c:AllForceDisabled"
@@ -1136512,8 +1136707,19 @@
         "jk2mp": {
           "reference": "jkx-modes-source-inventory.md#review-modes-private-duel",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "Cmd_EngageDuel_f. Outcast g_active dispatches the duel command to the targeted player challenge path. Dedicated Duel contenders have no corresponding in-match targeted challenge command, acceptance deadline or private combat state.",
+              "evidence": "jkx-modes-source-inventory.md#review-modes-private-duel",
+              "bindings": {
+                "game/g_cmds.c:Cmd_EngageDuel_f": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Duel match rotation and Power Duel roles (db81ff7dd) select contestants. No targeted in-match challenge command starts an acceptance window or establishes a private combat pair.",
+              "evidence": "jkx-modes-source-inventory.md#review-modes-private-duel"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Dedicated Duel contenders have no corresponding in-match targeted challenge command, acceptance deadline or private combat state.",
@@ -1136541,8 +1136747,19 @@
         "jk3mp": {
           "reference": "jkx-modes-source-inventory.md#review-modes-private-duel",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "Cmd_EngageDuel_f. Academy Cmd_EngageDuel_f checks match eligibility before accepting the target’s challenge. Dedicated Duel contenders have no corresponding in-match targeted challenge command, acceptance deadline or private combat state.",
+              "evidence": "jkx-modes-source-inventory.md#review-modes-private-duel",
+              "bindings": {
+                "game/g_cmds.c:Cmd_EngageDuel_f": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Duel match rotation and Power Duel roles (db81ff7dd) select contestants. No targeted in-match challenge command starts an acceptance window or establishes a private combat pair.",
+              "evidence": "jkx-modes-source-inventory.md#review-modes-private-duel"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Dedicated Duel contenders have no corresponding in-match targeted challenge command, acceptance deadline or private combat state.",
@@ -1141358,8 +1141575,19 @@
         "jk2mp": {
           "reference": "jkx-modes-source-inventory.md#review-modes-team-vote",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "CheckTeamVote. Outcast CheckTeamVote compares team counts, expires ballots and can execute SetLeader. CheckVote handles a global ballot. Independent team electorates, deadlines and leader election are absent.",
+              "evidence": "jkx-modes-source-inventory.md#review-modes-team-vote",
+              "bindings": {
+                "game/g_main.c:CheckTeamVote": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "CheckVote has a single frozen electorate and execution deadline (22159d559). It does not maintain independent team ballots or dispatch a SetLeader result.",
+              "evidence": "jkx-modes-source-inventory.md#review-modes-team-vote"
+            },
             "behavior": {
               "result": "missing",
               "notes": "CheckVote handles a global ballot. Independent team electorates, deadlines and leader election are absent.",
@@ -1141387,8 +1141615,20 @@
         "jk3mp": {
           "reference": "jkx-modes-source-inventory.md#review-modes-team-vote",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "CheckTeamVote, G_ClearTeamVote. Academy CheckTeamVote resolves team majorities and G_ClearTeamVote removes the prior team ballot. CheckVote handles a global ballot. Independent team electorates, deadlines and leader election are absent.",
+              "evidence": "jkx-modes-source-inventory.md#review-modes-team-vote",
+              "bindings": {
+                "game/g_main.c:CheckTeamVote": [],
+                "game/g_client.c:G_ClearTeamVote": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "CheckVote has a single frozen electorate and execution deadline (22159d559). It does not maintain independent team ballots or dispatch a SetLeader result.",
+              "evidence": "jkx-modes-source-inventory.md#review-modes-team-vote"
+            },
             "behavior": {
               "result": "missing",
               "notes": "CheckVote handles a global ballot. Independent team electorates, deadlines and leader election are absent.",
@@ -1141445,8 +1141685,19 @@
         "jk3mp": {
           "reference": "jkx-modes-source-inventory.md#review-modes-vote-withdrawal",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_ClearVote. Academy SetTeam and ClientDisconnect call G_ClearVote to retract a live yes or no vote. CheckVote uses the captured electorate. Team departure does not retract a cast yes or no from the active tallies.",
+              "evidence": "jkx-modes-source-inventory.md#review-modes-vote-withdrawal",
+              "bindings": {
+                "game/g_client.c:G_ClearVote": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "CheckVote freezes the electorate (22159d559). VoteKickTargetCurrent may abort an invalid kick, but a departing voter's existing yes/no is not subtracted as a team change or disconnect consequence.",
+              "evidence": "jkx-modes-source-inventory.md#review-modes-vote-withdrawal"
+            },
             "behavior": {
               "result": "missing",
               "notes": "CheckVote uses the captured electorate. Team departure does not retract a cast yes or no from the active tallies.",
@@ -1142051,8 +1142302,19 @@
         "jk3mp": {
           "reference": "jkx-network-source-inventory.md#review-network-siege-teammate-stats",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_SiegeClientExData. Academy Siege class holders receive periodic visible-teammate data through G_SiegeClientExData. Siege class selection and ordinary client snapshots do not send a periodic visible-teammate report to eligible classes.",
+              "evidence": "jkx-network-source-inventory.md#review-network-siege-teammate-stats",
+              "bindings": {
+                "game/g_saga.c:G_SiegeClientExData": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "WriteSnapshot can exempt teammates from PVS (22159d559). This does not generate periodic visible-teammate health and equipment reports for selected Siege classes.",
+              "evidence": "jkx-network-source-inventory.md#review-network-siege-teammate-stats"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Siege class selection and ordinary client snapshots do not send a periodic visible-teammate report to eligible classes.",
@@ -1142093,8 +1142355,19 @@
         "jk2mp": {
           "reference": "jkx-network-source-inventory.md#review-network-special-broadcast",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_UpdateClientBroadcasts. Outcast updates special broadcast recipients for Jedi Master and active FP_SEE after handling client commands. Native snapshot visibility lacks the per-observer Jedi Master and Sight recipient update after client commands. SP Sight rendering cannot extend MP delivery.",
+              "evidence": "jkx-network-source-inventory.md#review-network-special-broadcast",
+              "bindings": {
+                "game/g_active.c:G_UpdateClientBroadcasts": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "SnapshotExemptFromPVS accepts live players for spectators or the viewer's own team (22159d559). Neither Master status nor observer Sight extends delivery to opponents.",
+              "evidence": "jkx-network-source-inventory.md#review-network-special-broadcast"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Native snapshot visibility lacks the per-observer Jedi Master and Sight recipient update after client commands. SP Sight rendering cannot extend MP delivery.",
@@ -1142122,8 +1142395,19 @@
         "jk3mp": {
           "reference": "jkx-network-source-inventory.md#review-network-special-broadcast",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_UpdateClientBroadcasts. Academy checks the subject’s Master state and each observer’s FP_SEE when building recipients. Native snapshot visibility lacks the per-observer Jedi Master and Sight recipient update after client commands. SP Sight rendering cannot extend MP delivery.",
+              "evidence": "jkx-network-source-inventory.md#review-network-special-broadcast",
+              "bindings": {
+                "game/g_active.c:G_UpdateClientBroadcasts": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "SnapshotExemptFromPVS accepts live players for spectators or the viewer's own team (22159d559). Neither Master status nor observer Sight extends delivery to opponents.",
+              "evidence": "jkx-network-source-inventory.md#review-network-special-broadcast"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Native snapshot visibility lacks the per-observer Jedi Master and Sight recipient update after client commands. SP Sight rendering cannot extend MP delivery.",
@@ -1204135,8 +1204419,20 @@
         "jk2mp": {
           "reference": "jkx-bots-source-inventory.md#review-bots-team-aid",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "StandardBotAI, CheckForFriendInLOF. StandardBotAI tests low friendly health before low energy. The JKX caller currently gates aid to Academy. The JK3MP guard in CheckForFriendInLOF returns before selecting either team power for Outcast. Team play also bypasses the arena command controller.",
+              "evidence": "jkx-bots-source-inventory.md#review-bots-team-aid",
+              "bindings": {
+                "game/ai_main.c:StandardBotAI": [],
+                "game/ai_main.c:CheckForFriendInLOF": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Think calls CheckForFriendInLOF (ff4632a53), but the helper immediately rejects non-JK3MP actors and UsesArenaCommands also skips Outcast team play. Neither team grant is requested.",
+              "evidence": "jkx-bots-source-inventory.md#review-bots-team-aid"
+            },
             "behavior": {
               "result": "missing",
               "notes": "The JK3MP guard in CheckForFriendInLOF returns before selecting either team power for Outcast. Team play also bypasses the arena command controller.",
@@ -1205676,8 +1205972,20 @@
         "jk2mp": {
           "reference": "jkx-force-source-inventory.md#review-force-team-power-scaling",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "ForceTeamHeal, ForceTeamForceReplenish. ForceTeamHeal and ForceTeamForceReplenish search 256, 384 or 512 units and split 50, 33 or 25 by recipient count. JKX PerformImpulse currently gates this path to Academy. Cmd_ForceTeamPower_f and PerformImpulse both require JK3MP. The shared scaling helpers have no Outcast MP team-power caller despite retail ForceTeamHeal and ForceTeamForceReplenish.",
+              "evidence": "jkx-force-source-inventory.md#review-force-team-power-scaling",
+              "bindings": {
+                "game/w_force.c:ForceTeamHeal": [],
+                "game/w_force.c:ForceTeamForceReplenish": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Cmd_ForceTeamPower_f and PerformImpulse require JK3MP (c2df8c14b). ForceTeamPower cannot apply its count-based grant or publish team recipient data for Outcast.",
+              "evidence": "jkx-force-source-inventory.md#review-force-team-power-scaling"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Cmd_ForceTeamPower_f and PerformImpulse both require JK3MP. The shared scaling helpers have no Outcast MP team-power caller despite retail ForceTeamHeal and ForceTeamForceReplenish.",
@@ -1206493,9 +1206801,24 @@
         "jk2mp": {
           "reference": "jkx-modes-source-inventory.md#review-modes-siege-brush-damage",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "G_Damage. SiegeJK3MP requires an Academy team map (517e36b5f).",
+              "evidence": "jkx-modes-source-inventory.md#review-modes-siege-brush-damage",
+              "bindings": {
+                "game/g_combat.c:G_Damage": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "No Outcast Saga role, objective graph or attack side is available to drive faction starts, bot destinations, teamnodmg filtering, awards or notices.",
+              "evidence": "jkx-modes-source-inventory.md#review-modes-siege-brush-damage"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "G_Damage rejects allied teamnodmg hits unless g_ff_objectives permits them. No Academy class test follows. No Saga brush import supplies the team damage restriction. Academy siegeBrush output belongs to a different match type.",
+              "evidence": "jkx-modes-source-inventory.md#review-modes-siege-brush-damage"
+            }
           },
           "source": [
             "game/g_combat.c:G_Damage"
@@ -1250474,9 +1250797,27 @@
         "jk3mp": {
           "reference": "jkx-systems-source-inventory.md#implementation-systems-legacy-fix-switches",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "CVU_FixRunWalkAnims, CVU_FixSaberMoveData, CVU_FixWeaponAttackAnim, UpdateLegacyFixesConfigstring. OpenJK 1e8a7998 adds run/walk and attack callbacks alongside the saber fix in codemp/game/g_cvar.c.",
+              "evidence": "jkx-systems-source-inventory.md#implementation-systems-legacy-fix-switches",
+              "bindings": {
+                "game/g_cvar.c:CVU_FixRunWalkAnims": [],
+                "game/g_cvar.c:CVU_FixSaberMoveData": [],
+                "game/g_cvar.c:CVU_FixWeaponAttackAnim": [],
+                "game/g_cvar.c:UpdateLegacyFixesConfigstring": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "No CS_LEGACY_FIXES configstring accompanies JKX's Q4 snapshots (226c3c4f9). Establish inclusion of this later compatibility mechanism separately.",
+              "evidence": "jkx-systems-source-inventory.md#implementation-systems-legacy-fix-switches"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "OpenJK compatibility callbacks change shared animation or saber data and advertise fix settings. Compare separately with release defaults. The CVU callbacks patch OpenJK animation and saber data through a legacy fixes configstring. JKX keeps Q4 protocol state. Establish whether these later compatibility switches belong in scope before scoring.",
+              "evidence": "jkx-systems-source-inventory.md#implementation-systems-legacy-fix-switches"
+            }
           },
           "source": [
             "game/g_cvar.c:CVU_FixRunWalkAnims",
@@ -1253976,9 +1254317,26 @@
         "jk3mp": {
           "reference": "jkx-systems-source-inventory.md#implementation-systems-npc-client-storage",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "G_AllocateVehicleObject, G_CleanAllFakeClients, G_CreateFakeClient. Campaign actor activation rejects MP (6521766f1), and walker import rejects arena maps (ccf566867).",
+              "evidence": "jkx-systems-source-inventory.md#implementation-systems-npc-client-storage",
+              "bindings": {
+                "game/g_utils.c:G_AllocateVehicleObject": [],
+                "game/g_utils.c:G_CleanAllFakeClients": [],
+                "game/g_utils.c:G_CreateFakeClient": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "Q4 actor allocation alone cannot qualify linked fake-client and vehicle teardown.",
+              "evidence": "jkx-systems-source-inventory.md#implementation-systems-npc-client-storage"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "Manage backing client and vehicle objects for non-player entities across allocation and teardown. The Academy server allocates NPC client and vehicle backing data together. JKX uses actors independently of network player slots. A live MP vehicle owner is required to compare teardown of both allocations.",
+              "evidence": "jkx-systems-source-inventory.md#implementation-systems-npc-client-storage"
+            }
           },
           "source": [
             "game/g_utils.c:G_AllocateVehicleObject",
@@ -1268153,9 +1268511,27 @@
         "jk3mp": {
           "reference": "jkx-systems-source-inventory.md#implementation-systems-timer-cleanup",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "TIMER_Clear, TIMER_GetNew, TIMER_Remove, TIMER_RemoveHelper. CinematicSpawner::Event_Activate refuses MP before reading combat_spawn (6521766f1).",
+              "evidence": "jkx-systems-source-inventory.md#implementation-systems-timer-cleanup",
+              "bindings": {
+                "game/g_timer.c:TIMER_Clear": [],
+                "game/g_timer.c:TIMER_GetNew": [],
+                "game/g_timer.c:TIMER_Remove": [],
+                "game/g_timer.c:TIMER_RemoveHelper": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "Campaign Jedi deadlines cannot establish the server NPC timer pool's reset, expiry or restart semantics.",
+              "evidence": "jkx-systems-source-inventory.md#implementation-systems-timer-cleanup"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "Remove per-entity timer entries on explicit removal or slot reset so a later occupant cannot inherit a deadline. Academy g_main clears the named timer pool at initialization. The JKX combat spawner returns before creating server NPCs in MP (CinematicSpawner.cpp, c9b107328). No corresponding server actor deadline reset to inspect.",
+              "evidence": "jkx-systems-source-inventory.md#implementation-systems-timer-cleanup"
+            }
           },
           "source": [
             "game/g_timer.c:TIMER_Clear",
@@ -1268483,9 +1268859,30 @@
         "jk3mp": {
           "reference": "jkx-systems-source-inventory.md#implementation-systems-timer-expiry",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "TIMER_Done, TIMER_Done2, TIMER_Exists, TIMER_Get, TIMER_GetExisting, TIMER_Set, TIMER_Start. CinematicSpawner::Event_Activate refuses MP before reading combat_spawn (6521766f1).",
+              "evidence": "jkx-systems-source-inventory.md#implementation-systems-timer-expiry",
+              "bindings": {
+                "game/g_timer.c:TIMER_Done": [],
+                "game/g_timer.c:TIMER_Done2": [],
+                "game/g_timer.c:TIMER_Exists": [],
+                "game/g_timer.c:TIMER_Get": [],
+                "game/g_timer.c:TIMER_GetExisting": [],
+                "game/g_timer.c:TIMER_Set": [],
+                "game/g_timer.c:TIMER_Start": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "Campaign Jedi deadlines cannot establish the server NPC timer pool's reset, expiry or restart semantics.",
+              "evidence": "jkx-systems-source-inventory.md#implementation-systems-timer-expiry"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "Distinguish a missing timer from an expired timer. Done admits absence and Done2 rejects it. Compare the strict deadline before permitting restart. NPC_AI_Jedi uses TIMER_Start for duck and strafe deadlines. The JKX MP spawner returns before combat_spawn is read, so this server NPC restart path cannot run through campaign Jedi timers.",
+              "evidence": "jkx-systems-source-inventory.md#implementation-systems-timer-expiry"
+            }
           },
           "source": [
             "game/g_timer.c:TIMER_Done",
@@ -1468796,8 +1469193,19 @@
         "jk2mp": {
           "reference": "jkx-bots-source-inventory.md#implementation-bots-detonation",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "BotCheckDetPacks. BotCheckDetPacks - StandardBotAI checks ownership of an existing detpack and the proximity of the enemy and self before ordering remote detonation. StandardBotAI chooses attack buttons but never checks the proximity of an enemy to an owned detpack before detonation. Player remote execution does not supply bot intent.",
+              "evidence": "jkx-bots-source-inventory.md#implementation-bots-detonation",
+              "bindings": {
+                "game/ai_main.c:BotCheckDetPacks": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "StandardBotAI passes weapon and target distance to CombatBotAI (55bdbeb00). No scan of owned detpacks against enemy positions precedes the request for alternate fire.",
+              "evidence": "jkx-bots-source-inventory.md#implementation-bots-detonation"
+            },
             "behavior": {
               "result": "missing",
               "notes": "StandardBotAI chooses attack buttons but never checks the proximity of an enemy to an owned detpack before detonation. Player remote execution does not supply bot intent.",
@@ -1468825,8 +1469233,19 @@
         "jk3mp": {
           "reference": "jkx-bots-source-inventory.md#implementation-bots-detonation",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "BotCheckDetPacks. BotCheckDetPacks - StandardBotAI checks ownership of an existing detpack and the proximity of the enemy and self before ordering remote detonation. StandardBotAI chooses attack buttons but never checks the proximity of an enemy to an owned detpack before detonation. Player remote execution does not supply bot intent.",
+              "evidence": "jkx-bots-source-inventory.md#implementation-bots-detonation",
+              "bindings": {
+                "game/ai_main.c:BotCheckDetPacks": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "StandardBotAI passes weapon and target distance to CombatBotAI (55bdbeb00). No scan of owned detpacks against enemy positions precedes the request for alternate fire.",
+              "evidence": "jkx-bots-source-inventory.md#implementation-bots-detonation"
+            },
             "behavior": {
               "result": "missing",
               "notes": "StandardBotAI chooses attack buttons but never checks the proximity of an enemy to an owned detpack before detonation. Player remote execution does not supply bot intent.",
@@ -1469600,8 +1470019,19 @@
         "jk3mp": {
           "reference": "jkx-bots-source-inventory.md#implementation-bots-mass-removal",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_KickAllBots. G_KickAllBots - Server issues kick commands for bot slots as a group instead of choosing an individual replacement. CheckMinimumPlayersJK3 can suppress automatic population. No accepted Siege vote calls RemoveAll to kick already connected bots.",
+              "evidence": "jkx-bots-source-inventory.md#implementation-bots-mass-removal",
+              "bindings": {
+                "game/g_main.c:G_KickAllBots": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "CheckMinimumPlayersJK3 suppresses new Siege population (517e36b5f). rvBotManager::RemoveAll is exposed to console administration, without a Siege vote dispatch to purge connected bots.",
+              "evidence": "jkx-bots-source-inventory.md#implementation-bots-mass-removal"
+            },
             "behavior": {
               "result": "missing",
               "notes": "CheckMinimumPlayersJK3 can suppress automatic population. No accepted Siege vote calls RemoveAll to kick already connected bots.",
@@ -1469639,8 +1470069,19 @@
         "jk2mp": {
           "reference": "jkx-bots-source-inventory.md#implementation-bots-melee-approach",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "MeleeCombatHandling. MeleeCombatHandling - A close-range attack checks support at the enemy, bot and intervening midpoint before committing to movement. StandardBotAI uses SaberFloor midpoint checks only inside SaberCombatHandlingJK3 for a saber user. The separate unarmed melee approach has no matching support test.",
+              "evidence": "jkx-bots-source-inventory.md#implementation-bots-melee-approach",
+              "bindings": {
+                "game/ai_main.c:MeleeCombatHandling": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "StandardBotAI limits the SaberFloor midpoint check to Academy slot 2 through SaberCombatHandlingJK3 (1a8d7ea07). The alternate close weapon branch can strafe without testing intermediate floor support.",
+              "evidence": "jkx-bots-source-inventory.md#implementation-bots-melee-approach"
+            },
             "behavior": {
               "result": "missing",
               "notes": "StandardBotAI uses SaberFloor midpoint checks only inside SaberCombatHandlingJK3 for a saber user. The separate unarmed melee approach has no matching support test.",
@@ -1469668,8 +1470109,19 @@
         "jk3mp": {
           "reference": "jkx-bots-source-inventory.md#implementation-bots-melee-approach",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "MeleeCombatHandling. MeleeCombatHandling - A close-range attack checks support at the enemy, bot and intervening midpoint before committing to movement. StandardBotAI uses SaberFloor midpoint checks only inside SaberCombatHandlingJK3 for a saber user. The separate unarmed melee approach has no matching support test.",
+              "evidence": "jkx-bots-source-inventory.md#implementation-bots-melee-approach",
+              "bindings": {
+                "game/ai_main.c:MeleeCombatHandling": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "StandardBotAI limits the SaberFloor midpoint check to Academy slot 2 through SaberCombatHandlingJK3 (1a8d7ea07). The alternate close weapon branch can strafe without testing intermediate floor support.",
+              "evidence": "jkx-bots-source-inventory.md#implementation-bots-melee-approach"
+            },
             "behavior": {
               "result": "missing",
               "notes": "StandardBotAI uses SaberFloor midpoint checks only inside SaberCombatHandlingJK3 for a saber user. The separate unarmed melee approach has no matching support test.",
@@ -1469725,9 +1470177,39 @@
         "jk3mp": {
           "reference": "jkx-bots-source-inventory.md#implementation-bots-rmg-trail",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "BeginAutoPathRoutine, CreateNewWP, CreateNewWP_InsertUnder, DoorBlockingSection, FlagObjects, G_BackwardAttachment, G_NearestNodeToPoint, G_NodeClearFlags, G_NodeClearForNext, G_NodeMatchingXY, G_NodeMatchingXY_BA, G_RMGPathing, G_RecursiveConnection, OpposingEnds, RemoveWP, RepairPaths. BotRoute consumes converted authored trails and mover flags (419d842d5).",
+              "evidence": "jkx-bots-source-inventory.md#implementation-bots-rmg-trail",
+              "bindings": {
+                "game/ai_wpnav.c:BeginAutoPathRoutine": [],
+                "game/ai_wpnav.c:CreateNewWP": [],
+                "game/ai_wpnav.c:CreateNewWP_InsertUnder": [],
+                "game/ai_wpnav.c:DoorBlockingSection": [],
+                "game/ai_wpnav.c:FlagObjects": [],
+                "game/ai_wpnav.c:G_BackwardAttachment": [],
+                "game/ai_wpnav.c:G_NearestNodeToPoint": [],
+                "game/ai_wpnav.c:G_NodeClearFlags": [],
+                "game/ai_wpnav.c:G_NodeClearForNext": [],
+                "game/ai_wpnav.c:G_NodeMatchingXY": [],
+                "game/ai_wpnav.c:G_NodeMatchingXY_BA": [],
+                "game/ai_wpnav.c:G_RMGPathing": [],
+                "game/ai_wpnav.c:G_RecursiveConnection": [],
+                "game/ai_wpnav.c:OpposingEnds": [],
+                "game/ai_wpnav.c:RemoveWP": [],
+                "game/ai_wpnav.c:RepairPaths": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "Neither route selection nor mover waits insert procedural RMG nodes or recursively link them at map generation.",
+              "evidence": "jkx-bots-source-inventory.md#implementation-bots-rmg-trail"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "BeginAutoPathRoutine - LoadPath_ThisLevel can construct a generated-map trail using node matching, recursive connection and reverse attachment. BotRoute consumes imported trail entities. The procedural RMG map and node generator needed by BeginAutoPathRoutine is outside this arena pipeline.",
+              "evidence": "jkx-bots-source-inventory.md#implementation-bots-rmg-trail"
+            }
           },
           "source": [
             "game/ai_wpnav.c:BeginAutoPathRoutine",
@@ -1469775,8 +1470257,22 @@
         "jk2mp": {
           "reference": "jkx-bots-source-inventory.md#implementation-bots-team-squad",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "BotDoTeamplayAI, BotScanForLeader, CommanderBotAI, CommanderBotTeamplayAI. BotDoTeamplayAI - StandardBotAI elects or follows a squad leader. rvBotManager invokes StandardBotAI for target scanning and weapon choice. BotRoute assigns CTF orders, but no team leader scan or teamplay commander squad assignment runs in that branch.",
+              "evidence": "jkx-bots-source-inventory.md#implementation-bots-team-squad",
+              "bindings": {
+                "game/ai_main.c:BotDoTeamplayAI": [],
+                "game/ai_main.c:BotScanForLeader": [],
+                "game/ai_main.c:CommanderBotAI": [],
+                "game/ai_main.c:CommanderBotTeamplayAI": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The arena Think path calls StandardBotAI for per-player targets. Academy flag jobs (08601acf2) assign destinations, without a commander election, follow-leader relationship or squad orders.",
+              "evidence": "jkx-bots-source-inventory.md#implementation-bots-team-squad"
+            },
             "behavior": {
               "result": "missing",
               "notes": "rvBotManager invokes StandardBotAI for target scanning and weapon choice. BotRoute assigns CTF orders, but no team leader scan or teamplay commander squad assignment runs in that branch.",
@@ -1469807,8 +1470303,22 @@
         "jk3mp": {
           "reference": "jkx-bots-source-inventory.md#implementation-bots-team-squad",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "BotDoTeamplayAI, BotScanForLeader, CommanderBotAI, CommanderBotTeamplayAI. BotDoTeamplayAI - StandardBotAI elects or follows a squad leader. rvBotManager invokes StandardBotAI for target scanning and weapon choice. BotRoute assigns CTF orders, but no team leader scan or teamplay commander squad assignment runs in that branch.",
+              "evidence": "jkx-bots-source-inventory.md#implementation-bots-team-squad",
+              "bindings": {
+                "game/ai_main.c:BotDoTeamplayAI": [],
+                "game/ai_main.c:BotScanForLeader": [],
+                "game/ai_main.c:CommanderBotAI": [],
+                "game/ai_main.c:CommanderBotTeamplayAI": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The arena Think path calls StandardBotAI for per-player targets. Academy flag jobs (08601acf2) assign destinations, without a commander election, follow-leader relationship or squad orders.",
+              "evidence": "jkx-bots-source-inventory.md#implementation-bots-team-squad"
+            },
             "behavior": {
               "result": "missing",
               "notes": "rvBotManager invokes StandardBotAI for target scanning and weapon choice. BotRoute assigns CTF orders, but no team leader scan or teamplay commander squad assignment runs in that branch.",
@@ -1469849,8 +1470359,19 @@
         "jk2mp": {
           "reference": "jkx-bots-source-inventory.md#implementation-bots-trap-placement",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "BotSurfaceNear. BotSurfaceNear - StandardBotAI probes 64 units forward for a planting surface before choosing a trip mine or detpack. StandardBotAI uses range and aim in its attack choice without a BotSurfaceNear placement gate. A player mine trace occurs after that decision.",
+              "evidence": "jkx-bots-source-inventory.md#implementation-bots-trap-placement",
+              "bindings": {
+                "game/ai_main.c:BotSurfaceNear": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "StandardBotAI tests facing, range and readiness before CombatBotAI (55bdbeb00). The player placement trace occurs after weapon choice and cannot reject bot trap selection for lack of a nearby surface.",
+              "evidence": "jkx-bots-source-inventory.md#implementation-bots-trap-placement"
+            },
             "behavior": {
               "result": "missing",
               "notes": "StandardBotAI uses range and aim in its attack choice without a BotSurfaceNear placement gate. A player mine trace occurs after that decision.",
@@ -1469878,8 +1470399,19 @@
         "jk3mp": {
           "reference": "jkx-bots-source-inventory.md#implementation-bots-trap-placement",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "BotSurfaceNear. BotSurfaceNear - StandardBotAI probes 64 units forward for a planting surface before choosing a trip mine or detpack. StandardBotAI uses range and aim in its attack choice without a BotSurfaceNear placement gate. A player mine trace occurs after that decision.",
+              "evidence": "jkx-bots-source-inventory.md#implementation-bots-trap-placement",
+              "bindings": {
+                "game/ai_main.c:BotSurfaceNear": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "StandardBotAI tests facing, range and readiness before CombatBotAI (55bdbeb00). The player placement trace occurs after weapon choice and cannot reject bot trap selection for lack of a nearby surface.",
+              "evidence": "jkx-bots-source-inventory.md#implementation-bots-trap-placement"
+            },
             "behavior": {
               "result": "missing",
               "notes": "StandardBotAI uses range and aim in its attack choice without a BotSurfaceNear placement gate. A player mine trace occurs after that decision.",
@@ -1471566,8 +1472098,20 @@
         "jk3mp": {
           "reference": "jkx-modes-source-inventory.md#implementation-modes-dispenser-transfer",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_CanUseDispOn, G_UseDispenserOn. G_CanUseDispOn - Check recipient eligibility and grant health or ammunition on dispenser use. ApplyImpulseCommand handles personal medical items without an aimed dispenser transfer to another player.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-dispenser-transfer",
+              "bindings": {
+                "game/g_utils.c:G_CanUseDispOn": [],
+                "game/g_utils.c:G_UseDispenserOn": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "ApplyImpulseCommand consumes personal bacta (64f56bcdb). No use trace identifies a recipient and transfers dispenser health or ammunition to another client.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-dispenser-transfer"
+            },
             "behavior": {
               "result": "missing",
               "notes": "ApplyImpulseCommand handles personal medical items without an aimed dispenser transfer to another player.",
@@ -1471606,8 +1472150,19 @@
         "jk2mp": {
           "reference": "jkx-modes-source-inventory.md#implementation-modes-intermission-camera",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "FindIntermissionPoint. FindIntermissionPoint - Choose intermission origin, fallback spawn and target-facing view before applying the player pose. Arena conversion omits info_player_intermission and the match interface supplies no target-facing intermission camera selection. Ordinary spectator spawns do not implement FindIntermissionPoint.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-intermission-camera",
+              "bindings": {
+                "game/g_main.c:FindIntermissionPoint": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "idPlayer::SetSpectateOrigin already resolves info_player_intermission and faces its target (b981d9049, 22159d559). Its callers are spectator, spawn, restart and userinfo paths. Arena conversion omits this entity and no GAMEREVIEW camera handoff was established.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-intermission-camera"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Arena conversion omits info_player_intermission and the match interface supplies no target-facing intermission camera selection. Ordinary spectator spawns do not implement FindIntermissionPoint.",
@@ -1471635,8 +1472190,19 @@
         "jk3mp": {
           "reference": "jkx-modes-source-inventory.md#implementation-modes-intermission-camera",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "FindIntermissionPoint. FindIntermissionPoint - Choose intermission origin, fallback spawn and target-facing view before applying the player pose. Arena conversion omits info_player_intermission and the match interface supplies no target-facing intermission camera selection. Ordinary spectator spawns do not implement FindIntermissionPoint.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-intermission-camera",
+              "bindings": {
+                "game/g_main.c:FindIntermissionPoint": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "idPlayer::SetSpectateOrigin already resolves info_player_intermission and faces its target (b981d9049, 22159d559). Its callers are spectator, spawn, restart and userinfo paths. Arena conversion omits this entity and no GAMEREVIEW camera handoff was established.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-intermission-camera"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Arena conversion omits info_player_intermission and the match interface supplies no target-facing intermission camera selection. Ordinary spectator spawns do not implement FindIntermissionPoint.",
@@ -1472239,9 +1472805,26 @@
         "jk2mp": {
           "reference": "jkx-modes-source-inventory.md#implementation-modes-master-saber",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "JMSaberThink, JMSaberTouch, SP_info_jedimaster_start. No Jedi Master match state supplies a neutral saber or its holder to GetIdealDestination in StandardBotAI.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-master-saber",
+              "bindings": {
+                "game/g_client.c:JMSaberThink": [],
+                "game/g_client.c:JMSaberTouch": [],
+                "game/g_client.c:SP_info_jedimaster_start": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "Multiplayer thrown saber handling (88b7e2fb4) returns a weapon to its owner instead of relocating a Master pickup.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-master-saber"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "JMSaberThink - Install the neutral saber pickup and maintain its touch and respawn behavior. The supported match rules have no Jedi Master role. Generic loose saber ownership cannot supply the neutral Master pickup and relocation logic.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-master-saber"
+            }
           },
           "source": [
             "game/g_client.c:JMSaberThink",
@@ -1472266,9 +1472849,27 @@
         "jk3mp": {
           "reference": "jkx-modes-source-inventory.md#implementation-modes-master-saber",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "JMSaberThink, JMSaberTouch, SP_info_jedimaster_start, SelectRandomDeathmatchSpawnPoint. No Jedi Master match state supplies a neutral saber or its holder to GetIdealDestination in StandardBotAI.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-master-saber",
+              "bindings": {
+                "game/g_client.c:JMSaberThink": [],
+                "game/g_client.c:JMSaberTouch": [],
+                "game/g_client.c:SP_info_jedimaster_start": [],
+                "game/g_client.c:SelectRandomDeathmatchSpawnPoint": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "Multiplayer thrown saber handling (88b7e2fb4) returns a weapon to its owner instead of relocating a Master pickup.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-master-saber"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "JMSaberThink - Install the neutral saber pickup and maintain its touch and respawn behavior. The supported match rules have no Jedi Master role. Generic loose saber ownership cannot supply the neutral Master pickup and relocation logic.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-master-saber"
+            }
           },
           "source": [
             "game/g_client.c:JMSaberThink",
@@ -1474975,9 +1475576,24 @@
         "jk2mp": {
           "reference": "jkx-modes-source-inventory.md#implementation-modes-objective-award",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "AddSagaWinningTeamPoints. SiegeJK3MP requires an Academy team map (517e36b5f).",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-objective-award",
+              "bindings": {
+                "game/g_saga.c:AddSagaWinningTeamPoints": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "No Outcast Saga role, objective graph or attack side is available to drive faction starts, bot destinations, teamnodmg filtering, awards or notices.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-objective-award"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "AddSagaWinningTeamPoints - Credit eligible members of the winning side independently of round activation. Outcast Saga lacks an active objective graph in the match dispatcher. Its awards and broadcast consumers cannot be established from Academy SiegeTarget.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-objective-award"
+            }
           },
           "source": [
             "game/g_saga.c:AddSagaWinningTeamPoints"
@@ -1475000,8 +1475616,19 @@
         "jk3mp": {
           "reference": "jkx-modes-source-inventory.md#implementation-modes-objective-award",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "AddSiegeWinningTeamPoints. AddSiegeWinningTeamPoints - Credit eligible members of the winning side independently of round activation. SiegeTarget::UseTargets activates target chains without awarding team victory points. Native frag scoring is independent.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-objective-award",
+              "bindings": {
+                "game/g_saga.c:AddSiegeWinningTeamPoints": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "SiegeTarget::UseTargets activates map groups, marks completed and optionally logs the objective (09d498f34). No team score distribution, targeted broadcast or authored undo follows. Event_Activate rejects completed targets.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-objective-award"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SiegeTarget::UseTargets activates target chains without awarding team victory points. Native frag scoring is independent.",
@@ -1475039,9 +1475666,24 @@
         "jk2mp": {
           "reference": "jkx-modes-source-inventory.md#implementation-modes-objective-notice",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "BroadcastObjectiveCompletion. SiegeJK3MP requires an Academy team map (517e36b5f).",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-objective-notice",
+              "bindings": {
+                "game/g_saga.c:BroadcastObjectiveCompletion": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "No Outcast Saga role, objective graph or attack side is available to drive faction starts, bot destinations, teamnodmg filtering, awards or notices.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-objective-notice"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "BroadcastObjectiveCompletion - Select the receiving clients and transmit the completed team objective. Outcast Saga lacks an active objective graph in the match dispatcher. Its awards and broadcast consumers cannot be established from Academy SiegeTarget.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-objective-notice"
+            }
           },
           "source": [
             "game/g_saga.c:BroadcastObjectiveCompletion"
@@ -1475064,8 +1475706,19 @@
         "jk3mp": {
           "reference": "jkx-modes-source-inventory.md#implementation-modes-objective-notice",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "BroadcastObjectiveCompletion. BroadcastObjectiveCompletion - Select the receiving clients and transmit the completed team objective. SiegeTarget records completion and emits a diagnostic line, without broadcasting the objective to the required client recipients.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-objective-notice",
+              "bindings": {
+                "game/g_saga.c:BroadcastObjectiveCompletion": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "SiegeTarget::UseTargets activates map groups, marks completed and optionally logs the objective (09d498f34). No team score distribution, targeted broadcast or authored undo follows. Event_Activate rejects completed targets.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-objective-notice"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SiegeTarget records completion and emits a diagnostic line, without broadcasting the objective to the required client recipients.",
@@ -1475103,9 +1475756,25 @@
         "jk2mp": {
           "reference": "jkx-modes-source-inventory.md#implementation-modes-saga-notice",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "SagaBroadcast_OBJECTIVECOMPLETE, SagaBroadcast_ROUNDOVER. SiegeJK3MP requires an Academy team map (517e36b5f).",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-saga-notice",
+              "bindings": {
+                "game/g_saga.c:SagaBroadcast_OBJECTIVECOMPLETE": [],
+                "game/g_saga.c:SagaBroadcast_ROUNDOVER": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "No Outcast Saga role, objective graph or attack side is available to drive faction starts, bot destinations, teamnodmg filtering, awards or notices.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-saga-notice"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "SagaBroadcast_OBJECTIVECOMPLETE - Notify the team and client of objective and round completion through the Saga message path. Outcast Saga lacks an active objective graph in the match dispatcher. Its awards and broadcast consumers cannot be established from Academy SiegeTarget.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-saga-notice"
+            }
           },
           "source": [
             "game/g_saga.c:SagaBroadcast_OBJECTIVECOMPLETE",
@@ -1475157,9 +1475826,30 @@
         "jk2mp": {
           "reference": "jkx-modes-source-inventory.md#implementation-modes-saga-round",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "InitSagaMode, SP_info_saga_objective, SagaObjectiveCompleted, SagaRoundComplete, StripTabs, UseSagaTarget, sagaTriggerUse. SiegeJK3MP requires an Academy team map (517e36b5f).",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-saga-round",
+              "bindings": {
+                "game/g_saga.c:InitSagaMode": [],
+                "game/g_saga.c:SP_info_saga_objective": [],
+                "game/g_saga.c:SagaObjectiveCompleted": [],
+                "game/g_saga.c:SagaRoundComplete": [],
+                "game/g_saga.c:StripTabs": [],
+                "game/g_saga.c:UseSagaTarget": [],
+                "game/g_saga.c:sagaTriggerUse": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "No Outcast Saga role, objective graph or attack side is available to drive faction starts, bot destinations, teamnodmg filtering, awards or notices.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-saga-round"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "InitSagaMode - Load the map .saga file only for GT_SAGA and advance the corresponding team objective chain to the winning condition. Outcast Saga lacks an active objective graph in the match dispatcher. Its awards and broadcast consumers cannot be established from Academy SiegeTarget.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-saga-round"
+            }
           },
           "source": [
             "game/g_saga.c:InitSagaMode",
@@ -1475234,8 +1475924,23 @@
         "jk3mp": {
           "reference": "jkx-modes-source-inventory.md#implementation-modes-siege-carry",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "SP_misc_siege_item, SiegeItemRemoveOwner, SiegeItemThink, SiegeItemTouch, SiegeItemUse. SP_misc_siege_item - Bind a mission item to an eligible carrier and manage its use and release separately from objective counters. The Siege target counter and brush path have no item carrier handoff, release or attached objective state.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-siege-carry",
+              "bindings": {
+                "game/g_saga.c:SP_misc_siege_item": [],
+                "game/g_saga.c:SiegeItemRemoveOwner": [],
+                "game/g_saga.c:SiegeItemThink": [],
+                "game/g_saga.c:SiegeItemTouch": [],
+                "game/g_saga.c:SiegeItemUse": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "SiegeTarget handles objective counters and SiegeBrush handles static breakables (09d498f34, d18648548). No misc_siege_item import binds a loose or attached item to carrier release, separate damage or return events.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-siege-carry"
+            },
             "behavior": {
               "result": "missing",
               "notes": "The Siege target counter and brush path have no item carrier handoff, release or attached objective state.",
@@ -1476012,9 +1476717,25 @@
         "jk3mp": {
           "reference": "jkx-modes-source-inventory.md#implementation-modes-siege-item-damage",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "SiegeItemDie, SiegeItemPain. SiegeTarget handles objective counters and SiegeBrush handles static breakables (09d498f34, d18648548).",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-siege-item-damage",
+              "bindings": {
+                "game/g_saga.c:SiegeItemDie": [],
+                "game/g_saga.c:SiegeItemPain": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "No misc_siege_item import binds a loose or attached item to carrier release, separate damage or return events.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-siege-item-damage"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "SiegeItemDie - Respond to damage or destruction of the carried or loose objective object independently of a brush target. SiegeBrush handles destructible brush pain. Objective item damage requires a distinct carried Siege item entity.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-siege-item-damage"
+            }
           },
           "source": [
             "game/g_saga.c:SiegeItemDie",
@@ -1476066,9 +1476787,25 @@
         "jk3mp": {
           "reference": "jkx-modes-source-inventory.md#implementation-modes-siege-item-return",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "SiegeItemRespawnEffect, SiegeItemRespawnOnOriginalSpot. SiegeTarget handles objective counters and SiegeBrush handles static breakables (09d498f34, d18648548).",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-siege-item-return",
+              "bindings": {
+                "game/g_saga.c:SiegeItemRespawnEffect": [],
+                "game/g_saga.c:SiegeItemRespawnOnOriginalSpot": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "No misc_siege_item import binds a loose or attached item to carrier release, separate damage or return events.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-siege-item-return"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "SiegeItemRespawnEffect - Reset the objective item at its authored point and emit respawn feedback. SiegeTarget can activate named targets. No carried objective state exists here to return an item to its original placement.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-siege-item-return"
+            }
           },
           "source": [
             "game/g_saga.c:SiegeItemRespawnEffect",
@@ -1476120,8 +1476857,19 @@
         "jk3mp": {
           "reference": "jkx-modes-source-inventory.md#implementation-modes-siege-repair",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "TryHeal. TryHeal - Siege use checks which damaged targets the acting class can repair before restoring health. SiegeBrush::Event_Use and Damage handle activation and destruction without a class-qualified repair transfer.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-siege-repair",
+              "bindings": {
+                "game/g_utils.c:TryHeal": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "SiegeBrush::Event_Use activates targets or calls Die, and Damage checks teamnodmg (d18648548). Neither performs a class-qualified repair or restores damaged health.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-siege-repair"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SiegeBrush::Event_Use and Damage handle activation and destruction without a class-qualified repair transfer.",
@@ -1476177,8 +1476925,19 @@
         "jk3mp": {
           "reference": "jkx-modes-source-inventory.md#implementation-modes-siege-round-spawn",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "SiegeRespawn. SiegeRespawn - At round start, switch to siegeDesiredTeam when it differs from sessionTeam and call ClientSpawn otherwise. SiegeSpawnRole filters placement. The ordinary respawn path lacks a Siege reinforcement release wave.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-siege-round-spawn",
+              "bindings": {
+                "game/g_saga.c:SiegeRespawn": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "SiegeSpawnRole filters team start groups (517e36b5f). SelectSpawnPoint and SwitchToTeam provide individual transitions without a Siege round-start respawn wave or persisted second-round side swap.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-siege-round-spawn"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SiegeSpawnRole filters placement. The ordinary respawn path lacks a Siege reinforcement release wave.",
@@ -1476234,8 +1476993,21 @@
         "jk3mp": {
           "reference": "jkx-modes-source-inventory.md#implementation-modes-siege-switch",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "SiegeClearSwitchData, SiegeDoTeamAssign, SiegeTeamSwitch. SiegeClearSwitchData - Carry side-switch state into the next round and clear it after assignment. SwitchToTeam handles individual native team changes. No Siege second-round side swap and round assignment state accompanies it.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-siege-switch",
+              "bindings": {
+                "game/g_saga.c:SiegeClearSwitchData": [],
+                "game/g_saga.c:SiegeDoTeamAssign": [],
+                "game/g_saga.c:SiegeTeamSwitch": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "SiegeSpawnRole filters team start groups (517e36b5f). SelectSpawnPoint and SwitchToTeam provide individual transitions without a Siege round-start respawn wave or persisted second-round side swap.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-siege-switch"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SwitchToTeam handles individual native team changes. No Siege second-round side swap and round assignment state accompanies it.",
@@ -1476293,8 +1477065,20 @@
         "jk3mp": {
           "reference": "jkx-modes-source-inventory.md#implementation-modes-siege-undo",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "SP_info_siege_decomplete, decompTriggerUse. SP_info_siege_decomplete - Reverse an already completed objective when the authored decomplete trigger fires. SiegeTarget::Event_Activate refuses completed objectives. UseTargets marks completion without an inverse authored decomplete transition.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-siege-undo",
+              "bindings": {
+                "game/g_saga.c:SP_info_siege_decomplete": [],
+                "game/g_saga.c:decompTriggerUse": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "SiegeTarget::UseTargets activates map groups, marks completed and optionally logs the objective (09d498f34). No team score distribution, targeted broadcast or authored undo follows. Event_Activate rejects completed targets.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-siege-undo"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SiegeTarget::Event_Activate refuses completed objectives. UseTargets marks completion without an inverse authored decomplete transition.",
@@ -1477736,8 +1478520,22 @@
         "jk2mp": {
           "reference": "jkx-modes-source-inventory.md#implementation-modes-team-leader",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "TeamLeader, CheckTeamLeader, PrintTeam, SetLeader. TeamLeader - SetTeam searches current team leadership before transferring leader status. idMultiplayerGame::TeamLeader returns the leading side by score. No elected team member or automatic replacement for a departing leader is maintained.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-team-leader",
+              "bindings": {
+                "game/g_client.c:TeamLeader": [],
+                "game/g_main.c:CheckTeamLeader": [],
+                "game/g_main.c:PrintTeam": [],
+                "game/g_main.c:SetLeader": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "idMultiplayerGame::TeamLeader returns the leading side by score (22159d559). No per-team elected client identity or successor selection follows a disconnect.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-team-leader"
+            },
             "behavior": {
               "result": "missing",
               "notes": "idMultiplayerGame::TeamLeader returns the leading side by score. No elected team member or automatic replacement for a departing leader is maintained.",
@@ -1477768,8 +1478566,22 @@
         "jk3mp": {
           "reference": "jkx-modes-source-inventory.md#implementation-modes-team-leader",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "TeamLeader, CheckTeamLeader, PrintTeam, SetLeader. TeamLeader - SetTeam searches current team leadership before transferring leader status. idMultiplayerGame::TeamLeader returns the leading side by score. No elected team member or automatic replacement for a departing leader is maintained.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-team-leader",
+              "bindings": {
+                "game/g_client.c:TeamLeader": [],
+                "game/g_main.c:CheckTeamLeader": [],
+                "game/g_main.c:PrintTeam": [],
+                "game/g_main.c:SetLeader": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "idMultiplayerGame::TeamLeader returns the leading side by score (22159d559). No per-team elected client identity or successor selection follows a disconnect.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-team-leader"
+            },
             "behavior": {
               "result": "missing",
               "notes": "idMultiplayerGame::TeamLeader returns the leading side by score. No elected team member or automatic replacement for a departing leader is maintained.",
@@ -1477810,9 +1478622,26 @@
         "jk2mp": {
           "reference": "jkx-modes-source-inventory.md#implementation-modes-team-spawn",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "SP_info_player_imperial, SP_info_player_rebel, SelectSagaSpawnPoint. SiegeJK3MP requires an Academy team map (517e36b5f).",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-team-spawn",
+              "bindings": {
+                "game/g_client.c:SP_info_player_imperial": [],
+                "game/g_client.c:SP_info_player_rebel": [],
+                "game/g_team.c:SelectSagaSpawnPoint": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "No Outcast Saga role, objective graph or attack side is available to drive faction starts, bot destinations, teamnodmg filtering, awards or notices.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-team-spawn"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "SP_info_player_imperial - Register faction and team starts for subsequent spawn selection. Outcast Saga faction spawn eligibility requires the unavailable Saga objective mode. Generic team starts alone do not validate SelectSagaSpawnPoint.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-team-spawn"
+            }
           },
           "source": [
             "game/g_client.c:SP_info_player_imperial",
@@ -1478271,8 +1479100,19 @@
         "jk2mp": {
           "reference": "jkx-modes-source-inventory.md#implementation-modes-team-task",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "Cmd_TeamTask_f. Cmd_TeamTask_f - Store the Outcast team task in userinfo and notify the client-info consumer. Cmd_TeamTask_f writes the teamtask userinfo key. Native team changes and bot orders do not publish or consume a player task key.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-team-task",
+              "bindings": {
+                "game/g_cmds.c:Cmd_TeamTask_f": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "SwitchToTeam changes player membership. CTF bot roles (08601acf2) do not write or consume an Outcast teamtask userinfo field.",
+              "evidence": "jkx-modes-source-inventory.md#implementation-modes-team-task"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Cmd_TeamTask_f writes the teamtask userinfo key. Native team changes and bot orders do not publish or consume a player task key.",
@@ -1486657,9 +1487497,29 @@
         "jk2sp": {
           "reference": "jkx-network-source-inventory.md#implementation-network-campaign-snapshots",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "CG_ReadNextSnapshot, CG_ResetEntity, CG_RestartLevel, CG_SetEntityNextState, CG_SetInitialSnapshot, CG_SetNextSnap. Campaign simulation and presentation share live entities in the unified module (22159d559).",
+              "evidence": "jkx-network-source-inventory.md#implementation-network-campaign-snapshots",
+              "bindings": {
+                "cgame/cg_snapshot.cpp:CG_ReadNextSnapshot": [],
+                "cgame/cg_snapshot.cpp:CG_ResetEntity": [],
+                "cgame/cg_snapshot.cpp:CG_RestartLevel": [],
+                "cgame/cg_snapshot.cpp:CG_SetEntityNextState": [],
+                "cgame/cg_snapshot.cpp:CG_SetInitialSnapshot": [],
+                "cgame/cg_snapshot.cpp:CG_SetNextSnap": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "ClientReadSnapshot and LocalMapRestart on the network path cannot demonstrate campaign cgame snapshot replacement or discontinuity handling.",
+              "evidence": "jkx-network-source-inventory.md#implementation-network-campaign-snapshots"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "CG_ReadNextSnapshot - CG_ProcessSnapshots consumes campaign frame states and resets interpolation on restart. SP runs local entities in one game module. There is no separate cgame snapshot stream to read or relink. LocalMapRestart clears entities, but its MP caller cannot establish campaign snapshot discontinuity handling.",
+              "evidence": "jkx-network-source-inventory.md#implementation-network-campaign-snapshots"
+            }
           },
           "source": [
             "cgame/cg_snapshot.cpp:CG_ReadNextSnapshot",
@@ -1486687,9 +1487547,29 @@
         "jk3sp": {
           "reference": "jkx-network-source-inventory.md#implementation-network-campaign-snapshots",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
-            "behavior": "pending"
+            "structure": {
+              "result": "blocked",
+              "notes": "CG_ReadNextSnapshot, CG_ResetEntity, CG_RestartLevel, CG_SetEntityNextState, CG_SetInitialSnapshot, CG_SetNextSnap. Campaign simulation and presentation share live entities in the unified module (22159d559).",
+              "evidence": "jkx-network-source-inventory.md#implementation-network-campaign-snapshots",
+              "bindings": {
+                "cgame/cg_snapshot.cpp:CG_ReadNextSnapshot": [],
+                "cgame/cg_snapshot.cpp:CG_ResetEntity": [],
+                "cgame/cg_snapshot.cpp:CG_RestartLevel": [],
+                "cgame/cg_snapshot.cpp:CG_SetEntityNextState": [],
+                "cgame/cg_snapshot.cpp:CG_SetInitialSnapshot": [],
+                "cgame/cg_snapshot.cpp:CG_SetNextSnap": []
+              }
+            },
+            "callTree": {
+              "result": "blocked",
+              "notes": "ClientReadSnapshot and LocalMapRestart on the network path cannot demonstrate campaign cgame snapshot replacement or discontinuity handling.",
+              "evidence": "jkx-network-source-inventory.md#implementation-network-campaign-snapshots"
+            },
+            "behavior": {
+              "result": "blocked",
+              "notes": "CG_ReadNextSnapshot - CG_ProcessSnapshots consumes campaign frame states and resets interpolation on restart. SP runs local entities in one game module. There is no separate cgame snapshot stream to read or relink. LocalMapRestart clears entities, but its MP caller cannot establish campaign snapshot discontinuity handling.",
+              "evidence": "jkx-network-source-inventory.md#implementation-network-campaign-snapshots"
+            }
           },
           "source": [
             "cgame/cg_snapshot.cpp:CG_ReadNextSnapshot",
@@ -1489683,8 +1490563,19 @@
         "jk2mp": {
           "reference": "jkx-network-source-inventory.md#implementation-network-team-command",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_TeamCommand. G_TeamCommand - Team filter selects the recipients of a server command before transport. Retail target_print sends team-filtered center prints through G_TeamCommand. No corresponding converted target_print or team center-print path exists. ProcessChatMessage filters chat alone.",
+              "evidence": "jkx-network-source-inventory.md#implementation-network-team-command",
+              "bindings": {
+                "game/g_utils.c:G_TeamCommand": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "ProcessChatMessage can select teammates (22159d559). No converted target_print activation routes team-filtered center prints to that transport.",
+              "evidence": "jkx-network-source-inventory.md#implementation-network-team-command"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Retail target_print sends team-filtered center prints through G_TeamCommand. No corresponding converted target_print or team center-print path exists. ProcessChatMessage filters chat alone.",
@@ -1489712,8 +1490603,19 @@
         "jk3mp": {
           "reference": "jkx-network-source-inventory.md#implementation-network-team-command",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "G_TeamCommand. G_TeamCommand - Team filter selects the recipients of a server command before transport. Retail target_print sends team-filtered center prints through G_TeamCommand. No corresponding converted target_print or team center-print path exists. ProcessChatMessage filters chat alone.",
+              "evidence": "jkx-network-source-inventory.md#implementation-network-team-command",
+              "bindings": {
+                "game/g_utils.c:G_TeamCommand": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "ProcessChatMessage can select teammates (22159d559). No converted target_print activation routes team-filtered center prints to that transport.",
+              "evidence": "jkx-network-source-inventory.md#implementation-network-team-command"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Retail target_print sends team-filtered center prints through G_TeamCommand. No corresponding converted target_print or team center-print path exists. ProcessChatMessage filters chat alone.",
@@ -1490911,8 +1491813,19 @@
         "jk2sp": {
           "reference": "jkx-force-source-inventory.md#implementation-force-holocron-grant",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "Pickup_Holocron. Pickup_Holocron - Apply an authored power rank on campaign holocron pickup separately from the MP Holocron mode. Neither native pickup conversion nor campaign grant dispatch supplies a tagged Holocron rank pickup. Initial Force loadout does not compare the pickup count against the current power level.",
+              "evidence": "jkx-force-source-inventory.md#implementation-force-holocron-grant",
+              "bindings": {
+                "game/g_items.cpp:Pickup_Holocron": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "PlayerEvents.inl sets script-selected Force ranks (cb9f684d8). The converter's shared holocron.wav entry supplies audio only. No campaign pickup compares a tagged rank and count with the current level.",
+              "evidence": "jkx-force-source-inventory.md#implementation-force-holocron-grant"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Neither native pickup conversion nor campaign grant dispatch supplies a tagged Holocron rank pickup. Initial Force loadout does not compare the pickup count against the current power level.",
@@ -1490940,8 +1491853,19 @@
         "jk3sp": {
           "reference": "jkx-force-source-inventory.md#implementation-force-holocron-grant",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "Pickup_Holocron. Pickup_Holocron - Apply an authored power rank on campaign holocron pickup separately from the MP Holocron mode. Neither native pickup conversion nor campaign grant dispatch supplies a tagged Holocron rank pickup. Initial Force loadout does not compare the pickup count against the current power level.",
+              "evidence": "jkx-force-source-inventory.md#implementation-force-holocron-grant",
+              "bindings": {
+                "game/g_items.cpp:Pickup_Holocron": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "PlayerEvents.inl sets script-selected Force ranks (cb9f684d8). The converter's shared holocron.wav entry supplies audio only. No campaign pickup compares a tagged rank and count with the current level.",
+              "evidence": "jkx-force-source-inventory.md#implementation-force-holocron-grant"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Neither native pickup conversion nor campaign grant dispatch supplies a tagged Holocron rank pickup. Initial Force loadout does not compare the pickup count against the current power level.",
@@ -1491020,8 +1491944,19 @@
         "jk3mp": {
           "reference": "jkx-force-source-inventory.md#implementation-force-lightning-pose",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "PM_Weapon. PM_Weapon selects BOTH_FORCE_2HANDEDLIGHTNING_HOLD or BOTH_FORCELIGHTNING_HOLD during the active lightning phase. UpdateAnimState asks ForceHandPose for the network actor. Both lightningUntil and gripUntil return BOTH_FORCEGRIP_HOLD, so neither the single nor two-handed lightning hold is selected.",
+              "evidence": "jkx-force-source-inventory.md#implementation-force-lightning-pose",
+              "bindings": {
+                "game/bg_pmove.c:PM_Weapon": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "UpdateAnimState consumes ForceHandPose. Its first branch returns BOTH_FORCEGRIP_HOLD for both lightningUntil and gripUntil (e262cb790), bypassing one- and two-handed lightning holds.",
+              "evidence": "jkx-force-source-inventory.md#implementation-force-lightning-pose"
+            },
             "behavior": {
               "result": "missing",
               "notes": "UpdateAnimState asks ForceHandPose for the network actor. Both lightningUntil and gripUntil return BOTH_FORCEGRIP_HOLD, so neither the single nor two-handed lightning hold is selected.",
@@ -1491861,8 +1492796,20 @@
         "jk2mp": {
           "reference": "jkx-force-source-inventory.md#implementation-force-mp-allocation-ui",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "UI_DrawForceStars, UI_InitForceShaders. UI_DrawForceStars - Register the rank graphics and render the star display from current allocation. Classic match HUD displays active powers. There is no competitive allocation star editor or per-rank star shader path.",
+              "evidence": "jkx-force-source-inventory.md#implementation-force-mp-allocation-ui",
+              "bindings": {
+                "ui/ui_force.c:UI_DrawForceStars": [],
+                "ui/ui_force.c:UI_InitForceShaders": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Classic match meters and active powers use the viewed player's state (827730f22). No allocation screen consumes editable rank costs or loads and draws per-rank stars.",
+              "evidence": "jkx-force-source-inventory.md#implementation-force-mp-allocation-ui"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Classic match HUD displays active powers. There is no competitive allocation star editor or per-rank star shader path.",
@@ -1491891,8 +1492838,20 @@
         "jk3mp": {
           "reference": "jkx-force-source-inventory.md#implementation-force-mp-allocation-ui",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "UI_DrawForceStars, UI_InitForceShaders. UI_DrawForceStars - Register the rank graphics and render the star display from current allocation. Classic match HUD displays active powers. There is no competitive allocation star editor or per-rank star shader path.",
+              "evidence": "jkx-force-source-inventory.md#implementation-force-mp-allocation-ui",
+              "bindings": {
+                "ui/ui_force.c:UI_DrawForceStars": [],
+                "ui/ui_force.c:UI_InitForceShaders": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Classic match meters and active powers use the viewed player's state (827730f22). No allocation screen consumes editable rank costs or loads and draws per-rank stars.",
+              "evidence": "jkx-force-source-inventory.md#implementation-force-mp-allocation-ui"
+            },
             "behavior": {
               "result": "missing",
               "notes": "Classic match HUD displays active powers. There is no competitive allocation star editor or per-rank star shader path.",
@@ -1491931,8 +1492890,21 @@
         "jk2mp": {
           "reference": "jkx-force-source-inventory.md#implementation-force-mp-presets",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "UI_ForceConfigHandle, UI_SaveForceTemplate, UI_TranslateFCFIndex. UI_ForceConfigHandle - Translate selected Force configuration entries and save or reload a named template. The MP userinfo request is a serialized build. No Force template browser or preset save and translation handler accompanies it.",
+              "evidence": "jkx-force-source-inventory.md#implementation-force-mp-presets",
+              "bindings": {
+                "ui/ui_force.c:UI_ForceConfigHandle": [],
+                "ui/ui_force.c:UI_SaveForceTemplate": [],
+                "ui/ui_force.c:UI_TranslateFCFIndex": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "ForceLoadout.inl reads forcepowers from Academy userinfo (8d42b69b1). The serialized request has no corresponding named configuration browser, index translation or template save path in either title.",
+              "evidence": "jkx-force-source-inventory.md#implementation-force-mp-presets"
+            },
             "behavior": {
               "result": "missing",
               "notes": "The MP userinfo request is a serialized build. No Force template browser or preset save and translation handler accompanies it.",
@@ -1491962,8 +1492934,21 @@
         "jk3mp": {
           "reference": "jkx-force-source-inventory.md#implementation-force-mp-presets",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "UI_ForceConfigHandle, UI_SaveForceTemplate, UI_TranslateFCFIndex. UI_ForceConfigHandle - Translate selected Force configuration entries and save or reload a named template. The MP userinfo request is a serialized build. No Force template browser or preset save and translation handler accompanies it.",
+              "evidence": "jkx-force-source-inventory.md#implementation-force-mp-presets",
+              "bindings": {
+                "ui/ui_force.c:UI_ForceConfigHandle": [],
+                "ui/ui_force.c:UI_SaveForceTemplate": [],
+                "ui/ui_force.c:UI_TranslateFCFIndex": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "ForceLoadout.inl reads forcepowers from Academy userinfo (8d42b69b1). The serialized request has no corresponding named configuration browser, index translation or template save path in either title.",
+              "evidence": "jkx-force-source-inventory.md#implementation-force-mp-presets"
+            },
             "behavior": {
               "result": "missing",
               "notes": "The MP userinfo request is a serialized build. No Force template browser or preset save and translation handler accompanies it.",
@@ -1492003,8 +1492988,27 @@
         "jk2mp": {
           "reference": "jkx-force-source-inventory.md#implementation-force-mp-validation",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "BG_LegalizedForcePowers, Cmd_ForceChanged_f, UI_ForceMaxRank_HandleKey, UI_ForcePowerRank_HandleKey, UI_ForceSide_HandleKey, UI_ReadLegalForce, UI_UpdateClientForcePowers, UI_UpdateForcePowers, UpdateForceUsed. BG_LegalizedForcePowers - Enforce rank budget, team alignment and disabled powers on an incoming MP build string independently of the menu. SpawnToPoint applies Outcast bot ranks or default spawn settings. InitForcePowersJK3 is Academy-only and does not legalize human Outcast build requests.",
+              "evidence": "jkx-force-source-inventory.md#implementation-force-mp-validation",
+              "bindings": {
+                "game/bg_misc.c:BG_LegalizedForcePowers": [],
+                "game/g_cmds.c:Cmd_ForceChanged_f": [],
+                "ui/ui_force.c:UI_ForceMaxRank_HandleKey": [],
+                "ui/ui_force.c:UI_ForcePowerRank_HandleKey": [],
+                "ui/ui_force.c:UI_ForceSide_HandleKey": [],
+                "ui/ui_force.c:UI_ReadLegalForce": [],
+                "ui/ui_force.c:UI_UpdateClientForcePowers": [],
+                "ui/ui_force.c:UI_UpdateForcePowers": [],
+                "ui/ui_force.c:UpdateForceUsed": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "SpawnToPoint gates InitForcePowersJK3 on JK3MP (8d42b69b1), then applies Outcast bot profile ranks to arena starts. This does not validate or legalize a human Outcast forcepowers request.",
+              "evidence": "jkx-force-source-inventory.md#implementation-force-mp-validation"
+            },
             "behavior": {
               "result": "missing",
               "notes": "SpawnToPoint applies Outcast bot ranks or default spawn settings. InitForcePowersJK3 is Academy-only and does not legalize human Outcast build requests.",
@@ -1492342,8 +1493346,19 @@
         "jk2mp": {
           "reference": "jkx-force-source-inventory.md#implementation-force-team-recipients",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "WP_AddToClientBitflags. WP_AddToClientBitflags - Record successful recipients of team healing or Force replenishment for event delivery. PerformImpulse gates ForceTeamPower to JK3MP, so Outcast cannot publish recipient masks through that path.",
+              "evidence": "jkx-force-source-inventory.md#implementation-force-team-recipients",
+              "bindings": {
+                "game/w_force.c:WP_AddToClientBitflags": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Cmd_ForceTeamPower_f and PerformImpulse require JK3MP (c2df8c14b). ForceTeamPower cannot apply its count-based grant or publish team recipient data for Outcast.",
+              "evidence": "jkx-force-source-inventory.md#implementation-force-team-recipients"
+            },
             "behavior": {
               "result": "missing",
               "notes": "PerformImpulse gates ForceTeamPower to JK3MP, so Outcast cannot publish recipient masks through that path.",
@@ -1492371,8 +1493386,19 @@
         "jk3mp": {
           "reference": "jkx-force-source-inventory.md#implementation-force-team-recipients",
           "reconciliation": {
-            "structure": "pending",
-            "callTree": "pending",
+            "structure": {
+              "result": "missing",
+              "notes": "WP_AddToClientBitflags. WP_AddToClientBitflags - Record successful recipients of team healing or Force replenishment for event delivery. ForceTeamPower applies accepted grants and logs targets. It does not serialize the retail event recipient bitset alongside these changes.",
+              "evidence": "jkx-force-source-inventory.md#implementation-force-team-recipients",
+              "bindings": {
+                "game/w_force.c:WP_AddToClientBitflags": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "ForceTeamPower collects eligible players in a local idStaticList and applies resource changes, with optional per-target logging (c2df8c14b). No event publishes that set as a client bitmask.",
+              "evidence": "jkx-force-source-inventory.md#implementation-force-team-recipients"
+            },
             "behavior": {
               "result": "missing",
               "notes": "ForceTeamPower applies accepted grants and logs targets. It does not serialize the retail event recipient bitset alongside these changes.",
