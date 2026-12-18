@@ -357,19 +357,19 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Player | 51 | 9 | 9 | 0 | 0 | 0 | 0 | 1 | 0 | 3 | 0 | 78 |
 | Combat | 17 | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 35 |
 | World | 22 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 132 |
-| Presentation | 39 | 4 | 4 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 0 | 383 |
+| Presentation | 42 | 4 | 4 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 0 | 380 |
 | Systems | 22 | 4 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 46 |
 | Npc | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 321 |
 | Jedi | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 131 |
 | Saber | 2 | 0 | 2 | 0 | 0 | 1 | 0 | 1 | 0 | 0 | 0 | 347 |
-| Weapon | 19 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 269 |
+| Weapon | 146 | 6 | 7 | 0 | 0 | 0 | 1 | 3 | 1 | 4 | 0 | 122 |
 | Force | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 109 |
 | Mission | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 227 |
 | Network | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 35 |
 | Modes | 0 | 0 | 2 | 0 | 0 | 0 | 2 | 0 | 3 | 0 | 0 | 83 |
 | Bots | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 89 |
 | Vehicle | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 27 |
-| Total | 174 | 21 | 22 | 0 | 0 | 1 | 2 | 5 | 3 | 3 | 1 | 2312 |
+| Total | 304 | 26 | 29 | 0 | 0 | 1 | 3 | 7 | 4 | 7 | 1 | 2162 |
 
 ### Candidate overlap
 
@@ -377,7 +377,7 @@ The local `.tmp/sourcemap/sharing.json` queue groups exact clangd ranges and lis
 
 | Mapped variants per distinct range | Ranges | With pending reviews |
 |---|---:|---:|
-| Common | 229 | 155 |
+| Common | 229 | 106 |
 | SP | 505 | 505 |
 | MP | 259 | 259 |
 | JK2 | 3 | 3 |
