@@ -1557,15 +1557,18 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 ### Review player-stride
 
-- **JK2SP, JK2MP, JK3MP** · Match footstep cadence in every movement state · blocked. FootStep falls through to idActor outside JK3SP. The BobCycle counter, gait coasting and converter frame commands cannot prove audible cadence across ground, water and release without synchronized sound and movement traces. [Prior evidence](#player-stride)
+- **JK2SP** · Match footstep cadence in every movement state · partial. Kyle conversion emits BOTH_WALK1 steps on frames 7 and 21 and BOTH_RUN1 on 9 and 21. UpdateAnimState cycles the gait. idAnim::CallFrameCommands sends EV_Footstep via idActor::Event_Footstep to idPlayer::FootStep and idActor::FootStep (4d59dcc09). Grounded material or water sounds run, but 85f5846 and OpenJK PM_Footsteps gate events at bob crossings and distinguish shallow splashes from knee-deep wading. No exact timing claim. [Prior evidence](#player-stride)
+- **JK2MP** · Match footstep cadence in every movement state · partial. player_outcast_mp inherits Kyle's gait bindings through player_kyle_saber. idPlayer::UpdateAnimState cycles the gait, FC_FOOTSTEP reaches idActor::Event_Footstep and idPlayer::FootStep delegates to idActor::FootStep for MP. Ground and liquid cues exist. Outcast 85f5846 PM_Footsteps uses bob crossings and dry run eligibility instead of fixed clip events. PlayerGaitActive can coast after BobCycle resets. Remote cadence unverified. [Prior evidence](#player-stride)
+- **JK3MP** · Match footstep cadence in every movement state · partial. player_academy_mp inherits player_jaden with BOTH_WALK1 frame commands at 7 and 21. UpdateAnimState cycles the clip. FC_FOOTSTEP reaches idPlayer::FootStep and then idActor::FootStep, bypassing the Academy SP cue selector from 4d59dcc09. Archive d71d53e8 and OpenJK CG_PlayerFootsteps use foot bolts while PM_Footsteps times splash and swim separately by bob crossing. Native grounded wading cannot cover that split or establish remote cadence. [Prior evidence](#player-stride)
 
 ### Review player-wall-slowfall
 
-- **JK3SP** · Require more than 500 ms left on either wall run · blocked. The 500 ms cutoff in UpdateAcrobatics gates steering. Move uses slowMoFall until interruption or support, as Academy clears PMF_SLOW_MO_FALL on landing. A matching retail SP basis for the registered MP-style gravity cutoff is unestablished. [Prior evidence](#player-wall-slowfall)
+- **JK3SP** · Require more than 500 ms left on either wall run · inactive. The registered >500 ms gravity cutoff is MP-only. Archive d71d53e8 Pmove halves gravity while PMF_SLOW_MO_FALL is set and clears it on support (14922), as in OpenJK. UpdateAcrobatics uses 500 ms for steering. idPlayer::Move halves gravity around RunPhysics from slowMoFall and clears on support or interruption (2e4d86aaa). [Prior evidence](#player-wall-slowfall)
 
 ### Review player-ground-ik
 
-- **JK2MP, JK3MP** · Release joint adjustments when a special pose takes over · blocked. UpdateAnimationControllers clears walkIK outside a grounded gait only for configured terrain rigs. CG_G2SetBoneAngles directly applies joint angles. Need a corresponding release caller and proof of MP rig activation before treating these as the same rule. [Prior evidence](#player-ground-ik)
+- **JK2MP** · Release joint adjustments when a special pose takes over · inactive. Outcast 85f5846 CODE-mp CG_G2SetBoneAngles callers adjust pelvis, lumbar, thoracic and cervical joints, without a terrain leg solver or gait-exit release. player_outcast_mp inherits Kyle's two-leg terrain configuration and idActor::UpdateAnimationControllers clears walkIK on unsupported poses (2af942cd4). This native enhancement has no matching retail MP release decision. [Prior evidence](#player-ground-ik)
+- **JK3MP** · Release joint adjustments when a special pose takes over · inactive. Archive d71d53e8 and OpenJK CG_G2SetBoneAngles callers clear torso and neck angles. BG_IK_MoveArm handles a held hand, and foot bolts locate sounds. Neither runs terrain leg IK with a special-pose release. player_academy_mp inherits player_jaden with terrain_foot_placement and ik_numLegs both zero. The SP character binding and native walkIK gate do not establish an MP retail rule. [Prior evidence](#player-ground-ik)
 
 ### Review player-flight
 
