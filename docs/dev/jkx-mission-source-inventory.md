@@ -2659,3 +2659,127 @@ Additional variants reviewed against `2909bd671`
 
 - **JK2SP, JK3SP** · missing. FormatActorSet does not alter the simulation time scale. Local Force Speed is a separate mechanic.
 - **JK3MP** · missing. Q3_SetTimeScale — jkxScriptRunner rejects MP. No alternate server ICARUS dispatch can scale scripted time. Siege relay activation is independent.
+
+## Open outcome review at d4b7b7584
+
+These findings trace the remaining open outcomes to active callers or missing dependencies. Each block identifies the primary owner for comparison. Source findings do not establish runtime verification.
+
+### Review mission-actor-stats
+
+- **JK2SP, JK3SP** · Verify threshold callbacks during linked fights · partial · `src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor` · `mission.actor-stats.sp.1`. Event_SetActor changes scripted protection, and idAI::ActivatePainBehavior dispatches actor_pain_function. A pain callback alone does not establish correct threshold ordering while a linked actor survives lethal damage. [Prior evidence](#scripted-actor-stats)
+
+### Review mission-insert-navigation
+
+- **JK3SP** · Verify suspended receiver continuation after nested waits · partial · `src/tools/q3converter/Q3Icarus.cpp:InsertedNavGoal` · `mission.insert-navigation.sp.1`. InsertedNavGoal resolves the literal goal. SetActorOwner records interrupted and interrupting thread IDs, Execute suppresses the paused thread and thread destruction clears its interrupt. Continuation after nested waits still needs a receiver trace. [Prior evidence](#academy-inserted-navigation)
+
+### Review mission-skip-flush
+
+- **JK3SP** · Check cleanup across a live cinematic skip · partial · `src/tools/q3converter/Q3Icarus.cpp:WriteIcarusBody` · `mission.skip-flush.sp.1`. Generated FLUSH calls Event_FlushActor and FlushActorCallbacks ends non-current receiver threads and cancels execution events. The translated null voice stop and continued receiver still need a live skip trace. [Prior evidence](#academy-skip-cancellation)
+
+### Review mission-model-frames
+
+- **JK2SP, JK3SP** · Verify authored switch animation and following activation in game · partial · `src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_SetBrushFrame` · `mission.model-frames.sp.1`. Event_SetBrushFrame writes brush shader channels or the model MD3 frame. Event_AdvanceModelFrame schedules 50 ms steps until anim_end. Model progression is present but subsequent switch activation has no live trace. [Prior evidence](#scripted-model-frames)
+
+### Review mission-scripted-movement
+
+- **JK2SP, JK3SP** · Check actual launch and landing after script relocation · partial · `src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor` · `mission.scripted-movement.sp.1`. jkxNPC launches using ScriptJumpVelocity and Event_SetScriptOrigin adjusts humanoid origin. Only Academy player relocation resets fall_departure and an active jump_start_height. Live landing and trigger order still require a launched receiver. [Prior evidence](#scripted-movement-safeguards)
+
+### Review mission-forced-pull
+
+- **JK3SP** · Check receiver displacement and subsequent door activation · missing. The script_force_pull branch in jkxNPC::Think clears the request, plays BOTH_FORCEPULL, sets forcePushUntil and plays snd_pull. It issues no physical pull on a receiver. A subsequent USE belongs to the script and does not establish displacement. [Prior evidence](#academy-companion-pull)
+
+### Review mission-display-hilt
+
+- **JK3SP** · Verify spawned actors and hand transforms during getdown · partial · `src/game/Actor.cpp:idActor::Event_CinematicHandProp` · `mission.display-hilt.sp.1`. Event_CinematicHandProp validates the hand, converted model and current attachment before spawning the held prop. The getdown actors and actual world transforms need observation in the scene. [Prior evidence](#academy-unlit-cinematic-hilt)
+
+### Review mission-spawn-loops
+
+- **JK3SP** · Observe actor death interrupting a linked spawn loop · partial · `src/tools/q3converter/Q3Icarus.cpp:LinkIcarusRun` · `mission.spawn-loops.sp.1`. WriteIcarusBody emits owner validity and positive-health checks at loop and command boundaries for the linked spawn root. A death while suspended in a wait still needs an observed cancellation trace. [Prior evidence](#academy-spawn-loop-ownership)
+
+### Review mission-signal
+
+- **JK3SP** · Preserve an unconsumed signal across a save · implemented · `src/game/jkx/sp/script/AffectEvents.inl:idEntity::Event_ScriptSignal` · `mission.signal.sp.1`. Event_ScriptSignal stores the case-encoded latch on world spawnArgs until deletion by a successful consumer. idEntity::Save and Restore write and read that dictionary, preserving outstanding names by construction. A pending-at-save gameplay test remains separate. [Prior evidence](#yavin-script-dispatch-and-waits--2026-12-12)
+- **JK3MP** · Preserve an unconsumed signal across a save · blocked. Event_ScriptSignal rejects MP and MP worldspawn bypasses campaign programs. No equivalent saved ICARUS world latch can be tested until an Academy MP script lifetime and persistence path is established. [Prior evidence](#mission-signal)
+
+### Review mission-voice
+
+- **JK2SP, JK3SP** · Match retail voice attenuation and mix · partial · `src/game/Entity.cpp:idEntity::Event_StartSoundShader` · `mission.voice.sp.2`. Event_StartSoundShader applies the 768–2018 range to implicit voices, bypasses occlusion and leaves global and explicit ranges to the shader. The fast-forward path returns zero (e5d25f5e0). Muted cues establish no mix equivalence. [Prior evidence](jkx-mission-source-inventory.md)
+
+### Review mission-roff
+
+- **JK2SP** · Deliver all notetracks · missing. UpdateRoff applies indexed transforms and completion state, but no G_RoffNotetrackCallback dispatch accompanies the clip frame advance. The special hall break only observes completion. [Prior evidence](#mission-roff)
+
+### Review mission-task-save
+
+- **JK2SP** · Resume every pending callback after reload · partial · `src/game/script/Script_Thread.cpp:idThread::Restore` · `mission.task-save.sp.2`. idThread::Restore reads actor ownership, interrupted and interrupting thread IDs and the ICARUS marker alongside interpreter state. Resuming all per-actor callbacks after their receiver or event changes remains unqualified. [Prior evidence](#mission-task-save)
+
+### Review mission-captions
+
+- **JK2SP** · Cancel every cue correctly across camera changes · partial · `src/game/PlayerView.cpp:idPlayerView::SingleView` · `mission.captions.sp.review1`. SingleView draws playback cues from the sound world through DrawSubtitles. Stopping a voice can end its cue. Neither the two-cue query nor the cached text reset establishes cancellation of every active line when a camera changes. [Prior evidence](#mission-captions)
+- **JK3SP** · Cancel every cue correctly across camera changes · partial · `src/game/PlayerView.cpp:idPlayerView::SingleView` · `mission.captions.sp.review2`. SingleView draws playback cues from the sound world through DrawSubtitles. Stopping a voice can end its cue. Neither the two-cue query nor the cached text reset establishes cancellation of every active line when a camera changes. [Prior evidence](#mission-captions)
+
+### Review mission-guilt-deadline
+
+- **JK2SP, JK3SP** · Resolve the delayed penalty for killing a protected ally · partial · `src/game/Player.cpp:idPlayer::Event_GuiltDeath` · `mission.guilt-deadline.sp.review1`. ReactToPainSource can stop ICARUS and arm the player penalty after friendly aggression. Event_GuiltDeath kills a living player, delays respawn 2 s and strips allied AI undying while capping health to 5–40. The trigger is not a general protected-ally death hook. [Prior evidence](#scope-mission-guilt-deadline)
+
+### Review mission-key-drop
+
+- **JK2SP** · Transfer mission key identity to a stationary drop · partial · `src/game/ai/AI.cpp:idAI::Killed` · `mission.key-drop.sp.review1`. idAI::Killed spawns the actor’s def_security_key eight units above its origin. Converted Kejim officers supply separate goodie and security definitions, without general message transfer, clearing and explicit stationary trajectory setup. [Prior evidence](#scope-mission-key-drop)
+- **JK3SP** · Transfer mission key identity to a stationary drop · blocked. idAI::Killed accepts a converted def_security_key in both campaigns. The identified key definitions belong to Kejim. Academy actor conversion still needs an authored goodie or security donor and corresponding key definition before the transfer path can be credited. [Prior evidence](#scope-mission-key-drop)
+
+### Review mission-pilot-quota
+
+- **JK3SP** · Limit trigger admission by active pilot count · missing. Pilot approach and traffic decisions use a per-NPC pilotVehicle reservation. Trigger activation has no Pilot_ActivePilotCount admission check, so reservation does not enforce the retail script quota. [Prior evidence](#scope-mission-pilot-quota)
+
+### Review mission-victory-callback
+
+- **JK2SP, JK3SP** · Offer the kill to the victory script before default reactions · missing. idAI::Killed calls RecordOpponentDeath and the victim death callback. The Jedi gloat and victory voice branch offers no BSET_VICTORY callback to the winner first. [Prior evidence](#scope-mission-victory-callback)
+- **JK3MP** · Offer the kill to the victory script before default reactions · missing. MP worldspawn bypasses converted campaign scripting. Neither the multiplayer kill path nor RecordOpponentDeath offers the winner a G_CheckVictoryScript callback before ordinary feedback. [Prior evidence](#scope-mission-victory-callback)
+
+### Review mission-academy-force-ranks
+
+- **JK3SP** · Apply Academy-only scripted Force ranks · partial · `src/game/jkx/sp/script/PlayerEvents.inl:idPlayer::Event_SetActor` · `mission.academy-force-ranks.sp.review1`. FormatActorSet accepts Academy ranks. idPlayer::Event_SetActor resolves ForceRankJK3, writes integral 0–3 levels and stops effects on zero. The analogous NPC setter only accepts the scripted pull rank. Player notification and full NPC Q3_SetForcePowerLevel behavior are not established. [Prior evidence](#reverse-mission-academy-force-ranks)
+
+### Review mission-camera-destruction
+
+- **JK2SP, JK3SP** · Fire camera destruction targets and release the viewer · missing. Camera ownership can be released by script. The converted closetarget and target4 outputs are wired for movers, with no camera_die route that clears a matching viewer and activates the authored destruction chain. [Prior evidence](#reverse-mission-camera-destruction)
+
+### Review mission-crystal-property
+
+- **JK2SP** · Set a scripted prop scale · partial · `src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_CrystalProperty` · `mission.crystal-property.sp.review1`. FormatCrystalProperty permits the moving cinematic crystal value 0.25. Event_CrystalProperty records the truncated legacy integer without changing modelScale. This recovers the Outcast crystal assignment only. [Prior evidence](#reverse-mission-crystal-property)
+- **JK3SP** · Set a scripted prop scale · missing. FormatCrystalProperty accepts a Kejim-specific moving crystal and exact value. The runtime requires a cinematic_crystal ROFF mover, leaving generic Academy SET_SCALE unsupported. [Prior evidence](#reverse-mission-crystal-property)
+- **JK3MP** · Set a scripted prop scale · missing. Event_CrystalProperty rejects multiplayer and only stores an SP legacy integer. No ICARUS path updates replicated client or entity iModelScale percentages. [Prior evidence](#reverse-mission-crystal-property)
+
+### Review mission-location
+
+- **JK2SP, JK3SP** · Read the current scripted location · partial · `src/game/jkx/sp/script/AffectEvents.inl:idEntity::Event_GetLocation` · `mission.location.sp.review1`. GET SET_LOCATION comparisons call Event_GetLocation, which intersects actor bounds with location_min and location_max and returns the first matching marker. Empty results become an empty string instead of a failed query, and only literal comparisons are translated. [Prior evidence](#reverse-mission-location)
+
+### Review mission-loop-sound
+
+- **JK2SP, JK3SP** · Assign or stop a scripted sound loop · partial · `src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_LoopSound` · `mission.loop-sound.sp.review1`. FormatLoopSound translates NULL to an empty sample. Event_LoopSound stops ambient for empty input and starts a looping shader otherwise. NONE is not a second clear token as in Q3_SetLoopSound. [Prior evidence](#reverse-mission-loop-sound)
+- **JK3MP** · Assign or stop a scripted sound loop · missing. Event_LoopSound rejects MP. No Academy MP script path clears loopIsSoundset or selects the looping sample on the network actor. [Prior evidence](#reverse-mission-loop-sound)
+
+### Review mission-named-kill
+
+- **JK2SP, JK3SP** · Kill a scripted victim · implemented · `src/game/jkx/sp/script/TargetEvents.inl:idEntity::Event_Kill` · `mission.named-kill.sp.review1`. WriteIcarusBody emits jkxKill. Event_Kill resolves self, AI enemy or first named actor or entity, rejects dead or world victims, sets zero health and invokes Killed with the former health. This confirms the scripted death request only. [Prior evidence](#reverse-mission-named-kill)
+- **JK3MP** · Kill a scripted victim · missing. MP is rejected before Event_Kill resolves victims. Native match death processing alone does not provide the Q3_Kill command. [Prior evidence](#reverse-mission-named-kill)
+
+### Review mission-named-removal
+
+- **JK2SP, JK3SP** · Remove scripted targets without combat death · partial · `src/game/jkx/sp/script/TargetEvents.inl:idEntity::Event_RemoveNamedTarget` · `mission.named-removal.sp.review1`. WriteIcarusBody rejects REMOVE enemy. Event_RemoveNamedTarget supports self and all matching source_targetname entities, hides actors and delays deletion 500 ms for actors and 100 ms otherwise. Players and world are protected. [Prior evidence](#reverse-mission-named-removal)
+- **JK3MP** · Remove scripted targets without combat death · missing. Event_RemoveNamedTarget explicitly rejects MP before receiver resolution, with no MP ICARUS route for hiding and scheduling removal. [Prior evidence](#reverse-mission-named-removal)
+
+### Review mission-runner-switch
+
+- **JK2SP** · Replace the use callback at runtime · partial · `src/game/jkx/sp/script/ScriptRunner.cpp:jkxScriptRunner::Event_SetUseScript` · `mission.runner-switch.sp.review1`. FormatUseScriptSwitch accepts a finite set of names. The runner validates alternate_use_script and Event_Use observes the selection. NPC replacement separately recognizes Jan busy. Arbitrary BSET_USE replacement is unsupported. [Prior evidence](#reverse-mission-runner-switch)
+- **JK3SP** · Replace the use callback at runtime · missing. The runner requires allow_use_script_switch and a converted alternative. FormatUseScriptSwitch recognizes Kejim callbacks, without general Academy callback lookup. [Prior evidence](#reverse-mission-runner-switch)
+- **JK3MP** · Replace the use callback at runtime · missing. The runner switch explicitly rejects multiplayer. Worldspawn bypasses the campaign scripts so there is no replacement of the Siege actor use callback by this route. [Prior evidence](#reverse-mission-runner-switch)
+
+### Review mission-score-start
+
+- **JK2SP, JK3SP** · Start authored map music · partial · `src/game/jkx/sp/script/Score.cpp:StartMapScore` · `mission.score-start.sp.review1`. Worldspawn schedules StartMapScore for a campaign title. The map or score_map selects music_ or music_jk3_ profiles (e8c93c103), with no score if absent. This covers profile playback rather than arbitrary CS_MUSIC pairs. [Prior evidence](#reverse-mission-score-start)
+- **JK2MP, JK3MP** · Start authored map music · missing. idWorldspawn::Spawn schedules score only for CampaignTitle then exits for JKX multiplayer. The script music event does not parse the map intro and loop pair at client startup. [Prior evidence](#reverse-mission-score-start)
+
+### Review mission-score-threat
+
+- **JK2SP, JK3SP** · Switch combat music from nearby threats · partial · `src/game/jkx/sp/script/Score.cpp:jkxScore::HostileThreat` · `mission.score-threat.sp.review1`. DynamicMusicUpdate selects action or explore via HostileThreat for active visible team-1 AI within 2048 units in player PVS facing player or ally threats. This does not reproduce the full retail danger tally including low player health. [Prior evidence](#reverse-mission-score-threat)
