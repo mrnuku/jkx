@@ -349509,8 +349509,8 @@
           "reconciliation": {
             "structure": {
               "result": "split",
-              "notes": "Flip launch and selection. SaberJumpAttack / SelectSpecial / LaunchSaberAttack Determine aerial strike power for JK3MP. Test moving blade contact after launch. The fingerprint covers the live player dispatch. Review SaberContact.h separately for changes to power constants because its standalone descriptor is provisional.",
-              "evidence": "jkx-saber-source-inventory.md#saber-flip",
+              "notes": "Flip launch and selection. SaberJumpAttack / SelectSpecial / LaunchSaberAttack. Determine aerial strike power for JK3MP. Test moving blade contact after launch. SaberTraceDamage dispatches to SaberTraceDamageJK3MP for move timing and AttackDamageJK3MP for the damage curve.",
+              "evidence": "jkx-saber-source-inventory.md#review-saber-flip",
               "bindings": {
                 "game/bg_saber.c:PM_SaberFlipOverAttackMove": [
                   "src/game/jkx/jk2mp/SaberAttack.h:SaberJumpAttack",
@@ -349518,7 +349518,9 @@
                   "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::LaunchSaberAttack"
                 ],
                 "game/w_saber.c:G_GetAttackDamage": [
-                  "src/game/jkx/mp/Player.h:SaberTraceDamage"
+                  "src/game/jkx/mp/Player.h:SaberTraceDamage",
+                  "src/game/jkx/jk3mp/SaberContact.h:SaberTraceDamageJK3MP",
+                  "src/game/jkx/jk3mp/SaberContact.h:AttackDamageJK3MP"
                 ],
                 "game/w_saber.c:CheckSaberDamage": [
                   "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::SubmitBlade",
@@ -362414,6 +362416,375 @@
                   {
                     "kind": "DeclRef",
                     "name": "command",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "damage",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/jk3mp/SaberContact.h:SaberTraceDamageJK3MP",
+              "descriptor": {
+                "file": "src/game/jkx/jk3mp/SaberContact.h",
+                "function": "jkx::SaberTraceDamageJK3MP",
+                "usr": "c:@N@jkx@F@SaberTraceDamageJK3MP#$@N@jkx@E@saberMoveName_t#I#I#I#I#I#I#",
+                "kind": "Function",
+                "context": [],
+                "line": 15,
+                "column": 1,
+                "endLine": 45,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "3a52e58684951b9ee849aa9281c2ee176814bc048a0f6d4ffcbaec4192923e81",
+                "structure": "7645c4c5060d7f07f1b3203b09b938747d6dac52f2a5a4e4254958257c3801ef",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "time",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "attackWound",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_A_TL2BR",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_A_TL2BR"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_A_FLIP_SLASH",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_A_FLIP_SLASH"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "time",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "idleWound",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "end",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "start",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "end",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "time",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "style",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "style",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AttackDamageJK3MP",
+                    "usr": "c:@N@jkx@F@AttackDamageJK3MP#I#I#I#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duration",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "remaining",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_A_T2B",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_A_T2B"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_A_BACKSTAB",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_A_BACKSTAB"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_A_BACK_CR",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_A_BACK_CR"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AttackDamageJK3MP",
+                    "usr": "c:@N@jkx@F@AttackDamageJK3MP#I#I#I#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duration",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "remaining",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "style",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_A_JUMP_T__B_",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_A_JUMP_T__B_"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AttackDamageJK3MP",
+                    "usr": "c:@N@jkx@F@AttackDamageJK3MP#I#I#I#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duration",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "remaining",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_A_LUNGE",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_A_LUNGE"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "remaining",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duration",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AttackDamageJK3MP",
+                    "usr": "c:@N@jkx@F@AttackDamageJK3MP#I#I#I#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duration",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "remaining",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_A_FLIP_STAB",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_A_FLIP_STAB"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_A_FLIP_SLASH",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_A_FLIP_SLASH"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AttackDamageJK3MP",
+                    "usr": "c:@N@jkx@F@AttackDamageJK3MP#I#I#I#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duration",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "remaining",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "damage",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "remaining",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duration",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "damage",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "style",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AttackDamageJK3MP",
+                    "usr": "c:@N@jkx@F@AttackDamageJK3MP#I#I#I#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duration",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "remaining",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "style",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/jk3mp/SaberContact.h:AttackDamageJK3MP",
+              "descriptor": {
+                "file": "src/game/jkx/jk3mp/SaberContact.h",
+                "function": "jkx::AttackDamageJK3MP",
+                "usr": "c:@N@jkx@F@AttackDamageJK3MP#I#I#I#f#",
+                "kind": "Function",
+                "context": [],
+                "line": 6,
+                "column": 1,
+                "endLine": 13,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "3969ef2aae8462cc00bad3d40828bac11a7328cd7e81921691c9029bd05efc46",
+                "structure": "75641fc8f7dab548275deab04e4b67474fc7daac35de53ef863b09b34ec6707d",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "duration",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "remaining",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duration",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "peak",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "maximum",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "point",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "point",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "point",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "damage",
                     "usr": ""
                   },
                   {
@@ -697986,8 +698357,8 @@
           "reconciliation": {
             "structure": {
               "result": "split",
-              "notes": "Overhead launch. SaberJumpAttack / SelectSpecial / LaunchSaberAttack Determine aerial strike power for JK3MP. Test moving blade contact after launch. The fingerprint covers the live player dispatch. Review SaberContact.h separately for changes to power constants because its standalone descriptor is provisional.",
-              "evidence": "jkx-saber-source-inventory.md#saber-strong-leap",
+              "notes": "Overhead launch. SaberJumpAttack / SelectSpecial / LaunchSaberAttack. Determine aerial strike power for JK3MP. Test moving blade contact after launch. SaberTraceDamage dispatches to SaberTraceDamageJK3MP for move timing and AttackDamageJK3MP for the damage curve.",
+              "evidence": "jkx-saber-source-inventory.md#review-saber-strong-leap",
               "bindings": {
                 "game/bg_saber.c:PM_SaberJumpAttackMove": [
                   "src/game/jkx/jk2mp/SaberAttack.h:SaberJumpAttack",
@@ -697995,7 +698366,9 @@
                   "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::LaunchSaberAttack"
                 ],
                 "game/w_saber.c:G_GetAttackDamage": [
-                  "src/game/jkx/mp/Player.h:SaberTraceDamage"
+                  "src/game/jkx/mp/Player.h:SaberTraceDamage",
+                  "src/game/jkx/jk3mp/SaberContact.h:SaberTraceDamageJK3MP",
+                  "src/game/jkx/jk3mp/SaberContact.h:AttackDamageJK3MP"
                 ],
                 "game/w_saber.c:CheckSaberDamage": [
                   "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::SubmitBlade",
@@ -710150,6 +710523,375 @@
                   {
                     "kind": "DeclRef",
                     "name": "command",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "damage",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/jk3mp/SaberContact.h:SaberTraceDamageJK3MP",
+              "descriptor": {
+                "file": "src/game/jkx/jk3mp/SaberContact.h",
+                "function": "jkx::SaberTraceDamageJK3MP",
+                "usr": "c:@N@jkx@F@SaberTraceDamageJK3MP#$@N@jkx@E@saberMoveName_t#I#I#I#I#I#I#",
+                "kind": "Function",
+                "context": [],
+                "line": 15,
+                "column": 1,
+                "endLine": 45,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "3a52e58684951b9ee849aa9281c2ee176814bc048a0f6d4ffcbaec4192923e81",
+                "structure": "7645c4c5060d7f07f1b3203b09b938747d6dac52f2a5a4e4254958257c3801ef",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "time",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "attackWound",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_A_TL2BR",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_A_TL2BR"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_A_FLIP_SLASH",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_A_FLIP_SLASH"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "time",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "idleWound",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "end",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "start",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "end",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "time",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "style",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "style",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AttackDamageJK3MP",
+                    "usr": "c:@N@jkx@F@AttackDamageJK3MP#I#I#I#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duration",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "remaining",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_A_T2B",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_A_T2B"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_A_BACKSTAB",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_A_BACKSTAB"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_A_BACK_CR",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_A_BACK_CR"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AttackDamageJK3MP",
+                    "usr": "c:@N@jkx@F@AttackDamageJK3MP#I#I#I#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duration",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "remaining",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "style",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_A_JUMP_T__B_",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_A_JUMP_T__B_"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AttackDamageJK3MP",
+                    "usr": "c:@N@jkx@F@AttackDamageJK3MP#I#I#I#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duration",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "remaining",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_A_LUNGE",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_A_LUNGE"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "remaining",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duration",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AttackDamageJK3MP",
+                    "usr": "c:@N@jkx@F@AttackDamageJK3MP#I#I#I#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duration",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "remaining",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_A_FLIP_STAB",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_A_FLIP_STAB"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_A_FLIP_SLASH",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_A_FLIP_SLASH"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AttackDamageJK3MP",
+                    "usr": "c:@N@jkx@F@AttackDamageJK3MP#I#I#I#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duration",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "remaining",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "damage",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "remaining",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duration",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "damage",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "style",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AttackDamageJK3MP",
+                    "usr": "c:@N@jkx@F@AttackDamageJK3MP#I#I#I#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duration",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "remaining",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "style",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/jk3mp/SaberContact.h:AttackDamageJK3MP",
+              "descriptor": {
+                "file": "src/game/jkx/jk3mp/SaberContact.h",
+                "function": "jkx::AttackDamageJK3MP",
+                "usr": "c:@N@jkx@F@AttackDamageJK3MP#I#I#I#f#",
+                "kind": "Function",
+                "context": [],
+                "line": 6,
+                "column": 1,
+                "endLine": 13,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "3969ef2aae8462cc00bad3d40828bac11a7328cd7e81921691c9029bd05efc46",
+                "structure": "75641fc8f7dab548275deab04e4b67474fc7daac35de53ef863b09b34ec6707d",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "duration",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "remaining",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duration",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "peak",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "maximum",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "point",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "point",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "point",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "damage",
                     "usr": ""
                   },
                   {
@@ -826667,15 +827409,20 @@
         "jk3mp": {
           "reconciliation": {
             "structure": {
-              "result": "merged",
-              "notes": "Attack classification and wound timing. SubmitBlade",
+              "result": "mixed",
+              "notes": "SubmitBlade requests per-player damage. SaberTraceDamage dispatches the Academy attack window to SaberTraceDamageJK3MP, which evaluates the scaled damage curve through AttackDamageJK3MP.",
               "evidence": "jkx-saber-source-inventory.md#saber-attack-window",
               "bindings": {
                 "game/w_saber.c:SaberAttacking": [
-                  "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::SubmitBlade"
+                  "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::SubmitBlade",
+                  "src/game/jkx/mp/Player.h:SaberTraceDamage",
+                  "src/game/jkx/jk3mp/SaberContact.h:SaberTraceDamageJK3MP"
                 ],
                 "game/w_saber.c:G_GetAttackDamage": [
-                  "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::SubmitBlade"
+                  "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::SubmitBlade",
+                  "src/game/jkx/mp/Player.h:SaberTraceDamage",
+                  "src/game/jkx/jk3mp/SaberContact.h:SaberTraceDamageJK3MP",
+                  "src/game/jkx/jk3mp/SaberContact.h:AttackDamageJK3MP"
                 ]
               }
             },
@@ -828856,6 +829603,637 @@
                   {
                     "kind": "DeclRef",
                     "name": "blade",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/mp/Player.h:SaberTraceDamage",
+              "descriptor": {
+                "file": "src/game/jkx/mp/Player.h",
+                "function": "jkxMultiplayerPlayer::SaberTraceDamage",
+                "usr": "c:@S@jkxMultiplayerPlayer@F@SaberTraceDamage#$@N@jkx@E@saberMoveName_t#I#I#I#&1$@S@idVec3#S1_#S1_#S1_#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 126,
+                "column": 2,
+                "endLine": 148,
+                "endColumn": 3,
+                "provisional": false,
+                "fingerprint": "0a96cef87ad2ab236b431dd9cc9b5498a364f9f1aaf4479644f4a65a22349b47",
+                "structure": "bcd189cdea3d9df1a09291c8ef7296ec8ffa6bb19e69e9b45841df03c58bbabd",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "GameVariant",
+                    "usr": "c:@S@idGameLocal@F@GameVariant#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JK3MP",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SaberTraceDamageJK3MP",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "style",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "start",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "end",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "saberAttackWound",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@saberAttackWound"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "saberIdleWound",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@saberIdleWound"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SaberTraceDamage",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "style",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "saberAttackWound",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@saberAttackWound"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "saberIdleWound",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@saberIdleWound"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "isClient",
+                    "usr": "c:@S@idGameLocal@FI@isClient"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsLocalClient",
+                    "usr": "c:@S@idPlayer@F@IsLocalClient#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Num",
+                    "usr": "c:@ST>2#T#NI@idStaticList@F@Num#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "pendingTraces",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@pendingTraces"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Max",
+                    "usr": "c:@ST>2#T#NI@idStaticList@F@Max#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "pendingTraces",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@pendingTraces"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "RemoveIndex",
+                    "usr": "c:@ST>2#T#NI@idStaticList@F@RemoveIndex#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "pendingTraces",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@pendingTraces"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "style",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MISS",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "base",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "tip",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "previousBase",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "previousTip",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "start",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "end",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "damage",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "buttons",
+                    "usr": "c:@S@usercmd_t@FI@buttons"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "usercmd",
+                    "usr": "c:@S@idPlayer@FI@usercmd"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BUTTON_ATTACK",
+                    "usr": "c:UsercmdGen.h@BUTTON_ATTACK"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "damage",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Append",
+                    "usr": "c:@ST>2#T#NI@idStaticList@F@Append#&1t0.0#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "pendingTraces",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@pendingTraces"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "command",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "damage",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/jk3mp/SaberContact.h:SaberTraceDamageJK3MP",
+              "descriptor": {
+                "file": "src/game/jkx/jk3mp/SaberContact.h",
+                "function": "jkx::SaberTraceDamageJK3MP",
+                "usr": "c:@N@jkx@F@SaberTraceDamageJK3MP#$@N@jkx@E@saberMoveName_t#I#I#I#I#I#I#",
+                "kind": "Function",
+                "context": [],
+                "line": 15,
+                "column": 1,
+                "endLine": 45,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "3a52e58684951b9ee849aa9281c2ee176814bc048a0f6d4ffcbaec4192923e81",
+                "structure": "7645c4c5060d7f07f1b3203b09b938747d6dac52f2a5a4e4254958257c3801ef",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "time",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "attackWound",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_A_TL2BR",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_A_TL2BR"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_A_FLIP_SLASH",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_A_FLIP_SLASH"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "time",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "idleWound",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "end",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "start",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "end",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "time",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "style",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "style",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AttackDamageJK3MP",
+                    "usr": "c:@N@jkx@F@AttackDamageJK3MP#I#I#I#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duration",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "remaining",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_A_T2B",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_A_T2B"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_A_BACKSTAB",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_A_BACKSTAB"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_A_BACK_CR",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_A_BACK_CR"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AttackDamageJK3MP",
+                    "usr": "c:@N@jkx@F@AttackDamageJK3MP#I#I#I#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duration",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "remaining",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "style",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_A_JUMP_T__B_",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_A_JUMP_T__B_"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AttackDamageJK3MP",
+                    "usr": "c:@N@jkx@F@AttackDamageJK3MP#I#I#I#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duration",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "remaining",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_A_LUNGE",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_A_LUNGE"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "remaining",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duration",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AttackDamageJK3MP",
+                    "usr": "c:@N@jkx@F@AttackDamageJK3MP#I#I#I#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duration",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "remaining",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_A_FLIP_STAB",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_A_FLIP_STAB"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_A_FLIP_SLASH",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_A_FLIP_SLASH"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AttackDamageJK3MP",
+                    "usr": "c:@N@jkx@F@AttackDamageJK3MP#I#I#I#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duration",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "remaining",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "damage",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "remaining",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duration",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "damage",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "style",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AttackDamageJK3MP",
+                    "usr": "c:@N@jkx@F@AttackDamageJK3MP#I#I#I#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duration",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "remaining",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "style",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/jk3mp/SaberContact.h:AttackDamageJK3MP",
+              "descriptor": {
+                "file": "src/game/jkx/jk3mp/SaberContact.h",
+                "function": "jkx::AttackDamageJK3MP",
+                "usr": "c:@N@jkx@F@AttackDamageJK3MP#I#I#I#f#",
+                "kind": "Function",
+                "context": [],
+                "line": 6,
+                "column": 1,
+                "endLine": 13,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "3969ef2aae8462cc00bad3d40828bac11a7328cd7e81921691c9029bd05efc46",
+                "structure": "75641fc8f7dab548275deab04e4b67474fc7daac35de53ef863b09b34ec6707d",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "duration",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "remaining",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duration",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "peak",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "maximum",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "point",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "point",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "point",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "damage",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "damage",
                     "usr": ""
                   }
                 ]
