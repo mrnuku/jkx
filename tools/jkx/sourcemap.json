@@ -19964,6 +19964,754 @@
       "kind": "support",
       "caller": "jkxWeaponTripMine::OnLaunchProjectile",
       "decision": "Log optional deployment diagnostic after shared launch."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/weapon/Combat.h:PistolAim",
+          "commit": "f9408c8f3710",
+          "digest": "bdb6ea47a894ea77b25617982d2b1286bc985ace6eeb2889b9702d5eec5242b3"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "weapon.npc-fire",
+      "caller": "AttackRanged",
+      "decision": "Classify pistol families together for ranged NPC aim and shot selection."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/weapon/Combat.h:StaffDamage",
+          "commit": "99951d08aa7b",
+          "digest": "d513042666e85b6d1aa9690382f2118a7f9276546fd551220993cd950a8d215e"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/weapon/Combat.h:TuskenAttackAnimDamage",
+          "commit": "99951d08aa7b",
+          "digest": "cf0228ccd8a8748bab27cbb489b44559e15f0473d6f7f24c08806089a781dc73"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "weapon.tusken-staff",
+      "caller": "StaffTrace",
+      "decision": "Gate staff contact by attack clip and elapsed time. Scale Tusken damage by skill and use a separate Noghri roll."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/weapon/Combat.h:StaffFall",
+          "commit": "0c5485b48661",
+          "digest": "70f82074027599dc06c3680652f37f1e2a8384dd07c6a5e058452568d37141f0"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/weapon/Combat.h:StaffGetUpLead",
+          "commit": "0c5485b48661",
+          "digest": "35e0d6eb6ec5b166f7c44ffca6e4ac955119a20c4c8fed2161fa3684a75b2578"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "weapon.tusken-staff",
+      "caller": "StaffKnockdown and UpdateParryFall",
+      "decision": "Pick the fall from crouch and facing then lead recovery by levitation rank."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/weapon/Saber.inl:AcademySaber",
+          "commit": "62ee35f41545",
+          "digest": "e3a8c1560b4a6be3fbbe73ce592be4467b18ce31a1a0f8b4dcc80cb7ea2ab523"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/weapon/Saber.inl:EquippedSaber",
+          "commit": "62ee35f41545",
+          "digest": "69962d4ebc1da6525f235c32d58f775c84dc4873a9d3079ae3dae5be4a7595d1"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "saber.profile-parse",
+      "caller": "EquippedSaber, CurrentBladeLength and AdvanceSaberAttack",
+      "decision": "Resolve the equipped slot through the effective actor variant or explicit saber profile."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/weapon/Saber.inl:CanThrowSaber",
+          "commit": "62ee35f41545",
+          "digest": "a569940dac0012894f73c5514bf16a5639cb0782790261ffbfbc52f72a76c453"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "saber.throw",
+      "caller": "LaunchSaber",
+      "decision": "Require the primary blade to be active and honor the profile's single-blade throw exception."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/weapon/Saber.inl:CopySaberState",
+          "commit": "62ee35f41545",
+          "digest": "1c0026a70e323b00f31256bf66cc9556d6c17998da508411ae064397f01ee9d1"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "saber.profile-parse",
+      "caller": "StorePlayerStyle and RestorePlayerStyle",
+      "decision": "Copy the saber key namespace across character state transfers while avoiding self-copy."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/weapon/Saber.inl:DualAttackJK3",
+          "commit": "c7f0b82dd4e4",
+          "digest": "f8498ca25c517c93e481b191d5ec67000aff71ba7cceb3854ccc4cceca62d0e2"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/weapon/Saber.inl:SaberFlagJK3",
+          "commit": "c7f0b82dd4e4",
+          "digest": "da7869d22611f29f4f1d5377ee50eec2c4c8b5f79d391105a121d71aae155083"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "saber.dual-attack",
+      "caller": "AdvanceSaberAttack and SpecialAttackJK3",
+      "decision": "Consult restrictions on both hilts before substituting a dual directional attack."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/weapon/Saber.inl:InitSabers",
+          "commit": "62ee35f41545",
+          "digest": "0016a1c10684c3c0323b1393924b4269678f823e1d14203deeeee0051546dc1d"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/weapon/Saber.inl:SetSaber",
+          "commit": "62ee35f41545",
+          "digest": "7ca1e1b365ab505313f59b9f4f9e88f4674412e3585d8a974837251d33a2f0ca"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "saber.profile-parse",
+      "caller": "Think and SaberCommandJK3",
+      "decision": "Initialize absent player equipment and validate both requested hilt definitions before applying the selection."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/weapon/Saber.inl:LeapingSaberAnim",
+          "commit": "f10838cc71dd",
+          "digest": "cea7735abb79a156f45bfdc3cf67da4ab7fae49c068ed79ebcf4595367d0dd61"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/weapon/Saber.inl:SpinningTransitionJK3",
+          "commit": "f10838cc71dd",
+          "digest": "fecb4758fda0944e262d2fdf01f49686d5c386e6cc311bacbd89d4dc8e4ff5c2"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "player.saber-speed",
+      "caller": "MovementSpeed",
+      "decision": "Identify leap and spinning transition clips for Academy saber movement constraints."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/weapon/Saber.inl:TryingKataAttackJK3",
+          "commit": "6aba22d4c1a9",
+          "digest": "33a923b659c6711d033d6f4a399c04e19cbeb99c79d4643afac48ef1ec046799"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/weapon/SaberCombat.h:CanDoKataJK3",
+          "commit": "6aba22d4c1a9",
+          "digest": "4f29fb8d7e25484b7f0c71fa988ce5ae5278b2f14a7ede6d906f51e20dabc5f0"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/weapon/SaberCombat.h:KataJK3",
+          "commit": "acb7e7b9b6e4",
+          "digest": "bb2519bcf0afd73f0affc0d585bd675191e28a20be0f5a9a15907b1265d990e5"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "saber.kata",
+      "caller": "SpecialAttackJK3 and LaunchSaber",
+      "decision": "Distinguish simultaneous attack and alternate input from a throw. Check grounded movement and energy before mapping style to kata."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/weapon/Saber.inl:jkxWeaponSaber::AdjustAttackJK3",
+          "commit": "723546bbb3d4",
+          "digest": "1ef03be725c4d97f01732686d52bf42efbacc7d6b327884bd5fc2411e89e5614"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/weapon/SaberCombat.h:AttackMotionJK3",
+          "commit": "723546bbb3d4",
+          "digest": "3f4fdc0bcb3cdffcc81c745f40d8fef7ca590098a67ec71db63edc549390ec45"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "saber.attack-motion",
+      "caller": "WeaponSaber player movement hook via AdjustAttackJK3",
+      "decision": "Reject dead and cinematic owners then apply motion only in the active move's elapsed or remaining window."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/weapon/SaberCombat.h:AdvanceLockJK3",
+          "commit": "a0022ba57621",
+          "digest": "f8a0e6af3d6169aef2d213362dd8bc08b8017615edefa402a407927f68b37103"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/weapon/SaberCombat.h:IncrementLockJK3",
+          "commit": "a0022ba57621",
+          "digest": "53688f3d5cad03240ad554a943332c54a145b6334e97bd8a421e955263bd0646"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "saber.lock-pressure",
+      "caller": "BeginSaberLock and UpdateSaberLock",
+      "decision": "Choose lock frame direction from dual or staff pairing and apply valid strength in that direction."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/weapon/Selection.h:CycleWeaponJK3",
+          "commit": "a8ea492c7af8",
+          "digest": "0c8d2316dcd4a870fa58140d732af217e50d0d8d7a816a5e98f8d74cb9ded646"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/weapon/Selection.h:WeaponNumberJK3",
+          "commit": "a8ea492c7af8",
+          "digest": "96952a95cdf3efafa88493d4383b9028313d8d4f2f1441c776fffe047ab80bbd"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "weapon.switch",
+      "caller": "CycleWeaponJK3",
+      "decision": "Translate the selected weapon number into the Academy cycle with its nonsequential next and previous links."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/weapon/Selection.h:SelectionReadyJK3",
+          "commit": "95a149c8e176",
+          "digest": "ff4ad706ad4aab81f04810fdca837d013b8c84dfcb5a9804f169e8d87eaf5e20"
+        },
+        {
+          "target": "src/game/jkx/jk3sp/weapon/Selection.h:SelectionTimeJK3",
+          "commit": "95a149c8e176",
+          "digest": "c1c96add694c92cfc4ef3d9b5d699b47e25947f02c39e0f6358850298b298c5e"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "weapon.switch",
+      "caller": "CycleWeaponJK3 and SetWeaponSelectTime",
+      "decision": "Wait 500 ms for saber or 200 ms otherwise and offset selection by 130 ms when inventory or Force is still visible."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3sp/weapon/WeaponData.h:WeaponDataJK3",
+          "commit": "53e84cda1440",
+          "digest": "d902c0e10dccc2f170ebde184a18b8ebce3b0f897c953d95b414fb24e9b32b3f"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "weapon.trigger",
+      "caller": "Profile",
+      "decision": "Resolve the active Academy weapon to its converted data definition."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/movement/Movement.h:Academy",
+          "commit": "d7a1a050a5bf",
+          "digest": "fbd9da8a84f75002d88c1ffd2360ea3f7f1ede1a908cf70d1e5917e1c1e16a0a"
+        },
+        {
+          "target": "src/game/jkx/movement/Movement.h:Campaign",
+          "commit": "d7a1a050a5bf",
+          "digest": "b12c7243a9b1452e2e92e95e8f8cdcf540570a80d290e3d5cb6556ca426502f7"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "player.force-jump",
+      "caller": "Move and UpdateAcrobatics",
+      "decision": "Resolve campaign and Academy traversal eligibility from the already derived variant."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/Door.h:DoorMaster",
+          "commit": "a4146a08c26e",
+          "digest": "7e5d3b9a50e41ffb97d2e8fe519eff708c4ed920fd6698e1789a667ec60c5c64"
+        },
+        {
+          "target": "src/game/jkx/sp/Door.h:DoorTrigger",
+          "commit": "a4146a08c26e",
+          "digest": "4f9ef08c207bbe404be88bddcf7a2a8624c56f6a1175878c9aec259474d7098a"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "player.roll",
+      "caller": "EntIsUnlockedDoor and Event_Link",
+      "decision": "Normalize multipart doors and find the activating trigger by source identity."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/Door.h:EntIsUnlockedDoor",
+          "commit": "a4146a08c26e",
+          "digest": "b9e0c9ee89b06753306f2434808370ec5533cae2e659e65758007061c71da577"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "player.roll",
+      "caller": "CanRollTo",
+      "decision": "Check authored door activation and lock policy for the roll clearance exception."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/ForceJump.inl:ForceLandingClip",
+          "commit": "16bd2e869909",
+          "digest": "11009db734cd4110389c1c7ce14809cb32c85f59896d1b9bf1099b79452a1083"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "player.touchdown",
+      "caller": "ExtendForceJump and LandFromJump",
+      "decision": "Select the landing counterpart of the current directional jump rather than restarting a takeoff."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/ForceJump.inl:JumpTrace",
+          "commit": "16bd2e869909",
+          "digest": "6d70c78fdb79a2609ca6e5374e2e9f74f0c990b3cc00f9a772613f62fb09e0a0"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "player.force-jump",
+      "caller": "UpdateAcrobatics",
+      "decision": "Supply a native bounds trace for the player's proposed path."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/ForceJump.inl:SetJumpPose",
+          "commit": "16bd2e869909",
+          "digest": "278a2748fc5c9a56904877a1f6acad66a0be84c221e1df35dc977f97c16ceb4f"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "player.force-jump",
+      "caller": "ExtendForceJump and SelectRisingPose",
+      "decision": "Resolve jump pose through the equipped animator for ascent playback."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/LookEnemy.h:PlayerLookEnemy",
+          "commit": "fe49d37b674f",
+          "digest": "657f2c00ae74547e7273b0ff71da278da87ae18546c0827fa8cceda96bf6c413"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "player.look",
+      "caller": "AimedPlayerCut and DeflectBolt",
+      "decision": "Check the saved look target spawn ID before using the entity for aim."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/MovementSpeed.h:CampaignMoveSpeed",
+          "commit": "2c7dbc69abbf",
+          "digest": "c8a220288972f56dd5b04c9a3ab44fdc6efd9f401b58ca559c45d94183db6922"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "player.command-scale",
+      "caller": "AdjustSpeed",
+      "decision": "Apply the 64 over 127 walking fraction to the campaign speed limit."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/MovementSpeed.h:ClientAlterSpeed",
+          "commit": "f10838cc71dd",
+          "digest": "203a65a756bdce894e5647a427a971e878884db11e9c34e49690b657dbe59dc9"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "player.saber-speed",
+      "caller": "AdjustSpeed and MovementSpeed",
+      "decision": "Combine integral style, attack, spin and backward-running restrictions before scaling user commands."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/Roll.inl:RunningForRoll",
+          "commit": "2397784981c2",
+          "digest": "4fc00954bc8a535e75761298287c25ed97ff8eeb8ae176bd09ed2d65a07f6ace"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "player.roll",
+      "caller": "Move",
+      "decision": "Recognize eligible running animations before starting a roll."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/Roll.inl:TraceRollPath",
+          "commit": "d0ff3fe930e7",
+          "digest": "fcf5aa901373d4321faa1dda6bddaf651c6071a01d42fd4a2e14589892ae79c3"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "player.roll",
+      "caller": "CanRollTo",
+      "decision": "Trace the roll hull against architecture and player clipping for obstruction checks."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/ai/Companion.h:CloseOnLeaderJK3",
+          "commit": "06242b0d225a",
+          "digest": "fb80f613d57c23e9458bba21b50436e8c5d596994ab46df5fc80e80dcc994483"
+        },
+        {
+          "target": "src/game/jkx/sp/ai/Companion.h:FollowBackupJK3",
+          "commit": "06242b0d225a",
+          "digest": "b7933ac70b533305b2de0b1fc5b9fd1dddadfed9af7120a2030a54861e40f38f"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.leader",
+      "caller": "ShouldCloseOnLeader and FollowBackupDistance",
+      "decision": "Suppress pursuit and backing while blocked or airborne. Respect the 65-unit evade radius before the follow radius."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/ai/Companion.h:CompanionAlert",
+          "commit": "73a4cdda346d",
+          "digest": "8dcc115bba1832b0adc1ea6849d27ca2f4439c4fb7bc428de82d4c7fcac0c597"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "npc.alert-renewal",
+      "caller": "AlertOpponent",
+      "decision": "Academy inspects repeated alerts. Outcast followers remember even friendly alerts and ordinary actors skip repeats."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/ai/Companion.h:DefaultScanDue",
+          "commit": "2a8386f89924",
+          "digest": "c0d04a77f24ee5fa00e286c3dc850dfd8e72bddf0fb1f00e976cb43c8a77759e"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "npc.enemy-assignment",
+      "caller": "ThinkNPC",
+      "decision": "Delay default enemy scans to 100 ms and skip them with an enemy or an ignore order."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/ai/Companion.h:EscapeNodeJK3",
+          "commit": "2203b52d4b18",
+          "digest": "49fc4e3e745b91cd3eea65f44c32eb9f04773aa5f8083c3f5620a9ca611c6c24"
+        },
+        {
+          "target": "src/game/jkx/sp/ai/Companion.h:EscapePointJK3",
+          "commit": "2203b52d4b18",
+          "digest": "b629c219a7f7030e5cc24638cbc1dcf7d9e297cee687a06d24a227013ec8ad67"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.flee",
+      "caller": "SearchNeighbor and MoveToRetreatPoint",
+      "decision": "Require increased threat separation at neighbor nodes and bound escape cover search to 512 units."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/ai/Companion.h:FleeThreatRecentJK3",
+          "commit": "46c7bffe7ad6",
+          "digest": "d5fa44289e9a1c5d31b64759afb3512a6dcb05e349b8efc694ffdc3af268d828"
+        },
+        {
+          "target": "src/game/jkx/sp/ai/Companion.h:WeaponRetryJK3",
+          "commit": "596a4a46516a",
+          "digest": "0803dd9e8bbb9db086ffc7202c49849dc048ccb55878231c2b689639bf30c3a6"
+        },
+        {
+          "target": "src/game/jkx/sp/ai/Companion.h:WeaponSearchJK3",
+          "commit": "596a4a46516a",
+          "digest": "8d6bf6519c4281bbdb15da91085c01de71a564bd2706b3543e04ccc06febe973"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.weapon-recovery",
+      "caller": "UpdateWeaponGoal",
+      "decision": "Gate recovery by a sighting inside three seconds, rank and prisoner state. Multiply retry delay by ten on acceptance."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/ai/Companion.h:FollowLeaderAttackJK3",
+          "commit": "7358ae987b20",
+          "digest": "1c4d9f80c55c9a027a6cdcce8c709a8369ef1c56ff1fd5ecfb530ccf68ed820f"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.leader",
+      "caller": "FollowerHuntsEnemy",
+      "decision": "Watch if unarmed or assigned to heal Rosh. Permanent saber followers can hunt instead of shooting."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/ai/Companion.h:LeaderDistance",
+          "commit": "06242b0d225a",
+          "digest": "6eb3384ed8e15d3470b7636474c4080b7d96248f65c54876ce757f5af97f4cd0"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "npc.leader",
+      "caller": "Event_SetActor and FollowDistance",
+      "decision": "Prefer authored distances then fall back to 110 in Academy or 96 in Outcast."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/ai/Companion.h:ReleaseLeaderJK3",
+          "commit": "2a8386f89924",
+          "digest": "14f9d56aaa622ad5592b05f28b93329b21900112c5bd4a7f787d8b51c480e839"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.leader",
+      "caller": "FollowLeaderUpdateLeaderJK3",
+      "decision": "Drop an active follow assignment when the leader is missing or dead."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/ai/Companion.h:SurrenderEnabled",
+          "commit": "7d11281209ca",
+          "digest": "5f38cc128f47cb8e28c9a34cf6d588092c7d83fa26a0385fac2c11782ed36f0e"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "npc.surrender",
+      "caller": "TrySurrender",
+      "decision": "Allow fearful Academy civilians to bypass the ordinary enable switch."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/ai/Companion.h:SurrenderRoleJK3",
+          "commit": "7d11281209ca",
+          "digest": "4c3999c0853bbed1a1c3baca7244024f3a0c3cae18812362cf0c36921949b6f2"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.surrender",
+      "caller": "CanSurrenderJK3",
+      "decision": "Exclude saber carriers, bosses, subbosses, Dark Rosh and healers."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/ai/Companion.h:WanderPathJK3",
+          "commit": "46c7bffe7ad6",
+          "digest": "c9fe14b2a72a30c1305fcda6bda630e300f4dcb381dcbf6008eca921cfd36ba0"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk3sp"
+      ],
+      "responsibility": "npc.wander",
+      "caller": "Navigation.inl wander decision after DecisionDelay",
+      "decision": "Take the travel branch on draws below nine."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/ai/Companion.h:WithinBackupRangeJK2",
+          "commit": "06242b0d225a",
+          "digest": "7726b59e01a8c4776a495e6712f5a2e8e352c7d5293bf25ce6546a97d29334aa"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp"
+      ],
+      "responsibility": "npc.leader",
+      "caller": "ShouldCloseOnLeader",
+      "decision": "Compare squared horizontal distance against the squared half follow radius."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/force/Throw.inl:ForceThrowable",
+          "commit": "751590e893ed",
+          "digest": "77cdda55361d2f08e5669fd4ba2b91bedcb87b3e4e681236e5743241f459c422"
+        }
+      ],
+      "kind": "decision",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "force.throw",
+      "caller": "ForceThrow",
+      "decision": "Filter physical object types eligible for push or pull before applying impulses."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/sp/force/Throw.inl:StartJK2ForceGesture",
+          "commit": "751590e893ed",
+          "digest": "02f93ddc4f333d859b5c84edf3f527c00781d932ffece548411e3ce01039dab5"
+        }
+      ],
+      "kind": "support",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "responsibility": "force.throw",
+      "caller": "ForceThrow, PlayerForce and Academy Drain",
+      "decision": "Publish the requested pose and weapon hold for campaign Force gestures across both titles."
     }
   ],
   "responsibilities": [
