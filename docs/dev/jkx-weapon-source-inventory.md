@@ -869,3 +869,109 @@ The SP and MP references distribute equipment decisions across weapon, movement,
 - In Academy SP, `G_OkayToLean` lets callers decide whether a dodge may be interrupted. The sole `PM_IKUpdate` call in `bg_pangles.cpp` lies under `#if 0`. Keep that inactive path out of implementation totals. Compare `G_UpdateEmplacedWeaponData` chair and E-Web updates separately from [driver binding](../../src/game/jkx/vehicle/Emplaced.cpp "jkxEmplaced::AddDriver"). Likewise [mission selection](../../src/game/jkx/jk3sp/script/Campaign.cpp "jkxCampaign::Open") records the exit but does not establish every statistic written by `set_mission_stats_cvars`.
 - Academy SP parses named hilt blocks and preserves colors conditionally. Compare the native converter's `SaberCatalog` and runtime overrides together. `WP_BreakSaber` can replace an eligible NPC weapon after a saber hit outside attack, start and transition moves. Track this separately from parry breaks. Compare [hand mounting](../../src/game/jkx/weapon/WeaponSaber.cpp "jkxWeaponSaber::UpdateHandMount") with the thrown-primary and vehicle restrictions. Healing cleanup stops chest effects. Missile defense queries Absorb and Protect leg poses and the Rage torso pose on the supplied entity, returning false without a client.
 - Academy MP checks forbidden styles using active hilts and repairs invalid choices at spawn. Render bolt sampling and the duel-loss disarm check support hit regions and recent saber motion respectively. `ClientSpawn` uses `WP_HasForcePowers` for Jedi versus mercenary team placement and loadout. Rank-one levitation alone does not qualify. Review this independently of native team membership.
+
+## Consolidated discovery scope
+
+### Scope weapon-detpack-cleanup
+
+**Remove owned detpacks without detonation** · `weapon.detpack-cleanup`
+
+Silent removal has different consequences for nearby actors from arming a death detonation.
+
+- **JK2SP** · excluded · Campaign charge handling lacks the Academy MP owner cleanup rule.
+- **JK2MP** · excluded · Outcast MP death calls BlowDetpacks to detonate planted charges.
+- **JK3SP** · excluded · Campaign charge handling lacks the Academy MP owner cleanup rule.
+- **JK3MP** · applies · Discard deployed charges by owner without scheduling a detonation. `game/g_weapon.c:RemoveDetpacks`
+
+Discovery evidence in [weapon statistics discovery](jkx-combat-source-inventory.md#weapon-statistics-discovery).
+
+### Scope weapon-large-medpack
+
+**Apply the large medpack heal with a maximum-health cap** · `weapon.large-medpack`
+
+The large pack uses a separate inventory bit and use event from the standard heal.
+
+- **JK2SP** · excluded · This variant lacks the Academy MP large medpack use event.
+- **JK2MP** · excluded · This variant lacks the Academy MP large medpack use event.
+- **JK3SP** · excluded · This variant lacks the Academy MP large medpack use event.
+- **JK3MP** · applies · The Academy large medpack requests 50 health. Compare the separate 25-health standard MP medpack and cap both at maximum health. `game/g_items.c:ItemUse_MedPack_Big`
+
+Discovery evidence in [native active equipment discovery](jkx-player-source-inventory.md#native-active-equipment-discovery).
+
+### Scope weapon-mp-eweb
+
+**Admit player E-Web deployment and retrieval** · `weapon.mp-eweb`
+
+A player places and reclaims this device through inventory commands.
+
+- **JK2SP** · excluded · This variant lacks the Academy MP portable E-Web holdable.
+- **JK2MP** · excluded · This variant lacks the Academy MP portable E-Web holdable.
+- **JK3SP** · excluded · This variant lacks the Academy MP portable E-Web holdable.
+- **JK3MP** · applies · Deployment and retrieval depend on E-Web cooldown, weapon time and Force hand state. Existing map emplacements cannot qualify the holdable. `game/g_items.c:ItemUse_UseEWeb`
+
+Discovery evidence in [native active equipment discovery](jkx-player-source-inventory.md#native-active-equipment-discovery).
+
+### Scope weapon-mp-jetpack
+
+**Toggle and force off a player jetpack** · `weapon.mp-jetpack`
+
+Player flight depends on holdable state and fuel independently of NPC jetpack tactics.
+
+- **JK2SP** · excluded · This variant lacks the Academy MP player jetpack holdable.
+- **JK2MP** · excluded · This variant lacks the Academy MP player jetpack holdable.
+- **JK3SP** · excluded · This variant lacks the Academy MP player jetpack holdable.
+- **JK3MP** · applies · Toggle and force off jetpack flight with command deadlines, health and resource checks. NPC flight cannot establish player holdable support. `game/g_items.c:Jetpack_Off`, `game/g_items.c:ItemUse_Jetpack`
+
+Discovery evidence in [native active equipment discovery](jkx-player-source-inventory.md#native-active-equipment-discovery).
+
+### Scope weapon-portable-shield
+
+**Place a portable shield and resolve unsuccessful use** · `weapon.portable-shield`
+
+A blocked deployment can affect whether the inventory item is consumed.
+
+- **JK2SP** · uncertain · Verify campaign deployable placement and item retention on failed traces.
+- **JK2MP** · applies · Delegate shield placement to the deployment path. Compare blocked placement and retention on failure. `game/g_items.c:ItemUse_Shield`
+- **JK3SP** · uncertain · Verify campaign deployable placement and item retention on failed traces.
+- **JK3MP** · applies · Delegate shield placement to the deployment path. Compare blocked placement and retention on failure. `game/g_items.c:ItemUse_Shield`
+
+Discovery evidence in [native active equipment discovery](jkx-player-source-inventory.md#native-active-equipment-discovery).
+
+### Scope weapon-ricochet-fx
+
+**Emit the appropriate bounce or reflection event** · `weapon.ricochet-fx`
+
+Ricochet feedback can recur without terminal impact or damage.
+
+- **JK2SP** · applies · Weapon-specific bounce and reflection effects can fire before termination. Distinguish wall and blade impacts. `game/g_missile.cpp:G_MissileBounceEffect`, `game/g_missile.cpp:G_MissileReflectEffect`
+- **JK2MP** · applies · G_MissileImpact emits EV_GRENADE_BOUNCE and EV_SABER_BLOCK in distinct contact branches. `game/g_missile.c:G_MissileImpact`
+- **JK3SP** · applies · Weapon-specific bounce and reflection effects can fire before termination. Distinguish wall and blade impacts. `game/g_missile.cpp:G_MissileBounceEffect`, `game/g_missile.cpp:G_MissileReflectEffect`
+- **JK3MP** · applies · Weapon-specific bounce and reflection effects can fire before termination. Distinguish wall and blade impacts. `game/g_missile.c:G_MissileBounceEffect`
+
+Discovery evidence in [native mover and object discovery](jkx-player-source-inventory.md#native-mover-and-object-discovery).
+
+### Scope weapon-rolling-missile
+
+**Continue missile motion along supporting planes** · `weapon.rolling-missile`
+
+Rolling can change direction at successive surface contacts in one update.
+
+- **JK2SP** · applies · Rolling contact projects velocity onto multiple planes. Check slopes and corners separately from free flight. `game/g_missile.cpp:G_RollMissile`
+- **JK2MP** · excluded · MP missile bounce handling lacks the dedicated campaign rolling solver.
+- **JK3SP** · applies · Rolling contact projects velocity onto multiple planes. Check slopes and corners separately from free flight. `game/g_missile.cpp:G_RollMissile`
+- **JK3MP** · excluded · MP missile bounce handling lacks the dedicated campaign rolling solver.
+
+Discovery evidence in [native mover and object discovery](jkx-player-source-inventory.md#native-mover-and-object-discovery).
+
+### Scope weapon-stuck-support
+
+**Respond to motion of a missile support** · `weapon.stuck-support`
+
+A change to the supporting entity can destroy a stuck missile without another projectile impact.
+
+- **JK2SP** · applies · A damageable embedded missile can be destroyed by translating or rotating support. Compare a moving door and a stationary wall. `game/g_missile.cpp:G_RunStuckMissile`
+- **JK2MP** · applies · A damageable embedded missile can be destroyed by translating or rotating support. Compare a moving door and a stationary wall. `game/g_missile.c:G_RunStuckMissile`
+- **JK3SP** · applies · A damageable embedded missile can be destroyed by translating or rotating support. Compare a moving door and a stationary wall. `game/g_missile.cpp:G_RunStuckMissile`
+- **JK3MP** · applies · A damageable embedded missile can be destroyed by translating or rotating support. Compare a moving door and a stationary wall. `game/g_missile.c:G_RunStuckMissile`
+
+Discovery evidence in [native mover and object discovery](jkx-player-source-inventory.md#native-mover-and-object-discovery).

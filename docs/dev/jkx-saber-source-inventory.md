@@ -3197,3 +3197,70 @@ The projected mark path predates the camera flare change in 1fde7d760. OpenJK Ac
 **JK2MP, JK3MP** The retail view weapon path excludes spectators and intermission. JKX reuses the local animated hand and excludes spectators and remote owners. The generic MP CG_AddViewWeapon path does not prove a dedicated saber overlay. Check follow and intermission camera changes separately.
 
 JKX 8649e198c added the mounted exclusion. The overlay changes visibility without changing the combat socket.
+
+## Consolidated discovery scope
+
+### Scope saber-hilt-break
+
+**Replace a damaged saber hilt on qualifying surface hits** · `saber.hilt-break`
+
+Blade damage to the hilt can replace equipment. Guard recovery cannot restore or test a broken hilt.
+
+- **JK2SP** · excluded · The Academy campaign NPC hilt replacement branch is absent from this combat path.
+- **JK2MP** · excluded · The Academy campaign NPC hilt replacement branch is absent from this combat path.
+- **JK3SP** · applies · Replace a qualified NPC hilt after blade damage to the weapon surface. A broken parry is a different result. `game/wp_saberLoad.cpp:WP_BreakSaber`
+- **JK3MP** · excluded · The Academy campaign NPC hilt replacement branch is absent from this combat path.
+
+Discovery evidence in [equipment utility discovery](jkx-weapon-source-inventory.md#equipment-utility-discovery).
+
+### Scope saber-hilt-reload
+
+**Rebuild equipped hilts and learned styles after reload** · `saber.hilt-reload`
+
+Reload must retain colors and union learned and single-blade styles across equipped hilts.
+
+- **JK2SP** · excluded · This path reparses Academy SP equipment during player initialization and save restoration.
+- **JK2MP** · excluded · This path reparses Academy SP equipment during player initialization and save restoration.
+- **JK3SP** · applies · Reparse independently named hilts and refresh runtime equipment. `game/g_client.cpp:G_ReloadSaberData`
+- **JK3MP** · excluded · This path reparses Academy SP equipment during player initialization and save restoration.
+
+Discovery evidence in [client rig discovery](jkx-combat-source-inventory.md#client-rig-discovery).
+
+### Scope saber-missile-deflection
+
+**Redirect a deflected missile and transfer ownership where legal** · `saber.missile-deflection`
+
+Deflection and targeted reflection have different velocity selection rules.
+
+- **JK2SP** · uncertain · Compare the SP reflection direction and ownership branches with MP deflection before merging.
+- **JK2MP** · applies · Deflection redirects velocity and changes owner under weapon-specific exceptions. Flight reflection is only one possible caller. `game/g_missile.c:G_DeflectMissile`
+- **JK3SP** · uncertain · Compare the SP reflection direction and ownership branches with MP deflection before merging.
+- **JK3MP** · applies · Deflection redirects velocity and changes owner under weapon-specific exceptions. Flight reflection is only one possible caller. `game/g_missile.c:G_DeflectMissile`
+
+Discovery evidence in [native mover and object discovery](jkx-player-source-inventory.md#native-mover-and-object-discovery).
+
+### Scope saber-mp-toggle
+
+**Admit or reject a multiplayer saber toggle** · `saber.mp-toggle`
+
+The input handler can reject a toggle before a holster state is published.
+
+- **JK2SP** · excluded · SP ignition follows the campaign weapon path outside the MP toggle command.
+- **JK2MP** · applies · Holster input has flight, grip and weapon gates independent of replicating saber visibility. `game/g_cmds.c:Cmd_ToggleSaber_f`
+- **JK3SP** · excluded · SP ignition follows the campaign weapon path outside the MP toggle command.
+- **JK3MP** · applies · Holster input has flight, grip and weapon gates independent of replicating saber visibility. `game/g_cmds.c:Cmd_ToggleSaber_f`
+
+Discovery evidence in [match lifecycle discovery](jkx-modes-source-inventory.md#match-lifecycle-discovery).
+
+### Scope saber-profile-parse
+
+**Resolve a named saber profile and its defaults** · `saber.profile-parse`
+
+Profile lookup and keyword parsing are shared dependencies of several independent equipment decisions.
+
+- **JK2SP** · excluded · Outcast has no Academy saber definition parser.
+- **JK2MP** · excluded · Outcast has no Academy saber definition parser.
+- **JK3SP** · applies · Resolve named saber blocks with defaults, color preservation and keyword dispatch. `game/wp_saberLoad.cpp:WP_SaberParseParms`
+- **JK3MP** · applies · The MP parser resolves the requested block or its fallback for Siege and NPC loadouts. `game/bg_saberLoad.c:WP_SaberParseParms`
+
+Discovery evidence in [equipment utility discovery](jkx-weapon-source-inventory.md#equipment-utility-discovery).
