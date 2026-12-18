@@ -26903,6 +26903,53 @@
         "src/game/jkx/vehicle/Mount.cpp:jkxMount::FireVehicleWeapon",
         "src/game/jkx/vehicle/Mount.cpp:jkxMount::UpdateWeapons"
       ]
+    },
+    "world.beam-train": {
+      "target": "world.beam-train",
+      "reference": "jkx-world-source-inventory.md#reverse-world-beam-train",
+      "definitions": [
+        "src/game/jkx/entity/MovingBeamTarget.cpp:jkxMovingBeamTarget::BeginLeg",
+        "src/game/jkx/entity/MovingBeamTarget.cpp:jkxMovingBeamTarget::CornerDuration",
+        "src/game/jkx/entity/MovingBeamTarget.cpp:jkxMovingBeamTarget::Event_Activate",
+        "src/game/jkx/entity/MovingBeamTarget.cpp:jkxMovingBeamTarget::Event_Start",
+        "src/game/jkx/entity/MovingBeamTarget.cpp:jkxMovingBeamTarget::FollowingCorner",
+        "src/game/jkx/entity/MovingBeamTarget.cpp:jkxMovingBeamTarget::Spawn",
+        "src/game/jkx/entity/MovingBeamTarget.cpp:jkxMovingBeamTarget::ValidatePath"
+      ]
+    },
+    "world.maglock": {
+      "target": "world.maglock",
+      "reference": "jkx-world-source-inventory.md#reverse-world-maglock",
+      "definitions": [
+        "src/game/jkx/entity/Maglock.cpp:jkxMaglock::Damage",
+        "src/game/jkx/entity/Maglock.cpp:jkxMaglock::Event_Link",
+        "src/game/jkx/entity/Maglock.cpp:jkxMaglock::Killed",
+        "src/game/jkx/entity/Maglock.cpp:jkxMaglock::Spawn"
+      ]
+    },
+    "world.turret-disruption": {
+      "target": "world.turret-disruption",
+      "reference": "jkx-world-source-inventory.md#reverse-world-turret-disruption",
+      "definitions": [
+        "src/game/jkx/ai/CeilingTurret.cpp:jkxCeilingTurret::Damage"
+      ]
+    },
+    "world.turret-splash": {
+      "target": "world.turret-splash",
+      "reference": "jkx-world-source-inventory.md#reverse-world-turret-splash",
+      "definitions": [
+        "src/game/jkx/ai/CeilingTurret.cpp:jkxCeilingTurret::ExplosionDamage"
+      ]
+    },
+    "world.weapon-toss": {
+      "target": "world.weapon-toss",
+      "reference": "jkx-world-source-inventory.md#reverse-world-weapon-toss",
+      "definitions": [
+        "src/game/jkx/jk2mp/ForcePowers.h:CanGrabToss",
+        "src/game/jkx/jk2mp/ForcePowers.h:RemoveOnToss",
+        "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::PickupDroppedWeapon",
+        "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::TossClientWeapon"
+      ]
     }
   },
   "responsibilities": [
@@ -982678,6 +982725,420 @@
           },
           "reviewed": [
             "game/g_vehicles.c:Update"
+          ]
+        }
+      }
+    },
+    {
+      "id": "world.beam-train",
+      "area": "world",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Advance a moving target through authored train corners and departure actions"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-world-source-inventory.md#reverse-world-beam-train",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_mover.cpp:Reached_Train",
+            "game/g_mover.cpp:Think_SetupTrainTargets"
+          ],
+          "notes": "Resolve path corners and begin the next trajectory after departure actions.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_mover.cpp:Reached_Train",
+            "game/g_mover.cpp:Think_SetupTrainTargets"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-world-source-inventory.md#reverse-world-beam-train",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_mover.c:Reached_Train",
+            "game/g_mover.c:Think_SetupTrainTargets"
+          ],
+          "notes": "Compare the arena train route independently of the campaign beam.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_mover.c:Reached_Train",
+            "game/g_mover.c:Think_SetupTrainTargets"
+          ]
+        },
+        "jk3sp": {
+          "reference": "jkx-world-source-inventory.md#reverse-world-beam-train",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_mover.cpp:Reached_Train",
+            "game/g_mover.cpp:Think_SetupTrainTargets"
+          ],
+          "notes": "Use campaign train setup and corner timing even without the Kejim target.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_mover.cpp:Reached_Train",
+            "game/g_mover.cpp:Think_SetupTrainTargets"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-world-source-inventory.md#reverse-world-beam-train",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_mover.c:Reached_Train",
+            "game/g_mover.c:Think_SetupTrainTargets"
+          ],
+          "notes": "Follow the server train chain and wait handling.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_mover.c:Reached_Train",
+            "game/g_mover.c:Think_SetupTrainTargets"
+          ]
+        }
+      }
+    },
+    {
+      "id": "world.maglock",
+      "area": "world",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Bind a destructible magnetic lock and release its receiver on last lock loss"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-world-source-inventory.md#reverse-world-maglock",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_misc.cpp:maglock_link",
+            "game/g_misc.cpp:maglock_die"
+          ],
+          "notes": "Resolve the receiver and retain the lock while other devices survive.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_misc.cpp:maglock_link",
+            "game/g_misc.cpp:maglock_die"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-world-source-inventory.md#reverse-world-maglock",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "No misc_maglock entity dispatch in the Outcast arena game."
+        },
+        "jk3sp": {
+          "reference": "jkx-world-source-inventory.md#reverse-world-maglock",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_misc.cpp:maglock_link",
+            "game/g_misc.cpp:maglock_die"
+          ],
+          "notes": "Resolve the campaign receiver and handle loss of a linked device.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_misc.cpp:maglock_link",
+            "game/g_misc.cpp:maglock_die"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-world-source-inventory.md#reverse-world-maglock",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_misc.c:SP_misc_maglock",
+            "game/g_misc.c:maglock_link",
+            "game/g_misc.c:maglock_die"
+          ],
+          "notes": "Delayed server linkage and destruction use multiplayer entity callbacks.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_misc.c:SP_misc_maglock",
+            "game/g_misc.c:maglock_link",
+            "game/g_misc.c:maglock_die"
+          ]
+        }
+      }
+    },
+    {
+      "id": "world.turret-disruption",
+      "area": "world",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Interrupt turret fire after electrical damage"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-world-source-inventory.md#reverse-world-turret-disruption",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_turret.cpp:TurretPain",
+            "game/g_combat.cpp:G_Damage"
+          ],
+          "notes": "Apply electrical vulnerability and delay firing on DEMP pain.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_turret.cpp:TurretPain",
+            "game/g_combat.cpp:G_Damage"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-world-source-inventory.md#reverse-world-turret-disruption",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Portable sentry destruction has no corresponding map turret pain callback."
+        },
+        "jk3sp": {
+          "reference": "jkx-world-source-inventory.md#reverse-world-turret-disruption",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_turret.cpp:TurretPain",
+            "game/g_combat.cpp:G_Damage"
+          ],
+          "notes": "Electrical damage affects vulnerability and the campaign fire deadline.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_turret.cpp:TurretPain",
+            "game/g_combat.cpp:G_Damage"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-world-source-inventory.md#reverse-world-turret-disruption",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_turret.c:TurretPain"
+          ],
+          "notes": "Check the attacker's equipped weapon in the linked turret handler.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_turret.c:TurretPain"
+          ]
+        }
+      }
+    },
+    {
+      "id": "world.turret-splash",
+      "area": "world",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Attribute turret destruction splash and select its excluded victim"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-world-source-inventory.md#reverse-world-turret-splash",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_turret.cpp:turret_die"
+          ],
+          "notes": "Check configured splash and exempt the attacker.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_turret.cpp:turret_die"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-world-source-inventory.md#reverse-world-turret-splash",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:turret_die"
+          ],
+          "notes": "Portable turret death credits the owner and ignores the device for the fixed blast.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_items.c:turret_die"
+          ]
+        },
+        "jk3sp": {
+          "reference": "jkx-world-source-inventory.md#reverse-world-turret-splash",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_turret.cpp:turret_die"
+          ],
+          "notes": "Use authored radius and damage with the attacker excluded.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_turret.cpp:turret_die"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-world-source-inventory.md#reverse-world-turret-splash",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_turret.c:auto_turret_die"
+          ],
+          "notes": "Resolve the map turret blast with the attacker ignored.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_turret.c:auto_turret_die"
+          ]
+        }
+      }
+    },
+    {
+      "id": "world.weapon-toss",
+      "area": "world",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Transfer a disarmed weapon to a drop with a temporary reclaim restriction"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-world-source-inventory.md#reverse-world-weapon-toss",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Campaign equipment loss does not use this arena reclaim field."
+        },
+        "jk2mp": {
+          "reference": "jkx-world-source-inventory.md#reverse-world-weapon-toss",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_combat.c:TossClientWeapon",
+            "game/g_items.c:G_RunItem"
+          ],
+          "notes": "Transfer the weapon and protect the thrower slot for 1500 ms.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_combat.c:TossClientWeapon",
+            "game/g_items.c:G_RunItem"
+          ]
+        },
+        "jk3sp": {
+          "reference": "jkx-world-source-inventory.md#reverse-world-weapon-toss",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Campaign weapon recovery uses actor goals rather than this server drop lock."
+        },
+        "jk3mp": {
+          "reference": "jkx-world-source-inventory.md#reverse-world-weapon-toss",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_combat.c:TossClientWeapon",
+            "game/g_items.c:G_RunItem"
+          ],
+          "notes": "Record the previous carrier and expire the arena reclaim restriction.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_combat.c:TossClientWeapon",
+            "game/g_items.c:G_RunItem"
           ]
         }
       }

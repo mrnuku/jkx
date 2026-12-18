@@ -524,3 +524,70 @@ TryUse resolves input eligibility and the aimed-at actor before activation. worl
 - **JK3MP** · applies · TryUse handles MP target eligibility and can request a held button animation. `game/g_utils.c:TryUse`
 
 Discovery evidence in [world utility discovery](jkx-world-source-inventory.md#world-utility-discovery).
+
+## JKX reverse scope
+
+### Reverse world-beam-train
+
+**Advance a moving target through authored train corners and departure actions** · `world.beam-train`
+
+The beam consumes a moving target position. Corner ordering and leg duration belong to the train independently of beam emission timing. The traced JKX consumer is the Outcast target implementation.
+
+- **JK2SP** · applies · Resolve path corners and begin the next trajectory after departure actions. `game/g_mover.cpp:Reached_Train`, `game/g_mover.cpp:Think_SetupTrainTargets`
+- **JK2MP** · applies · Compare the arena train route independently of the campaign beam. `game/g_mover.c:Reached_Train`, `game/g_mover.c:Think_SetupTrainTargets`
+- **JK3SP** · applies · Use campaign train setup and corner timing even without the Kejim target. `game/g_mover.cpp:Reached_Train`, `game/g_mover.cpp:Think_SetupTrainTargets`
+- **JK3MP** · applies · Follow the server train chain and wait handling. `game/g_mover.c:Reached_Train`, `game/g_mover.c:Think_SetupTrainTargets`
+
+JKX caller evidence in `reverseDiscovery` under `world.beam-train` covers `jk2sp`.
+
+### Reverse world-maglock
+
+**Bind a destructible magnetic lock and release its receiver on last lock loss** · `world.maglock`
+
+Door unlocking is the downstream operation. Linking a shootable lock and counting surviving locks are independent of direct scripted unlocks.
+
+- **JK2SP** · applies · Resolve the receiver and retain the lock while other devices survive. `game/g_misc.cpp:maglock_link`, `game/g_misc.cpp:maglock_die`
+- **JK2MP** · excluded · No misc_maglock entity dispatch in the Outcast arena game.
+- **JK3SP** · applies · Resolve the campaign receiver and handle loss of a linked device. `game/g_misc.cpp:maglock_link`, `game/g_misc.cpp:maglock_die`
+- **JK3MP** · applies · Delayed server linkage and destruction use multiplayer entity callbacks. `game/g_misc.c:SP_misc_maglock`, `game/g_misc.c:maglock_link`, `game/g_misc.c:maglock_die`
+
+JKX caller evidence in `reverseDiscovery` under `world.maglock` covers `jk2sp`, `jk3sp`.
+
+### Reverse world-turret-disruption
+
+**Interrupt turret fire after electrical damage** · `world.turret-disruption`
+
+An electrical hit can suppress subsequent shots while the turret survives. The equipment test differs between the campaign and multiplayer handlers.
+
+- **JK2SP** · applies · Apply electrical vulnerability and delay firing on DEMP pain. `game/g_turret.cpp:TurretPain`, `game/g_combat.cpp:G_Damage`
+- **JK2MP** · excluded · Portable sentry destruction has no corresponding map turret pain callback.
+- **JK3SP** · applies · Electrical damage affects vulnerability and the campaign fire deadline. `game/g_turret.cpp:TurretPain`, `game/g_combat.cpp:G_Damage`
+- **JK3MP** · applies · Check the attacker's equipped weapon in the linked turret handler. `game/g_turret.c:TurretPain`
+
+JKX caller evidence in `reverseDiscovery` under `world.turret-disruption` covers `jk2sp`.
+
+### Reverse world-turret-splash
+
+**Attribute turret destruction splash and select its excluded victim** · `world.turret-splash`
+
+Stopping tracking does not settle blast attribution. A qualifying explosion can affect nearby actors while excluding the responsible attacker.
+
+- **JK2SP** · applies · Check configured splash and exempt the attacker. `game/g_turret.cpp:turret_die`
+- **JK2MP** · applies · Portable turret death credits the owner and ignores the device for the fixed blast. `game/g_items.c:turret_die`
+- **JK3SP** · applies · Use authored radius and damage with the attacker excluded. `game/g_turret.cpp:turret_die`
+- **JK3MP** · applies · Resolve the map turret blast with the attacker ignored. `game/g_turret.c:auto_turret_die`
+
+JKX caller evidence in `reverseDiscovery` under `world.turret-splash` covers `jk2sp`.
+
+### Reverse world-weapon-toss
+
+**Transfer a disarmed weapon to a drop with a temporary reclaim restriction** · `world.weapon-toss`
+
+Ammunition quantity and permission to reclaim a specific drop can change separately. The former belongs to the disarm quantity review. This row concerns ownership and the temporary pickup lock.
+
+- **JK2SP** · excluded · Campaign equipment loss does not use this arena reclaim field.
+- **JK2MP** · applies · Transfer the weapon and protect the thrower slot for 1500 ms. `game/g_combat.c:TossClientWeapon`, `game/g_items.c:G_RunItem`
+- **JK3SP** · excluded · Campaign weapon recovery uses actor goals rather than this server drop lock.
+- **JK3MP** · applies · Record the previous carrier and expire the arena reclaim restriction. `game/g_combat.c:TossClientWeapon`, `game/g_items.c:G_RunItem`
+
+JKX caller evidence in `reverseDiscovery` under `world.weapon-toss` covers `jk2mp`, `jk3mp`.
