@@ -762,7 +762,7 @@ The two campaign SP_trigger_bidirectional callbacks free the entity. The propose
 Test later activation after SET_INACTIVE. idEntity::ActivateTargets alone establishes forwarding.
 
 - **JK2SP** · applies · SET_INACTIVE changes the activation gate rather than forwarding a use request. Activation and deactivation targets toggle named entities for later use. `game/Q3_Interface.cpp:Q3_SetInactive`, `game/g_utils.cpp:G_SetActiveState`, `game/g_utils.cpp:SP_target_activate`, `game/g_utils.cpp:SP_target_deactivate`, `game/g_utils.cpp:target_activate_use`, `game/g_utils.cpp:target_deactivate_use`
-- **JK2MP** · uncertain · No direct g_spawn registration for target_activate, target_deactivate. Check alternate handlers before excluding the decision.
+- **JK2MP** · excluded · G_UseTargets invokes the receiver. The JK2MP relay and delay targets dispatch uses without a named activation-state setter or ICARUS inactive flag.
 - **JK3SP** · applies · The game interface delegates entity activation and deactivation to the inactive flag setter. SET_INACTIVE changes the activation gate rather than forwarding a use request. Activation and deactivation targets toggle named entities for later use. `game/Q3_Interface.cpp:CQuake3GameInterface::Activate`, `game/Q3_Interface.cpp:CQuake3GameInterface::Deactivate`, `game/Q3_Interface.cpp:Q3_SetInactive`, `game/g_utils.cpp:G_SetActiveState`, `game/g_utils.cpp:SP_target_activate`, `game/g_utils.cpp:SP_target_deactivate`, `game/g_utils.cpp:target_activate_use`, `game/g_utils.cpp:target_deactivate_use`
 - **JK3MP** · applies · SET_INACTIVE changes the activation gate rather than forwarding a use request. target_activate and target_deactivate switch the active state of matching targets rather than invoking their use actions. `game/g_ICARUScb.c:Q3_SetInactive`, `game/g_target.c:G_SetActiveState`, `game/g_target.c:SP_target_activate`, `game/g_target.c:SP_target_deactivate`, `game/g_target.c:target_activate_use`, `game/g_target.c:target_deactivate_use`
 
@@ -774,9 +774,9 @@ Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#reta
 
 Count live spawned children before replenishing a field. Campaign ship boundaries steer existing actors.
 
-- **JK2SP** · uncertain · Check for encounter-driven spawning outside the Academy multiplayer asteroid trigger.
-- **JK2MP** · uncertain · Check for encounter-driven spawning outside the Academy multiplayer asteroid trigger.
-- **JK3SP** · uncertain · Check for encounter-driven spawning outside the Academy multiplayer asteroid trigger.
+- **JK2SP** · excluded · A func_timer can repeatedly fire targets, but neither Outcast spawn table gives it asteroid templates, a population count or a field replenishment callback.
+- **JK2MP** · excluded · A func_timer can repeatedly fire targets, but neither Outcast spawn table gives it asteroid templates, a population count or a field replenishment callback.
+- **JK3SP** · excluded · FighterNPC handles piloted movement and the RMG callbacks instantiate map entities. Neither supplies asteroid population accounting or a trigger-driven replacement loop.
 - **JK3MP** · applies · Maintain the authored number and selection of spawned asteroids. `game/g_trigger.c:SP_trigger_asteroid_field`, `game/g_trigger.c:asteroid_count_num_asteroids`, `game/g_trigger.c:asteroid_field_think`, `game/g_trigger.c:asteroid_pick_random_asteroid`
 
 Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
@@ -787,10 +787,10 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 
 The use edge starts a continuing think cycle. Compare its stop condition separately from the rendered model.
 
-- **JK2SP** · uncertain · No direct g_spawn registration for misc_model_beacon. Check alternate handlers before excluding the decision.
-- **JK2MP** · uncertain · No direct g_spawn registration for misc_model_beacon. Check alternate handlers before excluding the decision.
+- **JK2SP** · excluded · The campaign misc_model_ghoul path initializes an animated model. It has no deployable beacon state or beacon_think update.
+- **JK2MP** · excluded · A portal camera tracks a target and fx_runner plays authored effects. Neither MP path deploys or updates the campaign beacon model.
 - **JK3SP** · applies · Deploy and update an activated beacon. `game/g_misc.cpp:SP_misc_model_beacon`, `game/g_misc.cpp:beacon_deploy`, `game/g_misc.cpp:beacon_think`, `game/g_misc.cpp:beacon_use`
-- **JK3MP** · uncertain · No direct g_spawn registration for misc_model_beacon. Check alternate handlers before excluding the decision.
+- **JK3MP** · excluded · A portal camera tracks a target and fx_runner plays authored effects. Neither MP path deploys or updates the campaign beacon model.
 
 Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
 
@@ -827,7 +827,7 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 Model pain and use dispatch can replace the displayed object. Brush breakage alone gives no model state evidence.
 
 - **JK2SP** · applies · Initialize breakable models and react to use, pain and death independently of BSP brushes. Set up model gravity and route activation toward model breakage. `game/g_breakable.cpp:SP_misc_model_breakable`, `game/g_breakable.cpp:misc_model_breakable_die`, `game/g_breakable.cpp:misc_model_breakable_gravity_init`, `game/g_breakable.cpp:misc_model_breakable_init`, `game/g_breakable.cpp:misc_model_breakable_pain`, `game/g_breakable.cpp:misc_model_use`, `game/g_misc.cpp:SP_misc_exploding_crate`, `game/g_misc.cpp:misc_use`
-- **JK2MP** · uncertain · No direct g_spawn registration for misc_exploding_crate, misc_model_breakable. Check alternate handlers before excluding the decision.
+- **JK2MP** · excluded · SP_misc_model frees its entity. Damageable func_breakable uses a BSP brush, with no external model use, gravity or damaged-model dispatch.
 - **JK3SP** · applies · Initialize breakable models and react to use, pain and death independently of BSP brushes. Set up model gravity and route activation toward model breakage. `game/g_breakable.cpp:SP_misc_model_breakable`, `game/g_breakable.cpp:misc_model_breakable_die`, `game/g_breakable.cpp:misc_model_breakable_gravity_init`, `game/g_breakable.cpp:misc_model_breakable_init`, `game/g_breakable.cpp:misc_model_breakable_pain`, `game/g_breakable.cpp:misc_model_use`, `game/g_misc.cpp:SP_misc_exploding_crate`, `game/g_misc.cpp:misc_use`
 - **JK3MP** · applies · Set up model gravity and route activation toward model breakage. `game/g_misc.c:SP_misc_model_breakable`, `game/g_misc.c:misc_model_breakable_gravity_init`, `game/g_misc.c:misc_model_breakable_init`
 
@@ -853,9 +853,9 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 Follow the selected cargo payload into its death callback before comparing a generic breakable.
 
 - **JK2SP** · applies · Spawn selects barrel model and prepares breakage state for the cargo death callback. Initialize small cargo and handle destruction. `game/g_misc.cpp:SP_object_cargo_barrel1`, `game/g_misc_model.cpp:SP_misc_model_cargo_small`, `game/g_misc_model.cpp:misc_model_cargo_die`
-- **JK2MP** · uncertain · No direct g_spawn registration for misc_model_cargo_small, object_cargo_barrel1. Check alternate handlers before excluding the decision.
+- **JK2MP** · excluded · The MP brush breakable can explode, but has no misc_model_cargo_die pickup drops or barrel handling. JK3MP misc_model_breakable_init also leaves its model death hook unimplemented.
 - **JK3SP** · applies · Spawn selects barrel model and prepares breakage state for the cargo death callback. Initialize small cargo and handle destruction. `game/g_misc.cpp:SP_object_cargo_barrel1`, `game/g_misc_model.cpp:SP_misc_model_cargo_small`, `game/g_misc_model.cpp:misc_model_cargo_die`
-- **JK3MP** · uncertain · No direct g_spawn registration for misc_model_cargo_small, object_cargo_barrel1. Check alternate handlers before excluding the decision.
+- **JK3MP** · excluded · The MP brush breakable can explode, but has no misc_model_cargo_die pickup drops or barrel handling. JK3MP misc_model_breakable_init also leaves its model death hook unimplemented.
 
 Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
 
@@ -866,7 +866,7 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 Observe which input exhausts the count and whether a further activation can fire again.
 
 - **JK2SP** · applies · Trigger a target chain only when the configured count is exhausted. `game/g_target.cpp:SP_target_counter`
-- **JK2MP** · uncertain · No direct g_spawn registration for target_counter. Check alternate handlers before excluding the decision.
+- **JK2MP** · excluded · Use_Target_Delay schedules a later use and target_relay forwards immediately. Neither decrements an activation count before firing the final output.
 - **JK3SP** · applies · Trigger a target chain only when the configured count is exhausted. `game/g_target.cpp:SP_target_counter`
 - **JK3MP** · applies · Trigger a target chain only when the configured count is exhausted. `game/g_target.c:SP_target_counter`
 
@@ -879,9 +879,9 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 Crate durability gates the pickup trigger independently of how much ammunition it contains.
 
 - **JK2SP** · applies · Set crystal crate durability and activate its ammunition trigger. `game/g_misc.cpp:CrystalCratePain`, `game/g_misc.cpp:SP_misc_crystal_crate`, `game/g_misc.cpp:spawn_ammo_crystal_trigger`, `game/g_misc.cpp:touch_ammo_crystal_tigger`
-- **JK2MP** · uncertain · No direct g_spawn registration for misc_crystal_crate. Check alternate handlers before excluding the decision.
+- **JK2MP** · excluded · MP converter stations dispense energy on use and ordinary ammunition uses Touch_Item. Neither spawns a crystal pickup trigger in response to crate damage.
 - **JK3SP** · applies · Set crystal crate durability and activate its ammunition trigger. `game/g_misc.cpp:CrystalCratePain`, `game/g_misc.cpp:SP_misc_crystal_crate`, `game/g_misc.cpp:spawn_ammo_crystal_trigger`, `game/g_misc.cpp:touch_ammo_crystal_tigger`
-- **JK3MP** · uncertain · No direct g_spawn registration for misc_crystal_crate. Check alternate handlers before excluding the decision.
+- **JK3MP** · excluded · MP converter stations dispense energy on use and ordinary ammunition uses Touch_Item. Neither spawns a crystal pickup trigger in response to crate damage.
 
 Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
 
@@ -892,9 +892,9 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 Check the difficulty default against an explicit count before running a pickup.
 
 - **JK2SP** · applies · Seed crystal ammo by difficulty when no explicit count is supplied. This precedes packet distribution. `game/g_misc_model.cpp:CrystalAmmoSettings`
-- **JK2MP** · uncertain · Trace difficulty defaults in item initialization separately from crystal crate placement.
+- **JK2MP** · excluded · EnergyAmmoStationSettings initializes a converter. Neither MP item path initializes the SP crystal crate reserve from count or the default 75.
 - **JK3SP** · applies · Seed crystal ammo by difficulty when no explicit count is supplied. This precedes packet distribution. `game/g_misc_model.cpp:CrystalAmmoSettings`
-- **JK3MP** · uncertain · Trace difficulty defaults in item initialization separately from crystal crate placement.
+- **JK3MP** · excluded · EnergyAmmoStationSettings initializes a converter. Neither MP item path initializes the SP crystal crate reserve from count or the default 75.
 
 Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
 
@@ -904,9 +904,9 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 
 Check parent identity for pain and lethal hits independent of hit volume placement.
 
-- **JK2SP** · uncertain · Check whether campaign hit locations ever forward damage through a separate linked entity.
+- **JK2SP** · excluded · NPC_ATST_Pain uses locationDamage on the walker itself. It has no driver-managed linked head and leg damage entities.
 - **JK2MP** · applies · Link secondary damage boxes to their parent and forward pain and death. `game/g_misc.c:CreateNewDamageBox`, `game/g_misc.c:DmgBoxAbsorb_Die`, `game/g_misc.c:DmgBoxAbsorb_Pain`, `game/g_misc.c:DmgBoxUpdateSelf`
-- **JK3SP** · uncertain · Check whether campaign hit locations ever forward damage through a separate linked entity.
+- **JK3SP** · excluded · G_VehicleDamageBoxSizing updates parent mins and maxs after losing ship surfaces. The walker also processes hit locations on the actor rather than linked damage entities.
 - **JK3MP** · applies · Link secondary damage boxes to their parent and forward pain and death. `game/g_misc.c:CreateNewDamageBox`, `game/g_misc.c:DmgBoxAbsorb_Die`, `game/g_misc.c:DmgBoxAbsorb_Pain`, `game/g_misc.c:DmgBoxUpdateSelf`
 
 Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
@@ -931,9 +931,9 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 The distance test uses two authored entities independently of player touch.
 
 - **JK2SP** · applies · Compare target entity separation before forwarding activation. `game/g_trigger.cpp:SP_trigger_entdist`, `game/g_trigger.cpp:trigger_entdist_use`
-- **JK2MP** · uncertain · No direct g_spawn registration for trigger_entdist. Check alternate handlers before excluding the decision.
+- **JK2MP** · excluded · Touch_Multi tests entrants against a trigger volume. Neither MP trigger registry supplies the use-time separation check between two named entities.
 - **JK3SP** · applies · Compare target entity separation before forwarding activation. `game/g_trigger.cpp:SP_trigger_entdist`, `game/g_trigger.cpp:trigger_entdist_use`
-- **JK3MP** · uncertain · No direct g_spawn registration for trigger_entdist. Check alternate handlers before excluding the decision.
+- **JK3MP** · excluded · Touch_Multi tests entrants against a trigger volume. Neither MP trigger registry supplies the use-time separation check between two named entities.
 
 Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
 
@@ -944,7 +944,7 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 LockDoors applies the chain lock. The opposite action remains under world.door-unlock.
 
 - **JK2SP** · applies · LockDoors sets the lock flag across the linked chain rather than clearing it. `game/g_mover.cpp:LockDoors`
-- **JK2MP** · uncertain · Check lock application in the mover chain, independent of accepting a key.
+- **JK2MP** · excluded · SP_func_door selects touch or explicit activation from targetname and health. Its binary mover team shares travel, without a MOVER_LOCKED chain update.
 - **JK3SP** · applies · LockDoors sets the lock flag across the linked chain rather than clearing it. `game/g_mover.cpp:LockDoors`
 - **JK3MP** · applies · LockDoors sets the lock flag across the linked chain rather than clearing it. `game/g_mover.c:LockDoors`
 
@@ -970,7 +970,7 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 Route eligibility can be queried without opening the door. Compare preconditions independently of collision.
 
 - **JK2SP** · applies · Identify a door and inspect its unlock conditions for path and traversal queries. Checking does not unlock it. `game/g_mover.cpp:G_EntIsDoor`, `game/g_mover.cpp:G_EntIsUnlockedDoor`
-- **JK2MP** · uncertain · Check path probes for a locked-door test before touch activation.
+- **JK2MP** · excluded · DoorBlockingSection detects the same func_ blocker in traces from both waypoint ends. It does not distinguish an unlocked door, inspect its master or test trigger availability.
 - **JK3SP** · applies · Identify a door and inspect its unlock conditions for path and traversal queries. Checking does not unlock it. `game/g_mover.cpp:G_EntIsDoor`, `game/g_mover.cpp:G_EntIsUnlockedDoor`
 - **JK3MP** · applies · Identify a door and inspect its unlock conditions for path and traversal queries. Checking does not unlock it. `game/g_mover.c:G_EntIsDoor`, `game/g_mover.c:G_EntIsUnlockedDoor`
 
@@ -1009,9 +1009,9 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 Emission setup can precede delayed owner linkage. Converted static lighting provides no timing evidence.
 
 - **JK2SP** · applies · misc_dlight initializes emission timing and optional owner linkage before applying its starting state. `game/g_misc.cpp:SP_misc_dlight`
-- **JK2MP** · uncertain · No direct g_spawn registration for misc_dlight. Check alternate handlers before excluding the decision.
+- **JK2MP** · excluded · SP_light immediately frees the entity. There is no timed misc_dlight initialization or automatic start on spawn.
 - **JK3SP** · applies · misc_dlight initializes emission timing and optional owner linkage before applying its starting state. `game/g_misc.cpp:SP_misc_dlight`
-- **JK3MP** · uncertain · No direct g_spawn registration for misc_dlight. Check alternate handlers before excluding the decision.
+- **JK3MP** · excluded · SP_light implements named configstring style switching. The campaign misc_dlight clock based on speed, wait and radius is separate.
 
 Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
 
@@ -1021,9 +1021,9 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 
 Check the trigger's match-side consequence separately from ordinary target propagation.
 
-- **JK2SP** · uncertain · No direct g_spawn registration for target_escapetrig. Check alternate handlers before excluding the decision.
-- **JK2MP** · uncertain · No direct g_spawn registration for target_escapetrig. Check alternate handlers before excluding the decision.
-- **JK3SP** · uncertain · No direct g_spawn registration for target_escapetrig. Check alternate handlers before excluding the decision.
+- **JK2SP** · excluded · Campaign target_level_change advances the map. Neither SP target table implements the codemp GT_SINGLE_PLAYER escape deadline and goal survivor resolution.
+- **JK2MP** · excluded · Saga uses required team objective counts and g_saga progression. It has no codemp target_escapetrig start, deadline or surviving-client goal callback.
+- **JK3SP** · excluded · Campaign target_level_change advances the map. Neither SP target table implements the codemp GT_SINGLE_PLAYER escape deadline and goal survivor resolution.
 - **JK3MP** · applies · Activate the authored escape trigger target. `game/g_misc.c:SP_target_escapetrig`, `game/g_misc.c:Use_Target_Escapetrig`
 
 Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
@@ -1034,10 +1034,10 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 
 Mount eligibility and user placement precede firing. Compare the MP item path independently of SP map placement.
 
-- **JK2SP** · uncertain · No direct g_spawn registration for emplaced_eweb. Check alternate handlers before excluding the decision.
-- **JK2MP** · uncertain · No direct g_spawn registration for emplaced_eweb. Check alternate handlers before excluding the decision.
+- **JK2SP** · excluded · SP_emplaced_gun serves an authored stationary gun. There is no E-Web mount or E-Web-specific bolt placement for its operator.
+- **JK2MP** · excluded · SP_emplaced_gun serves an authored stationary gun. There is no E-Web mount or E-Web-specific bolt placement for its operator.
 - **JK3SP** · applies · Check E-Web use eligibility and position the operator. `game/g_emplaced.cpp:EWebPositionUser`, `game/g_emplaced.cpp:SP_emplaced_eweb`, `game/g_emplaced.cpp:eweb_can_be_used`, `game/g_emplaced.cpp:eweb_use`
-- **JK3MP** · uncertain · No direct g_spawn registration for emplaced_eweb. Check alternate handlers before excluding the decision.
+- **JK3MP** · applies · g_active dispatches HI_EWEB. Its deployed EWebThink calls EWebUpdateBoneAngles and EWebPositionUser to trace the operator hull toward the mounting bolt. Only operator placement is shared, distinct from weapon.mp-eweb deployment and weapon.eweb-fire discharge. `game/g_items.c:EWebPositionUser`
 
 Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
 
@@ -1047,9 +1047,9 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 
 A spawner chooses when to create the next faller. Collision alone cannot account for this scheduling.
 
-- **JK2SP** · uncertain · No direct g_spawn registration for misc_faller. Check alternate handlers before excluding the decision.
-- **JK2MP** · uncertain · No direct g_spawn registration for misc_faller. Check alternate handlers before excluding the decision.
-- **JK3SP** · uncertain · No direct g_spawn registration for misc_faller. Check alternate handlers before excluding the decision.
+- **JK2SP** · excluded · SP gravity-enabled breakables move individual existing models. They do not spawn repeated falling victims and assign faller_touch impact callbacks.
+- **JK2MP** · excluded · The physics-object and trigger_hurt paths move objects or apply contact damage. Neither creates timed batches of falling entities.
+- **JK3SP** · excluded · SP gravity-enabled breakables move individual existing models. They do not spawn repeated falling victims and assign faller_touch impact callbacks.
 - **JK3MP** · applies · Schedule and spawn falling entities and process impact. `game/g_misc.c:SP_misc_faller`, `game/g_misc.c:faller_think`, `game/g_misc.c:faller_touch`, `game/g_misc.c:misc_faller_create`, `game/g_misc.c:misc_faller_think`
 
 Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
@@ -1061,9 +1061,9 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 An authored trigger modifies a movement input. Evaluate native integration separately from target selection.
 
 - **JK2SP** · applies · Change friction from a map interaction. `game/g_target.cpp:SP_target_friction_change`, `game/g_target.cpp:target_friction_change_use`
-- **JK2MP** · uncertain · No direct g_spawn registration for target_friction_change. Check alternate handlers before excluding the decision.
+- **JK2MP** · excluded · PM_Friction uses movement coefficients. The map target registry provides pushes but no friction-change use callback.
 - **JK3SP** · applies · Change friction from a map interaction. `game/g_target.cpp:SP_target_friction_change`, `game/g_target.cpp:target_friction_change_use`
-- **JK3MP** · uncertain · No direct g_spawn registration for target_friction_change. Check alternate handlers before excluding the decision.
+- **JK3MP** · excluded · Q3_SetFriction reports that the operation is unsupported in MP. Neither a script request nor an activator target changes the coefficient.
 
 Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
 
@@ -1073,9 +1073,9 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 
 Test the team and authored identifier before enabling an objective item. Later transport and capture are separate.
 
-- **JK2SP** · uncertain · No direct g_spawn registration for gametype_item. Check alternate handlers before excluding the decision.
-- **JK2MP** · uncertain · No direct g_spawn registration for gametype_item. Check alternate handlers before excluding the decision.
-- **JK3SP** · uncertain · No direct g_spawn registration for gametype_item. Check alternate handlers before excluding the decision.
+- **JK2SP** · excluded · The campaigns spawn authored items directly. They have no team-flag match state for a gametype_item to choose a red or blue flag from a team filter.
+- **JK2MP** · excluded · G_SpawnGEntityFromSpawnVars filters by mode and G_CallSpawn resolves named CTF items directly. No team-filtered gametype_item dynamically chooses a flag.
+- **JK3SP** · excluded · The campaigns spawn authored items directly. They have no team-flag match state for a gametype_item to choose a red or blue flag from a team filter.
 - **JK3MP** · applies · Gate a named game-type item by team during map initialization. `game/g_spawn.c:SP_gametype_item`
 
 Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
@@ -1087,9 +1087,9 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 Inspect repeated jet timing and direction after damage independently of one-shot cargo death.
 
 - **JK2SP** · applies · Spawn a destructible gas source and emit timed random jets. `game/g_misc.cpp:GasBurst`, `game/g_misc.cpp:SP_misc_gas_tank`, `game/g_misc.cpp:gas_random_jet`
-- **JK2MP** · uncertain · No direct g_spawn registration for misc_gas_tank. Check alternate handlers before excluding the decision.
+- **JK2MP** · excluded · MP breakable brushes can apply splash damage or fire targets. This does not schedule random jets from a damaged gas tank.
 - **JK3SP** · applies · Spawn a destructible gas source and emit timed random jets. `game/g_misc.cpp:GasBurst`, `game/g_misc.cpp:SP_misc_gas_tank`, `game/g_misc.cpp:gas_random_jet`
-- **JK3MP** · uncertain · No direct g_spawn registration for misc_gas_tank. Check alternate handlers before excluding the decision.
+- **JK3MP** · excluded · MP breakable brushes can apply splash damage or fire targets. This does not schedule random jets from a damaged gas tank.
 
 Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
 
@@ -1126,9 +1126,9 @@ Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#re
 Compare target-defined gravity and subsequent player movement independently from engine gravity initialization.
 
 - **JK2SP** · applies · Change gravity from a map interaction. `game/g_target.cpp:SP_target_gravity_change`, `game/g_target.cpp:target_gravity_change_use`
-- **JK2MP** · uncertain · No direct g_spawn registration for target_gravity_change. Check alternate handlers before excluding the decision.
+- **JK2MP** · excluded · SP_worldspawn sets g_gravity during map startup. No use target later changes the activator or global gravity.
 - **JK3SP** · applies · Change gravity from a map interaction. `game/g_target.cpp:SP_target_gravity_change`, `game/g_target.cpp:target_gravity_change_use`
-- **JK3MP** · uncertain · No direct g_spawn registration for target_gravity_change. Check alternate handlers before excluding the decision.
+- **JK3MP** · excluded · SET_GRAVITY reaches Q3_SetGravity on the script recipient. It does not apply the target_gravity_change activator or global-use branch.
 
 Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
 
@@ -1165,7 +1165,7 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 Check adjustment and failed placement without treating a successful trace as a telefrag decision.
 
 - **JK2SP** · applies · Overlap and teleport checks adjust placement or reject an obstructed hull. `game/g_utils.cpp:G_CheckInSolid`, `game/g_utils.cpp:G_ExpandPointToBBox`
-- **JK2MP** · uncertain · Inspect teleport placement before kill-box handling for a corrective hull query.
+- **JK2MP** · excluded · TeleportPlayer copies the destination and raises it by one before G_KillBox. SpotWouldTelefrag screens spawn occupancy, without hull expansion or corrective in-solid placement.
 - **JK3SP** · applies · Overlap and teleport checks adjust placement or reject an obstructed hull. `game/g_utils.cpp:G_CheckInSolid`, `game/g_utils.cpp:G_CheckInSolidTeleport`, `game/g_utils.cpp:G_ExpandPointToBBox`
 - **JK3MP** · applies · Overlap and teleport checks adjust placement or reject an obstructed hull. `game/g_utils.c:G_CheckInSolid`, `game/g_utils.c:G_ExpandPointToBBox`
 
@@ -1190,9 +1190,9 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 
 Map-side entry and destination selection precede vehicle movement and rendering.
 
-- **JK2SP** · uncertain · No direct g_spawn registration for trigger_hyperspace. Check alternate handlers before excluding the decision.
-- **JK2MP** · uncertain · No direct g_spawn registration for trigger_hyperspace. Check alternate handlers before excluding the decision.
-- **JK3SP** · uncertain · No direct g_spawn registration for trigger_hyperspace. Check alternate handlers before excluding the decision.
+- **JK2SP** · excluded · The prediction hyperspace flag marks trigger_teleport contact for rendering. There is no ship transit owner, second destination or vehicle warp timer.
+- **JK2MP** · excluded · The prediction hyperspace flag marks trigger_teleport contact for rendering. There is no ship transit owner, second destination or vehicle warp timer.
+- **JK3SP** · excluded · FighterNPC reads hyperSpaceTime but the campaign trigger table supplies no hyperspace_touch initializer. The ship boundary and space triggers have other purposes.
 - **JK3MP** · applies · Trigger ship transit on entering hyperspace. `game/g_trigger.c:SP_trigger_hyperspace`, `game/g_trigger.c:hyperspace_touch`
 
 Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
@@ -1204,9 +1204,9 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 Check whether a lethal hit cancels the next scheduled shot before comparing projectile behavior.
 
 - **JK2SP** · applies · Toggle ion cannon firing and process destruction. `game/g_turret.cpp:SP_misc_ion_cannon`, `game/g_turret.cpp:ion_cannon_die`, `game/g_turret.cpp:ion_cannon_think`, `game/g_turret.cpp:ion_cannon_use`
-- **JK2MP** · uncertain · No direct g_spawn registration for misc_ion_cannon. Check alternate handlers before excluding the decision.
+- **JK2MP** · excluded · MP emplaced guns fire through operator commands. No ion-cannon target use, scheduled shot or cannon-specific death sequence is installed.
 - **JK3SP** · applies · Toggle ion cannon firing and process destruction. `game/g_turret.cpp:SP_misc_ion_cannon`, `game/g_turret.cpp:ion_cannon_die`, `game/g_turret.cpp:ion_cannon_think`, `game/g_turret.cpp:ion_cannon_use`
-- **JK3MP** · uncertain · No direct g_spawn registration for misc_ion_cannon. Check alternate handlers before excluding the decision.
+- **JK3MP** · excluded · MP emplaced guns fire through operator commands. No ion-cannon target use, scheduled shot or cannon-specific death sequence is installed.
 
 Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
 
@@ -1230,9 +1230,9 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 Follow arm activation to its firing loop separately from generic beam tracing.
 
 - **JK2SP** · applies · Initialize and fire the activated laser arm. `game/g_turret.cpp:SP_laser_arm`, `game/g_turret.cpp:laser_arm_fire`, `game/g_turret.cpp:laser_arm_start`, `game/g_turret.cpp:laser_arm_use`
-- **JK2MP** · uncertain · No direct g_spawn registration for misc_laser_arm. Check alternate handlers before excluding the decision.
+- **JK2MP** · excluded · target_laser_start schedules a beam. Neither MP target_laser owns a moving arm or the staged head-fire sequence.
 - **JK3SP** · applies · Initialize and fire the activated laser arm. `game/g_turret.cpp:SP_laser_arm`, `game/g_turret.cpp:laser_arm_fire`, `game/g_turret.cpp:laser_arm_start`, `game/g_turret.cpp:laser_arm_use`
-- **JK3MP** · uncertain · No direct g_spawn registration for misc_laser_arm. Check alternate handlers before excluding the decision.
+- **JK3MP** · excluded · target_laser_start schedules a beam. Neither MP target_laser owns a moving arm or the staged head-fire sequence.
 
 Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
 
@@ -1256,9 +1256,9 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 Check the deferred lookup after other entities exist. World light switching needs no attachment.
 
 - **JK2SP** · applies · Resolve an ownername for misc_dlight on the scheduled link think. Ordinary named light activation has no such owner requirement. `game/g_misc.cpp:misc_dlight_think`
-- **JK2MP** · uncertain · Trace deferred attachment independently of shader style changes.
+- **JK2MP** · excluded · SP_light frees the entity before it could resolve an owner. There is no ownername lookup or follow think.
 - **JK3SP** · applies · Resolve an ownername for misc_dlight on the scheduled link think. Ordinary named light activation has no such owner requirement. `game/g_misc.cpp:misc_dlight_think`
-- **JK3MP** · uncertain · Trace deferred attachment independently of shader style changes.
+- **JK3MP** · excluded · The named light binds a style to a use callback. There is no deferred owner lookup and relink to the moving origin.
 
 Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
 
@@ -1281,9 +1281,9 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 
 Damage comes from a timed map hazard independently of Force Lightning input.
 
-- **JK2SP** · uncertain · No direct g_spawn registration for trigger_lightningstrike. Check alternate handlers before excluding the decision.
-- **JK2MP** · uncertain · No direct g_spawn registration for trigger_lightningstrike. Check alternate handlers before excluding the decision.
-- **JK3SP** · uncertain · No direct g_spawn registration for trigger_lightningstrike. Check alternate handlers before excluding the decision.
+- **JK2SP** · excluded · The campaigns can play visual storm effects through FX. Neither populates a trigger with a timed, toggleable Do_Strike damage callback.
+- **JK2MP** · excluded · ForceShootLightning is a player attack, and trigger_hurt handles contact damage. Neither schedules a random storm strike inside an authored volume.
+- **JK3SP** · excluded · The campaigns can play visual storm effects through FX. Neither populates a trigger with a timed, toggleable Do_Strike damage callback.
 - **JK3MP** · applies · Schedule and toggle damaging environmental lightning. `game/g_trigger.c:Do_Strike`, `game/g_trigger.c:SP_trigger_lightningstrike`, `game/g_trigger.c:Think_Strike`, `game/g_trigger.c:Use_Strike`
 
 Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
@@ -1308,7 +1308,7 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 Trace the installed head and base separately from a deployed sentry. Compare a34de17f2 before joining destruction.
 
 - **JK2SP** · applies · Link base and head, track targets and change turret power or pain state. `game/g_turret.cpp:SP_misc_ns_turret`, `game/g_turret.cpp:SP_misc_turret`, `game/g_turret.cpp:finish_spawning_turret`, `game/g_turret.cpp:turret_base_think`, `game/g_turret.cpp:turret_base_use`, `game/g_turret.cpp:turret_head_think`, `game/g_turret.cpp:turret_turnoff`
-- **JK2MP** · uncertain · No direct g_spawn registration for misc_ns_turret, misc_turret. Check alternate handlers before excluding the decision.
+- **JK2MP** · excluded · SP_PAS assigns pas_think to the item-deployed sentry. SP_emplaced_gun is operator-controlled. Neither is the map turret base and autonomous head.
 - **JK3SP** · applies · Link base and head, track targets and change turret power or pain state. `game/g_turret.cpp:SP_misc_ns_turret`, `game/g_turret.cpp:SP_misc_turret`, `game/g_turret.cpp:TurboLaser_SetBoneAnim`, `game/g_turret.cpp:finish_spawning_turret`, `game/g_turret.cpp:turret_SetBoneAngles`, `game/g_turret.cpp:turret_base_think`, `game/g_turret.cpp:turret_base_use`, `game/g_turret.cpp:turret_head_think`, `game/g_turret.cpp:turret_set_models`, `game/g_turret.cpp:turret_turnoff`
 - **JK3MP** · applies · Link base and head, track targets and change turret power or pain state. `game/g_turret.c:SP_misc_turret`, `game/g_turret.c:TurretBasePain`, `game/g_turret.c:bottom_die`, `game/g_turret.c:turret_base_spawn_top`, `game/g_turret.c:turret_base_think`, `game/g_turret.c:turret_base_use`, `game/g_turret.c:turret_head_think`, `game/g_turret.c:turret_sleep`, `game/g_turret.c:turret_turnoff`
 
@@ -1333,10 +1333,10 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 
 Verify the fourth target slot and throw timing separately from random target selection.
 
-- **JK2SP** · uncertain · Check alternate target slots for a scripted launch direction.
-- **JK2MP** · uncertain · Check alternate target slots for a scripted launch direction.
+- **JK2SP** · excluded · misc_model_use supports breakage and use while camera target4 identifies an output. It does not bind throwtarget and launch the model.
+- **JK2MP** · excluded · The MP target_push path changes player velocity. JK2MP frees misc_model at spawn and JK3MP leaves breakable model use unbound, so neither throws a model toward target4.
 - **JK3SP** · applies · Aim a scripted model throw at the fourth target. `game/g_breakable.cpp:misc_model_throw_at_target4`
-- **JK3MP** · uncertain · Check alternate target slots for a scripted launch direction.
+- **JK3MP** · excluded · The MP target_push path changes player velocity. JK2MP frees misc_model at spawn and JK3MP leaves breakable model use unbound, so neither throws a model toward target4.
 
 Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
 
@@ -1347,9 +1347,9 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 Replacement and target propagation share a use edge. Test repeated use after the alternate model is selected.
 
 - **JK2SP** · applies · Use consumes the model switch, swaps to the secondary model, conditionally fires targets and disables further use. Swap displayed models during scripted activation. `game/g_misc.cpp:misc_model_useup`, `game/g_misc.cpp:switch_models`
-- **JK2MP** · uncertain · Check secondary model replacement in the use callback independently of destruction.
+- **JK2MP** · excluded · SP_misc_model discards the entity. Brush breakable debris is separate from changing a used model and forwarding its outputs.
 - **JK3SP** · applies · Use consumes the model switch, swaps to the secondary model, conditionally fires targets and disables further use. Swap displayed models during scripted activation. `game/g_misc.cpp:misc_model_useup`, `game/g_misc.cpp:switch_models`
-- **JK3MP** · uncertain · Check secondary model replacement in the use callback independently of destruction.
+- **JK3MP** · excluded · misc_model_breakable_init stores the primary model and contents but explicitly leaves use unimplemented. No alternate-use model switch is bound.
 
 Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
 
@@ -1412,7 +1412,7 @@ Discovery evidence in [retail first lifecycle](jkx-systems-source-inventory.md#r
 Check authored radius and goal bounds before AAS routing. Route selection consumes those data separately.
 
 - **JK2SP** · applies · Configure waypoint radius, direction and goal size from spawn class. `game/g_nav.cpp:SP_waypoint`, `game/g_nav.cpp:SP_waypoint_navgoal`, `game/g_nav.cpp:SP_waypoint_navgoal_1`, `game/g_nav.cpp:SP_waypoint_navgoal_2`, `game/g_nav.cpp:SP_waypoint_navgoal_4`, `game/g_nav.cpp:SP_waypoint_navgoal_8`, `game/g_nav.cpp:SP_waypoint_small`, `game/g_nav.cpp:waypoint_getRadius`, `game/g_nav.cpp:waypoint_testDirection`
-- **JK2MP** · uncertain · No direct g_spawn registration for waypoint, waypoint_navgoal, waypoint_navgoal_1, waypoint_navgoal_2, waypoint_navgoal_4, waypoint_navgoal_8, waypoint_small. Check alternate handlers before excluding the decision.
+- **JK2MP** · excluded · ai_wpnav loads bot waypoint arrays and SP_item_botroam marks item goals. Neither creates server waypoint_navgoal hulls or probes radii for NPC paths.
 - **JK3SP** · applies · Configure waypoint radius, direction and goal size from spawn class. `game/g_nav.cpp:SP_waypoint`, `game/g_nav.cpp:SP_waypoint_navgoal`, `game/g_nav.cpp:SP_waypoint_small`, `game/g_nav.cpp:waypoint_getRadius`, `game/g_nav.cpp:waypoint_testDirection`
 - **JK3MP** · applies · Configure waypoint radius, direction and goal size from spawn class. `game/g_nav.c:SP_waypoint`, `game/g_nav.c:SP_waypoint_navgoal`, `game/g_nav.c:SP_waypoint_navgoal_1`, `game/g_nav.c:SP_waypoint_navgoal_2`, `game/g_nav.c:SP_waypoint_navgoal_4`, `game/g_nav.c:SP_waypoint_navgoal_8`, `game/g_nav.c:SP_waypoint_small`, `game/g_nav.c:waypoint_getRadius`, `game/g_nav.c:waypoint_testDirection`
 
@@ -1438,9 +1438,9 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 A panel schedules its attack differently from the map turret's head and base pairing.
 
 - **JK2SP** · applies · Activate the panel turret and schedule shots until destruction. `game/g_turret.cpp:SP_misc_panel_turret`, `game/g_turret.cpp:misc_panel_turret_die`, `game/g_turret.cpp:panel_turret_shoot`, `game/g_turret.cpp:panel_turret_think`, `game/g_turret.cpp:panel_turret_use`
-- **JK2MP** · uncertain · No direct g_spawn registration for misc_panel_turret. Check alternate handlers before excluding the decision.
+- **JK2MP** · excluded · Deployed sentry auto-aim and the emplaced gun use path have no panel activation, panel shooting schedule or panel-specific death callback.
 - **JK3SP** · applies · Activate the panel turret and schedule shots until destruction. `game/g_turret.cpp:SP_misc_panel_turret`, `game/g_turret.cpp:misc_panel_turret_die`, `game/g_turret.cpp:panel_turret_shoot`, `game/g_turret.cpp:panel_turret_think`, `game/g_turret.cpp:panel_turret_use`
-- **JK3MP** · uncertain · No direct g_spawn registration for misc_panel_turret. Check alternate handlers before excluding the decision.
+- **JK3MP** · excluded · Deployed sentry auto-aim and the emplaced gun use path have no panel activation, panel shooting schedule or panel-specific death callback.
 
 Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
 
@@ -1463,10 +1463,10 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 
 Map activation supplies the explosion request independently of thrown weapons or timed fallers.
 
-- **JK2SP** · uncertain · No direct g_spawn registration for misc_model_bomb_planted. Check alternate handlers before excluding the decision.
-- **JK2MP** · uncertain · No direct g_spawn registration for misc_model_bomb_planted. Check alternate handlers before excluding the decision.
+- **JK2SP** · excluded · The campaign can activate a map trip mine, but its surface trace and trip sensor do not implement a planted model bomb armed through use.
+- **JK2MP** · excluded · The MP detpack belongs to the player weapon path. Neither map spawn table binds bomb_planted_use to an authored model.
 - **JK3SP** · applies · Activate the authored planted explosive. `game/g_misc.cpp:SP_misc_model_bomb_planted`, `game/g_misc.cpp:bomb_planted_use`
-- **JK3MP** · uncertain · No direct g_spawn registration for misc_model_bomb_planted. Check alternate handlers before excluding the decision.
+- **JK3MP** · excluded · The MP detpack belongs to the player weapon path. Neither map spawn table binds bomb_planted_use to an authored model.
 
 Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
 
@@ -1490,7 +1490,7 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 A player-use gate can change while scripted activation remains available.
 
 - **JK2SP** · applies · SET_PLAYER_USABLE changes whether direct player interaction is allowed. `game/Q3_Interface.cpp:Q3_SetPlayerUsable`
-- **JK2MP** · uncertain · Check whether player use can be disabled while script use remains available.
+- **JK2MP** · excluded · SP_func_usable grants SVF_PLAYER_USABLE. The flag 8 cooldown suppresses the use callback itself until func_usable_think. There is no independent script switch for player access.
 - **JK3SP** · applies · SET_PLAYER_USABLE changes whether direct player interaction is allowed. `game/Q3_Interface.cpp:Q3_SetPlayerUsable`
 - **JK3MP** · applies · SET_PLAYER_USABLE changes whether direct player interaction is allowed. `game/g_ICARUScb.c:Q3_SetPlayerUsable`
 
@@ -1503,9 +1503,9 @@ Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#reta
 Check owner interaction after deployment independently of sentry targeting.
 
 - **JK2SP** · applies · Respond to direct use of a deployed portable sentry. `game/g_turret.cpp:pas_use`
-- **JK2MP** · uncertain · Trace manual sentry interaction separately from automatic target acquisition.
+- **JK2MP** · excluded · SP_PAS installs pas_think and turret_die. ItemUse_Sentry deploys it, without a pas_use callback to stop and resume the sentry on direct use.
 - **JK3SP** · applies · Respond to direct use of a deployed portable sentry. `game/g_turret.cpp:pas_use`
-- **JK3MP** · uncertain · Trace manual sentry interaction separately from automatic target acquisition.
+- **JK3MP** · excluded · SP_PAS installs pas_think and turret_die. ItemUse_Sentry deploys it, without a pas_use callback to stop and resume the sentry on direct use.
 
 Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
 
@@ -1528,10 +1528,10 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 
 Compare reservation lifetime separately from testing track cells or scheduling the next vehicle.
 
-- **JK2SP** · uncertain · Look for center-lane reservations in traffic state before comparing train motion.
-- **JK2MP** · uncertain · Look for center-lane reservations in traffic state before comparing train motion.
+- **JK2SP** · excluded · Path corners drive func_train along its route. Outcast does not maintain a shared center-lane lock between trains.
+- **JK2MP** · excluded · Path corners drive func_train along its route. Outcast does not maintain a shared center-lane lock between trains.
 - **JK3SP** · applies · Reserve or release the central corridor independently of vehicle spawn timing. `game/g_rail.cpp:Rail_LockCenterOfTrack`, `game/g_rail.cpp:Rail_UnLockCenterOfTrack`
-- **JK3MP** · uncertain · Look for center-lane reservations in traffic state before comparing train motion.
+- **JK3MP** · excluded · The server updates independent train paths and piloted vehicles. Neither owns the Academy campaign rail lane reservation state.
 
 Discovery evidence in [retail first encounters](jkx-systems-source-inventory.md#retail-first-encounters).
 
@@ -1541,10 +1541,10 @@ Discovery evidence in [retail first encounters](jkx-systems-source-inventory.md#
 
 Track-cell insertion affects later choices even if the passing sound is suppressed.
 
-- **JK2SP** · uncertain · Check for track-cell occupancy before selecting a traffic insertion point.
-- **JK2MP** · uncertain · Check for track-cell occupancy before selecting a traffic insertion point.
+- **JK2SP** · excluded · Think_SetupTrainTargets follows authored path corners. No grid of occupied rail cells gates insertion of another vehicle.
+- **JK2MP** · excluded · Think_SetupTrainTargets follows authored path corners. No grid of occupied rail cells gates insertion of another vehicle.
 - **JK3SP** · applies · Quantize positions into rail cells, test candidate occupancy and insert movers while advancing track traffic. `game/g_rail.cpp:CRailTrack::InsertMoverInCells`, `game/g_rail.cpp:CRailTrack::RandomizeTestCols`, `game/g_rail.cpp:CRailTrack::TestMoverInCells`, `game/g_rail.cpp:CRailTrack::Update`, `game/g_rail.cpp:SnapFloatToGrid`, `game/g_rail.cpp:SnapVectorToGrid`
-- **JK3MP** · uncertain · Check for track-cell occupancy before selecting a traffic insertion point.
+- **JK3MP** · excluded · Vehicle Update dispatches vehicle motion. It does not insert traffic into shared track cells, and the MP train path follows fixed corners.
 
 Discovery evidence in [retail first encounters](jkx-systems-source-inventory.md#retail-first-encounters).
 
@@ -1554,8 +1554,8 @@ Discovery evidence in [retail first encounters](jkx-systems-source-inventory.md#
 
 Compare this late population path with the ordinary rvInstance startup call. Generated entities have independent source data.
 
-- **JK2SP** · uncertain · Check whether the level accepts new procedural entity strings after initial population.
-- **JK2MP** · uncertain · Check whether the level accepts new procedural entity strings after initial population.
+- **JK2SP** · excluded · G_SpawnEntitiesFromString populates the authored level. Later G_Spawn calls allocate entities directly, without a game export accepting procedurally generated entity strings.
+- **JK2MP** · excluded · G_SpawnEntitiesFromString populates the authored level. Later G_Spawn calls allocate entities directly, without a game export accepting procedurally generated entity strings.
 - **JK3SP** · applies · Random mission generation sends additional entity strings through spawn dispatch after ordinary map setup. `game/g_main.cpp:G_GameSpawnRMGEntity`
 - **JK3MP** · applies · Random mission generation sends additional entity strings through spawn dispatch after ordinary map setup. `game/g_main.c:G_SpawnRMGEntity`
 
@@ -1581,9 +1581,9 @@ Discovery evidence in [retail first lifecycle](jkx-systems-source-inventory.md#r
 Follow item replacement after use separately from an ordinary map item's respawn.
 
 - **JK2SP** · applies · Instantiate and remove replicated pickups on demand. `game/g_misc.cpp:SP_misc_replicator_item`, `game/g_misc.cpp:misc_replicator_item_finish_spawn`, `game/g_misc.cpp:misc_replicator_item_remove`, `game/g_misc.cpp:misc_replicator_item_spawn`
-- **JK2MP** · uncertain · No direct g_spawn registration for misc_replicator_item. Check alternate handlers before excluding the decision.
+- **JK2MP** · excluded · Use_Target_Give invokes Touch_Item on an existing item. MP pickup respawn and target_give do not select, create and remove replicator stock on demand.
 - **JK3SP** · applies · Instantiate and remove replicated pickups on demand. `game/g_misc.cpp:SP_misc_replicator_item`, `game/g_misc.cpp:misc_replicator_item_finish_spawn`, `game/g_misc.cpp:misc_replicator_item_remove`, `game/g_misc.cpp:misc_replicator_item_spawn`
-- **JK3MP** · uncertain · No direct g_spawn registration for misc_replicator_item. Check alternate handlers before excluding the decision.
+- **JK3MP** · excluded · Use_Target_Give invokes Touch_Item on an existing item. MP pickup respawn and target_give do not select, create and remove replicator stock on demand.
 
 Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
 
@@ -1607,7 +1607,7 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 Academy MP g_ICARUScb.c calls SpotWouldTelefrag2 for MoveOwner and solidity changes. This corrects the former modes.start-occupancy association in the player inventory.
 
 - **JK2SP** · applies · MoveOwner and Q3_SetSolid check a requested occupied position before making the entity solid. `game/g_client.cpp:SpotWouldTelefrag2`
-- **JK2MP** · uncertain · Confirm equivalent scripted placement in the Outcast multiplayer server.
+- **JK2MP** · excluded · SpotWouldTelefrag tests spawn points and func_wait_return_solid handles a physical usable brush. Neither is an ICARUS teleport or forced-solid placement retry.
 - **JK3SP** · applies · MoveOwner and Q3_SetSolid check a requested occupied position before making the entity solid. `game/g_client.cpp:SpotWouldTelefrag2`
 - **JK3MP** · applies · ICARUS checks scripted relocation and deferred solidity for overlap. `game/g_client.c:SpotWouldTelefrag2`
 
@@ -1620,9 +1620,9 @@ Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retai
 Q3Convert.cpp recognizes target_secret. Verify one-shot activation and accounting separately from spawning the target.
 
 - **JK2SP** · applies · Account for a newly discovered map secret. `game/g_target.cpp:SP_target_secret`, `game/g_target.cpp:target_secret_use`
-- **JK2MP** · uncertain · No direct g_spawn registration for target_secret. Check alternate handlers before excluding the decision.
+- **JK2MP** · excluded · MP target_score awards match points. It does not update the campaign secretsFound count or send the secret-area notice.
 - **JK3SP** · applies · Account for a newly discovered map secret. `game/g_target.cpp:SP_target_secret`, `game/g_target.cpp:target_secret_use`
-- **JK3MP** · uncertain · No direct g_spawn registration for target_secret. Check alternate handlers before excluding the decision.
+- **JK3MP** · excluded · MP target_score awards match points. It does not update the campaign secretsFound count or send the secret-area notice.
 
 Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
 
@@ -1658,9 +1658,9 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 
 The target chooses an audience before presentation applies view displacement.
 
-- **JK2SP** · uncertain · No direct g_spawn registration for target_screenshake. Check alternate handlers before excluding the decision.
-- **JK2MP** · uncertain · No direct g_spawn registration for target_screenshake. Check alternate handlers before excluding the decision.
-- **JK3SP** · uncertain · No direct g_spawn registration for target_screenshake. Check alternate handlers before excluding the decision.
+- **JK2SP** · excluded · ICARUS camera shake goes to CGCam_Shake in the local client. There is no target selecting local-area versus broadcast server event recipients.
+- **JK2MP** · excluded · G_ScreenShake can broadcast an event from g_cmds, but no target exposes the globalshake choice to map authors. Event presentation is separate.
+- **JK3SP** · excluded · ICARUS camera shake goes to CGCam_Shake in the local client. There is no target selecting local-area versus broadcast server event recipients.
 - **JK3MP** · applies · Relay map screenshake to nearby or global clients from the target entity. `game/g_misc.c:SP_target_screenshake`, `game/g_misc.c:Use_Target_Screenshake`
 
 Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
@@ -1671,8 +1671,8 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 
 Observe enforced return and recovery separately from ordinary pilot steering.
 
-- **JK2SP** · uncertain · No direct g_spawn registration for trigger_shipboundary. Check alternate handlers before excluding the decision.
-- **JK2MP** · uncertain · No direct g_spawn registration for trigger_shipboundary. Check alternate handlers before excluding the decision.
+- **JK2SP** · excluded · The Outcast trigger_push path launches an entrant. There is no piloted ship boundary that redirects a fighter toward a target for traveltime.
+- **JK2MP** · excluded · The Outcast trigger_push path launches an entrant. There is no piloted ship boundary that redirects a fighter toward a target for traveltime.
 - **JK3SP** · applies · Redirect ships at the authored flight boundary. `game/g_trigger.cpp:SP_trigger_shipboundary`, `game/g_trigger.cpp:shipboundary_touch`
 - **JK3MP** · applies · Redirect ships at the authored flight boundary. `game/g_trigger.c:SP_trigger_shipboundary`, `game/g_trigger.c:shipboundary_think`, `game/g_trigger.c:shipboundary_touch`
 
@@ -1685,9 +1685,9 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 Model animation defaults at spawn precede any scripted change and differ from static model transforms.
 
 - **JK2SP** · applies · Initialize Ghoul2 map models and their animation data separately from class lookup. `game/g_misc_model.cpp:SP_misc_model_ghoul`, `game/g_misc_model.cpp:SetMiscModelDefaults`, `game/g_misc_model.cpp:SetMiscModelModels`, `game/g_misc_model.cpp:set_MiscAnim`
-- **JK2MP** · uncertain · No direct g_spawn registration for misc_model_ghoul. Check alternate handlers before excluding the decision.
+- **JK2MP** · excluded · SP_misc_G2model has its hardcoded animation test behind #if 0. The active branch frees the entity. Actor Ghoul2 setup does not initialize a standalone animated prop.
 - **JK3SP** · applies · Initialize Ghoul2 map models and their animation data separately from class lookup. `game/g_misc_model.cpp:SP_misc_model_ghoul`, `game/g_misc_model.cpp:SetMiscModelDefaults`, `game/g_misc_model.cpp:SetMiscModelModels`, `game/g_misc_model.cpp:set_MiscAnim`
-- **JK3MP** · uncertain · No direct g_spawn registration for misc_model_ghoul. Check alternate handlers before excluding the decision.
+- **JK3MP** · excluded · SP_misc_G2model has its hardcoded animation test behind #if 0. The active branch frees the entity. Actor Ghoul2 setup does not initialize a standalone animated prop.
 
 Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
 
@@ -1697,9 +1697,9 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 
 Compare articulated orientation and target eligibility before equating this with the two-part map turret.
 
-- **JK2SP** · uncertain · No direct g_spawn registration for misc_turretG2. Check alternate handlers before excluding the decision.
-- **JK2MP** · uncertain · No direct g_spawn registration for misc_turretG2. Check alternate handlers before excluding the decision.
-- **JK3SP** · uncertain · No direct g_spawn registration for misc_turretG2. Check alternate handlers before excluding the decision.
+- **JK2SP** · applies · misc_turret installs turret_base_think. turret_aim drives Bone_body with G2API_SetBoneAngles and turret_head_think uses the muzzle. This is the skeletal transform portion of the SP turret, separate from target tracking in world.ceiling-turret. `game/g_turret.cpp:turret_aim`, `game/g_turret.cpp:turret_head_think`
+- **JK2MP** · excluded · The deployed PAS uses pas_think and pas_fire. A player aims the emplaced gun. Neither path drives an autonomous skeletal map turret through bone angles.
+- **JK3SP** · applies · SP_misc_turret schedules turret_base_think. The turbo path aims pitch with turret_SetBoneAngles and turret_fire selects TurboLaser_SetBoneAnim. The ordinary path rotates Bone_body. Scope is bone control, distinct from tracking in world.ceiling-turret. `game/g_turret.cpp:turret_aim`, `game/g_turret.cpp:turret_SetBoneAngles`, `game/g_turret.cpp:TurboLaser_SetBoneAnim`
 - **JK3MP** · applies · Resolve skeletal turret aim, target acquisition, fire and bone movement. `game/g_turret_G2.c:G2Tur_SetBoneAngles`, `game/g_turret_G2.c:SP_misc_turretG2`, `game/g_turret_G2.c:TurboLaser_SetBoneAnim`, `game/g_turret_G2.c:TurretG2Pain`, `game/g_turret_G2.c:finish_spawning_turretG2`, `game/g_turret_G2.c:turretG2_aim`, `game/g_turret_G2.c:turretG2_base_think`, `game/g_turret_G2.c:turretG2_base_use`, `game/g_turret_G2.c:turretG2_find_enemies`, `game/g_turret_G2.c:turretG2_fire`, `game/g_turret_G2.c:turretG2_head_think`, `game/g_turret_G2.c:turretG2_set_models`, `game/g_turret_G2.c:turretG2_turnoff`
 
 Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
@@ -1737,9 +1737,9 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 Verify target linkage and directional updates separately from named lightstyle switches.
 
 - **JK2SP** · applies · Link and toggle a targeting spotlight and update its direction. `game/g_turret.cpp:SP_misc_spotlight`, `game/g_turret.cpp:spotlight_link`, `game/g_turret.cpp:spotlight_think`, `game/g_turret.cpp:spotlight_use`
-- **JK2MP** · uncertain · No direct g_spawn registration for misc_spotlight. Check alternate handlers before excluding the decision.
+- **JK2MP** · excluded · target_laser_think aims a damaging beam at an enemy or along its direction. Neither MP light registry binds a tracking spotlight with spot-specific toggle behavior.
 - **JK3SP** · applies · Link and toggle a targeting spotlight and update its direction. `game/g_turret.cpp:SP_misc_spotlight`, `game/g_turret.cpp:spotlight_link`, `game/g_turret.cpp:spotlight_think`, `game/g_turret.cpp:spotlight_use`
-- **JK3MP** · uncertain · No direct g_spawn registration for misc_spotlight. Check alternate handlers before excluding the decision.
+- **JK3MP** · excluded · target_laser_think aims a damaging beam at an enemy or along its direction. Neither MP light registry binds a tracking spotlight with spot-specific toggle behavior.
 
 Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
 
@@ -1749,8 +1749,8 @@ Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-f
 
 Academy MP discards this server entity. The campaign sets its transform. Compare converted geometry independently of server lifetime.
 
-- **JK2SP** · uncertain · No direct g_spawn registration for misc_model_static. Check alternate handlers before excluding the decision.
-- **JK2MP** · uncertain · No direct g_spawn registration for misc_model_static. Check alternate handlers before excluding the decision.
+- **JK2SP** · excluded · SP_misc_model discards the compiled scenery entity. The separate misc_model_ghoul initializes skeletal animation, without the static placement handler for scaled client scenery.
+- **JK2MP** · excluded · SP_misc_model frees its entity in the active branch. There is no client misc_model_static loader to reconstruct origin, scale and vertical offset.
 - **JK3SP** · applies · Apply authored model scale, orientation and offset when admitting a static model. `game/g_misc.cpp:SP_misc_model_static`
 - **JK3MP** · applies · SP_misc_model_static frees the entity immediately on the server. `game/g_misc.c:SP_misc_model_static`
 
@@ -1776,9 +1776,9 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 Pain can change station operation independently of the transfer request or depletion.
 
 - **JK2SP** · applies · Process pain on an interactable recharge station. `game/g_misc.cpp:station_pain`
-- **JK2MP** · uncertain · Trace damage to the recharge station separately from depletion.
+- **JK2MP** · excluded · Converter stations bind use and recharge or capacity updates. They do not assign station_pain to replace the damaged model and relink it.
 - **JK3SP** · applies · Process pain on an interactable recharge station. `game/g_misc.cpp:station_pain`
-- **JK3MP** · uncertain · Trace damage to the recharge station separately from depletion.
+- **JK3MP** · excluded · Converter stations bind use and recharge or capacity updates. They do not assign station_pain to replace the damaged model and relink it.
 
 Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
 
@@ -1788,9 +1788,9 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 
 Explicit stripping precedes any natural expiration. Check the carrier's state after target activation.
 
-- **JK2SP** · uncertain · No direct g_spawn registration for target_remove_powerups. Check alternate handlers before excluding the decision.
+- **JK2SP** · excluded · ClientEndPowerUps expires timed effects. Campaign target_give and item handling never invoke the MP target that returns carried flags and clears active powerups on use.
 - **JK2MP** · applies · Remove active powerups on target use. `game/g_target.c:SP_target_remove_powerups`, `game/g_target.c:Use_target_remove_powerups`
-- **JK3SP** · uncertain · No direct g_spawn registration for target_remove_powerups. Check alternate handlers before excluding the decision.
+- **JK3SP** · excluded · ClientEndPowerUps expires timed effects. Campaign target_give and item handling never invoke the MP target that returns carried flags and clears active powerups on use.
 - **JK3MP** · applies · Remove active powerups on target use. `game/g_target.c:SP_target_remove_powerups`, `game/g_target.c:Use_target_remove_powerups`
 
 Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
@@ -1801,8 +1801,8 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 
 Both SP_terrain handlers free the placeholder. Follow misc_bsp and submap spawn adjustments for real population.
 
-- **JK2SP** · uncertain · No direct g_spawn registration for misc_bsp, terrain. Check alternate handlers before excluding the decision.
-- **JK2MP** · uncertain · No direct g_spawn registration for misc_bsp, terrain. Check alternate handlers before excluding the decision.
+- **JK2SP** · excluded · The Outcast worldspawn populates the primary BSP. Linking inline brush models or portal cameras does not parse a nested BSP entity string with transformed origins and targets.
+- **JK2MP** · excluded · The Outcast worldspawn populates the primary BSP. Linking inline brush models or portal cameras does not parse a nested BSP entity string with transformed origins and targets.
 - **JK3SP** · applies · Adjust nested BSP entities. SP_terrain itself discards the placeholder. `game/g_misc.cpp:SP_misc_bsp`, `game/g_misc.cpp:SP_terrain`, `game/g_spawn.cpp:G_SpawnSubBSPGEntityFromSpawnVars`, `game/g_spawn.cpp:G_SubBSPSpawnEntitiesFromString`, `game/g_spawn.cpp:SP_bsp_worldspawn`
 - **JK3MP** · applies · Adjust nested BSP entities. SP_terrain itself discards the placeholder. `game/g_misc.c:SP_misc_bsp`, `game/g_misc.c:SP_terrain`, `game/g_spawn.c:HandleEntityAdjustment`, `game/g_spawn.c:SP_bsp_worldspawn`
 
@@ -1841,7 +1841,7 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 Map use selects music independently of campaign combat intensity or cinematic speech.
 
 - **JK2SP** · applies · Use a map target to select authored playback directly, independently of scripted dynamic-music states. `game/g_target.cpp:SP_target_play_music`, `game/g_target.cpp:target_play_music_use`
-- **JK2MP** · uncertain · No direct g_spawn registration for target_play_music. Check alternate handlers before excluding the decision.
+- **JK2MP** · excluded · SP_worldspawn initializes CS_MUSIC. A target_speaker plays a sound event, without a target that requests a new map score.
 - **JK3SP** · applies · Use a map target to select authored playback directly, independently of scripted dynamic-music states. `game/g_target.cpp:SP_target_play_music`, `game/g_target.cpp:target_play_music_use`
 - **JK3MP** · applies · Set the server music configstring on activation and run the use behavior. `game/g_target.c:SP_target_play_music`, `game/g_target.c:target_play_music_use`
 
@@ -1854,9 +1854,9 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 Parameter transfer is a trigger decision. The script slot type remains under mission.parameters.
 
 - **JK2SP** · applies · target_change_parm copies nonempty parameters to the activating entity before continuing the chain. `game/g_target.cpp:SP_target_change_parm`, `game/g_target.cpp:target_change_parm_use`
-- **JK2MP** · uncertain · No direct g_spawn registration for target_change_parm. Check alternate handlers before excluding the decision.
+- **JK2MP** · excluded · MP target_relay forwards a use event with an activator. Outcast MP has no ICARUS parameter slots to populate.
 - **JK3SP** · applies · target_change_parm copies nonempty parameters to the activating entity before continuing the chain. `game/g_target.cpp:SP_target_change_parm`, `game/g_target.cpp:target_change_parm_use`
-- **JK3MP** · uncertain · No direct g_spawn registration for target_change_parm. Check alternate handlers before excluding the decision.
+- **JK3MP** · excluded · Q3_SetParm handles an individual SET_PARM command on its script recipient. No target walks its own nonempty parameter slots and copies them onto the activator.
 
 Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
 
@@ -1932,9 +1932,9 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 Preserve the mover trajectory across relocation independently of player teleport eligibility.
 
 - **JK2SP** · applies · Preserve trajectory speed and redirect moving entities during teleportation. `game/g_misc.cpp:TeleportMover`
-- **JK2MP** · uncertain · Check trajectory redirection outside the player teleport path.
+- **JK2MP** · excluded · trigger_teleporter_touch rejects entrants without a client before calling TeleportPlayer. The non-player path that rotates a moving trajectory through the destination is absent.
 - **JK3SP** · applies · Preserve trajectory speed and redirect moving entities during teleportation. `game/g_misc.cpp:TeleportMover`
-- **JK3MP** · uncertain · Check trajectory redirection outside the player teleport path.
+- **JK3MP** · excluded · trigger_teleporter_touch rejects entrants without a client before calling TeleportPlayer. The non-player path that rotates a moving trajectory through the destination is absent.
 
 Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
 
@@ -1944,10 +1944,10 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 
 Follow the attack and impact callbacks independently of world.fighter-flyby timing.
 
-- **JK2SP** · uncertain · Trace flyover weapon release independently of ambient ship spawning.
-- **JK2MP** · uncertain · Trace flyover weapon release independently of ambient ship spawning.
+- **JK2SP** · excluded · The Outcast NPC_Tie_Pilot spawn is a character. Neither that spawn nor a breakable model runs the player-distance and release-debounce checks of TieBomberThink.
+- **JK2MP** · excluded · Outcast MP shooters launch projectiles on use. They do not run a TIE flyover that tracks players and drops bombs.
 - **JK3SP** · applies · Run bomber flyover attacks and resolve contact of dropped bombs. `game/g_breakable.cpp:TieBomberThink`, `game/g_breakable.cpp:TieFighterUse`, `game/g_breakable.cpp:TouchTieBomb`
-- **JK3MP** · uncertain · Trace flyover weapon release independently of ambient ship spawning.
+- **JK3MP** · excluded · Piloted vehicle weapons use vehicle fire commands. The generic breakable model lacks the ambient TIE bomber think and TouchTieBomb sequence.
 
 Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
 
@@ -1958,7 +1958,7 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 Compare reappearance and blocked space with native solidity handling before treating a hidden wall as removed.
 
 - **JK2SP** · applies · Change solid wall visibility and occupancy on use. `game/g_mover.cpp:SP_func_wall`, `game/g_mover.cpp:use_wall`
-- **JK2MP** · uncertain · No direct g_spawn registration for func_wall. Check alternate handlers before excluding the decision.
+- **JK2MP** · excluded · SP_func_static initializes a stationary mover. func_usable has a separate return-to-solid callback, without the func_wall area portal and activation policy.
 - **JK3SP** · applies · Change solid wall visibility and occupancy on use. `game/g_mover.cpp:SP_func_wall`, `game/g_mover.cpp:use_wall`
 - **JK3MP** · applies · Change solid wall visibility and occupancy on use. `game/g_mover.c:SP_func_wall`, `game/g_mover.c:use_wall`
 
@@ -2023,9 +2023,9 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 Check initial arming independently of weapon placement and the later detonation response.
 
 - **JK2SP** · applies · Activate a placed map mine independently of player placement. `game/g_misc.cpp:SP_misc_trip_mine`, `game/g_misc.cpp:misc_trip_mine_activate`
-- **JK2MP** · uncertain · No direct g_spawn registration for misc_trip_mine. Check alternate handlers before excluding the decision.
+- **JK2MP** · excluded · WP_PlaceLaserTrap and CreateLaserTrap handle player deployment. They do not spawn an authored misc_trip_mine with a surface trace and later map activation.
 - **JK3SP** · applies · Activate a placed map mine independently of player placement. `game/g_misc.cpp:SP_misc_trip_mine`, `game/g_misc.cpp:misc_trip_mine_activate`
-- **JK3MP** · uncertain · No direct g_spawn registration for misc_trip_mine. Check alternate handlers before excluding the decision.
+- **JK3MP** · excluded · WP_PlaceLaserTrap and CreateLaserTrap handle player deployment. They do not spawn an authored misc_trip_mine with a surface trace and later map activation.
 
 Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
 
@@ -2035,9 +2035,9 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 
 Follow the respawn deadline, restored health and target state after death separately from turret aim.
 
-- **JK2SP** · uncertain · Check if the destroyed skeletal head has a scheduled rebuild callback.
-- **JK2MP** · uncertain · Check if the destroyed skeletal head has a scheduled rebuild callback.
-- **JK3SP** · uncertain · Check if the destroyed skeletal head has a scheduled rebuild callback.
+- **JK2SP** · excluded · The SP turret_die clears think, use and damage hooks on destruction. Neither campaign schedules a new skeletal head or a turretG2_respawn callback.
+- **JK2MP** · excluded · turret_die shuts down a deployed PAS. The emplaced gun has a separate lifecycle, with no autonomous skeletal turret head to rebuild.
+- **JK3SP** · excluded · The SP turret_die clears think, use and damage hooks on destruction. Neither campaign schedules a new skeletal head or a turretG2_respawn callback.
 - **JK3MP** · applies · Destroy the skeletal turret and schedule its return. `game/g_turret_G2.c:turretG2_die`, `game/g_turret_G2.c:turretG2_respawn`
 
 Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
@@ -2062,7 +2062,7 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 Path acceptance anticipates a later opening. Compare the AAS obstacle decision from afb5eb1bf separately from restoring solidity.
 
 - **JK2SP** · applies · Classify whether a usable obstruction may disappear before admitting a route. `game/g_usable.cpp:G_EntIsRemovableUsable`
-- **JK2MP** · uncertain · Check obstacle filtering before route acceptance, independent of physical removal.
+- **JK2MP** · excluded · RepairPaths consults DoorBlockingSection for matching func_ traces, without testing named func_usable state, shader animation or ALWAYS_ON eligibility.
 - **JK3SP** · applies · Classify whether a usable obstruction may disappear before admitting a route. `game/g_usable.cpp:G_EntIsRemovableUsable`
 - **JK3MP** · applies · Classify whether a usable obstruction may disappear before admitting a route. `game/g_mover.c:G_EntIsRemovableUsable`
 
@@ -2075,7 +2075,7 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 Q3Icarus.cpp recognizes set_func_usable_visible. Compare visibility and solid contents separately.
 
 - **JK2SP** · applies · SetFuncUsableVisible controls display independently of the retry timer for restoring solid contents. `game/Q3_Interface.cpp:Q3_SetFuncUsableVisible`
-- **JK2MP** · uncertain · Trace script-controlled rendering separately from enabling collision.
+- **JK2MP** · excluded · SP_func_usable and func_usable_use change solidity and visibility together. No script setter independently changes the render flags.
 - **JK3SP** · applies · SetFuncUsableVisible controls display independently of the retry timer for restoring solid contents. `game/Q3_Interface.cpp:Q3_SetFuncUsableVisible`
 - **JK3MP** · applies · SetFuncUsableVisible controls display independently of the retry timer for restoring solid contents. `game/g_ICARUScb.c:Q3_SetFuncUsableVisible`
 
@@ -2087,8 +2087,8 @@ Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#reta
 
 The trigger requests exposure before any subsequent damage tick. Vehicle ownership alone does not establish immunity.
 
-- **JK2SP** · uncertain · No direct g_spawn registration for trigger_space. Check alternate handlers before excluding the decision.
-- **JK2MP** · uncertain · No direct g_spawn registration for trigger_space. Check alternate handlers before excluding the decision.
+- **JK2SP** · excluded · The Outcast airOutTime test covers drowning. There is no trigger_space owner or timed vacuum exposure from entering a space volume.
+- **JK2MP** · excluded · The Outcast airOutTime test covers drowning. There is no trigger_space owner or timed vacuum exposure from entering a space volume.
 - **JK3SP** · applies · Apply exposure handling when the actor enters space. `game/g_trigger.cpp:SP_trigger_space`, `game/g_trigger.cpp:space_touch`
 - **JK3MP** · applies · Apply exposure handling when the actor enters space. `game/g_trigger.c:SP_trigger_space`, `game/g_trigger.c:space_touch`
 
@@ -2101,9 +2101,9 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 Follow the visibility query before activation. A renderer visibility result is insufficient evidence of the gameplay trigger.
 
 - **JK2SP** · applies · Activate when the player can see the authored region. `game/g_trigger.cpp:SP_trigger_visible`, `game/g_trigger.cpp:trigger_visible_check_player_visibility`
-- **JK2MP** · uncertain · No direct g_spawn registration for trigger_visible. Check alternate handlers before excluding the decision.
+- **JK2MP** · excluded · Touch_Multi activates from physical contact. Neither MP registry provides a player-view angle, distance and visibility check that fires targets without entry.
 - **JK3SP** · applies · Activate when the player can see the authored region. `game/g_trigger.cpp:SP_trigger_visible`, `game/g_trigger.cpp:trigger_visible_check_player_visibility`
-- **JK3MP** · uncertain · No direct g_spawn registration for trigger_visible. Check alternate handlers before excluding the decision.
+- **JK3MP** · excluded · Touch_Multi activates from physical contact. Neither MP registry provides a player-view angle, distance and visibility check that fires targets without entry.
 
 Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
 
@@ -2113,8 +2113,8 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 
 The shooter borrows a client context for weapon execution independently of ordinary map projectile launch.
 
-- **JK2SP** · uncertain · No direct g_spawn registration for misc_weapon_shooter. Check alternate handlers before excluding the decision.
-- **JK2MP** · uncertain · No direct g_spawn registration for misc_weapon_shooter. Check alternate handlers before excluding the decision.
+- **JK2SP** · excluded · The older Use_Shooter invokes BSET_USE. It does not allocate a temporary client to aim and fire arbitrary equipped weapons.
+- **JK2MP** · excluded · SP_shooter_blaster uses InitShooter and fires WP_FireBlasterMissile directly. This map shooter has no temporary weapon client or client teardown.
 - **JK3SP** · applies · An authored shooter acquires its target and fires on activation or its scheduled repeat. `game/g_weapon.cpp:SP_misc_weapon_shooter`, `game/g_weapon.cpp:misc_weapon_shooter_aim`, `game/g_weapon.cpp:misc_weapon_shooter_fire`, `game/g_weapon.cpp:misc_weapon_shooter_use`
 - **JK3MP** · applies · Use a temporary shooter client and aim scripted weapon fire. `game/g_misc.c:G_ClientForShooter`, `game/g_misc.c:G_FreeClientForShooter`, `game/g_misc.c:SP_misc_weapon_shooter`, `game/g_misc.c:misc_weapon_shooter_aim`, `game/g_misc.c:misc_weapon_shooter_fire`, `game/g_misc.c:misc_weapon_shooter_use`
 
@@ -2127,7 +2127,7 @@ Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#re
 Compare weather creation with renderer execution. Academy MP frees the weather-zone placeholder even though it exposes other weather commands.
 
 - **JK2SP** · applies · Create authored rain, snow, puffs, wind and cloud layers and update precipitation. `game/g_fx.cpp:SP_CreateRain`, `game/g_fx.cpp:SP_CreateSnow`, `game/g_fx.cpp:SP_fx_cloudlayer`
-- **JK2MP** · uncertain · No direct g_spawn registration for fx_cloudlayer, fx_puff, fx_rain, fx_snow, fx_spacedust, fx_wind, fx_wind_zone, misc_weather_zone. Check alternate handlers before excluding the decision.
+- **JK2MP** · excluded · The CG_NewParticleArea loop in cg_main.c is commented out and the server has no CS_PARTICLES writer. CG_ParticleSnow rendering alone cannot configure spawn-time weather.
 - **JK3SP** · applies · Create authored rain, snow, puffs, wind and cloud layers and update precipitation. Spawn precipitation, space dust, wind and authored weather volumes. `game/g_fx.cpp:SP_CreatePuffSystem`, `game/g_fx.cpp:SP_CreateRain`, `game/g_fx.cpp:SP_CreateSnow`, `game/g_fx.cpp:SP_CreateWind`, `game/g_fx.cpp:SP_CreateWindZone`, `game/g_fx.cpp:SP_fx_cloudlayer`, `game/g_fx.cpp:fx_rain_think`, `game/g_misc.cpp:SP_misc_weather_zone`
 - **JK3MP** · applies · Trace the weather commands separately from the discarded weather-zone entity. `game/g_misc.c:SP_CreateRain`, `game/g_misc.c:SP_CreateSnow`, `game/g_misc.c:SP_CreateSpaceDust`, `game/g_misc.c:SP_CreateWind`, `game/g_misc.c:SP_misc_weather_zone`
 
@@ -2140,9 +2140,9 @@ Discovery evidence in [retail first entities](jkx-world-source-inventory.md#reta
 Trace the use gate and repeating think independently of particle playback.
 
 - **JK2SP** · applies · Toggle and update an authored welder effect. `game/g_misc.cpp:SP_misc_model_welder`, `game/g_misc.cpp:welder_think`, `game/g_misc.cpp:welder_use`
-- **JK2MP** · uncertain · No direct g_spawn registration for misc_model_welder. Check alternate handlers before excluding the decision.
+- **JK2MP** · excluded · MP fx_runner can play an authored effect. It does not own the activatable welder model, animation, spark sequence and associated sound.
 - **JK3SP** · applies · Toggle and update an authored welder effect. `game/g_misc.cpp:SP_misc_model_welder`, `game/g_misc.cpp:welder_think`, `game/g_misc.cpp:welder_use`
-- **JK3MP** · uncertain · No direct g_spawn registration for misc_model_welder. Check alternate handlers before excluding the decision.
+- **JK3MP** · excluded · MP fx_runner can play an authored effect. It does not own the activatable welder model, animation, spark sequence and associated sound.
 
 Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
 
