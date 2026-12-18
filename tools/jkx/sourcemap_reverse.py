@@ -9,7 +9,7 @@ PREFIX = "src/game/jkx/"
 KINDS = ("decision", "support", "mixed", "unresolved")
 
 
-def reviews(sm, register):
+def original_reviews(sm, register):
     """Share one account of a decision without losing per-definition provenance."""
     for record in register.get("reverseDiscovery", []):
         if "targets" not in record:
@@ -22,6 +22,36 @@ def reviews(sm, register):
         for target in record["targets"]:
             sm.require(set(target) == {"target", "commit", "digest"}, "Invalid reverse discovery anchor")
             yield dict(common, **target)
+
+
+def reviews(sm, register):
+    """Resolve reviewed proposals without rewriting the original caller or provenance."""
+    history = register.get("reverseConsolidation", {})
+    sm.require(isinstance(history, dict), "Invalid reverse consolidation")
+    parents = {p["id"] for p in register["responsibilities"]}
+    records = list(original_reviews(sm, register))
+    anchors = defaultdict(set)
+    for record in records:
+        if record["kind"] == "decision":
+            anchors[record["responsibility"]].add(record["target"])
+    for key, entry in history.items():
+        label = f"Invalid reverse consolidation {key}"
+        sm.require(isinstance(entry, dict) and set(entry) == {"target", "reference", "definitions"}
+                   and (entry["target"] in parents or entry["target"] == "extension")
+                   and (key not in parents or key == entry["target"])
+                   and key in anchors and entry["definitions"] == sorted(anchors[key])
+                   and isinstance(entry["reference"], str) and "#" in entry["reference"], label)
+        sm.reference(entry["reference"])
+    for record in records:
+        key = record["responsibility"]
+        if key in history:
+            entry = history[key]
+            record.update(original=key, reference=entry["reference"], proposal=False)
+            if entry["target"] == "extension":
+                record["extension"] = True
+            else:
+                record["responsibility"] = entry["target"]
+        yield record
 
 
 def blame(path):
@@ -90,7 +120,7 @@ def propose_comparisons(rows, register):
                 for label in labels:
                     leads[variant][keys.get(label, label)].add(peer)
             for review in neighbor["decisions"]:
-                if review["kind"] == "unresolved":
+                if review["kind"] == "unresolved" or review.get("extension"):
                     continue
                 for variant in review["variants"]:
                     leads[variant][review["responsibility"]].add(peer)
@@ -157,13 +187,14 @@ def inventory(sm, register, index):
                    and review["caller"].strip() and review["decision"].strip()
                    and key.partition(".")[0] in sm.AREAS and key.partition(".")[2], label)
         sm.resolve(index, target)
-        proposed = key not in parents
+        proposed = key not in parents and not review.get("extension")
         sm.require(review.get("proposal", proposed) is proposed, label)
         if review["kind"] == "decision":
             review["proposal"] = proposed
         for variant in variants or [None]:
-            identity = target, key, variant
-            sm.require(identity not in seen and (pending or proposed or "excluded" not in parents[key]["variants"][variant]), label)
+            identity = target, review.get("original", key), variant
+            sm.require(identity not in seen and (pending or key not in parents
+                       or "excluded" not in parents[key]["variants"][variant]), label)
             seen.add(identity)
         current = digest(sm, rows[target])
         sm.require(review["digest"] == current, f"Recheck changed JKX decision {target}")
@@ -188,7 +219,7 @@ def summary(sm, rows, detailed=False):
         linked = sum(variant in r["links"] for r in rows.values())
         reviews = [d for r in rows.values() for d in r["decisions"] if variant in d["variants"]]
         counts = [len({d["target"] for d in reviews if d["kind"] == kind}) for kind in KINDS]
-        keys = {d["responsibility"] for d in reviews if d["kind"] == "decision"}
+        keys = {d["responsibility"] for d in reviews if d["kind"] == "decision" and not d.get("extension")}
         proposals = {d["responsibility"] for d in reviews if d.get("proposal")}
         cells = " | ".join(map(str, counts))
         lines.append(f"| {variant.upper()} | {linked} | {cells} | {len(keys - proposals)} | {len(proposals)} |")
@@ -198,7 +229,14 @@ def summary(sm, rows, detailed=False):
     reviews = [d for row in rows.values() for d in row["decisions"]]
     if reviews:
         proposed = {d["responsibility"] for d in reviews if d.get("proposal")}
-        registered = {d["responsibility"] for d in reviews if d["kind"] == "decision"} - proposed
+        registered = {d["responsibility"] for d in reviews if d["kind"] == "decision" and not d.get("extension")} - proposed
+        resolved = {d["original"]: d for d in reviews if "original" in d and d["kind"] == "decision"}
+        if resolved:
+            independent = sum(key == d["responsibility"] and not d.get("extension") for key, d in resolved.items())
+            extensions = sum(bool(d.get("extension")) for d in resolved.values())
+            lines.extend([f"Of {len(resolved)} consolidated JKX proposals, {independent} have independent scope, "
+                          f"{len(resolved) - independent - extensions} join another responsibility and "
+                          f"{extensions} are unscored JKX extensions. Scope review grants no implementation credit.", ""])
         counts = [len({d["target"] for d in reviews if d["kind"] == kind}) for kind in KINDS]
         lines.extend([f"Across titles, {counts[0]:,} functions supply JKX decisions, {counts[1]:,} support them, "
                       f"{counts[2]:,} involve mixed policy and {counts[3]:,} need further investigation. "
@@ -231,7 +269,8 @@ def summary(sm, rows, detailed=False):
     if detailed:
         for item in sorted(reviews, key=lambda d: (d["responsibility"], d["target"])):
             row = rows[item["target"]]
-            lines.extend([f"- **{item['responsibility']}** ({item['kind']}, {', '.join(item['variants']) or 'scope pending'}) · "
+            origin = f" · [{item['original']}]({item['reference']})" if "original" in item else ""
+            lines.extend([f"- **{item['responsibility']}**{origin} ({item['kind']}, {', '.join(item['variants']) or 'scope pending'}) · "
                           f"[`{item['target'].partition(':')[2]}`](../../{row['file']}#L{row['line']}) · "
                           f"`{item['commit']}` · {item['caller']}. {item['decision']}"])
         lines.append("")

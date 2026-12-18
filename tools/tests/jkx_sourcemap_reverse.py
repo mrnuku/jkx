@@ -88,6 +88,26 @@ class ReverseTest(unittest.TestCase):
         with patch.dict(anchors[1], digest="stale"), self.assertRaisesRegex(ValueError, "Recheck"):
             self.rows()
 
+    def test_consolidation_keeps_original_provenance_and_checks_scope(self):
+        self.review.update(responsibility="player.new", proposal=True)
+        entry = dict(target="player.jump", definitions=[self.review["target"]], reference="report.md#scope")
+        self.data["reverseConsolidation"] = {"player.new": entry}
+        with patch.object(sm, "reference") as check:
+            row = self.rows()[self.review["target"]]["decisions"][0]
+            check.assert_called_once_with(entry["reference"])
+            self.assertEqual(row["original"], "player.new")
+            self.assertEqual(row["responsibility"], "player.jump")
+            self.assertFalse(row["proposal"])
+            self.assertTrue(self.review["proposal"])
+            with patch.dict(entry, target="extension"):
+                self.assertIn("| JK2SP | 1 | 1 | 0 | 0 | 0 | 0 | 0 |", reverse.summary(sm, self.rows()))
+            with patch.dict(entry, definitions=[]), self.assertRaises(ValueError):
+                self.rows()
+            with patch.dict(entry, target="player.unknown"), self.assertRaises(ValueError):
+                self.rows()
+            with patch.dict(self.review, variants=["jk3mp"]), self.assertRaises(ValueError):
+                self.rows()
+
     def test_mass_changes_and_blame_order(self):
         self.data["reverseDiscovery"] = []
         rows = self.rows()
