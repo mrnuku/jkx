@@ -1055,3 +1055,44 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 [Switch the player walker weapon](#scope-vehicle-walker-weapon-switch)
 
 - **JK2SP, JK3SP** · partial · `vehicle.walker-weapon-switch.sp.owner1` · `src/game/jkx/vehicle/Mount.cpp:jkxMount::RunPrePhysics`. Legacy seat handling toggles sideGuns on next or previous impulse edges with no positive upmove, selecting the next FireATST index. Client-side weapon display timing remains separate.
+
+## Open outcome review at d4b7b7584
+
+These findings trace the remaining open outcomes to active callers or missing dependencies. Each block identifies the primary owner for comparison. Source findings do not establish runtime verification.
+
+### Review vehicle-death-delay
+
+- **JK3SP** · Schedule vehicle destruction from override and profile delays · partial · `src/game/jkx/vehicle/Mount.cpp:jkxMount::Killed` · `vehicle.death-delay.sp.review1`. Killed (12e3b5bf3) schedules one saved death event after a 4000–5500 ms armor roll or immediately for animals and legacy walkers. Arbitrary StartDeathDelay override and profile fallback are absent. [Prior evidence](#scope-vehicle-death-delay)
+- **JK3MP** · Schedule vehicle destruction from override and profile delays · blocked. Mount::Spawn excludes MP. Neither the replicated MP vehicle death deadline nor its explosionDelay fallback is available. [Prior evidence](#scope-vehicle-death-delay)
+
+### Review vehicle-fighter-landing
+
+- **JK3SP** · Classify a stopped fighter as landed · blocked. Q3Vehicles explicitly defers fighters, leaving FighterIsLanded without a stopped craft and ground trace to classify. [Prior evidence](#scope-vehicle-fighter-landing)
+- **JK3MP** · Classify a stopped fighter as landed · blocked. Academy MP lacks a fighter driver state and predicted landing trace. Player walkable support cannot classify a stopped aircraft. [Prior evidence](#scope-vehicle-fighter-landing)
+
+### Review vehicle-fighter-turn
+
+- **JK3SP** · Limit fighter pitch and yaw by speed and control mode · blocked. The importer defers VH_FIGHTER. Speeder yaw and banking in SetVehicleAngles do not select fighter pitch mode or speed-dependent limits. [Prior evidence](#scope-vehicle-fighter-turn)
+- **JK3MP** · Limit fighter pitch and yaw by speed and control mode · blocked. The MP movement state has no fighter orientation or pilot control mode to feed BG_VehicleTurnRateForSpeed. [Prior evidence](#scope-vehicle-fighter-turn)
+
+### Review vehicle-mp-impact
+
+- **JK3SP** · Resolve vehicle impact severity and exemptions · partial · `src/game/jkx/jk3sp/vehicle/Speeder.inl:jkxMount::Collide`. Collide evaluates closing speed, incidence, toughness, turbo and debounce for speeders. It does not cover every DoImpact paired vehicle mass and exemption branch. The primary owner lacks a confirmed clangd block. [Prior evidence](#scope-vehicle-mp-impact)
+- **JK3MP** · Resolve vehicle impact severity and exemptions · blocked. Mount::Spawn rejects MP. No predicted vehicle impact history feeds PM_VehicleImpact on the MP command path. [Prior evidence](#scope-vehicle-mp-impact)
+
+### Review vehicle-mp-walker-boxes
+
+- **JK2MP** · Maintain dedicated walker head and leg hitboxes · blocked. Legacy walker control in Mount::Spawn requires an SP variant. No JK2MP mounted walker owns the separate head and leg damage boxes. [Prior evidence](#scope-vehicle-mp-walker-boxes)
+
+### Review vehicle-oriented-hull
+
+- **JK3MP** · Choose static or orientation-dependent vehicle collision bounds · blocked. There is no MP vehicle movement owner for dynamic fighter extents. Imported SP walker clearance hulls are static and not a prediction path. [Prior evidence](#scope-vehicle-oriented-hull)
+
+### Review vehicle-strafe-ram
+
+- **JK3SP** · Turn a brief lateral input into a speeder ram · implemented · `src/game/jkx/jk3sp/vehicle/Speeder.inl:jkxMount::StrafeRam`. Speeder movement records the signed strafe start and on release within 300 ms above speed 400 requests StartStrafeRam on that side. Active rams and flying suppress the tap. The primary owner lacks a confirmed clangd block. [Prior evidence](#reverse-vehicle-strafe-ram)
+
+### Review vehicle-weapon-recharge
+
+- **JK3SP** · Replenish mounted ammunition on the weapon recharge deadline · partial · `src/game/jkx/vehicle/Mount.cpp:jkxMount::UpdateWeapons` · `vehicle.weapon-recharge.sp.review1`. RunPrePhysics calls UpdateWeapons for the seat. Both unlinked banks add one round at the recharge interval and stamp lastAmmoInc below capacity. Turret banks and unoccupied updates are not established. [Prior evidence](#reverse-vehicle-weapon-recharge)
+- **JK3MP** · Replenish mounted ammunition on the weapon recharge deadline · blocked. The seat update runs on SP mounts. No MP vehicle bank or replicated recharge deadline is available to the server command loop. [Prior evidence](#reverse-vehicle-weapon-recharge)
