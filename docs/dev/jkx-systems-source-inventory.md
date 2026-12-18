@@ -719,7 +719,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Publish OpenJK legacy animation and saber fixes](#scope-systems-legacy-fix-switches)
 
-- **JK3MP** · blocked. The CVU callbacks patch OpenJK animation and saber data through a legacy fixes configstring. JKX keeps Q4 protocol state. Establish whether these later compatibility switches belong in scope before scoring.
+- **JK3MP** · missing. OpenJK-only compatibility callbacks (1e8a7998 and earlier saber switches) publish corrections via UpdateLegacyFixesConfigstring. JKX has no replicated compatibility toggles. This measures a later option, not a Raven release omission.
 
 ### Implementation systems-level-shutdown
 
@@ -739,7 +739,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Manage server-side client storage for Academy NPCs and vehicles](#scope-systems-npc-client-storage)
 
-- **JK3MP** · blocked. The Academy server allocates NPC client and vehicle backing data together. JKX uses actors independently of network player slots. A live MP vehicle owner is required to compare teardown of both allocations.
+- **JK3MP** · missing. The Academy server allocates backing client and vehicle records for non-player entities. JKX cinematic spawning rejects MP and rvBotManager allocates actual player slots. Neither supplies the NPC allocation and teardown path.
 
 Additional variants reviewed against `2909bd671`
 
@@ -764,14 +764,14 @@ Additional variants reviewed against `2909bd671`
 [Clear named timers when the owning entity resets](#scope-systems-timer-cleanup)
 
 - **JK2SP, JK3SP** · partial · `systems.timer-cleanup.sp.owner1` · `src/game/Game_local.cpp:idGameLocal::UnregisterEntity`. Entity removal retires the Q4 slot and its generation. JKX stores AI deadlines on the actor, so another occupant has its own dictionary. This does not cover explicit removal on a live actor.
-- **JK3MP** · blocked. Academy g_main clears the named timer pool at initialization. The JKX combat spawner returns before creating server NPCs in MP (CinematicSpawner.cpp, c9b107328). No corresponding server actor deadline reset to inspect.
+- **JK3MP** · missing. Academy server entity teardown clears named timers before slot reuse. The JKX NPC script adapter rejects MP (6521766f1). Native entity event cleanup does not own the Academy named timer pool.
 
 ### Implementation systems-timer-expiry
 
 [Test named deadlines and admit timer restarts](#scope-systems-timer-expiry)
 
 - **JK2SP, JK3SP** · partial · `systems.timer-expiry.sp.owner1` · `src/game/jkx/ai/JediTactics.h:JediTimerActive`. JediWalkButton and the combat loop read actor deadlines. A zero value is inactive and equality still holds. This covers ordinary TIMER_Done but does not establish TIMER_Done2 removal or its missing-key rule.
-- **JK3MP** · blocked. NPC_AI_Jedi uses TIMER_Start for duck and strafe deadlines. The JKX MP spawner returns before combat_spawn is read, so this server NPC restart path cannot run through campaign Jedi timers.
+- **JK3MP** · missing. Academy TIMER_Done accepts absence and TIMER_Done2 rejects it before checking expiry. The JKX NPC script adapter rejects MP (6521766f1). Q4 event deadlines provide neither named lookup nor the two absence policies.
 
 ## Open outcome review at d4b7b7584
 

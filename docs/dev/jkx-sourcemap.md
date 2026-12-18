@@ -68,9 +68,9 @@ Only source-identified outcomes enter this table. It includes both native-first 
 | Variant | Sourced outcomes | Implemented | Partial | Missing | Blocked | Inactive | Open |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 507 | 19 | 293 | 152 | 42 | 1 | 0 |
-| JK2MP | 336 | 8 | 188 | 101 | 36 | 3 | 0 |
+| JK2MP | 336 | 8 | 188 | 110 | 27 | 3 | 0 |
 | JK3SP | 663 | 15 | 337 | 273 | 35 | 3 | 0 |
-| JK3MP | 673 | 7 | 222 | 312 | 128 | 4 | 0 |
+| JK3MP | 673 | 7 | 222 | 324 | 116 | 4 | 0 |
 
 ### Pending source review
 
@@ -212,9 +212,9 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 | Variant | Budget | Implemented | Partial | Missing | Blocked | Inactive | Open | Recorded | Verified | Failed | Stale |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 933 | 313.83 | 391.67 | 176 | 50.5 | 1 | 0 | 56.5 | 0 | 0 | 0 |
-| JK2MP | 643 | 133 | 313 | 150.33 | 42 | 4.67 | 0 | 57.5 | 0 | 0 | 0 |
+| JK2MP | 643 | 133 | 313 | 160.33 | 32 | 4.67 | 0 | 57.5 | 0 | 0 | 0 |
 | JK3SP | 1166 | 259.24 | 523.92 | 335.83 | 44 | 3 | 0 | 46.43 | 0 | 0 | 0 |
-| JK3MP | 1180 | 91.67 | 414.67 | 517 | 152 | 4.67 | 0 | 39.83 | 0 | 0 | 0 |
+| JK3MP | 1180 | 91.67 | 414.67 | 529 | 140 | 4.67 | 0 | 39.83 | 0 | 0 | 0 |
 
 ## Outcast SP outcome audit
 
@@ -256,10 +256,10 @@ These are unweighted counts of individual JK2MP outcomes. Open means the compari
 | Force | 9 | 13 | 14 | 0 | 0 | 0 | 9 | 0 |
 | Mission | 0 | 1 | 3 | 0 | 0 | 0 | 0 | 0 |
 | Network | 8 | 9 | 2 | 0 | 0 | 0 | 1 | 0 |
-| Modes | 3 | 20 | 12 | 7 | 0 | 0 | 1 | 0 |
-| Bots | 9 | 22 | 6 | 3 | 0 | 0 | 2 | 0 |
+| Modes | 3 | 20 | 19 | 0 | 0 | 0 | 1 | 0 |
+| Bots | 9 | 22 | 9 | 0 | 0 | 0 | 2 | 0 |
 | Vehicle | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 |
-| Total | 136 | 317 | 153 | 42 | 5 | 0 | 50 | 0 |
+| Total | 136 | 317 | 163 | 32 | 5 | 0 | 50 | 0 |
 
 ## Academy SP outcome audit
 
@@ -293,7 +293,7 @@ These are unweighted counts of individual JK3MP outcomes. Open means the compari
 | Combat | 2 | 16 | 5 | 0 | 0 | 0 | 1 | 0 |
 | World | 7 | 19 | 82 | 0 | 1 | 0 | 3 | 0 |
 | Presentation | 6 | 135 | 51 | 41 | 0 | 0 | 1 | 0 |
-| Systems | 6 | 9 | 1 | 4 | 0 | 0 | 1 | 0 |
+| Systems | 6 | 9 | 5 | 0 | 0 | 0 | 1 | 0 |
 | Npc | 0 | 2 | 110 | 89 | 0 | 0 | 0 | 0 |
 | Jedi | 0 | 0 | 40 | 6 | 0 | 0 | 0 | 0 |
 | Saber | 6 | 71 | 44 | 2 | 1 | 0 | 2 | 0 |
@@ -301,10 +301,10 @@ These are unweighted counts of individual JK3MP outcomes. Open means the compari
 | Force | 7 | 21 | 11 | 0 | 0 | 0 | 5 | 0 |
 | Mission | 0 | 2 | 72 | 0 | 0 | 0 | 0 | 0 |
 | Network | 5 | 16 | 5 | 0 | 0 | 0 | 1 | 0 |
-| Modes | 8 | 33 | 19 | 5 | 0 | 0 | 5 | 0 |
-| Bots | 6 | 27 | 7 | 3 | 0 | 0 | 3 | 0 |
+| Modes | 8 | 33 | 24 | 0 | 0 | 0 | 5 | 0 |
+| Bots | 6 | 27 | 10 | 0 | 0 | 0 | 3 | 0 |
 | Vehicle | 0 | 0 | 30 | 0 | 0 | 0 | 0 | 0 |
-| Total | 95 | 420 | 518 | 152 | 5 | 0 | 25 | 0 |
+| Total | 95 | 420 | 530 | 140 | 5 | 0 | 25 | 0 |
 
 ## Decision ownership
 
@@ -313,9 +313,9 @@ Count each registered outcome once, including partial work. Q4 owns inherited de
 | Variant | Q4 | Q4+JKX | JKX | Missing | Unresolved | Retain | Extract | SDK share |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 123 | 57 | 540 | 179 | 51 | 57 | 0 | 25.0% |
-| JK2MP | 177 | 31 | 244 | 153 | 48 | 28 | 3 | 46.0% |
+| JK2MP | 177 | 31 | 244 | 163 | 38 | 28 | 3 | 46.0% |
 | JK3SP | 118 | 64 | 631 | 340 | 48 | 64 | 0 | 22.4% |
-| JK3MP | 176 | 46 | 293 | 518 | 157 | 46 | 0 | 43.1% |
+| JK3MP | 176 | 46 | 293 | 530 | 145 | 46 | 0 | 43.1% |
 
 Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+JKX / JKX counts. A dash means no attributed outcomes.
 
@@ -371,9 +371,9 @@ The four columns partition the unmapped total above. Pending means at least one 
 
 | Variant | Reviewed missing | Reviewed blocked | Retail inactive | Pending |
 |---|---:|---:|---:|---:|
-| jk2mp | 137 | 37 | 4 | 0 |
+| jk2mp | 147 | 27 | 4 | 0 |
 | jk2sp | 171 | 46 | 1 | 0 |
-| jk3mp | 468 | 148 | 4 | 0 |
+| jk3mp | 480 | 136 | 4 | 0 |
 | jk3sp | 319 | 40 | 3 | 0 |
 
 

@@ -802,7 +802,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Generate procedural bot trails](#scope-bots-rmg-trail)
 
-- **JK3MP** · blocked. BotRoute consumes imported trail entities. The procedural RMG map and node generator needed by BeginAutoPathRoutine is outside this arena pipeline.
+- **JK3MP** · missing. LoadPath_ThisLevel calls BeginAutoPathRoutine for RMG with bot_normgpath cleared. The default skips generation. JKX imports authored .wnt nodes and has no random terrain trail producer even when no path is supplied.
 
 ### Implementation bots-team-squad
 
@@ -826,12 +826,13 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 ### Review bots-guard-camp
 
-- **JK2MP** · Permit flag defenders to camp without retreating · blocked. UsesArenaCommands restricts the Outcast controller to FFA. CTF runs the native objective planner without the Raven waypoint camping pass. [Prior evidence](#scope-bots-guard-camp)
+- **JK2MP** · missing. BotCTFGuardDuty requires the defender assignment in CTF or CTY. UsesArenaCommands (0a1aa6681) admits the Academy CTF path only, so Outcast waypoint camping cannot consume this order. [Prior evidence](#scope-bots-guard-camp)
 - **JK3MP** · Permit flag defenders to camp without retreating · missing. UpdateCamp passes camper preference and retreat to CampPose. A regular camper on defense has no BotCTFGuardDuty exception and can decline a marked post while healthy. [Prior evidence](#scope-bots-guard-camp)
 
 ### Review bots-master-pursuit
 
-- **JK2MP, JK3MP** · Chase the Master or the unclaimed saber · blocked. Neither the unclaimed Master saber nor the current Master is bound to a JKX match ruleset. StandardBotAI cannot prioritize that actor or pickup. [Prior evidence](#scope-bots-master-pursuit)
+- **JK3MP** · missing. With no immediate hazard, JMTakesPriority redirects pursuit to the Master or loose saber after Siege orders. The arena controller has no Master role or neutral saber destination. [Prior evidence](#scope-bots-master-pursuit)
+- **JK2MP** · missing. With no immediate hazard, JMTakesPriority redirects pursuit to the Master or loose saber after Saga orders. The arena controller has no Master role or neutral saber destination. [Prior evidence](#scope-bots-master-pursuit)
 
 ### Review bots-outcast-ctf
 
@@ -843,11 +844,11 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 ### Review bots-saga-orders
 
-- **JK2MP** · Assign Outcast Saga attack and defense goals · blocked. The active match modes expose no Saga objectives or attack team state for SagaTakesPriority. An arena combat target cannot supply that assignment. [Prior evidence](#scope-bots-saga-orders)
+- **JK2MP** · missing. SagaTakesPriority can replace ordinary destinations after hazard handling. Outcast bot orders have no Saga objective waypoint supplier. The only objective chain in JKX is the Academy SiegeTarget path (4810a7b07). Outcast has no Saga mode entry. [Prior evidence](#scope-bots-saga-orders)
 
 ### Review bots-siege-orders
 
-- **JK3MP** · Assign Academy Siege attack and defense goals · blocked. CheckMinimumPlayersJK3 suppresses automatic Siege population. No authored Siege trail and objective mapping supplies the navigation destinations consumed by SiegeTakesPriority. [Prior evidence](#scope-bots-siege-orders)
+- **JK3MP** · missing. SiegeTakesPriority runs before normal destination selection independently of minimum population. JKX flag routing (08601acf2) consumes CTF goals only. There is no Siege objective to waypoint assignment for a manually added bot. [Prior evidence](#scope-bots-siege-orders)
 
 ### Review bots-camp-hold
 
