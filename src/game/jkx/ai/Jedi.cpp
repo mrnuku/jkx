@@ -4227,62 +4227,6 @@ bool jkxJedi::ReceiveForceThrow( idActor &caster, bool pull, int rank ) {
 	return true;
 }
 
-// ForceThrow and G_Throw preserve the receiver's velocity and impose a minimum upward speed.
-void jkxJedi::ApplyThrowVelocity( idActor &caster, idActor &receiver, bool pull, int rank ) {
-	idVec3		direction = jkx::OutcastActorOrigin( receiver ) - jkx::OutcastActorOrigin( caster );
-	const float distance  = direction.Normalize( );
-	const float strength  = jk2::JediThrowStrength( pull, rank, distance );
-	if ( pull ) {
-		direction = -direction;
-	}
-	const float mass	= receiver.spawnArgs.GetFloat( "physicsBounce" );
-	const float scale	= g_knockback.GetFloat( ) * strength / ( mass > 0.0f ? mass : 200.0f );
-	idVec3		impulse = direction * scale;
-	if ( g_gravity.GetFloat( ) > 0.0f ) {
-		impulse.x *= 0.8f;
-		impulse.y *= 0.8f;
-		impulse.z *= 1.5f;
-	}
-	const idVec3 previous = receiver.GetPhysics( )->GetLinearVelocity( );
-	idVec3		 velocity = previous + impulse;
-	velocity.z			  = Max( velocity.z, strength );
-	receiver.GetPhysics( )->SetLinearVelocity( velocity );
-	receiver.spawnArgs.SetInt( "forcePushTime", gameLocal.time + 600 );
-	const int hold = idMath::ClampInt( 50, 200, int( strength * 2 ) );
-	if ( receiver.IsType( idPlayer::Type ) ) {
-		idPlayer &player = static_cast<idPlayer &>( receiver );
-		static_cast<idPhysics_Player *>( player.GetPlayerPhysics( ) )->SetKnockBack( hold );
-		const idAnimBlend &legs	   = *player.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS );
-		const char		  *legPose = legs.AnimFullName( );
-		if ( player.health > 0 && player.weapon && player.weapon->IsType( jkxWeaponSaber::Type ) &&
-			 !jkx::SpinFlipOrRollPose( legPose ) && !jk2::InKnockdown( legs, gameLocal.time ) ) {
-			const bool	strong = ( !pull && strength > 150.0f ) || !idStr::Icmp( caster.GetEntityDefName( ), "desann" );
-			const char *clip;
-			if ( !strong && ( player.spawnArgs.GetInt( pull ? "force_pull_level" : "force_push_level" ) > 1 ||
-							  g_skill.GetInteger( ) == 0 ) ) {
-				clip = jk2::RandomInteger( gameLocal.random, 2 ) ? "BOTH_PAIN3" : "BOTH_PAIN2";
-			} else if ( jk2::CrouchPose( legPose ) ) {
-				clip = "BOTH_KNOCKDOWN4";
-			} else {
-				const idVec3 facing		  = idAngles( 0, player.viewAngles.yaw, 0 ).ToForward( );
-				const idVec3 casterFacing = idAngles( 0, caster.viewAxis[ 0 ].ToYaw( ), 0 ).ToForward( );
-				const bool	 faceDown	  = ( casterFacing * facing > 0.2f ) != pull;
-				clip = faceDown ? "BOTH_KNOCKDOWN3" : strong ? "BOTH_KNOCKDOWN2" : "BOTH_KNOCKDOWN1";
-			}
-			static_cast<jkxWeaponSaber *>( player.weapon )->PlayThrowReaction( clip );
-		}
-	} else if ( receiver.spawnArgs.GetInt( "dodgeMoveUntil" ) <= gameLocal.time ) {
-		receiver.spawnArgs.SetInt( "dodgeMoveUntil", gameLocal.time + hold );
-	}
-	if ( DebugActions( ) ) {
-		gameLocal.Printf( "JEDI_THROW_VELOCITY t=%d actor=%s pull=%d rank=%d distance=%.3f strength=%.3f before=%s "
-						  "impulse=%s after=%s\n",
-						  gameLocal.time, receiver.GetName( ), int( pull ), rank, distance, strength,
-						  previous.ToString( 3 ), impulse.ToString( 3 ),
-						  receiver.GetPhysics( )->GetLinearVelocity( ).ToString( 3 ) );
-	}
-}
-
 bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 	const forceMove_t &powerDef = forceMoves[ power ];
 	const int		   now		= gameLocal.time;

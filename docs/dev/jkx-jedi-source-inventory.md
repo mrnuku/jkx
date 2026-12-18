@@ -311,7 +311,7 @@ Definitions in the retail decision unit, JKX actor implementation and inline tac
 - [`PlayThrowResistance`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::PlayThrowResistance")
 - [`ReactToProtectedThrowTargets`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::ReactToProtectedThrowTargets")
 - [`ReceiveForceThrow`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::ReceiveForceThrow")
-- [`ApplyThrowVelocity`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::ApplyThrowVelocity")
+- [`ApplyThrowVelocity`](../../src/game/jkx/ai/NPC.cpp "jkxNPC::ApplyThrowVelocity")
 - [`StartForcePower`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::StartForcePower")
 - [`ReleaseGripTarget`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::ReleaseGripTarget")
 - [`EndForceChannel`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::EndForceChannel")
