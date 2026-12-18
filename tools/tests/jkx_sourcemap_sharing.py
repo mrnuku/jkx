@@ -94,6 +94,18 @@ class SharingTests(unittest.TestCase):
         self.review(["jk3mp"])
         self.assertIn("no confirmed decision in 1", multiplayer_line())
 
+    def test_variant_participation_follows_reviewed_callers(self):
+        self.review(["jk2sp", "jk3sp", "jk3mp"])
+        lines = sharing.summary(sharing.inventory(self.data), ["player"])
+        self.assertIn("| JK2SP | 1 | 1 | 0 | 0 |", lines)
+        self.assertIn("| JK3SP | 1 | 1 | 0 | 0 |", lines)
+        self.assertIn("| JK3MP | 1 | 0 | 1 | 0 |", lines)
+        self.assertIn("| JK2MP | 0 | 0 | 0 | 0 |", lines)
+        sharing.review(self.data, self.report, "player.test.mp", 1, ["jk3mp"], "Gate", "file.md#gate")
+        self.assertIn("| JK3MP | 2 | 0 | 1 | 1 |", sharing.summary(sharing.inventory(self.data), ["player"]))
+        sharing.review(self.data, self.report, "player.test.mp", 1, None, "Gate", "file.md#gate", inactive=True)
+        self.assertIn("| JK3MP | 1 | 0 | 1 | 0 |", sharing.summary(sharing.inventory(self.data), ["player"]))
+
     def test_same_text_elsewhere_and_unavailable(self):
         d = self.links[1]["jkx"][0]["descriptor"]
         d["line"] += 1

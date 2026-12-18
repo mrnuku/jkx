@@ -371,6 +371,17 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Vehicle | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 21 | 0 | 0 | 0 | 0 |
 | Total | 645 | 700 | 430 | 1 | 17 | 98 | 16 | 301 | 114 | 16 | 7 | 199 |
 
+### Sharing by variant
+
+Each active target counts once per participating variant. The same-mode column counts decisions also executed by the other title in that mode, including four-way decisions. Other sharing requires a different mode without that counterpart. Inactive and pending reviews contribute to neither the rows nor their totals.
+
+| Variant | Active targets | Same mode across titles | Other sharing | This variant only |
+|---|---:|---:|---:|---:|
+| JK2SP | 1,457 | 1,357 | 2 | 98 |
+| JK2MP | 1,102 | 1,079 | 7 | 16 |
+| JK3SP | 1,678 | 1,357 | 20 | 301 |
+| JK3MP | 1,216 | 1,079 | 23 | 114 |
+
 ### Candidate overlap
 
 The local `.tmp/sourcemap/sharing.json` queue groups exact clangd ranges and lists each mapping, target number and applicable variants. A common address alone cannot establish shared behavior. Only resolved, non-provisional ranges enter the counts below.

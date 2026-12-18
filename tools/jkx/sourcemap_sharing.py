@@ -45,6 +45,7 @@ def inventory(register):
 
 def summary(rows, areas):
     counts = defaultdict(Counter)
+    participation = defaultdict(Counter)
     candidates = Counter()
     remaining = Counter()
     reviewed = Counter()
@@ -65,6 +66,13 @@ def summary(rows, areas):
                 modes[category]["all" if all(shared) else "mixed" if any(shared) else "none"] += 1
         for decision in row["decisions"]:
             counts[decision["subsystem"]][decision["scope"]] += 1
+            if decision["scope"] == "pending":
+                continue
+            variants = decision["review"]["variants"]
+            for variant in variants:
+                # Three-variant reviews can include a same-mode pair and a third participant.
+                paired = any(v != variant and v[-2:] == variant[-2:] for v in variants)
+                participation[variant]["paired" if paired else "other" if len(variants) > 1 else "single"] += 1
     columns = ["common", "sp", "mp", "jk2", "jk3", *blocks.VARIANTS, "other", "inactive", "pending"]
     lines = ["## Implementation sharing", "",
              "Each JKX target has an independent review of which variants execute its decision. "
@@ -80,6 +88,17 @@ def summary(rows, areas):
     for name in [*areas, "total"]:
         values = total if name == "total" else counts[name]
         lines.append(f"| {name.title()} | " + " | ".join(str(values[k]) for k in columns) + " |")
+    lines.extend(["", "### Sharing by variant", "",
+                  "Each active target counts once per participating variant. The same-mode column counts "
+                  "decisions also executed by the other title in that mode, including four-way decisions. "
+                  "Other sharing requires a different mode without that counterpart. Inactive and pending "
+                  "reviews contribute to neither the rows nor their totals.", "",
+                  "| Variant | Active targets | Same mode across titles | Other sharing | This variant only |",
+                  "|---|---:|---:|---:|---:|"])
+    for variant in blocks.VARIANTS:
+        values = participation[variant]
+        lines.append(f"| {variant.upper()} | {values.total():,} | {values['paired']:,} | "
+                     f"{values['other']:,} | {values['single']:,} |")
     lines.extend(["", "### Candidate overlap", "",
                   "The local `.tmp/sourcemap/sharing.json` queue groups exact clangd ranges and lists each mapping, "
                   "target number and applicable variants. A common address alone cannot establish shared behavior. "
