@@ -155758,7 +155758,7 @@
           ],
           "decisionOwner": "JKX",
           "classification": "exclusive",
-          "notes": "JKX maps actor aliases, script callbacks and death counters onto Q4 activation.",
+          "notes": "JKX maps actor aliases, script callbacks and death counters onto Q4 activation. Staged ja03 played through the native movie event in 7201 ms. See Yavin checkpoints 2026-12-15.",
           "status": {
             "bindings": "implemented",
             "puzzle": "implemented",

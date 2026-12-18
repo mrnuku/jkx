@@ -12,6 +12,11 @@ from convert_yavin import PROFILE, RUNTIME, map_dependencies, native_run, scene_
 
 def check_bindings(maps):
     script = (maps / "yavin1b.script").read_text(encoding="ascii")
+    game = maps.parents[1]
+    movies = (game / "def/jk3_opening_movies.def").read_text(encoding="ascii")
+    for movie in re.findall(r'sys\.jkxVideoPlay\( "(jk3_\w+)"', script):
+        if f"entityDef video_{movie}\n" not in movies or not (game / f"video/jk3/{movie[4:]}.roq").is_file():
+            raise ValueError(f"Unbound Yavin movie {movie}")
     rows = map_dependencies("yavin1b", maps, scene_entities("yavin1b", maps))
     functions = Counter(re.findall(r"^void (\w+)\( entity owner \)", script, re.M))
     aliases = set()

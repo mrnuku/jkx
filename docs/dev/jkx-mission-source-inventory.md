@@ -446,6 +446,8 @@ The original in-place walk turned Jaden toward xtra_jaden_nav1 but timed out at 
 
 #### Yavin checkpoints 2026-12-15
 
+2026-12-18 follow-up. Runner 230 requests ja03 during the outro. The native Academy export now includes its material, duration and RoQ, also when upgrading an existing three-movie receipt. A muted Vulkan event test on Yavin1b logged normal completion at 7201 ms for 216 frames at 30 Hz. Audio content and full scene timing were not evaluated.
+
 Tested the staged Release runtime with muted sound output and cinematics enabled. The opening fixture took intro_skip into Yavin1b with the companion present. The saber tree fixture cut both trees and confirmed rotations (-77 0 0) and (-77 -45 0) on reload.
 
 The crossing fixture places Rosh at the takeoff marker and activates runner 221. He jumped and reached afterland1. Calling the fall script alone left the intact damage brush blocking him. The regression test now cuts brush 326 with player input before publishing the player crossing via runner 209. Rosh reached roshJumpNav2, roshLandNav2 and roshLandNav3 in order, ending near (-1880 2302 710). Usables 85 and 89 went from contents 0 to 1. This verifies the scripted route independently of the player's trigger traversal.
