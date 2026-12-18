@@ -1045236,10 +1045236,10 @@
           "source": [
             "game/g_mover.c:Blocked_Door"
           ],
-          "notes": "Deal with a blocking entity before deciding crush damage or reversal. SP keys can be protected. idDoor::Event_TeamBlocked is available in Q4. The Outcast arena path skips both campaign runner creation and Academy scenery. Confirm a live arena receiver before assigning this decision.",
+          "notes": "Deal with a blocking entity before deciding crush damage or reversal. SP keys can be protected. ReadMultiplayerArena does not emit this receiver. Outcast arenas skip both the jk2-runners import and the Academy scenery branch (Q3Convert.cpp, world export). idDoor::Event_TeamBlocked is available in Q4.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "blocked"
           }
         },
         "jk3sp": {
@@ -1046454,10 +1046454,10 @@
           "source": [
             "game/g_mover.c:Touch_DoorTrigger"
           ],
-          "notes": "Door activation eligibility precedes binary mover travel and reversal. idDoor::Event_Touch is available in Q4. The Outcast arena path skips both campaign runner creation and Academy scenery. Confirm a live arena receiver before assigning this decision.",
+          "notes": "Door activation eligibility precedes binary mover travel and reversal. ReadMultiplayerArena does not emit this receiver. Outcast arenas skip both the jk2-runners import and the Academy scenery branch (Q3Convert.cpp, world export). idDoor::Event_Touch is available in Q4.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "blocked"
           }
         },
         "jk3sp": {
@@ -1047138,10 +1047138,10 @@
           "source": [
             "game/g_mover.c:Think_SpawnNewDoorTrigger"
           ],
-          "notes": "Construct the touch region from the linked brush extents and resolve its owner through the team master. idDoor::Event_SpawnDoorTrigger is available in Q4. The Outcast arena path skips both campaign runner creation and Academy scenery. Confirm a live arena receiver before assigning this decision.",
+          "notes": "Construct the touch region from the linked brush extents and resolve its owner through the team master. ReadMultiplayerArena does not emit this receiver. Outcast arenas skip both the jk2-runners import and the Academy scenery branch (Q3Convert.cpp, world export). idDoor::Event_SpawnDoorTrigger is available in Q4.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "blocked"
           }
         },
         "jk3sp": {
@@ -1048311,15 +1048311,19 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "missing",
+              "notes": "ReadMultiplayerArena has no gametype_item spawn path to apply the level team filter and override individual item teams. Siege items follow separate rules.",
+              "evidence": "jkx-world-source-inventory.md#implementation-world-gametype-item"
+            }
           },
           "source": [
             "game/g_spawn.c:SP_gametype_item"
           ],
-          "notes": "Gate a named game-type item by team during map initialization. Trace Siege objective item import and team validation back to gametype_item specifically. An item with a team key alone does not establish this path.",
+          "notes": "Gate a named game-type item by team during map initialization. ReadMultiplayerArena has no gametype_item spawn path to apply the level team filter and override individual item teams. Siege items follow separate rules.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "missing"
           }
         }
       }
@@ -1050545,10 +1050549,10 @@
             "game/g_trigger.c:SP_trigger_hurt",
             "game/g_trigger.c:hurt_use"
           ],
-          "notes": "Apply periodic touch damage and manage enable and reset timing. Verify the arena actually emits trigger_hurt for the Outcast server before crediting the native damage callback.",
+          "notes": "Apply periodic touch damage and manage enable and reset timing. ReadMultiplayerArena does not emit this receiver. Outcast arenas skip both the jk2-runners import and the Academy scenery branch (Q3Convert.cpp, world export). No trigger_hurt enters the native damage callback.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "blocked"
           }
         },
         "jk3sp": {
@@ -1051732,7 +1051736,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "missing",
+              "notes": "Neither the campaign runner filter nor ReadAcademyScenery binds target_laser. The fixed beam path imports different entities and cannot toggle a target_laser trace.",
+              "evidence": "jkx-world-source-inventory.md#implementation-world-laser"
+            }
           },
           "source": [
             "game/g_target.cpp:SP_target_laser",
@@ -1051742,10 +1051750,10 @@
             "game/g_target.cpp:target_laser_think",
             "game/g_target.cpp:target_laser_use"
           ],
-          "notes": "Toggle a continuous laser and evaluate target or obstruction each think. jkxFixedBeam handles converted beam effects. Trace a target_laser source to that owner before attributing continuous damage and obstruction behavior.",
+          "notes": "Toggle a continuous laser and evaluate target or obstruction each think. Neither the campaign runner filter nor ReadAcademyScenery binds target_laser. The fixed beam path imports different entities and cannot toggle a target_laser trace.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "missing"
           }
         },
         "jk2mp": {
@@ -1051753,7 +1051761,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "missing",
+              "notes": "Neither the campaign runner filter nor ReadAcademyScenery binds target_laser. The fixed beam path imports different entities and cannot toggle a target_laser trace.",
+              "evidence": "jkx-world-source-inventory.md#implementation-world-laser"
+            }
           },
           "source": [
             "game/g_target.c:SP_target_laser",
@@ -1051763,10 +1051775,10 @@
             "game/g_target.c:target_laser_think",
             "game/g_target.c:target_laser_use"
           ],
-          "notes": "Toggle a continuous laser and evaluate target or obstruction each think. jkxFixedBeam handles converted beam effects. Trace a target_laser source to that owner before attributing continuous damage and obstruction behavior.",
+          "notes": "Toggle a continuous laser and evaluate target or obstruction each think. Neither the campaign runner filter nor ReadAcademyScenery binds target_laser. The fixed beam path imports different entities and cannot toggle a target_laser trace.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "missing"
           }
         },
         "jk3sp": {
@@ -1051774,7 +1051786,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "missing",
+              "notes": "Neither the campaign runner filter nor ReadAcademyScenery binds target_laser. The fixed beam path imports different entities and cannot toggle a target_laser trace.",
+              "evidence": "jkx-world-source-inventory.md#implementation-world-laser"
+            }
           },
           "source": [
             "game/g_target.cpp:SP_target_laser",
@@ -1051784,10 +1051800,10 @@
             "game/g_target.cpp:target_laser_think",
             "game/g_target.cpp:target_laser_use"
           ],
-          "notes": "Toggle a continuous laser and evaluate target or obstruction each think. jkxFixedBeam handles converted beam effects. Trace a target_laser source to that owner before attributing continuous damage and obstruction behavior.",
+          "notes": "Toggle a continuous laser and evaluate target or obstruction each think. Neither the campaign runner filter nor ReadAcademyScenery binds target_laser. The fixed beam path imports different entities and cannot toggle a target_laser trace.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "missing"
           }
         },
         "jk3mp": {
@@ -1051795,7 +1051811,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "missing",
+              "notes": "Neither the campaign runner filter nor ReadAcademyScenery binds target_laser. The fixed beam path imports different entities and cannot toggle a target_laser trace.",
+              "evidence": "jkx-world-source-inventory.md#implementation-world-laser"
+            }
           },
           "source": [
             "game/g_target.c:SP_target_laser",
@@ -1051805,10 +1051825,10 @@
             "game/g_target.c:target_laser_think",
             "game/g_target.c:target_laser_use"
           ],
-          "notes": "Toggle a continuous laser and evaluate target or obstruction each think. jkxFixedBeam handles converted beam effects. Trace a target_laser source to that owner before attributing continuous damage and obstruction behavior.",
+          "notes": "Toggle a continuous laser and evaluate target or obstruction each think. Neither the campaign runner filter nor ReadAcademyScenery binds target_laser. The fixed beam path imports different entities and cannot toggle a target_laser trace.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "missing"
           }
         }
       }
@@ -1059188,10 +1059208,10 @@
             "game/g_mover.c:G_TransposeMatrix",
             "game/g_mover.c:G_TryPushingEntity"
           ],
-          "notes": "Transform carried entities and roll back failed team movement on obstruction. idEntity::RunPhysics is available in Q4. The Outcast arena path skips both campaign runner creation and Academy scenery. Confirm a live arena receiver before assigning this decision.",
+          "notes": "Transform carried entities and roll back failed team movement on obstruction. ReadMultiplayerArena does not emit this receiver. Outcast arenas skip both the jk2-runners import and the Academy scenery branch (Q3Convert.cpp, world export). idEntity::RunPhysics is available in Q4.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "blocked"
           }
         },
         "jk3sp": {
@@ -1061302,10 +1061322,10 @@
           "source": [
             "game/g_mover.c:Think_BeginMoving"
           ],
-          "notes": "Switch a delayed mover to active travel and choose its trajectory mode. SetMoverState can launch linear motion. Verify the actual delayed begin callback and trajectory choice for authored movers before assigning the Raven start rule.",
+          "notes": "Switch a delayed mover to active travel and choose its trajectory mode. ReadMultiplayerArena does not emit this receiver. Outcast arenas skip both the jk2-runners import and the Academy scenery branch (Q3Convert.cpp, world export). SetMoverState can launch linear motion.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "blocked"
           }
         },
         "jk3sp": {
@@ -1061383,10 +1061403,10 @@
           "source": [
             "game/g_mover.c:Think_MatchTeam"
           ],
-          "notes": "Initialize mover trajectory and synchronize linked members with the master state. idMover_Binary::MatchActivateTeam is available in Q4. The Outcast arena path skips both campaign runner creation and Academy scenery. Confirm a live arena receiver before assigning this decision.",
+          "notes": "Initialize mover trajectory and synchronize linked members with the master state. ReadMultiplayerArena does not emit this receiver. Outcast arenas skip both the jk2-runners import and the Academy scenery branch (Q3Convert.cpp, world export). idMover_Binary::MatchActivateTeam is available in Q4.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "blocked"
           }
         },
         "jk3sp": {
@@ -1061667,10 +1061687,10 @@
           "source": [
             "game/g_main.c:G_FindTeams"
           ],
-          "notes": "Level setup chains same-team movers and assigns their master before coordinated movement. idMover_Binary::JoinActivateTeam is available in Q4. The Outcast arena path skips both campaign runner creation and Academy scenery. Confirm a live arena receiver before assigning this decision.",
+          "notes": "Level setup chains same-team movers and assigns their master before coordinated movement. ReadMultiplayerArena does not emit this receiver. Outcast arenas skip both the jk2-runners import and the Academy scenery branch (Q3Convert.cpp, world export). idMover_Binary::JoinActivateTeam is available in Q4.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "blocked"
           }
         },
         "jk3sp": {
@@ -1061863,7 +1061883,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "partial",
+              "notes": "NavGoalSize converts widths 16/8/4/2/1 into info_map_marker with radius. ReachedGoal passes the hull to NavGoalOverlapsAt (4d4b1a630). Goal-facing parity remains unverified.",
+              "evidence": "jkx-world-source-inventory.md#implementation-world-nav-markers"
+            }
           },
           "source": [
             "game/g_nav.cpp:SP_waypoint",
@@ -1061876,11 +1061900,13 @@
             "game/g_nav.cpp:waypoint_getRadius",
             "game/g_nav.cpp:waypoint_testDirection"
           ],
-          "notes": "Configure waypoint radius, direction and goal size from spawn class. Separate waypoint_navgoal size and facing from MP route waypoints. Verify each spawn-class radius and goal consumer before assigning gameplay credit.",
-          "classification": "unresolved",
+          "notes": "Configure waypoint radius, direction and goal size from spawn class. NavGoalSize converts widths 16/8/4/2/1 into info_map_marker with radius. ReachedGoal passes the hull to NavGoalOverlapsAt (4d4b1a630). Goal-facing parity remains unverified.",
+          "classification": "specialized",
           "status": {
-            "rule": "open"
-          }
+            "rule": "partial"
+          },
+          "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::NavGoalOverlapsAt",
+          "decisionOwner": "JKX"
         },
         "jk2mp": {
           "reference": "jkx-world-source-inventory.md#scope-world-nav-markers",
@@ -1061902,7 +1061928,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "partial",
+              "notes": "NavGoalSize converts widths 16/8/4/2/1 into info_map_marker with radius. ReachedGoal passes the hull to NavGoalOverlapsAt (4d4b1a630). Goal-facing parity remains unverified.",
+              "evidence": "jkx-world-source-inventory.md#implementation-world-nav-markers"
+            }
           },
           "source": [
             "game/g_nav.cpp:SP_waypoint",
@@ -1061911,11 +1061941,13 @@
             "game/g_nav.cpp:waypoint_getRadius",
             "game/g_nav.cpp:waypoint_testDirection"
           ],
-          "notes": "Configure waypoint radius, direction and goal size from spawn class. Separate waypoint_navgoal size and facing from MP route waypoints. Verify each spawn-class radius and goal consumer before assigning gameplay credit.",
-          "classification": "unresolved",
+          "notes": "Configure waypoint radius, direction and goal size from spawn class. NavGoalSize converts widths 16/8/4/2/1 into info_map_marker with radius. ReachedGoal passes the hull to NavGoalOverlapsAt (4d4b1a630). Goal-facing parity remains unverified.",
+          "classification": "specialized",
           "status": {
-            "rule": "open"
-          }
+            "rule": "partial"
+          },
+          "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::NavGoalOverlapsAt",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "reference": "jkx-world-source-inventory.md#implementation-world-nav-markers",
@@ -1061941,7 +1061973,242 @@
             "rule": "open"
           }
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "world",
+          "responsibility": "nav-markers",
+          "id": "world.nav-markers.sp.owner1",
+          "mode": "sp",
+          "label": "Size and orient navigation goal markers in jkxNPC::NavGoalOverlapsAt",
+          "relationship": "specialized",
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/ai/NPC.cpp:jkxNPC::NavGoalOverlapsAt",
+              "descriptor": {
+                "file": "src/game/jkx/ai/NPC.cpp",
+                "function": "jkxNPC::NavGoalOverlapsAt",
+                "usr": "c:@S@jkxNPC@F@NavGoalOverlapsAt#&1$@S@idPhysics#&1$@S@idEntity#&1$@S@idVec3#S",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 3019,
+                "column": 1,
+                "endLine": 3029,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "6b765487cef82d83218112fcf16d4841ea84922a275913250ea3c6fdc64253f0",
+                "structure": "4ce8b1e75c95c8e4c7681f1911cb2c8493b32d6bdceeb000cfa09becbe14a0f0",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "GetOrigin",
+                    "usr": "c:@S@idPhysics@F@GetOrigin#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "goal",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetFloat",
+                    "usr": "c:@S@idDict@F@GetFloat#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "goal",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "radius",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "LengthSqr",
+                    "usr": "c:@S@idVec3@F@LengthSqr#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator-",
+                    "usr": "c:@S@idVec3@F@operator-#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "point",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "origin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Square",
+                    "usr": "c:@FT@>1#TSquare#t0.0#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "radius",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetFloat",
+                    "usr": "c:@S@idDict@F@GetFloat#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "goal",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Expand",
+                    "usr": "c:@S@idBounds@F@Expand#f#1"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idBounds",
+                    "usr": "c:@S@idBounds"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "point",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "width",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "width",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Translate",
+                    "usr": "c:@S@idBounds@F@Translate#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetAbsBounds",
+                    "usr": "c:@S@idPhysics@F@GetAbsBounds#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "physics",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator-",
+                    "usr": "c:@S@idVec3@F@operator-#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "origin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetOrigin",
+                    "usr": "c:@S@idPhysics@F@GetOrigin#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "physics",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IntersectsBounds",
+                    "usr": "c:@S@idBounds@F@IntersectsBounds#&1$@S@idBounds#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actorBounds",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "bounds",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ],
+          "jk2": [
+            {
+              "symbol": "game/g_nav.cpp:SP_waypoint"
+            },
+            {
+              "symbol": "game/g_nav.cpp:SP_waypoint_navgoal"
+            },
+            {
+              "symbol": "game/g_nav.cpp:SP_waypoint_navgoal_1"
+            },
+            {
+              "symbol": "game/g_nav.cpp:SP_waypoint_navgoal_2"
+            },
+            {
+              "symbol": "game/g_nav.cpp:SP_waypoint_navgoal_4"
+            },
+            {
+              "symbol": "game/g_nav.cpp:SP_waypoint_navgoal_8"
+            },
+            {
+              "symbol": "game/g_nav.cpp:SP_waypoint_small"
+            },
+            {
+              "symbol": "game/g_nav.cpp:waypoint_getRadius"
+            },
+            {
+              "symbol": "game/g_nav.cpp:waypoint_testDirection"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/g_nav.cpp:SP_waypoint"
+            },
+            {
+              "symbol": "game/g_nav.cpp:SP_waypoint_navgoal"
+            },
+            {
+              "symbol": "game/g_nav.cpp:SP_waypoint_small"
+            },
+            {
+              "symbol": "game/g_nav.cpp:waypoint_getRadius"
+            },
+            {
+              "symbol": "game/g_nav.cpp:waypoint_testDirection"
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "world.origin-marker",
@@ -1065350,15 +1065617,19 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "missing",
+              "notes": "jkxPortableSentry registers no activation callback. Its Think loop runs after deployment without the pas_use switch that suspends and resumes sentry thinking.",
+              "evidence": "jkx-world-source-inventory.md#implementation-world-portable-use"
+            }
           },
           "source": [
             "game/g_turret.cpp:pas_use"
           ],
-          "notes": "Respond to direct use of a deployed portable sentry. Verify the deployed sentry's use event and ownership checks. Deployment and automated firing alone do not account for pas_use.",
+          "notes": "Respond to direct use of a deployed portable sentry. jkxPortableSentry registers no activation callback. Its Think loop runs after deployment without the pas_use switch that suspends and resumes sentry thinking.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "missing"
           }
         },
         "jk2mp": {
@@ -1065381,15 +1065652,19 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "missing",
+              "notes": "jkxPortableSentry registers no activation callback. Its Think loop runs after deployment without the pas_use switch that suspends and resumes sentry thinking.",
+              "evidence": "jkx-world-source-inventory.md#implementation-world-portable-use"
+            }
           },
           "source": [
             "game/g_turret.cpp:pas_use"
           ],
-          "notes": "Respond to direct use of a deployed portable sentry. Verify the deployed sentry's use event and ownership checks. Deployment and automated firing alone do not account for pas_use.",
+          "notes": "Respond to direct use of a deployed portable sentry. jkxPortableSentry registers no activation callback. Its Think loop runs after deployment without the pas_use switch that suspends and resumes sentry thinking.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "missing"
           }
         },
         "jk3mp": {
@@ -1065422,7 +1065697,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "missing",
+              "notes": "BindWorldMirror explicitly rejects a matching misc_portal_surface with a nonempty target. The conversion retains reflections without selecting a remote camera or cycling its aim.",
+              "evidence": "jkx-world-source-inventory.md#implementation-world-portal-camera"
+            }
           },
           "source": [
             "game/g_misc.cpp:SP_misc_portal_camera",
@@ -1065433,10 +1065712,10 @@
             "game/g_misc.cpp:misc_portal_use",
             "game/g_misc.cpp:setCamera"
           ],
-          "notes": "Resolve portal endpoints and select or cycle the viewed camera. BindWorldMirror checks selected portal surfaces. Confirm remote camera endpoint selection and cycling separately from reflections.",
+          "notes": "Resolve portal endpoints and select or cycle the viewed camera. BindWorldMirror explicitly rejects a matching misc_portal_surface with a nonempty target. The conversion retains reflections without selecting a remote camera or cycling its aim.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "missing"
           }
         },
         "jk2mp": {
@@ -1065444,17 +1065723,21 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "missing",
+              "notes": "BindWorldMirror explicitly rejects a matching misc_portal_surface with a nonempty target. The conversion retains reflections without selecting a remote camera or cycling its aim.",
+              "evidence": "jkx-world-source-inventory.md#implementation-world-portal-camera"
+            }
           },
           "source": [
             "game/g_misc.c:SP_misc_portal_camera",
             "game/g_misc.c:SP_misc_portal_surface",
             "game/g_misc.c:locateCamera"
           ],
-          "notes": "Resolve portal endpoints and select or cycle the viewed camera. BindWorldMirror checks selected portal surfaces. Confirm remote camera endpoint selection and cycling separately from reflections.",
+          "notes": "Resolve portal endpoints and select or cycle the viewed camera. BindWorldMirror explicitly rejects a matching misc_portal_surface with a nonempty target. The conversion retains reflections without selecting a remote camera or cycling its aim.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "missing"
           }
         },
         "jk3sp": {
@@ -1065462,7 +1065745,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "missing",
+              "notes": "BindWorldMirror explicitly rejects a matching misc_portal_surface with a nonempty target. The conversion retains reflections without selecting a remote camera or cycling its aim.",
+              "evidence": "jkx-world-source-inventory.md#implementation-world-portal-camera"
+            }
           },
           "source": [
             "game/g_misc.cpp:SP_misc_portal_camera",
@@ -1065473,10 +1065760,10 @@
             "game/g_misc.cpp:misc_portal_use",
             "game/g_misc.cpp:setCamera"
           ],
-          "notes": "Resolve portal endpoints and select or cycle the viewed camera. BindWorldMirror checks selected portal surfaces. Confirm remote camera endpoint selection and cycling separately from reflections.",
+          "notes": "Resolve portal endpoints and select or cycle the viewed camera. BindWorldMirror explicitly rejects a matching misc_portal_surface with a nonempty target. The conversion retains reflections without selecting a remote camera or cycling its aim.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "missing"
           }
         },
         "jk3mp": {
@@ -1065484,17 +1065771,21 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "missing",
+              "notes": "BindWorldMirror explicitly rejects a matching misc_portal_surface with a nonempty target. The conversion retains reflections without selecting a remote camera or cycling its aim.",
+              "evidence": "jkx-world-source-inventory.md#implementation-world-portal-camera"
+            }
           },
           "source": [
             "game/g_misc.c:SP_misc_portal_camera",
             "game/g_misc.c:SP_misc_portal_surface",
             "game/g_misc.c:locateCamera"
           ],
-          "notes": "Resolve portal endpoints and select or cycle the viewed camera. BindWorldMirror checks selected portal surfaces. Confirm remote camera endpoint selection and cycling separately from reflections.",
+          "notes": "Resolve portal endpoints and select or cycle the viewed camera. BindWorldMirror explicitly rejects a matching misc_portal_surface with a nonempty target. The conversion retains reflections without selecting a remote camera or cycling its aim.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "missing"
           }
         }
       }
@@ -1065740,17 +1066031,21 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "missing",
+              "notes": "The converter never maps target_random into a native target group. Event_RandomTarget alone cannot choose an authored target on activation.",
+              "evidence": "jkx-world-source-inventory.md#implementation-world-random-target"
+            }
           },
           "source": [
             "game/g_target.cpp:SP_target_random",
             "game/g_target.cpp:target_random_use",
             "game/g_utils.cpp:G_PickTarget"
           ],
-          "notes": "Randomly select among linked target recipients. Choose among matching target names and handle missing destinations before entity-specific activation. Native Event_RandomTarget is available. Verify that authored target_random entities reach it with the correct alias set.",
+          "notes": "Randomly select among linked target recipients. Choose among matching target names and handle missing destinations before entity-specific activation. The converter never maps target_random into a native target group. Event_RandomTarget alone cannot choose an authored target on activation.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "missing"
           }
         },
         "jk2mp": {
@@ -1065758,15 +1066053,19 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "missing",
+              "notes": "The converter never maps target_random into a native target group. Event_RandomTarget alone cannot choose an authored target on activation.",
+              "evidence": "jkx-world-source-inventory.md#implementation-world-random-target"
+            }
           },
           "source": [
             "game/g_utils.c:G_PickTarget"
           ],
-          "notes": "Choose among matching target names and handle missing destinations before entity-specific activation. Native Event_RandomTarget is available. Verify that authored target_random entities reach it with the correct alias set.",
+          "notes": "Choose among matching target names and handle missing destinations before entity-specific activation. The converter never maps target_random into a native target group. Event_RandomTarget alone cannot choose an authored target on activation.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "missing"
           }
         },
         "jk3sp": {
@@ -1065774,17 +1066073,21 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "missing",
+              "notes": "The converter never maps target_random into a native target group. Event_RandomTarget alone cannot choose an authored target on activation.",
+              "evidence": "jkx-world-source-inventory.md#implementation-world-random-target"
+            }
           },
           "source": [
             "game/g_target.cpp:SP_target_random",
             "game/g_target.cpp:target_random_use",
             "game/g_utils.cpp:G_PickTarget"
           ],
-          "notes": "Randomly select among linked target recipients. Choose among matching target names and handle missing destinations before entity-specific activation. Native Event_RandomTarget is available. Verify that authored target_random entities reach it with the correct alias set.",
+          "notes": "Randomly select among linked target recipients. Choose among matching target names and handle missing destinations before entity-specific activation. The converter never maps target_random into a native target group. Event_RandomTarget alone cannot choose an authored target on activation.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "missing"
           }
         },
         "jk3mp": {
@@ -1065792,17 +1066095,21 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "missing",
+              "notes": "The converter never maps target_random into a native target group. Event_RandomTarget alone cannot choose an authored target on activation.",
+              "evidence": "jkx-world-source-inventory.md#implementation-world-random-target"
+            }
           },
           "source": [
             "game/g_target.c:SP_target_random",
             "game/g_target.c:target_random_use",
             "game/g_utils.c:G_PickTarget"
           ],
-          "notes": "Randomly select among linked target recipients. Choose among matching target names and handle missing destinations before entity-specific activation. Native Event_RandomTarget is available. Verify that authored target_random entities reach it with the correct alias set.",
+          "notes": "Randomly select among linked target recipients. Choose among matching target names and handle missing destinations before entity-specific activation. The converter never maps target_random into a native target group. Event_RandomTarget alone cannot choose an authored target on activation.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "missing"
           }
         }
       }
@@ -1067034,7 +1067341,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "missing",
+              "notes": "The placed scenery and actor import paths do not admit misc_model_ghoul and its world-model defaults or animation requests.",
+              "evidence": "jkx-world-source-inventory.md#implementation-world-skeletal-model"
+            }
           },
           "source": [
             "game/g_misc_model.cpp:SP_misc_model_ghoul",
@@ -1067042,10 +1067353,10 @@
             "game/g_misc_model.cpp:SetMiscModelModels",
             "game/g_misc_model.cpp:set_MiscAnim"
           ],
-          "notes": "Initialize Ghoul2 map models and their animation data separately from class lookup. Converted cinematic actors have native animator state. Verify misc_model_ghoul world-model defaults independently from actor conversion.",
+          "notes": "Initialize Ghoul2 map models and their animation data separately from class lookup. The placed scenery and actor import paths do not admit misc_model_ghoul and its world-model defaults or animation requests.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "missing"
           }
         },
         "jk2mp": {
@@ -1067068,7 +1067379,11 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "missing",
+              "notes": "The placed scenery and actor import paths do not admit misc_model_ghoul and its world-model defaults or animation requests.",
+              "evidence": "jkx-world-source-inventory.md#implementation-world-skeletal-model"
+            }
           },
           "source": [
             "game/g_misc_model.cpp:SP_misc_model_ghoul",
@@ -1067076,10 +1067391,10 @@
             "game/g_misc_model.cpp:SetMiscModelModels",
             "game/g_misc_model.cpp:set_MiscAnim"
           ],
-          "notes": "Initialize Ghoul2 map models and their animation data separately from class lookup. Converted cinematic actors have native animator state. Verify misc_model_ghoul world-model defaults independently from actor conversion.",
+          "notes": "Initialize Ghoul2 map models and their animation data separately from class lookup. The placed scenery and actor import paths do not admit misc_model_ghoul and its world-model defaults or animation requests.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "missing"
           }
         },
         "jk3mp": {
@@ -1067232,10 +1067547,10 @@
             "game/g_target.c:SP_target_speaker",
             "game/g_target.c:Use_Target_Speaker"
           ],
-          "notes": "Start or toggle configured positional audio. The activator override rejects multiplayer. Trace arena speaker conversion to native sound events before crediting team or global sound behavior.",
+          "notes": "Start or toggle configured positional audio. ReadMultiplayerArena does not emit this receiver. Outcast arenas skip both the jk2-runners import and the Academy scenery branch (Q3Convert.cpp, world export). The activator override rejects multiplayer.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "blocked"
           }
         },
         "jk3sp": {
@@ -1067753,10 +1068068,10 @@
           "source": [
             "game/g_mover.c:Touch_DoorTriggerSpectator"
           ],
-          "notes": "Permit spectator handling at door triggers separately from player opening. idDoor::Event_SpectatorTouch is available in Q4. The Outcast arena path skips both campaign runner creation and Academy scenery. Confirm a live arena receiver before assigning this decision.",
+          "notes": "Permit spectator handling at door triggers separately from player opening. ReadMultiplayerArena does not emit this receiver. Outcast arenas skip both the jk2-runners import and the Academy scenery branch (Q3Convert.cpp, world export). idDoor::Event_SpectatorTouch is available in Q4.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "blocked"
           }
         },
         "jk3sp": {
@@ -1068334,10 +1068649,10 @@
           "source": [
             "game/g_mover.c:SP_func_static"
           ],
-          "notes": "Toggle a static brush from its use callback. Check whether mutable func_static models reach Event_Activate. The scripted mover subset and immutable scenery have different ownership.",
+          "notes": "Toggle a static brush from its use callback. ReadMultiplayerArena does not emit this receiver. Outcast arenas skip both the jk2-runners import and the Academy scenery branch (Q3Convert.cpp, world export). The native Event_Activate path needs a mutable brush.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "blocked"
           }
         },
         "jk3sp": {
@@ -1068818,17 +1069133,23 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "partial",
+              "notes": "Kejim music02 and restart_music02 become cinematicMusic targets. Event_Activate checks s_shader and replaces the score cue or plays directly (e8c93c103). Other authored targets lack this binding.",
+              "evidence": "jkx-world-source-inventory.md#implementation-world-target-music"
+            }
           },
           "source": [
             "game/g_target.cpp:SP_target_play_music",
             "game/g_target.cpp:target_play_music_use"
           ],
-          "notes": "Use a map target to select authored playback directly, independently of scripted dynamic-music states. Kejim audio inventory includes target_play_music. Trace the emitted target into the score controller separately from startup music and scripted changes.",
-          "classification": "unresolved",
+          "notes": "Use a map target to select authored playback directly, independently of scripted dynamic-music states. Kejim music02 and restart_music02 become cinematicMusic targets. Event_Activate checks s_shader and replaces the score cue or plays directly (e8c93c103). Other authored targets lack this binding.",
+          "classification": "specialized",
           "status": {
-            "rule": "open"
-          }
+            "rule": "partial"
+          },
+          "owner": "src/game/jkx/jk2sp/script/CinematicMusic.cpp:jkxCinematicMusic::Event_Activate",
+          "decisionOwner": "JKX"
         },
         "jk2mp": {
           "reference": "jkx-world-source-inventory.md#scope-world-target-music",
@@ -1068850,16 +1069171,20 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "missing",
+              "notes": "jkxCinematicMusic::Event_Activate returns for multiplayer or a non-Outcast world. ReadAcademyScenery does not import target_play_music. Yavin startup music uses a separate score path.",
+              "evidence": "jkx-world-source-inventory.md#implementation-world-target-music"
+            }
           },
           "source": [
             "game/g_target.cpp:SP_target_play_music",
             "game/g_target.cpp:target_play_music_use"
           ],
-          "notes": "Use a map target to select authored playback directly, independently of scripted dynamic-music states. Kejim audio inventory includes target_play_music. Trace the emitted target into the score controller separately from startup music and scripted changes.",
+          "notes": "Use a map target to select authored playback directly, independently of scripted dynamic-music states. jkxCinematicMusic::Event_Activate returns for multiplayer or a non-Outcast world. ReadAcademyScenery does not import target_play_music. Yavin startup music uses a separate score path.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "missing"
           }
         },
         "jk3mp": {
@@ -1068867,19 +1069192,215 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "missing",
+              "notes": "jkxCinematicMusic::Event_Activate returns for multiplayer or a non-Outcast world. ReadAcademyScenery does not import target_play_music. Yavin startup music uses a separate score path.",
+              "evidence": "jkx-world-source-inventory.md#implementation-world-target-music"
+            }
           },
           "source": [
             "game/g_target.c:SP_target_play_music",
             "game/g_target.c:target_play_music_use"
           ],
-          "notes": "Set the server music configstring on activation and run the use behavior. Kejim audio inventory includes target_play_music. Trace the emitted target into the score controller separately from startup music and scripted changes.",
+          "notes": "Set the server music configstring on activation and run the use behavior. jkxCinematicMusic::Event_Activate returns for multiplayer or a non-Outcast world. ReadAcademyScenery does not import target_play_music. Yavin startup music uses a separate score path.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "missing"
           }
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "world",
+          "responsibility": "target-music",
+          "id": "world.target-music.sp.owner1",
+          "mode": "sp",
+          "label": "Request authored music through a target in jkxCinematicMusic::Event_Activate (JK2SP)",
+          "relationship": "specialized",
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/jk2sp/script/CinematicMusic.cpp:jkxCinematicMusic::Event_Activate",
+              "descriptor": {
+                "file": "src/game/jkx/jk2sp/script/CinematicMusic.cpp",
+                "function": "jkxCinematicMusic::Event_Activate",
+                "usr": "c:@S@jkxCinematicMusic@F@Event_Activate#*$@S@idEntity#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 10,
+                "column": 1,
+                "endLine": 26,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "4e4b4e8f3057c79ed8345ef584696f66ab78beaac8cff5f94778c420ab41ea14",
+                "structure": "2b1b7f42e954b7138efbdd184bc96812dd6589d48c31c64366b3f42dca3489d1",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "isMultiplayer",
+                    "usr": "c:@S@idGameLocal@FI@isMultiplayer"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "world",
+                    "usr": "c:@S@idGameLocal@FI@world"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gameTitle",
+                    "usr": "c:@S@idGameLocal@FI@gameTitle"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAME_JK2",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "shaderName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FindSound",
+                    "usr": "c:@S@idDeclManager@F@FindSound#*1C#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "declManager",
+                    "usr": "c:@declManager"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "shaderName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Warning",
+                    "usr": "c:@S@idGameLocal@F@Warning#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c_str",
+                    "usr": "c:@S@idStr@F@c_str#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "name",
+                    "usr": "c:@S@idEntity@FI@name"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "shaderName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "FindScore",
+                    "usr": "c:@F@FindScore#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "score",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Icmp",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetCinematicCue",
+                    "usr": "c:@S@jkxScore@F@SetCinematicCue#*1C#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "score",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "shaderName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "restart",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PlayShaderDirectly",
+                    "usr": "c:@S@idSoundSystem@F@PlayShaderDirectly#I#*1C#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "soundSystem",
+                    "usr": "c:@soundSystem"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "shaderName",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ],
+          "jk2": [
+            {
+              "symbol": "game/g_target.cpp:SP_target_play_music"
+            },
+            {
+              "symbol": "game/g_target.cpp:target_play_music_use"
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "world.target-parameters",
@@ -1069361,16 +1069882,20 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "missing",
+              "notes": "ReadMultiplayerArena imports teams and routes without emitting target_location markers for the server to link and publish.",
+              "evidence": "jkx-world-source-inventory.md#implementation-world-team-locations"
+            }
           },
           "source": [
             "game/g_target.c:SP_target_location",
             "game/g_target.c:target_location_linkup"
           ],
-          "notes": "Link multiplayer location markers to server location metadata for player position reporting. Check team location metadata output before assigning server location linking. Campaign ICARUS location queries consume a different table.",
+          "notes": "Link multiplayer location markers to server location metadata for player position reporting. ReadMultiplayerArena imports teams and routes without emitting target_location markers for the server to link and publish.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "missing"
           }
         },
         "jk3sp": {
@@ -1069387,16 +1069912,20 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "missing",
+              "notes": "ReadMultiplayerArena imports teams and routes without emitting target_location markers for the server to link and publish.",
+              "evidence": "jkx-world-source-inventory.md#implementation-world-team-locations"
+            }
           },
           "source": [
             "game/g_spawn.c:G_LinkLocations",
             "game/g_target.c:SP_target_location"
           ],
-          "notes": "Link multiplayer location markers to server location metadata for player position reporting. Check team location metadata output before assigning server location linking. Campaign ICARUS location queries consume a different table.",
+          "notes": "Link multiplayer location markers to server location metadata for player position reporting. ReadMultiplayerArena imports teams and routes without emitting target_location markers for the server to link and publish.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "missing"
           }
         }
       }
@@ -1069591,16 +1070120,20 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "missing",
+              "notes": "ReadAcademyScenery accepts func_door and scripted func_static but lacks the func_wall admission branch used for Kejim force fields.",
+              "evidence": "jkx-world-source-inventory.md#implementation-world-toggle-wall"
+            }
           },
           "source": [
             "game/g_mover.cpp:SP_func_wall",
             "game/g_mover.cpp:use_wall"
           ],
-          "notes": "Change solid wall visibility and occupancy on use. Check func_wall activation and solid restoration separately from the supported toggle_floor conversion for func_usable.",
+          "notes": "Change solid wall visibility and occupancy on use. ReadAcademyScenery accepts func_door and scripted func_static but lacks the func_wall admission branch used for Kejim force fields.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "missing"
           }
         },
         "jk3mp": {
@@ -1069608,16 +1070141,20 @@
           "reconciliation": {
             "structure": "pending",
             "callTree": "pending",
-            "behavior": "pending"
+            "behavior": {
+              "result": "missing",
+              "notes": "ReadAcademyScenery accepts func_door and scripted func_static but lacks the func_wall admission branch used for Kejim force fields.",
+              "evidence": "jkx-world-source-inventory.md#implementation-world-toggle-wall"
+            }
           },
           "source": [
             "game/g_mover.c:SP_func_wall",
             "game/g_mover.c:use_wall"
           ],
-          "notes": "Change solid wall visibility and occupancy on use. Check func_wall activation and solid restoration separately from the supported toggle_floor conversion for func_usable.",
+          "notes": "Change solid wall visibility and occupancy on use. ReadAcademyScenery accepts func_door and scripted func_static but lacks the func_wall admission branch used for Kejim force fields.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "missing"
           }
         }
       }
@@ -1069660,10 +1070197,10 @@
             "game/g_mover.c:SP_func_train",
             "game/g_mover.c:SP_path_corner"
           ],
-          "notes": "Build path_corner trains and respond to activation or destruction. Ordinary trains do not require rail traffic scheduling. Kejim binds selected moving beam targets along a train path. Trace general path_corner chaining and stopping separately from this special case.",
+          "notes": "Build path_corner trains and respond to activation or destruction. Ordinary trains do not require rail traffic scheduling. ReadMultiplayerArena does not emit this receiver. Outcast arenas skip both the jk2-runners import and the Academy scenery branch (Q3Convert.cpp, world export). Kejim binds selected moving beam targets along a train path.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "blocked"
           }
         },
         "jk3sp": {
@@ -1069841,10 +1070378,10 @@
             "game/g_trigger.c:Use_Multi",
             "game/g_trigger.c:multi_wait"
           ],
-          "notes": "Handle manual trigger activation, one-shot or repeated cooldown and clear callbacks after the initial trigger gate. idTrigger_Multi::Event_Touch is available in Q4. The Outcast arena path skips both campaign runner creation and Academy scenery. Confirm a live arena receiver before assigning this decision.",
+          "notes": "Handle manual trigger activation, one-shot or repeated cooldown and clear callbacks after the initial trigger gate. ReadMultiplayerArena does not emit this receiver. Outcast arenas skip both the jk2-runners import and the Academy scenery branch (Q3Convert.cpp, world export). idTrigger_Multi::Event_Touch is available in Q4.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "blocked"
           }
         },
         "jk3sp": {
@@ -1072543,10 +1073080,10 @@
             "game/g_mover.c:func_usable_die",
             "game/g_mover.c:func_usable_pain"
           ],
-          "notes": "Damage to func_usable can invoke pain or death handling separately from manual use or solidity retry. Check func_usable lethal and pain routes independently. SiegeBrush handles breakable damage while campaign use toggles visibility or solidity.",
+          "notes": "Damage to func_usable can invoke pain or death handling separately from manual use or solidity retry. ReadMultiplayerArena does not emit this receiver. Outcast arenas skip both the jk2-runners import and the Academy scenery branch (Q3Convert.cpp, world export). No func_usable pain or death receiver reaches the server.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "blocked"
           }
         },
         "jk3sp": {
