@@ -7058,6 +7058,356 @@
       }
     }
   },
+  "reverseDiscovery": [
+    {
+      "target": "src/game/jkx/jk2mp/ai/BotTactics.h:BotIsAChickenWuss",
+      "responsibility": "bots.retreat",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "100ea4f88d14",
+      "caller": "GetIdealDestination",
+      "decision": "Raven ai_main checks health and weapon range. JKX retreats below 40 health, with baton, nonspecialist saber or Bryar, or against a nearby saber. This helper lacks the Master, Academy Rage and flag-carrier exceptions.",
+      "digest": "f1e094095a7d218700eec8954eab7bb2c7afa98f678d8bb281e4aece39709ebb"
+    },
+    {
+      "target": "src/game/jkx/jk2mp/ai/BotTactics.h:RetreatToItem",
+      "responsibility": "bots.retreat",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "6720f8953208",
+      "caller": "GetIdealDestination",
+      "decision": "Raven hold result 2 preserves the previous destination. JKX still cancels item retreat inside the weapon separation band and requires distance above 400 to start a new one.",
+      "digest": "6c9055082029b17bdb20629905296e678013d9f9216cd439c11f358ee769b039"
+    },
+    {
+      "target": "src/game/jkx/jk2mp/BotRoute.cpp:jkxBotRoute::RetreatGoal",
+      "responsibility": "bots.retreat",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "b6bee9ea61e3",
+      "caller": "rvBot::Think",
+      "decision": "GetIdealDestination separates the bot from its enemy. JKX chooses the farther adjacent point on a visible trail and rejects endpoints and prohibited directions before native path execution.",
+      "digest": "f4bfcd744be641a5655d6384830ab9c04ce69a1213a862102e08a3f2a8ba50ee"
+    },
+    {
+      "target": "src/game/jkx/jk2mp/BotRoute.cpp:jkxBotRoute::UpdateCamp",
+      "responsibility": "bots.camp-hold",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "ffa6ce147da2",
+      "caller": "rvBot::Think",
+      "decision": "After WPTouchRoutine-style arrival, JKX turns toward the previous point for 30 to 45 seconds, selects standing or crouched hold and resumes navigation outside 64 units. The BotCTFGuardDuty exception is absent.",
+      "proposal": true,
+      "digest": "3f810c51610af2db839634c6122aca3c8b63876107465979ffd8e8ce8b256a6f"
+    },
+    {
+      "target": "src/game/jkx/jk2mp/ai/BotTactics.h:WaitForFunc",
+      "responsibility": "bots.progress",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "5b921bcd19e3",
+      "caller": "UpdateMoverWait",
+      "decision": "StandardBotAI pauses 500 ms when a required moving brush is absent or a prohibited one is present. The JKX gate uses CheckForFunc with native traces independently of riding a lift.",
+      "digest": "866086d5000de57f56552ed9a4c7cee91d72d8faed58d0417d784e0882375aea"
+    },
+    {
+      "target": "src/game/jkx/jk2mp/ai/BotTactics.h:WaypointSeenTime",
+      "responsibility": "bots.progress",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "5b921bcd19e3",
+      "caller": "WPOrgVisible",
+      "decision": "A clear or WPFLAG_NOVIS point renews the 1500 ms sight allowance in StandardBotAI. JKX keeps the old deadline otherwise and has no Academy random-map 5000 ms extension.",
+      "digest": "3fef2e694a23344e796b26af832f2b04c06d67196a4e4da480dcd3f4b1d0d4f8"
+    },
+    {
+      "target": "src/game/jkx/jk2mp/ai/BotTactics.h:WaypointStatus",
+      "responsibility": "bots.progress",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "5b921bcd19e3",
+      "caller": "WPOrgVisible",
+      "decision": "JKX tests travel expiry, sight loss and hostile shield in that order. Only the shield result reaches the immediate reversal and five-second ignore branch in DropWaypoint. Compare Raven StandardBotAI waypoint rejection.",
+      "digest": "d44b0e8d235ae6aa205c36a7cfff2b90e529c7bcfdd76f851af8082604f15c01"
+    },
+    {
+      "target": "src/game/jkx/jk2mp/BotRoute.cpp:FlagPoint",
+      "responsibility": "bots.academy-ctf",
+      "variants": [
+        "jk3mp"
+      ],
+      "commit": "7c8ba5f8b0c1",
+      "caller": "jkxBotRoute::CTFTakesPriority",
+      "decision": "For fixed or dropped CTF flags, JKX tries nearest waypoints in trail order and splits long Q4 hull traces. Outcast UsesArenaCommands excludes CTF, so the shared file supplies no bots.outcast-ctf evidence.",
+      "digest": "6e06150bb97f3006b96c48e2628677937591ddea2a9c7e11048fef38d64ed874"
+    },
+    {
+      "target": "src/game/jkx/jk3mp/ai/BotPopulation.h:CheckMinimumPlayersJK3",
+      "responsibility": "bots.join",
+      "variants": [
+        "jk3mp"
+      ],
+      "commit": "517e36b5f0d2",
+      "caller": "rvBotManager::CheckMinPlayers",
+      "decision": "G_CheckMinimumPlayers skips Siege and intermission. JKX also delays initial polling until ten seconds and respects the next native population deadline. This is separate from queued ClientBegin.",
+      "digest": "a112777c8e9015ff8ec9ceb6411d3498593bcc7518c42227a922fa2991ba1e0d"
+    },
+    {
+      "target": "src/game/jkx/jk3mp/ai/BotPopulation.h:RemovalCandidateJK3",
+      "responsibility": "bots.join",
+      "variants": [
+        "jk3mp"
+      ],
+      "commit": "93b1bb775b22",
+      "caller": "rvBotManager::CheckMinPlayers",
+      "decision": "G_RemoveRandomBot prefers a free spectator. JKX skips following spectators, keeps the first active fallback and stops at the first free observer when trimming excess population.",
+      "digest": "4d1bc3734e89549f05022a3a65323805198e8ad7de6c2b27eafed1ab400ef9cf"
+    },
+    {
+      "target": "src/game/jkx/jk3mp/ai/BotTeam.h:BotTeamPowerJK3",
+      "responsibility": "bots.team-aid",
+      "variants": [
+        "jk3mp"
+      ],
+      "commit": "ff4632a530ff",
+      "caller": "jkxBot::CheckForFriendInLOF",
+      "decision": "StandardBotAI prefers healing at health 50 or less before replenishing Force at 50 or less. JKX requires a learned rank and energy strictly above cost. The Outcast retail branch exists but JKX gates this caller to Academy.",
+      "proposal": true,
+      "digest": "a7470fc6127c589e33e14a587f1d03505fe45ca49cffe696ac2a7a4e96608a23"
+    },
+    {
+      "target": "src/game/jkx/jk3mp/ai/BotSaber.h:BotWeaponBlockableJK3",
+      "responsibility": "bots.duel",
+      "variants": [
+        "jk3mp"
+      ],
+      "commit": "1a8d7ea0766b",
+      "caller": "jkxBot::StandardBotAI",
+      "decision": "BotWeaponBlockable vetoes a close primary strike during timed defense. JKX translates excluded weapons to slots 3, 6, 8 through 12. This is a tactical veto, not a confirmed guard.",
+      "digest": "1888bdda9a73b89e445c1887349c7614b09da99d629a26209ed26f0cf656bf58"
+    },
+    {
+      "target": "src/game/jkx/jk3mp/ai/BotSaber.h:BotCanThrowJK3",
+      "responsibility": "bots.duel",
+      "variants": [
+        "jk3mp"
+      ],
+      "commit": "1a8d7ea0766b",
+      "caller": "jkxBot::StandardBotAI",
+      "decision": "Academy StandardBotAI excludes staff from a new throw and requires the throw timer to have expired. JKX allows continued flight above 300 inside its 128 to 800 range.",
+      "digest": "fbc25bcc09eda345d8d5b5df8c06649df82dd9209800222cf648e987174c52c2"
+    },
+    {
+      "target": "src/game/jkx/jk3mp/PowerDuel.h:InitialTeam",
+      "responsibility": "modes.power-duel",
+      "variants": [
+        "jk3mp"
+      ],
+      "commit": "49db9deb8620",
+      "caller": "rvDuelGameState::AddPowerDuelPlayers",
+      "decision": "G_InitSessionData includes waiting players in the role census. JKX assigns an unassigned entrant to double if no partner exists or loners exceed half the double count.",
+      "digest": "4a590542871e4db6d7cf23d1f0b8a8ca0001f749d48a07f513043b4fae9faa3e"
+    },
+    {
+      "target": "src/game/jkx/jk3mp/PowerDuel.h:NextPowerDuelPlayer",
+      "responsibility": "modes.power-duel",
+      "variants": [
+        "jk3mp"
+      ],
+      "commit": "49db9deb8620",
+      "caller": "rvDuelGameState::AddPowerDuelPlayers",
+      "decision": "Raven AddPowerDuelPlayers checks active and possible lineups separately. JKX skips occupied roles without reordering the queue and admits nobody until both sides can be completed.",
+      "digest": "d61aca0930e3ed233b495b551c6fe80e6a8f40445669805d1eb9009928a6dfe8"
+    },
+    {
+      "target": "src/game/jkx/jk3mp/PowerDuel.h:PowerDuelHealth",
+      "responsibility": "modes.power-duel",
+      "variants": [
+        "jk3mp"
+      ],
+      "commit": "49db9deb8620",
+      "caller": "DuelSpawnHealth",
+      "decision": "Academy ClientSpawn scales lone health by wins over duel_fraglimit. JKX truncates the interpolation, returns 150 without a limit and assigns partners 100.",
+      "digest": "63e819d83800ca1c25e2639d3953e06e039b6020d5b395b94acc965d31eb34c1"
+    },
+    {
+      "target": "src/game/jkx/jk3mp/PowerDuel.h:CanChangeDuelTeam",
+      "responsibility": "modes.power-duel-switch",
+      "variants": [
+        "jk3mp"
+      ],
+      "commit": "a14824e7924f",
+      "caller": "rvDuelGameState::ChangeDuelTeam",
+      "decision": "Only a changed valid role at or beyond the deadline passes. JKX follows the OpenJK Cmd_DuelTeam_f five-second debounce after a successful change. Raven left the deadline update inactive.",
+      "digest": "e702052b825f5fe53aad3e127ef7a4c41dde8446de707ca067cbfffde533a98a"
+    },
+    {
+      "target": "src/game/jkx/jk3mp/Flag.h:CaptureBonusJK3MP",
+      "responsibility": "modes.ctf",
+      "variants": [
+        "jk3mp"
+      ],
+      "commit": "b0b63ac032c8",
+      "caller": "rvClassicRules::AwardCapture",
+      "decision": "OpenJK Team_TouchOurFlag awards the scorer 100 and evaluates both ten-second assists for teammates. Raven preferred a return over a carrier kill and did not exclude scorer assists. JKX follows OpenJK.",
+      "digest": "d05eaddcb1555422d51ca7d6ae8e8904dea682649218a225ffc43b5207583e4e"
+    },
+    {
+      "target": "src/game/jkx/jk3mp/SiegeBrush.cpp:BrushDamageAllowed",
+      "responsibility": "modes.siege-brush-damage",
+      "variants": [
+        "jk3mp"
+      ],
+      "commit": "d18648548df1",
+      "caller": "jkxSiegeBrush::Damage",
+      "decision": "Academy G_Damage filters objective hits. JKX rejects Bryar, DEMP and punch damage and whitelists damage definitions on heavy brushes. This does not implement the Siege heavy-melee class exception.",
+      "proposal": true,
+      "digest": "aaee512d6d4706a35e26b35430f9e71ebfaf62c89f75f0366f7af35450b87d99"
+    },
+    {
+      "target": "src/game/jkx/jk3mp/SiegeBrush.cpp:jkxSiegeBrush::Pain",
+      "responsibility": "modes.siege-pain-trigger",
+      "variants": [
+        "jk3mp"
+      ],
+      "commit": "d18648548df1",
+      "caller": "idEntity::ApplyDamage",
+      "decision": "Raven funcBBrushPain can fire paintarget without destruction. JKX requires a player attacker, uses wait to debounce and treats minus one as one shot. The fallback activator path remains separate.",
+      "proposal": true,
+      "digest": "75c2cef6b6368780e492588bff2044a2fcc03d0d5a5e0aba981e07b08a3c12ff"
+    },
+    {
+      "target": "src/game/jkx/jk3mp/ForceLoadout.inl:MasteryRankJK3MP",
+      "responsibility": "force.academy-allocation",
+      "variants": [
+        "jk3mp"
+      ],
+      "commit": "8d42b69b17ae",
+      "caller": "InitForcePowersJK3",
+      "decision": "Before legalizing powers, WP_InitForcePowers normalizes the server rank. JKX converts values outside one through seven to seven, even though cost-table index zero exists.",
+      "digest": "ecda46ebb9c964b72ab7c15e5ab9ea4b836f41aae8f0ee598507773a0dc81560"
+    },
+    {
+      "target": "src/game/jkx/jk3mp/ForceLoadout.inl:ReadForceLoadoutJK3",
+      "responsibility": "network.snapshot",
+      "variants": [
+        "jk3mp"
+      ],
+      "commit": "443ba3550e7d",
+      "caller": "jkxMultiplayerPlayer::ReadFromSnapshot",
+      "decision": "Academy CG_PredictPlayerState needs current powers before replay. JKX decodes one alignment bit and two bits per Force rank into changed spawn keys only. Outcast consumes no extension.",
+      "digest": "ce2707e965ce6d2e02ab35a7656f454714335c2654ba4e80456ca2e8291eb3c4"
+    },
+    {
+      "target": "src/game/jkx/jk3mp/SaberLoadout.inl:ReadSabersJK3MP",
+      "responsibility": "network.snapshot",
+      "variants": [
+        "jk3mp"
+      ],
+      "commit": "edc7b8d5cb92",
+      "caller": "jkxMultiplayerPlayer::ReadFromSnapshot",
+      "decision": "The Academy player snapshot binds two hilt indexes and colors from 14 bits, then restores second-blade activation separately. JKX uses this native representation in its counterpart to live CG_PredictPlayerState replay.",
+      "digest": "288b5ba226b1232805e9f4987e0e5bd5343a4d3f138e666b369c08140ffd953c"
+    },
+    {
+      "target": "src/game/jkx/mp/Player.h:AcceptAmmoSnapshot",
+      "responsibility": "network.snapshot",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "bce1fd34e1e2",
+      "caller": "jkxMultiplayerPlayer::ReadFromSnapshot",
+      "decision": "For CG_PredictPlayerState-style reconciliation, JKX accepts remote reserves immediately but protects local ammunition until processedCommandTime reaches ammoPredictTime. Life changes clear the cutoff.",
+      "digest": "8bc4183da384bb6414c767f6180b97e4afefd60bf06d1f29220000d4bbb9362b"
+    },
+    {
+      "target": "src/game/jkx/mp/Player.h:PredictDetPack",
+      "responsibility": "network.command-replay",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "5d31eb15bd45",
+      "caller": "jkxWeaponDetPack::ProcessTrigger",
+      "decision": "JKX timestamps a predicted plant only after a trigger advances attack time and clears the latch on remote fire. Snapshot acceptance waits for command acknowledgement. The server alone runs the equivalent of Raven BlowDetpacks.",
+      "digest": "0b596b5f2915846e9fcc54ec64563e23d75df083e1255d596cf77ec5dec9b7c7"
+    },
+    {
+      "target": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ReplaySaberWounds",
+      "responsibility": "network.command-replay",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "c8145321c3ac",
+      "caller": "jkxMultiplayerPlayer::ReadFromSnapshot",
+      "decision": "After dropping acknowledged blade samples, JKX reconstructs wound and block clocks from snapshot values plus pending traces. Academy uses SaberTraceDamageJK3MP and Outcast uses saberTraceCommand_t::Replay. Compare CG_PredictPlayerState command cutoff.",
+      "digest": "e5d72bdab3134a2c6b534aa8bcdfaaa15d762803ea779567960cdb71b7aa6721"
+    },
+    {
+      "target": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ReplayBladeContact",
+      "responsibility": "network.command-replay",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "fb587ebb5395",
+      "caller": "jkxMultiplayerPlayer::ClientPredictionThink",
+      "decision": "During CG_PredictPlayerState-style replay, an earlier guard can replace an unconfirmed miss or hit with a clash and cancel a later duplicate. JKX limits this to released basic cuts below style three and never reapplies victim damage.",
+      "digest": "27027d7ec94e31c875383d7d8201145463df8ad584b96b0c07073eae5659c6f5"
+    },
+    {
+      "target": "src/game/jkx/jk2mp/SaberContact.h:SaberAttackDenied",
+      "responsibility": "network.command-replay",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "1871f5794276",
+      "caller": "jkxWeaponSaber::ReadHeldMove",
+      "decision": "JKX stops an unconfirmed swing only if a server rejection covers its initiating command and the incoming move is at most ready. A later press or authoritative reaction survives the CG_PredictPlayerState-style correction.",
+      "digest": "81b4c835b79cc9b53a3fe1730a17ecf59f5a107131148b7ae66e32d30e5b124f"
+    },
+    {
+      "target": "src/game/jkx/mp/BoltPrediction.cpp:jkxBoltPrediction::Start",
+      "responsibility": "presentation.bolt-flight",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "4a0a30f50d76",
+      "caller": "rvWeapon::AttackWithAmmoCost",
+      "decision": "Before the CG_Missile equivalent arrives, JKX previews up to five model-free bolts, uses deterministic Bowcaster fan directions and applies Academy Bryar speed. Random spread remains authoritative.",
+      "digest": "1e4532900b9bb964da4230026bee78f1a98c2321cafda11f1a2a909ffe27ce46"
+    },
+    {
+      "target": "src/game/jkx/mp/BoltPrediction.cpp:jkxBoltPrediction::Confirm",
+      "responsibility": "presentation.bolt-flight",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "4a0a30f50d76",
+      "caller": "idProjectile::ReadFromSnapshot",
+      "decision": "On first local-owner launch replication, JKX checks profile and launch time and retires only the pending direction closest to this bolt. The CG_Missile equivalent takes over without a second impact.",
+      "digest": "892cd04e978001c129a7666ccc8eea521aec99e6f3f2e84d3fb94e8dd5a1965a"
+    }
+  ],
   "responsibilities": [
     {
       "id": "network.academy-owner",
