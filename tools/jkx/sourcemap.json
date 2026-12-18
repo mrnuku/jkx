@@ -184,6 +184,89 @@
         "reason": "Compare the avoid point and candidate cap with Q4 last-killer preference and unrestricted spawn pool.",
         "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
         "proposal": "modes.outcast-ffa-starts"
+      },
+      "game/ai_main.c:BotScheduleBotThink": {
+        "disposition": "supporting",
+        "reason": "The zero think interval leaves no per-client phase offset. The native manager services active server slots each frame.",
+        "evidence": "jkx-bots-source-inventory.md#server-cadence-and-population-leads",
+        "parent": "bots.frame"
+      },
+      "game/ai_wpnav.c:BotWaypointRender": {
+        "disposition": "excluded",
+        "reason": "Requires the bot editing switch. Number plums and link debug lines are authoring aids outside match AI.",
+        "evidence": "jkx-bots-source-inventory.md#server-cadence-and-population-leads"
+      },
+      "game/g_bot.c:G_AddRandomBot": {
+        "disposition": "supporting",
+        "reason": "SelectProfile samples unused converted names at population fill. Duplicate filtering spans the whole server.",
+        "evidence": "jkx-bots-source-inventory.md#server-cadence-and-population-leads",
+        "parent": "bots.join"
+      },
+      "game/g_bot.c:G_CountHumanPlayers": {
+        "disposition": "supporting",
+        "reason": "CheckMinPlayers accounts for humans in the fill loop. Session team filters and spectator handling differ by variant.",
+        "evidence": "jkx-bots-source-inventory.md#server-cadence-and-population-leads",
+        "parent": "bots.join"
+      },
+      "game/g_bot.c:G_CheckBotSpawn": {
+        "disposition": "new",
+        "reason": "The minimum-player poll precedes timed ClientBegin delivery. Native slot admission covers only immediate joins.",
+        "evidence": "jkx-bots-source-inventory.md#server-cadence-and-population-leads",
+        "proposal": "bots.delayed-entry"
+      },
+      "game/g_bot.c:G_RemoveQueuedBotBegin": {
+        "disposition": "new",
+        "reason": "Disconnect cancels the pending start for that slot. Verify slot reuse separately from live bot reset.",
+        "evidence": "jkx-bots-source-inventory.md#server-cadence-and-population-leads",
+        "proposal": "bots.delayed-entry"
+      },
+      "game/ai_main.c:CheckForFunc": {
+        "disposition": "supporting",
+        "reason": "UpdateMoverWait checks native mover types below wait points in place of a classname prefix.",
+        "evidence": "jkx-bots-source-inventory.md#route-and-threat-leads",
+        "parent": "bots.progress"
+      },
+      "game/ai_main.c:PassStandardEnemyChecks": {
+        "disposition": "supporting",
+        "reason": "ScanForEnemies filters allies and spectators before perception. Fallback and trick exceptions still need comparison.",
+        "evidence": "jkx-bots-source-inventory.md#route-and-threat-leads",
+        "parent": "bots.perception"
+      },
+      "game/ai_main.c:BotGetWeaponRange": {
+        "disposition": "supporting",
+        "reason": "Weapon categories drive separation and retreat decisions independently of inventory weights.",
+        "evidence": "jkx-bots-source-inventory.md#route-and-threat-leads",
+        "parent": "bots.dispatch"
+      },
+      "game/ai_main.c:BotIsAChickenWuss": {
+        "disposition": "new",
+        "reason": "Retreat and hold timing affect both separation and camping. The shared helper omits some variant exceptions.",
+        "evidence": "jkx-bots-source-inventory.md#route-and-threat-leads",
+        "proposal": "bots.retreat"
+      },
+      "game/ai_main.c:BotCTFGuardDuty": {
+        "disposition": "new",
+        "reason": "A defender can camp without the normal retreat condition. CampPose receives no defender role.",
+        "evidence": "jkx-bots-source-inventory.md#objective-priority-leads",
+        "proposal": "bots.guard-camp"
+      },
+      "game/ai_main.c:CTFTakesPriority": {
+        "disposition": "new",
+        "reason": "Native flag state feeds shared JKX routing. Compare Outcast order selection and flag recovery independently of Academy.",
+        "evidence": "jkx-bots-source-inventory.md#objective-priority-leads",
+        "proposal": "bots.outcast-ctf"
+      },
+      "game/ai_main.c:JMTakesPriority": {
+        "disposition": "new",
+        "reason": "Nonmasters route toward the current Master or dropped saber. Requires replicated Master and saber ownership.",
+        "evidence": "jkx-bots-source-inventory.md#objective-priority-leads",
+        "proposal": "bots.master-pursuit"
+      },
+      "game/ai_main.c:SagaTakesPriority": {
+        "disposition": "new",
+        "reason": "Outcast uses its own attack and defense goal flags after early weapon collection.",
+        "evidence": "jkx-bots-source-inventory.md#objective-priority-leads",
+        "proposal": "bots.saga-orders"
       }
     },
     "jk3sp": {
@@ -381,6 +464,95 @@
         "reason": "Forward avoid point, team and bot eligibility to the furthest-start selector.",
         "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
         "parent": "modes.academy-ffa-starts"
+      },
+      "game/ai_main.c:BotScheduleBotThink": {
+        "disposition": "supporting",
+        "reason": "The zero think interval leaves no per-client phase offset. The native manager services active server slots each frame.",
+        "evidence": "jkx-bots-source-inventory.md#server-cadence-and-population-leads",
+        "parent": "bots.frame"
+      },
+      "game/ai_wpnav.c:BotWaypointRender": {
+        "disposition": "excluded",
+        "reason": "Requires the bot editing switch. Number plums and link debug lines are authoring aids outside match AI.",
+        "evidence": "jkx-bots-source-inventory.md#server-cadence-and-population-leads"
+      },
+      "game/g_bot.c:G_AddRandomBot": {
+        "disposition": "supporting",
+        "reason": "SelectProfile samples unused converted names at population fill. Duplicate filtering spans the whole server.",
+        "evidence": "jkx-bots-source-inventory.md#server-cadence-and-population-leads",
+        "parent": "bots.join"
+      },
+      "game/g_bot.c:G_CountHumanPlayers": {
+        "disposition": "supporting",
+        "reason": "CheckMinPlayers accounts for humans in the fill loop. Session team filters and spectator handling differ by variant.",
+        "evidence": "jkx-bots-source-inventory.md#server-cadence-and-population-leads",
+        "parent": "bots.join"
+      },
+      "game/g_bot.c:G_CheckBotSpawn": {
+        "disposition": "new",
+        "reason": "The minimum-player poll precedes timed ClientBegin delivery. Native slot admission covers only immediate joins.",
+        "evidence": "jkx-bots-source-inventory.md#server-cadence-and-population-leads",
+        "proposal": "bots.delayed-entry"
+      },
+      "game/g_bot.c:G_RemoveQueuedBotBegin": {
+        "disposition": "new",
+        "reason": "Disconnect cancels the pending start for that slot. Verify slot reuse separately from live bot reset.",
+        "evidence": "jkx-bots-source-inventory.md#server-cadence-and-population-leads",
+        "proposal": "bots.delayed-entry"
+      },
+      "game/ai_main.c:CheckForFunc": {
+        "disposition": "supporting",
+        "reason": "UpdateMoverWait checks native mover types below wait points in place of a classname prefix.",
+        "evidence": "jkx-bots-source-inventory.md#route-and-threat-leads",
+        "parent": "bots.progress"
+      },
+      "game/ai_main.c:WPOrgVisible": {
+        "disposition": "supporting",
+        "reason": "A blocked waypoint drives route status. Team-owned shield passage needs separate comparison.",
+        "evidence": "jkx-bots-source-inventory.md#route-and-threat-leads",
+        "parent": "bots.progress"
+      },
+      "game/ai_main.c:GetNearestBadThing": {
+        "disposition": "supporting",
+        "reason": "EscapeHazard selects a visible splash threat before normal pursuit. Team exemptions and push requests remain separate.",
+        "evidence": "jkx-bots-source-inventory.md#route-and-threat-leads",
+        "parent": "bots.progress"
+      },
+      "game/ai_main.c:PassStandardEnemyChecks": {
+        "disposition": "supporting",
+        "reason": "ScanForEnemies filters allies and spectators before perception. Fallback and trick exceptions still need comparison.",
+        "evidence": "jkx-bots-source-inventory.md#route-and-threat-leads",
+        "parent": "bots.perception"
+      },
+      "game/ai_main.c:BotGetWeaponRange": {
+        "disposition": "supporting",
+        "reason": "Weapon categories drive separation and retreat decisions independently of inventory weights.",
+        "evidence": "jkx-bots-source-inventory.md#route-and-threat-leads",
+        "parent": "bots.dispatch"
+      },
+      "game/ai_main.c:BotIsAChickenWuss": {
+        "disposition": "new",
+        "reason": "Retreat and hold timing affect both separation and camping. The shared helper omits some variant exceptions.",
+        "evidence": "jkx-bots-source-inventory.md#route-and-threat-leads",
+        "proposal": "bots.retreat"
+      },
+      "game/ai_main.c:BotCTFGuardDuty": {
+        "disposition": "new",
+        "reason": "A defender can camp without the normal retreat condition. CampPose receives no defender role.",
+        "evidence": "jkx-bots-source-inventory.md#objective-priority-leads",
+        "proposal": "bots.guard-camp"
+      },
+      "game/ai_main.c:JMTakesPriority": {
+        "disposition": "new",
+        "reason": "Nonmasters route toward the current Master or dropped saber. Requires replicated Master and saber ownership.",
+        "evidence": "jkx-bots-source-inventory.md#objective-priority-leads",
+        "proposal": "bots.master-pursuit"
+      },
+      "game/ai_main.c:SiegeTakesPriority": {
+        "disposition": "new",
+        "reason": "Academy Siege objective assignment requires team orders and usable routes despite suppressed automatic population.",
+        "evidence": "jkx-bots-source-inventory.md#objective-priority-leads",
+        "proposal": "bots.siege-orders"
       }
     }
   },

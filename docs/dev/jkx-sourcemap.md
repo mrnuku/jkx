@@ -26,9 +26,9 @@ Discovery counts eligible retail definitions with a reviewed mapping, a supporti
 | Variant | Eligible | Mapped | Supporting | Native | Excluded | New | Unresolved | Discovery |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 3,504 | 536 | 2 | 6 | 0 | 4 | 2,956 | 15.5% |
-| JK2MP | 3,382 | 375 | 6 | 5 | 0 | 7 | 2,989 | 11.4% |
+| JK2MP | 3,382 | 375 | 12 | 5 | 1 | 14 | 2,975 | 11.6% |
 | JK3SP | 4,675 | 566 | 2 | 6 | 1 | 4 | 4,096 | 12.3% |
-| JK3MP | 6,006 | 618 | 9 | 4 | 0 | 3 | 5,372 | 10.5% |
+| JK3MP | 6,006 | 618 | 17 | 4 | 1 | 9 | 5,357 | 10.7% |
 
 ### Registered progress by subsystem
 
@@ -49,9 +49,9 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 | Mission | 6.6% · 79.6% · 0.0% | N/A · 0.0% · N/A | 8.8% · 69.0% · 0.0% | 2.7% · 0.0% · N/A |
 | Network | 11.9% · N/A · N/A | 14.1% · 72.7% · 0.0% | 12.5% · N/A · N/A | 13.4% · 33.3% · 0.0% |
 | Modes | 40.0% · N/A · N/A | 24.4% · 23.1% · 0.0% | 40.0% · N/A · N/A | 27.5% · 30.8% · 0.0% |
-| Bots | N/A · N/A · N/A | 6.6% · 33.3% · 0.0% | N/A · N/A · N/A | 6.7% · 20.7% · 0.0% |
+| Bots | N/A · N/A · N/A | 7.4% · 33.3% · 0.0% | N/A · N/A · N/A | 7.7% · 20.7% · 0.0% |
 | Vehicle | 10.0% · 50.0% · 0.0% | N/A · N/A · N/A | 6.3% · 75.0% · 0.0% | 5.1% · 0.0% · N/A |
-| All | 15.5% · 75.8% · 0.0% | 11.4% · 42.4% · 0.0% | 12.3% · 54.7% · 0.0% | 10.5% · 18.8% · 0.0% |
+| All | 15.5% · 75.8% · 0.0% | 11.6% · 42.4% · 0.0% | 12.3% · 54.7% · 0.0% | 10.7% · 18.8% · 0.0% |
 
 ## Subsystems
 
