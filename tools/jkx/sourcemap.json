@@ -1040287,10 +1040287,10 @@
             "game/g_timer.c:TIMER_Remove",
             "game/g_timer.c:TIMER_RemoveHelper"
           ],
-          "notes": "Remove per-entity timer entries on explicit removal or slot reset so a later occupant cannot inherit a deadline. Check NPC deadline cleanup on a live Academy server. Unregistering a Q4 player slot alone cannot establish cleanup of a separate server NPC timer pool.",
+          "notes": "Remove per-entity timer entries on explicit removal or slot reset so a later occupant cannot inherit a deadline. Academy g_main clears the named timer pool at initialization. The JKX combat spawner returns before creating server NPCs in MP (CinematicSpawner.cpp, c9b107328). No corresponding server actor deadline reset to inspect.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "blocked"
           }
         }
       },
@@ -1040626,10 +1040626,10 @@
             "game/g_timer.c:TIMER_Set",
             "game/g_timer.c:TIMER_Start"
           ],
-          "notes": "Distinguish a missing timer from an expired timer. Done admits absence and Done2 rejects it. Compare the strict deadline before permitting restart. Server NPC timer consumers must be identified independently. Campaign JediTimerActive on its own cannot establish Academy MP restart or remove-on-expiry semantics.",
+          "notes": "Distinguish a missing timer from an expired timer. Done admits absence and Done2 rejects it. Compare the strict deadline before permitting restart. NPC_AI_Jedi uses TIMER_Start for duck and strafe deadlines. The JKX MP spawner returns before combat_spawn is read, so this server NPC restart path cannot run through campaign Jedi timers.",
           "classification": "unresolved",
           "status": {
-            "rule": "open"
+            "rule": "blocked"
           }
         }
       },

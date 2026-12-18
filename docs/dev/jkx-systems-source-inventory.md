@@ -759,11 +759,11 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 [Clear named timers when the owning entity resets](#scope-systems-timer-cleanup)
 
 - **JK2SP, JK3SP** · partial · `systems.timer-cleanup.sp.owner1` · `src/game/Game_local.cpp:idGameLocal::UnregisterEntity`. Entity removal retires the Q4 slot and its generation. JKX stores AI deadlines on the actor, so another occupant has its own dictionary. This does not cover explicit removal on a live actor.
-- **JK3MP** · open. Check NPC deadline cleanup on a live Academy server. Unregistering a Q4 player slot alone cannot establish cleanup of a separate server NPC timer pool.
+- **JK3MP** · blocked. Academy g_main clears the named timer pool at initialization. The JKX combat spawner returns before creating server NPCs in MP (CinematicSpawner.cpp, c9b107328). No corresponding server actor deadline reset to inspect.
 
 ### Implementation systems-timer-expiry
 
 [Test named deadlines and admit timer restarts](#scope-systems-timer-expiry)
 
 - **JK2SP, JK3SP** · partial · `systems.timer-expiry.sp.owner1` · `src/game/jkx/ai/JediTactics.h:JediTimerActive`. JediWalkButton and the combat loop read actor deadlines. A zero value is inactive and equality still holds. This covers ordinary TIMER_Done but does not establish TIMER_Done2 removal or its missing-key rule.
-- **JK3MP** · open. Server NPC timer consumers must be identified independently. Campaign JediTimerActive on its own cannot establish Academy MP restart or remove-on-expiry semantics.
+- **JK3MP** · blocked. NPC_AI_Jedi uses TIMER_Start for duck and strafe deadlines. The JKX MP spawner returns before combat_spawn is read, so this server NPC restart path cannot run through campaign Jedi timers.
