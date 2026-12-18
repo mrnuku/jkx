@@ -45,6 +45,33 @@ Start-JKX.cmd -Map pit2
 
 [Windows package notes](../tools/release/jkx/README.txt) · [Development roadmap](../docs/dev/roadmap.md#jkx-rebuild-from-the-upstream-baseline)
 
+## Gameplay port progress
+
+The [gameplay sourcemap](../docs/dev/jkx-sourcemap.md) tracks **1,383 responsibilities across 15 subsystems** in Jedi Outcast (JK2) and Jedi Academy (JK3), for single-player (SP) and multiplayer (MP).
+
+Only fully implemented outcomes count toward these weighted percentages. See the [map tracker](#playable-map-tracker) for playability. A dash means no outcomes are registered.
+
+🟢 ≥60% · 🟡 40–59% · 🟠 20–39% · 🔴 <20%
+
+| Subsystem | JK2SP | JK2MP | JK3SP | JK3MP |
+|---|---:|---:|---:|---:|
+| Player | 🟡 48.3% | 🟠 38.9% | 🟠 33.5% | 🟠 26.5% |
+| Combat | 🟠 26.2% | 🔴 2.6% | 🔴 10.4% | 🔴 6.8% |
+| World entities | 🟠 23.4% | 🔴 7.1% | 🔴 8.6% | 🔴 6.5% |
+| Presentation | 🔴 8.7% | 🔴 4.4% | 🔴 6.5% | 🔴 2.1% |
+| Game systems | 🟡 46.3% | 🟠 36.7% | 🟠 38.9% | 🟠 28.9% |
+| NPCs | 🟠 28.0% | 🟠 33.3% | 🔴 18.6% | 🔴 0.0% |
+| Jedi AI | 🟢 89.1% | 🔴 0.0% | 🟠 36.8% | 🔴 0.0% |
+| Saber | 🟢 65.6% | 🟡 42.6% | 🟠 24.4% | 🔴 5.2% |
+| Weapons | 🟡 44.8% | 🟡 46.6% | 🟡 43.6% | 🟠 27.6% |
+| Force | 🟠 34.8% | 🟠 21.2% | 🟡 40.2% | 🔴 17.6% |
+| Mission scripting | 🟠 32.9% | 🔴 0.0% | 🟠 30.5% | 🔴 0.0% |
+| Networking | 🔴 0.0% | 🟡 42.1% | 🔴 0.0% | 🔴 18.5% |
+| Game modes | 🔴 0.0% | 🔴 7.0% | 🔴 0.0% | 🔴 10.9% |
+| Bots | — | 🟠 22.5% | — | 🔴 14.0% |
+| Vehicles | 🟠 28.6% | 🔴 0.0% | 🟠 32.5% | 🔴 0.0% |
+| **Overall** | **33.6%** | **20.8%** | **22.2%** | **7.8%** |
+
 ## Help test JKX
 
 If a jump feels off, a duel ends strangely or Jan gets stuck, [open an issue](https://github.com/mrnuku/jkx/issues) with the map, build or commit, and steps to reproduce it. A short clip or a save from just before it happens helps us compare the same moment in Outcast.
