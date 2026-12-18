@@ -357,7 +357,7 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Player | 56 | 30 | 25 | 0 | 0 | 0 | 0 | 2 | 1 | 3 | 0 | 34 |
 | Combat | 25 | 12 | 9 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 10 |
 | World | 26 | 29 | 6 | 0 | 0 | 9 | 0 | 6 | 1 | 0 | 0 | 77 |
-| Presentation | 168 | 32 | 14 | 0 | 0 | 0 | 0 | 4 | 1 | 2 | 1 | 210 |
+| Presentation | 171 | 32 | 93 | 0 | 0 | 0 | 0 | 4 | 1 | 2 | 1 | 128 |
 | Systems | 29 | 29 | 8 | 0 | 0 | 3 | 0 | 1 | 0 | 0 | 1 | 4 |
 | Npc | 4 | 142 | 3 | 0 | 0 | 5 | 0 | 10 | 0 | 0 | 0 | 157 |
 | Jedi | 0 | 90 | 0 | 0 | 0 | 3 | 0 | 5 | 0 | 0 | 0 | 33 |
@@ -369,7 +369,7 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Modes | 0 | 2 | 30 | 0 | 0 | 0 | 2 | 0 | 7 | 0 | 0 | 49 |
 | Bots | 0 | 0 | 73 | 0 | 0 | 0 | 1 | 0 | 2 | 0 | 0 | 13 |
 | Vehicle | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 0 | 19 |
-| Total | 623 | 680 | 335 | 0 | 4 | 25 | 9 | 57 | 22 | 9 | 6 | 774 |
+| Total | 626 | 680 | 414 | 0 | 4 | 25 | 9 | 57 | 22 | 9 | 6 | 692 |
 
 ### Candidate overlap
 
@@ -383,7 +383,7 @@ Of 505 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripti
 |---|---:|---:|
 | Common | 229 | 0 |
 | SP | 505 | 0 |
-| MP | 259 | 59 |
+| MP | 259 | 0 |
 | JK2 | 3 | 3 |
 | JK3 | 14 | 14 |
 | JK2SP | 120 | 120 |
