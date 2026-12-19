@@ -3,6 +3,12 @@
 #include "ForcePowers.h"
 
 namespace jkx {
+// Outcast PM_Animate checks BUTTON_GESTURE each frame, so the next
+// gesture can start as soon as the torso timer expires while still held.
+constexpr bool HeldGestureJK2MP( bool held, bool newFrame, int now, int handUntil, int retry ) {
+	return held && newFrame && now >= handUntil && now >= retry;
+}
+
 // PM_Animate accepts the Outcast gesture while running. Academy's
 // G_SetTauntAnim checks input before any hilt or sound changes.
 constexpr bool AdmitTauntMP( bool academy, taunt_t taunt, bool duel, bool moving, bool busy ) {
@@ -40,6 +46,18 @@ constexpr int TauntNumberMP( handExtend_t hand ) {
 		default:
 			return -1;
 	}
+}
+
+// PmoveSingle clears HANDEXTEND_TAUNT on an interruption. Only the
+// meditation exit retains a timer for both channels after the hand is free.
+// Spawn, knockdown recovery and other cancellations clear both fields.
+constexpr bool MeditationExitMP( bool academy, handExtend_t hand, int until, int now ) {
+	return academy && hand == handExtend_t::None && until > 0 && until > now;
+}
+
+constexpr void InterruptTauntMP( handExtend_t &hand, int &until, int now, int exitLength ) {
+	until = hand == handExtend_t::Meditate && exitLength > 0 ? now + exitLength : 0;
+	hand  = handExtend_t::None;
 }
 
 inline tauntAnim_t TauntAnimMP( bool academy, taunt_t taunt, bool saber, int style ) {

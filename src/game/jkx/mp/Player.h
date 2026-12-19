@@ -307,6 +307,7 @@ private:
 	bool	  lastImpulseBit = false;
 	impulse_t impulses[ 256 ];
 	int		  localSequence = 0;
+	int		  nextGestureRequest = 0;
 	void ForceKickFlip( jkxMultiplayerPlayer &target, const idVec3 &velocity );
 	void CheckGroundJump( idPhysics_Player &physics, const idVec3 &origin );
 	void AdjustAngleForWallRun( idPhysics_Player &physics, usercmd_t &cmd, bool pressed );

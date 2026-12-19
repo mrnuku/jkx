@@ -428,7 +428,8 @@ void idPlayer::UpdateAnimState( ) {
 				if ( pose && pose->UsesAuthoredLoop( ) ) {
 					animator.CycleAnim( channel, animation, gameLocal.time, 100 );
 				} else {
-					animator.PlayAnim( channel, animation, gameLocal.time, 100 );
+					const int blend = !idStr::Cmp( handPose, "BOTH_MEDITATE_END" ) ? 0 : 100;
+					animator.PlayAnim( channel, animation, gameLocal.time, blend );
 				}
 			} else if ( torsoChannel && torso == legs && legsAccepted ) {
 				animator.SyncAnimChannels( ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS, gameLocal.time, 100 );
