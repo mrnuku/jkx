@@ -191,6 +191,21 @@ entityDef damage_fall {
 	"knockback" "0"
 }
 
+entityDef damage_impact {
+	"damage" "1"
+	"scaleEntityDamage" "1"
+	"noArmor" "1"
+	"noDifficultyScale" "1"
+	"noDynamicProtection" "1"
+	"knockback" "0"
+	"push" "0"
+}
+
+entityDef damage_hilt_crush_mp {
+	"inherit" "damage_impact"
+	"knockback" "1"
+}
+
 entityDef damage_fall_unprotected {
 	"inherit" "damage_fall"
 	"noGod" "1"
