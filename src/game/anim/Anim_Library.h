@@ -31,6 +31,13 @@ constexpr bool AnimationVoiceAdmitted( int chance, int draw ) {
 	return chance == 0 || draw < chance;
 }
 
+// Kyle's multiplayer model inherits the SP clip library. Only the campaign
+// can use its animsounds.cfg cues. CG_PlayerAnimSounds also skips the local
+// first-person body while the weapon and movement events remain independent.
+constexpr bool OutcastFrameSoundEnabled( bool outcast, bool multiplayer, bool firstPerson ) {
+	return outcast && !multiplayer && !firstPerson;
+}
+
 // A model can add frame commands to a library clip without replacing
 // its timing. Raven freezes -1 clips and loops clips marked zero.
 inline bool BindLibraryTiming( int numAnims, const char *path, const char *libraryPath, int loopFrames ) {

@@ -24,6 +24,62 @@ ARMORED = JEDI | {"DEATH13": [13, 18, 50, 51], "DEATH17": [44, 51],
 
 def verify(game: Path) -> None:
     directory = game / "def"
+    bank = (game / "sound/jk2_animation.sndshd").read_text()
+    shaders = re.findall(r"^(jk2/anim/\S+)\n\{\n([^}]+)\}", bank, re.M)
+    assert len(shaders) == len(dict(shaders)) == 27, len(shaders)
+    samples = set()
+    for name, body in shaders:
+        stem, first, last = name.split("/", 3)[3].rsplit("_", 2)
+        paths = re.findall(r"^sound/\S+\.wav$", body, re.M)
+        assert paths == [f"sound/jk2/anim/{stem}{i or ''}.wav" for i in range(int(first), int(last) + 1)], name
+        assert all((game / path).is_file() for path in paths), paths
+        samples.update(paths)
+    assert len(samples) == 49, len(samples)
+
+    def fixed_sounds(stem):
+        text = re.split(r"^(?:entityDef|model) ", (directory / f"{stem}.def").read_text(), flags=re.M)[1]
+        if stem == "jan_gameplay_media":
+            sync = re.findall(r"^anim (\w+) \S+\s*\{[^}]*\bsync_cycle\b", text, re.M)
+            assert sync == ["walk", "run"], sync
+        cues = {}
+        for clip, body in re.findall(r"^anim (\w+) \S+\s*\{([^}]*)\}", text, re.M):
+            events = re.findall(r"^frame (\d+) sound_(upper|lower) (jk2/anim/\S+)$", body, re.M)
+            if events:
+                assert clip not in cues and len(events) == len(set(events)), (stem, clip)
+                assert all(shader in dict(shaders) for _, _, shader in events), (stem, clip)
+                cues[clip] = [(int(frame), part, shader) for frame, part, shader in events]
+        trooper = stem in ("shuttle_guards", "stormtrooper_af_model")
+        impact = "chars/stormtrooper/bodyfall_trooper_1_4" if trooper else "player/bodyfall_human_1_3"
+        for i, frames in enumerate(([14], [14], [16], [20], [20], [15], [14], [18], [22, 41], [27, 53],
+                                    [20, 41], [15], [34], [25], [16, 44], [26], [57], [69], [69], [34],
+                                    [35], [7], [7], [16], [16]), 1):
+            expected = [(frame, "lower", f"jk2/anim/0/{impact}") for frame in frames]
+            assert cues[f"BOTH_DEATH{i}"] == expected, (stem, i)
+            if f"anim death{i} " in text:
+                assert cues[f"death{i}"] == expected, (stem, i)
+        if "anim death " in text:
+            assert cues["death"] == cues["BOTH_DEATH1"], stem
+        shadow = stem.startswith("shadowtrooper")
+        reborn = stem.startswith("reborn")
+        voice = {"kyle_presentation": "kyle", "base_security": "io1", "jan_gameplay_media": "jan"}.get(stem, stem)
+        voice = "st1" if trooper else "reborn1" if reborn else voice
+        hand = [] if shadow else [
+            (frame, "upper", f"jk2/anim/{chance}/chars/{voice}/misc/death_1_3")
+            for frame, chance in ((26, 30), (65, 0), (89, 30), (101, 30))]
+        if not trooper:
+            hand.append((111, "upper", "jk2/anim/0/player/roll1_0_0"))
+        assert cues["BOTH_RIGHTHANDCHOPPEDOFF"] == hand, (stem, hand)
+        gesture = cues.get("BOTH_GESTURE1", [])
+        if not trooper and stem not in ("jan_gameplay_media", "base_security"):
+            assert [frame for frame, _, shader in gesture if "saberspinoff" in shader] == [
+                31, 42, 48, 53, 57, 60, 63, 66, 69, 73], stem
+        special = {"tavion": "taunt1", "desann": "confuse3", "reborn1": "victory1"}.get(voice)
+        if special:
+            assert (38, "upper", f"jk2/anim/0/chars/{voice}/misc/{special}_0_0") in gesture, stem
+        if not trooper and stem != "base_security":
+            assert cues["BOTH_FORCELEAP2_T__B_"] == [(23, "upper", "jk2/anim/0/weapons/saber/saberhup_7_9")]
+        if stem == "kyle_presentation":
+            assert cues["BOTH_MELEE1"] == cues["BOTH_MELEE2"] == [(3, "upper", "jk2/anim/0/weapons/melee/swing_1_4")]
 
     def commands(stem: str, clip: str, frames: list[int]) -> None:
         text = (directory / f"{stem}.def").read_text()
@@ -46,6 +102,7 @@ def verify(game: Path) -> None:
         elif path.stem in ("shadowtrooper", "shadowtrooper2"):
             actors[path.stem] = ARMORED
     for stem, steps in actors.items():
+        fixed_sounds(stem)
         for clip, frames in steps.items():
             commands(stem, "BOTH_" + clip, frames)
         if stem != "kyle_presentation":

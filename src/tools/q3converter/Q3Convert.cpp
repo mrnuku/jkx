@@ -16585,9 +16585,68 @@ static void ExportJK2Cinematic3Actors( const char *base ) {
 	common->Warning( "jkxQ3Convert: JK2 cinematic3 actor export failed; incomplete owned outputs removed" );
 }
 
-// Raven JK2 cgame/cg_players.cpp loads LOWERSOUNDS relative to the
-// actor's source model. The SDK frame commands are numbered from one.
-static bool ReadJK2FootstepFrames( const char *base, const char *actor, const char *cue, idDict &steps ) {
+// CG_ParseAnimationSounds resolves fixed model samples, including the character
+// directory in a death cue. Unlike Academy's * sounds these do not follow later
+// voice changes. Keep each variant range distinct even on a shared sample stem.
+static bool JK2AnimationSample( assetSet_t &assets, const char *actor, const idStr &sample, int first, int last,
+								int probability, idStr &shader, idDict *banks, idDict *sources ) {
+	char logical[ 512 ];
+	if ( !archiveView_t::Normalize( sample, logical ) || idStr::Cmpn( logical, "sound/", 6 ) ||
+		 ( !idStr::CheckExtension( logical, ".wav" ) && !idStr::CheckExtension( logical, ".mp3" ) ) ) {
+		return false;
+	}
+	idStr stem = logical + 6;
+	stem.StripFileExtension( );
+	idStr samples;
+	for ( int i = first; i <= last; ++i ) {
+		idStr source = logical;
+		idStr path	 = "sound/jk2/anim/" + stem;
+		if ( first ) {
+			const idStr number = va( "%d", i );
+			source.Insert( number, source.Length( ) - 4 );
+			path += number;
+		}
+		path += ".wav";
+		assetReference_t entry;
+		if ( !assets.Find( source, entry ) ) {
+			source.SetFileExtension( source.Right( 4 ) == ".wav" ? ".mp3" : ".wav" );
+			if ( !assets.Find( source, entry ) ) {
+				// Retail has no stormtrooper hand-loss bodyfall or shadowtrooper
+				// death bank. CG_PlayerAnimSounds skips the missing sample.
+				if ( ( !idStr::Icmp( actor, "stormtrooper" ) && stem == "chars/stormtrooper/bodyfall" ) ||
+					 ( !idStr::Icmp( actor, "shadowtrooper" ) && stem == "chars/shadowtrooper/misc/death" ) ) {
+					if ( banks ) {
+						common->Printf( "jkxQ3Convert: omitted missing JK2 %s gesture bank %s (%d..%d)\n", actor,
+										stem.c_str( ), first, last );
+					}
+					return true;
+				}
+				common->Warning( "jkxQ3Convert: missing %s animation sample %s", actor, source.c_str( ) );
+				return false;
+			}
+		}
+		if ( sources ) {
+			if ( sources->FindKey( path ) && source != sources->GetString( path ) ) {
+				return false;
+			}
+			sources->Set( path, source );
+		}
+		samples += path + "\n";
+	}
+	shader = va( "jk2/anim/%d/%s_%d_%d", probability, stem.c_str( ), first, last );
+	if ( banks ) {
+		if ( banks->FindKey( shader ) && samples != banks->GetString( shader ) ) {
+			return false;
+		}
+		banks->Set( shader, samples );
+	}
+	return true;
+}
+
+// The same parser drives the shader inventory and all model declarations.
+// Raven key frames are zero-based offsets. Native frame commands start at one.
+static bool ReadJK2AnimationSounds( const char *base, const char *actor, const char *cue, idDict &steps,
+									idDict *banks = NULL, idDict *sources = NULL ) {
 	const idStr			  metadataPath = va( "models/players/%s/animsounds.cfg", actor );
 	const idStr			  samplePrefix = va( "sound/player/footsteps/%s", cue );
 	assetSet_t			  assets;
@@ -16616,50 +16675,39 @@ static bool ReadJK2FootstepFrames( const char *base, const char *actor, const ch
 	}
 	idToken token;
 	bool	foundLower = false;
+	bool	upper	   = false;
+	bool	inSection  = false;
 	while ( lexer.ReadToken( &token ) ) {
-		if ( token.Icmp( "LOWERSOUNDS" ) == 0 ) {
-			foundLower = lexer.ExpectTokenString( "{" );
-			break;
+		if ( !inSection ) {
+			upper = !token.Icmp( "UPPERSOUNDS" );
+			if ( ( !upper && token.Icmp( "LOWERSOUNDS" ) ) || !lexer.ExpectTokenString( "{" ) ) {
+				return false;
+			}
+			foundLower |= !upper;
+			inSection = true;
+			continue;
 		}
-		if ( token.Icmp( "UPPERSOUNDS" ) != 0 || !lexer.ExpectTokenString( "{" ) ||
-			 !lexer.SkipBracedSection( false ) ) {
-			return false;
-		}
-	}
-	if ( !foundLower ) {
-		common->Warning( "jkxQ3Convert: missing LOWERSOUNDS in '%s'", metadataPath.c_str( ) );
-		return false;
-	}
-	bool closed = false;
-	while ( lexer.ReadToken( &token ) ) {
 		if ( token == "}" ) {
-			closed = true;
-			break;
+			inSection = false;
+			continue;
 		}
 		idToken offset;
 		idToken sample;
 		if ( !lexer.ReadTokenOnLine( &offset ) || !lexer.ReadTokenOnLine( &sample ) ) {
-			common->Warning( "jkxQ3Convert: malformed retail movement cue in '%s'", metadataPath.c_str( ) );
 			return false;
 		}
-		if ( idStr::Icmpn( sample, "sound/player/footsteps/", 23 ) != 0 ) {
-			lexer.SkipRestOfLine( );
-			continue;
+		const bool step		= !sample.Icmpn( "sound/player/footsteps/", 23 );
+		const bool numbered = lexer.CheckTokenString( "%" );
+		if ( numbered ) {
+			idToken suffix;
+			if ( !lexer.ReadTokenOnLine( &suffix ) || ( suffix.Icmp( "d.wav" ) && suffix.Icmp( "d.mp3" ) ) ) {
+				return false;
+			}
+			sample += suffix.c_str( ) + 1;
 		}
-		// Allow path punctuation, then consume the Raven printf marker as
-		// three lexer tokens: sound/player/footsteps/boot, %, d.wav.
-		idToken percent;
-		idToken suffix;
-		idToken first;
-		idToken last;
-		idToken probability;
-		if ( sample.Icmp( samplePrefix ) != 0 || !lexer.ReadTokenOnLine( &percent ) || percent != "%" ||
-			 !lexer.ReadTokenOnLine( &suffix ) || suffix.Icmp( "d.wav" ) != 0 || !lexer.ReadTokenOnLine( &first ) ||
-			 !lexer.ReadTokenOnLine( &last ) || !lexer.ReadTokenOnLine( &probability ) ) {
-			common->Warning( "jkxQ3Convert: malformed retail footstep path or sample range in '%s'",
-							 metadataPath.c_str( ) );
-			return false;
-		}
+		const int first		  = lexer.ParseInt( );
+		const int last		  = lexer.ParseInt( );
+		const int probability = lexer.ParseInt( );
 		lexer.SkipRestOfLine( );
 		char	  *end	 = NULL;
 		const long frame = strtol( offset.c_str( ), &end, 10 );
@@ -16667,35 +16715,98 @@ static bool ReadJK2FootstepFrames( const char *base, const char *actor, const ch
 		while ( index < clips.Num( ) && clips[ index ].name.Icmp( token ) != 0 ) {
 			++index;
 		}
-		// In Raven's animsounds.cfg a zero probability means unconditional playback.
 		if ( index == clips.Num( ) || end == offset.c_str( ) || *end != '\0' || frame < 0 ||
-			 frame >= clips[ index ].clip.count || first != "1" || last != "4" ||
-			 ( probability != "0" && probability != "100" ) ) {
-			common->Warning( "jkxQ3Convert: unsupported retail footstep for '%s' clip '%s'", actor, token.c_str( ) );
+			 frame >= clips[ index ].clip.count || lexer.HadError( ) ||
+			 ( numbered ? first < 1 || last < first || last > 9 : first != 0 || last != 0 ) ||
+			 ( probability != 0 && probability != 100 && ( step || probability != 30 ) ) ) {
+			common->Warning( "jkxQ3Convert: unsupported animation sound for '%s' clip '%s'", actor, token.c_str( ) );
 			return false;
 		}
 		const ravenClip_t &clip		   = clips[ index ].clip;
 		const int		   nativeFrame = clip.frameRate < 0 ? clip.count - int( frame ) : int( frame ) + 1;
-		const idStr		   command	   = va( "frame %d footstep\n", nativeFrame );
+		idStr			   command;
+		if ( step ) {
+			if ( upper || sample.Icmp( samplePrefix + ".wav" ) || first != 1 || last != 4 ) {
+				return false;
+			}
+			command = va( "frame %d footstep\n", nativeFrame );
+		} else {
+			idStr shader;
+			if ( !JK2AnimationSample( assets, actor, sample, first, last, probability, shader, banks, sources ) ) {
+				return false;
+			}
+			if ( shader.IsEmpty( ) ) {
+				continue;
+			}
+			command = va( "frame %d sound_%s %s\n", nativeFrame, upper ? "upper" : "lower", shader.c_str( ) );
+		}
 		token.ToUpper( );
 		idStr commands = steps.GetString( token );
-		if ( commands.Find( command ) >= 0 || commands.Length( ) >= 1024 ) {
-			common->Warning( "jkxQ3Convert: duplicate or excessive footsteps for '%s' clip '%s'", actor,
-							 token.c_str( ) );
+		if ( commands.Find( command ) >= 0 || commands.Length( ) >= 4096 ) {
+			common->Warning( "jkxQ3Convert: duplicate or excessive sounds for '%s' clip '%s'", actor, token.c_str( ) );
 			return false;
 		}
 		commands += command;
 		steps.Set( token, commands );
 	}
-	if ( !closed || lexer.HadError( ) ) {
-		common->Warning( "jkxQ3Convert: unclosed or invalid LOWERSOUNDS in '%s'", metadataPath.c_str( ) );
-		return false;
-	}
-	if ( !steps.FindKey( "BOTH_WALK1" ) || !steps.FindKey( "BOTH_RUN1" ) ) {
-		common->Warning( "jkxQ3Convert: missing retail locomotion cues for '%s'", actor );
+	if ( !foundLower || inSection || lexer.HadError( ) || !steps.FindKey( "BOTH_WALK1" ) ||
+		 !steps.FindKey( "BOTH_RUN1" ) ) {
+		common->Warning( "jkxQ3Convert: incomplete animation sounds in '%s'", metadataPath.c_str( ) );
 		return false;
 	}
 	return true;
+}
+
+static void ExportJK2AnimationSounds( const char *base ) {
+	const idStr output = "sound/jk2_animation.sndshd";
+	assetSet_t	assets;
+	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ||
+		 !OpenSources( base, assets ) ) {
+		common->Warning( "jkxQ3Convert: cannot create JK2 animation sound bank" );
+		return;
+	}
+	idDict			  banks;
+	idDict			  sources;
+	const char *const actors[] = { "kyle",	 "jan",	   "imperial", "stormtrooper", "luke",
+								   "tavion", "desann", "reborn",   "shadowtrooper" };
+	for ( const char *actor : actors ) {
+		idDict	   steps;
+		const bool armored = !idStr::Icmp( actor, "stormtrooper" ) || !idStr::Icmp( actor, "shadowtrooper" );
+		if ( !ReadJK2AnimationSounds( base, actor, armored ? "clank" : "boot", steps, &banks, &sources ) ) {
+			common->Warning( "jkxQ3Convert: cannot bind animation sounds for %s", actor );
+			return;
+		}
+	}
+	idStr declaration;
+	for ( int i = 0; i < banks.GetNumKeyVals( ); ++i ) {
+		const idKeyValue *entry = banks.GetKeyVal( i );
+		declaration += entry->GetKey( ) + "\n{\nminDistance 40\nmaxDistance 600\n" + entry->GetValue( ) + "}\n";
+	}
+	uint64_t budget = 32u * 1024u * 1024u;
+	uint64_t work	= bspSettings_t( ).maximumReferences;
+	int		 index	= 0;
+	for ( ; index < sources.GetNumKeyVals( ); ++index ) {
+		const idKeyValue *sound = sources.GetKeyVal( index );
+		assetReference_t  entry;
+		if ( !assets.Find( sound->GetValue( ), entry ) ||
+			 !ExportResolvedSound( assets, entry, sound->GetKey( ), 1024u * 1024u, &budget, &work ) ) {
+			break;
+		}
+	}
+	if ( index == sources.GetNumKeyVals( ) &&
+		 PublishGeneratedFile( output, declaration.c_str( ), declaration.Length( ) ) ) {
+		if ( DeclManager_RegisterFile( output, DECL_SOUND ) ) {
+			common->Printf( "jkxQ3Convert: exported %d JK2 animation shaders and %d samples\n", banks.GetNumKeyVals( ),
+							index );
+			return;
+		}
+		fileSystem->RemoveFileChecked( output );
+	}
+	while ( index > 0 ) {
+		--index;
+		fileSystem->RemoveFileChecked( sources.GetKeyVal( index )->GetKey( ) );
+	}
+	common->Warning( "jkxQ3Convert: incomplete JK2 animation sound export" );
 }
 
 static void AppendJK2FootstepAnimation( idStr &definition, const char *alias, const char *path, const char *commands ) {
@@ -16729,7 +16840,7 @@ static bool BindJK2ActorFootsteps( const char *base, const char *actor, const ch
 	const bool armored = !idStr::Icmp( actor, "stormtrooper" ) || !idStr::Icmp( actor, "shadowtrooper" );
 	idDict	   steps;
 	idDict	   paths;
-	if ( !ReadJK2FootstepFrames( base, actor, armored ? "clank" : "boot", steps ) ||
+	if ( !ReadJK2AnimationSounds( base, actor, armored ? "clank" : "boot", steps ) ||
 		 !ReadJK2GameplayClips( stem, paths ) ) {
 		return false;
 	}
@@ -16775,6 +16886,8 @@ static bool BindJK2ActorFootsteps( const char *base, const char *actor, const ch
 			source = duelist ? "BOTH_WALK2" : "BOTH_WALK1";
 		} else if ( alias == "run" ) {
 			source = duelist ? "BOTH_RUN2" : "BOTH_RUN1";
+		} else if ( duelist && alias == "death" ) {
+			source = "BOTH_DEATH1";
 		} else if ( !alias.Icmpn( "death", 5 ) ) {
 			source = idStr( "BOTH_" ) + alias;
 		} else {
@@ -16785,16 +16898,47 @@ static bool BindJK2ActorFootsteps( const char *base, const char *actor, const ch
 			continue;
 		}
 		const int end = model.GetFileOffset( );
-		// Earlier conversions already bound walk/run aliases. Do not duplicate
-		// commands or replace other authored channel flags during an IK refresh.
+		const bool jan	= !idStr::Icmp( actor, "jan" );
+		const bool gait = alias == "walk" || alias == "run";
+		// A staged death may already have clank commands. Merge just the new
+		// commands so re-export preserves sync_cycle and never doubles footsteps.
 		if ( model.CheckTokenString( "{" ) ) {
 			if ( !model.SkipBracedSection( false ) ) {
 				return false;
 			}
+			const int close = model.GetFileOffset( ) - 1;
+			idStr	  body	= definition.Mid( end, close - end );
+			body.Replace( "\r\n", "\n" );
+			// Only Jan's walk and run should share cycle phase. A death
+			// starts at frame zero even if the previous clip was a gait.
+			if ( jan && !alias.Icmpn( "death", 5 ) ) {
+				body.Replace( "\nsync_cycle\n", "\n" );
+			}
+			updated.Append( definition.c_str( ) + cursor, end - cursor );
+			// A refresh can read mixed line endings from previously staged files.
+			// Replace only complete generated lines, keeping unrelated frame commands.
+			const char *cue = commands;
+			while ( *cue ) {
+				const char *line = strchr( cue, '\n' );
+				if ( !line ) {
+					return false;
+				}
+				const idStr command = idStr( "\n" ) + idStr( cue, 0, int( line - cue + 1 ) );
+				while ( body.Find( command ) >= 0 ) {
+					body.Replace( command, "\n" );
+				}
+				cue = line + 1;
+			}
+			updated += body;
+			if ( body.Length( ) && body[ body.Length( ) - 1 ] != '\n' ) {
+				updated += "\n";
+			}
+			updated += commands;
+			cursor = close;
 			continue;
 		}
 		updated.Append( definition.c_str( ) + cursor, end - cursor );
-		updated += !idStr::Icmp( actor, "jan" ) ? "\n{\nsync_cycle\n" : "\n{\n";
+		updated += jan && gait ? "\n{\nsync_cycle\n" : "\n{\n";
 		updated += commands;
 		updated += "}";
 		cursor = end;
@@ -23877,7 +24021,7 @@ static void ExportJK2KylePresentation( const char *base, bool refresh = false ) 
 		return;
 	}
 	idDict steps;
-	if ( !ReadJK2FootstepFrames( base, "kyle", "boot", steps ) ) {
+	if ( !ReadJK2AnimationSounds( base, "kyle", "boot", steps ) ) {
 		return;
 	}
 	skeletalAttachment_t hand = { "*r_hand", idStr( ), vec3_origin, ang_zero };
@@ -26407,6 +26551,10 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportJK2Gonk( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-anim-sounds" ) == 0 ) {
+		ExportJK2AnimationSounds( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-npc-footsteps" ) == 0 ) {
 		ExportJK2NpcFootsteps( args.Argv( 2 ) );
 		return;
@@ -27038,6 +27186,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 			common->Printf( "jkxQ3Convert %s <retail base directory> [refresh]\n", bundle.command );
 		}
 		common->Printf( "jkxQ3Convert jk2-npc-footsteps <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert jk2-anim-sounds <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-bacta <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-reticles <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-shield-pickups <retail base directory>\n" );
