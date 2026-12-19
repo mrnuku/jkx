@@ -123,7 +123,7 @@ public:
 	void RequestTaunt( jkx::taunt_t taunt );
 	bool FullBodyTaunt( const char *clip );
 	const char *ForceHandPose( ) const;
-	const char *JumpPose( int &start, bool &legsOnly, int &blend );
+	const char *JumpPose( int &start, bool &legsOnly );
 
 	const jkx::weaponLandingMP_t &WeaponLanding( ) const {
 		return weaponLanding;

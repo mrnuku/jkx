@@ -63,7 +63,12 @@ def run(q4, title):
                  f'spawn {actor} name foe team 1 passive 1 ignore_enemies 1 origin "{x - 90} {y + 80} {z + 4}"']
     commands += sample
     commands += ["remove foe", "remove supply", "remove keycard", "waitMsec 1000"]
-    commands += sample + ["quit"]
+    commands += sample
+    # Give builds the same inv_*-only entries as a map transition. The
+    # identical visible supply must lose eligibility after all five slots fill.
+    commands += [f'spawn bacta name refill nodrop 1 origin "{x - 35} {y + 90} {z + 22}"']
+    commands += sample
+    commands += ["give inventory", "waitMsec 1000"] + sample + ["quit"]
     config.mkdir(parents=True, exist_ok=True)
     with setup.open("x", encoding="ascii") as output:
         output.write(SCRIPT.replace("ORIGIN", f"{x} {y} {z + 2}"))
@@ -81,9 +86,10 @@ def run(q4, title):
         setup.unlink()
     samples = re.findall(r"^LOOK_SAMPLE (\S+) angles([^\r\n]*)", log, re.M)
     print(title, samples)
-    if [name for name, _ in samples] != ["keycard", "supply", "none/foe", "none"]:
+    if [name for name, _ in samples] != ["keycard", "supply", "none/foe", "none", "refill", "none"]:
         raise AssertionError((title, "look priority", samples))
-    if not float(samples[0][1].split()[1]) < -5 < 5 < float(samples[1][1].split()[1]) or samples[-1][1].strip():
+    if not float(samples[0][1].split()[1]) < -5 < 5 < float(samples[1][1].split()[1]) or any(
+            samples[index][1].strip() for index in (3, 5)):
         raise AssertionError((title, "relative look yaw and recovery", samples))
 
 

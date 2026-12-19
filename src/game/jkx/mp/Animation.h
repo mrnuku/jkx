@@ -80,6 +80,23 @@ inline flipPoseMP_t FlipPoseMP( const char *legs, bool academy ) {
 	return { false, false, false, true };
 }
 
+inline int BodyBlendMP( const char *from, const char *to, bool academy, bool server, bool enabled ) {
+	// Raven blends the server's bolt pose independently of cg_animBlend.
+	// A listen server shares that authoritative animator with its local view.
+	if ( server ) {
+		return 150;
+	}
+	if ( !enabled ) {
+		return 0;
+	}
+	// CG_SetLerpFrameAnimation lengthens both sides of a flip, including
+	// the exit to an ordinary stance. Check each channel's previous clip.
+	if ( FlipPoseMP( to, academy ).flipping || FlipPoseMP( from, academy ).flipping ) {
+		return 200;
+	}
+	return academy ? 100 : 150;
+}
+
 // PM_SetSaberMove leaves an ordinary stationary cut on the torso
 // until the current jump, landing or acrobatic legs clip is clear.
 inline bool StationarySaberLegsJK3MP( const char *legs ) {

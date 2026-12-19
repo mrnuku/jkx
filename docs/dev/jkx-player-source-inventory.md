@@ -2360,3 +2360,12 @@ Windows LLVM 23.1.7 Release, staged from the P6–P7 working tree committed thro
 | Retail MP arenas | Imperial Labs clients and server agreed on Tavion red and Morgan blue, voices and 73-joint rigs. Academy FFA2 loaded 16 rendered pickup types and passed spawn and jump checks. |
 
 The native converter refreshed 22 animation outputs. The footstep inventory verified independent Outcast MP bindings. No campaign geometry or light grids changed.
+
+### Pickup identity and multiplayer blending
+
+The campaign selection query uses inv_bacta and the goggles' inv_name because idInventory::GetPersistantData and category grants preserve inventory keys and can omit classname. [CanLookAtItem](../../src/game/jkx/sp/Look.inl "CanLookAtItem") tests carried inventory without granting the item.
+
+Raven 85f5846 CG_SetLerpFrameAnimation and Academy d71d53e cg_players.c select a 200 ms blend on either side of a flip. Other client transitions default to 150 ms in Outcast and 100 ms in Academy. [BodyBlendMP](../../src/game/jkx/mp/Animation.h "BodyBlendMP") reads both clips at channel admission. cg_animBlend controls client interpolation only. WP_SaberPositionUpdate and G_UpdateClientAnims use 150 ms on authority. Q4 listen servers use that same authoritative animator. Immediate weapon events, meditation release, admitted idle frames, death and saber locks keep their existing timing. SP retains its prior channel policy.
+
+Both native suites passed against the final Release build. The linked and staged game DLLs have SHA-256 7C1BFBBC3586198819AF9192A3FB890E2F08AA537CC22E9A7005E216253F3E03.
+Both campaign gaze probes selected the newly spawned refill, then released it and returned to neutral after all five bacta slots filled.
