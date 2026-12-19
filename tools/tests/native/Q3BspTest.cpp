@@ -7006,6 +7006,51 @@ static void TestIcarusCombatPointCondition( ) {
 		   "actor Boolean policy accepted an unsupported string GET" );
 }
 
+static void TestIcarusAnimationCondition( ) {
+	for ( int reversed = 0; reversed < 2; ++reversed ) {
+		unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+		int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 38, 5 );
+		int			  comparison   = offset;
+		if ( reversed ) {
+			offset	   = AddCameraFixtureText( bytes, offset, "both_Stand1TO2" );
+			comparison = offset;
+			offset += 12;
+		}
+		PutInt( bytes + offset, 36 );
+		PutInt( bytes + offset + 4, 4 );
+		PutFloat( bytes + offset + 8, 36.0f );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset + 12, 4.0f );
+		offset = AddCameraFixtureText( bytes, offset, "set_anim_BOTH" );
+		if ( !reversed ) {
+			comparison = offset;
+			offset	   = AddCameraFixtureText( bytes, offset + 12, "both_Stand1TO2" );
+		}
+		PutInt( bytes + comparison + 4, 4 );
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+		for ( int academy = 0; academy < 2; ++academy ) {
+			icarusView_t		view;
+			icarusTranslation_t result;
+			for ( int equal = 0; equal < 2; ++equal ) {
+				PutInt( bytes + comparison, equal ? 17 : 18 );
+				testFile_t output;
+				Check( view.Open( bytes, offset, bspSettings_t( ), academy != 0 ) &&
+						   WriteIcarusScript( view, "query_animation", &output, result ),
+					   "ICARUS animation equality failed to translate" );
+				output.bytes.Append( 0 );
+				const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+				Check( strstr( script, equal ? "owner.jkxMatchAnimBoth( \"both_Stand1TO2\" ) == 1"
+											 : "owner.jkxMatchAnimBoth( \"both_Stand1TO2\" ) == 0" ),
+					   "Animation comparison lost its literal or accepted a failed query" );
+			}
+			PutInt( bytes + comparison, 15 );
+			testFile_t invalid;
+			Check( view.Open( bytes, offset, bspSettings_t( ), academy != 0 ) &&
+					   !WriteIcarusScript( view, "query_animation", &invalid, result ) && result.opcode == 38,
+				   "Animation ordering accepted" );
+		}
+	}
+}
+
 static void TestIcarusLocationCondition( ) {
 	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 38, 5 );
@@ -8893,6 +8938,7 @@ int main( int argc, char **argv ) {
 	TestIcarusWalkwaySafetyInsert( );
 	TestIcarusMusicState( );
 	TestIcarusCombatPointCondition( );
+	TestIcarusAnimationCondition( );
 	TestIcarusLocationCondition( );
 	TestAcademyInsertedNavigation( );
 	TestIcarusActorStats( );

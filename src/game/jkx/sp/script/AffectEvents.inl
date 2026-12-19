@@ -54,6 +54,24 @@ void idEntity::Event_InsertLoopClear( const char *target, const char *source ) {
 	idThread::ReturnInt( 1 );
 }
 
+void idEntity::Event_MatchAnimBoth( const char *clip ) {
+	// Raven Q3_GetAnimBoth requires two valid names but returns the legs
+	// when the channels disagree. A failed GET must also fail a != test.
+	idAnimator *body =
+		gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET && IsType( idActor::Type ) ? GetAnimator( ) : NULL;
+	if ( !body || !body->ModelDef( ) ) {
+		idThread::ReturnInt( -1 );
+		return;
+	}
+	const char *lower = body->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
+	const char *upper = body->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( );
+	if ( !lower[ 0 ] || !upper[ 0 ] ) {
+		idThread::ReturnInt( -1 );
+		return;
+	}
+	idThread::ReturnInt( idStr::Icmp( lower, clip ) == 0 ? 1 : 0 );
+}
+
 void idEntity::Event_GetLocation( ) {
 	if ( gameLocal.world != NULL && !gameLocal.isMultiplayer && gameLocal.gameTitle != jkx::TITLE_UNSET ) {
 		const idBounds bounds = GetPhysics( )->GetAbsBounds( );

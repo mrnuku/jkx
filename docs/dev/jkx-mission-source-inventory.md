@@ -2795,3 +2795,9 @@ These findings trace the remaining open outcomes to active callers or missing de
 ### Review mission-score-threat
 
 - **JK2SP, JK3SP** · Switch combat music from nearby threats · partial · `src/game/jkx/sp/script/Score.cpp:jkxScore::HostileThreat` · `mission.score-threat.sp.review1`. DynamicMusicUpdate selects action or explore via HostileThreat for active visible team-1 AI within 2048 units in player PVS facing player or ally threats. This does not reproduce the full retail danger tally including low player health. [Prior evidence](#reverse-mission-score-threat)
+
+### Scripted animation reads and lower channel
+
+Outcast 85f5846 and Academy d71d53e register SET_ANIM_BOTH in Q3_GetString. Both Q3_GetAnimBoth implementations require two valid channels and deliberately return the legs on disagreement. OpenJK keeps this behavior. The native translator compares a literal on either side using the receiver's current clip. Invalid reads fail both equality and inequality. The existing independent legs setter from 289a94f63 also supersedes the earlier missing lower-animation finding.
+
+Release converter tests pass in both source modes. These results cover literal comparisons. Indirect GET-to-GET expressions and reverse aliases need separate translation support. MP has no corresponding actor script dispatcher.

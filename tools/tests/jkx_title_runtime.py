@@ -12,6 +12,7 @@ from convert_yavin import PROFILE, RUNTIME, native_run
 
 CALLBACK = """scriptEvent float jkxStartNavGoal( string goal );
 scriptEvent float jkxPlayLowerAnim( string clip );
+scriptEvent float jkxMatchAnimBoth( string clip );
 scriptEvent float jkxNavGoalStatus( string goal );
 scriptEvent float jkxMakeNonSolid();
 scriptEvent float jkxSetInvisible( float invisible );
@@ -34,6 +35,13 @@ void prepare() {
     if ( !visitor.jkxSetActor( "SET_ANIM_HOLDTIME_LOWER", 80 ) ) { return; }
     if ( !resident.jkxSetActor( "SET_ANIM_HOLDTIME_BOTH", -1 ) ) { return; }
     if ( !resident.jkxPlayLowerAnim( "BOTH_STAND1TO2" ) ) { return; }
+    entity invalid = sys.getEntity( "title_invalid" );
+    entity player = sys.getEntity( "player1" );
+    if ( !invalid || invalid.jkxMatchAnimBoth( "BOTH_STAND1" ) != -1 ) { return; }
+    if ( player.jkxMatchAnimBoth( "NONEXISTENT_CLIP" ) != 0 ) { return; }
+    if ( visitor.jkxMatchAnimBoth( "both_stand1" ) != 1 ) { return; }
+    if ( resident.jkxMatchAnimBoth( "both_Stand1TO2" ) != 1 || resident.jkxMatchAnimBoth( "BOTH_STAND1" ) != 0 ) { return; }
+    sys.println( "TITLE_ANIM_QUERY_OK" );
     if ( resident.getFloatKey( "anim_hold_until" ) != -1 || resident.getFloatKey( "anim_hold_legs_until" ) <= 0 ) { return; }
     if ( !resident.jkxSetActor( "SET_ANIM_HOLDTIME_LOWER", -1 ) ) { return; }
     if ( !resident.jkxSetActor( "SET_ANIM_HOLDTIME_UPPER", 80 ) ) { return; }
@@ -263,6 +271,7 @@ def main():
         "devmap jk3/yavin1b", "waitMsec 9300", "r_useLightGrid", "testMission player1", "getviewpos",
         "openq4_testInput 1150 forward 127", "waitMsec 1350", "openq4_testInput 0", "getviewpos",
         "testMission player1", "notarget", "god",
+        "spawn script_runner name title_invalid",
         'spawn luke name visitor navgoal_radius 64 navgoal_name visitor source_script_targetname visitor title jk2 origin "224 -4656 470" angle 0',
         'spawn academy_reborn name resident navgoal_radius 64 navgoal_name resident source_script_targetname resident origin "368 -4656 470" angle 180',
         "testMission call jk3::prepare configs/academy_check.script",
@@ -299,7 +308,7 @@ def main():
         fixture.unlink(missing_ok=True)
         cfg.unlink(missing_ok=True)
     print(PROFILE / f"jkx/logs/{label}.log")
-    for marker in ["TITLE_LOCK_OK", "TITLE_CHANNELS_OK", "TITLE_SOLID_OK", "TITLE_ALIGNMENT_OK", "TITLE_OBJECTIVES_OK", "TITLE_CAMERA_OK", "TITLE_CHECK_DONE", "TITLE_SIGNAL_OK", "TITLE_SETUP_OK", "TITLE_CALLBACK visitor", "TITLE_CALLBACK resident",
+    for marker in ["TITLE_LOCK_OK", "TITLE_ANIM_QUERY_OK", "TITLE_CHANNELS_OK", "TITLE_SOLID_OK", "TITLE_ALIGNMENT_OK", "TITLE_OBJECTIVES_OK", "TITLE_CAMERA_OK", "TITLE_CHECK_DONE", "TITLE_SIGNAL_OK", "TITLE_SETUP_OK", "TITLE_CALLBACK visitor", "TITLE_CALLBACK resident",
                    "name=visitor mission=jk3 effective=jk2", "name=resident mission=jk3 effective=jk3",
                    "name=player1 mission=jk3 effective=jk3 model=jedi_tf_model"]:
         if marker not in log:
