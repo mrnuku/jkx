@@ -16,6 +16,7 @@
 #include "../sp/LookEnemy.h"
 #include "LooseSaber.h"
 #include "../mp/Player.h"
+#include "../mp/SaberVisibility.h"
 #include "../jk2mp/SaberAttack.h"
 #include "../jk3mp/SaberAttack.h"
 
@@ -557,6 +558,19 @@ void jkxWeaponSaber::ReleaseLooseHilt( ) {
 	}
 	ClearThrow( );
 	jkxLooseSaber::Release( *owner, flightArgs, flightArgs.GetString( "model_world" ) );
+}
+
+void jkxWeaponSaber::ClearRemotePresentation( ) {
+	// This is neither a holster nor a catch. Clearing travel or the throw
+	// state here would replay ignition or interrupt a saber still in flight.
+	jkx::ClearRemoteSaber( *gameRenderWorld, presentation, additionalBlades, offhandHandle, thrownHiltHandle,
+						   firstPersonHiltHandle );
+	saberMoves.ClearBladeHistory( );
+	if ( owner ) {
+		jkx::UpdateHeldSaberHum( *owner, viewModel, false );
+		jkx::StopFlightSound( owner->spawnArgs );
+		owner->spawnArgs.SetBool( "saber_rendered", false );
+	}
 }
 
 void jkxWeaponSaber::CleanupWeapon( ) {

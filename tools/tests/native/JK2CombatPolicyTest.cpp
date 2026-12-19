@@ -567,6 +567,7 @@ static_assert( jkx::LimitDeploymentsJK3( 2, false ) );
 #include "src/game/jkx/mp/Charge.h"
 #include "src/game/jkx/jk2mp/Scope.h"
 #include "src/game/jkx/mp/SaberStyle.h"
+#include "src/game/jkx/mp/SaberVisibility.h"
 #include "src/game/jkx/jk2mp/SaberContact.h"
 #include "src/game/jkx/jk2mp/SaberAttack.h"
 #include "src/game/jkx/force/Lightning.h"
@@ -2145,7 +2146,48 @@ struct deathTimerFixture_t {
 };
 }
 
+static bool CheckRemoteSaber( ) {
+	struct renderFixture_t {
+		int	 released[ 8 ] = { };
+		bool invalid	   = false;
+
+		void FreeEntityDef( int handle ) {
+			if ( handle < 0 || handle >= 8 ) {
+				invalid = true;
+				return;
+			}
+			++released[ handle ];
+		}
+	} world;
+
+	struct bladeFixture_t {
+		bool visible = true;
+
+		void Clear( ) {
+			visible = false;
+		}
+	};
+
+	bladeFixture_t	primary;
+	bladeFixture_t	staff;
+	bladeFixture_t	dual;
+	bladeFixture_t *others[ 2 ][ 8 ] = { };
+	others[ 0 ][ 1 ]				 = &staff;
+	others[ 1 ][ 7 ]				 = &dual;
+	int offhand						 = 0;
+	int thrown						 = 5;
+	int firstPerson					 = 7;
+	// EVENT_SPECTATE can repeat ClientStale before another snapshot.
+	jkx::ClearRemoteSaber( world, primary, others, offhand, thrown, firstPerson );
+	jkx::ClearRemoteSaber( world, primary, others, offhand, thrown, firstPerson );
+	return !primary.visible && !staff.visible && !dual.visible && !world.invalid && world.released[ 0 ] == 1 &&
+		   world.released[ 5 ] == 1 && world.released[ 7 ] == 1 && offhand == -1 && thrown == -1 && firstPerson == -1;
+}
+
 int main( ) {
+	if ( !CheckRemoteSaber( ) ) {
+		return 1;
+	}
 	timerFixture_t timer = { false, 0 };
 	if ( !jkx::TimerDone( timer, "attacking", 0 ) || jkx::TimerDone2( timer, "attacking", 1, true ) ) {
 		return 1;
