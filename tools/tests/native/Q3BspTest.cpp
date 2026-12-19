@@ -6064,7 +6064,7 @@ static void TestIcarusMoveTagParameter( ) {
 	output.bytes.Append( 0 );
 	const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	const char *move = strstr( text, "owner.jkxMoveToTagParameter( 2, 1.000 )" );
-	Check( move != NULL && strstr( move, "sys.wait( 1.000000000 )" ) != NULL &&
+	Check( move != NULL && strstr( move, "sys.jkxWait( 1.000000000 )" ) != NULL &&
 			   strstr( move, "sys.waitFor( owner )" ) == NULL,
 		   "parameter-selected mover must use source duration and only the explicit source wait" );
 	bytes[ parameterOffset + sizeof( parm ) - 2 ] = '0';
@@ -6243,7 +6243,7 @@ static void TestIcarusRunClosure( ) {
 	output.bytes.Append( 0 );
 	const char *script		  = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	const char *childFunction = strstr( script, "void icarus_start_run_1( entity owner )" );
-	const char *wait		  = strstr( script, "sys.wait( 2.000000000 );" );
+	const char *wait		  = strstr( script, "sys.jkxWait( 2.000000000 );" );
 	const char *before		  = strstr( script, "sys.println( \"before\" )" );
 	const char *call		  = strstr( script, "icarus_start_run_1( owner );" );
 	const char *after		  = strstr( script, "sys.println( \"after\" )" );
@@ -6361,11 +6361,12 @@ static void TestIcarusTimedUseCycle( ) {
 		   "ICARUS timed USE cycle did not translate" );
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	const char *wait   = strstr( script, "sys.wait( 3.000000000 );" );
+	const char *wait   = strstr( script, "sys.jkxWait( 3.000000000 );" );
 	const char *guard  = wait != NULL ? strstr( wait, "owner.getFloatKey( \"inactive\" )" ) : NULL;
 	const char *on	   = guard != NULL ? strstr( guard, "owner.useNamedTarget( \"c_on\"" ) : NULL;
-	const char *next   = on != NULL ? strstr( on, "sys.wait( 3.000000000 );" ) : NULL;
-	Check( next != NULL && strstr( next, "owner.useNamedTarget( \"c_off\"" ) != NULL,
+	const char *next   = on != NULL ? strstr( on, "sys.jkxWait( 3.000000000 );" ) : NULL;
+	Check( strstr( script, "scriptEvent void jkxWait( float seconds );" ) != NULL && next != NULL &&
+			   strstr( next, "owner.useNamedTarget( \"c_off\"" ) != NULL,
 		   "ICARUS timed USE cycle changed wait, cancellation or phase order" );
 	PutFloat( bytes + firstWait + 8, 0.0f );
 	Check( view.Open( bytes, offset ) && !WriteIcarusTimedUseCycle( view, 1563, NULL, result ),
@@ -6433,9 +6434,9 @@ static void TestIcarusUseBeforeWaitCycle( ) {
 	output.bytes.Append( 0 );
 	const char *script	= reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	const char *on		= strstr( script, "owner.useNamedTarget( \"mousebolt\"" );
-	const char *waitOn	= on != NULL ? strstr( on, "sys.wait( 3.500000000 );" ) : NULL;
+	const char *waitOn	= on != NULL ? strstr( on, "sys.jkxWait( 3.500000000 );" ) : NULL;
 	const char *off		= waitOn != NULL ? strstr( waitOn, "owner.useNamedTarget( \"mousebolt\"" ) : NULL;
-	const char *waitOff = off != NULL ? strstr( off, "sys.wait( 2.000000000 );" ) : NULL;
+	const char *waitOff = off != NULL ? strstr( off, "sys.jkxWait( 2.000000000 );" ) : NULL;
 	Check( waitOff != NULL && strstr( on, "Source target \"mousebolton\" has no receiver" ) != NULL &&
 			   strstr( off, "Source target \"mouseboltoff\" has no receiver" ) != NULL &&
 			   strstr( script, "owner.useNamedTarget( \"mousebolton\"" ) == NULL &&
@@ -6544,7 +6545,7 @@ static void TestIcarusElevatorMoves( ) {
 	const char *text   = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
 	const char *down   = strstr( text, "jkxMoveToTagZeroAngles( \"coolant_el_dn\", 2.000 )" );
 	const char *up	   = strstr( text, "jkxMoveToTagZeroAngles( \"coolant_el_up\", 2.000 )" );
-	const char *pause  = down != NULL ? strstr( down, "sys.wait( 4.000000000 )" ) : NULL;
+	const char *pause  = down != NULL ? strstr( down, "sys.jkxWait( 4.000000000 )" ) : NULL;
 	const char *joined = down != NULL ? strstr( down, "sys.waitFor( owner )" ) : NULL;
 	Check( down != NULL && up != NULL && pause != NULL && joined != NULL && joined < pause && pause < up,
 		   "elevator MOVE lost arrival wait or the authored dwell before returning" );
@@ -6918,7 +6919,7 @@ static void TestIcarusMissionFailure( ) {
 		   "ICARUS Jan mission failure failed to translate" );
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	const char *wait   = strstr( script, "sys.wait( 2.000000000 )" );
+	const char *wait   = strstr( script, "sys.jkxWait( 2.000000000 )" );
 	Check( wait != NULL && strstr( wait, "owner.jkxObjective( \"MISSIONFAILED_JAN\", 3 )" ) != NULL,
 		   "ICARUS Jan mission failure lost its authored delay or reason" );
 	bytes[ reason + 8 ] = 'X';
@@ -7267,7 +7268,7 @@ static void TestIcarusNamedParameterNavGoal( char slot ) {
 	idStr::snPrintf( keyRead, sizeof( keyRead ), "owner.getKey( \"source_parm%c\" )", slot );
 	const char *capture = strstr( script, keyRead );
 	const char *start	= strstr( script, "jkxNavStatus8 = owner.jkxStartNavGoal( jkxNavGoal8 )" );
-	const char *delay	= strstr( script, "sys.wait( 0.750000000 );" );
+	const char *delay	= strstr( script, "sys.jkxWait( 0.750000000 );" );
 	const char *join	= strstr( script, "jkxIcarusJoinNavGoal( owner, jkxNavGoal8, jkxNavStatus8 )" );
 	Check( capture != NULL && start != NULL && delay != NULL && join != NULL && capture < start && start < delay &&
 			   delay < join && strstr( capture + 1, "owner.getKey(" ) == NULL &&
@@ -8061,8 +8062,33 @@ static void TestIcarusAnnouncer( ) {
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( script, "owner.startSoundShader( \"sound/jk2/jan_cue\", 0 );" ) != NULL &&
-			   strstr( script, "sys.wait(" ) == NULL,
+			   strstr( script, "sys.wait(" ) == NULL && strstr( script, "sys.jkxWait(" ) == NULL,
 		   "ICARUS announcer cue blocked script execution or used the voice channel" );
+}
+
+static void TestIcarusRandomWait( ) {
+	unsigned char bytes[ 64 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset	  = AddIcarusLoopFixtureBlock( bytes, 8, 23, 3 );
+	offset					  = AddCameraFixtureTypedFloat( bytes, offset, 37, 16777216.0f );
+	offset					  = AddIcarusLoopFixtureNumber( bytes, offset, 500.0f );
+	offset					  = AddIcarusLoopFixtureNumber( bytes, offset, 1250.0f );
+	for ( int academy = 0; academy <= 1; ++academy ) {
+		icarusView_t		view;
+		icarusTranslation_t result;
+		testFile_t			output;
+		Check( view.Open( bytes, offset, bspSettings_t( ), academy != 0 ) &&
+				   WriteIcarusScript( view, "random_wait", &output, result ),
+			   "ICARUS random WAIT did not translate" );
+		output.bytes.Append( 0 );
+		const char *script		= reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+		const char *declaration = strstr( script, "scriptEvent void jkxWait( float seconds );" );
+		const char *scope		= strstr( script, "namespace jk3 {" );
+		const char *wait		= strstr( script, "sys.jkxWait( 0.500000000 + sys.random( 0.750000000 ) );" );
+		Check( declaration && wait && declaration < wait &&
+				   ( !academy || ( scope && declaration < scope && scope < wait ) ) &&
+				   !strstr( wait + 1, "sys.jkxWait(" ),
+			   "ICARUS random WAIT lost its global declaration, interval or single sample" );
+	}
 }
 
 static void TestIcarusRandomUseScript( ) {
@@ -8363,7 +8389,7 @@ static void TestIcarusArmMoverDispatchTasks( ) {
 											 : "jkxMoveToTag( \"pod2_grab\", 2.000 )" ) != NULL,
 			   "arm task preserves mover command and authored dispatch order" );
 		if ( rotate ) {
-			const char *wait	   = strstr( generated, "sys.wait( 0.200000000 );" );
+			const char *wait	   = strstr( generated, "sys.jkxWait( 0.200000000 );" );
 			const char *activation = strstr( generated, "owner.useNamedTarget( \"trigger_extend\"" );
 			Check( strstr( generated, "owner.jkxInsertAffect( \"kyle\"" ) != NULL && wait != NULL &&
 					   activation != NULL && wait < activation && voice.calls == 1,
@@ -8450,7 +8476,7 @@ static void TestIcarusView( ) {
 	const char *text = reinterpret_cast<const char *>( nativeScript.bytes.Ptr( ) );
 	Check( strstr( text, "owner.useNamedTarget( \"mouse_door\", \"simple:8\" );" ) != NULL &&
 			   strstr( text, "scriptEvent void useNamedTarget( string target, string source );" ) != NULL &&
-			   strstr( text, "sys.wait( 1.250000000 );" ) != NULL,
+			   strstr( text, "sys.jkxWait( 1.250000000 );" ) != NULL,
 		   "translated USE target, source offset or WAIT units changed" );
 	testFile_t unsupported;
 	Check( view.Open( bytes, sizeof( bytes ) ) &&
@@ -9006,6 +9032,7 @@ int main( int argc, char **argv ) {
 	TestIcarusActorPatrol( );
 	TestIcarusThreePointPatrol( );
 	TestIcarusTimedUseCycle( );
+	TestIcarusRandomWait( );
 	TestIcarusActorSignals( );
 	TestIcarusUseBeforeWaitCycle( );
 	TestIcarusEnemy( );

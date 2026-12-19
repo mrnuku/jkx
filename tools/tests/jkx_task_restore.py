@@ -59,22 +59,31 @@ void restoreActivatorInsert(entity receiver) {
     sys.println("RESTORE_DIRECT return");
 }
 void restoreRepeat(entity receiver) {
-    if (receiver.getFloatKey("repeated")) {
+    if (receiver.getFloatKey("second_done")) {
+        sys.println("RESTORE_REPEAT third_start");
+        sys.jkxWait(0.4);
+        receiver.setKey("third_done", "" + sys.getTime());
+        sys.println("RESTORE_REPEAT third_done");
+    } else if (receiver.getFloatKey("repeated")) {
         sys.println("RESTORE_REPEAT second_start");
-        sys.wait(2);
+        sys.jkxWait(2);
+        receiver.setKey("second_done", "1");
         sys.println("RESTORE_REPEAT second_done");
     } else {
         receiver.setKey("repeated", "1");
         sys.println("RESTORE_REPEAT first_start");
-        sys.wait(1);
+        float duration = 0.8 + sys.random(0.2);
+        sys.jkxWait(duration);
+        float elapsed = sys.getTime() - receiver.getFloatKey("third_done");
+        if (elapsed < duration - 0.001 || elapsed > duration + 0.15) { return; }
         sys.println("RESTORE_REPEAT first_done");
     }
 }
 void restoreOuter(entity actor) {
-    float deadline = sys.getTime() + 2.4;
     sys.println("RESTORE_TASK outer_wait");
-    sys.wait(2.4);
-    if (sys.getTime() < deadline) { sys.println("RESTORE_TASK early_outer"); }
+    sys.jkxWait(0.9);
+    float elapsed = sys.getTime() - actor.getFloatKey("middle_done");
+    if (elapsed < 0.899 || elapsed > 1.05) { return; }
     sys.println("RESTORE_TASK outer_done");
 }
 void restoreInner(entity actor) {
@@ -85,6 +94,7 @@ void restoreInner(entity actor) {
 void restoreMiddle(entity actor) {
     sys.println("RESTORE_TASK middle_insert");
     actor.jkxInsertAffect("stack", "restoreInner", "fixture:self");
+    actor.setKey("middle_done", "" + sys.getTime());
     sys.println("RESTORE_TASK middle_done");
 }
 void restoreOrphanLeaf(entity actor) {
@@ -182,6 +192,10 @@ void verifyRestoreTasks() {
     entity cancelled = sys.getEntity("task_cancel");
     kept.setKey("resume_leaf", "1");
     cancelled.setKey("resume_leaf", "1");
+    entity repeated = sys.getEntity("task_repeat");
+    while (!repeated.getFloatKey("second_done")) { sys.waitFrame(); }
+    sys.wait(0.2);
+    sys.trigger(repeated);
 }
 """
 
@@ -197,6 +211,7 @@ def run(q4, title):
                 "com_showFPS 1", "com_showLightCount 1"]
     if title == "jk2":
         commands += ["devmap jk2/pit", "waitMsec 1000", "remove tavion"]
+        source = "scriptEvent void jkxWait(float seconds);\n" + source
         source = "scriptEvent float jkxStartRoff(float clip);\nscriptEvent float jkxRoffStatus(float token);\n" + source
         source = "scriptEvent void jkxInsertAffect(string target, string callback, string source);\n" + source
         source = "scriptEvent void jkxAffect(string target, string callback, string source);\n" + source
@@ -215,7 +230,7 @@ def run(q4, title):
         "spawn script_runner name task_direct function restoreDirect",
         "spawn script_runner name task_activator function restoreDirect run_on_activator 1",
         "spawn script_runner name task_interrupter function restoreActivatorInsert run_on_activator 1",
-        "spawn script_runner name task_repeat function restoreRepeat count 2",
+        "spawn script_runner name task_repeat function restoreRepeat count 3",
         "spawn script_runner name task_delay function restoreDelayed delay 3 count 1", "wait 6",
         f"testMission call beginRestoreTasks configs/{script.name}", "trigger task_delay", "trigger task_gone",
         "trigger task_direct", "trigger task_activator", "trigger task_repeat", "wait 4",
@@ -247,7 +262,7 @@ def run(q4, title):
     # callbacks must survive removal of their runners and resume in LIFO order.
     repeat = re.findall(r"^RESTORE_REPEAT (\w+)", after, re.M)
     if (re.findall(r"^RESTORE_REPEAT (\w+)", before, re.M) != ["first_start", "second_start"] or
-            repeat != ["second_done", "first_done"]):
+            repeat != ["second_done", "third_start", "third_done", "first_done"]):
         raise RuntimeError(f"{title} incorrect repeated runner order after restore: {repeat}")
     direct = re.findall(r"^RESTORE_DIRECT (\w+)", after, re.M)
     if (sorted(re.findall(r"^RESTORE_DIRECT (\w+)", before, re.M)) != ["interrupt", "start_player1", "start_task_direct"] or

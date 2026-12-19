@@ -388,6 +388,9 @@ static bool WaitSeconds( const icarusView_t &script, const icarusInstruction_t &
 	return true;
 }
 
+const char waitDeclaration[] = "#ifndef JKX_NATIVE_WAIT_EVENT\n#define JKX_NATIVE_WAIT_EVENT\n"
+							   "scriptEvent void jkxWait( float seconds );\n#endif\n";
+
 static bool ScriptWrite( idFile *file, const char *line, icarusTranslation_t &result ) {
 	if ( file == NULL ) {
 		return true;
@@ -3254,7 +3257,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 								 taskBody ? " 0" : "", instruction.offset, waitSlot, instruction.offset,
 								 taskBody ? " 0" : "", instruction.offset );
 			} else if ( instruction.memberCount == 1 && WaitSeconds( script, instruction, 0, minimum ) ) {
-				idStr::snPrintf( line, sizeof( line ), "\tsys.wait( %.9f );\n", minimum );
+				idStr::snPrintf( line, sizeof( line ), "\tsys.jkxWait( %.9f );\n", minimum );
 			} else {
 				icarusMember_t first;
 				if ( instruction.memberCount != 3 || !script.ReadMember( instruction, 0, first ) ||
@@ -3262,7 +3265,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 					 !WaitSeconds( script, instruction, 2, maximum ) || maximum < minimum ) {
 					return false;
 				}
-				idStr::snPrintf( line, sizeof( line ), "\tsys.wait( %.9f + sys.random( %.9f ) );\n", minimum,
+				idStr::snPrintf( line, sizeof( line ), "\tsys.jkxWait( %.9f + sys.random( %.9f ) );\n", minimum,
 								 maximum - minimum );
 			}
 			for ( char *at = line; *at != '\0'; ++at ) {
@@ -3499,6 +3502,9 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 		return false;
 	}
 	char line[ 384 ];
+	if ( !ScriptWrite( file, waitDeclaration, result ) ) {
+		return false;
+	}
 	if ( !ScriptWrite( file,
 					   "#ifndef JKX_NATIVE_SIGNAL_EVENT\n#define JKX_NATIVE_SIGNAL_EVENT\n"
 					   "scriptEvent float jkxScriptSignal( string name, float publish );\n#endif\n"
@@ -3773,7 +3779,7 @@ bool WriteIcarusTimedUseCycle( const icarusView_t &script, int runner, idFile *f
 					 "void icarus_runner_%d( entity owner ) {\n"
 					 "\twhile ( !!owner && !owner.getFloatKey( \"inactive\" ) ) {\n",
 					 runner );
-	if ( !ScriptWrite( file, line, result ) ) {
+	if ( !ScriptWrite( file, waitDeclaration, result ) || !ScriptWrite( file, line, result ) ) {
 		return false;
 	}
 	bool waited = false;
@@ -3797,7 +3803,7 @@ bool WriteIcarusTimedUseCycle( const icarusView_t &script, int runner, idFile *f
 		if ( instruction.opcode == ID_WAIT && ( !waited || usedSinceWait ) && instruction.memberCount == 1 &&
 			 WaitSeconds( script, instruction, 0, seconds ) && seconds > 0 ) {
 			idStr::snPrintf( line, sizeof( line ),
-							 "\t\tsys.wait( %.9f );\n"
+							 "\t\tsys.jkxWait( %.9f );\n"
 							 "\t\tif ( !owner || owner.getFloatKey( \"inactive\" ) ) { return; }\n",
 							 seconds );
 			for ( char *at = line; *at != '\0'; ++at ) {
