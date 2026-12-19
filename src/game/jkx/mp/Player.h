@@ -258,7 +258,7 @@ public:
 	}
 	bool PickupArenaItem( const idDict &args );
 	bool PickupDroppedWeapon( const idDict &args );
-	float ForceSpeedScale( );
+	void AdjustClientSpeed( float &speed, float &crouchSpeed );
 
 	bool AcceptAmmoSnapshot( ) const {
 		return !IsLocalClient( ) || processedCommandTime >= inventory.ammoPredictTime;
