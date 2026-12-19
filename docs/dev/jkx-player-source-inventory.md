@@ -2160,3 +2160,7 @@ Both Academy variants test the same wall slope, alignment, approach, release tim
 ### Attached motion
 
 Academy PMF_STUCK_TO_WALL suppresses both gravity and projection in AirMove and SlideMove. SP samples wall_direction and MP the validated rebound interval. Each uses its own release deadline. Interrupted SP orders clear the held pose before physics. In e74c14aae and 2e4d86aaa the lateral pull was followed by ordinary air gravity. The 6b7c9a14c Yavin1b probe recorded −12.8 vertical velocity against an upright wall during an apparent hold. The fixture now checks zero on the first attached sample independently of animation and distinguishes the positive velocity after losing contact. An initial SP grab traces 16 units against solids. Attached movement uses the player mask for 128 units. Existing rebound clips are eligible when a new jump is pressed, under the rank, height and energy gates.
+
+### Saber movement clip sets
+
+The four movement paths share 50 Outcast spins. The Academy branches recognize 39 more clips. Six leaping transitions count as spins but only the campaign speed decision exempts them. PM_SpinningSaberAnim and BG_SpinningSaberAnim were compared by clip identity in 85f5846 and d71d53e. The verified Academy and campaign sets agree with OpenJK. Keep the movement classifier independent of the contact sweep and preserve the restrictions previously distributed across f10838cc7 and 753a9b495.

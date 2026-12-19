@@ -630,7 +630,7 @@ int jkxWeaponSaber::MovementSpeed( const char *legs, bool attack, bool backward,
 	const jkx::saberMoveName_t move = saberMoves.Current( );
 	const bool strike	= ( move >= jkx::LS_A_TL2BR && move <= jkx::LS_A_FLIP_SLASH ) ||
 						  ( academy && move >= jkx::LS_JUMPATTACK_CART_LEFT && move <= jkx::LS_HILT_BASH );
-	const bool spinning = jkx::SpinningSaberAnim( legs ) || ( academy && jkx::SpinningTransitionJK3( legs ) );
+	const bool spinning = jkx::SpinningSaberMovement( legs, academy );
 	const bool leaping	= academy && jkx::LeapingSaberAnim( legs );
 	int speed = jkx::ClientAlterSpeed( MoveStyle( ), strike, spinning, attack, backward, running, grounded, leaping,
 									   g_saberMoveSpeed.GetFloat( ) );
