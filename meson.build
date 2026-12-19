@@ -3894,7 +3894,7 @@ if build_engine
       install_dir: install_engine_dir,
     )
   elif host_system == 'windows'
-    executable(
+    windows_client = executable(
       engine_client_binary_name,
       openq4_engine_sources,
       include_directories: engine_include_dirs,
@@ -4035,7 +4035,7 @@ if build_engine
   dedicated_objc_args = engine_objc_args + ['-DID_DEDICATED']
 
   if host_system == 'windows'
-    executable(
+    windows_server = executable(
       engine_ded_binary_name,
       openq4_dedicated_sources,
       include_directories: engine_include_dirs,
@@ -4472,6 +4472,18 @@ if get_option('build_jkx_mod')
     error('The native JKX mod currently supports desktop Windows, Linux and macOS only.')
   endif
   subdir('content/jkx')
+  if build_engine and host_system == 'windows'
+    # Keep upstream target names for engine tooling. Publish the same linked
+    # binaries for JKX, including installs after an incremental engine build.
+    jkx_stage = files('tools/build/stage_jkx_windows.py')
+    run_target('jkx-stage', command: [
+      py, jkx_stage, install_root_dir, windows_client, windows_server,
+      files(application_icon),
+    ])
+    meson.add_install_script(py, jkx_stage[0], install_root_dir,
+      windows_client.full_path(), windows_server.full_path(),
+      meson.project_source_root() / application_icon)
+  endif
 endif
 
 if build_games

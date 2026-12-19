@@ -5,6 +5,10 @@ import sys
 
 from game_layer import GAME_MODULE_STEM
 
+WINDOWS_CLIENT = "jkx.exe"
+WINDOWS_SERVER = "jkx-ded.exe"
+WINDOWS_ICON = "jkx.ico"
+
 
 def module_filename(platform: str, arch: str = "x64") -> str:
     suffix = {"win32": ".dll", "linux": ".so", "darwin": ".dylib", "android": ".so"}.get(platform)
