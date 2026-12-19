@@ -6368,3 +6368,9 @@ CG_GameStateReceived sets the selection to FP_HEAL, index zero in the local show
 On 474FF51E42E3 the first transition fixture cycled before its script granted items. Waiting for the grant before issuing input reproduced an active Pull selection, inventory item 4, both HUD clocks and two indefinite holds. Invalid input resolved to Absorb on Yavin1b. Pit arrived with the saber, both clocks and holds zero and Heal selected while the console retained Sight. Pit2 kept a valid Push binding. Both selector save/load cases passed independently.
 
 The first impact inventory missed duelist_reborn_new_model because character-bindings imports shared gait clips only. Running duelist-profiles after refreshing the six families and campaign casts brought all 114 roles, 55 meshes and 1448 compatible clips through the character fixture.
+
+### Multiplayer client reset
+
+Both CG_KillCEntityInstances implementations keep client models across a map restart and clear transient state. LocalMapRestart calls PrepareForRestart, MapClear(false) and Restart. Weapon instances are released through Spectate and Init forces UpdateModelSetup. SetupGameModelMP clears queued work before selecting current userinfo. Disconnect deletes the old generation, releases per-instance animation channels and clears voice state. Shared renderer assets remain reusable. Outcast's third-person cvar reset is intentionally left to the Q4 user setting.
+
+On 474FF51E42E3 the server, returning client and continuously connected observer agreed on slot 2 before and after reconnect. Outcast changed Tavion to Morgan with 73 joints. Academy changed Alora to Tavion with 54 joints. The model and death voice changed together on all peers. Both runs restored 100 health, cleared Speed and released standing and crouched cameras at 60 and 36. Same-map restart during flight remains source-only.

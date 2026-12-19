@@ -2129,6 +2129,22 @@ def report_scope_timing(server, owner):
           "overlapping repeated command ranges", overlap)
 
 
+def reconnect_bodies(academy):
+    """Use distinct body and voice profiles for consecutive owners of slot 2."""
+    if academy:
+        return (("alora/default", "mp3bot_alora_default_model", "jk3mp/voice/Alora/death", "54"),
+                ("tavion_new/default", "mp3bot_tavion_new_default_model", "jk3mp/voice/Tavion/death", "54"))
+    return (("Tavion/default", "mpbot_tavion_default_model", "jk2mp/voice/Tavion/death", "73"),
+            ("Morgan/default_mp", "mpbot_morgan_default_mp_model", "jk2mp/voice/Morgan/death", "73"))
+
+
+def check_reconnect_body(peer, data, expected):
+    bodies = re.findall(r"JKX_PLAYER_BODY slot=2 model=(\S+) voice=(\S+) joints=(\d+)", data)
+    if not bodies or bodies[-1] != expected[1:]:
+        raise RuntimeError(f"Reconnect media on {peer}: {bodies}, expected {expected}")
+    print(peer.parents[2].name, "slot 2", *bodies[-1])
+
+
 def run(args):
     jobs = []
     try:
@@ -2143,7 +2159,9 @@ def run(args):
         elif args.academy_pickup:
             arena_name = "jk3/pit_mp_pickup"
         elif args.academy_contact:
-            if args.acrobatics:
+            if args.reconnect:
+                arena_name = "jk3/pit_mp_reconnect"
+            elif args.acrobatics:
                 arena_name = "jk3/pit_mp_front" if walls == "front" else "jk3/pit_mp_walls"
             elif args.binoculars == "selector":
                 arena_name = "jk3/pit_mp_selector"
@@ -2171,7 +2189,11 @@ def run(args):
             if args.academy_contact or args.academy_pickup or args.academy_stores:
                 directory = RUNTIME / "jkx/maps/jk3"
                 directory.mkdir(exist_ok=True)
-                fixture = fixture.replace('"title" "jk2"\n"predictionArsenal" "1"', '"title" "jk3"', 1)
+                if args.reconnect:
+                    # Keep prediction-arsenal vitals identical across the two reconnect runs.
+                    fixture = fixture.replace('"title" "jk2"', '"title" "jk3"', 1)
+                else:
+                    fixture = fixture.replace('"title" "jk2"\n"predictionArsenal" "1"', '"title" "jk3"', 1)
             (RUNTIME / f"jkx/maps/{arena_name}.map").write_text(fixture)
             started = time.time()
             proc, log = launch(args, "compile", dict(com_gameMode="SP", si_gameType="singleplayer", ui_autoJoin=0),
@@ -2645,6 +2667,7 @@ def run(args):
                 pose = "set in_movementProbe _moveDown\n" if i == 2 else ""
                 (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\n" + pose)
             if args.reconnect and i == args.clients:
+                original, rejoined = reconnect_bodies(args.academy_contact)
                 # Gate the two manual releases independently. Entering spectator
                 # mode and reconnecting can also release a followed camera.
                 for step in range(3):
@@ -2654,7 +2677,7 @@ def run(args):
                     "set ui_spectate Spectate\nwaitMsec 9500\nopenq4_reportMPState\n"
                     "echo CAMERA_READY\nexec camera0.cfg\n"
                     "set ui_spectate Play\nwaitMsec 5000\nopenq4_reportMPState\n"
-                    "set g_autoExecAfterMapLoad rejoined.cfg\nreconnect\n")
+                    f"set model {rejoined[0]}\nset g_autoExecAfterMapLoad rejoined.cfg\nreconnect\n")
                 (game / "rejoined.cfg").write_text(
                     "waitMsec 2500\nopenq4_reportMPState\necho PREDICT_END\n")
             if args.hud:
@@ -2687,6 +2710,8 @@ def run(args):
                     "set in_presentationViewProbeAttack 1\nwaitMsec 350\n"
                     "set in_presentationViewProbeAttack 0\nwaitMsec 1000\necho PREDICT_END\n")
             appearance = {"model": ("Tavion/default", "Morgan/default_mp")[i-1]} if args.outcast_models else {}
+            if args.reconnect and i == args.clients:
+                appearance = {"model": original[0]}
             if args.appearance_swap and i == 1:
                 (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\n" + deferred_model_gate(game))
             if args.appearance_swap and i == 2:
@@ -2873,6 +2898,14 @@ def run(args):
                 expected = f"JKX_FREEFLY slot=2 target={target} crouched={crouched} eye={eye} "
                 if expected not in window:
                     raise RuntimeError(f"Missing manual spectator release {expected}")
+            # The observer never disconnects. Check the same slot on that
+            # peer, the authority and the rejoining client across map inits.
+            media_offsets = {}
+            for peer in (log, path, OUT / "client1/jkx/logs/prediction.log"):
+                with peer.open("rb") as stream:
+                    check_reconnect_body(peer, stream.read().decode(errors="replace"), original)
+                    if peer != log:
+                        media_offsets[peer] = stream.tell()
             pending.write_text("waitMsec 100\n")
             pending.replace(game / "camera2.cfg")
         if args.lock == "disconnect":
@@ -3897,6 +3930,11 @@ def run(args):
             cameras = re.findall(r"JKX_FREEFLY slot=(\d+) target=(\d+) crouched=(\d) eye=(-?\d+) ", server_data)
             if any((pose, eye) not in {("0", "60"), ("1", "36")} for _, _, pose, eye in cameras):
                 raise RuntimeError(f"Incorrect follow release eye heights {cameras}")
+            check_reconnect_body(log, joins[2], rejoined)
+            for peer, offset in media_offsets.items():
+                with peer.open("rb") as stream:
+                    stream.seek(offset)
+                    check_reconnect_body(peer, stream.read().decode(errors="replace"), rejoined)
             print("Standing and crouched spectator releases", cameras)
             for trace in (server_data, local):
                 rows = [tuple(map(int, row)) for row in re.findall(
@@ -4261,9 +4299,9 @@ if __name__ == "__main__":
         args.academy_contact = True
     if args.academy_contact and args.lightning and args.academy_spawn:
         parser.error("Academy Lightning needs the dedicated contact arena without --academy-spawn")
-    if args.academy_contact and not (args.contact or args.idle_blade or args.trick or args.bacta or args.binoculars
+    if args.academy_contact and not (args.reconnect or args.contact or args.idle_blade or args.trick or args.bacta or args.binoculars
                                      or args.recovery or args.grip or args.lightning or args.acrobatics):
-        parser.error("--academy-contact requires --contact, --idle-blade, --trick, --bacta, --recovery, --grip, --lightning, --acrobatics or --binoculars")
+        parser.error("--academy-contact requires --reconnect, --contact, --idle-blade, --trick, --bacta, --recovery, --grip, --lightning, --acrobatics or --binoculars")
     if (args.academy_teams or args.academy_combat) and not args.academy_spawn:
         parser.error("--academy-teams and --academy-combat require --academy-spawn")
     if args.academy_spawn:
