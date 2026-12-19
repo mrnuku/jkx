@@ -3810,6 +3810,8 @@ def run(args):
             if (len(joins) != 3 or states[-3:] != [("1", "1"), ("0", "0"), ("0", "0")]
                     or phases[-3:] != ["3"] * 3):
                 raise RuntimeError(f"Spectator/reconnect failed {states}, phases {phases}, joins {len(joins)-1}")
+            if "JKX_BOT_FORGET slot=2\n" not in joins[1]:
+                raise RuntimeError("Human disconnect did not clear bot grudges before slot reuse")
             cameras = re.findall(r"JKX_FREEFLY slot=(\d+) target=(\d+) crouched=(\d) eye=(-?\d+) ", server_data)
             if any((pose, eye) not in {("0", "60"), ("1", "36")} for _, _, pose, eye in cameras):
                 raise RuntimeError(f"Incorrect follow release eye heights {cameras}")

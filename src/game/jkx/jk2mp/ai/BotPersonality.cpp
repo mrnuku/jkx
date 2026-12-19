@@ -2,6 +2,7 @@
 #include "../../../Game_local.h"
 #include "../../../bots/Bot.h"
 #include "BotPersonality.h"
+#include "BotTactics.h"
 #include "../../mp/ai/Bot.h"
 
 void jkxBotPersonality::ApplyForceRanks( idPlayer &player ) {
@@ -56,10 +57,7 @@ void jkxBotPersonality::Reset( int slot ) {
 	ForClient( slot ) = jkxBotPersonality( );
 	for ( int i = 0; i < MAX_CLIENTS; i++ ) {
 		jkxBotPersonality &other = ForClient( i );
-		if ( other.revengeEnemy == slot ) {
-			other.revengeEnemy	   = -1;
-			other.revengeHateLevel = 0;
-		}
+		jkx::ForgetRevenge( slot, other.revengeEnemy, other.revengeHateLevel );
 	}
 }
 

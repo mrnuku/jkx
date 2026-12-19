@@ -862,3 +862,9 @@ These findings trace the remaining open outcomes to active callers or missing de
 ## Bot Heal reserve
 
 Academy StandardBotAI (codemp/game/ai_main.c) checks for energy strictly above forcePowerNeeded. [UseForce](../../src/game/jkx/mp/ai/Bot.cpp "UseForce") passes the MP variant to [BotMayHeal](../../src/game/jkx/jk2mp/ai/BotTactics.h "BotMayHeal"). Below 50 health, ranks two and three can request Heal in combat. Rank one requires camping without an enemy. The shared [cost table](../../src/game/jkx/mp/ForcePowers.h "ForceHealCost") keeps Outcast at 25 and uses 65/60/50 in Academy. Native assertions distinguish exact cost from one point above.
+
+### Client slot reuse
+
+Both StandardBotAI implementations forget a disconnected revenge target (Outcast ai_main.c 5768, Academy 6199). In JKX 0a4ae8e64 the personality cleanup ran when a bot joined. The native disconnect path from 22159d559 cleared only the Q4 grudge. Calling Reset from the validated disconnect callback also covers a human taking another human's slot. The rule clears matching hate counters and preserves other relationships. Pending chat already contains substituted names. Tactical target handles carry a spawn ID.
+
+OnSpawn clears tactical and route state for a fresh life. The Q4 manager owns slot setup, character release and map-specific navigation and command cleanup (ccc001f65). BotAILoadMap's reset is distinct from ordinary death. The matching and unrelated slot fixture checks are independent of any chosen combat style.

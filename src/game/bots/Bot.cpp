@@ -12120,6 +12120,15 @@ void rvBotManager::OnClientDisconnect( int clientNum ) {
 	}
 	ClearOrder( clientNum );
 
+	// Both Raven StandardBotAI paths forget disconnected enemies. Human
+	// clients can be killers too, and their joins never pass through rvBot::Init.
+	if ( jkxBot::UsesRoster( ) ) {
+		jkxBotPersonality::Reset( clientNum );
+		if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+			gameLocal.Printf( "JKX_BOT_FORGET slot=%d\n", clientNum );
+		}
+	}
+
 	// openQ4: a grudge is kept as a client slot. Left alone, it passed to
 	// whoever joined into the slot next, who was hunted and taunted for a
 	// kill they never made.
