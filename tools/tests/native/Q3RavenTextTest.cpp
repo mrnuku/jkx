@@ -99,6 +99,13 @@ void TestRavenClip( ) {
 			   jkx::MatchesLibraryClip( 12, -40, 12, 40 ) && !jkx::MatchesLibraryClip( 12, 40, 11, 40 ) &&
 			   !jkx::MatchesLibraryClip( 12, 40, 12, 20 ),
 		   "Animation declarations must match the converted span and absolute playback rate" );
+	Check( jkx::NominalLibraryLength( 12, 30 ) == 408 && jkx::NominalLibraryLength( 12, -30 ) == 408 &&
+			   jkx::NominalLibraryLength( 1, 60 ) == 17 && !jkx::NominalLibraryLength( 0, 60 ) &&
+			   !jkx::NominalLibraryLength( 1, 0 ) && !jkx::NominalLibraryLength( 2147484, 1 ),
+		   "Nominal animation queries count every interval and reject empty or overflowing clips" );
+	Check( jkx::NominalLibraryLength( 37, 20 ) == 1850 && jkx::NominalLibraryLength( 21, 30 ) == 714 &&
+			   jkx::NominalLibraryLength( 16, 20 ) == 800 && jkx::NominalLibraryLength( 15, 20 ) == 750,
+		   "Wall run, dismount, stop and backflip queries use the nominal clip span" );
 
 	struct sample_t {
 		int	  cycleCount;

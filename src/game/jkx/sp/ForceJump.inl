@@ -1,21 +1,24 @@
 // Outcast SP bg_pmove.cpp (PM_CheckJump, PM_GetLandingAnim) and bg_pangles.cpp
 // (PM_AdjustAngleForWallRun), Raven Software. Q4 integrates the resulting velocity.
+#include "../gamesys/Animation.h"
 #include "../gamesys/Jump.h"
 #include "../movement/Movement.h"
 #include "../jk3sp/Movement.h"
 
 namespace jkx {
-static void SetJumpPose( idPlayer &player, const char *clip ) {
+static bool SetJumpPose( idPlayer &player, const char *clip ) {
 	idAnimator &animator = *player.GetAnimator( );
 	const int	anim	 = animator.GetAnim( clip );
-	if ( anim ) {
+	if ( animator.GetAnim( anim ) ) {
 		player.spawnArgs.Set( "jump_pose", clip );
 		const rvWeapon *weapon = player.weapon;
 		const bool		busy   = weapon && ( weapon->nextAttackTime > gameLocal.time || !weapon->IsReady( ) );
 		player.spawnArgs.SetBool( "jump_legs_only",
 								  busy || gameLocal.time < player.spawnArgs.GetInt( "force_weapon_until" ) );
 		player.spawnArgs.SetInt( "jump_pose_end", gameLocal.time + animator.AnimLength( anim ) );
+		return true;
 	}
+	return false;
 }
 
 static bool JumpCameraAllowsFlip( idPlayer &player ) {
@@ -179,7 +182,8 @@ static void UpdateAcrobatics( idPlayer &player, idPhysics_Player &physics, const
 	bool		charge	   = true;
 	if ( wallRun && !takeoff ) {
 		const int remaining = args.GetInt( "jump_pose_end" ) - gameLocal.time;
-		const int length	= player.GetAnimator( )->AnimLength( player.GetAnimator( )->GetAnim( pose ) );
+		const idAnimator &animator	= *player.GetAnimator( );
+		const int		  length	= NominalAnimLength( animator, animator.GetAnim( pose ) );
 		if ( pressed && remaining > 400 && remaining < length - 400 && args.GetInt( "forcePower", "100" ) >= 10 &&
 			 JumpTrace( player, hull, from, side * 16, CONTENTS_SOLID | CONTENTS_BODY ).fraction < 1 ) {
 			velocity = idVec3( velocity.x * 0.5f, velocity.y * 0.5f, velocity.z ) - side * 150;
@@ -246,8 +250,9 @@ static void UpdateAcrobatics( idPlayer &player, idPhysics_Player &physics, const
 			velocity = -forward * 150 + idVec3( 0, 0, velocity.z );
 		}
 	}
-	if ( next && player.GetAnimator( )->GetAnim( next ) ) {
-		SetJumpPose( player, next );
+	// Preserve the animation variant draw during selection. The chosen clip
+	// must also load before committing the impulse and Force cost.
+	if ( next && player.GetAnimator( )->GetAnim( next ) && SetJumpPose( player, next ) ) {
 		physics.SetLinearVelocity( velocity );
 		args.SetBool( "slowMoFall", true );
 		args.Delete( "jump_extend" );

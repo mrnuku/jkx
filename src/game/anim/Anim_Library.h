@@ -19,6 +19,15 @@ inline bool ValidLibraryRange( int first, int count, int loop, int rate ) {
 		   count <= idMath::INT_MAX / LibraryFrameMsec( rate < 0 ? -rate : rate );
 }
 
+// Raven PM_AnimLength counts the last frame's full interval. A held
+// PM_SetAnimFinal pose reaches that frame one interval earlier.
+inline int NominalLibraryLength( int count, int rate ) {
+	if ( !ValidLibraryRange( 0, count, -1, rate ) ) {
+		return 0;
+	}
+	return count * LibraryFrameMsec( rate < 0 ? -rate : rate );
+}
+
 constexpr bool MatchesLibraryClip( int count, int rate, int frames, int fps ) {
 	return count == frames && ( rate == fps || rate == -fps );
 }

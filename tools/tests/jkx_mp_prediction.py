@@ -1980,7 +1980,9 @@ def run(args):
         elif args.academy_pickup:
             arena_name = "jk3/pit_mp_pickup"
         elif args.academy_contact:
-            if args.binoculars == "selector":
+            if args.acrobatics:
+                arena_name = "jk3/pit_mp_front" if walls == "front" else "jk3/pit_mp_walls"
+            elif args.binoculars == "selector":
                 arena_name = "jk3/pit_mp_selector"
             elif args.binoculars == "pickup":
                 arena_name = "jk3/pit_mp_optics"
@@ -3216,8 +3218,17 @@ def run(args):
                 expected = ["BOTH_WALL_FLIP_BACK1"]
             if args.acrobatics.startswith("run"):
                 expected = ["BOTH_WALL_RUN_" + side, "BOTH_WALL_RUN_" + side + "_FLIP"]
+            holds = {"BOTH_FLIP_BACK1": 750, "BOTH_WALL_FLIP_BACK1": 1350,
+                     f"BOTH_WALL_FLIP_{side}": 850, f"BOTH_WALL_RUN_{side}": 1850,
+                     f"BOTH_WALL_RUN_{side}_FLIP": 714}
             for trace in (path, log):
                 data = trace.read_text(errors="replace")
+                if trace == log:
+                    # The authority starts every move. A late client may observe an
+                    # already-started move through a snapshot without replaying it.
+                    durations = re.findall(r"JKX_AIR_HOLD slot=0 request=(\w+) msec=(\d+)", data)
+                    if [(clip, int(ms)) for clip, ms in durations] != [(clip, holds[clip]) for clip in expected]:
+                        raise RuntimeError(f"Incorrect nominal acrobatic holds on {trace}: {durations}")
                 poses = re.findall(r"JKX_AIR slot=0 time=\d+ start=(\d+) request=(\w+) legs=(\w+) torso=(\w+)", data)
                 observed = list(dict.fromkeys((start, clip) for start, clip, legs, torso in poses
                                               if legs.upper() == clip and torso.upper() == clip))
@@ -4024,8 +4035,8 @@ if __name__ == "__main__":
         args.academy_contact = True
     if args.binoculars == "selector":
         args.academy_contact = True
-    if args.academy_contact and not (args.contact or args.idle_blade or args.trick or args.bacta or args.binoculars or args.recovery or args.grip):
-        parser.error("--academy-contact requires --contact, --idle-blade, --trick, --bacta, --recovery, --grip or --binoculars")
+    if args.academy_contact and not (args.contact or args.idle_blade or args.trick or args.bacta or args.binoculars or args.recovery or args.grip or args.acrobatics):
+        parser.error("--academy-contact requires --contact, --idle-blade, --trick, --bacta, --recovery, --grip, --acrobatics or --binoculars")
     if (args.academy_teams or args.academy_combat) and not args.academy_spawn:
         parser.error("--academy-teams and --academy-combat require --academy-spawn")
     if args.academy_spawn:
