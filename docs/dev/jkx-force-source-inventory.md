@@ -846,7 +846,7 @@ The callers still own PVS setup, thermal identification, trace order, damage and
 
 | Blocks | Variants | Compilation | Fixture | Live check |
 |---|---|---|---|---|
-| force.lightning.sp.2 and force.lightning.mp.2 | All four | Release linked | JK2CombatPolicyTest radius, cone and owner boundaries pending | Rank three fan and resource use pending |
+| force.lightning.sp.2 and force.lightning.mp.2 | All four | Release linked | JK2CombatPolicyTest passed | Both SP and Outcast MP passed. Academy MP fan-out unverified |
 
 ## Campaign reserve
 
@@ -856,7 +856,7 @@ Raven WP_ForcePowerDrain is a balance operation in both SP trees. JKX also delay
 
 | Blocks | Variants | Compilation | Fixture | Live check |
 |---|---|---|---|---|
-| force.reserve.sp.1, force.heal.sp.1 and force.lifecycle.sp.2 | Both SP, Academy toggles only | Release linked | Heal amount pending | Cast, recovery and jump spending pending |
+| force.reserve.sp.1, force.heal.sp.1 and force.lifecycle.sp.2 | Both SP, Academy toggles only | Release linked | Heal amount passed | See batch results below |
 
 ## Multiplayer recovery
 
@@ -864,7 +864,7 @@ Raven WP_ForcePowersUpdate and WP_ForcePowerRegenerate in both w_force.c files u
 
 | Blocks | Variants | Compilation | Fixture | Live check |
 |---|---|---|---|---|
-| force.reserve.mp.1 and force.reserve.mp.3 | Both MP | Release linked | JK2CombatPolicyTest exact deadline, blocked, delayed and capped grants pending | Recovery and Power Duel command replay pending |
+| force.reserve.mp.1 and force.reserve.mp.3 | Both MP | Release linked | JK2CombatPolicyTest passed | Outcast recovery and Academy Power Duel passed |
 
 ## Multiplayer policy
 
@@ -874,7 +874,7 @@ The source review keeps two gameplay corrections separate from this move. The [r
 
 | Blocks | Variants | Compilation | Fixture | Live check |
 |---|---|---|---|---|
-| force.grip.mp.1 and .4, force.trick.mp.1, force.speed.mp.1, force.eligibility.mp.1 | Both MP | Release linked | Duration, transport, squeeze, masks and Speed boundaries pending | Grip and Mind Trick loopback pending |
+| force.grip.mp.1 and .4, force.trick.mp.1, force.speed.mp.1, force.eligibility.mp.1 | Both MP | Release linked | Native combat policy passed | Outcast Grip and Speed, Academy Mind Trick passed |
 
 ## Force selection
 
@@ -882,7 +882,7 @@ The source review keeps two gameplay corrections separate from this move. The [r
 
 | Blocks | Variants | Compilation | Fixture | Live check |
 |---|---|---|---|---|
-| force.selector-cycle.sp.review1 and force.selector-cycle.mp.review2 | All four | Release linked | Source comparison of valid names, unknown names and Jump | Cast and held input pending |
+| force.selector-cycle.sp.review1 and force.selector-cycle.mp.review2 | All four | Release linked | Source comparison of valid names, unknown names and Jump | Direct powers exercised. Generic MP selection button unverified |
 
 ## Force batch qualification
 
@@ -893,3 +893,16 @@ Use `JKX_TEST_RENDER_API=vulkan` for the visible Force fixtures and MP predictio
 Run `python tools/tests/force_cast_runtime.py --q4 <base> --lightning both` to check the rank-three cone against two passive targets on level support. The first probe had a tokenized script path and unsupported target placement on Pit. The final fixture verifies script samples and rejects a target leaving world bounds. On Pit and Yavin1b, front health fell from 500 to 480, rear health stayed 500, energy sampled 90, 90, 94 and the recovery deadline was 900 ms after the next tick. The active timer cleared on release.
 
 Outcast MP `--fanout` produced 65 simultaneous victim ticks. All three clients saw 22 pulses. The baseline used at most 2963 of 4096 bits in this session. This checks local fan-out and presentation without claiming Academy MP fan-out or packet-loss coverage.
+
+The remaining loopback cases used `tools/tests/jkx_mp_prediction.py` with isolated clients and the same staged module.
+
+| Variant and command | Observation |
+|---|---|
+| JK2MP `--recovery 3` | Heal took health from 49 to 99. Speed started and cancelled. Reconciliation reached 45 energy with Speed inactive and 99 health. |
+| JK2MP `--grip 3` | Prediction and authority agreed on 16544 ms start, 20560 ms stop and 3000 ms cooldown. The lifted target ended at 52 health. |
+| JK3MP `--academy-contact --trick 3` | The predicted mask replicated. The viewer entered concealment and exited it. |
+| JK3MP `--academy-spawn duel8 --power-regen --clients 3` | All three server slots advanced from 51 to 100 one point at a time. Clients reproduced 49, 48 and 49 of 50 exact timing tuples at intervals of 200, 120 and 200 ms. Each exceeded the fixture threshold of 40. Four samples lacked an exact predicted match. |
+
+The Academy Force fixture passed Protect, Absorb, Sight, Rage, Drain transfer, counter, Heal and autonomous casting checks. Outcast's 27 jump cases included a saved flip and ranks zero through three with measured rises of 31.4, 95.0, 189.2 and 380.0 units.
+
+Yavin1b rank three rose 379.5 units and spent 65 energy. The Speed long leap reached BOTH_FORCELONGLEAP_LAND. The right wall rebound and its reload both reached a minimum of 85 energy and recovered to 95 on the ground. On Pit, Heal played the full-body start, stop and idle sequence. Mind Trick preserved the 22168 ms charm deadline across reload, expired normally and restored possession, firing and movement before release. These checks cover named commands and dedicated cast buttons. The generic MP Force button and Academy MP wide Lightning remain source-reviewed only.
