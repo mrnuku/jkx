@@ -1950,3 +1950,9 @@ On Release DA5041BD2094 the two ordinary MP trials agreed frame-for-frame betwee
 ### Landing regression follow-up
 
 The compiled Academy Pit wall fixture passed the left wall run and flip with the same 75 samples on the server and client. A separate Yavin1b no_roll check missed its crouch sample after 256 ms, beyond the 175 ms input timeout. Holding until the explicit release with more timeout margin recovered BOTH_CROUCH1WALK and retained the no-roll assertion. The allowed landing trial reached BOTH_ROLL_F and returned to support. Jan's Kejim follow-target regression cleared and reacquired the enemy and fired.
+
+### Multiplayer special jump restarts
+
+Outcast 85f5846 PM_SetAnim forces RESTART for special jumps. Academy d71d53e BG_SetAnim removes that exception, as does OpenJK Academy. A later Outcast special request can restart an unfinished same-name clip. Replaying the same start cannot. Both PM_AdjustAngleForWallRun paths request both channels when contact fails. A deliberate dismount retains the independent weapon or hand request. Active shots still arbitrate above the movement request in UpdateAnimState.
+
+JK2CombatPolicyTest covers stale, equal, early and finished admissions, both wall stops and intentional dismounts. No prediction fields changed. Speed admission timing remains a separate comparison.
