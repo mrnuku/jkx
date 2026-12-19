@@ -624,8 +624,8 @@ def refresh_model_bindings(stem, game, installed, pending, command):
 
 def refresh_scene(args):
     """The converter refuses existing VFS outputs. Park verified scene files until publication succeeds."""
-    followup = args.map == "yavin1b"
-    receipt = ROOT / ".tmp/jkx/yavin1b-published.json" if followup else PUBLICATION
+    followup = args.map != "yavin1"
+    receipt = ROOT / f".tmp/jkx/{args.map}-published.json" if followup else PUBLICATION
     previous = json.loads(receipt.read_text(encoding="utf-8"))
     installed = RUNTIME / "jkx"
     game = PROFILE / "jkx"
@@ -652,7 +652,9 @@ def refresh_scene(args):
             target.parent.mkdir(parents=True, exist_ok=True)
             path.replace(target)
             parked.append((target, path))
-        for step in ("scene", "scripts", "compile", "grid"):
+        # Academy1's scene export already links the complete ceremony script.
+        steps = ("scene", "compile", "grid") if args.map == "academy1" else ("scene", "scripts", "compile", "grid")
+        for step in steps:
             command = [sys.executable, __file__, "--q4", str(args.q4), "--academy", str(args.academy), "--map", args.map, step]
             if step == "grid":
                 command.extend(["--bounces", str(args.bounces)])
@@ -661,7 +663,7 @@ def refresh_scene(args):
             else:
                 subprocess.run(command, check=True)
         if followup:
-            publish_followup(game, refreshing=True)
+            publish_followup(game, refreshing=True, stem=args.map)
         else:
             if sha256((game / SCRIPT_KEY).read_bytes()).hexdigest() != json.loads(PENDING.read_text())[SCRIPT_KEY]:
                 raise ValueError("Script changed after conversion")
@@ -1313,7 +1315,7 @@ def main():
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
     args = parser.parse_args()
-    if args.map == "academy1" and args.step not in ("refresh-script", "scene", "compile", "grid", "ceremony-cast", "inventory", "publish"):
+    if args.map == "academy1" and args.step not in ("refresh", "refresh-script", "scene", "compile", "grid", "restore-grid", "ceremony-cast", "inventory", "publish"):
         parser.error("unsupported academy1 operation")
     base = args.academy.resolve(strict=True)
     if args.title != "jk3" and args.step != "movement-media":
@@ -1755,7 +1757,8 @@ def main():
             dest = installed / key
             if key not in previous or dest.exists() or dest.resolve() != dest:
                 raise FileExistsError(f"Expected missing owned grid {key}")
-        print(bake_scene_grid(run, PROFILE, stem, compiled_proc=installed / (prefix + "proc"), bounces=args.bounces))
+        print(bake_scene_grid(run, PROFILE, stem, compiled_proc=installed / (prefix + "proc"),
+                              map_dir=maps.relative_to(PROFILE), bounces=args.bounces))
         promote_scene(game, installed, keys, previous, receipt)
     elif args.step == "grid":
         print(bake_scene_grid(run, PROFILE, stem, map_dir=maps.relative_to(PROFILE), bounces=args.bounces))

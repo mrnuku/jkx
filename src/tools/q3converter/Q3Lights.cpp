@@ -62,6 +62,97 @@ static bool WorldLightBounds( const bspModel_t &world, float origin[ 3 ], float 
 	return true;
 }
 
+// Window shafts have vertical sides and sloped caps. Project up onto each cap
+// to find the direction back to the opening, independent of face winding.
+bool RecoverShaftSun( const bspView_t &bsp, const sourceGridView_t &grid, const bspModel_t &world,
+					  const float anchor[ 3 ], uint64_t &work, sunLight_t &out, idList<int> &shafts ) {
+	const int	   cells = grid.Layout( ).cellCount;
+	const uint64_t cost	 = uint64_t( world.surfaceCount ) * 3 + cells;
+	if ( cost > work ) {
+		return false;
+	}
+	work -= cost;
+	idList<int> faces;
+	double		sum[ 3 ] = { };
+	int			caps	 = 0;
+	int			sides	 = 0;
+	for ( int i = 0; i < world.surfaceCount; ++i ) {
+		const int	 index = world.firstSurface + i;
+		bspSurface_t surface;
+		bspShader_t	 shader;
+		if ( !bsp.ReadSurface( index, surface ) || !bsp.ReadShader( surface.shader, shader ) ) {
+			return false;
+		}
+		if ( idStr::Icmp( shader.name, "textures/common/dark_dust" ) != 0 ) {
+			continue;
+		}
+		bspVertex_t vertex;
+		if ( surface.type != MST_PLANAR || surface.vertexCount < 3 || !bsp.ReadVertex( surface.firstVertex, vertex ) ) {
+			return false;
+		}
+		faces.Append( index );
+		const float *n = vertex.normal;
+		if ( fabsf( n[ 2 ] ) < 0.01f ) {
+			++sides;
+			continue;
+		}
+		if ( fabsf( n[ 2 ] ) > 0.99f ) {
+			continue;
+		}
+		const double horizontal = sqrt( n[ 0 ] * n[ 0 ] + n[ 1 ] * n[ 1 ] );
+		if ( !( horizontal > 0 ) ) {
+			return false;
+		}
+		const double ray[ 3 ] = { -n[ 0 ] * n[ 2 ] / horizontal, -n[ 1 ] * n[ 2 ] / horizontal, horizontal };
+		if ( caps && ( ray[ 0 ] * sum[ 0 ] + ray[ 1 ] * sum[ 1 ] + ray[ 2 ] * sum[ 2 ] ) < 0.998 * caps ) {
+			return false;
+		}
+		for ( int axis = 0; axis < 3; ++axis ) {
+			sum[ axis ] += ray[ axis ];
+		}
+		++caps;
+	}
+	sunLight_t light;
+	if ( caps < 3 || sides < 6 || !WorldLightBounds( world, light.origin, light.radius ) ) {
+		return false;
+	}
+	const double length = sqrt( sum[ 0 ] * sum[ 0 ] + sum[ 1 ] * sum[ 1 ] + sum[ 2 ] * sum[ 2 ] );
+	// Require independent grid evidence within five degrees. Window light varies
+	// across cells, so use the matching direct samples rather than ambient.
+	double color[ 3 ] = { };
+	int	   matches	  = 0;
+	for ( int i = 0; i < cells; ++i ) {
+		sourceGridCell_t cell;
+		if ( !grid.ReadCell( i, cell ) ) {
+			return false;
+		}
+		if ( cell.styles[ 0 ] != 0 || !( cell.direct[ 0 ][ 0 ] || cell.direct[ 0 ][ 1 ] || cell.direct[ 0 ][ 2 ] ) ) {
+			continue;
+		}
+		double d[ 3 ];
+		cell.Direction( d );
+		if ( d[ 0 ] * sum[ 0 ] + d[ 1 ] * sum[ 1 ] + d[ 2 ] * sum[ 2 ] < 0.9962 * length ) {
+			continue;
+		}
+		for ( int axis = 0; axis < 3; ++axis ) {
+			color[ axis ] += cell.direct[ 0 ][ axis ];
+		}
+		++matches;
+	}
+	if ( matches < 64 ) {
+		return false;
+	}
+	for ( int axis = 0; axis < 3; ++axis ) {
+		light.radius[ axis ] += fabsf( anchor[ axis ] - light.origin[ axis ] );
+		light.origin[ axis ]	= anchor[ axis ];
+		light.direction[ axis ] = float( sum[ axis ] / length );
+		light.color[ axis ]		= float( color[ axis ] / ( 510.0 * matches ) );
+	}
+	shafts.Swap( faces );
+	out = light;
+	return true;
+}
+
 // Count spatial samples, not unique palette entries. A repeated direction AND color
 // can recover a baked sun even when its shader directive was stripped.
 bool RecoverGridSun( const sourceGridView_t &grid, const bspModel_t &world, const float anchor[ 3 ], uint64_t &work,

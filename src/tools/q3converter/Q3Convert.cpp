@@ -8669,6 +8669,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	retainedLightSet_t lights;
 	ambientLight_t	   ambient;
 	sunLight_t		   gridSun;
+	idList<int>		   sunShafts;
 	if ( materials != NULL && modelIndex == 0 ) {
 		bspModel_t world;
 		if ( !bsp.ReadModel( 0, world ) || !DecodeAmbientLight( entities, world, ambient, outputNamespace.academy ) ) {
@@ -8680,7 +8681,9 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			sourceGridView_t grid;
 			uint64_t		&work = settings.geometry.limits.maximumReferences;
 			if ( grid.Open( bsp, entities, settings.geometry.limits, work ) &&
-				 RecoverGridSun( grid, world, starts[ 0 ].origin, work, gridSun ) ) {
+				 ( RecoverGridSun( grid, world, starts[ 0 ].origin, work, gridSun ) ||
+				   ( brushWorld && outputNamespace.academy &&
+					 RecoverShaftSun( bsp, grid, world, starts[ 0 ].origin, work, gridSun, sunShafts ) ) ) ) {
 				suns	 = &gridSun;
 				sunCount = 1;
 				common->Printf( "jkxQ3Convert: recovered grid sun direction %g %g %g color %g %g %g\n",
@@ -8830,6 +8833,12 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		if ( bakedSurfaces ) {
 			for ( int i = 0; i < bakedSurfaces->Num( ); ++i ) {
 				nativeSurfaces[ ( *bakedSurfaces )[ i ] ] = true;
+			}
+		}
+		if ( sunShafts.Num( ) ) {
+			common->Printf( "jkxQ3Convert: replaced %d dust surfaces with window sunlight\n", sunShafts.Num( ) );
+			for ( int i = 0; i < sunShafts.Num( ); ++i ) {
+				nativeSurfaces[ sunShafts[ i ] ] = true;
 			}
 		}
 		settings.nativeSurfaces		= &nativeSurfaces;

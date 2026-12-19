@@ -130,6 +130,16 @@ the sky-fill gain of 1/510. The first exported start anchors the parallel
 light, with radii expanded to retain world coverage. A geometric center
 can occupy a disconnected sky compartment and seed a spurious flood.
 
+If that vote fails, Academy brush-world exports can also recover sunlight
+from planar `textures/common/dark_dust` shafts. The converter projects up
+onto the sloping faces and requires at least three consistent slopes,
+six vertical sides and 64 lit style-zero grid samples within five degrees
+of the mean direction. Matching samples supply the mean direct color at
+the same gain. Only a successful recovery replaces the dust surfaces.
+Academy1 has 30 sloping faces among 71 dust surfaces. They yield a sun
+at azimuth 270° and elevation 32.2°. Use `convert_yavin.py` with the
+retail paths and `--map academy1 --bounces 2 refresh` to rebuild the scene.
+
 Two-sided diffuse cutouts explicitly request shadow casting and disable
 self-shadowing. Translucent and shadow-disabled materials retain their
 existing policy. Stencil shadows follow triangle outlines. For texture
