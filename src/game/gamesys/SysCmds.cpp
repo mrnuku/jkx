@@ -3167,6 +3167,19 @@ static void Cmd_TestMission_f( const idCmdArgs &args ) {
 		}
 		if ( player->weapon ) {
 			const rvWeapon *weapon = player->weapon;
+			if ( player->spawnArgs.GetBool( "player_body" ) ) {
+				idAnimatedEntity   *gear = player->GetWeaponWorldModel( );
+				const jointHandle_t hand =
+					player->GetAnimator( )->GetJointHandle( player->spawnArgs.GetString( "weapon_joint" ) );
+				const bool bound =
+					gear && hand != INVALID_JOINT && gear->GetBindMaster( ) == player && gear->GetBindJoint( ) == hand;
+				const idRenderModel *mesh = gear ? gear->GetRenderEntity( )->hModel : NULL;
+				gameLocal.Printf( "testMissionEquipment: current=%d ideal=%d ready=%d lowering=%d third=%d bound=%d "
+								  "world=%d mesh=%s\n",
+								  player->GetCurrentWeapon( ), player->GetIdealWeapon( ), weapon->IsReady( ),
+								  weapon->wsfl.lowerWeapon, pm_thirdPerson.GetBool( ), bound,
+								  gear ? gear->entityNumber : -1, mesh ? mesh->Name( ) : "-" );
+			}
 			gameLocal.Printf( "testMissionWeapon: clip=%d capacity=%d available=%d ammoType=%d required=%d ready=%d reloading=%d disabled=%d attack=%d reload=%d\n",
 				weapon->AmmoInClip(), weapon->ClipSize(), weapon->AmmoAvailable(), weapon->GetAmmoType(), weapon->AmmoRequired(),
 				weapon->IsReady(), weapon->IsReloading(), weapon->wfl.disabled, weapon->wsfl.attack, weapon->wsfl.reload );

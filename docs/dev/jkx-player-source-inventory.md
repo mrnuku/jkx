@@ -1926,3 +1926,7 @@ Academy PM_CheckJump requests START before stopping Speed. PM_SetAnimFinal sampl
 In both games CG_MatrixEffect owns the Matrix exception. G_StartMatrixEffect requires normal time and Academy excludes an active camera. JKX lacks the broadcast thinker, camera/clock transfer and exit on time, ground or target loss. Combat, fall and vehicle producers are independent from the Speed rule. The current slowMoFall flag and cinematic camera do not represent that state.
 
 Release D9F883FB04F7 on Yavin1b recorded 19900–20550 ms on both START channels with the movement deadline at 20550. The attack trial switched from START into ATTACK before recovering through the air and landing clips. Both finished grounded, with minimum energy 30.
+
+### Equipment during model replacement
+
+Raven's G_ChangePlayerModel rebuilds the weapon attachment on character replacement. JKX keeps the bound entity across compatible joint tables. The ordinary weapon switch later updates the mesh. The opt-in jkx_characters.py --equipment fixture observes the outgoing active saber, a requested Bryar switch, the animated reverse switch, and the recovered saber. It checks all seven third-person samples against the hand joint, entity number, selected mesh, model identity, current and requested slots, readiness and animation time.
