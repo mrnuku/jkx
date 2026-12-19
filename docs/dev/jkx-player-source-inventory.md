@@ -2152,3 +2152,7 @@ The first wide review found incomplete dependency lists for SpawnToPoint, WalkMo
 ### Multiplayer levitation cost
 
 Both MP variants sample vertical speed when spending Levitation, divide the positive ascent tier by rank and spend nothing on descent. A released jump stops extension without imposing a new velocity cap. Remaining restrictions are tracked separately. In 85f5846 and d71d53e bg_saber.c BG_ForcePowerDrain replaces even explicit nonzero costs. For rank three the front launch and rebound release each cost six at 420 and 336 units/s. The periodic drain is a separate deadline. The prior 5 and 10 observed on 6b7c9a14c do not establish parity. No change to stored-charge ForceJump.
+
+### Academy wall contact
+
+Both Academy variants test the same wall slope, alignment, approach, release timer and crest clearance. SP probes 16 units and MP probes eight. Native movement still owns trace contents and response. PM_AdjustAngleForWallJump keeps contact above 100 ms remaining. At 100 ms release begins. PM_AdjustAngleForWallRunUp accepts a ledge past half the wall probe only when the downward trace has clear starting space and a walkable normal above 0.7. Existing native assertions now exercise the shared predicates. The earlier SP implementation is e74c14aae and the MP caller is 6b7c9a14c.

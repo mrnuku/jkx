@@ -630,17 +630,17 @@ static_assert( jkx::ReboundJK3MP( 3, 1, 1, 249, -1199 ) == jkx::jumpMove_t::Rebo
 static_assert( jkx::ReboundJK3MP( 3, 1, -1, 250, 0 ) == jkx::jumpMove_t::None );
 static_assert( jkx::ReboundJK3MP( 3, -1, 0, 10, -1200 ) == jkx::jumpMove_t::None );
 static_assert( jkx::ReboundJK3MP( 3, -1, 0, 10, 0 ) == jkx::jumpMove_t::ReboundBack );
-static_assert( jkx::GrabWallJK3MP( -0.2f, 0.71f, false, 0 ) );
-static_assert( !jkx::GrabWallJK3MP( 0.21f, 1, false, 0 ) );
-static_assert( !jkx::GrabWallJK3MP( 0, 0.7f, false, 0 ) );
-static_assert( !jkx::GrabWallJK3MP( 0, 1, false, 1 ) );
-static_assert( jkx::HoldWallJK3MP( 101, 0.9f, 0.2f ) );
-static_assert( !jkx::HoldWallJK3MP( 100, 0.9f, 0.2f ) );
-static_assert( !jkx::HoldWallJK3MP( 101, 1, 0 ) );
-static_assert( jkx::CrestJK3MP( 0.51f, 0.5f, 0.71f ) );
-static_assert( !jkx::CrestJK3MP( 0.5f, 0.5f, 0.71f ) );
-static_assert( !jkx::CrestJK3MP( 0.51f, 0.0f, 0.71f ) );
-static_assert( !jkx::CrestJK3MP( 0.51f, 0.5f, 0.7f ) );
+static_assert( jkx::GrabWallJK3( -0.2f, 0.71f, false, 0 ) );
+static_assert( !jkx::GrabWallJK3( 0.21f, 1, false, 0 ) );
+static_assert( !jkx::GrabWallJK3( 0, 0.7f, false, 0 ) );
+static_assert( !jkx::GrabWallJK3( 0, 1, false, 1 ) );
+static_assert( jkx::HoldWallJK3( 101, 0.9f, 0.2f ) );
+static_assert( !jkx::HoldWallJK3( 100, 0.9f, 0.2f ) );
+static_assert( !jkx::HoldWallJK3( 101, 1, 0 ) );
+static_assert( jkx::CrestJK3( 0.51f, 0.5f, 0.71f ) );
+static_assert( !jkx::CrestJK3( 0.5f, 0.5f, 0.71f ) );
+static_assert( !jkx::CrestJK3( 0.51f, 0.0f, 0.71f ) );
+static_assert( !jkx::CrestJK3( 0.51f, 0.5f, 0.7f ) );
 static_assert( jkx::SpecialJumpMP( jkx::jumpMove_t::WallRunUp, true ) );
 static_assert( !jkx::SpecialJumpMP( jkx::jumpMove_t::WallRunUp, false ) );
 

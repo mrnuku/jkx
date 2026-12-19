@@ -19,20 +19,4 @@ constexpr jumpMove_t ReboundJK3MP( int rank, int forward, int right, float heigh
 		   : forward < 0 ? jumpMove_t::ReboundBack
 						 : jumpMove_t::None;
 }
-
-constexpr bool GrabSurfaceJK3MP( float normalZ ) {
-	return normalZ >= -0.2f && normalZ <= 0.2f;
-}
-
-constexpr bool GrabWallJK3MP( float normalZ, float alignment, bool actor, float approach ) {
-	return GrabSurfaceJK3MP( normalZ ) && ( actor || alignment > 0.7f ) && approach < 1.0f;
-}
-
-constexpr bool HoldWallJK3MP( int remaining, float fraction, float normalZ ) {
-	return remaining > 100 && fraction < 1.0f && GrabSurfaceJK3MP( normalZ );
-}
-
-constexpr bool CrestJK3MP( float wallFraction, float floorFraction, float normalZ ) {
-	return wallFraction > 0.5f && floorFraction > 0.0f && floorFraction < 1.0f && normalZ > 0.7f;
-}
 } // namespace jkx

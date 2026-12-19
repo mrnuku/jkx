@@ -53,7 +53,7 @@ bool jkxMultiplayerPlayer::UpdateWallJK3MP( idPhysics_Player &physics, usercmd_t
 	if ( jkx::InReboundMP( move ) ) {
 		const idVec3  toward = ReboundAxisJK3MP( move, axis );
 		const trace_t wall	 = WallTrace( *this, origin, toward * 128.0f, MASK_PLAYERSOLID );
-		if ( wall.fraction < 1.0f && jkx::HoldWallJK3MP( remaining, wall.fraction, wall.c.normal.z ) ) {
+		if ( wall.fraction < 1.0f && jkx::HoldWallJK3( remaining, wall.fraction, wall.c.normal.z ) ) {
 			const float adjust = move == jumpMove_t::ReboundRight	  ? -90.0f
 								 : move == jumpMove_t::ReboundLeft	  ? 90.0f
 								 : move == jumpMove_t::ReboundForward ? 180.0f
@@ -91,7 +91,7 @@ bool jkxMultiplayerPlayer::UpdateWallJK3MP( idPhysics_Player &physics, usercmd_t
 			trace_t		 floor;
 			gameLocal.TraceBounds( this, floor, top, top - idVec3( 0, 0, 64 ), physics.GetBounds( ), MASK_PLAYERSOLID,
 								   this );
-			if ( floor.fraction < 1.0f && jkx::CrestJK3MP( wall.fraction, floor.fraction, floor.c.normal.z ) ) {
+			if ( floor.fraction < 1.0f && jkx::CrestJK3( wall.fraction, floor.fraction, floor.c.normal.z ) ) {
 				physics.SetLinearVelocity( forward * 100.0f + idVec3( 0, 0, 400 ) );
 				StartJumpMove( jumpMove_t::WallRunAlt );
 				predicted.jumpLegsOnly = false;
@@ -183,8 +183,8 @@ bool jkxMultiplayerPlayer::UpdateWallJK3MP( idPhysics_Player &physics, usercmd_t
 	}
 	const idVec3  toward = ReboundAxisJK3MP( grab, axis );
 	const trace_t wall	 = WallTrace( *this, origin, toward * 8.0f, CONTENTS_SOLID );
-	if ( wall.fraction >= 1.0f || !jkx::GrabWallJK3MP( wall.c.normal.z, wall.c.normal * -toward,
-													   wall.c.entityNum < MAX_CLIENTS, velocity * wall.c.normal ) ) {
+	if ( wall.fraction >= 1.0f || !jkx::GrabWallJK3( wall.c.normal.z, wall.c.normal * -toward,
+													 wall.c.entityNum < MAX_CLIENTS, velocity * wall.c.normal ) ) {
 		return false;
 	}
 	StartJumpMove( grab );
