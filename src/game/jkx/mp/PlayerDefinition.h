@@ -23,6 +23,16 @@ constexpr int SpawnWeaponSlot( gameVariant_t variant, bool saber, bool bryar ) {
 	return bryar ? 0 : ( saber ? 2 : 12 );
 }
 
+// CG_NewClientInfo never needs a placeholder for a resident appearance.
+// A stale or freshly spawned actor must establish its own rig before binding equipment.
+constexpr bool MayDeferModelMP( bool remote, bool forced, bool siege, bool teamCompatible ) {
+	return remote && !forced && !siege && teamCompatible;
+}
+
+constexpr int DeferredPlayerFramesMP( int frames, bool visible ) {
+	return visible ? ( frames < 11 ? frames + 1 : 11 ) : 0;
+}
+
 struct spawnVitalsMP_t {
 	int health;
 	int armor;

@@ -2,6 +2,10 @@
 // names a retail model, never a declaration or file supplied by the client.
 #include "../gamesys/Character.h"
 #include "ai/Bot.h"
+#include "../jk3mp/Siege.h"
+
+static idCVar cg_deferPlayers( "cg_deferPlayers", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
+							   "Defer cold remote model changes until the scoreboard or loaddeferred" );
 
 static idCVar modelMP( "model", "kyle", CVAR_GAME | CVAR_ARCHIVE | CVAR_USERINFO, "Multiplayer model" );
 static idCVar teamModelMP( "team_model", "kyle", CVAR_GAME | CVAR_ARCHIVE | CVAR_USERINFO,
@@ -27,7 +31,7 @@ static idVec3 PlayerTintJK3MP( const idDict &info, const char *teamSkin ) {
 }
 
 static bool PlayerAppearanceJK3MP( const idDict &info, const char *teamSkin, idStr &name, idStr &voiceName,
-								   const idDeclSkin *&skin, idVec3 &tint ) {
+								   idStr &skinName, idVec3 &tint ) {
 	const idDict *choices = gameLocal.FindEntityDefDict( "jk3mp_appearances", false );
 	idStr		  request = info.GetString( "model" );
 	if ( !choices || request.IsEmpty( ) || request.Length( ) >= 64 ) {
@@ -46,15 +50,9 @@ static bool PlayerAppearanceJK3MP( const idDict &info, const char *teamSkin, idS
 			 strspn( part, "abcdefghijklmnopqrstuvwxyz0123456789_|" ) == size_t( part.Length( ) ) &&
 			 part.Find( '|', part.Find( '|' ) + 1 ) == part.Last( '|' ) ) {
 			part.Replace( "|", "_" );
-			skin = declManager->FindSkin( "jk3/" + family + "/" + part, false );
-		}
-		// CG_RegisterClientModelname retries the same model's default skin.
-		// All six retail Jedi siege skins are byte-identical to their defaults.
-		if ( !skin ) {
-			skin = declManager->FindSkin( "jk3/" + family + "/model_default_model_default_model_default", false );
-		}
-		if ( !skin ) {
-			return false;
+			skinName = "jk3/" + family + "/" + part;
+		} else {
+			skinName = "jk3/" + family + "/model_default_model_default_model_default";
 		}
 		name = partsModel;
 		tint = PlayerTintJK3MP( info, teamSkin );
@@ -145,7 +143,47 @@ static const idDeclModelDef *PlayerRigMP( const idDeclModelDef &current, const c
 	return next;
 }
 
-void jkxMultiplayerPlayer::SetupGameModelMP( bool forceReload ) {
+// FindType and FindSkin parse on first use. Check residency without triggering the load.
+static bool ResidentModelMP( const char *name, const idStr &skin ) {
+	const idDeclModelDef *model =
+		static_cast<const idDeclModelDef *>( declManager->FindDeclWithoutParsing( DECL_MODELDEF, name, false ) );
+	if ( !model || model->GetState( ) != DS_PARSED || !model->ModelHandle( ) || !model->ModelHandle( )->IsLoaded( ) ) {
+		return false;
+	}
+	if ( skin.IsEmpty( ) ) {
+		return true;
+	}
+	const idDecl *parts = declManager->FindDeclWithoutParsing( DECL_SKIN, skin, false );
+	return parts && parts->GetState( ) == DS_PARSED;
+}
+
+void jkxMultiplayerPlayer::LoadDeferredPlayers( ) {
+	// CG_LoadDeferredPlayers only queues work. Never change a model during a draw.
+	if ( !gameLocal.isClient || gameLocal.isServer ) {
+		return;
+	}
+	for ( int i = 0; i < gameLocal.numClients; ++i ) {
+		idPlayer *actor = gameLocal.GetClientByNum( i );
+		if ( actor && actor->IsType( jkxMultiplayerPlayer::Type ) ) {
+			jkxMultiplayerPlayer *player = static_cast<jkxMultiplayerPlayer *>( actor );
+			player->queuedModel			 = player->deferredModel;
+		}
+	}
+}
+
+void jkxMultiplayerPlayer::ScoreboardFrame( bool visible ) {
+	deferredPlayerLoading = jkx::DeferredPlayerFramesMP( deferredPlayerLoading, visible );
+	if ( deferredPlayerLoading > 10 ) {
+		LoadDeferredPlayers( );
+	}
+}
+
+void jkxMultiplayerPlayer::SetupGameModelMP( bool forceReload, bool loadNow ) {
+	// Re-resolve the current userinfo at the safe point. A newer choice replaces
+	// the previous one, and reconnects never inherit a slot-indexed request.
+	const bool alreadyQueued		 = queuedModel;
+	deferredModel					 = false;
+	queuedModel						 = false;
 	const jkx::gameVariant_t variant = gameLocal.GameVariant( );
 	const bool				 academy = variant == jkx::gameVariant_t::JK3MP;
 	if ( !academy && variant != jkx::gameVariant_t::JK2MP ) {
@@ -172,20 +210,31 @@ void jkxMultiplayerPlayer::SetupGameModelMP( bool forceReload ) {
 			teamSkin = "blue";
 		}
 	}
-	idStr			  name;
-	idStr			  voiceName;
-	const idDeclSkin *parts = NULL;
-	idVec3			  tint( 1, 1, 1 );
-	if ( rosterBot || !academy || !PlayerAppearanceJK3MP( *info, teamSkin, name, voiceName, parts, tint ) ) {
+	const bool remote	= gameLocal.isClient && !gameLocal.isServer && !IsLocalClient( ) && !IsSpectatedClient( ) &&
+						  entityNumber != gameLocal.GetDemoFollowClient( );
+	const bool canDefer = !loadNow && !rosterBot && health > 0 && !spectating && cg_deferPlayers.GetBool( ) &&
+						  gameLocal.GameState( ) == GAMESTATE_ACTIVE && !cvarSystem->GetCVarBool( "com_makingBuild" ) &&
+						  jkx::MayDeferModelMP( remote, forceReload, jkx::SiegeJK3MP( ),
+												!gameLocal.IsTeamGame( ) || ( teamSkin && modelTeam == team ) );
+	idStr	   name;
+	idStr	   voiceName;
+	idStr	   skinName;
+	idVec3	   tint( 1, 1, 1 );
+	if ( rosterBot || !academy || !PlayerAppearanceJK3MP( *info, teamSkin, name, voiceName, skinName, tint ) ) {
 		const char	 *key		 = !academy && gameLocal.IsTeamGame( ) ? "team_model" : "model";
 		const char	 *skin		 = NULL;
 		const idStr	  body		 = rosterBot ? idStr( identity ) : PlayerBodyMP( info->GetString( key, "kyle" ), skin );
-		const idDict *definition = gameLocal.FindEntityDefDict( body, false );
-		if ( !definition ) {
-			return;
+		// An entityDef parse itself precaches its model and would defeat postponement.
+		const idDeclEntityDef *cached =
+			static_cast<const idDeclEntityDef *>( declManager->FindDeclWithoutParsing( DECL_ENTITYDEF, body, false ) );
+		if ( !canDefer || ( cached && cached->GetState( ) == DS_PARSED ) ) {
+			const idDict *definition = gameLocal.FindEntityDefDict( body, false );
+			if ( !definition ) {
+				return;
+			}
+			name = definition->GetString( "model" );
 		}
-		name = definition->GetString( "model" );
-		if ( teamSkin || skin ) {
+		if ( !name.IsEmpty( ) && ( teamSkin || skin ) ) {
 			name.StripTrailing( "_default_mp_model" );
 			name.StripTrailing( "_default_model" );
 			name += "_";
@@ -194,12 +243,33 @@ void jkxMultiplayerPlayer::SetupGameModelMP( bool forceReload ) {
 		}
 		voiceName = "voice_" + body;
 	}
-	const idDict *voice		  = gameLocal.FindEntityDefDict( voiceName, false );
+	if ( canDefer && ( name.IsEmpty( ) || !ResidentModelMP( name, skinName ) ) ) {
+		deferredModel = true;
+		queuedModel	  = alreadyQueued;
+		if ( d_predictionLog.GetBool( ) ) {
+			gameLocal.Printf( "JKX_MODEL_DEFER slot=%d current=%s\n", entityNumber, current->GetName( ) );
+		}
+		return;
+	}
+	if ( loadNow && d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_MODEL_LOAD slot=%d\n", entityNumber );
+	}
+	const idDeclSkin *parts = NULL;
+	if ( !skinName.IsEmpty( ) ) {
+		parts = declManager->FindSkin( skinName, false );
+		if ( !parts ) {
+			// CG_RegisterClientModelname retries the same model's default skin.
+			skinName.StripFilename( );
+			parts = declManager->FindSkin( skinName + "/model_default_model_default_model_default", false );
+		}
+	}
+	const idDict *voice = !skinName.IsEmpty( ) && !parts ? NULL : gameLocal.FindEntityDefDict( voiceName, false );
 	idVec3		  currentTint;
 	GetColor( currentTint );
 	if ( !idStr::Icmp( current->GetName( ), name ) && voice &&
 		 !idStr::Icmp( voice->GetString( "snd_death" ), spawnArgs.GetString( "snd_death" ) ) &&
 		 ( !parts || ( GetSkin( ) == parts && currentTint == tint ) ) ) {
+		modelTeam = team;
 		return;
 	}
 	const idDeclModelDef *next = PlayerRigMP( *current, name, academy );
@@ -243,6 +313,7 @@ void jkxMultiplayerPlayer::SetupGameModelMP( bool forceReload ) {
 			}
 		}
 	}
+	modelTeam = team;
 	if ( academy && !rosterBot ) {
 		// Init and power-up expiry restore idPlayer's saved base skin each frame.
 		spawnArgs.Set( "skin", parts ? parts->GetName( ) : "" );

@@ -1628,6 +1628,11 @@ void jkxMultiplayerPlayer::LaunchSaberAttack( jkx::saberMoveName_t move, const i
 }
 
 void jkxMultiplayerPlayer::ClientPredictionThink( ) {
+	if ( deferredModel && gameLocal.isNewFrame && health > 0 && !spectating && !IsActiveAF( ) &&
+		 ( queuedModel || !cg_deferPlayers.GetBool( ) || IsSpectatedClient( ) ||
+		   entityNumber == gameLocal.GetDemoFollowClient( ) ) ) {
+		SetupGameModelMP( false, true );
+	}
 	if ( gameLocal.isNewFrame && IsLocalClient( ) ) {
 		predictedBolts.Update( *this );
 	}

@@ -2694,6 +2694,16 @@ int main( ) {
 			   : 1;
 }
 
+static_assert( jkx::MayDeferModelMP( true, false, false, true ) );
+static_assert( !jkx::MayDeferModelMP( false, false, false, true ) );
+static_assert( !jkx::MayDeferModelMP( true, true, false, true ) );
+static_assert( !jkx::MayDeferModelMP( true, false, true, true ) );
+static_assert( !jkx::MayDeferModelMP( true, false, false, false ) );
+static_assert( jkx::DeferredPlayerFramesMP( 9, true ) == 10 );
+static_assert( jkx::DeferredPlayerFramesMP( 10, true ) == 11 );
+static_assert( jkx::DeferredPlayerFramesMP( 11, true ) == 11 );
+static_assert( jkx::DeferredPlayerFramesMP( 10, false ) == 0 );
+
 static_assert( jkx::StartWithBryar( jkx::gameVariant_t::JK3MP, 8 ) );
 static_assert( !jkx::StartWithBryar( jkx::gameVariant_t::JK3MP, 16 ) );
 static_assert( !jkx::StartWithBryar( jkx::gameVariant_t::JK2MP, 8 ) );

@@ -83,7 +83,9 @@ public:
 	CLASS_PROTOTYPE( jkxMultiplayerPlayer );
 	~jkxMultiplayerPlayer( ) override;
 	void Spawn( );
-	void SetupGameModelMP( bool forceReload );
+	void SetupGameModelMP( bool forceReload, bool loadNow = false );
+	static void LoadDeferredPlayers( );
+	void ScoreboardFrame( bool visible );
 	int				  duelLosses = 0;
 	jkxBoltPrediction predictedBolts;
 	void Present( ) override;
@@ -253,6 +255,11 @@ public:
 	void UpdateMindTrickVisibility( renderEntity_t *weaponRender );
 
 private:
+	// Remote appearance is client presentation, never part of a replay or snapshot.
+	bool			deferredModel		  = false;
+	bool			queuedModel			  = false;
+	int				modelTeam			  = TEAM_NONE;
+	int				deferredPlayerLoading = 0;
 	jkx::duelTeam_t replicatedDuelTeam = jkx::duelTeam_t::UNASSIGNED;
 	friend class jkxHudState;
 	bool				   hasDetPackPlanted  = false;
