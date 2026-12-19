@@ -2472,7 +2472,9 @@ def run(args):
     try:
         rear = bool(args.rear and args.rear != "empty")
         walls = "front" if args.charge_guard or args.sentry == "blocked" else args.acrobatics
-        three_spawns = args.fanout or args.reconnect
+        # Reuse the Academy full-arsenal arena. Ordinary FFA does not grant a disruptor.
+        academy_arsenal = args.academy_contact and (args.reconnect or args.scope)
+        three_spawns = args.fanout or args.reconnect or academy_arsenal
         arena_name = MAP + ("_sentry_" + ("clear" if args.sentry == "reject" else args.sentry) if args.sentry else "_optics" if args.binoculars == "pickup" else "_bacta" if args.bacta else "_fanout" if three_spawns else "_rear" if rear else "_front" if walls == "front" else "_walls" if walls else "")
         if args.outcast_teams:
             arena_name = "jk2/ffa_raven"
@@ -2481,7 +2483,7 @@ def run(args):
         elif args.academy_pickup:
             arena_name = "jk3/pit_mp_pickup"
         elif args.academy_contact:
-            if args.reconnect:
+            if academy_arsenal:
                 arena_name = "jk3/pit_mp_reconnect"
             elif args.acrobatics:
                 arena_name = "jk3/pit_mp_front" if walls == "front" else "jk3/pit_mp_walls"
@@ -2500,10 +2502,10 @@ def run(args):
             declarations.mkdir(exist_ok=True)
             (declarations / f"{Path(arena_name).name}.def").write_text(
                 f'mapDef {arena_name} {{\n"name" "Pit MP"\n"DM" "1"\n"Duel" "1"\n"Tourney" "1"\n}}\n')
-        if args.reconnect and not args.compile:
+        if (args.reconnect or academy_arsenal) and not args.compile:
             fixture_map = RUNTIME / f"jkx/maps/{arena_name}.map"
             if not fixture_map.is_file() or '"predictionArsenal" "1"' not in fixture_map.read_text():
-                raise RuntimeError(f"Missing or outdated reconnect fixture {fixture_map}. Rerun with --compile.")
+                raise RuntimeError(f"Missing or outdated full-arsenal fixture {fixture_map}. Rerun with --compile.")
         if args.compile:
             directory = RUNTIME / "jkx/maps/jk2"
             fixture = arena((directory / "pit.map").read_text(), walls, rear, three_spawns, args.bacta or args.binoculars == "selector",
@@ -2511,8 +2513,8 @@ def run(args):
             if args.academy_contact or args.academy_pickup or args.academy_stores:
                 directory = RUNTIME / "jkx/maps/jk3"
                 directory.mkdir(exist_ok=True)
-                if args.reconnect:
-                    # Keep prediction-arsenal vitals identical across the two reconnect runs.
+                if academy_arsenal:
+                    # Keep prediction-arsenal vitals identical across the two titles.
                     fixture = fixture.replace('"title" "jk2"', '"title" "jk3"', 1)
                 else:
                     fixture = fixture.replace('"title" "jk2"\n"predictionArsenal" "1"', '"title" "jk3"', 1)
@@ -4177,15 +4179,29 @@ def run(args):
                 shots = re.findall(r"JKX_SHOT slot=0 frame=(\d+) weapon=3 alt=(\d) cost=(\d+)", data)
                 drains = data.split("JKX_SHOT slot=0")
                 feedback = re.findall(r"JKX_SCOPE_FEEDBACK slot=0 life=\d+ frame=\d+ active=(\d)", data)
-                if feedback != (["1", "0"] if trace == path else []):
+                # The second release coincides with forward input. Outcast consumes
+                # movement before the scope check, Academy cancels only the charge.
+                commands = re.findall(
+                    r"JKX_SCOPE_INPUT slot=0 frame=\d+ forward=(-?\d+) right=0 up=0 cancel=(\d) slow=(\d) recovery=(\d+)", data)
+                if not commands or any(
+                        (int(forward), cancel, slow, delay) != (
+                            (127, "1", "1", "1000") if args.academy_contact else (0, "0", "0", "0"))
+                        for forward, cancel, slow, delay in commands):
+                    raise RuntimeError(f"Incorrect disruptor movement on {trace}: {commands}")
+                cues = ["1"] if args.academy_contact else ["1", "0"]
+                if feedback != (cues if trace == path else []):
                     raise RuntimeError(f"Incorrect scope feedback on {trace}: {feedback}")
                 print(trace.parents[2].name, events, shots, feedback)
-                if events != [("1", "0"), ("1", "1"), ("0", "0")]:
+                transitions = [("1", "0"), ("1", "1")]
+                if not args.academy_contact:
+                    transitions.append(("0", "0"))
+                if events != transitions:
                     raise RuntimeError(f"Incorrect scope transitions on {trace}")
-                if len(shots) != 1 or shots[0][1:] != ("1", "6") or len(drains) != 2 or not all(
-                        "JKX_DRAIN slot=0 weapon=3" in part for part in drains):
-                    raise RuntimeError(f"Expected charged shot and movement cancellation on {trace}")
-                check_body_shots(data, 0, [3], scoped=True)
+                count = 1 if args.academy_contact else 2
+                if len(shots) != count or any(shot[1:] != ("1", "6") for shot in shots) or len(drains) != count + 1 or not all(
+                        "JKX_DRAIN slot=0 weapon=3" in part for part in drains[:2]):
+                    raise RuntimeError(f"Incorrect disruptor releases on {trace}")
+                check_body_shots(data, 0, [3] * count, scoped=True)
             return
         if args.rocket:
             local = path.read_text(errors="replace")
@@ -4748,9 +4764,9 @@ if __name__ == "__main__":
         args.clients = 2
     if args.academy_contact and args.lightning and args.academy_spawn:
         parser.error("Academy Lightning needs the dedicated contact arena without --academy-spawn")
-    if args.academy_contact and not (args.respawn or args.reconnect or args.contact or args.idle_blade or args.trick or args.bacta or args.binoculars
+    if args.academy_contact and not (args.scope or args.respawn or args.reconnect or args.contact or args.idle_blade or args.trick or args.bacta or args.binoculars
                                      or args.recovery or args.grip or args.gesture or args.idle_variation or args.dual_throw or args.lightning or args.acrobatics or args.landing):
-        parser.error("--academy-contact requires --respawn, --reconnect, --contact, --idle-blade, --trick, --bacta, --recovery, --grip, --gesture, --idle-variation, --dual-throw, --lightning, --acrobatics, --landing or --binoculars")
+        parser.error("--academy-contact requires --scope, --respawn, --reconnect, --contact, --idle-blade, --trick, --bacta, --recovery, --grip, --gesture, --idle-variation, --dual-throw, --lightning, --acrobatics, --landing or --binoculars")
     if (args.academy_teams or args.academy_combat) and not args.academy_spawn:
         parser.error("--academy-teams and --academy-combat require --academy-spawn")
     if args.listen_defer:

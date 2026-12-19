@@ -162,6 +162,13 @@ stateResult_t jkxWeapon::State_Idle( const stateParms_t &parms ) {
 		const bool requested = weaponChargeTime < 0 && ( scoped ? wsfl.attack && !altFire : wsfl.attack || altFire );
 		const int  ammo		 = AmmoAvailable( );
 		const bool academy	 = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+		// Academy PM_Weapon checks movement after PmoveSingle has cleared
+		// disallowed jumps. A moving scoped player cannot start a charge.
+		if ( scoped && jkx::DisruptorBlockedMP( owner->GetGameTitle( ) == jkx::GAME_JK3, owner->IsZoomed( ),
+												owner->usercmd.forwardmove || owner->usercmd.rightmove,
+												owner->usercmd.upmove ) ) {
+			return SRESULT_WAIT;
+		}
 		const bool dry =
 			requested && ammo >= 0 && ammo < jkx::ShotCost( type, scoped ? owner->IsZoomed( ) : altFire, academy );
 		if ( !jkx::WeaponSelectable( type, ammo, planted, academy ) || ( dry && !planted ) ) {

@@ -228,7 +228,7 @@ public:
 		return predicted.scope.locked;
 	}
 
-	bool ScopeZoom( const usercmd_t &cmd, bool enabled, idInterpolate<float> &viewFov );
+	bool ScopeZoom( usercmd_t &cmd, bool enabled, idInterpolate<float> &viewFov );
 	bool HoldCharge( int start );
 	bool PickupMedPack( );
 	bool PickupBinoculars( );
@@ -301,6 +301,16 @@ private:
 	bool							  gripSqueezed			   = false;
 	idEntityPtr<jkxMultiplayerPlayer> gripOwner;
 	int					   processedCommandTime		= 0;
+
+	// Weapon presentation only runs once. Keep charge admission for the
+	// same command when the local client replays it after releasing fire.
+	struct scopeCharge_t {
+		int life  = 0;
+		int frame = -1;
+	};
+
+	scopeCharge_t scopeCharges[ 256 ];
+	bool		  scopeSlow = false;
 
 	struct impulse_t {
 		int life	 = 0;
