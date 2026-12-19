@@ -1599,6 +1599,16 @@ static bool HumanoidSteps( assetSet_t &assets, const idDict &frames, const idDic
 	if ( !BindAnimationSounds( assets, frames, output, modelStart, steps, eventModel ) ) {
 		return false;
 	}
+	// Some of the Academy gestures carry no frame commands. Bind these
+	// directly from the same humanoid library as the audible gestures.
+	static const char *const gestures[] = { "BOTH_ENGAGETAUNT",	 "BOTH_BOW",		 "BOTH_MEDITATE",
+											"BOTH_MEDITATE_END", "BOTH_STAFF_TAUNT", "BOTH_VICTORY_FAST" };
+	for ( const char *clip : gestures ) {
+		if ( !steps.FindKey( clip ) && output.Find( va( "\nanim %s ", clip ), false, modelStart ) < 0 &&
+			 !BindClip( output, clip, library.GetString( clip ) ) ) {
+			return false;
+		}
+	}
 	for ( int i = 0; i < steps.GetNumKeyVals( ); ++i ) {
 		const idKeyValue *entry = steps.GetKeyVal( i );
 		const idStr		 &clip	  = entry->GetKey( );

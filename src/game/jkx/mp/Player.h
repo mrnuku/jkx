@@ -1,4 +1,5 @@
 #pragma once
+#include "../gamesys/Taunt.h"
 #include "BoltPrediction.h"
 #include "Animation.h"
 #include "DeathPose.h"
@@ -107,6 +108,9 @@ public:
 	bool KnockedDown( ) const {
 		return jkx::KnockedDown( predicted.hand );
 	}
+
+	void RequestTaunt( jkx::taunt_t taunt );
+	bool FullBodyTaunt( const char *clip );
 	const char *ForceHandPose( ) const;
 	const char *JumpPose( int &start, bool &legsOnly, int &blend );
 
@@ -358,7 +362,8 @@ private:
 		EVENT_SENTRY_EXPLOSION,
 		EVENT_DUEL_TEAM,
 		EVENT_DEATH_POSE,
-		EVENT_LOAD_DEFERRED
+		EVENT_LOAD_DEFERRED,
+		EVENT_DUEL_TAUNT
 	};
 
 	jkx::deathPose_t deathPose;
@@ -374,6 +379,7 @@ private:
 	int shockDeadline = 0;
 	int shockFrame	  = -1;
 	void PresentShock( );
+	void UpdateTaunt( usercmd_t &cmd );
 	int GestureTime( ) const;
 	int saberAttackWound = 0;
 	int										   saberBlockTime	= 0;

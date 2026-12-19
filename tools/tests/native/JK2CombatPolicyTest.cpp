@@ -319,6 +319,7 @@ static_assert( jkx::RemovalCandidateJK3( 0, 3, true, false ) == 3 );
 #include "src/game/jkx/vehicle/Boarding.h"
 #include "src/game/jkx/sp/script/ActorPolicy.h"
 #include "src/game/jkx/sp/script/AnimationHold.h"
+#include "src/game/jkx/gamesys/Taunt.h"
 
 constexpr jkx::animationHold_t holdBoth	 = jkx::animationHold_t{ 0, 0 }.Set( 100, -1, true, true );
 constexpr jkx::animationHold_t holdLower = holdBoth.Set( 200, 125, false, true );
@@ -619,6 +620,34 @@ static_assert( jkx::LimitDeploymentsJK3( 2, false ) );
 #include "src/game/jkx/jk2mp/SaberAttack.h"
 #include "src/game/jkx/force/Lightning.h"
 #include "src/game/jkx/jk2mp/ForcePowers.h"
+#include "src/game/jkx/mp/Taunt.h"
+
+static_assert( jkx::AdmitTauntMP( false, jkx::TAUNT_TAUNT, false, true, false ) );
+static_assert( !jkx::AdmitTauntMP( false, jkx::TAUNT_BOW, true, false, false ) );
+static_assert( !jkx::AdmitTauntMP( false, jkx::TAUNT_TAUNT, true, false, true ) );
+static_assert( jkx::AdmitTauntMP( true, jkx::TAUNT_TAUNT, false, false, false ) );
+static_assert( !jkx::AdmitTauntMP( true, jkx::TAUNT_TAUNT, false, true, false ) );
+static_assert( !jkx::AdmitTauntMP( true, jkx::TAUNT_BOW, false, false, false ) );
+static_assert( jkx::AdmitTauntMP( true, jkx::TAUNT_MEDITATE, true, false, false ) );
+static_assert( !jkx::AdmitTauntMP( true, jkx::TAUNT_GLOAT, true, false, true ) );
+static_assert( jkx::AdmitTauntMP( true, jkx::TAUNT_FLOURISH, true, false, false ) );
+
+constexpr bool TauntSnapshotMP( ) {
+	for ( int i = jkx::TAUNT_TAUNT; i <= jkx::TAUNT_GLOAT; ++i ) {
+		const int				hand	 = int( jkx::TauntHandMP( static_cast<jkx::taunt_t>( i ) ) );
+		const int				low		 = hand & 7;
+		const int				high	 = ( hand >> 3 ) & 1;
+		const jkx::handExtend_t restored = static_cast<jkx::handExtend_t>( low | ( high << 3 ) );
+		if ( jkx::TauntNumberMP( restored ) != i || jkx::KnockedDown( restored ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static_assert( TauntSnapshotMP( ) );
+static_assert( jkx::TauntNumberMP( jkx::handExtend_t::ForceGetup ) == -1 );
+static_assert( jkx::TauntNumberMP( jkx::handExtend_t::CounterPush ) == -1 );
 #include "src/game/jkx/jk3mp/Telepathy.h"
 #include "src/game/jkx/mp/Seeing.h"
 #include "src/game/jkx/mp/DeathPose.h"
@@ -2238,7 +2267,44 @@ static bool CheckRemoteSaber( ) {
 		   world.released[ 5 ] == 1 && world.released[ 7 ] == 1 && offhand == -1 && thrown == -1 && firstPerson == -1;
 }
 
+static bool CheckAcademyTaunts( ) {
+	struct choice_t {
+		jkx::taunt_t command;
+		bool		 saber;
+		int			 style;
+		const char	*clip;
+		int			 blades;
+	};
+
+	const choice_t choices[] = { { jkx::TAUNT_TAUNT, false, 1, "BOTH_ENGAGETAUNT", 0 },
+								 { jkx::TAUNT_TAUNT, true, 1, "BOTH_GESTURE1", -1 },
+								 { jkx::TAUNT_TAUNT, true, 5, "BOTH_GESTURE1", -1 },
+								 { jkx::TAUNT_TAUNT, true, 2, "BOTH_ENGAGETAUNT", 0 },
+								 { jkx::TAUNT_TAUNT, true, 4, "BOTH_ENGAGETAUNT", 0 },
+								 { jkx::TAUNT_TAUNT, true, 6, "BOTH_DUAL_TAUNT", 1 },
+								 { jkx::TAUNT_TAUNT, true, 7, "BOTH_STAFF_TAUNT", 1 },
+								 { jkx::TAUNT_BOW, true, 7, "BOTH_BOW", -1 },
+								 { jkx::TAUNT_MEDITATE, true, 2, "BOTH_MEDITATE", -1 },
+								 { jkx::TAUNT_FLOURISH, true, 4, "BOTH_SHOWOFF_STRONG", 1 },
+								 { jkx::TAUNT_FLOURISH, true, 6, "BOTH_SHOWOFF_DUAL", 1 },
+								 { jkx::TAUNT_GLOAT, true, 5, "BOTH_VICTORY_FAST", 0 },
+								 { jkx::TAUNT_GLOAT, true, 2, "BOTH_VICTORY_MEDIUM", 0 },
+								 { jkx::TAUNT_GLOAT, false, 3, "BOTH_VICTORY_STRONG", 1 },
+								 { jkx::TAUNT_GLOAT, true, 7, "BOTH_VICTORY_STAFF", 1 } };
+	for ( const choice_t &choice : choices ) {
+		const jkx::tauntAnim_t result = jkx::TauntAnimJK3( choice.command, choice.saber, choice.style );
+		if ( !result.clip || strcmp( result.clip, choice.clip ) || result.blades != choice.blades ) {
+			return false;
+		}
+	}
+	return !jkx::TauntAnimJK3( jkx::TAUNT_FLOURISH, false, 2 ).clip &&
+		   !jkx::TauntAnimJK3( jkx::TAUNT_GLOAT, true, 8 ).clip;
+}
+
 int main( ) {
+	if ( !CheckAcademyTaunts( ) ) {
+		return 1;
+	}
 	if ( !CheckRemoteSaber( ) ) {
 		return 1;
 	}

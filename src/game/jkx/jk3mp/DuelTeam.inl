@@ -30,6 +30,19 @@ void jkxMultiplayerPlayer::DuelTeamCommand( const idCmdArgs &args ) {
 }
 
 bool jkxMultiplayerPlayer::ServerReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_DUEL_TAUNT ) {
+		// ServerProcessEntityNetworkEventQueue has already verified the sender
+		// owns this player. Only the gesture number may come from the client.
+		if ( GetGameTitle( ) == jkx::GAME_JK3 && !msg.IsReadOverflowed( ) && msg.GetRemainingReadBits( ) == 8 ) {
+			const int request = msg.ReadByte( );
+			if ( request >= jkx::TAUNT_BOW && request <= jkx::TAUNT_GLOAT &&
+				 gameLocal.CheckClientReliableFlood( entityNumber, RELIABLE_FLOOD_EMOTE,
+													 RELIABLE_FLOOD_EMOTE_DELAY ) ) {
+				RequestTaunt( static_cast<jkx::taunt_t>( request ) );
+			}
+		}
+		return true;
+	}
 	if ( event != EVENT_DUEL_TEAM ) {
 		return idPlayer::ServerReceiveEvent( event, time, msg );
 	}

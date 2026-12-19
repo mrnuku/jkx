@@ -24078,7 +24078,13 @@ static bool AppendJK2MultiplayerFootsteps( idStr &definition, const idDict &path
 	for ( const char *clip : flips ) {
 		steps.Set( clip, "" );
 	}
+	const char *taunt = paths.GetString( "BOTH_ENGAGETAUNT" );
+	if ( !*taunt || fileSystem->ReadFile( taunt, NULL ) <= 0 ) {
+		common->Warning( "jkxQ3Convert: missing Outcast MP BOTH_ENGAGETAUNT" );
+		return false;
+	}
 	definition += "model kyle_mp_model\n{\ninherit kyle_saber_style_model\n";
+	definition += va( "anim BOTH_ENGAGETAUNT \"%s\"\n", taunt );
 	if ( !AppendJK2FootstepClips( definition, paths, steps ) ) {
 		return false;
 	}

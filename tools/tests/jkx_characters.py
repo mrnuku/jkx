@@ -56,6 +56,12 @@ def check_steps(body, role):
 
 
 def check_animation_sounds(body, role, bank):
+    gestures = {"BOTH_ENGAGETAUNT", "BOTH_GESTURE1", "BOTH_DUAL_TAUNT", "BOTH_STAFF_TAUNT",
+                "BOTH_BOW", "BOTH_MEDITATE", "BOTH_MEDITATE_END"}
+    gestures.update(f"BOTH_{action}_{style}" for action in ("SHOWOFF", "VICTORY")
+                    for style in ("FAST", "MEDIUM", "STRONG", "DUAL", "STAFF"))
+    bindings = re.findall(r"^anim (\w+) ", body, re.M)
+    assert all(bindings.count(clip) == 1 for clip in gestures), (role, gestures - set(bindings))
     voices = {}
     weapons = []
     saber = []
@@ -403,6 +409,90 @@ def live_voice_frames(q4):
     check_voice_frames(log)
 
 
+def live_gestures(q4):
+    """Use console requests and real movement input. Inspect the live animator and campaign holds."""
+    label = "character-gestures"
+    commands = ["developer 1", "com_skipLoadingContinue 1", "com_showFPS 1", "com_showLightCount 1",
+                "set g_char_model jedi_tf", "set g_char_skin_head head_a1", "set g_char_skin_torso torso_a1",
+                "set g_char_skin_legs lower_a1", "g_fighting_style 2", "g_saber single_1", "g_saber2 none",
+                "devmap jk3/yavin1b", "waitMsec 9500", "god", "notarget", "give all", "pm_thirdPerson 1",
+                "testWeaponScope weapon_saber", "waitMsec 1800", "openq4_testInput 0"]
+    samples = []
+
+    def sample(name, *actions):
+        samples.append(name)
+        commands.extend((f"echo GESTURE_{name}", *actions, "testMission player1"))
+
+    sample("READY")
+    sample("ENGAGE", "taunt", "waitMsec 170")
+    sample("BUSY", "bow", "waitMsec 140")
+    sample("EXPIRED", "waitMsec 1200")
+    sample("BOW", "bow", "waitMsec 160")
+    sample("ROOTED", "openq4_testInput 320 forward 127", "waitMsec 240")
+    sample("CANCEL", "openq4_testInput 70 crouch", "waitMsec 280", "openq4_testInput 0")
+    sample("MEDITATE", "waitMsec 550", "meditate", "waitMsec 1850")
+    sample("ENDING", "openq4_testInput 70 crouch", "waitMsec 145")
+    sample("RECOVER", "openq4_testInput 0", "waitMsec 750")
+    sample("FLOURISH", "flourish", "waitMsec 180")
+    sample("GLOAT", "waitMsec 1400", "gloat", "waitMsec 180")
+    sample("DUAL", "openq4_testInput 70 crouch", "waitMsec 750", "saber single_2 single_3",
+           "waitMsec 900", "taunt", "waitMsec 200")
+    sample("STAFF", "openq4_testInput 70 crouch", "waitMsec 750", "saber dual_1",
+           "waitMsec 900", "taunt", "waitMsec 200")
+    sample("DONE", "openq4_testInput 70 crouch", "waitMsec 750", "openq4_testInput 0")
+    commands += ["echo GESTURE_FINISHED", "quit"]
+    cfg = PROFILE / "jkx/configs/check_character_gestures.cfg"
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
+    with cfg.open("x", encoding="ascii") as output:
+        output.write("\n".join(commands) + "\n")
+    try:
+        log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4.resolve(strict=True),
+                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", label,
+                         ["+exec", "configs/" + cfg.name], 240, visible=True, render_api="vulkan")
+    finally:
+        cfg.unlink()
+    assert "GESTURE_FINISHED" in log and "ERROR:" not in log and "JKX_ANIMATION_UNAVAILABLE" not in log
+    rows = {}
+    chunks = {}
+    for name in samples:
+        chunk = log.split("GESTURE_" + name, 1)[1].split("GESTURE_", 1)[0]
+        chunks[name] = chunk
+        held = re.search(r"testMissionClient: .*torsoHold=(-?\d+) legsHold=(-?\d+)", chunk)
+        pose = re.search(r"testMissionAnim: name=player1 .* time=(\d+) start=(-?\d+) end=(-?\d+) "
+                         r"legsClip=(\S+) torsoClip=(\S+)", chunk)
+        assert pose and held, (name, chunk[-1200:])
+        rows[name] = (*map(int, pose.groups()[:3]), pose[4], pose[5], *map(int, held.groups()))
+        print(name, *rows[name])
+
+    # The 20 Hz MD5 clips have one interval fewer than samples. An explicit
+    # meditation hold outlives its clip and exits through a separate one-shot.
+    for name, clip, duration in (("ENGAGE", "BOTH_ENGAGETAUNT", 1100), ("BUSY", "BOTH_ENGAGETAUNT", 1100),
+                                 ("BOW", "BOTH_BOW", 2200), ("ROOTED", "BOTH_BOW", 2200),
+                                 ("MEDITATE", "BOTH_MEDITATE", 1500), ("ENDING", "BOTH_MEDITATE_END", 500),
+                                 ("FLOURISH", "BOTH_SHOWOFF_MEDIUM", 950), ("GLOAT", "BOTH_VICTORY_MEDIUM", 3250),
+                                 ("DUAL", "BOTH_DUAL_TAUNT", 5000), ("STAFF", "BOTH_STAFF_TAUNT", 5000)):
+        now, start, end, legs, torso, upper, lower = rows[name]
+        assert torso == clip and end - start == duration and start <= now, (name, rows[name])
+        if name == "MEDITATE":
+            assert now > end and upper == lower == -1 and legs == clip, rows[name]
+        elif clip == "BOTH_ENGAGETAUNT":
+            assert legs != torso and not lower and upper == end > now, rows[name]
+        else:
+            assert legs == clip and upper == lower == end > now, (name, rows[name])
+    assert rows["ENGAGE"][1:3] == rows["BUSY"][1:3], rows
+    assert rows["CANCEL"][0] < rows["BOW"][2], rows
+    for name, previous in (("READY", None), ("EXPIRED", "ENGAGE"), ("CANCEL", "BOW"),
+                           ("RECOVER", "ENDING"), ("DONE", "STAFF")):
+        row = rows[name]
+        assert row[-2:] == (0, 0) and (not previous or rows[previous][4] not in row[3:5]), (name, row)
+    def position(name):
+        return re.search(r"testMission: name=player1 .*?origin=\(([^)]+)\)", chunks[name])[1].split()[:2]
+    assert position("BOW") == position("ROOTED")
+    assert "JKX_SABER_TOGGLE active=0" in chunks["BOW"]
+    assert "JKX_SABER_TOGGLE active=1" in chunks["FLOURISH"]
+
+
 def live_equipment(q4):
     # The saber holsters immediately. Swap once after selection but before
     # Weapon_Combat, then during the pistol's animated putaway on the way back.
@@ -455,7 +545,13 @@ def main():
     parser.add_argument("--pixels", action="store_true", help="Verify reconstructed tint layer pixels with Pillow")
     parser.add_argument("--voice-frames", action="store_true", help="Check Jaden and Kyle frame cues on Yavin1b")
     parser.add_argument("--equipment", action="store_true", help="Swap Jaden families during a Yavin1b weapon change")
+    parser.add_argument("--gestures", action="store_true", help="Exercise Academy taunt commands on Yavin1b")
     args = parser.parse_args()
+    if args.gestures:
+        if not args.q4 or args.equipment or args.cinematics or args.pixels or args.voice_frames:
+            parser.error("--gestures requires --q4 and a separate run")
+        live_gestures(args.q4)
+        return
     if args.equipment:
         if not args.q4 or args.cinematics or args.pixels or args.voice_frames:
             parser.error("--equipment requires --q4 and a separate run")

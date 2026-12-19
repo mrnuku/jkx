@@ -22,6 +22,7 @@
 #include "ForceLoadout.h"
 #include "Seeing.h"
 #include "TeamForce.h"
+#include "Taunt.h"
 #include "Pickup.h"
 #include "Charge.h"
 #include "../jk2mp/ForcePowers.h"
@@ -1563,6 +1564,7 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 		cmd.rightmove	= 0;
 		cmd.upmove		= 0;
 	}
+	UpdateTaunt( cmd );
 	RunHeldPowers( cmd );
 	if ( predicted.lifted ) {
 		if ( !gameLocal.isClient && ( !gripOwner.GetEntity( ) ||
@@ -2484,6 +2486,94 @@ void jkxMultiplayerPlayer::ApplyForceImpulse( int impulse ) {
 	}
 }
 
+void jkxMultiplayerPlayer::RequestTaunt( jkx::taunt_t taunt ) {
+	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
+	const bool duel	   = gameLocal.gameType == GAME_DUEL;
+	if ( gameLocal.isClient ) {
+		if ( !IsLocalClient( ) || !jkx::AdmitTauntMP( academy, taunt, duel, false, false ) ) {
+			return;
+		}
+		byte	 buffer[ 1 ];
+		idBitMsg msg;
+		msg.Init( buffer, sizeof( buffer ) );
+		msg.BeginWriting( );
+		if ( taunt == jkx::TAUNT_TAUNT ) {
+			msg.WriteByte( PE_TAUNT );
+			ClientSendRequestEvent( EVENT_EMOTE, &msg );
+		} else {
+			msg.WriteByte( int( taunt ) );
+			ClientSendRequestEvent( EVENT_DUEL_TAUNT, &msg );
+		}
+		return;
+	}
+	const int  now	  = gameLocal.time;
+	const bool moving = usercmd.forwardmove || usercmd.rightmove || usercmd.upmove;
+	const bool busy = health <= 0 || spectating || noclip || gameLocal.mpGame.ArenaCampaignLocksPlayers( ) || !weapon ||
+					  !weapon->IsReady( ) || GetIdealWeapon( ) != GetCurrentWeapon( ) || predicted.handUntil > now ||
+					  jkx::KnockedDown( predicted.hand ) || predicted.gripUntil || predicted.lightningUntil ||
+					  jumpPose.until > now || SaberBusy( ) || jkxSaberMoveController::IsPaired( this );
+	if ( !jkx::AdmitTauntMP( academy, taunt, duel, moving, busy ) ) {
+		return;
+	}
+	const bool			   saber  = weapon->IsType( jkxWeaponSaber::Type );
+	const jkx::tauntAnim_t pose	  = jkx::TauntAnimMP( academy, taunt, saber, SaberStyle( ) );
+	const int			   anim	  = pose.clip ? animator.GetAnim( pose.clip ) : 0;
+	const int			   length = jkx::NominalAnimLength( animator, anim );
+	if ( length <= 0 ) {
+		return;
+	}
+	if ( saber && pose.blades ) {
+		if ( pose.blades > 0 && jkx::PairedStyleJK3MP( spawnArgs ) ) {
+			jkx::SetSecondBlade( *this, true );
+		}
+		static_cast<jkxWeaponSaber *>( weapon )->SetSaberActive( pose.blades > 0 );
+	}
+	// G_SetTauntAnim changes blade state before checking the ground. Even
+	// in the air a vocal gesture still produces EV_TAUNT.
+	if ( !academy || static_cast<idPhysics_Player *>( GetPlayerPhysics( ) )->HasWalkableSupport( ) ) {
+		predicted.hand		= jkx::TauntHandMP( taunt );
+		predicted.handUntil = now + ( academy ? length : 1000 );
+		if ( !academy ) {
+			weapon->nextAttackTime = now + 100;
+		}
+	}
+	if ( taunt != jkx::TAUNT_BOW && taunt != jkx::TAUNT_MEDITATE && spawnArgs.FindKey( "snd_taunt" ) ) {
+		StartSound( "snd_taunt", SND_CHANNEL_VOICE, 0, true, NULL );
+	}
+	if ( d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_TAUNT slot=%d time=%d clip=%s until=%d\n", entityNumber, now, pose.clip,
+						  predicted.handUntil );
+	}
+}
+
+bool jkxMultiplayerPlayer::FullBodyTaunt( const char *clip ) {
+	const idPhysics_Player &physics = *static_cast<idPhysics_Player *>( GetPlayerPhysics( ) );
+	return clip && GetGameTitle( ) == jkx::GAME_JK3 && jkx::TauntNumberMP( predicted.hand ) >= 0 &&
+		   idStr::Cmp( clip, "BOTH_ENGAGETAUNT" ) && physics.HasWalkableSupport( ) &&
+		   physics.GetLinearVelocity( ) == vec3_origin;
+}
+
+void jkxMultiplayerPlayer::UpdateTaunt( usercmd_t &cmd ) {
+	if ( jkx::TauntNumberMP( predicted.hand ) < 0 || predicted.handUntil <= gameLocal.time ) {
+		return;
+	}
+	if ( FullBodyTaunt( ForceHandPose( ) ) ) {
+		// Raven PmoveSingle allows attacks, powers and jump/duck to interrupt.
+		// Forward or sideways movement alone must not slide the pose.
+		if ( cmd.upmove || ( cmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM | BUTTON_FORCE | BUTTON_FORCE_GRIP |
+											 BUTTON_FORCE_LIGHTNING ) ) ) {
+			predicted.hand		= jkx::handExtend_t::None;
+			predicted.handUntil = 0;
+			return;
+		}
+		if ( predicted.hand == jkx::handExtend_t::Meditate ) {
+			predicted.handUntil = gameLocal.time + 100;
+		}
+		cmd.forwardmove = 0;
+		cmd.rightmove	= 0;
+	}
+}
+
 int jkxMultiplayerPlayer::GestureTime( ) const {
 	// Incoming gestures first become visible at snapshot delivery. Follow the
 	// observed actor clock for presentation only, including a local counter.
@@ -2506,6 +2596,12 @@ const char *jkxMultiplayerPlayer::ForceHandPose( ) const {
 	}
 	if ( predicted.handUntil < now || ( predicted.handUntil == now && !jkx::KnockedDown( predicted.hand ) ) ) {
 		return NULL;
+	}
+	const int taunt = jkx::TauntNumberMP( predicted.hand );
+	if ( taunt >= 0 ) {
+		return jkx::TauntAnimMP( GetGameTitle( ) == jkx::GAME_JK3, static_cast<jkx::taunt_t>( taunt ),
+								 weapon && weapon->IsType( jkxWeaponSaber::Type ), SaberStyle( ) )
+			.clip;
 	}
 	switch ( predicted.hand ) {
 		case jkx::handExtend_t::CounterPull:

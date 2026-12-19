@@ -7,6 +7,7 @@
 #define __GAME_PLAYER_H__
 
 #include "PlayerAirReadout.h"
+#include "jkx/gamesys/Taunt.h"
 #include "mp/WeaponOrder.h"
 #include "../framework/VRTouchCore.h"
 #include "../framework/ScreenTouchCore.h"
@@ -1194,6 +1195,7 @@ public:
 	bool TrySaberGuard( const idVec3 &incoming, idVec3 &outgoing );
 	bool TrySaberMeleeParry( idActor &attacker, const idVec3 &start, const idVec3 &contact );
 	void StartUsePose( );
+	void SetTauntAnimJK3( jkx::taunt_t taunt );
 	bool StartSaberAttackPose( int animation, int blendMsec = 0, bool fullBody = false, int previousAttack = 0 );
 	void StopSaberAttackPose( int animation );
 	int						GetCurrentWeapon	( void ) const;
@@ -1728,6 +1730,7 @@ private:
 	bool PlayScriptAnimation( const char *clip, bool torso, bool legs );
 	bool SetScriptAnimHold( bool torso, bool legs, int duration );
 	void UpdateScriptAnimation( );
+	void UpdateTauntJK3( );
 	void Event_GetArmor( );
 	void Event_SetViewEntity( const char *target );
 
