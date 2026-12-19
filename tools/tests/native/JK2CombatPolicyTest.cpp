@@ -478,6 +478,7 @@ static_assert( jkx::LimitDeploymentsJK3( 2, false ) );
 #include "src/game/jkx/mp/SaberStyle.h"
 #include "src/game/jkx/jk2mp/SaberContact.h"
 #include "src/game/jkx/jk2mp/SaberAttack.h"
+#include "src/game/jkx/force/Lightning.h"
 #include "src/game/jkx/jk2mp/ForcePowers.h"
 #include "src/game/jkx/jk3mp/Telepathy.h"
 #include "src/game/jkx/mp/Seeing.h"
@@ -2090,8 +2091,13 @@ int main( ) {
 	static_assert( jkx::LightningProjectileTarget( false, false ) );
 	static_assert( jkx::LightningProjectileTarget( true, true ) );
 	static_assert( jkx::LightningProjectileTarget( false, true ) );
-	static_assert( jkx::LightningTarget( 299, 0.5f ) && !jkx::LightningTarget( 300, 1 ) &&
-				   !jkx::LightningTarget( 0, 0.49f ) );
+	static_assert( jkx::LightningTarget( 299, 0.5f, jkx::lightningRadiusMP ) );
+	static_assert( !jkx::LightningTarget( 300, 1, jkx::lightningRadiusMP ) );
+	static_assert( !jkx::LightningTarget( 0, 0.49f, jkx::lightningRadiusMP ) );
+	static_assert( jkx::LightningTarget( 300, 1, jkx::lightningRadiusSP ) );
+	static_assert( jkx::LightningTarget( 511, 0.5f, jkx::lightningRadiusSP ) );
+	static_assert( !jkx::LightningTarget( 512, 1, jkx::lightningRadiusSP ) );
+	static_assert( !jkx::LightningTarget( 0, 0.49f, jkx::lightningRadiusSP ) );
 	for ( int rank = 1; rank <= 3; ++rank ) {
 		int energy = 100;
 		int until  = 0;
