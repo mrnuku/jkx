@@ -468,6 +468,63 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	}
 }
 
+int jkxMultiplayerPlayer::DeathAnimation( int pose ) const {
+	const idDeclModelDef *model = animator.ModelDef( );
+	const int			  anim	= model ? model->GetSpecificAnim( va( "BOTH_DEATH%d", pose ) ) : 0;
+	return jkx::NominalAnimLength( animator, anim ) > 0 ? anim : 0;
+}
+
+void jkxMultiplayerPlayer::PresentDeathPose( ) {
+	const int pose = deathPose.Consume( predicted.life, pfl.dead && health <= 0 );
+	if ( !pose || spectating || IsActiveAF( ) || spawnArgs.GetBool( "saber_hand_finisher" ) ) {
+		return;
+	}
+	const int anim = DeathAnimation( pose );
+	if ( !anim ) {
+		return;
+	}
+	animator.ClearAllAnims( gameLocal.time, 0 );
+	animator.PlayAnim( ANIMCHANNEL_ALL, anim, gameLocal.time, 0 );
+	animator.CurrentAnim( ANIMCHANNEL_ALL )->SetStartTime( Min( gameLocal.time, deathPose.time ) );
+	if ( d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_DEATH_POSE slot=%d life=%d pose=%d time=%d\n", entityNumber, predicted.life, pose,
+						  deathPose.time );
+	}
+}
+
+void jkxMultiplayerPlayer::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir,
+								   int location ) {
+	const bool wasDead = pfl.dead;
+	idPlayer::Killed( inflictor, attacker, damage, dir, location );
+	if ( wasDead || !pfl.dead || spectating || IsActiveAF( ) || spawnArgs.GetBool( "saber_hand_finisher" ) ) {
+		return;
+	}
+	// With no specific death move, Outcast player_die falls back to
+	// BOTH_DEATH1. Academy G_PickDeathAnim chooses on the server alone.
+	int pose = 1;
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+		pose = jkx::PickDeathPoseJK3MP(
+			[]( int count ) {
+				return 1 + gameLocal.random.RandomInt( count );
+			},
+			[ this ]( int number ) {
+				return DeathAnimation( number ) != 0;
+			} );
+		if ( !pose ) {
+			return;
+		}
+		byte	 buffer[ 5 ];
+		idBitMsg msg;
+		msg.Init( buffer, sizeof( buffer ) );
+		msg.BeginWriting( );
+		msg.WriteLong( predicted.life );
+		msg.WriteByte( pose );
+		ServerSendInstanceEvent( EVENT_DEATH_POSE, &msg, false, -1 );
+	}
+	deathPose.Queue( predicted.life, predicted.life, pose, gameLocal.time );
+	PresentDeathPose( );
+}
+
 static int NetworkChargeStart( const rvWeapon *weapon ) {
 	if ( weapon && weapon->IsType( jkxWeapon::Type ) ) {
 		return static_cast<const jkxWeapon *>( weapon )->NetworkChargeStart( );
@@ -506,6 +563,14 @@ void jkxMultiplayerPlayer::SaberClash( const idVec3 &point ) {
 #include "../jk3mp/ForceRegen.h"
 
 bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_DEATH_POSE ) {
+		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && msg.GetRemainingReadBits( ) == 40 ) {
+			const int life = msg.ReadLong( );
+			deathPose.Queue( predicted.life, life, msg.ReadByte( ), time );
+			PresentDeathPose( );
+		}
+		return true;
+	}
 	if ( event == EVENT_SENTRY_EXPLOSION ) {
 		if ( msg.GetRemainingReadBits( ) == 128 ) {
 			const int spawnId = msg.ReadLong( );
@@ -636,6 +701,12 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	guardTime				= msg.ReadLong( );
 	guardMove				= guardTime ? msg.ReadBits( 8 ) : 0;
 	const int snapshotTime = msg.ReadLong( );
+	if ( pfl.dead && health <= 0 ) {
+		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+			deathPose.Queue( predicted.life, predicted.life, 1, snapshotTime );
+		}
+		PresentDeathPose( );
+	}
 	if ( d_predictionLog.GetBool( ) && !IsLocalClient( ) && cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
 		const idVec3 &position = GetPhysics( )->GetOrigin( );
 		const idVec3 &velocity = GetPhysics( )->GetLinearVelocity( );

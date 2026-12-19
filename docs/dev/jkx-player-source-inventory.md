@@ -1796,3 +1796,9 @@ CG_G2AnimEntModelLoad has an additional NPC recipient with its own model index a
 ### Dual jump clearance
 
 Academy SP G_FixMins and MP PM_CheckDualForwardJumpDuck / PM_CheckFixMins share a 24-unit lower hull offset during two attack windows. Native sweeps check the floor and overhead room before expansion. With both blocked the actor retries above 200 ms remaining, then crouches and releases the attack. The hull itself retains the offset without additional network state. SP reads the legs channel and MP reads the replay clock. Automatic MP selection still needs a reachable input case. Release compilation passed. The focused clearance and live cases await the campaign batch.
+
+### Multiplayer death poses
+
+JK2MP player_die uses BOTH_DEATH1 on the fallback path. JK3MP G_PickDeathAnim asks BG_PickAnim for an available clip. The server draws from the 25 death clips and honors the 1,000th draw failure. One Academy-only reliable entity event carries life and ordinal. Clients join that event with dead health in either order and use the server timestamp. The unchanged snapshot carries the life. Finishers and active articulated figures keep their existing owner.
+
+The staged module B64B0379C188 passed Outcast respawn with pose 1 exactly once on life 2. On Academy CTF1 both clients saw pose 22 at 61744 ms and 19 at 62528 ms on life 4, then pose 3 for the next red death on life 5. This covers the clip fallback and connected peers. Damage-specific selection and joining during an existing death are separate cases.

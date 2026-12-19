@@ -1164,7 +1164,14 @@ def academy_ctf_starts(jobs, clients, log, arena):
             raise RuntimeError(f"Wrong team starts for {slot}: {starts}")
         if gear[-1][1:] != gear[-2][1:] or gear[-1][2] != "100" or gear[-1][0] == gear[-2][0]:
             raise RuntimeError(f"Wrong CTF inventory for {slot}: {gear}")
-        if "MP_STATE time=" not in path.read_text(errors="replace"):
+        owner = path.read_text(errors="replace")
+        poses = rf"JKX_DEATH_POSE slot={slot} life={gear[-2][0]} pose=(\d+) time=(\d+)"
+        selected = re.findall(poses, authority)
+        received = re.findall(poses, owner)
+        if len(selected) != 1 or not 1 <= int(selected[0][0]) <= 25 or received != selected:
+            raise RuntimeError(f"Academy death pose mismatch on {slot}: {selected}, {received}")
+        print("Academy death pose", slot, selected[0])
+        if "MP_STATE time=" not in owner:
             raise RuntimeError(f"Missing local match state on {slot}")
         teams.append(side)
         print("CTF spawn and respawn", slot, starts[-2:], gear[-2:])
@@ -3725,6 +3732,9 @@ def run(args):
                     raise RuntimeError(f"Strong style did not commit before death on {trace}")
                 if not re.search(rf"JKX_STYLE_SPAWN slot=0 life={rows[-1][0]} style=3 queue=0\b", data):
                     raise RuntimeError(f"Strong style did not survive respawn on {trace}")
+                poses = re.findall(rf"JKX_DEATH_POSE slot=0 life={active[0]} pose=(\d+)", data)
+                if poses != ["1"]:
+                    raise RuntimeError(f"Outcast death fallback on {trace}: {poses}")
                 print("Life after Speed and death", active[0], rows[-1], "retained style 3")
             print("Respawn checks passed. Closing loopback.")
             return
