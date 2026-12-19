@@ -26,6 +26,52 @@ void idActor::Event_HeavyRightFoot( ) {
 }
 
 namespace jkx {
+idCVar cg_footsteps( "cg_footsteps", "3", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
+					 "Academy foot contacts: 0 off, 1 sound, 2 effects, 3 prints, 4 prints on all surfaces", 0, 4 );
+
+static void FootstepVisualJK3( idActor &actor, const trace_t &trace, bool right, bool heavy ) {
+	const int level = cg_footsteps.GetInteger( );
+	if ( level < 2 || ( gameLocal.isMultiplayer && !gameLocal.isClient && !gameLocal.isListenServer ) ||
+		 trace.c.normal.LengthSqr( ) == 0.0f ) {
+		return;
+	}
+	const terrainStep_t *step = TerrainStep( trace.c.material );
+	if ( FootstepEffect( level, step && step->contact ) ) {
+		gameLocal.PlayEffect( declManager->FindType( DECL_EFFECT, step->contact, false ), trace.endpos,
+							  trace.c.normal.ToMat3( ), false, vec3_origin, false );
+	}
+	if ( !FootstepMark( level, step && step->soft ) ) {
+		return;
+	}
+	// Raven projects most campaign prints vertically to avoid twisting
+	// them on slopes. Multiplayer keeps the contact normal.
+	idVec3 normal = trace.c.normal;
+	if ( !gameLocal.isMultiplayer && normal.z > 0.5f ) {
+		normal.Set( 0.0f, 0.0f, 1.0f );
+	}
+
+	// CG_ImpactMark constructs the unrotated T axis by projecting the
+	// least parallel cardinal axis into the contact plane. Express its S
+	// axis in ProjectDecal's basis before applying the legs' yaw.
+	int axis = 0;
+	for ( int i = 1; i < 3; ++i ) {
+		if ( idMath::Fabs( normal[ i ] ) < idMath::Fabs( normal[ axis ] ) ) {
+			axis = i;
+		}
+	}
+	const idVec3 side = normal.Cross( mat3_identity[ axis ] );
+	idVec3		 left;
+	idVec3		 down;
+	( -normal ).NormalVectors( left, down );
+	const float angle =
+		-idMath::ATan( side * down, side * left ) - DEG2RAD( actor.GetRenderEntity( )->axis[ 0 ].ToYaw( ) );
+	const char *material = heavy ? ( right ? "jk3/movement/footstep_heavy_r" : "jk3/movement/footstep_heavy_l" )
+								 : ( right ? "jk3/movement/footstep_r" : "jk3/movement/footstep_l" );
+	// ProjectDecal reserves zero for a random orientation.
+	gameLocal.ProjectDecal( trace.endpos, -normal, 20.0f, true, 12.0f, material,
+							angle == 0.0f ? idMath::TWO_PI : angle );
+}
+
 static bool FootstepJoint( idActor &actor, const char *name, idVec3 &point, idMat3 &axis ) {
 	const jointHandle_t joint = actor.GetAnimator( )->GetJointHandle( name );
 	return joint != INVALID_JOINT && actor.GetJointWorldTransform( joint, gameLocal.time, point, axis );
@@ -54,7 +100,7 @@ static const char *FootstepForSurfaceJK2MP( idActor &actor, const char *clip ) {
 	if ( trace.fraction >= 1.0f || ( trace.c.material && ( trace.c.material->GetSurfaceFlags( ) & SURF_NOSTEPS ) ) ) {
 		return NULL;
 	}
-	return BootStepJK2MP( actor.spawnArgs, trace.c.material ? trace.c.material->GetSurfaceType( ) : SURFTYPE_NONE );
+	return BootStepJK2MP( actor.spawnArgs, trace.c.material );
 }
 
 static const char *FootstepForSurfaceJK3( idActor &actor, bool right, bool heavy, waterLevel_t &water ) {
@@ -93,6 +139,8 @@ static const char *FootstepForSurfaceJK3( idActor &actor, bool right, bool heavy
 	if ( trace.fraction >= 1.0f ) {
 		return NULL;
 	}
+	actor.spawnArgs.SetInt( "last_step_time", gameLocal.time );
+	FootstepVisualJK3( actor, trace, right, heavy );
 	// Academy MP traces the floor even in liquid. PM_Footsteps
 	// issues the separate splash from bobCycle. Retain the native
 	// water contact for NPCs and shallow open surfaces without a volume.
@@ -145,6 +193,9 @@ static bool PlayerFootsteps( idActor &actor, const idEventDef *command ) {
 	waterLevel_t water	 = WATERLEVEL_NONE;
 	const bool	 academy = variant == gameVariant_t::JK3SP || variant == gameVariant_t::JK3MP;
 	if ( academy ) {
+		if ( !cg_footsteps.GetInteger( ) ) {
+			return true;
+		}
 		const bool right = command == &EV_FootstepRight || command == &EV_HeavyRightFoot;
 		// Older converted gait clips supplied no side or weight.
 		const bool heavy = command == &EV_HeavyRightFoot || command == &EV_HeavyLeftFoot ||

@@ -4331,8 +4331,16 @@ static void TestCollisionMap( ) {
 			NativeRavenSurface( material | raven::SURF_SLICK | raven::SURF_FORCEFIELD );
 		const nativeSurfaceProfile_t restored = NativeSurfaceFromKey( NativeSurfaceKey( source ) );
 		Check( restored.type == source.type && restored.flags == source.flags && restored.step == source.step &&
-				   NativeSurfaceKey( source, false ) < SURFACE_NATIVE_COUNT,
+				   !restored.metalSteps,
 			   "Raven surface key lost feedback or flags" );
+		const nativeSurfaceProfile_t clank = NativeRavenSurface( material | raven::SURF_METALSTEPS );
+		for ( int i = 0; i < 2; ++i ) {
+			const bool					 steps = i != 0;
+			const nativeSurfaceProfile_t plain = NativeSurfaceFromKey( NativeSurfaceKey( source, steps ), steps );
+			const nativeSurfaceProfile_t metal = NativeSurfaceFromKey( NativeSurfaceKey( clank, steps ), steps );
+			Check( !plain.metalSteps && metal.metalSteps && plain.type == source.type && metal.type == clank.type,
+				   "Outcast metalsteps inferred from Academy material" );
+		}
 	}
 	Check( RavenSurfaceStep( RavenMaterialId( "hollowmetal" ) ) == STEP_PIPE &&
 			   RavenSurfaceStep( RavenMaterialId( "longgrass" ) ) == STEP_GRASS &&

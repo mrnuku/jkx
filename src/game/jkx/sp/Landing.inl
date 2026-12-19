@@ -9,15 +9,14 @@ static void PlayLandingCue( idPlayer &player, const idPhysics_Player &physics, g
 		return;
 	}
 	if ( cue == landingCue_t::FOOT ) {
-		if ( !FirstPersonKyle( player ) ) {
+		if ( !cg_footsteps.GetInteger( ) || !FirstPersonKyle( player ) ) {
 			return;
 		}
 		const idMaterial *material = physics.GetNumContacts( ) ? physics.GetContact( 0 ).material : NULL;
 		if ( material && ( material->GetSurfaceFlags( ) & SURF_NOSTEPS ) ) {
 			return;
 		}
-		const char *step =
-			material && material->GetSurfaceType( ) == SURFTYPE_METAL ? "jk2/steps/metal_step" : "jk2/steps/stone_step";
+		const char *step = MetalSteps( material ) ? "jk2/steps/metal_step" : "jk2/steps/stone_step";
 		player.StartSoundShader( declManager->FindSound( step, false ), SND_CHANNEL_BODY, 0, false, NULL );
 		return;
 	}

@@ -47,8 +47,9 @@ enum surfaceStep_t {
 	STEP_COUNT
 };
 
-constexpr int SURFACE_NATIVE_COUNT	= int( SURFACE_TYPE_COUNT ) * SURFACE_FLAG_COUNT;
-constexpr int SURFACE_PROFILE_COUNT = SURFACE_NATIVE_COUNT + ( int( STEP_COUNT ) - 1 ) * SURFACE_FLAG_COUNT;
+constexpr int SURFACE_NATIVE_COUNT	 = int( SURFACE_TYPE_COUNT ) * SURFACE_FLAG_COUNT;
+constexpr int SURFACE_FEEDBACK_COUNT = SURFACE_NATIVE_COUNT + ( int( STEP_COUNT ) - 1 ) * SURFACE_FLAG_COUNT;
+constexpr int SURFACE_PROFILE_COUNT	 = 2 * SURFACE_FEEDBACK_COUNT;
 
 inline surfaceStep_t RavenSurfaceStep( int material ) {
 	switch ( material ) {
@@ -94,7 +95,8 @@ inline const char *SurfaceStepDescription( surfaceStep_t step ) {
 }
 
 struct nativeSurfaceProfile_t {
-	surfaceStep_t		step  = STEP_NATIVE;
+	surfaceStep_t		step	   = STEP_NATIVE;
+	bool				metalSteps = false;
 	nativeSurfaceType_t type  = SURFACE_DEFAULT;
 	unsigned int		flags = 0;
 };
@@ -145,6 +147,7 @@ inline nativeSurfaceType_t NativeRavenMaterial( int material ) {
 inline nativeSurfaceProfile_t NativeRavenSurface( unsigned int flags ) {
 	nativeSurfaceProfile_t result;
 	result.type = NativeRavenMaterial( int( flags & raven::MATERIAL_MASK ) );
+	result.metalSteps = ( flags & raven::SURF_METALSTEPS ) != 0;
 	result.step = RavenSurfaceStep( int( flags & raven::MATERIAL_MASK ) );
 	if ( ( flags & raven::MATERIAL_MASK ) == 0 && ( flags & raven::SURF_METALSTEPS ) != 0 ) {
 		result.type = SURFACE_METAL;
@@ -161,17 +164,25 @@ inline nativeSurfaceProfile_t NativeRavenSurface( unsigned int flags ) {
 }
 
 inline int NativeSurfaceKey( const nativeSurfaceProfile_t &profile, bool steps = true ) {
+	// Keep the established keys for Outcast's untyped metalsteps and
+	// Academy's typed metal. The flag is independent of the material.
+	const bool expected = !steps && profile.type == SURFACE_METAL;
+	const int  extra	= expected != profile.metalSteps ? SURFACE_FEEDBACK_COUNT : 0;
 	if ( steps && profile.step != STEP_NATIVE ) {
-		return SURFACE_NATIVE_COUNT + ( int( profile.step ) - 1 ) * SURFACE_FLAG_COUNT + int( profile.flags );
+		return extra + SURFACE_NATIVE_COUNT + ( int( profile.step ) - 1 ) * SURFACE_FLAG_COUNT + int( profile.flags );
 	}
 	// Keep the prior numeric keys for surfaces without the reflection flag.
-	return int( profile.type ) * SURFACE_REFLECT + int( profile.flags & ( SURFACE_REFLECT - 1 ) ) +
+	return extra + int( profile.type ) * SURFACE_REFLECT + int( profile.flags & ( SURFACE_REFLECT - 1 ) ) +
 		   ( ( profile.flags & SURFACE_REFLECT ) != 0 ? SURFACE_BASE_PROFILE_COUNT : 0 );
 }
 
-inline nativeSurfaceProfile_t NativeSurfaceFromKey( int key ) {
+inline nativeSurfaceProfile_t NativeSurfaceFromKey( int key, bool steps = true ) {
 	nativeSurfaceProfile_t profile;
-	if ( key >= SURFACE_NATIVE_COUNT && key < SURFACE_PROFILE_COUNT ) {
+	const bool			   extra = key >= SURFACE_FEEDBACK_COUNT;
+	if ( extra ) {
+		key -= SURFACE_FEEDBACK_COUNT;
+	}
+	if ( key >= SURFACE_NATIVE_COUNT && key < SURFACE_FEEDBACK_COUNT ) {
 		profile.step  = surfaceStep_t( ( key - SURFACE_NATIVE_COUNT ) / SURFACE_FLAG_COUNT + 1 );
 		profile.flags = unsigned( key % SURFACE_FLAG_COUNT );
 		if ( profile.step == STEP_PIPE || profile.step == STEP_STONE ) {
@@ -179,11 +190,20 @@ inline nativeSurfaceProfile_t NativeSurfaceFromKey( int key ) {
 		} else if ( profile.step == STEP_GRAVEL ) {
 			profile.type = SURFACE_STONE;
 		}
+		profile.metalSteps = extra;
 		return profile;
 	}
 	profile.type  = nativeSurfaceType_t( key % SURFACE_BASE_PROFILE_COUNT / SURFACE_REFLECT );
 	profile.flags = unsigned( key % SURFACE_REFLECT ) | ( key >= SURFACE_BASE_PROFILE_COUNT ? SURFACE_REFLECT : 0 );
+	profile.metalSteps = extra != ( !steps && profile.type == SURFACE_METAL );
 	return profile;
+}
+
+inline const char *MetalStepDescription( const nativeSurfaceProfile_t &profile ) {
+	if ( profile.metalSteps == ( profile.type == SURFACE_METAL ) ) {
+		return "";
+	}
+	return profile.metalSteps ? "jkx_metalsteps" : "jkx_plainsteps";
 }
 } // namespace q3converter
 #endif

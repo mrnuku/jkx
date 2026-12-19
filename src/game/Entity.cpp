@@ -2,6 +2,7 @@
 #pragma hdrstop
 
 #include "Game_local.h"
+#include "jkx/gamesys/Footstep.h"
 #include "jkx/jk3sp/Character.h"
 #include "jkx/weapon/SaberMoveController.h"
 
@@ -2861,6 +2862,9 @@ bool idEntity::StartSoundShader( const idSoundShader *shader, const s_channelTyp
 		idGameLocal::WriteDecl( msg, shader );
 		msg.WriteByte( channel );
 		ServerSendInstanceEvent( EVENT_STARTSOUNDSHADER, &msg, false, -1 );
+		if ( gameLocal.isListenServer && jkx::MuteFootstepEventMP( *this, shader, channel ) ) {
+			return false;
+		}
 	}
 
 	// in MP, don't play sounds from other instances
@@ -7206,7 +7210,9 @@ bool idEntity::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
 			}
 			shader = static_cast< const idSoundShader* >( idGameLocal::ReadDecl( msg, DECL_SOUND ) );
 			channel = (s_channelType)msg.ReadByte();
-			StartSoundShader( shader, channel, 0, false, NULL );
+			if ( !jkx::MuteFootstepEventMP( *this, shader, channel ) ) {
+				StartSoundShader( shader, channel, 0, false, NULL );
+			}
 			return true;
 		}
 		case EVENT_STOPSOUNDSHADER: {

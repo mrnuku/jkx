@@ -606,6 +606,10 @@ static_assert( !jkx::CanBoardDriverSeat( 0, true, 1, 1, true ) );
 
 #include "src/game/jkx/jk3sp/force/Policy.h"
 #include "src/game/jkx/movement/Landing.h"
+static_assert( !jkx::FootstepEffect( 1, true ) && jkx::FootstepEffect( 2, true ) );
+static_assert( !jkx::FootstepEffect( 4, false ) );
+static_assert( !jkx::FootstepMark( 2, true ) && jkx::FootstepMark( 3, true ) );
+static_assert( !jkx::FootstepMark( 3, false ) && jkx::FootstepMark( 4, false ) );
 static_assert( !jkx::CrashLandEffect( jkx::GAME_JK2, false, -500.0f ) );
 static_assert( !jkx::CrashLandEffect( jkx::GAME_JK3, true, -500.0f ) );
 static_assert( !jkx::CrashLandEffect( jkx::GAME_JK3, false, -299.99f ) );
