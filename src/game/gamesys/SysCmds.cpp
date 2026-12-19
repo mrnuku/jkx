@@ -4,6 +4,7 @@
 
 #include "../Game_local.h"
 #include "../jkx/jk3sp/Character.h"
+#include "../jkx/gamesys/ForceBindings.h"
 #include "../jkx/hud/ClassicHud.h"
 #include "../jkx/mp/Holdable.h"
 #include "../jkx/mp/Player.h"
@@ -3147,6 +3148,13 @@ static void Cmd_TestMission_f( const idCmdArgs &args ) {
 	if ( ent == player ) {
 		gameLocal.Printf( "testMissionPlayer: name=%s armor=%d time=%d weapon=%d weapons=%d\n", player->name.c_str(),
 			player->inventory.armor, gameLocal.time, player->GetCurrentWeapon(), player->inventory.weapons );
+		if ( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
+			gameLocal.Printf(
+				"testMissionClient: force=%s binding=%s item=%d forceEnd=%d itemEnd=%d torsoHold=%d legsHold=%d\n",
+				jkx::SelectedForcePower( *player ), cvarSystem->GetCVarString( "selectedForcePower" ),
+				player->classicSelector.item, player->classicSelector.forceEndTime, player->classicSelector.itemEndTime,
+				player->spawnArgs.GetInt( "anim_hold_until" ), player->spawnArgs.GetInt( "anim_hold_legs_until" ) );
+		}
 		if ( player->spawnArgs.GetBool( "player_body" ) ) {
 			const idPhysics_Player &physics = *static_cast<const idPhysics_Player *>( player->GetPlayerPhysics( ) );
 			const idEntity		   *ground	= physics.GetGroundEntity( );

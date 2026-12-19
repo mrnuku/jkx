@@ -18,6 +18,11 @@ scriptEvent float jkxPlayUpperAnim( string clip );
 scriptEvent float jkxPlayLowerAnim( string clip );
 scriptEvent float jkxMatchAnimBoth( string clip );
 namespace playerChannels {
+void prepareDeparture() {
+    $player1.setKey( "force_pull_level", "1" );
+    $player1.setKey( "seeker_count", "3" );
+    $player1.setKey( "sentry_count", "2" );
+}
 void beginSplit() {
     entity player = sys.getEntity( "player1" );
     if ( !player.playBodyAnim( "BOTH_WALK1" ) || !player.jkxHoldAnim() ) { return; }
@@ -366,7 +371,7 @@ def main():
     commands = ["com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1", "developer 1", "set g_char_model jedi_tf",
                 "set g_char_skin_head head_a1", "set g_char_skin_torso torso_a1", "set g_char_skin_legs lower_a1"]
     if args.switch:
-        commands += ["devmap jk2/kejim_post", "wait 200", "r_useLightGrid", "testMission player1"]
+        commands += ["cg_hudStyle classic", "devmap jk2/kejim_post", "wait 200", "r_useLightGrid", "testMission player1"]
     commands += [
         "devmap jk3/yavin1b", "waitMsec 9300", "r_useLightGrid", "testMission player1", "getviewpos",
         "openq4_testInput 1150 forward 127", "waitMsec 1350", "openq4_testInput 0", "getviewpos",
@@ -393,10 +398,15 @@ def main():
     if args.switch:
         commands += ["echo ACADEMY_WEAPONS", "give weaponnum 2", "give weaponnum 13", "testMission player1",
                      "give weaponnum 17", "give weaponnum 18", "wait 15", "testMission player1",
+                     # Leave with both selector clocks running and independent channels locked.
+                     "echo TITLE_RESET_START", "selectedForcePower invalid", "testMission player1",
+                     "testMission call playerChannels::prepareDeparture", "wait 5", "selectedForcePower push",
+                     "forceNext", "invprev", "wait 5", "testMission call playerChannels::beginSplit",
+                     "wait 4", "testMission player1", "selectedForcePower sight", "testMission player1",
                      "devmap jk2/pit", "wait 150", "testMission player1", "testMission tavion",
                      "testMission call playerChannels::beginSplit configs/player_channels.script", "wait 4", "testMission player1",
                      "testMission call playerChannels::checkRelease", "waitMsec 400",
-                     "devmap jk2/pit2", "wait 150", "testMission player1", "testMission tavion"]
+                     "selectedForcePower push", "devmap jk2/pit2", "wait 150", "testMission player1", "testMission tavion"]
     else:
         commands += ["testMission call jk3::prepareDeath configs/academy_check.script", "wait 4", "kill", "wait 3",
                      "testMission call jk3::checkDeath configs/academy_check.script", "wait 4"]
@@ -474,7 +484,15 @@ def main():
         for actor, title in (("visitor", "jk2"), ("resident", "jk3"), ("player1", "jk3")):
             if f"name={actor} mission=jk3 effective={title}" not in restored:
                 raise RuntimeError(f"Missing restored identity for {actor}")
-        grants = restored.split("ACADEMY_WEAPONS")[-1]
+        grants, departure = restored.split("ACADEMY_WEAPONS")[-1].split("TITLE_RESET_START")
+        client = (r"testMissionClient: force=(\w+) binding=(\w+) item=(\d+) forceEnd=(\d+) "
+                  r"itemEnd=(\d+) torsoHold=(-?\d+) legsHold=(-?\d+)")
+        fallback, primed, leaving = re.findall(client, departure)
+        now = int(re.findall(r"testMissionPlayer: name=player1 armor=\d+ time=(\d+)", departure)[-1])
+        if (fallback[:2] != ("absorb", "invalid") or primed[:3] != ("pull", "push", "4")
+                or leaving[:3] != ("sight", "sight", "4") or min(map(int, leaving[3:5])) <= now
+                or leaving[5:] != ("-1", "-1") or not re.search(split_pose, departure)):
+            raise RuntimeError(f"Academy client reset precondition failed: {fallback} {primed} {leaving}")
         inventory = r"testMissionPlayer: name=player1 armor=(\d+) time=\d+ weapon=-?\d+ weapons=(\d+)"
         initial = re.findall(inventory, scene[1])[0]
         before, after = re.findall(inventory, grants)
@@ -487,6 +505,11 @@ def main():
                 raise RuntimeError("Outcast player failed to play and release independent channel poses")
             if "name=player1 mission=jk2 effective=jk2 model=kyle_saber_style_model" not in segment:
                 raise RuntimeError(f"Missing Outcast player in {arena}")
+            fresh = re.findall(client, segment)[0]
+            binding = ("heal", "sight") if arena == "pit" else ("push", "push")
+            weapon = re.findall(r"testMissionPlayer: name=player1 .*? weapon=(-?\d+)", segment)[0]
+            if fresh != (*binding, "0", "0", "0", "0", "0") or weapon != "2":
+                raise RuntimeError(f"Client reset failed on {arena}: {fresh} weapon={weapon}")
             armor, weapons = re.findall(inventory, segment)[0]
             print(arena, "armor", armor, "weapon bits", weapons)
             if int(weapons) & (1 << 12):
