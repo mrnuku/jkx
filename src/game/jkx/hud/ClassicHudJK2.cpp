@@ -55,8 +55,7 @@ static void ClassicSelection( idPlayer &player, int selected, bool selectingForc
 		static const char *const iconsByPower[] = { "heal", "speed", "push", "pull", "telepathy", "grip", "l1" };
 		for ( int i = 0; i < JK2_SELECTABLE_FORCE_COUNT; ++i ) {
 			if ( player.spawnArgs.GetInt( JK2_FORCE_BINDINGS[ i ].powerLevelKey ) > 0 ) {
-				if ( idStr::Icmp( cvarSystem->GetCVarString( "selectedForcePower" ), JK2_FORCE_BINDINGS[ i ].name ) ==
-					 0 ) {
+				if ( !idStr::Icmp( jkx::SelectedForcePower( player ), JK2_FORCE_BINDINGS[ i ].name ) ) {
 					center = icons.Num( );
 				}
 				icons.Append( iconsByPower[ i ] );

@@ -3,6 +3,7 @@ class rvVehicle;
 class jkxMount;
 static constexpr int WEAPON_SWITCH_DELAY		= 150;
 static constexpr int CLASSIC_SELECTOR_HOLD_TIME = 1400;
+static constexpr int CLASSIC_SP_ITEM_COUNT		= 5;
 
 struct classicWeaponEntry_t {
 	const char *weapon;

@@ -859,3 +859,7 @@ G_FreeEntity in Raven 85f5846 and d71d53e frees the actor's sequencer. Before re
 ### Carried deployables
 
 Both SV_Player_EndOfLevelSave variants preserve inventory counts. JKX already restores persistent keys via RestorePersistantInfo, but Q4's inventory export omitted the separately stored sentry count and Academy seeker count. SavePersistantInfo now exports those counters without transferring active actors. Release compiled. The campaign-selection fixture checks both counters, hilt names, blade masks and colors independently of later console defaults.
+
+### Saved campaign selection
+
+Both versions of CG_WriteTheEvilCGHackStuff preserve Force and inventory selection. JKX stores those selections in the player's save dictionary and excludes transient HUD timers and multiplayer userinfo. With staged E6362F5A5E64 the two-title selector test restored pull after changing the default to speed. A later manual edit selected speed. Academy also restored item 4 and cycled to 3. The campaign-selection fixture retained both saber names, colors, the disabled offhand blade, two sentries and three seekers across travel.

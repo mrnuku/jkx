@@ -1,10 +1,36 @@
+const char *jkx::SelectedForcePower( const idPlayer &player ) {
+	// Explicit console edits take precedence over a restored campaign selection.
+	if ( !gameLocal.isMultiplayer && !selectedForcePower.IsModified( ) ) {
+		return player.spawnArgs.GetString( "force_selection", selectedForcePower.GetString( ) );
+	}
+	return selectedForcePower.GetString( );
+}
+
+void jkx::StoreCampaignSelectors( idPlayer &player ) {
+	// Raven's CG_WriteTheEvilCGHackStuff saves FPSL and IVSL, not the HUD timers.
+	// Use the saved player dictionary, not the loadout copied to the next level.
+	if ( selectedForcePower.IsModified( ) || !player.spawnArgs.FindKey( "force_selection" ) ) {
+		player.spawnArgs.Set( "force_selection", selectedForcePower.GetString( ) );
+	}
+	player.spawnArgs.SetInt( "inventory_selection", player.classicSelector.item );
+}
+
+void jkx::RestoreCampaignSelectors( idPlayer &player ) {
+	if ( CampaignBinding( player, player.spawnArgs.GetString( "force_selection" ) ) < 0 ) {
+		player.spawnArgs.Delete( "force_selection" );
+	}
+	selectedForcePower.ClearModified( );
+	const int item				= player.spawnArgs.GetInt( "inventory_selection" );
+	player.classicSelector.item = item >= 0 && item < CLASSIC_SP_ITEM_COUNT ? item : 0;
+}
+
 void idPlayer::CycleJK2ForceSelection( bool reverse ) {
 	if ( !IsJK2ForceWorld( ) && !( jkxClassicHud::MultiplayerActive( ) && !spectating && health > 0 ) ) {
 		return;
 	}
 	const int count =
 		JK2_SELECTABLE_FORCE_COUNT + ( jkx::AcademyForce( *this ) ? int( jkx::campaignPower_t::Count ) : 0 );
-	int candidate = CampaignBinding( *this, selectedForcePower.GetString( ) );
+	int candidate = CampaignBinding( *this, jkx::SelectedForcePower( *this ) );
 	if ( candidate >= firstAcademyBinding ) {
 		--candidate;
 	} else if ( candidate < 0 || candidate == JK2_SELECTABLE_FORCE_COUNT ) {
@@ -16,8 +42,14 @@ void idPlayer::CycleJK2ForceSelection( bool reverse ) {
 		const char *level =
 			extra < 0 ? JK2_FORCE_BINDINGS[ candidate ].powerLevelKey : jkx::campaignPowers[ extra ].level;
 		if ( spawnArgs.GetInt( level ) > 0 ) {
-			selectedForcePower.SetString( extra < 0 ? JK2_FORCE_BINDINGS[ candidate ].name
-													: jkx::campaignPowers[ extra ].name );
+			const char *selection =
+				extra < 0 ? JK2_FORCE_BINDINGS[ candidate ].name : jkx::campaignPowers[ extra ].name;
+			if ( gameLocal.isMultiplayer ) {
+				selectedForcePower.SetString( selection );
+			} else {
+				spawnArgs.Set( "force_selection", selection );
+				selectedForcePower.ClearModified( );
+			}
 			if ( GetHud( ) != NULL ) {
 				classicSelector.forceEndTime = gameLocal.time + CLASSIC_SELECTOR_HOLD_TIME;
 			}
@@ -53,9 +85,10 @@ void idPlayer::UseJK2ForceBinding( const char *name ) {
 	if ( !IsJK2ForceWorld( ) ) {
 		return;
 	}
-	const int selected = CampaignBinding( *this, *name ? name : selectedForcePower.GetString( ) );
+	const char *power	 = *name ? name : jkx::SelectedForcePower( *this );
+	const int	selected = CampaignBinding( *this, power );
 	if ( selected < 0 ) {
-		gameLocal.Warning( "JKX: unknown Force power '%s'", *name ? name : selectedForcePower.GetString( ) );
+		gameLocal.Warning( "JKX: unknown Force power '%s'", power );
 		return;
 	}
 	if ( selected == firstAcademyBinding + int( jkx::campaignPower_t::Drain ) ) {
@@ -103,7 +136,7 @@ void idPlayer::UpdateJK2ForceBinding( ) {
 		forceHeldBinding = -1;
 	} else if ( ( oldButtons & BUTTON_FORCE ) == 0 ) {
 		forceConsoleBinding = -1;
-		forceHeldBinding	= CampaignBinding( *this, selectedForcePower.GetString( ) );
+		forceHeldBinding	= CampaignBinding( *this, jkx::SelectedForcePower( *this ) );
 		if ( !direct && forceHeldBinding >= 0 ) {
 			TriggerJK2ForceBinding( forceHeldBinding );
 		}

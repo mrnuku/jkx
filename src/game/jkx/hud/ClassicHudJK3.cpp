@@ -143,6 +143,7 @@ static const hudItem_t inventoryItems[] = { { "", "ITEM_BINOCULARS", "zoom", "us
 											{ "sentry_count", "ITEM_SENTRY_GUN", "sentrygun", "use_sentry" },
 											{ "seeker_count", "ITEM_SEEKER", "seeker", "use_seeker" } };
 static constexpr int   itemCount		= sizeof( inventoryItems ) / sizeof( inventoryItems[ 0 ] );
+static_assert( itemCount == CLASSIC_SP_ITEM_COUNT );
 
 static bool HasItem( idPlayer &player, int index ) {
 	if ( index < 0 || index >= itemCount ) {
@@ -231,7 +232,7 @@ static void DrawSelection( idPlayer &player, const idDict &layout, int selected,
 			if ( player.spawnArgs.GetInt( JK2_FORCE_BINDINGS[ i ].powerLevelKey ) <= 0 ) {
 				continue;
 			}
-			if ( !idStr::Icmp( cvarSystem->GetCVarString( "selectedForcePower" ), JK2_FORCE_BINDINGS[ i ].name ) ) {
+			if ( !idStr::Icmp( jkx::SelectedForcePower( player ), JK2_FORCE_BINDINGS[ i ].name ) ) {
 				center = icons.Num( );
 				label  = labels[ i ];
 			}

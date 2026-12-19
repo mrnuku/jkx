@@ -1,5 +1,7 @@
 #pragma once
 
+class idPlayer;
+
 struct jk2ForceBinding_t {
 	const char *name;
 	const char *powerLevelKey;
@@ -12,6 +14,10 @@ extern const jk2ForceBinding_t JK2_FORCE_BINDINGS[ JK2_SELECTABLE_FORCE_COUNT + 
 static constexpr int		   JK2_FORCE_MAX_ENERGY = 100;
 
 namespace jkx {
+const char *SelectedForcePower( const idPlayer &player );
+void StoreCampaignSelectors( idPlayer &player );
+void RestoreCampaignSelectors( idPlayer &player );
+
 // Jump is a direct campaign binding after the seven selectable powers.
 // MP handles jumping through movement commands.
 inline int FindForceBinding( const char *name, bool includeJump ) {

@@ -10,6 +10,7 @@
 #include "../framework/BuildVersion.h"
 
 #include "jkx/ai/AlertEvents.h"
+#include "jkx/gamesys/ForceBindings.h"
 #include "jkx/sp/Vegetation.inl"
 #include "jkx/mp/Pickup.h"
 #include "jkx/mp/Player.h"
@@ -1431,6 +1432,9 @@ void idGameLocal::SaveGame( idFile *f, saveType_t saveType ) {
 	if ( idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) == 0 ) {
 		if ( GetLocalPlayer( ) != NULL ) {
 			jkxWeaponSaber::StorePlayerStyle( GetLocalPlayer( )->spawnArgs );
+			if ( CampaignTitle( ) != jkx::TITLE_UNSET ) {
+				jkx::StoreCampaignSelectors( *GetLocalPlayer( ) );
+			}
 		}
 		savegame.WriteInt( SAVE_LAYOUT );
 		savegame.WriteInt( gameTitle );
@@ -3813,6 +3817,9 @@ bool idGameLocal::InitFromSaveGame( const char *mapName, idRenderWorld *renderWo
 		aiManager.RestoreThinkOrder( thinkOrder );
 	}
 	idPlayer *restoredPlayer = GetLocalPlayer( );
+	if ( restoredPlayer != NULL && CampaignTitle( ) != jkx::TITLE_UNSET ) {
+		jkx::RestoreCampaignSelectors( *restoredPlayer );
+	}
 	if ( restoredPlayer != NULL && restoredPlayer->weapon != NULL &&
 		 restoredPlayer->weapon->IsType( jkxWeaponSaber::Type ) ) {
 		static_cast<jkxWeaponSaber *>( restoredPlayer->weapon )->BindRestoredModels( *restoredPlayer );
