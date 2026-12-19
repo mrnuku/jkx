@@ -1870,3 +1870,9 @@ A Yavin1b character trace showed an idle on ANIMCHANNEL_ALL after replacing the 
 ### Multiplayer power holds
 
 Both PM_Weapon implementations prioritize Grip. Outcast keeps its grip animation for Lightning. Academy uses a loop and reserves its two-handed variant for unarmed rank three. Its airborne choke controls both channels until ground support returns. The test trace now reads actual clip, cycle count, frame, weapon and ground state. Landing and rolling decisions still require movement command producers.
+
+### Academy paired release recovery
+
+In both SP PM_GettingUpFromKnockDown implementations NPCs can spring up at rank one. Outcast requires a player rank above one and Academy allows rank one. Kyle's PA1 and airborne PA3 releases now transfer to player or Jedi recovery without a subsequent release-pose overwrite. PA1 extends the player hold. The PA3 jump window combines the retail input clamp and get-up lead. The general recovery check still requires standing clearance.
+
+Twelve deterministic Academy cases and Outcast controls passed in the native sweep suite. Character binding refresh and 114-role inventory passed. A live grab was not forced. Creature release, super-break producers and rolling input remain distinct dependencies.

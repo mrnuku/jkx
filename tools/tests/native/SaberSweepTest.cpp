@@ -473,14 +473,37 @@ int main( ) {
 		 jkx::CanStartJumpAttack( jkx::LS_A_T2B, 500 ) || jkx::CanStartJumpAttack( jkx::LS_A_LUNGE, 16 ) ) {
 		return 1;
 	}
-	// A human has to request levitation at rank two. An NPC can use it at rank one.
+	// Outcast requires a rank-two player. Academy permits rank one with jump held.
 	int			recoveryDraws = 0;
-	const char *clip		  = jkx::KnockdownRecovery( 1, false, true, true, true, 1, [ &recoveryDraws ]( int ) {
-		++recoveryDraws;
-		return 0;
-	} );
+	const char *clip =
+		jkx::KnockdownRecovery( jkx::gameVariant_t::JK2SP, 1, false, true, true, true, 1, [ &recoveryDraws ]( int ) {
+			++recoveryDraws;
+			return 0;
+		} );
 	if ( strcmp( clip, "BOTH_GETUP1" ) || recoveryDraws ) {
 		return 48;
+	}
+	static_assert( jkx::ReleaseGetUpLeadJK3( true ) == 100 && jkx::ReleaseGetUpLeadJK3( false ) == 200 );
+	const int releaseFalls[] = { 2, 4, 5 };
+	for ( int fall : releaseFalls ) {
+		for ( int input = 0; input < 4; ++input ) {
+			int		   draws  = 0;
+			const bool jump	  = input != 0;
+			const bool crouch = input == 2;
+			const bool clear  = input != 3;
+			clip			  = jkx::KnockdownRecovery( jkx::gameVariant_t::JK3SP, fall, crouch, clear, true, jump, 1,
+														[ &draws ]( int count ) {
+											   ++draws;
+											   return count - 1;
+														} );
+			const char *ordinary = fall == 2 ? "BOTH_GETUP2" : fall == 4 ? "BOTH_GETUP4" : "BOTH_GETUP5";
+			const char *expected = !jump		? ordinary
+								   : input == 1 ? ( fall == 5 ? "BOTH_FORCE_GETUP_F2" : "BOTH_FORCE_GETUP_B6" )
+												: ( fall == 5 ? "BOTH_GETUP_CROUCH_F1" : "BOTH_GETUP_CROUCH_B1" );
+			if ( strcmp( clip, expected ) || draws != int( input == 1 ) ) {
+				return 48;
+			}
+		}
 	}
 	for ( int fall = 1; fall <= 5; ++fall ) {
 		const bool front = fall == 3 || fall == 5;
@@ -489,11 +512,11 @@ int main( ) {
 			const bool player	 = input != 1;
 			const bool blocked	 = input == 2;
 			const bool crouch	 = input == 3;
-			clip				 = jkx::KnockdownRecovery( fall, crouch, !blocked, player, player, player ? 2 : 1,
-														   [ &draws ]( int count ) {
+			clip = jkx::KnockdownRecovery( jkx::gameVariant_t::JK2SP, fall, crouch, !blocked, player, player,
+										   player ? 2 : 1, [ &draws ]( int count ) {
 											   ++draws;
 											   return count - 1;
-														   } );
+										   } );
 			const char *expected = ( blocked || crouch ) ? ( front ? "BOTH_GETUP_CROUCH_F1" : "BOTH_GETUP_CROUCH_B1" )
 														 : ( front ? "BOTH_FORCE_GETUP_F2" : "BOTH_FORCE_GETUP_B6" );
 			if ( strcmp( expected, clip ) || draws != int( !blocked && !crouch ) ) {

@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "../jk3sp/weapon/Combat.h"
+#include "../gamesys/Animation.h"
 #include "../ai/AlertEvents.h"
 #include "../ai/Jedi.h"
 #include "../OutcastRandom.h"
@@ -226,6 +227,21 @@ static jkx::saberMoveName_t AimedPlayerCut( idPlayer &player, int style, bool ad
 	return cut;
 }
 
+// PM_GettingUpFromKnockDown groups these landings with the ordinary
+// falls for both standing and crouched recovery.
+int jkx::ReleaseFallJK3( const char *clip ) {
+	if ( !idStr::Icmp( clip, "BOTH_PLAYER_PA_3_FLY" ) ) {
+		return 2;
+	}
+	if ( !idStr::Icmp( clip, "BOTH_RELEASED" ) ) {
+		return 4;
+	}
+	if ( !idStr::Icmp( clip, "BOTH_LK_DL_ST_T_SB_1_L" ) ) {
+		return 5;
+	}
+	return 0;
+}
+
 // The player owns the fall so that losing or switching the saber cannot cancel recovery.
 static bool UpdateParryFall( idPlayer &player ) {
 	const int held = player.spawnArgs.GetInt( "parryFallPose" );
@@ -239,16 +255,23 @@ static bool UpdateParryFall( idPlayer &player ) {
 		!ownsTorso || legs.AnimNum( ) != held || player.health <= 0 || gameLocal.inCinematic || player.IsInVehicle( );
 	const bool staff	= player.spawnArgs.GetInt( "staffFallPose" ) == held;
 	int		   deadline = legs.GetEndTime( );
-	if ( staff ) {
+	const jkx::gameVariant_t variant  = jkx::GameVariant( player.GetGameTitle( ), gameLocal.isMultiplayer );
+	const char				*name	  = legs.AnimFullName( );
+	const int				 special  = variant == jkx::gameVariant_t::JK3SP ? jkx::ReleaseFallJK3( name ) : 0;
+	if ( !interrupted && special ) {
+		deadline = legs.GetStartTime( ) + jkx::NominalAnimLength( animator, held );
+		if ( player.usercmd.upmove > 0 ) {
+			deadline -= jkx::ReleaseGetUpLeadJK3( special == 2 );
+		}
+	} else if ( staff ) {
 		// Academy G_MinGetUpTime permits an early jump request during the extra four second hold.
 		deadline +=
 			player.usercmd.upmove > 0 ? -jkx::StaffGetUpLead( player.spawnArgs.GetInt( "force_jump_level" ) ) : 4000;
 	}
 	if ( interrupted || gameLocal.time >= deadline ) {
 		player.spawnArgs.Delete( "staffFallPose" );
-		const char *name = legs.AnimFullName( );
-		int			fall = 0;
-		for ( int i = 1; i <= 5; ++i ) {
+		int fall = special;
+		for ( int i = 1; !fall && i <= 5; ++i ) {
 			if ( !idStr::Icmp( name, va( "BOTH_KNOCKDOWN%d", i ) ) ) {
 				fall = i;
 				break;
@@ -261,11 +284,11 @@ static bool UpdateParryFall( idPlayer &player ) {
 			idClipModel standing{ idTraceModel( bounds ) };
 			const bool	canStand = !gameLocal.Contents( &player, physics.GetOrigin( ), &standing, physics.GetAxis( ),
 														physics.GetClipMask( ), &player );
-			const char *clip =
-				jkx::KnockdownRecovery( fall, player.usercmd.upmove < 0, canStand, true, player.usercmd.upmove > 0,
-										player.spawnArgs.GetInt( "force_jump_level" ), []( int count ) {
-											return jk2::RandomInteger( gameLocal.random, count );
-										} );
+			const char *clip = jkx::KnockdownRecovery( variant, fall, player.usercmd.upmove < 0, canStand, true,
+													   player.usercmd.upmove > 0,
+													   player.spawnArgs.GetInt( "force_jump_level" ), []( int count ) {
+														   return jk2::RandomInteger( gameLocal.random, count );
+													   } );
 			const int recovery = animator.GetAnim( clip );
 			if ( player.StartSaberAttackPose( recovery, 0, true, held ) ) {
 				player.spawnArgs.SetInt( "parryFallPose", recovery );

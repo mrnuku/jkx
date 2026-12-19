@@ -23,6 +23,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
 // Adapted from Outcast SP wp_saber.h and bg_panimate.cpp.
 #pragma once
 #include "SaberSweep.h"
+#include "../GameVariant.h"
 
 namespace jkx {
 enum saberMoveName_t {
@@ -375,8 +376,8 @@ inline bool ParryKnockdown( int style, bool broken, bool disarm, saberMoveName_t
 
 // PM_GettingUpFromKnockDown and PM_CrouchGetup select both-channel recovery clips.
 template<class Draw>
-inline const char *KnockdownRecovery( int fall, bool crouch, bool canStand, bool player, bool jump, int levitation,
-									  Draw draw ) {
+inline const char *KnockdownRecovery( gameVariant_t variant, int fall, bool crouch, bool canStand, bool player,
+									  bool jump, int levitation, Draw draw ) {
 	static const char *const ordinary[] = { "BOTH_GETUP1", "BOTH_GETUP2", "BOTH_GETUP3", "BOTH_GETUP4", "BOTH_GETUP5" };
 	static const char *const back[]		= { "BOTH_FORCE_GETUP_B1", "BOTH_FORCE_GETUP_B2", "BOTH_FORCE_GETUP_B3",
 											"BOTH_FORCE_GETUP_B4", "BOTH_FORCE_GETUP_B5", "BOTH_FORCE_GETUP_B6" };
@@ -388,7 +389,10 @@ inline const char *KnockdownRecovery( int fall, bool crouch, bool canStand, bool
 	if ( crouch || !canStand ) {
 		return faceDown ? "BOTH_GETUP_CROUCH_F1" : "BOTH_GETUP_CROUCH_B1";
 	}
-	if ( player ? jump && levitation > 1 : levitation > 0 ) {
+	// Both games let NPCs spring up at rank one. Academy lowered the
+	// player's threshold too, but the jump request is still mandatory.
+	const int threshold = variant == gameVariant_t::JK3SP ? 0 : 1;
+	if ( player ? jump && levitation > threshold : levitation > 0 ) {
 		return faceDown ? front[ draw( 2 ) ] : back[ draw( 6 ) ];
 	}
 	return ordinary[ fall - 1 ];
