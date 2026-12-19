@@ -482,6 +482,12 @@ static_assert( jkx::EffectiveTitle( jkx::TITLE_UNSET, jkx::GAME_JK3 ) == jkx::TI
 #include "../../../src/game/jkx/ai/SquadTactics.h"
 #include "src/idlib/math/RandomInteger.h"
 #include "../../../src/game/jkx/weapon/JK2CombatPolicy.h"
+#include "../../../src/game/jkx/gamesys/PlayerAnimation.h"
+
+static_assert( jkx::ResumeForceHold( 2, false, false ) );
+static_assert( !jkx::ResumeForceHold( 3, true, false ) );
+static_assert( !jkx::ResumeForceHold( 3, false, true ) );
+static_assert( !jkx::ResumeForceHold( 1, false, false ) );
 #include "../../../src/game/jkx/jk3sp/weapon/Selection.h"
 #include "../../../src/game/jkx/jk3sp/weapon/Combat.h"
 #include "src/game/jkx/jk3mp/Deployment.h"

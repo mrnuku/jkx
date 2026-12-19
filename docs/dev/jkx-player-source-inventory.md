@@ -1707,3 +1707,7 @@ All four Raven clients distinguish frozen clips from loops at -1 (SP bg_panimate
 | Blocks | Build | Fixture | Runtime |
 |---|---|---|---|
 | player.animation-loop.sp.1, sp.2 and mp.1, player.stride SP and MP audio | Release passed | q3-raven-text pending | SP gait and MP observer pending |
+
+### Sustained channel recovery
+
+In both SP wp_saber.cpp implementations, WP_ForcePowerRun reasserts sustained rank 2–3 holds. WP_ForcePowerStop checks the torso before a release. After 5ddd9d74a the cached clip name could survive replacement. Compare the live channel, yield to scripts, pain and choke, and keep a fresh request on stop. MP uses network hand poses independently. Release compiled. The combat policy fixture covers rank, ownership and interruption. Live displacement and resumption remain pending.
