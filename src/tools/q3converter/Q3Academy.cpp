@@ -675,7 +675,8 @@ bool Script( assetSet_t &assets, const idCmdArgs &args, bool link ) {
 	return !output.IsEmpty( ) && WriteText( "lipsync/jk3_" + stem + "_captions.lipsync", output );
 }
 
-bool ReadLibrary( const idStr &actor, idDict &clips, const idStr &root = "models/jk3/" ) {
+bool ReadLibrary( const idStr &actor, idDict &clips, const idStr &root = "models/jk3/",
+				  idDict *humanoidFrames = NULL ) {
 	idStr index;
 	if ( !ReadGenerated( root + actor + ".q3anims", index ) ) {
 		return false;
@@ -691,8 +692,15 @@ bool ReadLibrary( const idStr &actor, idDict &clips, const idStr &root = "models
 		return false;
 	}
 	idToken token;
+	bool	humanoid = false;
 	while ( lex.ReadToken( &token ) ) {
-		if ( token == "clip" ) {
+		if ( token == "source" && humanoidFrames ) {
+			idToken config;
+			if ( !lex.ReadTokenOnLine( &config ) ) {
+				return false;
+			}
+			humanoid = config.Icmp( "models/players/_humanoid/animation.cfg" ) == 0;
+		} else if ( token == "clip" ) {
 			idToken name;
 			idToken path;
 			if ( !lex.ReadTokenOnLine( &name ) || !lex.ReadTokenOnLine( &path ) || path.Find( root ) != 0 ||
@@ -700,6 +708,13 @@ bool ReadLibrary( const idStr &actor, idDict &clips, const idStr &root = "models
 				return false;
 			}
 			clips.Set( name, path );
+			if ( humanoid ) {
+				lex.ParseInt( ); // First GLA sample. Animation events are clip-relative.
+				const int count = lex.ParseInt( );
+				lex.ParseInt( ); // Loop.
+				const int rate = lex.ParseInt( );
+				humanoidFrames->SetInt( name, rate < 0 ? -count : count );
+			}
 		}
 		lex.SkipRestOfLine( );
 	}
@@ -741,7 +756,10 @@ bool Portraits( bool plan ) {
 	return WriteText( plan ? "jobs/portraits.txt" : "def/jk3_portraits.def", output );
 }
 
-bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *extras = NULL,
+static bool HumanoidSteps( assetSet_t &assets, const idDict &frames, const idDict &library, idStr &output,
+						   int modelStart );
+
+bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &out, const idStrList *extras = NULL,
 			const idDict *gaits = NULL, bool infantry = false, bool armored = false,
 			const char *armoredAttack = "BOTH_ATTACK1" ) {
 	const bool	cinematic = extras != NULL;
@@ -750,7 +768,9 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 	const bool	companion = !cinematic && actor == "rosh_penin";
 	const idStr mesh	  = "models/jk3/" + actor + ".md5mesh";
 	idDict		library;
-	if ( fileSystem->ReadFile( mesh, NULL ) <= 0 || !ReadLibrary( actor, library ) ) {
+	idDict		frames;
+	const int	modelStart = out.Length( );
+	if ( fileSystem->ReadFile( mesh, NULL ) <= 0 || !ReadLibrary( actor, library, "models/jk3/", &frames ) ) {
 		common->Warning( "jkxQ3Convert: missing mesh or clip table for %s", actor.c_str( ) );
 		return false;
 	}
@@ -842,7 +862,11 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 		if ( !BindClip( out, "ranged_attack", library.GetString( armoredAttack ) ) ) {
 			return false;
 		}
-		out += "{\nframe 2 ai_attack weapon rhand\n}\n}\n";
+		out += "{\nframe 2 ai_attack weapon rhand\n}\n";
+		if ( !HumanoidSteps( assets, frames, library, out, modelStart ) ) {
+			return false;
+		}
+		out += "}\n";
 		return true;
 	}
 	if ( cinematic ) {
@@ -859,6 +883,9 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 			if ( !BindClip( out, name, path ) ) {
 				return false;
 			}
+		}
+		if ( !HumanoidSteps( assets, frames, library, out, modelStart ) ) {
+			return false;
 		}
 		if ( family ) {
 			out += "}\n";
@@ -1076,6 +1103,9 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 			return false;
 		}
 	}
+	if ( !HumanoidSteps( assets, frames, library, out, modelStart ) ) {
+		return false;
+	}
 	out += "}\n";
 	if ( family ) {
 		return true;
@@ -1259,12 +1289,17 @@ bool SkinJob( assetSet_t &assets, const idList<assetReference_t> &sources, const
 	return false;
 }
 
-// Academy CG_PlayerFootsteps receives zero-based AEV_FOOTSTEP events from the humanoid library.
-static bool PlayerSteps( assetSet_t &assets, const idStr &model, idStr &output ) {
+// Academy's CG_PlayerFootsteps uses the authored side and impact strength, including
+// on acrobatics. The same model can expose BOTH_WALK1 and a root-motion walk alias.
+static bool HumanoidSteps( assetSet_t &assets, const idDict &frames, const idDict &library, idStr &output,
+						   int modelStart ) {
+	if ( !frames.GetNumKeyVals( ) ) {
+		return true;
+	}
 	idList<byte> events;
-	idDict		 library;
 	const char	*path = "models/players/_humanoid/animevents.cfg";
-	if ( !Source( assets, path, events ) || !ReadLibrary( model, library ) ) {
+	if ( !Source( assets, path, events ) ) {
+		common->Warning( "jkxQ3Convert: missing %s", path );
 		return false;
 	}
 	idDict		steps;
@@ -1276,41 +1311,77 @@ static bool PlayerSteps( assetSet_t &assets, const idStr &model, idStr &output )
 		}
 		idLexer lex( line.c_str( ), line.Length( ), path, lexerFlags );
 		idToken clip;
-		if ( !lex.ReadToken( &clip ) || ( clip.Find( "BOTH_WALK" ) != 0 && clip.Find( "BOTH_RUN" ) != 0 ) ||
-			 !lex.CheckTokenString( "AEV_FOOTSTEP" ) ) {
+		if ( !lex.ReadToken( &clip ) || !lex.CheckTokenString( "AEV_FOOTSTEP" ) ) {
 			continue;
 		}
 		const int frame = lex.ParseInt( );
-		if ( lex.HadError( ) || frame < 0 || !library.FindKey( clip ) ) {
+		idToken	  side;
+		if ( !lex.ReadToken( &side ) || lex.ParseInt( ) != 0 || lex.HadError( ) ) {
+			common->Warning( "jkxQ3Convert: unsupported footstep in %s: %s", path, line.c_str( ) );
 			return false;
 		}
-		steps.Set( clip, idStr( steps.GetString( clip ) ) + va( "frame %d footstep\n", frame + 1 ) );
+		const char *command = NULL;
+		if ( side == "footstep_l" ) {
+			command = "leftfoot";
+		} else if ( side == "footstep_r" ) {
+			command = "rightfoot";
+		} else if ( side == "footstep_heavy_l" ) {
+			command = "event heavyLeftFoot";
+		} else if ( side == "footstep_heavy_r" ) {
+			command = "event heavyRightFoot";
+		}
+		const int samples = frames.GetInt( clip );
+		const int count	  = idMath::Abs( samples );
+		if ( !command || frame < 0 || frame >= count ) {
+			common->Warning( "jkxQ3Convert: invalid %s %s frame %d (%d samples) in %s", clip.c_str( ), side.c_str( ),
+							 frame, count, path );
+			return false;
+		}
+		const int eventFrame = samples < 0 ? count - frame : frame + 1;
+		if ( eventFrame == count ) {
+			// idAnim::AddFrameCommand reserves the closing MD5 sample. A final
+			// nonlooping contact must not be replayed as a takeoff at frame one.
+			common->DPrintf( "jkxQ3Convert: unsupported terminal footstep in %s %s frame %d\n", path, clip.c_str( ),
+							 frame );
+			continue;
+		}
+		steps.Set( clip, idStr( steps.GetString( clip ) ) + va( "frame %d %s\n", eventFrame, command ) );
 	}
-	if ( !steps.FindKey( "BOTH_WALK2" ) || !steps.FindKey( "BOTH_RUN2" ) ) {
+	if ( !steps.FindKey( "BOTH_WALK1" ) || !steps.FindKey( "BOTH_RUN1" ) ) {
 		return false;
 	}
-	idStr bindings;
+	steps.Set( "walk", steps.GetString( "BOTH_WALK1" ) );
+	steps.Set( "run", steps.GetString( "BOTH_RUN1" ) );
 	for ( int i = 0; i < steps.GetNumKeyVals( ); ++i ) {
 		const idKeyValue *entry = steps.GetKeyVal( i );
-		const idStr		 &clip	= entry->GetKey( );
-		if ( !BindClip( bindings, clip, library.GetString( clip ) ) ) {
-			return false;
+		const idStr		 &clip	  = entry->GetKey( );
+		const int		  binding = output.Find( va( "\nanim %s ", clip.c_str( ) ), false, modelStart );
+		int				  insert  = output.Length( );
+		if ( binding >= 0 ) {
+			insert = output.Find( "\n", true, binding + 1 ) + 1;
+			if ( !insert ) {
+				return false;
+			}
+		} else {
+			if ( !BindClip( output, clip, library.GetString( clip ) ) ) {
+				return false;
+			}
+			insert = output.Length( );
 		}
-		bindings += "{\n" + entry->GetValue( ) + "}\n";
+		if ( insert < output.Length( ) && output[ insert ] == '{' ) {
+			output.Insert( entry->GetValue( ), insert + 2 );
+		} else {
+			output.Insert( "{\n" + entry->GetValue( ) + "\t}\n", insert );
+		}
 	}
-	const int mesh	  = output.Find( "mesh " );
-	const int lineEnd = output.Find( "\n", true, mesh );
-	if ( mesh < 0 || lineEnd < 0 ) {
-		return false;
-	}
-	output.Insert( bindings, lineEnd + 1 );
 	return true;
 }
 
 static bool FootstepSounds( assetSet_t &assets ) {
 	idStr		jobs;
 	idStr		shaders;
-	const char *groups[] = { "stone_step", "stone_run", "water_walk", "water_run", "water_wade_0" };
+	const char *groups[] = { "stone_step", "stone_run", "metal_step", "metal_run", "wood_walk",	  "wood_run",
+							 "rug_step",   "rug_run",	"water_walk", "water_run", "water_wade_0" };
 	for ( const char *group : groups ) {
 		shaders += va( "jk3/steps/%s\n{\nminDistance 40\nmaxDistance 600\n", group );
 		for ( int i = 1; i <= 4; ++i ) {
@@ -1347,8 +1418,8 @@ static bool Character( assetSet_t &assets, const idStr &model ) {
 	}
 	idStrList clips;
 	idStr	  output;
-	if ( !Animations( assets, false, clips ) || !Actor( model, model, output ) ||
-		 !PlayerSteps( assets, model, output ) || !Actor( "cin_" + model, model, output, &clips ) ) {
+	if ( !Animations( assets, false, clips ) || !Actor( assets, model, model, output ) ||
+		 !Actor( assets, "cin_" + model, model, output, &clips ) ) {
 		return false;
 	}
 	output += "entityDef appearance_" + model + "\n{\n\"voice\" \"" + voice + "\"\n\"sex\" \"" + sex + "\"\n";
@@ -1468,13 +1539,13 @@ bool CeremonyCast( assetSet_t &assets, bool plan ) {
 		{ "jedi_1", "duelist_jedi" }, { "jedi_2", "academy1_jedi2" } };
 	const idStr prefix = "cin_academy1_";
 	for ( const char *const( &role )[ 2 ] : roles ) {
-		if ( !Actor( prefix + role[ 0 ], role[ 1 ], out, &clips ) ) {
+		if ( !Actor( assets, prefix + role[ 0 ], role[ 1 ], out, &clips ) ) {
 			return false;
 		}
 	}
 	const char *families[] = { "jedi_hm", "jedi_hf", "jedi_kdm", "jedi_rm", "jedi_tf", "jedi_zf" };
 	for ( const char *family : families ) {
-		if ( !Actor( prefix + family, family, out, &clips ) ) {
+		if ( !Actor( assets, prefix + family, family, out, &clips ) ) {
 			return false;
 		}
 	}
@@ -1482,7 +1553,7 @@ bool CeremonyCast( assetSet_t &assets, bool plan ) {
 		   "entityDef cin_academy1_student\n{\n\"spawn_variants\" \"12\"\n}\n";
 	for ( int i = 1; i <= 12; ++i ) {
 		const idStr suffix = va( "student_%d", i );
-		if ( !Actor( prefix + suffix, "cin_" + suffix, out, &clips ) ) {
+		if ( !Actor( assets, prefix + suffix, "cin_" + suffix, out, &clips ) ) {
 			return false;
 		}
 	}
@@ -1498,10 +1569,10 @@ static bool HowlerSounds( assetSet_t &assets, bool plan, idStr &output ) {
 	};
 
 	const group_t groups[] = {
-		{ "howl", 0, 0 },		 { "attack1", 0, 0 },	  { "attack2", 0, 0 },	 { "howler_bodyfall", 0, 0 },
-		{ "swipe", 1, 3 },		 { "howler_step", 1, 4 }, { "pant", 1, 3 },		 { "2ft_land", 1, 3 },
-		{ "idle_hiss", 1, 2 },	 { "howl_talk", 1, 5 },	  { "howl_yell", 1, 5 }, { "misc/death", 1, 3 },
-		{ "misc/pain", 25, 100 } };
+		{ "howl", 0, 0 },		  { "attack1", 0, 0 },	   { "attack2", 0, 0 },	  { "howler_bodyfall", 0, 0 },
+		{ "swipe", 1, 3 },		  { "howler_step", 1, 4 }, { "pant", 1, 3 },	  { "2ft_land", 1, 3 },
+		{ "idle_hiss", 1, 2 },	  { "howl_talk", 1, 5 },   { "howl_yell", 1, 5 }, { "misc/death", 1, 3 },
+		{ "misc/pain", 25, 100 }, { "prespit", 0, 0 },	   { "spit", 0, 0 },	  { "tongue", 0, 0 } };
 	idStr shaders;
 	for ( const group_t &group : groups ) {
 		idStr key = group.name;
@@ -1554,17 +1625,25 @@ static bool HowlerAnimations( assetSet_t &assets, idStr &out ) {
 		}
 		// Q4 frame commands are one-based. The walk's closing sample aliases
 		// the first frame and cannot carry a frame command itself.
-		const int	eventFrame = pose == "BOTH_WALK1" && frame == 15 ? 1 : frame + 1;
+		const int	eventFrame = ( pose == "BOTH_WALK1" || pose == "BOTH_WALKBACK1" ) && frame == 15 ? 1 : frame + 1;
 		const idStr command	   = va( "frame %d sound_body jk3/howler/%s\n", eventFrame, key.c_str( ) );
 		frames.Set( pose, idStr( frames.GetString( pose ) ) + command );
 	}
 	if ( token != "}" ) {
 		return false;
 	}
-	const char *anims[][ 2 ] = { { "walk", "BOTH_WALK1" },			 { "run", "BOTH_RUN1" },
-								 { "pain", "BOTH_PAIN1" },			 { "death", "BOTH_DEATH1" },
-								 { "melee_attack", "BOTH_ATTACK1" }, { "tongue", "BOTH_ATTACK2" },
-								 { "howl", "BOTH_GESTURE1" },		 { "jump", "BOTH_JUMP1" } };
+	const char *anims[][ 2 ] = { { "walk", "BOTH_WALK1" },
+								 { "run", "BOTH_RUN1" },
+								 { "pain", "BOTH_PAIN1" },
+								 { "death", "BOTH_DEATH1" },
+								 { "melee_attack", "BOTH_ATTACK1" },
+								 { "tongue", "BOTH_ATTACK2" },
+								 { "howl", "BOTH_GESTURE1" },
+								 { "jump", "BOTH_JUMP1" },
+								 { "BOTH_WALKBACK1", "BOTH_WALKBACK1" },
+								 { "BOTH_LAND1", "BOTH_LAND1" },
+								 { "BOTH_ATTACK3", "BOTH_ATTACK3" },
+								 { "BOTH_STAND6", "BOTH_STAND6" } };
 	for ( const char *const( &anim )[ 2 ] : anims ) {
 		idStr stem = anim[ 1 ];
 		stem.ToLower( );
@@ -1608,7 +1687,8 @@ bool FollowupCast( assetSet_t &assets, bool plan ) {
 			return false;
 		}
 		const char *poses[] = { "BOTH_STAND1",	"BOTH_WALK1",	"BOTH_RUN1",	 "BOTH_PAIN1", "BOTH_DEATH1",
-								"BOTH_ATTACK1", "BOTH_ATTACK2", "BOTH_GESTURE1", "BOTH_JUMP1" };
+								"BOTH_ATTACK1", "BOTH_ATTACK2", "BOTH_GESTURE1", "BOTH_JUMP1", "BOTH_WALKBACK1",
+								"BOTH_LAND1",	"BOTH_ATTACK3", "BOTH_STAND6" };
 		for ( const char *pose : poses ) {
 			idStr stem = "y1b_howler_";
 			stem += pose;
@@ -1632,28 +1712,28 @@ bool FollowupCast( assetSet_t &assets, bool plan ) {
 				  { "alora", "cin_alora" } };
 
 	for ( const role_t &role : roles ) {
-		if ( !Actor( idStr( "cin_yavin1b_" ) + role.name, role.mesh, out, &clips ) ) {
+		if ( !Actor( assets, idStr( "cin_yavin1b_" ) + role.name, role.mesh, out, &clips ) ) {
 			common->Warning( "Academy followup binding failed for %s", role.mesh );
 			return false;
 		}
 	}
 	const char *families[] = { "jedi_hm", "jedi_hf", "jedi_kdm", "jedi_rm", "jedi_tf", "jedi_zf" };
 	for ( const char *family : families ) {
-		if ( !Actor( idStr( "cin_yavin1b_" ) + family, family, out, &clips ) ) {
+		if ( !Actor( assets, idStr( "cin_yavin1b_" ) + family, family, out, &clips ) ) {
 			return false;
 		}
 	}
 	out += "entityDef cin_yavin1b_student\n{\n\"spawn_variants\" \"12\"\n}\n";
 	for ( int i = 1; i <= 12; ++i ) {
 		const idStr mesh = va( "cin_student_%d", i );
-		if ( !Actor( "cin_yavin1b_student_" + idStr( va( "%d", i ) ), mesh, out, &clips ) ) {
+		if ( !Actor( assets, "cin_yavin1b_student_" + idStr( va( "%d", i ) ), mesh, out, &clips ) ) {
 			return false;
 		}
 	}
 	idDict trooperGaits;
 	trooperGaits.Set( "walk", "models/jk3/y1b_trooper_walk.md5anim" );
 	trooperGaits.Set( "run", "models/jk3/y1b_trooper_run.md5anim" );
-	if ( !Actor( "y1b_trooper", "y1b_trooper", out, NULL, &trooperGaits, true, true, "BOTH_ATTACK3" ) ) {
+	if ( !Actor( assets, "y1b_trooper", "y1b_trooper", out, NULL, &trooperGaits, true, true, "BOTH_ATTACK3" ) ) {
 		return false;
 	}
 	out += "entityDef academy_stormtrooper\n{\n\"inherit\" \"stormtrooper\"\n\"title\" \"jk3\"\n"
@@ -1736,7 +1816,7 @@ bool Cast( assetSet_t &assets, bool students, bool plan ) {
 			if ( !shared && !SkinJob( assets, sources, role, name, out ) ) {
 				return false;
 			}
-		} else if ( !Actor( name, shared ? role : name, out, &clips ) ) {
+		} else if ( !Actor( assets, name, shared ? role : name, out, &clips ) ) {
 			common->Warning( "jkxQ3Convert: failed to bind %s", name.c_str( ) );
 			return false;
 		}
@@ -2186,11 +2266,11 @@ bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 	if ( task == "jaden" || task == "rosh_penin" ) {
 		idStr definition;
 		const idStr path = "def/jk3_" + task + ".def";
-		if ( !Actor( task, task, definition ) ) {
+		if ( !Actor( assets, task, task, definition ) ) {
 			return false;
 		}
 		if ( task == "jaden" ) {
-			return PlayerSteps( assets, task, definition ) && WriteText( path, definition );
+			return WriteText( path, definition );
 		}
 		if ( !PublishWalkIKDefinition( "q3campaign/" + path, definition ) ) {
 			return false;

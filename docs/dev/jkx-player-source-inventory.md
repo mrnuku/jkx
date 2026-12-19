@@ -1812,3 +1812,7 @@ The Release policy fixture passed for player locks, actor exceptions and Academy
 Ordinary Academy MP dual forward jump attacks now defer takeoff and use the same motion windows as SP. JK3MP alone admits the dual move index in the existing held-move payload. Contact and Force consumption stay on their existing owners. Custom hilt overrides and MP Rage recovery still depend on the corresponding gameplay systems.
 
 On FFA2 with E8E8500C4949, the server and client accepted move 122 at 22864 ms, launched at 23264 and 23888 with vertical velocity 250, and agreed on 100 to 75 Force through the move. On Yavin1b with 530FB022517B, the lower extent went from 0 to 24 and back at 26464 and 26672, then again at 27168 and 27728 ms. The saber sweep fixture passed. The MP check measured the launch sequence and resource debit. Obstructed hull restoration has deterministic coverage.
+
+### Authored foot commands
+
+Outcast campaign profiles now bind animsounds.cfg cues to their own clips and aliases. Outcast MP uses its independent gait thresholds and Kyle model parent. Academy humanoids use the animation library's signed frame counts and sided contacts instead of the former walk/run subset. The first conversion change covers 180 of 185 authored steps plus walk/run aliases. Five contacts on closing samples need a native one-shot check. The Howler sound table supplies 24 cues. Generic SOUNDCHAN and effect events remain separate from this result.

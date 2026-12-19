@@ -34,11 +34,23 @@ def check_howler_assets():
     root = RUNTIME / "jkx"
     sound = (root / "sound/jk3_howler.sndshd").read_text(encoding="utf-8")
     samples = set(re.findall(r"^sound/jk3/y1b_howler_\w+\.wav$", sound, re.M))
-    if len(samples) != 36 or any((root / sample).stat().st_size <= 44 for sample in samples):
+    if len(samples) != 39 or any((root / sample).stat().st_size <= 44 for sample in samples):
         raise ValueError("Incomplete Howler sound bank")
     events = re.findall(r"frame \d+ sound_body (jk3/howler/\w+)", cast)
-    if len(events) != 14 or not set(events).issubset(sound.splitlines()):
+    if len(events) != 24 or not set(events).issubset(sound.splitlines()):
         raise ValueError("Missing or unresolved Howler animation sounds")
+    for clip, expected in {
+        "BOTH_WALKBACK1": [(6, "howler_step"), (9, "howler_step"), (14, "howler_step"), (1, "howler_step")],
+        "BOTH_LAND1": [(7, "howler_step"), (10, "howler_step"), (11, "howler_step")],
+        "BOTH_ATTACK3": [(3, "prespit"), (18, "spit")],
+        "BOTH_STAND6": [(71, "tongue")],
+    }.items():
+        binding = re.search(rf"^anim {clip} (\S+)\n\{{([^}}]+)\}}", cast, re.M)
+        if not binding or not (root / binding[1]).is_file():
+            raise ValueError(f"Missing Howler animation {clip}")
+        cues = re.findall(r"frame (\d+) sound_body jk3/howler/(\w+)", binding[2])
+        if [(int(frame), key) for frame, key in cues] != expected:
+            raise ValueError(f"Incorrect Howler {clip} sounds {cues}")
     effect = (root / "effects/jk3/howler/sonic.fx").read_text(encoding="utf-8")
     if not all(f'"jk3/env/{image}"' in effect for image in ("gcircle", "spikeb")):
         raise ValueError("Missing Howler shockwave or spike layer")

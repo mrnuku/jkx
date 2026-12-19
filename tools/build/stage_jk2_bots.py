@@ -104,7 +104,7 @@ def main():
     teams = generated(team_models).read_text(encoding="ascii")
     expected = {stem.removesuffix("_default_mp").removesuffix("_default") + "_" + side
                 for stem in stems for side in ("red", "blue")}
-    parent = "jaden_model" if academy else "kyle_saber_style_model"
+    parent = "jaden_model" if academy else "kyle_mp_model"
     variants = re.findall(rf"^model ({stem_prefix}\w+)_model\n\{{\ninherit {parent}\nmesh models/{title}/\1\.md5mesh$",
                           teams, re.M)
     if len(variants) != 2 * meshes or set(variants) != expected:

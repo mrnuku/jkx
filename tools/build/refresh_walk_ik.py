@@ -12,10 +12,13 @@ def refresh(retail: Path, q4: Path) -> None:
     profile = ROOT / ".tmp/jkx/test-profiles/charge-light"
     game = profile / "jkx"
     runtime = stage / "jkx"
-    names = ["jan_gameplay_media", "stormtrooper_af_model", "base_security", "default_imperial",
+    names = ["jan_gameplay_media", "stormtrooper_af_model", "shuttle_guards", "base_security", "default_imperial",
              "kyle_presentation", "saber_directions", "saber_styles"]
     names.extend(path.stem for path in sorted((runtime / "def").glob("*.def"))
-                 if '"spawnclass" "jkxJedi"' in path.read_text(encoding="utf-8", errors="replace"))
+                 if not path.stem.startswith("jk3_") and
+                 '"spawnclass" "jkxJedi"' in path.read_text(encoding="utf-8", errors="replace"))
+    names.extend(stem for stem in ("jk2mp_models", "jk2mp_team_models")
+                 if (runtime / f"def/{stem}.def").is_file())
     commands = [arg for name in names for arg in ("+jkxQ3Convert", "refresh-walk-ik", name, str(retail))]
     label = "foot-placement-refresh"
     (profile / f"{label}-process.log").unlink(missing_ok=True)
@@ -27,6 +30,15 @@ def refresh(retail: Path, q4: Path) -> None:
         source = game / relative
         text = (source if source.is_file() else runtime / relative).read_text()
         expected = "models/jk2/anims/" if name in ("saber_directions", "saber_styles") else "anim ik_pose "
+        if name.startswith("jk2mp_"):
+            expected = "inherit kyle_mp_model"
+        elif name == "saber_styles":
+            expected = "model kyle_mp_model"
+        elif name == "shuttle_guards":
+            expected = "anim BOTH_WALKBACK2 "
+        if name not in ("saber_directions", "saber_styles", "default_imperial") and not name.startswith("jk2mp_"):
+            if "anim BOTH_WALKBACK2 " not in text or "footstep" not in text:
+                raise RuntimeError(f"Missing Outcast footstep bindings in {relative}")
         if expected not in text:
             raise RuntimeError(f"Missing {expected} in {relative}")
         if source.is_file():
