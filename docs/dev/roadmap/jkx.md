@@ -324,7 +324,7 @@ Compare the same 58 responsibilities at `a42d6a718` and the refreshed register. 
 | P2 animation | 3 | 34 | 12 | 6 | 52 |
 | Total | 44 | 133 | 22 | 19 | 174 |
 
-JK2SP moved from 15 to 41 of 47, JK2MP from 7 to 20 of 25, JK3SP from 17 to 51 of 56 and JK3MP from 5 to 21 of 46. Two adjacent outcomes also closed, Outcast campaign style cycling and Academy campaign model replacement. Across the full register this moves 841 to 932 of 3,994 registered outcomes. This measures implementation, independently of live qualification and the formal milestone gate.
+JK2SP moved from 15 to 41 of 47, JK2MP from 7 to 20 of 25, JK3SP from 17 to 51 of 56 and JK3MP from 5 to 21 of 46. Four adjacent outcomes also closed, Outcast campaign style cycling, Academy campaign model replacement and [scripted facial deadlines](../jkx-mission-source-inventory.md#scripted-facial-deadlines) in both campaigns. Across the full register this moves 841 to 934 of 3,994 registered outcomes. This measures implementation, independently of live qualification and the formal milestone gate.
 
 <details>
 <summary>Reproduce the scope by stable responsibility ID</summary>

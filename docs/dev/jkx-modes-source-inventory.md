@@ -1257,3 +1257,5 @@ The ordinary respawn rule covers resources and transient power state. Recheck tw
 
 - Presentation entity events. In 85f5846 and d71d53e, respawn emits EV_PLAYER_TELEPORT_IN after ClientSpawn. CG_EntityEvent starts positional telein and traces 4,096 units down for the spawn effect. OpenJK Academy moves the event inside ClientSpawn. The inherited fx_spawn precedes KillBox, suppresses repeats for a second and also runs on other entries to SpawnToPoint. Neither original signal nor media is reproduced there.
 - Combat protection. Both g_main.c files default g_spawnInvulnerability to 3,000 ms. ClientSpawn sets EF_INVULNERABLE and invulnerableTimer. G_Damage checks the attacking client, expiry and DAMAGE_NO_PROTECTION, and g_active cancels on offensive actions. Horde rally protection has different admission and cancellation. The missing rule cannot be inferred from initial armor or Force values.
+
+After the campaign expression changes, Release EE1556364104 repeated both respawn loopbacks. Outcast retained strong style 3. Academy recorded 65 server and 59 client samples with agreement at command 939. Peak baselines stayed at 3,084 and 3,171 bits.
