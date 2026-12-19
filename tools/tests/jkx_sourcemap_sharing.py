@@ -25,6 +25,19 @@ class SharingTests(unittest.TestCase):
     def review(self, variants, number=1):
         sharing.review(self.data, self.report, self.links[0]["id"], number, variants, "Gate", "file.md#gate")
 
+    def test_inactive_evidence_survives_multiple_stale_callers(self):
+        row = self.parent["variants"]["jk3mp"]
+        row.update(status={"rule": "inactive"}, reconciliation={
+            axis: {"result": "inactive"} for axis in ("callTree", "behavior")})
+        self.report["affected"] = [
+            dict(id="player.test", variant="jk3mp", axes=[axis], chain=["player.test.mp"])
+            for axis in row["reconciliation"]]
+        effective = blocks.effective(self.data, self.report)
+        masked = effective["responsibilities"][0]["variants"]["jk3mp"]
+        self.assertEqual(masked["reconciliation"], {"callTree": "pending", "behavior": "pending"})
+        self.assertEqual(effective["_inactiveReviews"]["player.test", "jk3mp"], row["reconciliation"])
+        self.assertEqual(row["reconciliation"]["behavior"]["result"], "inactive")
+
     def test_scopes(self):
         for label in ("jk2", "jk3", "sp", "mp", *blocks.VARIANTS):
             self.assertEqual(sharing.scope([v for v in blocks.VARIANTS if label in v]), label)
