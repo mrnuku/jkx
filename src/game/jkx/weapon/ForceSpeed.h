@@ -33,6 +33,29 @@ inline bool LongLeapAnimation( const char *clip ) {
 		   !idStr::Cmp( clip, "BOTH_FORCELONGLEAP_LAND" );
 }
 
+inline void SetBodyPlaybackRate( idAnimator &animator, int channel, int animation, float timeScaleMod ) {
+	idAnimBlend *pose = animator.CurrentAnim( channel );
+	if ( pose->AnimNum( ) == animation && pose->Anim( ) ) {
+		// Compose from the source, not last frame's rate. SetPlaybackRate
+		// retains the current stride when Speed starts or wears off.
+		const float baseRate = animator.PlaybackRateScale( ) * pose->Anim( )->GetPlaybackRate( );
+		pose->SetPlaybackRate( gameLocal.time, baseRate * timeScaleMod );
+	}
+}
+
+// PM_SetAnimFinal samples Speed before changing the current legs pose.
+// A torso command must not retime an unrelated gait or lower-body hold.
+inline void SetScriptedPlaybackRate( idAnimator &animator, float timeScaleMod, bool fullBody ) {
+	if ( timeScaleMod == 1.0f ) {
+		return;
+	}
+	const int animation = animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( );
+	SetBodyPlaybackRate( animator, ANIMCHANNEL_TORSO, animation, timeScaleMod );
+	if ( fullBody ) {
+		SetBodyPlaybackRate( animator, ANIMCHANNEL_LEGS, animation, timeScaleMod );
+	}
+}
+
 inline float GetTimeScaleMod( idActor &actor ) {
 	if ( gameLocal.isMultiplayer || gameLocal.inCinematic ||
 		 actor.spawnArgs.GetInt( "force_speed_until" ) <= gameLocal.time ) {

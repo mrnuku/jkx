@@ -537,6 +537,8 @@ bool jkxJedi::StartPhase( phase_t requested, const char *clip, bool loop, bool m
 		gameLocal.Warning( "Missing saber animation %s on %s", clip, GetName( ) );
 		return RejectPhase( clip, "missing_animation" );
 	}
+	// SaberMoveController::BindPose already owns the clock for saber moves.
+	const float timeScaleMod = move == jkx::LS_NONE && !loop ? jkx::GetTimeScaleMod( *this ) : 1.0f;
 	if ( move != jkx::LS_NONE ) {
 		if ( SaberUnavailable( ) ) {
 			return RejectPhase( clip, "saber_in_flight" );
@@ -601,6 +603,7 @@ bool jkxJedi::StartPhase( phase_t requested, const char *clip, bool loop, bool m
 		spawnArgs.SetInt( "flipPushTime", gameLocal.time + 50 );
 	}
 	if ( move == jkx::LS_NONE ) {
+		jkx::SetScriptedPlaybackRate( animator, timeScaleMod, !mobile || requested == WALL_EVASION );
 		saberMoves.Reset( );
 		phaseStart = gameLocal.time;
 		phaseEnd   = animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( );
@@ -783,11 +786,12 @@ static bool PainOnLegsOnly( const char *clip ) {
 }
 
 bool jkxJedi::PlayReleaseFallJK3( const char *clip, int fall, int duration ) {
+	const float timeScaleMod = jkx::GetTimeScaleMod( *this );
 	if ( !AcademyBehavior( ) || aifl.scripted || health <= 0 || !StartPhase( KNOCKDOWN, clip ) ) {
 		return false;
 	}
 	spawnArgs.SetInt( "knockdownAnim", fall );
-	phaseEnd = phaseStart + duration;
+	phaseEnd = phaseStart + jkx::CampaignAnimHold( duration, timeScaleMod );
 	return true;
 }
 
@@ -827,6 +831,7 @@ bool jkxJedi::PlayParryKnockdown( ) {
 }
 
 void jkxJedi::PlaySaberPain( int anim ) {
+	const float timeScaleMod = jkx::GetTimeScaleMod( *this );
 	const int  priorTorso = animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( );
 	const int  priorStart = animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetStartTime( );
 	const bool legsOnly	  = PainOnLegsOnly( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) );
@@ -843,6 +848,9 @@ void jkxJedi::PlaySaberPain( int anim ) {
 		torsoAnim.idleAnim = false;
 		if ( !legsOnly ) {
 			animator.PlayAnim( ANIMCHANNEL_TORSO, anim, phaseStart, 100 );
+			if ( timeScaleMod != 1.0f ) {
+				jkx::SetBodyPlaybackRate( animator, ANIMCHANNEL_TORSO, anim, timeScaleMod );
+			}
 		}
 	}
 	if ( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( ) != anim ) {
@@ -850,6 +858,9 @@ void jkxJedi::PlaySaberPain( int anim ) {
 		PostAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 2 );
 		legsAnim.idleAnim = false;
 		animator.PlayAnim( ANIMCHANNEL_LEGS, anim, phaseStart, 100 );
+		if ( timeScaleMod != 1.0f ) {
+			jkx::SetBodyPlaybackRate( animator, ANIMCHANNEL_LEGS, anim, timeScaleMod );
+		}
 	}
 	const idAnimBlend *torso = animator.CurrentAnim( ANIMCHANNEL_TORSO );
 	const idAnimBlend *legs	 = animator.CurrentAnim( ANIMCHANNEL_LEGS );

@@ -1876,3 +1876,7 @@ Both PM_Weapon implementations prioritize Grip. Outcast keeps its grip animation
 In both SP PM_GettingUpFromKnockDown implementations NPCs can spring up at rank one. Outcast requires a player rank above one and Academy allows rank one. Kyle's PA1 and airborne PA3 releases now transfer to player or Jedi recovery without a subsequent release-pose overwrite. PA1 extends the player hold. The PA3 jump window combines the retail input clamp and get-up lead. The general recovery check still requires standing clearance.
 
 Twelve deterministic Academy cases and Outcast controls passed in the native sweep suite. Character binding refresh and 114-role inventory passed. A live grab was not forced. Creature release, super-break producers and rolling input remain distinct dependencies.
+
+### NPC animation clock
+
+SP PM_SetAnimFinal samples Speed at admission. A torso-only command leaves the legs on their own clock. Native player, script and NPC playback share the source-rate calculation. Jedi one-shots use the active actor's modifier when they own the pose. Saber move playback stays with BindPose. Explicit hold durations, locomotion loops and MP replay retain their independent owners. Neither campaign has a MatrixMode camera clock.

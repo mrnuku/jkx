@@ -18,6 +18,7 @@
 #include "../weapon/SaberSweep.h"
 #include "../weapon/WeaponFire.h"
 #include "../weapon/ForcePresentation.h"
+#include "../weapon/ForceSpeed.h"
 #include "AlertEvents.h"
 #include "StormtrooperTactics.h"
 #include "SightGrid.h"
@@ -2611,10 +2612,17 @@ bool jkxNPC::PlayLowerAnimation( const char *clip ) {
 														  jkx::ReadAnimationHold( spawnArgs ).lower, clip ) ) {
 		return false;
 	}
+	const float timeScaleMod = jkx::GetTimeScaleMod( *this );
 	if ( !SetAnimHoldTime( false, true, animator.AnimLength( animation ) ) ) {
 		return false;
 	}
 	animator.PlayAnim( ANIMCHANNEL_LEGS, animation, gameLocal.time, 0 );
+	if ( timeScaleMod != 1.0f ) {
+		jkx::SetBodyPlaybackRate( animator, ANIMCHANNEL_LEGS, animation, timeScaleMod );
+		jkx::animationHold_t hold = jkx::ReadAnimationHold( spawnArgs );
+		hold.lower				  = animator.CurrentAnim( ANIMCHANNEL_LEGS )->GetEndTime( );
+		jkx::WriteAnimationHold( spawnArgs, hold );
+	}
 	return true;
 }
 
@@ -2647,6 +2655,7 @@ bool jkxNPC::PlayAnimation( const char *clip, bool upperOnly ) {
 				!jkx::ScriptMayReplaceJK3( health > 0, *animator.CurrentAnim( ANIMCHANNEL_LEGS ), hold.lower, clip );
 		}
 	}
+	const float timeScaleMod = jkx::GetTimeScaleMod( *this );
 	if ( upperOnly && aifl.scripted && spawnArgs.GetBool( "navgoal_combat" ) ) {
 		// ScriptedAnim starts a new movement state. SET_ANIM_UPPER during a
 		// NAVGOAL changes only the torso, leaving the route and gait intact.
@@ -2660,6 +2669,7 @@ bool jkxNPC::PlayAnimation( const char *clip, bool upperOnly ) {
 		ScriptedAnim( clip, 0, false, !CinematicOwnsBehavior( ), upperOnly );
 	}
 	if ( aifl.scripted ) {
+		jkx::SetScriptedPlaybackRate( animator, timeScaleMod, !upperOnly && legJoints > 0 );
 		// BOTH joins the two channel timers, never an unrelated navigation or
 		// voice task. An upper replacement preserves a pending lower timer.
 		const int upper = animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( );

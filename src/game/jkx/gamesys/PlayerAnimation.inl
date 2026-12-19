@@ -95,16 +95,6 @@ const char *idPlayer::BodyLegClip( ) const {
 	return running ? ( activeSaber && animator.GetAnim( "BOTH_RUN2" ) != 0 ? "BOTH_RUN2" : "BOTH_RUN1" ) : "BOTH_WALK1";
 }
 
-static void SetBodyPlaybackRate( idAnimator &animator, int channel, int animation, float timeScaleMod ) {
-	idAnimBlend *pose = animator.CurrentAnim( channel );
-	if ( pose->AnimNum( ) == animation && pose->Anim( ) ) {
-		// Compose from the source, not last frame's rate. SetPlaybackRate
-		// retains the current stride when Speed starts or wears off.
-		const float baseRate = animator.PlaybackRateScale( ) * pose->Anim( )->GetPlaybackRate( );
-		pose->SetPlaybackRate( gameLocal.time, baseRate * timeScaleMod );
-	}
-}
-
 // Raven g_trigger.cpp and g_utils.cpp start this torso clip on a valid use.
 void idPlayer::StartUsePose( ) {
 	if ( !IsJK2ForceWorld( ) || !spawnArgs.GetBool( "player_body" ) || health <= 0 || gameLocal.inCinematic ||
@@ -116,7 +106,7 @@ void idPlayer::StartUsePose( ) {
 	const int hold = animator.GetAnim( "BOTH_BUTTON_HOLD" );
 	if ( hold != 0 && animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) != hold ) {
 		animator.PlayAnim( ANIMCHANNEL_TORSO, hold, gameLocal.time, 0 );
-		SetBodyPlaybackRate( animator, ANIMCHANNEL_TORSO, hold, jkx::GetTimeScaleMod( *this ) );
+		jkx::SetBodyPlaybackRate( animator, ANIMCHANNEL_TORSO, hold, jkx::GetTimeScaleMod( *this ) );
 	}
 }
 
@@ -135,7 +125,7 @@ const char *idPlayer::UpdateUsePose( ) {
 					return NULL;
 				}
 				animator.PlayAnim( ANIMCHANNEL_TORSO, release, gameLocal.time, 0 );
-				SetBodyPlaybackRate( animator, ANIMCHANNEL_TORSO, release, jkx::GetTimeScaleMod( *this ) );
+				jkx::SetBodyPlaybackRate( animator, ANIMCHANNEL_TORSO, release, jkx::GetTimeScaleMod( *this ) );
 				return "BOTH_BUTTON_RELEASE";
 			}
 			if ( pose->GetEndTime( ) >= 0 ) {
@@ -236,7 +226,7 @@ const char *idPlayer::UpdateForcePose( ) {
 		} else {
 			animator.PlayAnim( ANIMCHANNEL_TORSO, animation, gameLocal.time, 100 );
 		}
-		SetBodyPlaybackRate( animator, ANIMCHANNEL_TORSO, animation, jkx::GetTimeScaleMod( *this ) );
+		jkx::SetBodyPlaybackRate( animator, ANIMCHANNEL_TORSO, animation, jkx::GetTimeScaleMod( *this ) );
 		spawnArgs.Set( "force_pose_active", clip );
 		spawnArgs.SetInt( "force_pose_played", started );
 	}
@@ -473,7 +463,7 @@ void idPlayer::UpdateAnimState( ) {
 		// unlike a one-shot, must keep tracking Speed without restarting.
 		if ( !gameLocal.isMultiplayer && !gameLocal.inCinematic && animation &&
 			 ( starting || animator.CurrentAnim( channel )->GetCycleCount( ) < 0 ) ) {
-			SetBodyPlaybackRate( animator, channel, animation, timeScaleMod );
+			jkx::SetBodyPlaybackRate( animator, channel, animation, timeScaleMod );
 			if ( newShot && animator.CurrentAnim( channel )->AnimNum( ) == animation ) {
 				if ( timeScaleMod != 1.0f ) {
 					spawnArgs.SetInt( "body_pose_shot_end", animator.CurrentAnim( channel )->GetEndTime( ) );
