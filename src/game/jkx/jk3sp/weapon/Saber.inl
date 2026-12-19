@@ -18,6 +18,10 @@ static const idDict *EquippedSaber( const idPlayer *player, int slot = 1 ) {
 	return SaberDefinition( player->spawnArgs.GetString( slot == 1 ? "sab_primary" : "sab_secondary" ) );
 }
 
+static int SaberStylesKnown( const idDict &args ) {
+	return args.GetInt( "sab_stylesKnown" ) | args.GetInt( "saberStylesKnown" );
+}
+
 static bool SetSaber( idPlayer &actor, const char *first, const char *second ) {
 	const idDict *primary	= SaberDefinition( first );
 	const idDict *secondary = *second ? SaberDefinition( second ) : NULL;
@@ -31,6 +35,11 @@ static bool SetSaber( idPlayer &actor, const char *first, const char *second ) {
 	if ( !args.FindKey( "sab_singleStyle" ) ) {
 		args.SetInt( "sab_singleStyle", g_fighting_style.GetInteger( ) );
 		args.SetInt( "sab_stylesKnown", args.GetInt( "saberStylesKnown" ) | ( 1 << g_fighting_style.GetInteger( ) ) );
+	}
+	// WP_SetSaber teaches the hilt's style, even after switching back to a
+	// single saber. The retail SP catalog grants only staff this way.
+	if ( !idStr::Icmp( primary->GetString( "saberStyle" ), "staff" ) ) {
+		args.SetInt( "sab_stylesKnown", SaberStylesKnown( args ) | ( 1 << 7 ) );
 	}
 	BindSabersJK3( args, primary, secondary, first, second, g_saber_color.GetString( ), g_saber2_color.GetString( ) );
 	return true;
@@ -88,7 +97,7 @@ int SaberStyleJK3( const idPlayer &actor ) {
 	if ( primary && primary->GetInt( "numBlades", "1" ) > 1 ) {
 		return args.GetInt( "sab_mask1" ) > 1 ? 7 : 2;
 	}
-	return idMath::ClampInt( 1, 3, args.GetInt( "sab_singleStyle", "2" ) );
+	return InitialSingleStyleJK3( args.GetInt( "sab_singleStyle" ), SaberStylesKnown( args ) );
 }
 
 static bool TryingKataAttackJK3( const idPlayer &actor ) {
@@ -227,7 +236,7 @@ static void SaberCommandJK3( const idCmdArgs &cmd, idPlayer *actor, bool cycle, 
 			args.SetInt( "sab_mask1",
 						 args.GetInt( "sab_mask1" ) > 1 ? 1 : ( 1 << primary->GetInt( "numBlades" ) ) - 1 );
 		} else {
-			const int known = args.GetInt( "sab_stylesKnown" ) | args.GetInt( "saberStylesKnown" );
+			const int known = SaberStylesKnown( args );
 			int		  style = SaberStyleJK3( *actor );
 			for ( int i = 0; i < 3; ++i ) {
 				style = style % 3 + 1;

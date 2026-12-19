@@ -1745,22 +1745,50 @@ void jkxWeaponSaber::StopSwing( ) {
 
 void jkxWeaponSaber::StorePlayerStyle( idDict &state ) {
 	idPlayer *actor = gameLocal.GetLocalPlayer( );
+	// SV_Player_EndOfLevelSave takes ps.saberAnimLevel, not the pending
+	// change held through an attack. A full save retains both instead.
+	const bool			  travel   = actor && &actor->spawnArgs != &state;
+	const jkxWeaponSaber *equipped = travel && actor->weapon && actor->weapon->IsType( jkxWeaponSaber::Type )
+										 ? static_cast<const jkxWeaponSaber *>( actor->weapon )
+										 : NULL;
 	if ( jkx::AcademySaber( actor ) ) {
 		jkx::CopySaberState( actor->spawnArgs, state );
+		if ( travel ) {
+			const int known = jkx::SaberStylesKnown( actor->spawnArgs );
+			if ( known ) {
+				state.SetInt( "sab_stylesKnown", known );
+			}
+			if ( equipped ) {
+				const int level = equipped->MoveStyle( );
+				state.SetInt( "sab_style", level );
+				const idDict *primary = jkx::EquippedSaber( actor );
+				if ( primary && primary->GetInt( "numBlades", "1" ) == 1 && level >= 1 && level <= 3 ) {
+					state.SetInt( "sab_singleStyle", level );
+				}
+			}
+		}
 		return;
 	}
-	state.SetInt( "saberAnimLevel", saberStyle.GetInteger( ) );
+	state.SetInt( "saberAnimLevel", equipped ? equipped->MoveStyle( ) : saberStyle.GetInteger( ) );
 }
 
 void jkxWeaponSaber::RestorePlayerStyle( const idDict &state ) {
 	idPlayer *actor = gameLocal.GetLocalPlayer( );
 	if ( jkx::AcademySaber( actor ) ) {
 		jkx::CopySaberState( state, actor->spawnArgs );
+		if ( &state != &actor->spawnArgs && state.FindKey( "sab_primary" ) ) {
+			idDict	 &args	= actor->spawnArgs;
+			const int known = jkx::SaberStylesKnown( args );
+			args.SetInt( "sab_stylesKnown", known ? known : ( 1 << 2 ) );
+			args.SetInt( "sab_singleStyle", jkx::InitialSingleStyleJK3( args.GetInt( "sab_singleStyle" ), known ) );
+			args.SetInt( "sab_style", jkx::SaberStyleJK3( *actor ) );
+		}
 		return;
 	}
 	int style;
 	if ( state.GetInt( "saberAnimLevel", "0", style ) ) {
-		saberStyle.SetInteger( style );
+		// In Outcast offense gates cycling, not the restored preference.
+		saberStyle.SetInteger( style ? style : 2 );
 	}
 }
 

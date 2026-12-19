@@ -23,6 +23,35 @@ def check_outcast(q4):
     assert "Academy saber [" not in log and "SABER_EXTRA" not in log
 
 
+def check_style_travel(q4):
+    cfg = PROFILE / "jkx/configs/academy_style_travel.cfg"
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+                "g_fighting_style 2", "g_saber single_1", "g_saber2 none", "devmap jk3/yavin1b", "waitMsec 9500",
+                "god", "notarget", "give all", "testWeaponScope weapon_saber", "waitMsec 1800",
+                "saber dual_1", "waitMsec 800", "saber single_2", "waitMsec 800",
+                # Simulate learning fast and strong after the hilt has already granted staff.
+                """script '$player1.setKey("saberStylesKnown", "10")'""", "wait 6", "saberAttackCycle", "waitMsec 800",
+                "echo BEFORE_STYLE_EXIT", "saber", 'spawn post_exit name style_exit nextMap "jk3/yavin1b"',
+                "wait 6", "trigger style_exit", "waitMsec 9500", "echo AFTER_STYLE_EXIT", "listSpawnArgs player1",
+                "saber", "saberAttackCycle", "waitMsec 450", "echo STYLE_EXIT_DONE", "quit"]
+    cfg.parent.mkdir(exist_ok=True, parents=True)
+    with cfg.open("x", encoding="ascii") as output:
+        output.write("\n".join(commands) + "\n")
+    try:
+        log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4.resolve(strict=True),
+                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", "academy-style-travel",
+                         ["+exec", "configs/" + cfg.name], 240, visible=True, render_api="vulkan")
+    finally:
+        cfg.unlink(missing_ok=True)
+    before, after = log.split("BEFORE_STYLE_EXIT", 1)[1].split("AFTER_STYLE_EXIT", 1)
+    assert "STYLE_EXIT_DONE" in after and "Map: jk3/yavin1b" in before
+    states = re.compile(r"Academy saber \[single_2\] \[\] blades=1/0 style=(\d+)")
+    assert states.findall(before) == ["3"], states.findall(before)
+    assert states.findall(after) == ["3", "1"], states.findall(after)
+    assert re.search(r'^"sab_stylesKnown"\s+(?:\^7)?"142"$', after, re.M), "Lost staff or learned single styles"
+    print("Academy campaign travel retained strong and cycled to newly learned fast")
+
+
 def check_recovery(q4):
     cfg = PROFILE / "jkx/configs/academy_recovery.cfg"
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
@@ -178,8 +207,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--recovery", action="store_true", help="Compare dual playback before, during and after Rage fatigue")
+    parser.add_argument("--style-travel", action="store_true", help="Carry learned and selected styles across a Yavin exit")
     options = parser.parse_args()
-    if options.recovery:
+    if options.style_travel:
+        check_style_travel(options.q4)
+    elif options.recovery:
         check_recovery(options.q4)
     else:
         run(options.q4)
