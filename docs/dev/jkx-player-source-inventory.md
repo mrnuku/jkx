@@ -1894,3 +1894,9 @@ G_ParseAnimationEvtFile registers 45 actor-relative SOUNDCHAN events in the huma
 Kyle's miss and the PA_1 and PA_3 pairs account for 27 events. PA_2 accounts for 14 more but has no autonomous attack producer. Four are conditional hand-loss events. Saber swings and catches already have separate playback owners. The victory and showoff effect clips still lack a request path. These counts measure bindings, not audible playback.
 
 On the staged Release DLL 871DE19330BA, the inventory covered 114 roles, 55 meshes and 1,448 compatible animations. Both Jaden and Kyle voice pairs resolved. On Yavin1b, Kyle's miss produced land1 at 64 ms and PA_3 produced jump1 at 176 and 4,144 ms. Female Jaden's PA_3 choke requests arrived at 1,232, 1,904 and 2,704 ms. Her PA_1 terminal pain75 played at 2,976 ms. The initial fixture incorrectly required one occurrence per shader. It now matches every occurrence against the authored frames and checks the selected profile, clip and one-step timing. Muted traces establish requests, not audio quality.
+
+### Multiplayer foot command ownership
+
+Outcast CG_RunLerpFrame and Academy CG_PlayerAnimEvents sample the active legs. The frame ownership introduced in d6f875b31 filtered animation sounds but ordinary foot commands still followed the outgoing blend. A synchronized lower copy could also have ordinary commands disabled. Both MP player types and their bots now take contacts from the current legs or full body only. The lower permission covers the heavy foot events. Replay, fading and torso-only layers cannot emit those contacts. SP and native Q4 keep ordinary commands.
+
+The surface selection in 3667f63bd already dispatches Academy MP through FootstepForSurfaceJK3. Restoring additional material distinctions and cg_footsteps marks belongs with the terrain work. The native owner fixture checks eligibility independently of audible output.

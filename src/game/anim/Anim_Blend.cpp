@@ -1005,7 +1005,12 @@ void idAnim::CallFrameCommands( idEntity *ent, int from, int to, jkx::frameComma
 		while( index < end ) {
 			const frameCommand_t &command = frameCommands[ index++ ];
 			const bool upperSound = command.type == FC_SOUND_UPPER || command.type == FC_SOUND_UPPER_WEAPON;
-			if ( !owner.Accepts( upperSound, command.type == FC_SOUND_LOWER ) ) {
+			const bool			  heavy		 = command.type == FC_EVENTFUNCTION && command.string &&
+											   ( !command.string->Icmp( EV_HeavyLeftFoot.GetName( ) ) ||
+												 !command.string->Icmp( EV_HeavyRightFoot.GetName( ) ) );
+			const bool			  step =
+				heavy || command.type == FC_FOOTSTEP || command.type == FC_LEFTFOOT || command.type == FC_RIGHTFOOT;
+			if ( !owner.Accepts( upperSound, command.type == FC_SOUND_LOWER, step ) ) {
 				continue;
 			}
 
@@ -2133,7 +2138,7 @@ void idAnimBlend::CallFrameCommands( idEntity *ent, int fromtime, int totime, jk
 	int				fromFrameTime;
 	int				toFrameTime;
 
-	if ( ( !owner.ordinary && !owner.upper && !owner.lower ) || !ent || useFrameBlend ||
+	if ( ( !owner.ordinary && !owner.upper && !owner.lower && !owner.footstep ) || !ent || useFrameBlend ||
 		 ( ( endtime > 0 ) && ( fromtime > endtime ) ) ) {
 		return;
 	}
@@ -5721,6 +5726,8 @@ void idAnimator::ServiceAnims( int fromtime, int totime ) {
 
 	if ( modelDef->ModelHandle() ) {
 		blend = channels[ 0 ];
+		const bool multiplayerPlayer = gameLocal.isMultiplayer && entity && entity->IsType( idPlayer::Type ) &&
+									   entity->GetGameTitle( ) != jkx::TITLE_UNSET;
 		const bool leading = totime > fromtime && ( !gameLocal.isClient || gameLocal.isNewFrame );
 		// BlendAnim keeps an authored full-body death at its terminal pose.
 		// Do not resume underlying part sounds just because its timer elapsed.
@@ -5730,7 +5737,8 @@ void idAnimator::ServiceAnims( int fromtime, int totime ) {
 			const bool lower = i == ANIMCHANNEL_ALL || ( !fullBody && i == ANIMCHANNEL_LEGS );
 			for( j = 0; j < ANIM_MaxAnimsPerChannel; j++, blend++ ) {
 				const jkx::frameCommandOwner_t owner =
-					jkx::FrameCommandOwner( blend->allowFrameCommands, leading && j == 0, upper, lower );
+					jkx::FrameCommandOwner( blend->allowFrameCommands, leading && j == 0, upper, lower,
+											multiplayerPlayer, blend->GetFinalWeight( ) == 0.0f );
 				blend->CallFrameCommands( entity, fromtime, totime, owner );
 			}
 		}
