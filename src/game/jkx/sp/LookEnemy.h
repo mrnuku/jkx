@@ -1,6 +1,15 @@
 #pragma once
 
 namespace jkx {
+// Both SP Grip paths and Academy contact Drain make the attacker the
+// player's enemy. NPCs retain their own desired-angle controller.
+inline void SetForceLookTarget( idActor &caster, idEntity &victim ) {
+	if ( victim.IsType( idPlayer::Type ) && !gameLocal.isMultiplayer ) {
+		victim.spawnArgs.SetInt( "lookEnemy", gameLocal.GetSpawnId( &caster ) );
+		victim.spawnArgs.SetInt( "lookTargetClearTime", gameLocal.time + 1000 );
+	}
+}
+
 // Resolve the saved spawn ID each time: a removed actor's slot may have been reused.
 inline idActor *PlayerLookEnemy( const idPlayer &player ) {
 	idEntityPtr<idEntity> target;

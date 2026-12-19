@@ -3,6 +3,7 @@
 #include "ForceSpeed.h"
 #include "JK2CombatPolicy.h"
 #include "WeaponFire.h"
+#include "../sp/LookEnemy.h"
 
 namespace jkx {
 
@@ -20,6 +21,7 @@ inline void StartGripHold( idActor &caster, idActor &target ) {
 	const idVec3 anchor = GripJoint( target, "cranium" ) - target.GetPhysics( )->GetGravityNormal( ) * 48.0f;
 	caster.spawnArgs.SetVector( "force_grip_anchor", anchor );
 	target.spawnArgs.SetInt( "force_grip_owner", gameLocal.GetSpawnId( &caster ) );
+	SetForceLookTarget( caster, target );
 	target.spawnArgs.Delete( "gripRecoveryUntil" );
 	target.spawnArgs.Delete( "gripTorsoUntil" );
 	target.spawnArgs.Delete( "gripTurnTime" );
@@ -70,6 +72,7 @@ inline bool UpdateGripHold( idActor &caster, idActor &target, int rank, const id
 			target.spawnArgs.SetAngles( "gripFacing", ( -aim ).ToAngles( ) );
 		}
 	}
+	SetForceLookTarget( caster, target );
 	target.spawnArgs.SetVector( "force_grip_velocity", velocity );
 	target.spawnArgs.SetInt( "gripRank", rank );
 	GripVictimPose( target, rank );

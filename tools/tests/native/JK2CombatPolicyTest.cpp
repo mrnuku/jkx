@@ -475,6 +475,27 @@ static_assert( !jkx::CanBoardDriverSeat( 0, true, 1, 1, true ) );
 #include "src/game/jkx/jk3sp/force/Policy.h"
 #include "src/game/jkx/movement/Movement.h"
 #include "src/game/jkx/movement/Contacts.h"
+#include "src/game/jkx/sp/Commands.h"
+
+constexpr bool CheckCampaignControl( ) {
+	const jkx::gameVariant_t campaigns[] = { jkx::gameVariant_t::JK2SP, jkx::gameVariant_t::JK3SP };
+	for ( jkx::gameVariant_t variant : campaigns ) {
+		const jkx::campaignControl_t scripted = jkx::CampaignControl( variant, 1, true, 100, 100, 99 );
+		const jkx::campaignControl_t grip	  = jkx::CampaignControl( variant, 1, false, 100, 101, 100 );
+		const jkx::campaignControl_t both	  = jkx::CampaignControl( variant, 1, true, 100, 101, 101 );
+		if ( !scripted.Locked( ) || scripted.held || !grip.Locked( ) || grip.scripted || !both.held || !both.scripted ||
+			 jkx::CampaignControl( variant, 0, true, 100, 101, 101 ).Locked( ) ||
+			 jkx::CampaignControl( variant, 1, false, 101, 101, 101 ).Locked( ) ) {
+			return false;
+		}
+	}
+	return !jkx::CampaignControl( jkx::gameVariant_t::JK2SP, 1, false, 100, 0, 101 ).Locked( ) &&
+		   jkx::CampaignControl( jkx::gameVariant_t::JK3SP, 1, false, 100, 0, 101 ).held &&
+		   !jkx::CampaignControl( jkx::gameVariant_t::JK2MP, 1, true, 100, 101, 101 ).Locked( ) &&
+		   !jkx::CampaignControl( jkx::gameVariant_t::JK3MP, 1, true, 100, 101, 101 ).Locked( );
+}
+
+static_assert( CheckCampaignControl( ) );
 
 constexpr bool CheckMovementContacts( ) {
 	jkx::movementContacts_t contacts = { };
