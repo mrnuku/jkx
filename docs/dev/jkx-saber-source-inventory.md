@@ -1294,7 +1294,7 @@ Declaration, data table or other file-level reference.
 | Line | Definition | Crosswalk |
 |---:|---|---|
 | — | [`IsJK2ForceWorld`](../../src/game/Player.cpp "IsJK2ForceWorld") | — |
-| — | [`FindJK2ForceBinding`](../../src/game/Player.cpp "FindJK2ForceBinding") | — |
+| — | [`FindForceBinding`](../../src/game/jkx/gamesys/ForceBindings.h "FindForceBinding") | — |
 | — | [`GetForcePower`](../../src/game/jkx/gamesys/ForceBindings.h "GetForcePower") | — |
 | — | [`GetForcePowerRegenDebounceTime`](../../src/game/Player.cpp "GetForcePowerRegenDebounceTime") | — |
 | — | [`ForceThrowable`](../../src/game/jkx/sp/force/Throw.inl "ForceThrowable") | — |

@@ -2711,18 +2711,15 @@ void jkxMultiplayerPlayer::RunHeldPowers( const usercmd_t &cmd ) {
 		const char	 *selection = IsLocalClient( ) ? cvarSystem->GetCVarString( "selectedForcePower" )
 								  : info		   ? info->GetString( "selectedForcePower", "push" )
 												   : "";
-		for ( int i = 0; i < JK2_SELECTABLE_FORCE_COUNT; i++ ) {
-			const jk2ForceBinding_t &binding = JK2_FORCE_BINDINGS[ i ];
-			if ( idStr::Icmp( selection, binding.name ) ) {
-				continue;
-			}
+		const int	  selected	= jkx::FindForceBinding( selection, false );
+		if ( selected >= 0 ) {
+			const jk2ForceBinding_t &binding = JK2_FORCE_BINDINGS[ selected ];
 			// Sustained powers follow the held button. Taps travel once through
 			// the same reliable impulse path as a directly bound power.
 			buttons |= binding.heldButton;
 			if ( binding.impulse >= 0 && IsLocalClient( ) && gameLocal.isNewFrame && !( oldButtons & BUTTON_FORCE ) ) {
 				cmdSystem->BufferCommandText( CMD_EXEC_APPEND, va( "_impulse%d\n", binding.impulse ) );
 			}
-			break;
 		}
 	}
 	const bool grip		 = ( buttons & BUTTON_FORCE_GRIP ) != 0;
