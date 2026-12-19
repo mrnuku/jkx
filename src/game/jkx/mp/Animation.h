@@ -145,9 +145,17 @@ struct jumpPoseMP_t {
 	}
 };
 
-// PM_ContinueLegsAnim keeps the current clip. A fresh takeoff can reuse a
-// finished clip before an intervening gait reaches a remote actor.
-constexpr bool RestartJumpMP( int start, int previousStart, int previousEnd ) {
-	return previousEnd >= 0 && start > previousStart && start >= previousEnd;
+// A fresh takeoff can reuse a finished clip before an intervening gait
+// reaches a remote actor. Outcast PM_SetAnim also forces RESTART for
+// special jumps. Academy BG_SetAnim deliberately dropped that exception.
+constexpr bool RestartJumpMP( int start, int previousStart, int previousEnd, jumpMove_t move, bool academy ) {
+	return start > previousStart &&
+		   ( ( previousEnd >= 0 && start >= previousEnd ) || ( !academy && SpecialJumpMP( move, false ) ) );
+}
+
+// PM_AdjustAngleForWallRun always requests both channels on losing the
+// wall. The intentional jump off it respects weaponTime like PM_CheckJump.
+constexpr bool JumpLegsOnlyMP( jumpMove_t move, bool weaponBusy, bool handBusy ) {
+	return move != jumpMove_t::StopLeft && move != jumpMove_t::StopRight && ( weaponBusy || handBusy );
 }
 } // namespace jkx

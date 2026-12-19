@@ -988,8 +988,8 @@ static int JumpMoveLengthMP( const idAnimator &animator, jkx::jumpMove_t move ) 
 void jkxMultiplayerPlayer::StartJumpMove( jkx::jumpMove_t move ) {
 	predicted.jumpMove	   = move;
 	predicted.jumpMoveTime = gameLocal.time;
-	predicted.jumpLegsOnly = ( weapon && ( !weapon->IsReady( ) || weapon->GetNextAttackTime( ) > gameLocal.time ) ) ||
-							 predicted.handUntil > gameLocal.time;
+	const bool weaponBusy  = weapon && ( !weapon->IsReady( ) || weapon->GetNextAttackTime( ) > gameLocal.time );
+	predicted.jumpLegsOnly = jkx::JumpLegsOnlyMP( move, weaponBusy, predicted.handUntil > gameLocal.time );
 	if ( gameLocal.isNewFrame && d_predictionLog.GetBool( ) && jkx::JumpClip( move ) ) {
 		gameLocal.Printf( "JKX_AIR_HOLD slot=%d request=%s msec=%d\n", entityNumber, jkx::JumpClip( move ),
 						  JumpMoveLengthMP( *GetAnimator( ), move ) );

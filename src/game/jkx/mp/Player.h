@@ -108,6 +108,11 @@ public:
 	}
 	const char *ForceHandPose( ) const;
 	const char *JumpPose( int &start, bool &legsOnly, int &blend );
+
+	bool RestartJump( int previousStart, int previousEnd ) const {
+		return jkx::RestartJumpMP( jumpPose.start, previousStart, previousEnd, jumpPose.move,
+								   GetGameTitle( ) == jkx::GAME_JK3 );
+	}
 	bool CanSaberJump( ) const;
 	void DrainDualJumpJK3MP( );
 	void LaunchSaberAttack( jkx::saberMoveName_t move, const idVec3 &velocity );
