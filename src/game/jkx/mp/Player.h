@@ -96,6 +96,10 @@ public:
 	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
 	bool DoSlowFall( );
 	int KnockDown( );
+
+	bool KnockedDown( ) const {
+		return jkx::KnockedDown( predicted.hand );
+	}
 	const char *ForceHandPose( ) const;
 	const char *JumpPose( int &start, bool &legsOnly, int &blend );
 	bool CanSaberJump( ) const;

@@ -5,6 +5,7 @@
 #include "../bots/Bot.h"
 #include "../jkx/sp/MovementSpeed.h"
 #include "../jkx/movement/Movement.h"
+#include "../jkx/movement/Posture.h"
 
 CLASS_DECLARATION( idPhysics_Actor, idPhysics_Player )
 END_CLASS
@@ -1292,8 +1293,15 @@ void idPhysics_Player::CheckDuck( void ) {
 	idVec3 end;
 	idBounds bounds;
 	float maxZ;
-	const bool	tuckFeet = idPlayer::UsesJediMovementBounds( ) && current.movementType == PM_NORMAL && !groundPlane &&
-						   !ladder && waterLevel <= WATERLEVEL_FEET;
+	const jkx::playerPosture_t posture = current.movementType == PM_NORMAL && gameLocal.world &&
+												 gameLocal.gameTitle != jkx::TITLE_UNSET && self &&
+												 self->IsType( idPlayer::Type )
+											 ? jkx::PlayerPosture( *static_cast<idPlayer *>( self ) )
+											 : jkx::playerPosture_t::Free;
+	// Forced falls reduce the hull at the feet. Only a deliberate airborne
+	// crouch tucks the feet up toward the head.
+	const bool tuckFeet = posture == jkx::playerPosture_t::Free && idPlayer::UsesJediMovementBounds( ) &&
+						  current.movementType == PM_NORMAL && !groundPlane && !ladder && waterLevel <= WATERLEVEL_FEET;
 	const float heightChange = idPlayer::MovementHullHeight( false ) - idPlayer::MovementHullHeight( true );
 
 	if ( current.movementType == PM_DEAD ) {
@@ -1301,7 +1309,8 @@ void idPhysics_Player::CheckDuck( void ) {
 	} else {
 		// stand up when up against a ladder
 		// openQ4 VR: a head crouched in the room crouches the body too
-		if ( ( command.upmove < 0 || ( command.buttons & BUTTON_VRCROUCH ) != 0 ) && !ladder ) {
+		if ( jkx::PostureCrouches( posture,
+								   ( command.upmove < 0 || ( command.buttons & BUTTON_VRCROUCH ) != 0 ) && !ladder ) ) {
 			// duck
 			if ( tuckFeet && !( current.movementFlags & PMF_DUCKED ) ) {
 				// Keep the top of Outcast's hull fixed when crouching in midair.

@@ -469,6 +469,15 @@ static_assert( jkx::DeadHeight( jkx::gameVariant_t::JK3MP, 20 ) == 16 );
 static_assert( jkx::DeadViewHeight( jkx::gameVariant_t::JK2MP, 10 ) == 8 );
 static_assert( jkx::DeadHeight( jkx::gameVariant_t::JK2SP, 20 ) == 20 );
 static_assert( jkx::DeadViewHeight( jkx::gameVariant_t::NONE, 10 ) == 10 );
+static_assert( jkx::PostureCrouches( jkx::playerPosture_t::Down, false ) );
+static_assert( !jkx::PostureCrouches( jkx::playerPosture_t::Rising, true ) );
+static_assert( jkx::PostureCrouches( jkx::playerPosture_t::Free, true ) );
+static_assert( !jkx::PostureCrouches( jkx::playerPosture_t::Free, false ) );
+static_assert( jkx::PostureLowersEyes( jkx::playerPosture_t::Rising, false ) );
+static_assert( jkx::PostureLowersEyes( jkx::playerPosture_t::Free, true ) );
+static_assert( !jkx::PostureLowersEyes( jkx::playerPosture_t::Free, false ) );
+static_assert( jkx::SpecialKnockdownJK3( 549, true, false ) && !jkx::SpecialKnockdownJK3( 550, true, false ) );
+static_assert( jkx::SpecialKnockdownJK3( 299, false, true ) && !jkx::SpecialKnockdownJK3( 300, false, true ) );
 
 #include "src/game/jkx/jk2mp/Movement.h"
 using jkx::gameVariant_t;

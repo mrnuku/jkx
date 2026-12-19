@@ -15,6 +15,7 @@
 #include "jkx/jk3sp/Movement.h"
 #include "jkx/sp/MovementSpeed.h"
 #include "jkx/movement/Movement.h"
+#include "jkx/movement/Posture.h"
 #include "jkx/mp/Player.h"
 #include "jkx/mp/PlayerDefinition.h"
 #include "jkx/mp/Armor.h"
@@ -13351,18 +13352,7 @@ idPlayer::UpdateEyeHeight
 ==============
 */
 void idPlayer::UpdateEyeHeight( bool snap ) {
-	float newEyeOffset;
-	if ( spectating ) {
-		newEyeOffset = 0.0f;
-	} else if ( health <= 0 ) {
-		newEyeOffset = jkx::DeadViewHeight( gameLocal.GameVariant( ), pm_deadviewheight.GetFloat( ) );
-	} else if ( physicsObj.IsCrouching() ) {
-		newEyeOffset = MovementViewHeight( true );
-	} else if ( IsInVehicle() ) {
-		newEyeOffset = 0.0f;
-	} else {
-		newEyeOffset = MovementViewHeight( false );
-	}
+	const float newEyeOffset = GetViewHeight( );
 
 	if ( EyeHeight() != newEyeOffset ) {
 		if ( spectating || snap ) {
@@ -23952,19 +23942,19 @@ idPlayer::GetViewHeight
 */
 float idPlayer::GetViewHeight(void) {
 	float newEyeOffset = 0.0f;
+	const jkx::playerPosture_t posture		= !spectating && health > 0 && UsesJediMovementBounds( )
+												  ? jkx::PlayerPosture( *this )
+												  : jkx::playerPosture_t::Free;
 	if (spectating) {
 		newEyeOffset = 0.0f;
 	}
 	else if (health <= 0) {
 		newEyeOffset = jkx::DeadViewHeight( gameLocal.GameVariant( ), pm_deadviewheight.GetFloat( ) );
-	}
-	else if (physicsObj.IsCrouching()) {
+	} else if ( jkx::PostureLowersEyes( posture, physicsObj.IsCrouching( ) ) ) {
 		newEyeOffset = MovementViewHeight( true );
-	}
-	else if (IsInVehicle()) {
+	} else if ( IsInVehicle( ) ) {
 		newEyeOffset = 0.0f;
-	}
-	else {
+	} else {
 		newEyeOffset = MovementViewHeight( false );
 	}
 	return newEyeOffset;
