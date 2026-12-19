@@ -4765,3 +4765,5 @@ Outcast WP_InitForcePowers falls back to fast on a fresh human session. The full
 ### Campaign stance handoff
 
 Raven SV_Player_EndOfLevelSave passes the committed selection. [StorePlayerStyle](../../src/game/jkx/weapon/WeaponSaber.cpp "jkxWeaponSaber::StorePlayerStyle") reads the equipped move style on travel only. [RestorePlayerStyle](../../src/game/jkx/weapon/WeaponSaber.cpp "jkxWeaponSaber::RestorePlayerStyle") retains Outcast's nonzero preference without applying the MP offense cap. An unset Outcast style means medium. Academy checks fast then strong before falling back to medium, carries late learned bits, and reconstructs dual or staff from the hilts and blade masks. The shipped five staff profiles teach staff. Savegame restoration on the same actor dictionary is separate from travel.
+
+[CycleSaberStyleJK2](../../src/game/jkx/weapon/SaberSweep.h "CycleSaberStyleJK2") implements the Outcast pending preference increments in g_svcmds.cpp. The equipped weapon admits the preference after start, transition, strike or special playback. Native checks cover all four offense ranks. Rank one teaches medium first, regardless of its numeric index.
