@@ -1712,9 +1712,16 @@ bool idPhysics_Player::CheckJump( void ) {
 		return false;
 	}
 
-	// don't jump if we can't stand up
+	// A blocked stand keeps the short hull for the whole jump.
 	if ( current.movementFlags & PMF_DUCKED ) {
-		return false;
+		if ( !self || !self->IsType( idPlayer::Type ) || clipModel->GetBounds( )[ 0 ].z != 0.0f ) {
+			return false;
+		}
+		idPlayer				&actor	 = *static_cast<idPlayer *>( self );
+		const jkx::gameVariant_t variant = jkx::GameVariant( actor.GetGameTitle( ), gameLocal.isMultiplayer );
+		if ( !jkx::CrouchedJump( variant, jkx::PlayerPosture( actor ), ( command.buttons & BUTTON_VRCROUCH ) != 0 ) ) {
+			return false;
+		}
 	}
 
 	// start by setting up the normal ground slide velocity

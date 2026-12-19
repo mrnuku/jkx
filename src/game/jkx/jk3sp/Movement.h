@@ -69,6 +69,13 @@ inline bool GroundKickJK3( const char *clip ) {
 	return false;
 }
 
+// An airborne kick protects only the animation at the start of levitation.
+// It does not prevent ascent, Force use or the initial Force jump sound.
+inline bool HoldAirKickJK3( const char *clip, int remaining ) {
+	return remaining > 0 && ( !strcmp( clip, "BOTH_A7_KICK_F_AIR" ) || !strcmp( clip, "BOTH_A7_KICK_B_AIR" ) ||
+							  !strcmp( clip, "BOTH_A7_KICK_R_AIR" ) || !strcmp( clip, "BOTH_A7_KICK_L_AIR" ) );
+}
+
 // Academy additions to PM_InSpecialJump. Directional mid-ascent flips
 // (BOTH_FLIP_B, etc.) deliberately leave held-jump control to the player.
 inline bool SpecialJumpJK3( const char *clip ) {

@@ -118,9 +118,15 @@ def run(q4, selected):
         if name == "lost":
             commands.extend(["remove probe_wall", "waitMsec 90", "echo CONTACT_LOST", "testMission player1"])
             wall = None
-        if name == "duck":
+        if name in ("duck", "duck_jump"):
             commands.extend(['spawn func_static name ceiling_probe angle 0 origin "294 -4843 950" mins "-120 -120 0" maxs "120 120 12" solid 1',
-                             "openq4_testInput 0", "waitMsec 320", "echo DUCK_CLEARANCE", "testMission player1", "remove ceiling_probe"])
+                             "openq4_testInput 0", "waitMsec 320", "echo DUCK_CLEARANCE", "testMission player1"])
+            if name == "duck_jump":
+                commands.extend(["echo LOW_JUMP", "openq4_testInput 200 jump"])
+                for _ in range(12):
+                    commands.extend(["wait 1", "testMission player1"])
+                commands.extend(["openq4_testInput 0", "waitMsec 420", "echo LOW_END", "testMission player1"])
+            commands.append("remove ceiling_probe")
         commands.append("openq4_testInput 0")
         if name == "reload":
             commands.extend(["saveGame academy_rebound", "waitMsec 1600", "loadGame academy_rebound",
@@ -146,6 +152,8 @@ def run(q4, selected):
     case("late", [(60, "jump"), (300, "jump left 127")], "BOTH_FLIP_L")
     case("run", [(350, "run forward 127"), (150, "run forward 127 crouch")], "BOTH_ROLL_F")
     case("duck", [(180, "crouch")], "BOTH_CROUCH1IDLE")
+    if selected and "duck_jump" in selected:
+        case("duck_jump", [(180, "crouch")], "BOTH_CROUCH1IDLE")
     case("cart", [(160, "jump attack left 127")], "BOTH_CARTWHEEL_LEFT")
     case("aerial", [(160, "jump attack right 127")], "BOTH_ARIAL_RIGHT")
     case("staff_left", [(160, "jump attack left 127")], "BOTH_BUTTERFLY_LEFT")
@@ -223,6 +231,12 @@ def run(q4, selected):
         samples = re.findall(r"testMissionJump: rank=(\d+) energy=(\d+) vz=([-\d.]+) walkable=(\d+)", segment)
         if name == "duck" and "legsClip=BOTH_CROUCH1IDLE" not in segment.partition("DUCK_CLEARANCE")[2].split("testMissionObjective:")[0]:
             failed.append("ceiling")
+        if name == "duck_jump":
+            low = segment.partition("LOW_JUMP")[2].partition("LOW_END")[0]
+            levels = [float(z) for z in re.findall(r"name=player1 health=.*?origin=\([^ ]+ [^ ]+ ([-.\d]+)\)", low)]
+            # Floor Z=900, ceiling Z=950 and a 40-unit crouch hull.
+            if not levels or not 902 < max(levels) <= 910.5:
+                failed.append("duck_jump_clearance")
         if name.startswith("rank"):
             rank = int(name[-1])
             cap = (32, 96, 192, 384)[rank]
