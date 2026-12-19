@@ -496,6 +496,15 @@ static_assert( jkx::SpecialKnockdownJK3( 299, false, true ) && !jkx::SpecialKnoc
 
 #include "src/game/jkx/jk2mp/Movement.h"
 #include "src/game/jkx/mp/Animation.h"
+static_assert( jkx::ForceHoldMP( false, false, true, 3 ) == jkx::forceHoldMP_t::Grip );
+static_assert( jkx::ForceHoldMP( true, true, true, 3 ) == jkx::forceHoldMP_t::Grip );
+static_assert( jkx::ForceHoldMP( true, false, false, 3 ) == jkx::forceHoldMP_t::Lightning );
+static_assert( jkx::ForceHoldMP( true, false, true, 2 ) == jkx::forceHoldMP_t::Lightning );
+static_assert( jkx::ForceHoldMP( true, false, true, 3 ) == jkx::forceHoldMP_t::TwoHandedLightning );
+static_assert( !jkx::ChokeLegsMP( false, false ) );
+static_assert( !jkx::ChokeLegsMP( false, true ) );
+static_assert( !jkx::ChokeLegsMP( true, true ) );
+static_assert( jkx::ChokeLegsMP( true, false ) );
 static_assert( !jkx::SpecialJumpMP( jkx::jumpMove_t::FlipBack, true ) );
 static_assert( jkx::SpecialJumpMP( jkx::jumpMove_t::Backflip, false ) );
 static_assert( !jkx::SpecialJumpMP( jkx::jumpMove_t::StopLeft, false ) );

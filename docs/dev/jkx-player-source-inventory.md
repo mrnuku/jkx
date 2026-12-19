@@ -1866,3 +1866,7 @@ PM_WeaponLightsaber protects a timed torso pose. WP_SabersCheckLock rejects the 
 ### Family swap channel ownership
 
 A Yavin1b character trace showed an idle on ANIMCHANNEL_ALL after replacing the Twi'lek rig. Torso and legs still reported BOTH_STAND2, but the fully weighted base channel prevented them from contributing. The idle also survived save and load. G_ChangePlayerModel keeps the same actor. After validating the joint hierarchy, reuse the native model pose capture and restoration path to match names and synchronized tracks without installing an idle. Keep Academy traversal reset separate. The regression checks same-tick clocks and a running family change.
+
+### Multiplayer power holds
+
+Both PM_Weapon implementations prioritize Grip. Outcast keeps its grip animation for Lightning. Academy uses a loop and reserves its two-handed variant for unarmed rank three. Its airborne choke controls both channels until ground support returns. The test trace now reads actual clip, cycle count, frame, weapon and ground state. Landing and rolling decisions still require movement command producers.

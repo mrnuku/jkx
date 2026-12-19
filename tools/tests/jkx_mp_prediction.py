@@ -143,6 +143,12 @@ def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars
     return result
 
 
+def lightning_loadout(rank, melee):
+    # BG_LegalizedForcePowers. Dark side, FP_LIGHTNING in slot 7, no
+    # saber offense for a caster who needs WP_MELEE on spawn.
+    return f"7-2-0100000{rank}0000000" + ("000" if melee else "111")
+
+
 def launch(args, role, options, commands):
     profile = OUT / role
     game = profile / "jkx"
@@ -172,6 +178,9 @@ def launch(args, role, options, commands):
                           else "7-2-010000030000000111")
         if args.grip:
             allocation = (f"7-2-010000{args.grip}00000000111" if role == "client2"
+                          else "7-1-010000000000000111")
+        if args.lightning:
+            allocation = (lightning_loadout(args.lightning, args.melee_lightning) if role == "client2"
                           else "7-1-010000000000000111")
         if args.punch_contact:
             allocation = "7-1-010000000000000000"
@@ -897,6 +906,38 @@ def check_lightning_victim(authority, peers, caster, victim):
     return [int(t) for t, _, _ in hits], int(hits[-1][2])
 
 
+def check_choke_channels(data, academy):
+    # PM_Weapon grants Academy the lower channel only while suspended.
+    rows = re.findall(r"JKX_HAND slot=0 pose=BOTH_CHOKE3 legs=(\S+) ground=(\d)", data)
+    if not any(ground == "0" for _, ground in rows):
+        raise RuntimeError(f"No suspended choke samples: {rows[:3]}")
+    for legs, ground in rows:
+        if (legs == "BOTH_CHOKE3") != (academy and ground == "0"):
+            raise RuntimeError(f"Incorrect choke channels on ground={ground}: {legs}")
+    print("Choke samples", len(rows), "airborne", sum(ground == "0" for _, ground in rows))
+
+
+def check_lightning_pose(args, data, caster):
+    # PM_Weapon uses the ordinary grip hold for Outcast. Only the Academy
+    # rank-three melee path can play the two-handed version.
+    expected = "BOTH_FORCEGRIP_HOLD"
+    if args.academy_contact:
+        expected = ("BOTH_FORCE_2HANDEDLIGHTNING_HOLD" if args.melee_lightning and args.lightning == 3
+                    else "BOTH_FORCELIGHTNING_HOLD")
+    rows = re.findall(rf"JKX_HAND slot={caster} pose=(\S+) legs=(\S+) ground=\d weapon=(-?\d+) "
+                      r"cycles=(-?\d+) frame=(\d+)", data)
+    frames = set()
+    for pose, legs, weapon, cycles, frame in rows:
+        if pose != expected or legs == pose:
+            raise RuntimeError(f"Incorrect Lightning channels {pose}/{legs}, expected torso {expected}")
+        if args.academy_contact and ((weapon == "12") != args.melee_lightning or cycles != "-1"):
+            raise RuntimeError(f"Incorrect Lightning weapon {weapon} or loop count {cycles}")
+        frames.add(frame)
+    if len(frames) < 2:
+        raise RuntimeError(f"Missing or frozen Lightning pose: {rows[:3]}")
+    print("Lightning pose", expected, "distinct frames", len(frames))
+
+
 def check_lightning(args, authority):
     peers = [(OUT / f"client{i+1}/jkx/logs/prediction.log").read_text(errors="replace")
              for i in range(args.clients)]
@@ -957,8 +998,12 @@ def check_lightning(args, authority):
                 raise RuntimeError(f"Lightning fanout missed hits {hits}, HP {hp}, expected {ticks}")
         print("Concurrent victim ticks", min(len(hits) for hits, _ in victims))
     for data in (authority, *peers):
-        if f"JKX_HAND slot={caster} pose=BOTH_FORCEGRIP_HOLD" not in data:
-            raise RuntimeError("Missing caster pose")
+        check_lightning_pose(args, data, caster)
+        if args.academy_contact:
+            levels = lightning_loadout(args.lightning, args.melee_lightning)[4:]
+            marker = "JKX_LOADOUT" if data is authority else "JKX_LOADOUT_ACK"
+            if f"{marker} slot={caster} side=2 powers={levels}" not in data:
+                raise RuntimeError(f"Missing accepted Lightning loadout {levels}")
     for data in (authority, *peers):
         if re.search(r"non pre-cached .*decl (?:damage_lightning_mp|force_assets|effects/jk2/force_arc|lights/charge|jkx/jk2/force/lightning)\b", data):
             raise RuntimeError("Lightning media loaded during combat")
@@ -2231,7 +2276,9 @@ def run(args):
                     commands.extend(["set in_forceProbe 1", f"waitMsec {hold}", "set in_forceProbe 0", "waitMsec 3500"])
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.lightning:
-                commands = ["waitMsec 2000", "echo PREDICT_START"]
+                commands = ["waitMsec 18000" if args.academy_contact else "waitMsec 2000", "echo PREDICT_START"]
+                if args.melee_lightning and i == 2:
+                    commands.extend(["_impulse12", "waitMsec 1600"])
                 if args.shock_respawn and i == 1:
                     (game / "revive.cfg").write_text("waitMsec 100\nexec revive.cfg\n")
                     commands.append("exec revive.cfg")
@@ -3074,6 +3121,9 @@ def run(args):
                   or int(squeeze[0][0]) - int(ticks[0][0]) != 3008 or int(squeeze[0][1]) != 20 * (args.grip - 1)
                   or len(ticks) != 4 or "JKX_HAND slot=0 pose=BOTH_CHOKE3" not in target):
                 raise RuntimeError(f"Squeeze, pose or movement failed {ticks} {squeeze} {lifts}")
+            if args.grip > 1:
+                for data in (authority, owner, target):
+                    check_choke_channels(data, args.academy_contact)
             expected = 100 - len(ticks) * 2 - (int(squeeze[0][1]) if squeeze else 0)
             for data in (authority, target):
                 rows = re.findall(r"JKX_MOVE client=0 .*?replay=0 .*? z=([\d.]+) .*?hp=(\d+)", data)
@@ -4108,6 +4158,8 @@ if __name__ == "__main__":
     parser.add_argument("--academy-rank-reset", action="store_true")
     parser.add_argument("--pistol-contact", action="store_true")
     parser.add_argument("--punch-contact", action="store_true")
+    parser.add_argument("--melee-lightning", action="store_true",
+                        help="Use Academy's unarmed caster with --lightning")
     parser.add_argument("--academy-melee", action="store_true")
     parser.add_argument("--academy-skins", action="store_true", help="Request red and blue Academy roster skins")
     parser.add_argument("--academy-appearances", action="store_true",
@@ -4203,8 +4255,15 @@ if __name__ == "__main__":
         args.academy_contact = True
     if args.binoculars == "selector":
         args.academy_contact = True
-    if args.academy_contact and not (args.contact or args.idle_blade or args.trick or args.bacta or args.binoculars or args.recovery or args.grip or args.acrobatics):
-        parser.error("--academy-contact requires --contact, --idle-blade, --trick, --bacta, --recovery, --grip, --acrobatics or --binoculars")
+    if args.melee_lightning:
+        if not args.lightning:
+            parser.error("--melee-lightning requires --lightning")
+        args.academy_contact = True
+    if args.academy_contact and args.lightning and args.academy_spawn:
+        parser.error("Academy Lightning needs the dedicated contact arena without --academy-spawn")
+    if args.academy_contact and not (args.contact or args.idle_blade or args.trick or args.bacta or args.binoculars
+                                     or args.recovery or args.grip or args.lightning or args.acrobatics):
+        parser.error("--academy-contact requires --contact, --idle-blade, --trick, --bacta, --recovery, --grip, --lightning, --acrobatics or --binoculars")
     if (args.academy_teams or args.academy_combat) and not args.academy_spawn:
         parser.error("--academy-teams and --academy-combat require --academy-spawn")
     if args.academy_spawn:

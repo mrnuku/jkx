@@ -2342,7 +2342,14 @@ int jkxMultiplayerPlayer::GestureTime( ) const {
 const char *jkxMultiplayerPlayer::ForceHandPose( ) const {
 	const int now = GestureTime( );
 	if ( predicted.lightningUntil > now || predicted.gripUntil > now ) {
-		return "BOTH_FORCEGRIP_HOLD";
+		const bool				 academy = GetGameTitle( ) == jkx::GAME_JK3;
+		const jkx::forceHoldMP_t hold = jkx::ForceHoldMP( academy, predicted.gripUntil > now, GetCurrentWeapon( ) == 12,
+														  ForceRank( "force_lightning_level" ) );
+		if ( hold == jkx::forceHoldMP_t::Grip ) {
+			return "BOTH_FORCEGRIP_HOLD";
+		}
+		return hold == jkx::forceHoldMP_t::TwoHandedLightning ? "BOTH_FORCE_2HANDEDLIGHTNING_HOLD"
+															  : "BOTH_FORCELIGHTNING_HOLD";
 	}
 	if ( predicted.handUntil < now || ( predicted.handUntil == now && !jkx::KnockedDown( predicted.hand ) ) ) {
 		return NULL;
