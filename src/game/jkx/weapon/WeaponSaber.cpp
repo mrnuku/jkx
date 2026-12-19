@@ -723,8 +723,29 @@ void jkxWeaponSaber::Think( ) {
 		}
 	}
 	rvWeapon::Think( );
+	const idDict *offhand = NULL;
 	if ( flight != FLIGHT_HELD ) {
-		ClearAdditionalBlades( );
+		// Academy CG_Player keeps saber index 1 on the left hand while
+		// the primary flies. The flight owns damage, not this held pose.
+		if ( network && owner->GetGameTitle( ) == jkx::GAME_JK3 && owner->health > 0 && !owner->spectating &&
+			 handMountReady && GetWorldModel( ) && !wsfl.lowerWeapon && status != WP_HOLSTERED && !IsHidden( ) ) {
+			offhand = jkx::EquippedSaber( owner, 2 );
+		}
+		if ( !offhand ) {
+			ClearAdditionalBlades( );
+		} else if ( gameLocal.isNewFrame ) {
+			const bool	firstPerson = owner == gameLocal.GetLocalPlayer( ) && !pm_thirdPerson.GetBool( ) &&
+									  !gameLocal.inCinematic && !owner->GetPrivateCameraView( );
+			const float extension =
+				jkx::SaberBladeLengthAt( travelLength, bladeExtending, gameLocal.time - travelStart, travelDuration ) /
+				jkx::SABER_BLADE_LENGTH;
+			PresentAdditionalBlades( extension, firstPerson ? owner->entityNumber + 1 : 0 );
+			if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+				gameLocal.Printf( "JKX_OFFHAND slot=%d phase=%d hilt=%d blade=%d\n", owner->entityNumber, int( flight ),
+								  offhandHandle >= 0,
+								  additionalBlades[ 1 ][ 0 ] && additionalBlades[ 1 ][ 0 ]->IsVisible( ) );
+			}
+		}
 		if ( !network ) {
 			RunThrownSaber( );
 		}
@@ -733,11 +754,13 @@ void jkxWeaponSaber::Think( ) {
 		PresentBlade( );
 	}
 	if ( owner != NULL && gameLocal.isNewFrame ) {
-		const idDict *def  = jkx::EquippedSaber( owner );
+		const idDict *def  = offhand ? offhand : jkx::EquippedSaber( owner );
 		const char	 *loop = def ? def->GetString( "soundLoop" ) : NULL;
+		const bool	  held =
+			flight == FLIGHT_HELD || ( offhand && offhandHandle >= 0 && owner->spawnArgs.GetInt( "sab_mask2" ) );
 		jkx::UpdateHeldSaberHum(
 			*owner, viewModel,
-			flight == FLIGHT_HELD && bladeExtending && owner->health > 0 &&
+			held && bladeExtending && owner->health > 0 &&
 				( !def || ( ( owner->spawnArgs.GetInt( "sab_mask1" ) || owner->spawnArgs.GetInt( "sab_mask2" ) ) &&
 							idStr::Icmp( def->GetString( "saberType" ), "SABER_SITH_SWORD" ) ) ),
 			loop );
@@ -2099,7 +2122,7 @@ void jkxWeaponSaber::PresentAdditionalBlades( float extension, int viewID ) {
 			gameRenderWorld->UpdateEntityDef( offhandHandle, &model );
 		}
 	}
-	for ( int slot = 1; slot <= 2; ++slot ) {
+	for ( int slot = flight == FLIGHT_HELD ? 1 : 2; slot <= 2; ++slot ) {
 		const idDict *def = slot == 1 ? primary : second;
 		if ( !def ) {
 			continue;
@@ -2137,7 +2160,9 @@ void jkxWeaponSaber::PresentAdditionalBlades( float extension, int viewID ) {
 				effect = NULL;
 				continue;
 			}
-			if ( flight == FLIGHT_HELD && bladeExtending && length * extension > 1.0f ) {
+			if ( flight != FLIGHT_HELD ) {
+				saberMoves.ResetBladeSample( ( slot - 1 ) * 8 + blade - 1 );
+			} else if ( bladeExtending && length * extension > 1.0f ) {
 				const bool attacking =
 					saberMoves.Committed( ) && ( saberMoves.Phase( ) == jkxSaberMoveController::PHASE_STRIKE ||
 												 saberMoves.Phase( ) == jkxSaberMoveController::PHASE_SPECIAL );
@@ -2266,22 +2291,13 @@ void jkxWeaponSaber::EndRiderAttack( ) {
 // Q4 has already interpolated the bound world model for this render view.
 // Leave blade sweeps, attack trails and impact events on the simulation tick.
 void jkxWeaponSaber::UpdateHeldPresentation( ) {
-	idAnimatedEntity *hilt = GetWorldModel( );
-	if ( !owner || !pm_thirdPerson.GetBool( ) || flight != FLIGHT_HELD || !handMountReady || !hilt ||
-		 hilt->IsHidden( ) || hilt->GetBindMaster( ) != owner || hilt->GetModelDefHandle( ) < 0 ||
-		 owner->GetModelDefHandle( ) < 0 || !presentation.IsVisible( ) ) {
+	if ( !owner || !pm_thirdPerson.GetBool( ) || !handMountReady || owner->GetModelDefHandle( ) < 0 ||
+		 ( flight != FLIGHT_HELD && offhandHandle < 0 ) ) {
 		return;
 	}
-	const renderEntity_t *model = gameRenderWorld->GetRenderEntity( hilt->GetModelDefHandle( ) );
-	const renderView_t	 *view	= owner->GetRenderView( );
-	if ( !model || !view ) {
+	const renderView_t *view = owner->GetRenderView( );
+	if ( !view ) {
 		return;
-	}
-	presentation.UpdateBoundBlade( *owner, *model, *view );
-	for ( jkxSaberPresentation *blade : additionalBlades[ 0 ] ) {
-		if ( blade ) {
-			blade->UpdateBoundBlade( *owner, *model, *view );
-		}
 	}
 	const renderEntity_t *body = gameRenderWorld->GetRenderEntity( owner->GetModelDefHandle( ) );
 	if ( offhandHandle >= 0 && body && body->joints ) {
@@ -2297,6 +2313,23 @@ void jkxWeaponSaber::UpdateHeldPresentation( ) {
 					blade->UpdateBoundBlade( *owner, offhand, *view );
 				}
 			}
+		}
+	}
+	// The thrown hilt hides its bound world model. Only the left hilt
+	// follows the interpolated player joints for the duration of a throw.
+	idAnimatedEntity *hilt = GetWorldModel( );
+	if ( flight != FLIGHT_HELD || !hilt || hilt->IsHidden( ) || hilt->GetBindMaster( ) != owner ||
+		 hilt->GetModelDefHandle( ) < 0 || !presentation.IsVisible( ) ) {
+		return;
+	}
+	const renderEntity_t *model = gameRenderWorld->GetRenderEntity( hilt->GetModelDefHandle( ) );
+	if ( !model ) {
+		return;
+	}
+	presentation.UpdateBoundBlade( *owner, *model, *view );
+	for ( jkxSaberPresentation *blade : additionalBlades[ 0 ] ) {
+		if ( blade ) {
+			blade->UpdateBoundBlade( *owner, *model, *view );
 		}
 	}
 	// Compare against the drawn hand independently of the bound hilt.
