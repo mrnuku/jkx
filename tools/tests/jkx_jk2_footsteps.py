@@ -204,11 +204,19 @@ def verify(game: Path) -> None:
         "WALL_FLIP_BACK1": [], "WALL_FLIP_LEFT": [], "WALL_FLIP_RIGHT": [],
     }.items():
         commands("saber_styles", "BOTH_" + clip, frames)
+    channels = ("channel torso ( *upper_lumbar *Motion -*face )\n"
+                "channel legs ( *origin -*upper_lumbar -*Motion -*face )\n"
+                "channel head ( *face )\n")
+    default = (directory / "saber_styles.def").read_text().split("model kyle_mp_model\n", 1)[1]
+    assert "mesh models/jk2/kyle_gameplay.md5mesh\n" + channels in default
+    assert "*upper_lumbar" not in (directory / "kyle_presentation.def").read_text()
     for suffix in ("models", "team_models"):
         path = directory / f"jk2mp_{suffix}.def"
         if path.exists():
-            parents = re.findall(r"^inherit (\w+)$", path.read_text(), re.M)
+            models = path.read_text()
+            parents = re.findall(r"^inherit (\w+)$", models, re.M)
             assert set(parents) == {"kyle_mp_model"}, (suffix, set(parents))
+            assert models.count(channels) == len(parents), suffix
     print("JK2MP independent thresholds and roster bindings verified")
 
 

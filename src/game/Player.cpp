@@ -13167,7 +13167,11 @@ void idPlayer::AdjustBodyAngles( void ) {
 		if ( orientToMovement ) {
 			const float movementYaw = idMath::AngleNormalize180( velocity.ToYaw( ) - viewAngles.yaw );
 			// CG_PlayerLegsYawFromMovement faces forward while retreating straight back.
-			if ( multiplayerBody ) {
+			// Outcast G_G2PlayerAngles deliberately omits the client leg swing
+			// when evaluating authoritative saber attachment points.
+			if ( multiplayerBody && !academyMP && !gameLocal.isClient && !gameLocal.GetLocalPlayer( ) ) {
+				goalYaw = 0.0f;
+			} else if ( multiplayerBody ) {
 				goalYaw = jkx::MovementYawMP( movementYaw, direction );
 			} else if ( idMath::Fabs( movementYaw ) <= 150.0f ) {
 				goalYaw = idMath::ClampFloat( -60.0f, 60.0f, movementYaw );
@@ -13176,6 +13180,7 @@ void idPlayer::AdjustBodyAngles( void ) {
 				}
 			}
 		}
+		const float legPitch = multiplayerBody && !academyMP ? jkx::LegPitchJK2MP( velocity.x ) : 0.0f;
 		if ( root != INVALID_JOINT ) {
 			if ( !multiplayerBody || gameLocal.isNewFrame ) {
 				const float maxStep = multiplayerBody ? jkx::LegSwingStepMP( idMath::Fabs( goalYaw - legsYaw ),
@@ -13184,7 +13189,7 @@ void idPlayer::AdjustBodyAngles( void ) {
 				legsYaw += idMath::ClampFloat( -maxStep, maxStep, goalYaw - legsYaw );
 			}
 			if ( health > 0 && !gameLocal.inCinematic && gameLocal.GetCamera( ) == NULL && privateCameraView == NULL ) {
-				animator.SetJointAxis( root, JOINTMOD_WORLD, idAngles( 0.0f, legsYaw, 0.0f ).ToMat3( ) );
+				animator.SetJointAxis( root, JOINTMOD_WORLD, idAngles( legPitch, legsYaw, 0.0f ).ToMat3( ) );
 			} else {
 				animator.ClearJoint( root );
 			}
@@ -13208,8 +13213,15 @@ void idPlayer::AdjustBodyAngles( void ) {
 			const jointHandle_t motion	   = animator.GetJointHandle( "Motion" );
 			idVec3				motionOrigin;
 			idMat3				motionAxis;
-			if ( torsoClip > 0 && torsoClip != legsClip && motion != INVALID_JOINT &&
+			const bool correctMotion = multiplayerBody ? static_cast<jkxMultiplayerPlayer *>( this )->CorrectMotionMP( )
+													   : torsoClip != legsClip;
+			if ( torsoClip > 0 && correctMotion && motion != INVALID_JOINT &&
 				 animator.GetJointTransform( motion, gameLocal.time, motionOrigin, motionAxis ) ) {
+				if ( legPitch != 0.0f ) {
+					// The G2 zero-angle sample excludes velocity lean.
+					motionAxis *= idAngles( legPitch, legsYaw, 0.0f ).ToMat3( ).Transpose( );
+					motionAxis *= idAngles( 0.0f, legsYaw, 0.0f ).ToMat3( );
+				}
 				const idAngles forward = ( -motionAxis[ 1 ] ).ToAngles( );
 				const float	   roll	   = -( -motionAxis[ 0 ] ).ToAngles( ).pitch;
 				correction.pitch	   = idMath::AngleNormalize180( correction.pitch - forward.pitch );
@@ -13217,10 +13229,12 @@ void idPlayer::AdjustBodyAngles( void ) {
 				correction.yaw	= -idMath::AngleNormalize180( forward.yaw );
 				correction.roll = -idMath::AngleNormalize180( roll );
 			}
-			if ( multiplayerBody && !academyMP && physicsObj.GetLinearVelocity( ).LengthSqr( ) > 0.0f ) {
-				correction.yaw += jkx::MovementTorsoYawJK2MP( direction );
-			}
 		}
+		if ( multiplayerBody ) {
+			static_cast<jkxMultiplayerPlayer *>( this )->ApplyBodyPoseMP( aim, correction, legsYaw, direction );
+			return;
+		}
+		const idAngles gaze = jkx::PlayerLookAngles( *this, aim );
 		for ( int index = 0; index < 3; ++index ) {
 			const jointHandle_t joint = animator.GetJointHandle( spine[ index ] );
 			if ( joint == INVALID_JOINT ) {
@@ -13229,9 +13243,11 @@ void idPlayer::AdjustBodyAngles( void ) {
 			if ( aim ) {
 				// Retail postmultiplies in the animated bone frame. For the lumbar
 				// and thoracic joints G2 maps view pitch, roll, yaw to local Euler angles.
-				const idAngles adjustment( correction.pitch * pitchWeight[ index ],
-										   correction.roll * turnWeight[ index ],
-										   correction.yaw * turnWeight[ index ] );
+				idAngles adjustment( correction.pitch * pitchWeight[ index ], correction.roll * turnWeight[ index ],
+									 correction.yaw * turnWeight[ index ] );
+				if ( index == 2 ) {
+					jkx::BlendLookTorso( adjustment, gaze );
+				}
 				animator.SetJointAxis( joint, JOINTMOD_LOCAL, adjustment.ToMat3( ) );
 			} else {
 				animator.ClearJoint( joint );

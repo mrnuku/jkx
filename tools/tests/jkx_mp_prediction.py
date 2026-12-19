@@ -198,6 +198,10 @@ def launch(args, role, options, commands):
         settings.update(com_showFPS=1, com_showLightCount=1)
     if getattr(args, "use_repeat", False):
         settings.update(com_showFPS=1, com_showLightCount=1)
+    if getattr(args, "gait_fix", None) is not None:
+        # Force clients to start opposite the server. Matching the clip
+        # without receiving its authoritative cvar must not pass.
+        settings["g_fixRunWalkAnims"] = args.gait_fix if role == "server" else 1 - args.gait_fix
     if getattr(args, "landing", False) and role == "server":
         # Probe replication on an otherwise stationary jump. Only the server
         # receives the non-default cap, so a client-side default will diverge.
@@ -1020,6 +1024,17 @@ def check_idle_variation(log, owner):
               "last duck before idle", released, "interrupted", interrupted)
 
 
+def check_gait_fix(log, owner, fixed):
+    observer = OUT / "client1/jkx/logs/prediction.log"
+    expected = "1" if fixed else "2"
+    for role, record in (("authority", log), ("owner", owner), ("observer", observer)):
+        samples = re.findall(r"JKX_BODY_POSE slot=1 .*?weapon=0 fixed=(\d) gait=BOTH_(?:WALK|RUN)([12])\b",
+                             record.read_text(errors="replace"))
+        if len(samples) < 2 or set(samples) != {(str(fixed), expected)}:
+            raise RuntimeError(f"{role} unexpected Academy pistol gaits for g_fixRunWalkAnims={fixed}: {samples}")
+        print(role, "Academy pistol gait", samples)
+
+
 def check_gestures(log, owner, academy):
     # The staged Academy staff clip has 101 frames at 20 Hz. PM_Animate
     # instead holds the Outcast torso for a fixed second, even while ducking.
@@ -1042,6 +1057,11 @@ def check_gestures(log, owner, academy):
             raise RuntimeError(f"Non-authoritative gesture admission on {role}")
         if role == "owner" and "GESTURE_BUSY" not in data:
             raise RuntimeError("Missing duplicate request during the hand hold")
+        # The two Pit starts face one another 96 units apart. Both observers
+        # must resolve the same Academy gaze target and native joint owners.
+        joint_sample = "0 channels=1/1/1" if academy else "-1 channels=2/1/1"
+        if not re.search(rf"JKX_BODY_POSE slot=1 life=[1-9]\d* target={joint_sample} ", data):
+            raise RuntimeError(f"{role} missed remote target or lower/upper/Motion binding {joint_sample}")
         # UpdateAnimState logs the actual gait immediately before the hand.
         # Group by gait time so a single long hold cannot stand in for recovery.
         samples = []
@@ -2661,6 +2681,16 @@ def run(args):
                                      "set in_movementProbe _moveDown", "waitMsec 900",
                                      'set in_movementProbe ""', "waitMsec 1700"])
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
+            if args.gait_fix is not None:
+                # Switch directly from an ignited single saber to the free
+                # pistol. Strafe instead of running into the other player.
+                commands = ["waitMsec 2400", "echo PREDICT_START"]
+                if i == 2:
+                    commands.extend(["_impulse0", "waitMsec 2000", "set in_movementProbe _moveRight",
+                                     "waitMsec 430", 'set in_movementProbe ""', "waitMsec 500",
+                                     "set in_movementProbe _moveLeft", "waitMsec 430",
+                                     'set in_movementProbe ""', "waitMsec 900"])
+                (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.gesture:
                 commands = ["waitMsec 2400", "echo PREDICT_START"]
                 if i == 2:
@@ -3423,6 +3453,9 @@ def run(args):
         print("Largest player baseline in bits (used, available)", max(budgets))
         if args.idle_variation:
             check_idle_variation(log, path)
+            return
+        if args.gait_fix is not None:
+            check_gait_fix(log, path, args.gait_fix)
             return
         if args.gesture:
             check_gestures(log, path, args.academy_contact)
@@ -4811,6 +4844,8 @@ if __name__ == "__main__":
     scenario.add_argument("--reciprocal", type=int, choices=(1, 2), help="Client that initiates reciprocal Grip")
     scenario.add_argument("--idle-variation", action="store_true", help="Check Academy MP idle timing and interruption on two clients")
     scenario.add_argument("--gesture", action="store_true", help="Check shared MP gestures with a second observer")
+    scenario.add_argument("--gait-fix", type=int, choices=(0, 1),
+                          help="Check Academy pistol run/walk limits with server-selected g_fixRunWalkAnims")
     scenario.add_argument("--grip", type=int, choices=(1, 2, 3))
     scenario.add_argument("--charge-guard", action="store_true", help="Cast Lightning toward an owned wall charge")
     scenario.add_argument("--sentry", choices=["clear", "blocked", "reject", "expiry", "exhaust", "destroy"])
@@ -4984,6 +5019,11 @@ if __name__ == "__main__":
         parser.error("--use-repeat requires one unimpaired local client in the Pit contact arena")
     if args.landing and (args.clients != 1 or args.hud or args.latency or args.jitter or args.drop):
         parser.error("--landing requires a single unimpaired local client without HUD capture")
+    if args.gait_fix is not None:
+        if args.hud or args.latency or args.jitter or args.drop:
+            parser.error("--gait-fix requires an unimpaired loopback pair without HUD probes")
+        args.academy_contact = True
+        args.clients = 2
     if args.idle_variation:
         if args.hud or args.latency or args.jitter or args.drop or args.academy_spawn:
             parser.error("--idle-variation requires the unimpaired contact arena without HUD probes")
@@ -4996,7 +5036,7 @@ if __name__ == "__main__":
     if args.academy_contact and args.lightning and args.academy_spawn:
         parser.error("Academy Lightning needs the dedicated contact arena without --academy-spawn")
     if args.academy_contact and not (args.scope or args.respawn or args.reconnect or args.contact or args.idle_blade or args.trick or args.bacta or args.binoculars
-                                     or args.kick or args.cartwheel or args.recovery or args.grip or args.gesture or args.idle_variation or args.dual_throw or args.lightning or args.acrobatics or args.landing or args.use_repeat or args.roll):
+                                     or args.kick or args.cartwheel or args.recovery or args.grip or args.gesture or args.gait_fix is not None or args.idle_variation or args.dual_throw or args.lightning or args.acrobatics or args.landing or args.use_repeat or args.roll):
         parser.error("--academy-contact requires --scope, --respawn, --reconnect, --contact, --kick, --cartwheel, --idle-blade, --trick, --bacta, --recovery, --grip, --gesture, --idle-variation, --dual-throw, --lightning, --acrobatics, --landing, --use-repeat, --roll or --binoculars")
     if (args.academy_teams or args.academy_combat) and not args.academy_spawn:
         parser.error("--academy-teams and --academy-combat require --academy-spawn")

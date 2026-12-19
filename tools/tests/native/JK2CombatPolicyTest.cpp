@@ -660,6 +660,14 @@ static_assert( jkx::ImpactInjury( jkx::gameVariant_t::JK3SP, 800, 8, false, fals
 static_assert( jkx::ImpactInjury( jkx::gameVariant_t::JK2SP, 700, 0, true, false, 0, 0 ) == 4 );
 
 #include "src/game/jkx/sp/Commands.h"
+#include "src/game/jkx/sp/Look.h"
+static_assert( jkx::LookItemRating( 128, 1, true ) > jkx::LookItemRating( 64, 1, false ) );
+static_assert( jkx::LookItemRating( 128, -1, false ) < 0 && jkx::LookItemRating( 256, 1, true ) == 0 );
+static_assert( jkx::LookAtCorpse( false, false, true ) && !jkx::LookAtCorpse( true, false, true ) );
+static_assert( !jkx::LookAtCorpse( false, true, false ) && !jkx::LookAtCorpse( true, true, false ) );
+static_assert( jkx::LookAtHealth( false, true, 50, 100 ) && !jkx::LookAtHealth( true, true, 50, 100 ) );
+static_assert( !jkx::LookAtHealth( false, false, 100, 100 ) );
+static_assert( jkx::LookTorsoAngle( 0, 10 ) == 10 && jkx::LookTorsoAngle( 2, 10 ) == 6 );
 #include "src/game/jkx/sp/Lean.h"
 
 static_assert( jkx::AccelerationMP( false ) == 10.0f && jkx::AccelerationMP( true ) == 1.0f );
@@ -905,7 +913,34 @@ static_assert( jkx::BlinkFraction( false, true, 0 ) == 1.0f && jkx::BlinkFractio
 
 #include "src/game/jkx/jk2mp/Movement.h"
 #include "src/game/jkx/mp/Animation.h"
+#include "src/game/jkx/mp/Pose.h"
 #include "src/game/jkx/mp/Roll.h"
+#include "src/game/jkx/jk3mp/Knockdown.h"
+
+constexpr bool AcademyRecovery( ) {
+	using jkx::handExtend_t;
+	handExtend_t hand  = handExtend_t::QuickKnockdown;
+	int			 until = 1100;
+	if ( jkx::UpdateKnockdownJK3MP( hand, until, 1100, 127, true ) || hand != handExtend_t::QuickKnockdown ||
+		 jkx::UpdateKnockdownJK3MP( hand, until, 1101, 0, false ) || hand != handExtend_t::Knockdown ||
+		 jkx::UpdateKnockdownJK3MP( hand, until, 5100, 0, false ) || hand != handExtend_t::Knockdown ||
+		 jkx::UpdateKnockdownJK3MP( hand, until, 5101, 0, false ) || hand != handExtend_t::Getup || until != 6101 ) {
+		return false;
+	}
+	hand = handExtend_t::Knockdown;
+	if ( jkx::UpdateKnockdownJK3MP( hand, until, 6102, -127, false ) || hand != handExtend_t::ForceGetup ||
+		 until != 6602 || jkx::UpdateKnockdownJK3MP( hand, until, 6603, 127, true ) || until ||
+		 hand != handExtend_t::None ) {
+		return false;
+	}
+	hand = handExtend_t::QuickKnockdown;
+	return !jkx::UpdateKnockdownJK3MP( hand, until, 1, 127, true ) && hand == handExtend_t::None && !until &&
+		   jkx::SpecialRollGetupMP( 1, 1 ) == jkx::jumpMove_t::None &&
+		   !jkx::RollGetupClipMP( jkx::jumpMove_t::RollLeft, false ) &&
+		   !jkx::RollGetupClipMP( jkx::jumpMove_t::AerialRight, true );
+}
+
+static_assert( AcademyRecovery( ) );
 #include "src/game/jkx/jk3mp/Wall.h"
 
 static_assert( jkx::RunUpJK3MP( 2, 1, true, 80 ) );
@@ -990,6 +1025,35 @@ static_assert( jkx::LegSwingStepMP( 19.0f, 10, false ) == 1.5f );
 static_assert( jkx::LegSwingStepMP( 20.0f, 10, false ) == 3.0f );
 static_assert( jkx::LegSwingStepMP( 40.0f, 10, false ) == 6.0f );
 static_assert( jkx::MovementTorsoYawJK2MP( 2 ) == 11.25f && jkx::MovementTorsoYawJK2MP( 3 ) == -5.5f );
+
+constexpr bool TorsoSwingJK2MP( ) {
+	jkx::torsoPitchJK2MP_t pitch;
+	pitch.Update( 20.0f, true, 10 );
+	if ( pitch.angle != 0.0f || pitch.swinging ) {
+		return false;
+	}
+	pitch.Update( 20.0f, false, 10 );
+	if ( pitch.angle != 2.0f || !pitch.swinging ) {
+		return false;
+	}
+	pitch.Update( -80.0f, true, 10 );
+	if ( pitch.angle != -31.0f ) {
+		return false;
+	}
+	pitch.Update( -80.0f, true, 200 );
+	return pitch.angle == -60.0f && !pitch.swinging;
+}
+
+static_assert( TorsoSwingJK2MP( ) );
+static_assert( jkx::LegPitchJK2MP( -240 ) == -12 && jkx::LegPitchJK2MP( 0 ) == 0 );
+static_assert( jkx::SpineYawJK2MP( 0, 100, false ) == 20 && jkx::SpineYawJK2MP( 0, -100, false ) == -25 );
+static_assert( jkx::SpineYawJK2MP( 10, 50, true ) == 0 );
+static_assert( jkx::LookAngleJK3MP( 0, 120, 70, true ) == 10.5f );
+static_assert( jkx::LookAngleJK3MP( 10, 0, 70, true ) == 8.5f && jkx::LookAngleJK3MP( 10, 0, 70, false ) == 0 );
+static_assert( jkx::ChestAngleJK3MP( 0, 4 ) == 4 && jkx::ChestAngleJK3MP( 2, 4 ) == 3 );
+constexpr jkx::lookTargetJK3MP_t gaze{ 2, 123, 5 };
+static_assert( gaze.Matches( 2, 123, 5 ) && !gaze.Matches( 2, 123, 6 ) && !gaze.Matches( 2, 456, 5 ) &&
+			   !gaze.Matches( 3, 123, 5 ) );
 
 constexpr bool ReplayMovementDir( ) {
 	jkx::movementDirHistory_t history;
@@ -3467,6 +3531,22 @@ int main( ) {
 			 hand != poses[ i ] || until != 1104 + durations[ i ] ||
 			 jkx::UpdateKnockdown( hand, until, until, 127, 2 ) || hand != poses[ i ] ||
 			 jkx::UpdateKnockdown( hand, until, until + 1, 127, 2 ) || until || hand != handExtend_t::None ) {
+			return 1;
+		}
+	}
+	{
+		const char *left  = jkx::RollGetupClipMP( jkx::SpecialRollGetupMP( 0, -127 ), true );
+		const char *right = jkx::RollGetupClipMP( jkx::SpecialRollGetupMP( 0, 127 ), true );
+		const char *front = jkx::RollGetupClipMP( jkx::SpecialRollGetupMP( 127, 0 ), true );
+		const char *back  = jkx::RollGetupClipMP( jkx::SpecialRollGetupMP( -127, 0 ), true );
+		if ( !left || !right || !front || !back || jkx::RollGetupCommandMP( left, 100, 1300, 250 ).right != -48 ||
+			 jkx::RollGetupCommandMP( right, 100, 1300, 250 ).right != 48 ||
+			 jkx::RollGetupCommandMP( front, 1151, 1300, 250 ).forward ||
+			 jkx::RollGetupCommandMP( front, 1150, 1300, 250 ).forward != 64 ||
+			 jkx::RollGetupCommandMP( front, 550, 1300, 250 ).forward ||
+			 jkx::RollGetupCommandMP( back, 950, 1300, 250 ).forward != -64 ||
+			 jkx::RollGetupCommandMP( back, 250, 1300, 250 ).forward ||
+			 jkx::RollGetupCommandMP( back, 800, 1300, 250 ).speed != 160 ) {
 			return 1;
 		}
 	}
