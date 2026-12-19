@@ -364,6 +364,22 @@ static void ClearBodyShot( idDict &args ) {
 	args.Delete( "body_pose_shot" );
 }
 
+// Server-only handoff between player entities. No pointers or predicted inputs
+// cross a map load. A dropped client loses its entry before the slot can be reused.
+static jkx::saberSession_t saberSessions[ MAX_CLIENTS ];
+
+void jkxMultiplayerPlayer::SetSaberSession( int slot, const idEntity *previous ) {
+	if ( slot < 0 || slot >= MAX_CLIENTS ) {
+		return;
+	}
+	if ( !previous || !previous->IsType( jkxMultiplayerPlayer::Type ) || botManager.IsBot( slot ) ) {
+		saberSessions[ slot ] = jkx::saberSession_t( );
+		return;
+	}
+	const jkxMultiplayerPlayer *player = static_cast<const jkxMultiplayerPlayer *>( previous );
+	saberSessions[ slot ].saberLevel   = player->SaberStyle( );
+}
+
 void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &angles ) {
 	CancelEvents( &EV_FallingToDeath );
 	ClearBodyShot( spawnArgs );
@@ -384,7 +400,13 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	gripMoveTime			  = 0;
 	gripSqueezed			  = false;
 	// The session retains its committed stance across lives, never a pending input.
-	const int saberLevel	  = predicted.life ? predicted.style.saberAnimLevel : 0;
+	int saberLevel = predicted.life ? predicted.style.saberAnimLevel : 0;
+	if ( gameLocal.isServer && entityNumber >= 0 && entityNumber < MAX_CLIENTS && !botManager.IsBot( entityNumber ) ) {
+		const int  run	   = cvarSystem->GetCVarInteger( "net_serverRunId" );
+		const bool special = rvDuelGameState::PowerDuel( ) || jkx::SiegeJK3MP( );
+		saberLevel = saberSessions[ entityNumber ].Begin( run, gameLocal.GameVariant( ), gameLocal.gameType, special,
+														  saberLevel );
+	}
 	// Raven ClientSpawn increments the spawn count so a client can distinguish a new
 	// life in the same slot. Keep that identity across the reset of command state.
 	const int nextLife		  = predicted.life + 1;

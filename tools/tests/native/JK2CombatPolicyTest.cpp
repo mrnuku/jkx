@@ -2953,6 +2953,34 @@ static_assert( !jkx::CanUseTeamPower( 0, 100, 1, 0 ) && !jkx::CanUseTeamPower( 3
 static_assert( !jkx::CanUseTeamPower( 1, 50, 2000, 2000 ) && jkx::CanUseTeamPower( 1, 50, 2001, 2000 ) );
 static_assert( jkx::TeamPowerCost( 2 ) == 33 && jkx::CanUseTeamPower( 3, 25, 1, 0 ) );
 
+constexpr bool CheckSaberSession( jkx::gameVariant_t variant, jkx::gameVariant_t other ) {
+	jkx::saberSession_t		session;
+	const jkx::saberStyle_t style = { 3, 1 };
+	if ( session.Begin( 4, variant, 1, false, 0 ) ||
+		 session.Begin( 4, variant, 1, false, style.saberAnimLevel ) != 3 ) {
+		return false;
+	}
+	session.saberLevel	  = style.saberAnimLevel;
+	const int transferred = session.Begin( 4, variant, 1, false, 0 );
+	if ( transferred != 3 || jkx::SpawnSaberStyle( transferred, 2 ) != 2 || session.Begin( 4, variant, 1, false, 0 ) ) {
+		return false;
+	}
+	session.saberLevel			= style.saberAnimLevel;
+	jkx::saberSession_t changed = session;
+	if ( changed.Begin( 4, other, 1, false, 0 ) ) {
+		return false;
+	}
+	changed = session;
+	if ( changed.Begin( 5, variant, 1, false, 0 ) ) {
+		return false;
+	}
+	changed = session;
+	return !changed.Begin( 4, variant, 2, false, 0 ) && !session.Begin( 4, variant, 1, true, 0 );
+}
+
+static_assert( CheckSaberSession( jkx::gameVariant_t::JK2MP, jkx::gameVariant_t::JK3MP ) );
+static_assert( CheckSaberSession( jkx::gameVariant_t::JK3MP, jkx::gameVariant_t::JK2MP ) );
+
 static_assert( jkx::SpawnSaberStyleJK2MP( 0, 3 ).saberAnimLevel == 2 );
 static_assert( jkx::SpawnSaberStyleJK2MP( 1, 3 ).saberAnimLevel == 1 );
 static_assert( jkx::SpawnSaberStyleJK2MP( 3, 3 ).saberAnimLevel == 3 );
