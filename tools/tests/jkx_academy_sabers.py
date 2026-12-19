@@ -141,6 +141,9 @@ void provokeCounter() {
     # AnimName() drops numeric suffixes. Check move identity and powered contact too.
     header = (ROOT / "src/game/jkx/weapon/SaberMoveData.h").read_text()
     moves = re.findall(r"^\s*(LS_\w+),", header.split("enum saberMoveName_t {")[1].split("};")[0], re.M)
+    hulls = re.findall(r"SABER_JUMP_HULL actor=player1 time=(\d+) min=(\d+) max=(\d+)", log)
+    assert hulls and hulls[0][1:] == ("24", "64") and hulls[-1][1] == "0", hulls
+    assert all(int(minimum) == (0 if i % 2 else 24) for i, (_, minimum, _) in enumerate(hulls)), hulls
     for jump, expected in [("BOTH_JUMPATTACK", ("LS_JUMPATTACK_DUAL",)),
                            ("BOTH_BUTTERFLY_F[LR]", ("LS_JUMPATTACK_STAFF_LEFT", "LS_JUMPATTACK_STAFF_RIGHT")),
                            ("BOTH_A7_SOULCAL", ("LS_STAFF_SOULCAL",))]:

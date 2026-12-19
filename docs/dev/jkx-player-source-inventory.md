@@ -1792,3 +1792,7 @@ PM_AnimLength and BG_AnimLength count every frame interval in both retail releas
 With E6362F5A5E64 the server and two clients retained six layers, unchanged BOTH_RUN2 clocks and a valid weapon bind on Kyle to Morgan (73 joints) and Kyle to Tavion_new (54). F0F00F178F80 passed red Tavion and blue Morgan on all peers. Academy's four-client FFA2 run passed both custom tints including the dark-color rejection, a non-roster model and an alternate skin. Profile setup uses a pre-connect cfg for those choices after the first launch exceeded Q4's 64-command cap.
 
 CG_G2AnimEntModelLoad has an additional NPC recipient with its own model index and saber slots. No equivalent MP NPC lifecycle is present in JKX. The player model path does not exercise that branch.
+
+### Dual jump clearance
+
+Academy SP G_FixMins and MP PM_CheckDualForwardJumpDuck / PM_CheckFixMins share a 24-unit lower hull offset during two attack windows. Native sweeps check the floor and overhead room before expansion. With both blocked the actor retries above 200 ms remaining, then crouches and releases the attack. The hull itself retains the offset without additional network state. SP reads the legs channel and MP reads the replay clock. Automatic MP selection still needs a reachable input case. Release compilation passed. The focused clearance and live cases await the campaign batch.

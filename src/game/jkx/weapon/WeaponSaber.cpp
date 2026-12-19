@@ -1456,6 +1456,18 @@ bool jkxWeaponSaber::PresentFlyingHilt( idAnimatedEntity &hilt, const idVec3 &po
 	return true;
 }
 
+void jkxWeaponSaber::InterruptDualJumpAttack( ) {
+	if ( !owner || !actorAttack || saberMoves.Current( ) != jkx::LS_JUMPATTACK_DUAL ||
+		 owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) != actorAttack ||
+		 owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( ) != actorAttack ) {
+		return;
+	}
+	// G_FixMins releases both timers only when the jump ends in a forced
+	// crouch. Leave a newer attack, damage pose or scripted action alone.
+	StopSwing( );
+	SetState( "Idle", 0 );
+}
+
 void jkxWeaponSaber::InterruptMoveForForceThrow( ) {
 	if ( flight != FLIGHT_HELD ) {
 		ReleaseGuidingPose( );

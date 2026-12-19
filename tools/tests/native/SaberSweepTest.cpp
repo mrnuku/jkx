@@ -272,6 +272,13 @@ int main( ) {
 		 strcmp( jkx::SaberGaitJK3( 7, true, true ), "BOTH_RUNBACK2" ) ) {
 		return 1;
 	}
+	static_assert( !jkx::DualJumpWindow( 399, 1450 ) && jkx::DualJumpWindow( 400, 1450 ) );
+	static_assert( !jkx::DualJumpWindow( 400, 1449 ) && !jkx::DualJumpWindow( 1099, 400 ) );
+	static_assert( jkx::DualJumpWindow( 1100, 400 ) && !jkx::DualJumpWindow( 1100, 399 ) );
+	static_assert( jkx::FixMins( 1.0f, 0.0f, 0 ) == jkx::fixMins_t::Expand );
+	static_assert( jkx::FixMins( 0.5f, 1.0f, 201 ) == jkx::fixMins_t::Lift );
+	static_assert( jkx::FixMins( 0.5f, 0.5f, 201 ) == jkx::fixMins_t::Retry );
+	static_assert( jkx::FixMins( 0.5f, 0.5f, 200 ) == jkx::fixMins_t::Crouch );
 	if ( jkx::AttackMotionJK3( jkx::LS_JUMPATTACK_DUAL, 399, 1700 ).jump ||
 		 !jkx::AttackMotionJK3( jkx::LS_JUMPATTACK_DUAL, 400, 1600 ).jump ||
 		 !jkx::AttackMotionJK3( jkx::LS_JUMPATTACK_DUAL, 950, 900 ).jump ||
