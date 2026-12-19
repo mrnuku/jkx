@@ -92,6 +92,8 @@ def run(q4):
     first, _, repeat = sticks.partition("END_STICK")[0].partition("REPEAT_STICK")
     assert re.findall(r"framecmd: anim=BOTH_TUSKENLUNGE frame=(\d+) cmd=(\w+)", lunge) == [
         ("6", "leftfoot"), ("10", "rightfoot")], lunge
+    contacts = re.findall(r"JKX_STEP time=(\d+) clip=BOTH_TUSKENLUNGE1 .*played=1 actor=staff_user", lunge)
+    assert len(contacts) == 2 and int(contacts[1]) > int(contacts[0]), contacts
     for sample in (first, repeat):
         swings = re.findall(r"framecmd: anim=BOTH_TUSKENATTACK frame=(\d+) cmd=(\w+)", sample)
         attack = re.search(r"STAFF_TRACE weapon=noghri_stick move=([123]) ", sample)

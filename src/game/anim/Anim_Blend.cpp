@@ -5729,8 +5729,12 @@ void idAnimator::ServiceAnims( int fromtime, int totime ) {
 
 	if ( modelDef->ModelHandle() ) {
 		blend = channels[ 0 ];
-		const bool multiplayerPlayer = gameLocal.isMultiplayer && entity && entity->IsType( idPlayer::Type ) &&
-									   entity->GetGameTitle( ) != jkx::TITLE_UNSET;
+		// Academy stores foot contacts in LOWEREVENTS. A torso copy can
+		// outlive the legs or run on its own during a moving staff attack.
+		const bool lowerSteps =
+			entity &&
+			( gameLocal.isMultiplayer ? entity->IsType( idPlayer::Type ) && entity->GetGameTitle( ) != jkx::TITLE_UNSET
+									  : entity->IsType( idActor::Type ) && entity->GetGameTitle( ) == jkx::GAME_JK3 );
 		const bool leading = totime > fromtime && ( !gameLocal.isClient || gameLocal.isNewFrame );
 		// BlendAnim keeps an authored full-body death at its terminal pose.
 		// Do not resume underlying part sounds just because its timer elapsed.
@@ -5740,8 +5744,8 @@ void idAnimator::ServiceAnims( int fromtime, int totime ) {
 			const bool lower = i == ANIMCHANNEL_ALL || ( !fullBody && i == ANIMCHANNEL_LEGS );
 			for( j = 0; j < ANIM_MaxAnimsPerChannel; j++, blend++ ) {
 				const jkx::frameCommandOwner_t owner =
-					jkx::FrameCommandOwner( blend->allowFrameCommands, leading && j == 0, upper, lower,
-											multiplayerPlayer, blend->GetFinalWeight( ) == 0.0f );
+					jkx::FrameCommandOwner( blend->allowFrameCommands, leading && j == 0, upper, lower, lowerSteps,
+											blend->GetFinalWeight( ) == 0.0f );
 				blend->CallFrameCommands( entity, fromtime, totime, owner );
 			}
 		}

@@ -16,11 +16,11 @@ struct frameCommandOwner_t {
 };
 
 constexpr frameCommandOwner_t FrameCommandOwner( bool ordinary, bool current, bool torso, bool legs,
-												 bool multiplayerPlayer = false, bool fading = false ) {
+												 bool lowerSteps = false, bool fading = false ) {
 	// CG_RunLerpFrame and CG_PlayerAnimEvents sample the current legs. An
 	// outgoing gait can still be audible after the player has stopped if
 	// the blend uses Q4's ordinary command permission.
-	const bool step = multiplayerPlayer ? current && legs && !fading : ordinary;
+	const bool step = lowerSteps ? current && legs && !fading : ordinary;
 	return { ordinary, current && torso, current && legs, step };
 }
 
