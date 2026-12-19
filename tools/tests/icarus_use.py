@@ -302,7 +302,7 @@ def main() -> int:
         if len(pcm) != decoded.getnframes() * decoded.getnchannels() * 2 or not any(pcm):
             raise AssertionError("Retail switch WAV has incomplete or silent PCM")
     wait_source = (scripts / "q3_icarus_mousie1.script").read_text(encoding="utf-8")
-    if "sys.wait( 6.000000000 );" not in wait_source:
+    if "sys.jkxWait( 6.000000000 );" not in wait_source:
         raise AssertionError("Retail WAIT milliseconds were not converted to seconds")
     source = (scripts / "q3_icarus_scenario2.script").read_text(encoding="utf-8")
     sound_source = (scripts / "q3_icarus_code_sound.script").read_text(encoding="utf-8")

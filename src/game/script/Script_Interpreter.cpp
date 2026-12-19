@@ -426,6 +426,14 @@ const function_t *idInterpreter::GetCurrentFunction( void ) const {
 	return currentFunction;
 }
 
+bool idInterpreter::IsAtSysEvent( const idEventDef &event ) const {
+	if ( instructionPointer < 0 || instructionPointer >= gameLocal.program.NumStatements( ) ) {
+		return false;
+	}
+	const statement_t &statement = gameLocal.program.GetStatement( instructionPointer );
+	return statement.op == OP_SYSCALL && statement.a->value.functionPtr->eventdef == &event;
+}
+
 /*
 ================
 idInterpreter::GetThread

@@ -2817,3 +2817,11 @@ The direct receiver test passed on Pit and Yavin1b after correcting a mixed enti
 ### Receiver return chain
 
 Raven Sequencer.cpp Run (85f5846 and d71d53e8) recalls the active task and links the current sequence as the return point. OpenJK retains that chain. RunTargetScript now uses the receiver's SP return chain for direct callbacks. Removing the runner cannot orphan a player-owned sequence. The save fixture exercises repeat activation and two runners using one activator. This does not yet restart an authored timed WAIT on recall or model all detached parallel task groups.
+
+### Recalled WAIT duration
+
+The native translator distinguishes literal and random ICARUS WAIT from playback deadlines. A returning receiver checks the suspended interpreter's saved syscall and uses its original elapsed interval. Each interruption resets the time origin and deadline together. No new save fields or multiplayer data are needed. Rebuilt scripts can change the compiled-program checksum for existing saves.
+
+The script fixture interrupts the same wait twice, including across reload. Untagged sys.wait, ROFF and dialogue deadlines remain control cases. Parameter expressions still need reevaluation on recall. The Yavin opening also requires native linking of its four actor loops before script-only publication.
+
+Both Pit and Yavin1b passed the repeated recall fixture on 10214394E655, including the sampled duration bound after the third callback returned. Both runs also checked task cancellation and exactly one media completion per request.

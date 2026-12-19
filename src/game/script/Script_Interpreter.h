@@ -103,6 +103,7 @@ public:
 	int					GetCallstackDepth( void ) const;
 	const prstack_t		*GetCallstack( void ) const;
 	const function_t	*GetCurrentFunction( void ) const;
+	bool IsAtSysEvent( const idEventDef &event ) const;
 	idThread			*GetThread( void ) const;
 
 };

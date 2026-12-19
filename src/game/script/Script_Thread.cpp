@@ -14,6 +14,7 @@ const idEventDef EV_Thread_SetCallback( "<script_setcallback>", NULL );
 const idEventDef EV_Thread_TerminateThread( "terminate", "d" );
 const idEventDef EV_Thread_Pause( "pause", NULL );
 const idEventDef EV_Thread_Wait( "wait", "f" );
+const idEventDef		EV_Thread_IcarusWait( "jkxWait", "f" );
 const idEventDef EV_Thread_WaitFrame( "waitFrame" );
 const idEventDef EV_Thread_WaitFor( "waitFor", "e" );
 const idEventDef EV_Thread_WaitForThread( "waitForThread", "d" );
@@ -148,6 +149,7 @@ CLASS_DECLARATION( idClass, idThread )
 	EVENT( EV_Thread_TerminateThread,		idThread::Event_TerminateThread )
 	EVENT( EV_Thread_Pause,					idThread::Event_Pause )
 	EVENT( EV_Thread_Wait,					idThread::Event_Wait )
+	EVENT( EV_Thread_IcarusWait, idThread::Event_Wait )
 	EVENT( EV_Thread_WaitFrame,				idThread::Event_WaitFrame )
 	EVENT( EV_Thread_WaitFor,				idThread::Event_WaitFor )
 	EVENT( EV_Thread_WaitForThread,			idThread::Event_WaitForThread )
@@ -430,6 +432,15 @@ idThread::~idThread() {
 		interrupted->interruptingThread = 0;
 		if ( gameLocal.GameState( ) == GAMESTATE_ACTIVE && !interrupted->interpreter.threadDying &&
 			 interrupted->waitingForThread == NULL && interrupted->waitingFor == ENTITYNUM_NONE ) {
+			// Raven's RecallTask returns the WAIT block, not its timestamp. A random
+			// interval lives on that block until completion. Reuse the sampled duration
+			// across every recall, leaving voice and animation deadlines absolute.
+			if ( interrupted->icarusTask && interrupted->waitingUntil > interrupted->lastExecuteTime &&
+				 interrupted->interpreter.IsAtSysEvent( EV_Thread_IcarusWait ) ) {
+				const int duration			 = interrupted->waitingUntil - interrupted->lastExecuteTime;
+				interrupted->lastExecuteTime = gameLocal.time;
+				interrupted->waitingUntil	 = gameLocal.time + duration;
+			}
 			interrupted->DelayedStart( Max( 0, interrupted->waitingUntil - gameLocal.time ) );
 		}
 	}
