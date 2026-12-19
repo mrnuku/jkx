@@ -2258,3 +2258,7 @@ PM_Footsteps advances an eight-bit contact cycle separately from Q4 view bob. SP
 ### Dedicated server hazard changes
 
 idEntity::StartSoundShader sends EVENT_STARTSOUNDSHADER before checking local playback. The authority records the broadcast even on a silent dedicated server so an unchanged hazard cannot restart every frame and leaving sends a stop. ClientSoundChange rejects replay, holds an unchanged cue and orders stop before replacement. The six assertions cover both MP variants through this shared selector. Joining during a loop remains dependent on native event delivery.
+
+### Campaign landing cue and local event order
+
+The SP movement owner resolves landing severity, alert radius, view drop and sound before stride. The active weapon consumes the command through the native trigger path. Neither SP ClientEvents applies fall damage a second time. In both g_active.cpp releases, ClientEvents comments out its fall cases. PM_Weapon has at most one ordinary primary or alternate shot per command. Think and UpdateWeapon provide direct delivery. Saber traces and vehicle weapon events have separate owners. CrashLandSP uses the tracked drop or depth-adjusted entry speed, the pad override, roll reduction and then Academy waist-depth damping. SURF_NODAMAGE retains sound. Short drops and the spawn grace period preserve stride. Camera displacement and NPC alerts vary by severity. Boundary assertions include pad, crouch, roll, depth, rank and no-damage contacts.

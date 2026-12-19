@@ -412,6 +412,44 @@ static_assert( !jkx::CanReplaceLockedAnimation( true, true, true, false ) );
 static_assert( jkx::CanReplaceLockedAnimation( true, true, true, true ) );
 static_assert( jkx::CanReplaceLockedAnimation( true, false, true, false ) );
 static_assert( jkx::CanReplaceLockedAnimation( false, true, true, false ) );
+#include "src/game/jkx/sp/Landing.h"
+
+constexpr jkx::landingSP_t PlayerLanding( bool academy, float drop, bool roll = false, int water = 0,
+										  bool noDamage = false, int sinceSpawn = 501 ) {
+	return jkx::CrashLandSP( academy ? jkx::gameVariant_t::JK3SP : jkx::gameVariant_t::JK2SP, true, drop, 128, 500,
+							 water, false, roll, noDamage, sinceSpawn );
+}
+
+constexpr jkx::landingSP_t PadLanding( bool academy, bool roll = false, int water = 0 ) {
+	return jkx::CrashLandSP( academy ? jkx::gameVariant_t::JK3SP : jkx::gameVariant_t::JK2SP, true, 600, 128, 900,
+							 water, false, roll, false, 501, true );
+}
+
+static_assert( PadLanding( false ).severity == 21 && PadLanding( false ).damage == 0 );
+static_assert( PadLanding( true ).severity == 21 && PadLanding( true ).damage == 0 );
+static_assert( PadLanding( false ).cue == jkx::landingCue_t::SHORT_FALL );
+static_assert( PadLanding( true ).cue == jkx::landingCue_t::SHORT_FALL );
+static_assert( PadLanding( false, true ).severity == 10.5f );
+static_assert( PadLanding( true, true, 2 ).severity == 10.5f * 0.4f );
+static_assert( PlayerLanding( false, 96 ).cue == jkx::landingCue_t::FOOT );
+static_assert( PlayerLanding( true, 96 ).cue == jkx::landingCue_t::NONE );
+static_assert( PlayerLanding( true, 96 ).alertRadius == 32 );
+static_assert( PlayerLanding( false, 97 ).change == -8 );
+static_assert( PlayerLanding( true, 188 ).alertRadius == 128 );
+static_assert( PlayerLanding( true, 228 ).damage == 12 && PlayerLanding( true, 228 ).change == -16 );
+static_assert( PlayerLanding( false, 278 ).damage == 18 && PlayerLanding( false, 278 ).change == -24 );
+static_assert( PlayerLanding( true, 278, false, 0, true ).damage == 0 &&
+			   PlayerLanding( true, 278, false, 0, true ).change == -24 );
+static_assert( !PlayerLanding( true, 278, false, 0, false, 500 ).resetStride );
+static_assert( PlayerLanding( false, 328, true, 1 ).severity == 50 );
+static_assert( PlayerLanding( true, 328, true, 2 ).severity == 20 );
+static_assert( jkx::CrashLandSP( jkx::gameVariant_t::JK3SP, false, 0, 128, 500, 2, false, true, false, 501 ).severity ==
+			   2.5f );
+static_assert( jkx::CheckQuietLanding( PlayerLanding( true, 96 ), true ) );
+static_assert( !jkx::CheckQuietLanding( PlayerLanding( true, 96, true ), true ) );
+static_assert( !jkx::CheckQuietLanding( PlayerLanding( true, 96 ), false ) );
+static_assert( !jkx::LandingVoice( jkx::gameVariant_t::JK2SP, false, 1 ) &&
+			   jkx::LandingVoice( jkx::gameVariant_t::JK3SP, false, 1 ) );
 #include "src/game/jkx/sp/script/FramePolicy.h"
 
 static_assert( jkx::SolidClipMask( 5, 2, false, 0, false ) == 7 );

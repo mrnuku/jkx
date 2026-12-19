@@ -1,0 +1,42 @@
+#include "Landing.h"
+#include "../gamesys/Footstep.h"
+
+namespace jkx {
+static void PlayLandingCue( idPlayer &player, const idPhysics_Player &physics, gameVariant_t variant, landingCue_t cue,
+							int rank ) {
+	const bool academy = variant == gameVariant_t::JK3SP;
+	if ( cue == landingCue_t::NONE || ( academy && player.IsHidden( ) ) ) {
+		return;
+	}
+	if ( cue == landingCue_t::FOOT ) {
+		if ( !FirstPersonKyle( player ) ) {
+			return;
+		}
+		const idMaterial *material = physics.GetNumContacts( ) ? physics.GetContact( 0 ).material : NULL;
+		if ( material && ( material->GetSurfaceFlags( ) & SURF_NOSTEPS ) ) {
+			return;
+		}
+		const char *step =
+			material && material->GetSurfaceType( ) == SURFTYPE_METAL ? "jk2/steps/metal_step" : "jk2/steps/stone_step";
+		player.StartSoundShader( declManager->FindSound( step, false ), SND_CHANNEL_BODY, 0, false, NULL );
+		return;
+	}
+	// Both CG_EntityEvent implementations resolve medium falls against
+	// health after damage. A far fall layers the character and floor samples.
+	const bool medium = cue == landingCue_t::MEDIUM_FALL && player.health > 0;
+	if ( medium || cue == landingCue_t::FAR_FALL ) {
+		const bool saber = player.weapon && player.weapon->IsType( jkxWeaponSaber::Type );
+		const bool land	 = !medium || LandingVoice( variant, saber, rank );
+		if ( academy ) {
+			player.StartSound( land ? "snd_land_hard" : "snd_pain_small", SND_CHANNEL_BODY, 0, false, NULL );
+		} else {
+			const char *voice = land ? "jk2/movement/kyle_land1" : "jk2/movement/kyle_pain100";
+			player.StartSoundShader( declManager->FindSound( voice, false ), SND_CHANNEL_BODY, 0, false, NULL );
+		}
+	}
+	if ( !medium ) {
+		const char *floor = academy ? "jk3/anim/player/land1" : "jk2/movement/land1";
+		player.StartSoundShader( declManager->FindSound( floor, false ), SND_CHANNEL_ANY, 0, false, NULL );
+	}
+}
+}

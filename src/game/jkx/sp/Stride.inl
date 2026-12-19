@@ -4,11 +4,8 @@ namespace jkx {
 static void PlayerStride( idPlayer &player, const idPhysics_Player &physics, const usercmd_t &cmd, bool landed,
 						  bool alreadyRolling ) {
 	idDict &args = player.spawnArgs;
-	// Keep Q4 camera bob independent. SP stops advancing the saved stride
-	// when input ends and restarts it only on a fresh landing.
-	if ( landed ) {
-		args.Delete( "stride_cycle" );
-	}
+	// Camera bob stays independent. PM_CrashLand restarts this phase
+	// only if the landing survives its threshold and spawn checks.
 	const int			now		= gameLocal.time;
 	const idAnimBlend  &legs	= *player.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS );
 	const bool			rolling = now < args.GetInt( "roll_until" );
