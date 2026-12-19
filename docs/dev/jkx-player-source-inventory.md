@@ -2369,3 +2369,7 @@ Raven 85f5846 CG_SetLerpFrameAnimation and Academy d71d53e cg_players.c select a
 
 Both native suites passed against the final Release build. The linked and staged game DLLs have SHA-256 7C1BFBBC3586198819AF9192A3FB890E2F08AA537CC22E9A7005E216253F3E03.
 Both campaign gaze probes selected the newly spawned refill, then released it and returned to neutral after all five bacta slots filled.
+
+### Integrated player checks at 35cb38c35
+
+The final two-client gesture probes on the 7C1BFBBC3586 build repeated the Outcast engage and Academy staff cases on server, owner and observer. Outcast reported lower lumbar on legs, upper lumbar and Motion on torso, with no autonomous enemy target. Academy reported all three on torso and tracked slot zero. In separate backward flip runs both peers selected BOTH_FLIP_BACK1 for 47 samples. Start times agreed at 15248 ms in Outcast and 9856 ms in Academy. This establishes clip admission and recovery for the exercised inputs. It does not measure continuous joint equivalence against Ghoul2. The SP health and reciprocal grab save probes passed again on this build. The register records these runs independently of baseline certification.
