@@ -225,6 +225,11 @@ static bool CheckLockFinishers( ) {
 #include "../../../src/game/jkx/movement/Movement.h"
 #include "../../../src/game/jkx/sp/Roll.h"
 
+static_assert( jkx::InitialSingleStyleJK3( 0, 0 ) == 2 );
+static_assert( jkx::InitialSingleStyleJK3( 0, 14 ) == 1 );
+static_assert( jkx::InitialSingleStyleJK3( 0, 12 ) == 3 );
+static_assert( jkx::InitialSingleStyleJK3( 3, 14 ) == 3 );
+
 static_assert( jkx::AcademyAttack( jkx::LS_ROLL_STAB ) && jkx::AcademyAttack( jkx::LS_HILT_BASH ) );
 static_assert( !jkx::AcademyAttack( jkx::LS_REFLECT_LL ) && !jkx::AcademyAttack( jkx::LS_MOVE_MAX ) );
 static_assert( jkx::SaberStartTransAnimJK3( jkx::LS_A_T2B, 6, true, true ) == 0.5625f );

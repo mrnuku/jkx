@@ -8,6 +8,15 @@ namespace jkx {
 int SaberStyleJK3( const idPlayer &actor );
 int ReleaseFallJK3( const char *clip );
 
+// WP_SaberInitBladeData keeps a selection across levels. Without one,
+// Kyle and Jaden have different defaults. Jaden checks fast before strong.
+constexpr int InitialSingleStyleJK3( int selected, int known ) {
+	if ( selected >= 1 && selected <= 3 ) {
+		return selected;
+	}
+	return ( known & ( 1 << 1 ) ) ? 1 : ( known & ( 1 << 3 ) ) ? 3 : 2;
+}
+
 // G_MinGetUpTime gives the special falls 200 ms. G_CheckClampUcmd
 // still clears the thrown player's input until the final 100 ms.
 constexpr int ReleaseGetUpLeadJK3( bool thrown ) {
