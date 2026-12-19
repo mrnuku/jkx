@@ -2653,7 +2653,8 @@ void jkxMultiplayerPlayer::DoGripAction( jkxMultiplayerPlayer &target, int rank 
 	trace_t trace;
 	gameLocal.TracePoint( this, trace, origin + up * 24, start + up * 24, MASK_SHOT_BOUNDINGBOX, this );
 	const bool clear = trace.fraction == 1 || trace.c.entityNum == target.entityNumber;
-	if ( !jkx::KeepGrip( rank, distance, dir * idAngles( 0, viewAngles.yaw, 0 ).ToForward( ), clear ) ) {
+	const bool academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	if ( !jkx::KeepGrip( academy, rank, distance, dir * idAngles( 0, viewAngles.yaw, 0 ).ToForward( ), clear ) ) {
 		StopGrip( 3000 );
 		return;
 	}

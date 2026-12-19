@@ -99,10 +99,6 @@ inline int UpdateKnockdown( handExtend_t &hand, int &until, int now, int upmove,
 	return 0;
 }
 
-constexpr bool KeepGrip( int rank, float distance, float dot, bool clear ) {
-	return distance <= 256 && ( rank == 3 || ( dot > 0.9f && clear ) );
-}
-
 // Raven JK2MP ForceThrow. Moving costs a rank even if the remaining
 // defense is unusable. Knockdown compares ranks before the counter check.
 constexpr int ThrowDefense( int rank, bool moving ) {

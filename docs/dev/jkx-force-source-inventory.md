@@ -631,7 +631,7 @@ Mapped blocks `force.drain.sp.1`.
 
 ## Reverse discovery of MP interruption and recovery
 
-[KeepGrip](../../src/game/jkx/jk2mp/ForcePowers.h "KeepGrip") is shared by both titles through [DoGripAction](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::DoGripAction"). At rank three within 256 units, JKX ignores obstruction and facing. Outcast 85f5846 exempts both. Academy d71d53e and OpenJK retain the obstruction test. A wall should release Academy Grip. Check a covered target and a clear target behind the caster separately. The existing JK2CombatPolicyTest assertion covers Outcast. [ForceRegenIntervalJK3MP](../../src/game/jkx/jk3mp/ForceRegen.h "ForceRegenIntervalJK3MP") handles lone-duelist scaling but lacks Siege class rates. These are source findings without live qualification.
+[KeepGrip](../../src/game/jkx/mp/ForcePowers.h "KeepGrip") is shared by both titles through [DoGripAction](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::DoGripAction"). At rank three within 256 units, JKX previously ignored obstruction and facing. Outcast 85f5846 exempts both. Academy d71d53e and OpenJK retain the obstruction test. A wall should release Academy Grip. Check a covered target and a clear target behind the caster separately. The existing JK2CombatPolicyTest assertion covers Outcast. [ForceRegenIntervalJK3MP](../../src/game/jkx/jk3mp/ForceRegen.h "ForceRegenIntervalJK3MP") handles lone-duelist scaling but lacks Siege class rates. These are source findings without live qualification.
 
 ## JKX reverse scope
 
@@ -870,7 +870,7 @@ Raven WP_ForcePowersUpdate and WP_ForcePowerRegenerate in both w_force.c files u
 
 Both multiplayer players consume [GripDuration](../../src/game/jkx/mp/ForcePowers.h "GripDuration"), [GripTransportSpeed](../../src/game/jkx/mp/ForcePowers.h "GripTransportSpeed") and [GripSqueeze](../../src/game/jkx/mp/ForcePowers.h "GripSqueeze") through ForceGrip and DoGripAction. Raven limits transport updates to reduce network traffic. Rank one holds for 5000 ms, ranks two and three for 4000 ms. The latter ranks allow one squeeze after 3000 ms. The hand state retains its wire values. MP Speed stays active at its deadline. Both titles retain the same Mind Trick duration and JKX recipient bit calculation. Eligibility and effect delivery remain with their callers. See dddb2faed, 76d54c8b6 and cfa021dbd.
 
-The source review keeps two gameplay corrections separate from this move. The [rank-three obstruction difference](#reverse-discovery-of-mp-interruption-and-recovery) remains open. Raven ForceHeal and bg_pmove forcePowerNeeded give Academy 5/10/25 health at costs of 65/60/50, also present in OpenJK. Before the [Heal correction](#ranked-multiplayer-heal), JKX applied Outcast's 10/25/50 for 25 to both MP titles. Check each rank at cost minus one, exact cost and near the health cap on both prediction and authority before changing the Academy path.
+The source review keeps two gameplay corrections separate from this move. See the [rank-three obstruction correction](#multiplayer-grip-obstruction). Raven ForceHeal and bg_pmove forcePowerNeeded give Academy 5/10/25 health at costs of 65/60/50, also present in OpenJK. Before the [Heal correction](#ranked-multiplayer-heal), JKX applied Outcast's 10/25/50 for 25 to both MP titles. Check each rank at cost minus one, exact cost and near the health cap on both prediction and authority before changing the Academy path.
 
 | Blocks | Variants | Compilation | Fixture | Live check |
 |---|---|---|---|---|
@@ -910,3 +910,7 @@ Yavin1b rank three rose 379.5 units and spent 65 energy. The Speed long leap rea
 ## Ranked multiplayer Heal
 
 Academy d71d53e code in w_force.c (ForceHeal) and bg_pmove.c (forcePowerNeeded) agrees with OpenJK. Impulse 57 now selects 5/10/25 health at 65/60/50 Force on both Academy simulations. Outcast retains 10/25/50 for 25. The server alone writes health. At the cap a partial award still consumes full cost. The native combat policy fixture covers rejection, exact cost and clipping. Broader WP_ForcePowerUsable checks remain partial.
+
+## Multiplayer Grip obstruction
+
+DoGripAction now uses the server trace before refreshing the victim state, moving or damaging the target. An intervening solid calls StopGrip with the existing 3000 ms cooldown at all Academy ranks. Outcast retains its rank-three exception. Both permit turning away at rank three within 256 units. The native policy checks isolate trace results from distance and facing. Active Absorb interactions remain separate.

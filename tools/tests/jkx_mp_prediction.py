@@ -155,6 +155,9 @@ def launch(args, role, options, commands):
         if args.recovery:
             allocation = (f"7-1-{args.recovery}13000000000000111" if role == "client1"
                           else "7-2-010000030000000111")
+        if args.grip:
+            allocation = (f"7-2-010000{args.grip}00000000111" if role == "client2"
+                          else "7-1-010000000000000111")
         if args.punch_contact:
             allocation = "7-1-010000000000000000"
         if args.seeing and role == "client1":
@@ -2027,12 +2030,15 @@ def run(args):
                                      "set in_presentationViewProbeAttack 0", "waitMsec 900", "_impulse55", "waitMsec 4000"])
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.recovery:
-                commands = ["waitMsec 2000", "echo PREDICT_START"]
+                # Let Academy spawn overhealth decay before measuring damage.
+                commands = ["waitMsec 18000" if args.academy_contact else "waitMsec 2000", "echo PREDICT_START"]
                 if i == 1:
                     (game / "heal.cfg").write_text("waitMsec 100\nexec heal.cfg\n")
                     commands.extend(["exec heal.cfg"])
                 else:
-                    commands.extend(["set in_forceProbe 2", "waitMsec 580", "set in_forceProbe 0", "waitMsec 8200"])
+                    # Academy armor absorbs the first hits.
+                    shock = 920 if args.academy_contact else 580
+                    commands.extend(["set in_forceProbe 2", f"waitMsec {shock}", "set in_forceProbe 0", "waitMsec 8200"])
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.escape:
                 commands = ["waitMsec 2000", "echo PREDICT_START"]
@@ -2048,7 +2054,8 @@ def run(args):
                 commands.append("exec reply.cfg")
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.grip:
-                commands = ["waitMsec 2000", "echo PREDICT_START"]
+                # Let Academy spawn overhealth decay before measuring damage.
+                commands = ["waitMsec 18000" if args.academy_contact else "waitMsec 2000", "echo PREDICT_START"]
                 if i == 2:
                     hold = 1750 if args.grip == 1 else 6000
                     commands.extend(["set in_forceProbe 1", f"waitMsec {hold}", "set in_forceProbe 0", "waitMsec 3500"])
@@ -3922,8 +3929,8 @@ if __name__ == "__main__":
         args.academy_contact = True
     if args.binoculars == "selector":
         args.academy_contact = True
-    if args.academy_contact and not (args.contact or args.idle_blade or args.trick or args.bacta or args.binoculars or args.recovery):
-        parser.error("--academy-contact requires --contact, --idle-blade, --trick, --bacta, --recovery or --binoculars")
+    if args.academy_contact and not (args.contact or args.idle_blade or args.trick or args.bacta or args.binoculars or args.recovery or args.grip):
+        parser.error("--academy-contact requires --contact, --idle-blade, --trick, --bacta, --recovery, --grip or --binoculars")
     if (args.academy_teams or args.academy_combat) and not args.academy_spawn:
         parser.error("--academy-teams and --academy-combat require --academy-spawn")
     if args.academy_spawn:

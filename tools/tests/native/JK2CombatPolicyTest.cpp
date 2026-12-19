@@ -2076,9 +2076,13 @@ int main( ) {
 		return 1;
 	}
 	static_assert( jkx::GripDuration( 1 ) == 5000 && jkx::GripDuration( 2 ) == 4000 && jkx::GripDuration( 3 ) == 4000 );
-	static_assert( jkx::KeepGrip( 1, 256, 1, true ) && !jkx::KeepGrip( 2, 128, 1, false ) &&
-				   !jkx::KeepGrip( 2, 96, 0.5f, true ) && jkx::KeepGrip( 3, 256, -1, false ) &&
-				   !jkx::KeepGrip( 3, 257, 1, true ) );
+	static_assert( jkx::KeepGrip( true, 1, 256, 1, true ) && !jkx::KeepGrip( true, 1, 96, 1, false ) &&
+				   !jkx::KeepGrip( true, 2, 96, 0.9f, true ) && !jkx::KeepGrip( true, 2, 96, 1, false ) &&
+				   !jkx::KeepGrip( true, 3, 96, 1, false ) && !jkx::KeepGrip( true, 3, 256, -1, false ) &&
+				   jkx::KeepGrip( true, 3, 256, -1, true ) && !jkx::KeepGrip( true, 3, 257, 1, true ) );
+	static_assert( jkx::KeepGrip( false, 1, 256, 1, true ) && !jkx::KeepGrip( false, 2, 128, 1, false ) &&
+				   !jkx::KeepGrip( false, 2, 96, 0.5f, true ) && jkx::KeepGrip( false, 3, 256, -1, false ) &&
+				   !jkx::KeepGrip( false, 3, 257, 1, true ) );
 	static_assert( jkx::GripSqueeze( 1, 4000, false ) == 0 && jkx::GripSqueeze( 2, 3000, false ) == 0 &&
 				   jkx::GripSqueeze( 2, 3001, false ) == 20 && jkx::GripSqueeze( 3, 3001, false ) == 40 &&
 				   jkx::GripSqueeze( 3, 3002, true ) == 0 );
