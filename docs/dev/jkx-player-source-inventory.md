@@ -1918,3 +1918,11 @@ Academy's WP_ForcePowerUsable checks the timed torso, separate from G_Knockdown'
 PM_AdjustAnglesForGrapple preserves facing while G_CheckClampUcmd and ClientThink handle movement and victim input. [ClampGrappleInputJK3](../../src/game/jkx/weapon/WeaponSaber.cpp "ClampGrappleInputJK3") consumes the weapon edge before EvaluateControls and leaves quick recovery input available in PA_3_FLY. Timed locked channels protect Jedi pain, evasion and Force decisions. Cinematic owners and the two MP variants remain independent.
 
 Before the input extension, 777631AA6ABA passed PA_1 and PA_3 across save and restore on Yavin1b. Each resumed with unchanged channel clocks, three distinct damage windows and the intended knockdown or flying release. The original fixture looked for loadingSaveGame=1, absent from this build. The engine's Game Map Init SaveGame marker followed each named save. Sight, Protect and Heal left health and energy intact under the upper-only hold in jkx_academy_force.py.
+
+### Long leap playback order
+
+Academy PM_CheckJump requests START before stopping Speed. PM_SetAnimFinal samples the old legs. [SetJumpPose](../../src/game/jkx/sp/ForceJump.inl "SetJumpPose") now records the rate with the deadline. The later body pass consumes it on START, and movement reset, landing and teleport discard it. Before this correction 90b4cc737 used 2600 ms even at rank three. The speed fixture checks both the gameplay and animation deadlines.
+
+In both games CG_MatrixEffect owns the Matrix exception. G_StartMatrixEffect requires normal time and Academy excludes an active camera. JKX lacks the broadcast thinker, camera/clock transfer and exit on time, ground or target loss. Combat, fall and vehicle producers are independent from the Speed rule. The current slowMoFall flag and cinematic camera do not represent that state.
+
+Release D9F883FB04F7 on Yavin1b recorded 19900–20550 ms on both START channels with the movement deadline at 20550. The attack trial switched from START into ATTACK before recovering through the air and landing clips. Both finished grounded, with minimum energy 30.

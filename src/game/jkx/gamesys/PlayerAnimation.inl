@@ -459,7 +459,11 @@ void idPlayer::UpdateAnimState( ) {
 		// unlike a one-shot, must keep tracking Speed without restarting.
 		if ( !gameLocal.isMultiplayer && !gameLocal.inCinematic && animation &&
 			 ( starting || animator.CurrentAnim( channel )->GetCycleCount( ) < 0 ) ) {
-			jkx::SetBodyPlaybackRate( animator, channel, animation, timeScaleMod );
+			// Speed has already stopped by the time the accepted leap reaches
+			// the animator. Keep its original hold and both channels in phase.
+			const bool	leap = starting && jumpPose && !idStr::Cmp( clips[ index ], "BOTH_FORCELONGLEAP_START" );
+			const float rate = leap ? spawnArgs.GetFloat( "long_leap_rate", "1" ) : timeScaleMod;
+			jkx::SetBodyPlaybackRate( animator, channel, animation, rate );
 			if ( newShot && animator.CurrentAnim( channel )->AnimNum( ) == animation ) {
 				if ( timeScaleMod != 1.0f ) {
 					spawnArgs.SetInt( "body_pose_shot_end", animator.CurrentAnim( channel )->GetEndTime( ) );

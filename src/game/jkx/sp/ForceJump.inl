@@ -15,8 +15,12 @@ static bool SetJumpPose( idPlayer &player, const char *clip ) {
 		const bool		busy   = weapon && ( weapon->nextAttackTime > gameLocal.time || !weapon->IsReady( ) );
 		player.spawnArgs.SetBool( "jump_legs_only",
 								  busy || gameLocal.time < player.spawnArgs.GetInt( "force_weapon_until" ) );
-		// Academy consumes Speed immediately after accepting the long leap.
-		const float timeScaleMod = LongLeapAnimation( clip ) ? 1.0f : GetTimeScaleMod( player );
+		// Academy PM_CheckJump sets the long-leap hold before stopping Speed.
+		// The leap exclusion tests the previous legs, not the incoming clip.
+		const float timeScaleMod = GetTimeScaleMod( player );
+		if ( !idStr::Cmp( clip, "BOTH_FORCELONGLEAP_START" ) ) {
+			player.spawnArgs.SetFloat( "long_leap_rate", timeScaleMod );
+		}
 		player.spawnArgs.SetInt( "jump_pose_end",
 								 gameLocal.time + CampaignAnimHold( animator.AnimLength( anim ), timeScaleMod ) );
 		return true;
@@ -65,6 +69,7 @@ static void LandFromJump( idPlayer &player, int direction ) {
 	args.Delete( "wall_direction" );
 	args.Delete( "jump_pose" );
 	args.Delete( "jump_pose_end" );
+	args.Delete( "long_leap_rate" );
 	args.Delete( "jump_legs_only" );
 	args.Delete( "takeoff_until" );
 	args.Delete( "jump_start_height" );
