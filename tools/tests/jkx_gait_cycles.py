@@ -49,7 +49,9 @@ def run(q4, academy):
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "g_autoSkipCinematics 1",
                 "com_skipLoadingContinue 1", "com_loadingContinueAutoAdvance 1"]
     if academy:
-        commands += ["devmap jk3/yavin1b", "waitMsec 10800", "notarget",
+        commands += ["set g_char_model jedi_tf", "set g_char_skin_head head_a1",
+                     "set g_char_skin_torso torso_a1", "set g_char_skin_legs lower_a1",
+                     "devmap jk3/yavin1b", "waitMsec 10800", "notarget",
                      'spawn func_static name floor_probe angle 0 origin "294 -4843 900" '
                      'mins "-1200 -1200 -10" maxs "1200 1700 0" solid 1']
         position = "294 -4843 990 0 90 0"
@@ -91,7 +93,12 @@ def run(q4, academy):
             timings.append((gait, period, ticks, step))
             lines = ["openq4_testInput 0", setup, "setviewpos " + start, "waitMsec 1250",
                      "echo CYCLE_START " + gait, f"openq4_testInput {ticks * step} {keys} 127"]
-            lines += ["wait 1", "testMission player1", "testMission feet player1"] * (ticks + 25)
+            for tick in range(ticks + 25):
+                lines.append("wait 1")
+                if academy and index == 0 and tick == ticks // 2:
+                    # Swap mid-stride so the sampled joints span both models.
+                    lines.append("playerModel jedi_hm head_a1 torso_a1 lower_a1")
+                lines += ["testMission player1", "testMission feet player1"]
             commands.append("exec configs/" + write(name + str(index), lines))
         main = write(name, commands + ["quit"])
         (PROFILE / (name + "-process.log")).unlink(missing_ok=True)
@@ -105,6 +112,10 @@ def run(q4, academy):
             cfg.unlink()
     segments = log.split("CYCLE_START ")[1:]
     assert len(segments) == len(cases), len(segments)
+    if academy:
+        assert "effective=jk3 model=jedi_tf_model" in segments[0]
+        assert "effective=jk3 model=jedi_hm_model" in segments[0]
+        assert "testMissionAnim: name=player1 anim=idle " not in log
     for segment, timing in zip(segments, timings, strict=True):
         check(segment, *timing)
 

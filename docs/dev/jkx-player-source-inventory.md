@@ -1862,3 +1862,7 @@ The first character assertion expected only three upper-body events in BOTH_KYLE
 Academy wp_saber.cpp WP_SabersCheckLock2 aligns Kyle's PA1 and PA3 pairs without contest pressure. RestoreLockPose previously sampled a fixed frame. UpdateSaberLock saw the expected animation name and never restarted it. Keep native saved playback for these pairs and preserve fixed-frame restoration for contested locks. Validate the release clip before aligning the victim. A missing restored release clears control without applying a new impulse.
 
 PM_WeaponLightsaber protects a timed torso pose. WP_SabersCheckLock rejects the pose even at the last frame. Only Academy SP adds these checks. A level-three Push cannot turn a grab into an ordinary lock escape. The native policy fixture checks these distinctions. Exact PA1 recovery and PA3 impact attribution are separate from animation clock restoration.
+
+### Family swap channel ownership
+
+A Yavin1b character trace showed an idle on ANIMCHANNEL_ALL after replacing the Twi'lek rig. Torso and legs still reported BOTH_STAND2, but the fully weighted base channel prevented them from contributing. The idle also survived save and load. G_ChangePlayerModel keeps the same actor. After validating the joint hierarchy, reuse the native model pose capture and restoration path to match names and synchronized tracks without installing an idle. Keep Academy traversal reset separate. The regression checks same-tick clocks and a running family change.
