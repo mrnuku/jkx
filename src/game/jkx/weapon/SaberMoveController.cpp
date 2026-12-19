@@ -235,8 +235,7 @@ void jkxSaberMoveController::BindPose( idActor &actor, saberMoveName_t move, int
 	idAnimator	&animator = *actor.GetAnimator( );
 	idAnimBlend *torso = animator.CurrentAnim( ANIMCHANNEL_TORSO );
 	idAnimBlend *legs  = animator.CurrentAnim( ANIMCHANNEL_LEGS );
-	const float	 rate =
-		torso->GetPlaybackRate( ) * animSpeed * Rate( move, style, civilian ) * ForceMovementRate( actor );
+	const float rate = torso->GetPlaybackRate( ) * animSpeed * Rate( move, style, civilian ) * GetTimeScaleMod( actor );
 	torso->SetPlaybackRate( gameLocal.time, rate );
 	if ( legs->AnimNum( ) == torso->AnimNum( ) && legs->GetStartTime( ) == torso->GetStartTime( ) ) {
 		legs->SetPlaybackRate( gameLocal.time, rate );

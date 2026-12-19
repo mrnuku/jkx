@@ -13605,7 +13605,9 @@ void idPlayer::Move( void ) {
 				spawnArgs.Delete( "landing_pose" );
 				if ( physicsObj.HasJumped( ) ) {
 					const int clip = animator.GetAnim( jk2JumpClips[ direction ] );
-					spawnArgs.SetInt( "takeoff_until", gameLocal.time + animator.AnimLength( clip ) );
+					const int hold =
+						jkx::CampaignAnimHold( animator.AnimLength( clip ), jkx::GetTimeScaleMod( *this ) );
+					spawnArgs.SetInt( "takeoff_until", gameLocal.time + hold );
 				}
 			}
 		} else if ( grounded && !spawnArgs.GetBool( "shallow_step" ) ) {

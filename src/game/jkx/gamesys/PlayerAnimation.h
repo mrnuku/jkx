@@ -1,8 +1,23 @@
 #pragma once
+#include "../GameVariant.h"
 
 namespace jkx {
-constexpr bool ScaleCampaignGait( bool multiplayer, bool transitioning, bool cinematic, bool locked ) {
-	return !multiplayer && !transitioning && !cinematic && !locked;
+// PM_GetTimeScaleMod. Original Outcast restricted the second branch to
+// Tavion and Desann. Academy (and later OpenJK Outcast) accepts any client
+// there, so a locked Academy player still qualifies while using Speed.
+constexpr float CampaignAnimationRate( gameVariant_t variant, float timeScale, bool player, bool locked,
+									   bool outcastBoss, bool longLeap ) {
+	if ( timeScale <= 0.0f ) {
+		return 1.0f;
+	}
+	if ( variant == gameVariant_t::JK2SP ) {
+		return ( player ? !locked : outcastBoss ) ? 1.0f / timeScale : 1.0f;
+	}
+	return variant == gameVariant_t::JK3SP && !longLeap ? 1.0f / timeScale : 1.0f;
+}
+
+constexpr int CampaignAnimHold( int length, float timeScaleMod ) {
+	return timeScaleMod == 1.0f ? length : int( length / timeScaleMod );
 }
 
 // WP_ForcePowerRun reasserts sustained Grip and Lightning. Rank one

@@ -92,7 +92,8 @@ static bool TryRoll( idPlayer &player, idPhysics_Player &physics, idAnimator &an
 		return false;
 	}
 	const int direction = JK2MoveDirection( input );
-	const int length	= animator.AnimLength( animator.GetAnim( jk2RollClips[ direction ] ) );
+	const int length	= jkx::CampaignAnimHold( animator.AnimLength( animator.GetAnim( jk2RollClips[ direction ] ) ),
+												 jkx::GetTimeScaleMod( player ) );
 	if ( length <= 0 || !CanRollTo( player, physics, angles, direction, academy ) ) {
 		return false;
 	}
