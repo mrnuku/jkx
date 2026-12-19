@@ -104,6 +104,15 @@ inline bool SaberOffenseSupported( int rank ) {
 	return rank >= 0 && rank <= 3;
 }
 
+// Cmd_SaberAttackCycle_f. Outcast gives medium first, then fast, then
+// strong. Offense rank one is not an upper bound on the numeric stance.
+constexpr int CycleSaberStyleJK2( int pending, int offense ) {
+	if ( offense == 1 ) {
+		return 2;
+	}
+	return pending + 1 > offense ? 1 : pending + 1;
+}
+
 inline int SaberStyleIndex( int style ) {
 	return style >= 1 && style <= 3 ? style - 1 : 0;
 }

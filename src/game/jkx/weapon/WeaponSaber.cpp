@@ -501,7 +501,10 @@ static void SaberCommand( const idCmdArgs &cmd ) {
 	const bool color = !idStr::Icmp( cmd.Argv( 0 ), "saberColor" );
 	if ( !AcademySaber( actor ) ) {
 		if ( cycle && actor && !gameLocal.isMultiplayer && actor->GetGameTitle( ) == GAME_JK2 ) {
-			saberStyle.SetInteger( saberStyle.GetInteger( ) % 3 + 1 );
+			if ( actor->weapon && actor->weapon->IsType( jkxWeaponSaber::Type ) ) {
+				const int rank = actor->spawnArgs.GetInt( "saber_offense" );
+				saberStyle.SetInteger( CycleSaberStyleJK2( saberStyle.GetInteger( ), rank ) );
+			}
 		} else if ( color && cmd.Argc( ) == 2 ) {
 			saberColor.SetString( cmd.Argv( 1 ) );
 		} else if ( color ) {

@@ -815,6 +815,10 @@ int main( ) {
 		 std::strcmp( jkx::SaberStyleDamageDef( 4 ), "damage_saber_1" ) != 0 ) {
 		return 8;
 	}
+	static_assert( jkx::CycleSaberStyleJK2( 2, 0 ) == 1 );
+	static_assert( jkx::CycleSaberStyleJK2( 1, 1 ) == 2 && jkx::CycleSaberStyleJK2( 2, 1 ) == 2 );
+	static_assert( jkx::CycleSaberStyleJK2( 1, 2 ) == 2 && jkx::CycleSaberStyleJK2( 2, 2 ) == 1 );
+	static_assert( jkx::CycleSaberStyleJK2( 2, 3 ) == 3 && jkx::CycleSaberStyleJK2( 3, 3 ) == 1 );
 	if ( jkx::SaberOffenseSupported( -1 ) || !jkx::SaberOffenseSupported( 0 ) || !jkx::SaberOffenseSupported( 1 ) ||
 		 !jkx::SaberOffenseSupported( 2 ) || !jkx::SaberOffenseSupported( 3 ) || jkx::SaberOffenseSupported( 4 ) ) {
 		return 1;
