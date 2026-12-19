@@ -313,6 +313,14 @@ Use stable IDs from the [responsibility register](../../../tools/jkx/sourcemap/)
 
 ### Implementation checkpoints
 
+#### P0–P2 evidence through 5e5791849
+
+Against 560819aa8, 61 additional outcomes have implementation evidence. JK2SP gained 20, JK2MP 9, JK3SP 24 and JK3MP 8. Two other MP outcomes advanced from missing to partial. The register now stores each subsystem in [its own file](../../../tools/jkx/sourcemap/) with the original review history and order.
+
+- P0 verified both campaign checkpoint callbacks before saving and once only after reload. Academy also created its separate level-start checkpoint. The SP script adapter cannot supply Academy MP task or timer owners. The current MP seeker and sentry are inventory controllers, and bots occupy player slots. None creates a retail NPC client.
+- P1 verified Jan's target reacquisition and Kejim Post → Yavin1b → Pit → Pit2 with the refreshed actor definitions. Replicated limb loss and Academy NPC model indices still need network state. The existing Horde entity definition alone cannot describe per-instance Academy saber, skin and surface changes.
+- P2 verified both campaign Lightning holds and the selected Academy voice frames. Two [Outcast sound refreshes](../jkx-npc-source-inventory.md#outcast-model-sounds) reproduced the same 489 declarations. Five missing retail sound events remain documented. The [remote player cleanup](../jkx-presentation-source-inventory.md#remote-actor-visibility) has deterministic handle checks and live reconnection evidence.
+
 #### P0–P2 evidence through 060f48261
 
 Relative to 560819aa8, 58 additional outcomes have implementation evidence across JK2SP (+19), JK2MP (+9), JK3SP (+22) and JK3MP (+8). Two more moved from missing to partial. These totals include source reconciliation. Fresh runtime checks remain distinct from the full baseline gate.
