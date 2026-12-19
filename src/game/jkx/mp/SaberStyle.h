@@ -1,4 +1,5 @@
 #pragma once
+#include "../GameVariant.h"
 
 namespace jkx {
 constexpr int saberAttackCycleImpulse = 59;
@@ -32,6 +33,23 @@ struct saberStyle_t {
 		const int next	= DrawLevel( ) + 1;
 		saberCycleQueue = next > offense ? 1 : next;
 		Update( busy );
+	}
+};
+
+// Raven G_InitWorldSession discards preferences when the rules change. Latch
+// the current rules at spawn since rescanSI may already describe the next map.
+struct saberSession_t {
+	int			  serverRun	 = 0;
+	gameVariant_t variant	 = gameVariant_t::NONE;
+	int			  gameType	 = 0;
+	bool		  special	 = false;
+	int			  saberLevel = 0;
+
+	constexpr int Begin( int run, gameVariant_t title, int mode, bool alternate, int previous ) {
+		const bool same	 = serverRun == run && variant == title && gameType == mode && special == alternate;
+		const int  level = previous ? previous : saberLevel;
+		*this			 = { run, title, mode, alternate, 0 };
+		return same ? level : 0;
 	}
 };
 

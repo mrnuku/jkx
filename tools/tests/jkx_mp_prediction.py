@@ -2158,6 +2158,84 @@ def check_reconnect_body(peer, data, expected):
     print(peer.parents[2].name, "slot 2", *bodies[-1])
 
 
+def style_travel(args):
+    """Retain two human seats through a full nextMap reinitialization of the same server."""
+    academy = args.style_travel == "jk3"
+    source, destination = (("jk3/pit_mp_contact", "jk3/ffa2") if academy else ("jk2/pit_mp", "jk2/ffa_raven"))
+    for arena in (source, destination):
+        if not (RUNTIME / f"jkx/maps/{arena}.proc").is_file():
+            raise RuntimeError(f"Missing staged arena {arena}")
+    bodies = reconnect_bodies(academy)
+    # Outcast's prediction arena explicitly starts in medium. Normal Academy starts in fast.
+    starts = 1 if academy else 2
+    levels = (2, 3) if academy else (3, 2)
+    settings = dict(net_clientServerTimeout=240, net_serverClientTimeout=240, com_showFPS=1, com_showLightCount=1)
+    jobs = []
+    clients = []
+    try:
+        game = OUT / "server/jkx"
+        game.mkdir(parents=True, exist_ok=True)
+        gate = game / "travel_gate.cfg"
+        gate.write_text("waitMsec 500\nexec travel_gate.cfg\n")
+        server, log = launch(args, "server", dict(settings, net_port=28990, net_serverDedicated=1,
+                             si_pure=0, si_maxPlayers=4, si_countDown=4, si_warmup=0, si_timeLimit=0,
+                             g_mapRotation=0, g_mapQueue=0, g_mapPick=0, bot_minPlayers=0, g_maxForceRank=7),
+                             ["+spawnServer", source, "+exec", gate.name])
+        jobs.append(server)
+        position_server_console(server, args.x)
+        wait(server, log, "Server spawned on port 28990", timeout=420)
+        for slot, level in enumerate(levels):
+            role = f"client{slot+1}"
+            game = OUT / role / "jkx"
+            game.mkdir(parents=True, exist_ok=True)
+            steps = "_impulse59\nwaitMsec 750\n" * (level - starts)
+            # AutoExecAfterMapLoad also runs if armed on a live map. Poll the
+            # client report and require an active local seat after the map header.
+            (game / "depart.cfg").write_text("waitMsec 2500\n" + steps +
+                                             "openq4_reportMPState\necho TRAVEL_READY\nexec arrive.cfg\n")
+            (game / "arrive.cfg").write_text("waitMsec 1500\nopenq4_reportMPState\nexec arrive.cfg\n")
+            proc, path = launch(args, role, dict(settings, net_port=28991+slot, ui_name=role, ui_spectate="Play",
+                                model=bodies[slot][0], saber1="Kyle", saber2="none", forcepowers="7-1-032330000000001333",
+                                g_autoExecAfterMapLoad="depart.cfg", g_autoExecAfterMapLoadDelayMs=500),
+                                ["+connect", "127.0.0.1:28990"])
+            jobs.append(proc)
+            clients.append(path)
+            wait(proc, path, "TRAVEL_READY", timeout=420, server=server)
+            if steps:
+                wait(server, log, f"JKX_STYLE slot={slot} ", timeout=30)
+        gate.with_suffix(".tmp").write_text(f"set si_map {destination}\nnextMap\n")
+        gate.with_suffix(".tmp").replace(gate)
+        for slot, (proc, path) in enumerate(zip(jobs[1:], clients, strict=True)):
+            active = re.compile(rf"^Map: {re.escape(destination)}\s.*?^MP_LOCAL client={slot} entity={slot} "
+                                rf"[^\n]*spectating=0 ", re.MULTILINE | re.DOTALL)
+            wait(proc, path, active, timeout=420, server=server)
+        for slot, level in enumerate(levels):
+            for peer in (log, clients[slot]):
+                data = peer.read_text(errors="replace")
+                maps = re.findall(r"^Map: (\S+)", data, re.MULTILINE)
+                if maps != [source, destination]:
+                    raise RuntimeError(f"Expected a single {source} -> {destination} on {peer}, got {maps}")
+                before, after = data.split(f"Map: {destination}\n")
+                for phase in (before, after):
+                    media = re.findall(rf"JKX_PLAYER_BODY slot={slot} model=(\S+) voice=(\S+) joints=(\d+)", phase)
+                    if not media or media[-1] != bodies[slot][1:]:
+                        raise RuntimeError(f"Unexpected actor for seat {slot} on {peer}: {media}")
+                    if peer != log and not re.search(rf"MP_LOCAL client={slot} entity={slot} .*?spectating=0 ", phase):
+                        raise RuntimeError(f"Lost local seat {slot} on {peer}")
+                events = re.findall(rf"JKX_STYLE(?:_SPAWN)? slot={slot} \w+=\d+ style=(\d+) queue=(\d+)", before)
+                restored = re.findall(rf"JKX_STYLE_SPAWN slot={slot} life=\d+ style=(\d+) queue=(\d+)", after)
+                if not events or events[-1] != (str(level), "0") or not restored or restored[-1] != events[-1]:
+                    raise RuntimeError(f"Seat {slot} on {peer} expected {level}: {events} -> {restored}")
+                if peer == log and not re.search(rf"JKX_FFA_START slot={slot} life=\d+ .*?style={level}\b", after):
+                    raise RuntimeError(f"Missing active FFA style {level} for seat {slot}")
+                print(peer.parents[2].name, slot, maps, media[-1], events[-1], restored[-1])
+    finally:
+        for job in reversed(jobs):
+            if job.poll() is None:
+                job.terminate()
+                job.wait(timeout=10)
+
+
 def run(args):
     jobs = []
     try:
@@ -4204,6 +4282,7 @@ if __name__ == "__main__":
     scenario.add_argument("--outcast-models", action="store_true", help="Check Outcast model and voice on both peers")
     scenario.add_argument("--outcast-teams", action="store_true", help="Check team_model and team skins on Imperial Labs")
     scenario.add_argument("--reconnect", action="store_true")
+    scenario.add_argument("--style-travel", choices=("jk2", "jk3"), help="Carry two distinct saber styles across FFA maps")
     parser.add_argument("--last-alt", action="store_true", help="Request guided fire with one remaining rocket")
     parser.add_argument("--academy-restrictions", choices=("selective", "saber"))
     parser.add_argument("--academy-rank-reset", action="store_true")
@@ -4317,6 +4396,11 @@ if __name__ == "__main__":
         parser.error("--academy-contact requires --reconnect, --contact, --idle-blade, --trick, --bacta, --recovery, --grip, --lightning, --acrobatics or --binoculars")
     if (args.academy_teams or args.academy_combat) and not args.academy_spawn:
         parser.error("--academy-teams and --academy-combat require --academy-spawn")
+    if args.style_travel:
+        if args.compile or args.hud or args.hud_arena:
+            parser.error("--style-travel uses two existing staged FFA maps")
+        style_travel(args)
+        raise SystemExit(0)
     if args.academy_spawn:
         if args.compile or args.hud or args.hud_arena:
             parser.error("--academy-spawn uses an existing staged map without Pit or HUD setup")

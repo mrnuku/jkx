@@ -85,6 +85,7 @@ public:
 	void Spawn( );
 	void SetupGameModelMP( bool forceReload, bool loadNow = false );
 	static void LoadDeferredPlayers( );
+	static void SetSaberSession( int slot, const idEntity *previous );
 	void ScoreboardFrame( bool visible );
 	int				  duelLosses = 0;
 	jkxBoltPrediction predictedBolts;

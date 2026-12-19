@@ -2,6 +2,7 @@
 #pragma hdrstop
 
 #include "Game_local.h"
+#include "jkx/mp/Player.h"
 #include "jkx/weapon/SaberMoveController.h"
 #include "physics/PhysicsTelemetry.h"
 // RAVEN BEGIN
@@ -418,6 +419,9 @@ idGameLocal::ServerClientConnect
 */
 void idGameLocal::ServerClientConnect( int clientNum, const char *guid ) {
 	mpGame.ResetVoiceState( clientNum );
+	// A map change reinitializes retained slots before tearing down the old map.
+	// An actual reconnect has already removed its previous player in DropClient.
+	jkxMultiplayerPlayer::SetSaberSession( clientNum, entities[ clientNum ] );
 	// make sure no parasite entity is left
 	if ( entities[ clientNum ] ) {
 		common->DPrintf( "ServerClientConnect: remove old player entity\n" );
@@ -577,6 +581,7 @@ void idGameLocal::ServerClientDisconnect( int clientNum ) {
 	if ( clientNum < MAX_CLIENTS ) {
 		ModerationClientDisconnect( clientNum );
 	}
+	jkxMultiplayerPlayer::SetSaberSession( clientNum, NULL );
 	botManager.OnClientDisconnect( clientNum );
 
 	if ( clientNum < MAX_CLIENTS ) {

@@ -4753,3 +4753,9 @@ The [Academy MP attack window](#saber-attack-window) and both aerial attacks tra
 ### Spawn style ownership
 
 P0, 2026-12-19. The [single-style clamp](../../src/game/jkx/mp/SaberStyle.h "SpawnSaberStyle") takes a preference and offense ceiling. The rename preserves Academy's fast fallback for invalid preferences and separate dual and staff branches at the caller. Release compilation passed. The native fixture checks invalid, normal and capped inputs at the P0 batch boundary.
+
+### Retained multiplayer seats
+
+Raven G_WriteClientSessionData and G_ReadSessionData carry the admitted saber level within the same game type. Earlier JKX commits 038caef1a and 44bce91d9 covered respawn on an existing player. On map travel Q4 replaces that player. [SetSaberSession](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::SetSaberSession") samples the previous human before removal, clears on disconnect and passes the level once to [SpawnToPoint](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::SpawnToPoint"). Server run, variant and rules must still match. No queue, pointer, wire field or campaign save carries over. Check both server and owning clients with the style travel fixture.
+
+Release DLL 777631AA6ABA0E2A57519D78620006FFD570F1001771D117829F8A1A641DFB89 passed two-client nextMap travel in both games. Pit MP to FFA Raven retained levels 3 and 2. Academy contact to FFA2 retained levels 2 and 3. Server and owners agreed with empty queues, both bodies and voices rebound. Earlier premature reads saw the temporary Kyle shell because arming the arrival config executed it on the departure map. The fixture now waits for an active client report after the destination header.
