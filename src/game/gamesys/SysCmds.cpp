@@ -61,6 +61,7 @@ extern void Awakening_TestM01Feedback_f( const idCmdArgs &args );
 #include "../jkx/weapon/SaberModelTrace.h"
 #include "../jkx/weapon/SaberMoveController.h"
 #include "../jkx/ai/Jedi.h"
+#include "../jkx/jk2sp/camera/MouseCamera.h"
 #include "../jkx/weapon/WeaponSaber.h"
 #include "../jkx/ai/PortableSentry.h"
 #include "../jkx/jk3sp/ai/Seeker.h"
@@ -1639,13 +1640,12 @@ static void Cmd_Taunt_f( const idCmdArgs &args ) {
 	}
 	const char		  *name	 = args.Argv( 0 );
 	const bool		   victory = !idStr::Icmp( name, "victory" );
-	if ( jkx::GameVariant( player->GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK2SP ) {
-		if ( victory || !idStr::Icmp( name, "taunt" ) ) {
-			player->SetTauntAnimJK2( victory );
-		}
-		return;
-	}
+	const jkx::gameVariant_t variant = jkx::GameVariant( player->GetGameTitle( ), gameLocal.isMultiplayer );
 	if ( victory ) {
+		// G_Victory always addresses Kyle, even during possession.
+		if ( variant == jkx::gameVariant_t::JK2SP ) {
+			player->SetTauntAnimJK2( true );
+		}
 		return;
 	}
 	const jkx::taunt_t taunt = !idStr::Icmp( name, "bow" )		  ? jkx::TAUNT_BOW
@@ -1655,8 +1655,28 @@ static void Cmd_Taunt_f( const idCmdArgs &args ) {
 																  : jkx::TAUNT_TAUNT;
 	if ( player->IsType( jkxMultiplayerPlayer::Type ) ) {
 		static_cast<jkxMultiplayerPlayer *>( player )->RequestTaunt( taunt );
-	} else if ( jkx::GameVariant( player->GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP ) {
+		return;
+	}
+	// Both ClientCommand paths use G_GetSelfForPlayerCmd for gestures.
+	// Only a saber wielder takes the command. Ordinary cameras, droids
+	// and possessed gunmen leave it with the player.
+	if ( variant != jkx::gameVariant_t::JK3SP &&
+		 !( variant == jkx::gameVariant_t::JK2SP && taunt == jkx::TAUNT_TAUNT ) ) {
+		return;
+	}
+	idCamera *camera = player->GetPrivateCameraView( );
+	if ( camera && camera->IsType( jkxMouseCamera::Type ) ) {
+		idEntity *target = static_cast<jkxMouseCamera *>( camera )->GetViewEntity( );
+		if ( target && target->IsType( jkxJedi::Type ) && target->spawnArgs.GetBool( "playerControlled" ) &&
+			 jkxWeaponFire::Equipped( *target ) == jkx::weapon_t::WP_SABER ) {
+			static_cast<jkxJedi *>( target )->RequestControlledTaunt( taunt );
+			return;
+		}
+	}
+	if ( variant == jkx::gameVariant_t::JK3SP ) {
 		player->SetTauntAnimJK3( taunt );
+	} else {
+		player->SetTauntAnimJK2( false );
 	}
 }
 

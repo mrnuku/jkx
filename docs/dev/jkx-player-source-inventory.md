@@ -2032,3 +2032,9 @@ Q4's instance event path does not retain prior idle notifications. At initial re
 ### Campaign voice selection
 
 At d71d53e the live command path calls G_SetTauntAnim and G_TauntSound. The old G_Taunt and G_Victory helper definitions have no active Academy console entry. Bow and meditation omit speech. The other poses select the family before the numbered request, even in the air. Duel and SP share the initial family only. The SP client retries number one, while Duel can switch groups. The actor's current profile supplies the shader and the numbered sample. The unnumbered Jaden taunt is ineligible. All 17 installed Academy saber definition files lack a gesture override.
+
+### Controlled saber gestures
+
+Both releases use G_GetSelfForPlayerCmd in game/g_svcmds.cpp. Only a client carrying a saber can receive a redirected gesture. Outcast keeps victory on Kyle. Academy routes all five gestures and chooses the voice on the recipient. JKX uses the level-four possession target and its own gameplay title, style and animator. Full-body poses consume camera deltas during the lock. Release clears only channels that still own that pose. The controlled actor's animation deadline stays independent of script tasks.
+
+Source and Release compilation checked. The possession fixture in force_cast_runtime.py exercises both recipients separately from the local gesture checks.

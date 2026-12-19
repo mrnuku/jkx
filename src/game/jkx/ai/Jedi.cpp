@@ -1,5 +1,7 @@
 #include "../../Game_local.h"
 #include "../gamesys/Timer.h"
+#include "../gamesys/Animation.h"
+#include "../jk3sp/Character.h"
 #include "../sp/script/ScriptAnimation.h"
 #include "../weapon/ForceSpeed.h"
 #include "AlertEvents.h"
@@ -2201,7 +2203,136 @@ bool jkxJedi::CanStrongJump( bool midCut, bool advance ) {
 		spawnArgs.GetBool( "script_unarmed" ) || spawnArgs.GetBool( "no_acrobatics" ), Rank( ) );
 }
 
+// A possessed actor skips the autonomous AI states. Keep this pose
+// on the controlled command clock, independent of ICARUS tasks.
+bool jkxJedi::PlayControlledTaunt( const char *clip ) {
+	const int anim = animator.GetAnim( clip );
+	if ( !anim ) {
+		return false;
+	}
+	const int	now			 = gameLocal.time;
+	const float timeScaleMod = jkx::GetTimeScaleMod( *this );
+	const bool	both		 = idStr::Icmp( clip, "BOTH_ENGAGETAUNT" ) != 0;
+	const int	channel		 = both ? ANIMCHANNEL_LEGS : ANIMCHANNEL_TORSO;
+	animator.PlayAnim( channel, anim, now, 0 );
+	if ( animator.CurrentAnim( channel )->AnimNum( ) != anim ) {
+		return false;
+	}
+	jkx::SetBodyPlaybackRate( animator, channel, anim, timeScaleMod );
+	if ( both ) {
+		animator.SyncAnimChannels( ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS, now, 0 );
+		animator.CurrentAnim( ANIMCHANNEL_TORSO )->AllowFrameCommands( false );
+	}
+	int until = animator.CurrentAnim( channel )->GetEndTime( );
+	if ( !AcademyBehavior( ) && timeScaleMod == 1.0f ) {
+		until = now + jkx::NominalAnimLength( animator, anim );
+	}
+	spawnArgs.Set( "controlledTaunt", clip );
+	spawnArgs.SetInt( "controlledTauntUntil", until );
+	return true;
+}
+
+void jkxJedi::RequestControlledTaunt( jkx::taunt_t taunt ) {
+	if ( gameLocal.isMultiplayer || health <= 0 || !spawnArgs.GetBool( "playerControlled" ) || gameLocal.inCinematic ||
+		 !animator.ModelDef( ) ) {
+		return;
+	}
+	if ( GetGameTitle( ) == jkx::GAME_JK2 ) {
+		if ( taunt == jkx::TAUNT_TAUNT ) {
+			spawnArgs.SetInt( "taunting", gameLocal.time + 100 );
+		}
+		return;
+	}
+	if ( !AcademyBehavior( ) || WeaponBusy( ) || saberMoves.Paired( ) || spawnArgs.FindKey( "controlledTaunt" ) ||
+		 !jkx::ReadAnimationHold( spawnArgs ).Pending( gameLocal.time ).Done( ) ) {
+		return;
+	}
+	const jkx::tauntAnim_t pose = jkx::TauntAnimJK3( taunt, true, saberAnimLevel );
+	if ( !pose.clip || !animator.GetAnim( pose.clip ) || ( pose.blades && !SetSaberActive( pose.blades > 0 ) ) ) {
+		return;
+	}
+	if ( GetPhysics( )->HasGroundContacts( ) && PlayControlledTaunt( pose.clip ) &&
+		 idStr::Icmp( pose.clip, "BOTH_ENGAGETAUNT" ) ) {
+		physicsObj.SetLinearVelocity( vec3_zero );
+	}
+	jkx::TauntSoundJK3( *this, taunt, refSound.diversity );
+}
+
+void jkxJedi::ClearControlledTaunt( ) {
+	spawnArgs.Delete( "taunting" );
+	const idStr clip = spawnArgs.GetString( "controlledTaunt" );
+	if ( clip.IsEmpty( ) ) {
+		return;
+	}
+	spawnArgs.Delete( "controlledTaunt" );
+	spawnArgs.Delete( "controlledTauntUntil" );
+	if ( health <= 0 || !animator.ModelDef( ) ) {
+		return;
+	}
+	// Never clear a pain, death or scripted pose that displaced us.
+	const int channels[] = { ANIMCHANNEL_LEGS, ANIMCHANNEL_TORSO };
+	for ( int channel : channels ) {
+		if ( !clip.Icmp( animator.CurrentAnim( channel )->AnimFullName( ) ) ) {
+			const int idle = animator.GetAnim( "idle" );
+			if ( idle ) {
+				animator.CycleAnim( channel, idle, gameLocal.time, 100 );
+			} else {
+				animator.Clear( channel, gameLocal.time, 0 );
+			}
+		}
+	}
+}
+
+bool jkxJedi::UpdateControlledTaunt( const usercmd_t &cmd ) {
+	const int now = gameLocal.time;
+	if ( spawnArgs.FindKey( "taunting" ) ) {
+		const idAnimBlend &legs = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
+		if ( now >= spawnArgs.GetInt( "taunting" ) ) {
+			spawnArgs.Delete( "taunting" );
+		} else if ( !spawnArgs.FindKey( "controlledTaunt" ) && !InChaseRoll( legs, now ) &&
+					!jk2::InKnockdown( legs, now ) && !WeaponBusy( ) && !saberMoves.Paired( ) &&
+					jkx::ReadAnimationHold( spawnArgs ).Pending( now ).Done( ) ) {
+			spawnArgs.Delete( "taunting" );
+			PlayControlledTaunt( "BOTH_GESTURE1" );
+		}
+	}
+	const char *clip = spawnArgs.GetString( "controlledTaunt" );
+	if ( !*clip ) {
+		return false;
+	}
+	const bool both		= idStr::Icmp( clip, "BOTH_ENGAGETAUNT" ) != 0;
+	const bool meditate = !idStr::Icmp( clip, "BOTH_MEDITATE" );
+	if ( idStr::Icmp( clip, animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) ) ||
+		 ( both && idStr::Icmp( clip, animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) ) ) ||
+		 ( !meditate && now >= spawnArgs.GetInt( "controlledTauntUntil" ) ) ||
+		 jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_SABER ) {
+		ClearControlledTaunt( );
+		return false;
+	}
+	// g_active only locks angles and movement for Academy full-body
+	// gestures. Outcast keeps its movement while both channels play.
+	if ( !AcademyBehavior( ) || !both ) {
+		return false;
+	}
+	if ( idStr::Icmp( clip, "BOTH_MEDITATE_END" ) &&
+		 ( cmd.upmove || ( cmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM | BUTTON_FORCE | BUTTON_FORCE_GRIP |
+										   BUTTON_FORCE_LIGHTNING ) ) ) ) {
+		if ( !meditate || !PlayControlledTaunt( "BOTH_MEDITATE_END" ) ) {
+			ClearControlledTaunt( );
+			return false;
+		}
+	}
+	physicsObj.SetDelta( vec3_zero );
+	UpdateBlade( );
+	UpdateVisuals( );
+	return true;
+}
+
 void jkxJedi::ControlledSaber( const usercmd_t &cmd ) {
+	if ( spawnArgs.FindKey( "controlledTaunt" ) ) {
+		UpdateBlade( );
+		return;
+	}
 	const bool attack = ( cmd.buttons & BUTTON_ATTACK ) != 0;
 	if ( attack ) {
 		IgniteBlade( NULL, false );
@@ -5539,7 +5670,8 @@ void jkxJedi::PresentBlade( const idVec3 &base, const trace_t &solid, float exte
 	const idVec3		tint   = spawnArgs.GetVector( "saber_tint", "1 0.25 0.20" );
 	presentation.Present( *this, base, tip, tint, extension, 0, view, solid.fraction >= 1.0f,
 						  CombatPhase( ) == STRIKE || CombatPhase( ) == BUTTERFLY || CombatPhase( ) == FLIP_ATTACK ||
-							  SaberInFlight( ),
+							  SaberInFlight( ) ||
+							  ( GetGameTitle( ) == jkx::GAME_JK2 && spawnArgs.FindKey( "controlledTaunt" ) ),
 						  true );
 }
 

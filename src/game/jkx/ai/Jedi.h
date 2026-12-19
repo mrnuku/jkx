@@ -1,5 +1,6 @@
 #include "../weapon/JK2CombatPolicy.h"
 #include "JediTactics.h"
+#include "../gamesys/Taunt.h"
 #include "../weapon/SaberPresentation.h"
 #include "../weapon/SaberMoveController.h"
 #pragma once
@@ -41,6 +42,9 @@ public:
 	int LocomotionStyle( ) const;
 	const char *SaberGait( const char *current );
 	void ControlledSaber( const usercmd_t &cmd );
+	void RequestControlledTaunt( jkx::taunt_t taunt );
+	bool UpdateControlledTaunt( const usercmd_t &cmd );
+	void ClearControlledTaunt( );
 	jkxSaberMoveController &HeldMoves( ) {
 		return saberMoves;
 	}
@@ -82,6 +86,7 @@ protected:
 	bool UpdateRunStatus( ) override;
 
 private:
+	bool PlayControlledTaunt( const char *clip );
 	enum phase_t {
 		READY,
 		WINDUP,

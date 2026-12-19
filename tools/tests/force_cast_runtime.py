@@ -133,6 +133,48 @@ void sampleLightning() {
 """
 
 
+def controlled_taunts(q4):
+    """Drive both gesture owners using level-four Mind Trick and ordinary console input."""
+    stage = ROOT / ".install"
+    profile = ROOT / ".tmp/jkx/test-profiles/charge-light"
+    label = "force-controlled-taunts"
+    cfg = profile / "jkx/configs" / (label + ".cfg")
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+                "com_loadingContinueAutoAdvance 1", "devmap jk2/pit", "waitMsec 1600", "remove tavion",
+                "notarget", "god", "give all", "pm_thirdPerson 1", "ai_debugActions *",
+                "setForceMindTrick 4", "setviewpos 940 -1092 78 0 180 0"]
+    for actor, name in (("tavion", "held_outcast"), ("academy_cultist_saber", "held_academy")):
+        commands += [f'spawn {actor} name {name} team 1 ignore_enemies 1 origin "820 -1092 4"',
+                     "waitMsec 1000", f"openq4_testInput 250 aim {name}", "waitMsec 180",
+                     "force mindtrick", "waitMsec 400", "openq4_testInput 0", "taunt", "waitMsec 180",
+                     f"testMission {name}", "testMission player1", "taunt", "waitMsec 180",
+                     f"testMission {name}", "force mindtrick", "waitMsec 450", f"testMission {name}",
+                     f"remove {name}", "waitMsec 1200"]
+    commands += ["quit"]
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    with cfg.open("x", encoding="ascii") as output:
+        output.write("\n".join(commands) + "\n")
+    try:
+        (profile / (label + "-process.log")).unlink(missing_ok=True)
+        log = native_run(stage / "openQ4-client_x64.exe", stage, q4.resolve(strict=True), profile,
+                         ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name],
+                         180, visible=True, render_api="vulkan")
+    finally:
+        cfg.unlink()
+    assert log.count("CONTROL_RELEASE t=") == 2, log[-1200:]
+    assert "JKX_ANIMATION_UNAVAILABLE" not in log and "ERROR:" not in log
+    for name in ("held_outcast", "held_academy", "player1"):
+        poses = re.findall(rf"testMissionAnim: name={name} .*?start=(-?\d+) end=(-?\d+) legsClip=(\S+) torsoClip=(\S+)", log)
+        if name == "player1":
+            assert len(poses) == 2 and all("BOTH_GESTURE1" not in row for row in poses), poses
+        else:
+            assert len(poses) == 3 and poses[0] == poses[1], poses
+            assert poses[0][2:] == ("BOTH_GESTURE1", "BOTH_GESTURE1") and "BOTH_GESTURE1" not in poses[2], poses
+        print(name, poses)
+    voice = re.findall(r"JKX_TAUNT_VOICE actor=held_academy profile=cultist1 bank=(anger|taunt) variant=[123] sample=(\d+)", log)
+    assert len(voice) == 1, voice
+
+
 def lightning(q4, arena):
     stage = ROOT / ".install"
     profile = ROOT / ".tmp/jkx/test-profiles/charge-light"
@@ -294,10 +336,13 @@ if __name__ == "__main__":
     parser.add_argument("--q4", type=Path, required=True)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--responses", action="store_true")
+    mode.add_argument("--controlled-taunts", action="store_true")
     mode.add_argument("--lightning", choices=("pit", "yavin1b", "both"),
                       help="Check rank-three Lightning cone, debit and regeneration")
     args = parser.parse_args()
-    if args.lightning:
+    if args.controlled_taunts:
+        controlled_taunts(args.q4)
+    elif args.lightning:
         for arena in (("pit", "yavin1b") if args.lightning == "both" else (args.lightning,)):
             lightning(args.q4, arena)
     else:
