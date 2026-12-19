@@ -222,6 +222,20 @@ static_assert( jkx::BotDestinationDeadline( 500, false ) == 4000 );
 static_assert( jkx::BotDestinationDeadline( 500, true ) == 10500 );
 static_assert( !jkx::BotMayGrabDestination( 4000, 4000 ) );
 static_assert( jkx::BotMayGrabDestination( 4000, 4001 ) );
+
+constexpr bool BotForgetsDisconnectedEnemy( ) {
+	int enemy = 2;
+	int hate  = 3;
+	jkx::ForgetRevenge( 1, enemy, hate );
+	if ( enemy != 2 || hate != 3 ) {
+		return false;
+	}
+	jkx::ForgetRevenge( 2, enemy, hate );
+	return enemy == -1 && hate == 0;
+}
+
+static_assert( BotForgetsDisconnectedEnemy( ) );
+
 using jkx::ShouldSecondaryFire;
 using jkx::botFire_t;
 static_assert( ShouldSecondaryFire( 0, 299, 0, -1, 700, 0, true ) == botFire_t::secondary );

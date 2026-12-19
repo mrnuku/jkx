@@ -2,8 +2,16 @@
 #include "../../mp/Charge.h"
 #include "../../mp/ForcePowers.h"
 
-// Raven ai_main.c. Slot numbers here are JKX inventory slots.
+// Raven ai_main.c. Weapon numbers here are JKX inventory slots.
 namespace jkx {
+// Revenge is keyed by client slot, unlike the current enemy's spawn ID.
+constexpr void ForgetRevenge( int clientNum, int &revengeEnemy, int &revengeHateLevel ) {
+	if ( revengeEnemy == clientNum ) {
+		revengeEnemy	 = -1;
+		revengeHateLevel = 0;
+	}
+}
+
 // GetIdealDestination preserves the chosen destination during the
 // chickenWussCalculationTime hold, unless close separation takes priority.
 constexpr bool RetreatToItem( bool previous, bool holding, bool retreat, float distance, int distChange ) {
