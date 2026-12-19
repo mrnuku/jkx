@@ -54,6 +54,75 @@ inline bool SaberInSpecialAttack( const char *name ) {
 	return false;
 }
 
+// Academy PM_SaberInSpecialAttack and BG_SaberInSpecialAttack extend
+// Outcast's torso test. Only campaign play includes the hanging strike
+// and winning super-break animations.
+inline bool SpecialAttackForVariant( const char *name, gameVariant_t variant ) {
+	if ( SaberInSpecialAttack( name ) ) {
+		return true;
+	}
+	if ( variant != gameVariant_t::JK3SP && variant != gameVariant_t::JK3MP ) {
+		return false;
+	}
+	static const char *const specials[] = { "BOTH_ROLL_STAB",
+											"BOTH_BUTTERFLY_FL1",
+											"BOTH_BUTTERFLY_FR1",
+											"BOTH_JUMPATTACK6",
+											"BOTH_JUMPATTACK7",
+											"BOTH_SPINATTACK6",
+											"BOTH_SPINATTACK7",
+											"BOTH_FORCELONGLEAP_ATTACK",
+											"BOTH_VS_ATR_S",
+											"BOTH_VS_ATL_S",
+											"BOTH_VT_ATR_S",
+											"BOTH_VT_ATL_S",
+											"BOTH_A7_KICK_F",
+											"BOTH_A7_KICK_B",
+											"BOTH_A7_KICK_R",
+											"BOTH_A7_KICK_L",
+											"BOTH_A7_KICK_S",
+											"BOTH_A7_KICK_BF",
+											"BOTH_A7_KICK_RL",
+											"BOTH_A7_KICK_F_AIR",
+											"BOTH_A7_KICK_B_AIR",
+											"BOTH_A7_KICK_R_AIR",
+											"BOTH_A7_KICK_L_AIR",
+											"BOTH_STABDOWN",
+											"BOTH_STABDOWN_STAFF",
+											"BOTH_STABDOWN_DUAL",
+											"BOTH_A6_SABERPROTECT",
+											"BOTH_A7_SOULCAL",
+											"BOTH_A1_SPECIAL",
+											"BOTH_A2_SPECIAL",
+											"BOTH_A3_SPECIAL",
+											"BOTH_FLIP_ATTACK7",
+											"BOTH_PULL_IMPALE_STAB",
+											"BOTH_PULL_IMPALE_SWING",
+											"BOTH_ALORA_SPIN_SLASH",
+											"BOTH_A6_FB",
+											"BOTH_A6_LR",
+											"BOTH_A7_HILT" };
+	for ( const char *clip : specials ) {
+		if ( !idStr::Icmp( name, clip ) ) {
+			return true;
+		}
+	}
+	if ( variant == gameVariant_t::JK3SP ) {
+		static const char *const campaign[] = {
+			"BOTH_HANG_ATTACK",		  "BOTH_LK_S_DL_S_SB_1_W",	"BOTH_LK_S_DL_T_SB_1_W",  "BOTH_LK_S_ST_S_SB_1_W",
+			"BOTH_LK_S_ST_T_SB_1_W",  "BOTH_LK_S_S_S_SB_1_W",	"BOTH_LK_S_S_T_SB_1_W",	  "BOTH_LK_DL_DL_S_SB_1_W",
+			"BOTH_LK_DL_DL_T_SB_1_W", "BOTH_LK_DL_ST_S_SB_1_W", "BOTH_LK_DL_ST_T_SB_1_W", "BOTH_LK_DL_S_S_SB_1_W",
+			"BOTH_LK_DL_S_T_SB_1_W",  "BOTH_LK_ST_DL_S_SB_1_W", "BOTH_LK_ST_DL_T_SB_1_W", "BOTH_LK_ST_ST_S_SB_1_W",
+			"BOTH_LK_ST_ST_T_SB_1_W", "BOTH_LK_ST_S_S_SB_1_W",	"BOTH_LK_ST_S_T_SB_1_W" };
+		for ( const char *clip : campaign ) {
+			if ( !idStr::Icmp( name, clip ) ) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 inline bool SpinningSaberAnim( const char *name ) {
 	static const char *const clips[] = {
 		"BOTH_T1_BR_BL",		   "BOTH_T1__R__L",			"BOTH_T1__R_BL",	   "BOTH_T1_TR_BL",

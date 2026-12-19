@@ -1,8 +1,59 @@
 #pragma once
+#include <string.h>
 #include "../movement/Wall.h"
 
 // Academy SP PM_CheckJump, PM_SaberAttackForMovement and G_TryingCartwheel.
 namespace jkx {
+// PM_CheckRollGetup tests lateral intent first for eligibility, then
+// gives the forward axis precedence even on a diagonal at rank zero.
+constexpr const char *RollGetupJK3( int fall, int forward, int right, int levitation ) {
+	if ( fall < 1 || fall > 5 || ( !right && ( !forward || levitation <= 0 ) ) ) {
+		return nullptr;
+	}
+	const bool front = fall == 3 || fall == 5;
+	if ( forward ) {
+		return forward > 0 ? ( front ? "BOTH_GETUP_FROLL_F" : "BOTH_GETUP_BROLL_F" )
+						   : ( front ? "BOTH_GETUP_FROLL_B" : "BOTH_GETUP_BROLL_B" );
+	}
+	return right > 0 ? ( front ? "BOTH_GETUP_FROLL_R" : "BOTH_GETUP_BROLL_R" )
+					 : ( front ? "BOTH_GETUP_FROLL_L" : "BOTH_GETUP_BROLL_L" );
+}
+
+struct rollCommandJK3_t {
+	int	 forward;
+	int	 right;
+	bool active;
+};
+
+// PM_CmdForRoll reads the torso timer for longitudinal motion and the
+// legs for sideways rolls. PM_AnimLength includes the last frame.
+inline rollCommandJK3_t CmdForRollJK3( const char *clip, int legs, int torso, int length ) {
+	if ( legs <= 0 ) {
+		return { };
+	}
+	if ( !strcmp( clip, "BOTH_LK_DL_ST_T_SB_1_L" ) ) {
+		return { legs < 3050 && legs > 550 ? -64 : 0, 0, true };
+	}
+	const bool front = !strcmp( clip, "BOTH_GETUP_FROLL_F" ) || !strcmp( clip, "BOTH_GETUP_FROLL_B" ) ||
+					   !strcmp( clip, "BOTH_GETUP_FROLL_L" ) || !strcmp( clip, "BOTH_GETUP_FROLL_R" );
+	if ( !front && strcmp( clip, "BOTH_GETUP_BROLL_F" ) && strcmp( clip, "BOTH_GETUP_BROLL_B" ) &&
+		 strcmp( clip, "BOTH_GETUP_BROLL_L" ) && strcmp( clip, "BOTH_GETUP_BROLL_R" ) ) {
+		return { };
+	}
+	const int elapsed = length - torso;
+	switch ( clip[ 17 ] ) {
+		case 'L':
+		case 'R':
+			return { 0, front && legs <= 250 ? 0 : clip[ 17 ] == 'R' ? 48 : -48, true };
+		case 'B':
+			return { torso > ( front ? 100 : 250 ) && elapsed >= ( front ? 200 : 350 ) ? -64 : 0, 0, true };
+		case 'F':
+			return { ( front ? torso > 100 : torso > 550 && elapsed >= 150 ) ? 64 : 0, 0, true };
+		default:
+			return { };
+	}
+}
+
 // Academy PM_Footsteps selects RUNBACK2 even with the staff.
 inline const char *SaberGaitJK3( int style, bool running, bool backward ) {
 	if ( running ) {

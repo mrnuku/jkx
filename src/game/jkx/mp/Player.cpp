@@ -1697,8 +1697,9 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 		}
 		gait.rolling	   = !idStr::Icmpn( legs, "BOTH_ROLL_", 10 );
 		const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
-		gait.busy		   = SpinningSaberMP( legs, academy ) ||
-							 jkx::SaberInSpecialAttack( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
+		gait.busy = SpinningSaberMP( legs, academy ) ||
+					jkx::SpecialAttackForVariant( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ),
+												  jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) );
 		gait.starting	   = false;
 		gait.paired		   = false;
 		gait.soulCal	   = 0;

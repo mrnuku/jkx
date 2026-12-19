@@ -2,6 +2,12 @@
 #include "../GameVariant.h"
 
 namespace jkx {
+// Academy PM_CanRollFromSoulCal in both campaign and multiplayer.
+// The callers verify the live staff kata before using the legs timer.
+constexpr bool CanRollFromSoulCal( int remaining ) {
+	return remaining > 250 && remaining < 700;
+}
+
 // PM_SetBounds and PM_CheckDuck use a box about a point 24 units above
 // the feet. Q4 measures both the top of the hull and the eye from the floor.
 constexpr bool MultiplayerBounds( gameVariant_t variant ) {

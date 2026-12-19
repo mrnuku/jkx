@@ -1,5 +1,6 @@
 #pragma once
 #include "../jk2mp/Movement.h"
+#include "../movement/Movement.h"
 
 namespace jkx {
 // PM_TryRoll uses the backwards-run flag for the sign. PmoveSingle
@@ -16,7 +17,7 @@ constexpr bool RollAllowedMP( bool academy, int slot, bool saber, bool melee, bo
 							  int soulCalRemaining ) {
 	// Outcast's !clientNum start veto really does single out slot zero.
 	const bool blocked = busy || ( starting && ( academy || slot == 0 ) );
-	const bool soulCal = academy && soulCalRemaining > 250 && soulCalRemaining < 700;
+	const bool soulCal = academy && CanRollFromSoulCal( soulCalRemaining );
 	return ( saber || ( academy && melee ) ) && ( !blocked || soulCal );
 }
 

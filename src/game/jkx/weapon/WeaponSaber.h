@@ -17,6 +17,7 @@ public:
 	bool RiderAttack( bool animal, const char *pose, bool attack, int rightMove, bool trace );
 	void EndRiderAttack( );
 	static void AdjustSaberAttackStates( idPlayer &player );
+	static bool CanRollFromSoulCal( idPlayer &player );
 	static bool RestrictsMovement( const idPlayer &player, const char *flag );
 	static bool UsingForceInFlight( const idPlayer &player );
 	bool GuardBolt( ) override;

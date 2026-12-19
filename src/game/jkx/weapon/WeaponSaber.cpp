@@ -8,9 +8,11 @@
 #include "SaberOffense.h"
 #include "JK2CombatPolicy.h"
 #include "SaberBlade.h"
+#include "ForceSpeed.h"
 #include "ForcePresentation.h"
 #include "WeaponSaber.h"
 #include "../jk3sp/weapon/SaberCombat.h"
+#include "../movement/Movement.h"
 #include "../jk3sp/Movement.h"
 #include "../sp/MovementSpeed.h"
 #include "../sp/script/ScriptAnimation.h"
@@ -260,25 +262,56 @@ static bool UpdateParryFall( idPlayer &player ) {
 	const jkx::gameVariant_t variant  = jkx::GameVariant( player.GetGameTitle( ), gameLocal.isMultiplayer );
 	const char				*name	  = legs.AnimFullName( );
 	const int				 special  = variant == jkx::gameVariant_t::JK3SP ? jkx::ReleaseFallJK3( name ) : 0;
-	if ( !interrupted && special ) {
-		deadline = legs.GetStartTime( ) + jkx::NominalAnimLength( animator, held );
-		if ( player.usercmd.upmove > 0 ) {
-			deadline -= jkx::ReleaseGetUpLeadJK3( special == 2 );
+	int						 fall	  = special;
+	for ( int i = 1; !fall && i <= 5; ++i ) {
+		if ( !idStr::Icmp( name, va( "BOTH_KNOCKDOWN%d", i ) ) ) {
+			fall = i;
+		}
+	}
+	const int levitation = player.spawnArgs.GetInt( "force_jump_level" );
+	if ( !interrupted && variant == jkx::gameVariant_t::JK3SP && fall ) {
+		// G_MinGetUpTime includes the extra four seconds in both the
+		// eligibility window and a staff knockdown's hold. A parry fall
+		// has no extra hold. Try the roll before looking for headroom.
+		const bool superBreak = special == 5;
+		if ( special ) {
+			deadline = legs.GetStartTime( ) + jkx::NominalAnimLength( animator, held );
+		} else if ( staff ) {
+			deadline += 4000;
+		}
+		const int lead = special ? jkx::ReleaseGetUpLeadJK3( special == 2 ) : 4000 + jkx::StaffGetUpLead( levitation );
+		if ( superBreak ) {
+			// G_CheckClampUcmd owns facing and input throughout this loss.
+			player.UpdateDeltaViewAngles( player.viewAngles );
+			player.usercmd.upmove = 0;
+		} else if ( gameLocal.time >= deadline - lead ) {
+			const char *roll =
+				jkx::RollGetupJK3( fall, player.usercmd.forwardmove, player.usercmd.rightmove, levitation );
+			const int	recovery = roll ? animator.GetAnim( roll ) : 0;
+			const float rate	 = jkx::GetTimeScaleMod( player );
+			if ( recovery && player.StartSaberAttackPose( recovery, 0, true, held ) ) {
+				player.spawnArgs.Delete( "staffFallPose" );
+				player.spawnArgs.SetInt( "parryFallPose", recovery );
+				jkx::SetScriptedPlaybackRate( animator, rate, true );
+				if ( player.usercmd.forwardmove ) {
+					player.StartSoundShader( declManager->FindSound( "jkx/jk2/force/jump" ), SND_CHANNEL_BODY, 0, false,
+											 NULL );
+				}
+				player.usercmd.forwardmove = 0;
+				player.usercmd.rightmove   = 0;
+				player.usercmd.upmove	   = 0;
+				player.usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
+				return true;
+			}
+			if ( player.usercmd.upmove > 0 ) {
+				deadline -= lead;
+			}
 		}
 	} else if ( staff ) {
-		// Academy G_MinGetUpTime permits an early jump request during the extra four second hold.
-		deadline +=
-			player.usercmd.upmove > 0 ? -jkx::StaffGetUpLead( player.spawnArgs.GetInt( "force_jump_level" ) ) : 4000;
+		deadline += player.usercmd.upmove > 0 ? -jkx::StaffGetUpLead( levitation ) : 4000;
 	}
 	if ( interrupted || gameLocal.time >= deadline ) {
 		player.spawnArgs.Delete( "staffFallPose" );
-		int fall = special;
-		for ( int i = 1; !fall && i <= 5; ++i ) {
-			if ( !idStr::Icmp( name, va( "BOTH_KNOCKDOWN%d", i ) ) ) {
-				fall = i;
-				break;
-			}
-		}
 		if ( !interrupted && fall ) {
 			idPhysics &physics = *player.GetPhysics( );
 			idBounds   bounds  = physics.GetBounds( );

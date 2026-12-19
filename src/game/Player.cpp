@@ -14,6 +14,7 @@
 #include "jkx/sp/Roll.h"
 #include "jkx/sp/Commands.h"
 #include "jkx/sp/LookEnemy.h"
+#include "jkx/gamesys/Animation.h"
 #include "jkx/jk3sp/Movement.h"
 #include "jkx/sp/MovementSpeed.h"
 #include "jkx/movement/Movement.h"
@@ -13448,11 +13449,12 @@ void idPlayer::Move( void ) {
 											   physicsObj.HasWalkableSupport( ), spawnArgs.GetInt( "last_ground" ),
 											   spawnArgs.GetInt( "jump_pose_end" ) };
 	const bool				   campaign	   = movement.Campaign( );
-	const bool				   interrupted =
+	const bool				   soulCal	   = movement.Academy( ) && jkxWeaponSaber::CanRollFromSoulCal( *this );
+	const bool				   movementLocked =
 		campaign && ( CampaignControl( *this ).Locked( ) ||
-					  ( movement.Academy( ) &&
-						( !CanUseJK2Force( this ) || jkxSaberMoveController::IsPaired( this ) || pfl.objectiveFailed ||
-						  influenceActive == INFLUENCE_LEVEL2 || legsAnim.Disabled( ) ) ) );
+					  ( movement.Academy( ) && ( !CanUseJK2Force( this ) || jkxSaberMoveController::IsPaired( this ) ||
+												 pfl.objectiveFailed || influenceActive == INFLUENCE_LEVEL2 ) ) );
+	const bool interrupted = movementLocked || ( movement.Academy( ) && legsAnim.Disabled( ) );
 	// Do not retain a wall attachment when a script or water takes movement.
 	if ( movement.Academy( ) && spawnArgs.FindKey( "wall_direction" ) &&
 		 ( interrupted || noclip || spectating || health <= 0 || IsInVehicle( ) || physicsObj.OnLadder( ) ||
@@ -13558,19 +13560,15 @@ void idPlayer::Move( void ) {
 		networkPlayer->BeginMove( physicsObj, moveInput );
 	}
 	bool	   landingRoll = false;
-	const bool rollAllowed = campaign && !interrupted && !jkxWeaponSaber::RestrictsMovement( *this, "no_rolls" ) &&
-							 pm_thirdPerson.GetBool( ) && !zoomed && !noclip && !spectating && health > 0 &&
-							 !IsInVehicle( ) && !gameLocal.inCinematic && gameLocal.GetCamera( ) == NULL &&
-							 privateCameraView == NULL && !pfl.objectiveFailed && influenceActive != INFLUENCE_LEVEL2 &&
-							 !spawnArgs.GetBool( "script_player_locked" ) && !torsoAnim.Disabled( );
+	const bool rollAllowed = campaign && !movementLocked && ( !interrupted || soulCal ) &&
+							 !jkxWeaponSaber::RestrictsMovement( *this, "no_rolls" ) && pm_thirdPerson.GetBool( ) &&
+							 !zoomed && !noclip && !spectating && health > 0 && !IsInVehicle( ) &&
+							 !gameLocal.inCinematic && gameLocal.GetCamera( ) == NULL && privateCameraView == NULL &&
+							 !pfl.objectiveFailed && influenceActive != INFLUENCE_LEVEL2 &&
+							 !spawnArgs.GetBool( "script_player_locked" ) && ( !torsoAnim.Disabled( ) || soulCal );
 	if ( campaign ) {
-		const bool crouch = usercmd.upmove < 0;
 		if ( !rollAllowed ) {
 			spawnArgs.Delete( "roll_until" );
-		} else if ( wasGrounded && crouch && !physicsObj.IsCrouching( ) &&
-					RunningForRoll( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ), movement.Academy( ) ) &&
-					gameLocal.time >= spawnArgs.GetInt( "roll_until" ) ) {
-			TryRoll( *this, physicsObj, animator, usercmd, viewAngles, spawnArgs, movement.Academy( ) );
 		}
 		if ( gameLocal.time < spawnArgs.GetInt( "roll_until" ) ) {
 			// Raven sets ps.speed to 400 for a roll and caps crouched ground movement at half speed.
@@ -13581,9 +13579,31 @@ void idPlayer::Move( void ) {
 			const signed char right[]	= { 0, 0, -127, 127 };
 			moveInput.forwardmove		= forward[ direction ];
 			moveInput.rightmove			= right[ direction ];
-			moveInput.upmove			= -127;
+			// PM_CmdForRoll leaves upmove neutral. PlayerPosture owns the low hull.
+			moveInput.upmove = 0;
 		}
 	}
+	if ( movement.Academy( ) && !movementLocked && spawnArgs.GetInt( "parryFallPose" ) ) {
+		const idAnimBlend &legs	 = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
+		const idAnimBlend &torso = *animator.CurrentAnim( ANIMCHANNEL_TORSO );
+		const int		   pose	 = spawnArgs.GetInt( "parryFallPose" );
+		if ( legs.AnimNum( ) == pose && torso.AnimNum( ) == pose && legs.GetStartTime( ) < gameLocal.time ) {
+			const int					length	  = jkx::NominalAnimLength( animator, pose );
+			const char				   *name	  = legs.AnimFullName( );
+			const int					remaining = !idStr::Icmp( name, "BOTH_LK_DL_ST_T_SB_1_L" )
+														? legs.GetStartTime( ) + length - gameLocal.time
+														: legs.GetEndTime( ) - gameLocal.time;
+			const jkx::rollCommandJK3_t cmd =
+				jkx::CmdForRollJK3( name, remaining, torso.GetEndTime( ) - gameLocal.time, length );
+			if ( cmd.active ) {
+				physicsObj.SetSpeed( 400.0f, 200.0f );
+				moveInput.forwardmove = static_cast<signed char>( cmd.forward );
+				moveInput.rightmove	  = static_cast<signed char>( cmd.right );
+				moveInput.upmove	  = 0;
+			}
+		}
+	}
+	// Damage reactions can still suppress attacks during the forced movement.
 	if ( campaign && health > 0 && gameLocal.time < spawnArgs.GetInt( "sonicPainUntil" ) ) {
 		usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
 		moveInput.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
@@ -13698,12 +13718,19 @@ void idPlayer::Move( void ) {
 		} else if ( grounded && !spawnArgs.GetBool( "shallow_step" ) ) {
 			const int direction = JK2MoveDirectionIndex( spawnArgs, "air_direction" );
 			jkx::LandFromJump( *this, direction );
-			if ( rollAllowed && physicsObj.IsCrouching( ) && usercmd.upmove < 0 &&
-				 gameLocal.time >= spawnArgs.GetInt( "roll_until" ) &&
-				 gameLocal.time - spawnArgs.GetInt( "last_ground" ) > 500 ) {
+			if ( rollAllowed && gameLocal.time >= spawnArgs.GetInt( "roll_until" ) &&
+				 jkx::RollLanding( physicsObj.IsCrouching( ), gameLocal.time - spawnArgs.GetInt( "last_ground" ) ) ) {
 				landingRoll =
-					TryRoll( *this, physicsObj, animator, usercmd, viewAngles, spawnArgs, movement.Academy( ) );
+					TryRoll( *this, physicsObj, animator, usercmd, viewAngles, spawnArgs, movement.variant, soulCal );
 			}
+		}
+		// PM_Footsteps accepts a running roll after walking and ducking.
+		// G_CheckClampUcmd supplies the forced direction on the next command.
+		if ( rollAllowed && wasGrounded && grounded && physicsObj.IsCrouching( ) &&
+			 gameLocal.time >= spawnArgs.GetInt( "roll_until" ) &&
+			 ( soulCal ||
+			   RunningForRoll( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ), movement.Academy( ) ) ) ) {
+			TryRoll( *this, physicsObj, animator, usercmd, viewAngles, spawnArgs, movement.variant, soulCal );
 		}
 	}
 
