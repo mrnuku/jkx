@@ -119,6 +119,23 @@ inline const char *LandingClipMP( landingMP_t landing ) {
 	}
 }
 
+// Outcast PM_SetAnimFinal samples FP_SPEED when accepting the pose. A
+// replacement cast can have started already by the next snapshot. Match
+// this admission only, never infer it from the latest Force deadlines.
+struct speedJumpJK2MP_t {
+	int		   life	 = 0;
+	int		   start = 0;
+	jumpMove_t move	 = jumpMove_t::None;
+
+	constexpr bool Matches( int actorLife, int time, jumpMove_t request ) const {
+		return request != jumpMove_t::None && life == actorLife && start == time && move == request;
+	}
+};
+
+constexpr int JumpLegHoldMP( int duration, bool speedAdmission ) {
+	return speedAdmission ? static_cast<int>( duration / 1.7 ) : duration;
+}
+
 // Animation ownership only. Touchdown clears movement prediction immediately,
 // but PM_ForceLegsAnim cannot replace a live special jump with a normal landing.
 struct jumpPoseMP_t {

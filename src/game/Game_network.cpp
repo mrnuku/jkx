@@ -745,11 +745,12 @@ void idGameLocal::ServerWriteInitialReliableMessages( int clientNum ) {
 		static_cast<idPlayer *>( entities[i] )->WriteAirReadoutMessage( outMsg, true );
 		networkSystem->ServerSendReliableMessage( clientNum, outMsg );
 		// Instance events have no saved-event list. Only a joining peer in
-		// the actor's current arena needs its unfinished idle variation.
+		// the actor's current arena needs its unfinished pose admission.
 		if ( clientNum >= 0 && clientNum < MAX_CLIENTS && entities[ clientNum ] &&
 			 entities[ i ]->IsType( jkxMultiplayerPlayer::Type ) &&
 			 entities[ i ]->GetInstance( ) == entities[ clientNum ]->GetInstance( ) &&
-			 static_cast<jkxMultiplayerPlayer *>( entities[ i ] )->WriteInitialIdlePoseJK3( outMsg ) ) {
+			 ( static_cast<jkxMultiplayerPlayer *>( entities[ i ] )->WriteInitialIdlePoseJK3( outMsg ) ||
+			   static_cast<jkxMultiplayerPlayer *>( entities[ i ] )->WriteInitialSpeedJumpJK2( outMsg ) ) ) {
 			networkSystem->ServerSendReliableMessage( clientNum, outMsg );
 		}
 	}

@@ -407,6 +407,10 @@ void idPlayer::UpdateAnimState( ) {
 		if ( torsoChannel ? script.upper : script.lower ) {
 			continue;
 		}
+		if ( torsoChannel && networkPlayer && !airClip && !handPose && !firing && !usePose && !thermalReady &&
+			 networkPlayer->KeepSpeedJumpTorso( animator.CurrentAnim( channel )->AnimFullName( ) ) ) {
+			continue;
+		}
 		// PM_ForceLegsAnim leaves the independent torso alone. Do not copy
 		// the default legs pointer back over it when no weapon pose was selected.
 		if ( torsoChannel && airClip && legsOnly && torso == airClip ) {

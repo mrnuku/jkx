@@ -2046,3 +2046,9 @@ Release module 0DBE237AAFDB matched the linked build and both staged copies. All
 Yavin1b replayed the voice and blade frame probes and five gesture commands, including dual and staff. Female Jaden's sampled numbered requests resolved no sample. On Pit, controlled Tavion kept her first start at 3264 ms and the Academy cultist at 6880 ms. Both held BOTH_GESTURE1 through a second request, then released to idle. Kyle stayed in BOTH_STAND2. The cultist issued one numbered taunt request, variant 2. Pit2 repeated Kyle's gesture without extending it and sheathed on victory. Muted traces establish sample selection only.
 
 The Academy MP rule covers admission and pose selection. Retain the [earlier delayed onset and successful repeat](#gesture-recovery-and-repeat) as separate networking evidence. Duel audio and specialist rig coverage are independent of player frame bindings.
+
+### Speed on multiplayer jump admission
+
+In 85f5846 PM_SetAnimFinal divides the admitted leg hold by 1.7 under Speed. The torso can keep its own full interval. PM_CheckJump compares the remaining leg timer with the original duration when testing a wall dismount. Academy MP applies its gait filter and keeps the original jump hold.
+
+Outcast's active Force deadline in the latest snapshot cannot establish that earlier decision. The server sends a nine-byte reliable event for accelerated starts with lifetime, start and move under the existing spawn envelope. A same-arena join receives only a still-active start. An earlier event can remain relevant during dismount. Prediction maintains its own guess and drops it before replay. No snapshot field or existing event number changes. Impaired arrival, mid-jump join and SP camera effects remain separate checks.
