@@ -750,7 +750,8 @@ void idGameLocal::ServerWriteInitialReliableMessages( int clientNum ) {
 			 entities[ i ]->IsType( jkxMultiplayerPlayer::Type ) &&
 			 entities[ i ]->GetInstance( ) == entities[ clientNum ]->GetInstance( ) ) {
 			jkxMultiplayerPlayer *actor = static_cast<jkxMultiplayerPlayer *>( entities[ i ] );
-			if ( actor->WriteInitialIdlePoseJK3( outMsg ) || actor->WriteInitialSpeedJumpJK2( outMsg ) ) {
+			if ( actor->WriteInitialDeathPose( outMsg ) || actor->WriteInitialIdlePoseJK3( outMsg ) ||
+				 actor->WriteInitialSpeedJumpJK2( outMsg ) ) {
 				networkSystem->ServerSendReliableMessage( clientNum, outMsg );
 			}
 			if ( actor->WriteInitialLookJK3( outMsg ) ) {

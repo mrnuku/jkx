@@ -704,6 +704,14 @@ constexpr bool CheckCampaignControl( ) {
 		   !jkx::CampaignControl( jkx::gameVariant_t::JK3MP, 1, true, 100, 101, 101 ).Locked( );
 }
 
+#include "src/game/jkx/sp/UserInfo.h"
+static_assert( jkx::CampaignHandicap( -1 ) == 100 && jkx::CampaignHandicap( 0 ) == 100 );
+static_assert( jkx::CampaignHandicap( 1 ) == 1 && jkx::CampaignHandicap( 100 ) == 100 );
+static_assert( jkx::CampaignHandicap( 101 ) == 100 );
+static_assert( jkx::CampaignSpawnHealth( 17, false, false, 0 ) == 17 );
+static_assert( jkx::CampaignSpawnHealth( 73, false, true, 21 ) == 21 );
+static_assert( jkx::CampaignSpawnHealth( 73, true, true, 21 ) == 73 );
+
 static_assert( CheckCampaignControl( ) );
 static_assert( jkx::SpawnCommandSP( 0, true ) == jkx::spawnCommand_t::Keep );
 static_assert( jkx::SpawnCommandSP( -1, false ) == jkx::spawnCommand_t::Keep );
@@ -1408,6 +1416,30 @@ constexpr bool TestInitialIdlePoseJK3MP( ) {
 }
 
 static_assert( TestInitialIdlePoseJK3MP( ) );
+
+constexpr bool InitialDeathPoseMP( ) {
+	jkx::deathPose_t academy;
+	academy.Initial( true, 0, 3, 26, 550, 520 );
+	academy.Initial( true, 0, 3, 9, 550, 551 );
+	academy.Initial( true, 0, 3, 17, 550, 415 );
+	if ( academy.Consume( 2, true ) || academy.Consume( 3, false ) || academy.Consume( 3, true ) != 17 ||
+		 academy.time != 415 || academy.Consume( 3, true ) ) {
+		return false;
+	}
+	jkx::deathPose_t outcast;
+	outcast.Queue( 4, 4, 1, 810, true );
+	if ( outcast.Consume( 4, true ) != 1 || outcast.Initial( false, 4, 4, 5, 800, 700 ) ||
+		 !outcast.Initial( false, 4, 4, 1, 800, 700 ) || outcast.Initial( false, 4, 4, 1, 800, 600 ) ||
+		 outcast.time != 700 || outcast.Consume( 4, true ) ) {
+		return false;
+	}
+	outcast.Initial( false, 6, 5, 1, 1500, 1100 );
+	outcast.Initial( false, 6, 6, 1, 1600, 1400 );
+	outcast.Queue( 6, 6, 1, 1610, true );
+	return outcast.time == 1400 && outcast.Consume( 6, true ) == 1 && !outcast.fallback;
+}
+
+static_assert( InitialDeathPoseMP( ) );
 
 constexpr bool TestDeathPoses( ) {
 	jkx::deathPose_t pending;

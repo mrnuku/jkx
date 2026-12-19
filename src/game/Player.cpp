@@ -13,6 +13,7 @@
 #include "jkx/jk3sp/MovementReset.h"
 #include "jkx/sp/Roll.h"
 #include "jkx/sp/Commands.h"
+#include "jkx/sp/UserInfo.h"
 #include "jkx/sp/LookEnemy.h"
 #include "jkx/gamesys/Animation.h"
 #include "jkx/jk3sp/Movement.h"
@@ -94,6 +95,19 @@ float idPlayer::MovementViewHeight( bool crouched ) {
 }
 
 static void SetPlayerTimeScale( const idPlayer &player, float wheelBlend );
+
+// SP's handicap sets maximum health. Q4's archived ui_handicap is an MP
+// damage multiplier and must never leak into a campaign or its saves.
+static idCVar campaignHandicap( "handicap", "100", CVAR_GAME | CVAR_INTEGER | CVAR_NOCHEAT,
+								"Jedi campaign maximum health (1-100)" );
+
+static void CampaignUserInfo( idPlayer &player ) {
+	const int maximum = jkx::CampaignHandicap( campaignHandicap.GetInteger( ) );
+	player.spawnArgs.SetInt( "campaign_handicap", campaignHandicap.GetInteger( ) );
+	player.spawnArgs.SetInt( "maxhealth", maximum );
+	player.inventory.maxHealth = maximum;
+	campaignHandicap.ClearModified( );
+}
 
 static bool IsJK2ForceWorld( ) {
 	return idPlayer::UsesJediMovementBounds( );
@@ -3020,7 +3034,7 @@ void idPlayer::Spawn( void ) {
 	// Skil levels
 	dynamicProtectionScale = 1.0f;
 	if ( !gameLocal.isMultiplayer ) {
-		if ( g_skill.GetInteger() < 2 ) {
+		if ( !IsJK2ForceWorld( ) && g_skill.GetInteger( ) < 2 ) {
 			if ( health < 25 ) {
 				health = 25;
 			}
@@ -3518,6 +3532,12 @@ void idPlayer::Restore( idRestoreGame *savefile ) {
 	}
 
 	inventory.Restore( savefile );
+	// Academy and OpenJK save the local cvar. Restore it alongside the saved inventory,
+	// without refilling either health or armor on load.
+	if ( !gameLocal.isMultiplayer && spawnArgs.FindKey( "campaign_handicap" ) ) {
+		campaignHandicap.SetInteger( spawnArgs.GetInt( "campaign_handicap" ) );
+		campaignHandicap.ClearModified( );
+	}
 	// openQ4: the objectives completed on this map, which the inventory does
 	// not save: CompleteObjective keeps their titles among spawnArgs.
 	for ( int done = 0; ; done++ ) {
@@ -4452,11 +4472,16 @@ void idPlayer::RestorePersistantInfo( void ) {
 		spawnArgs.SetInt( "openq4_playSeconds", 0 );
 	}
 
-	// Academy ClientSpawn refills shields after importing the previous level, unless
-	// the selected start requests KEEP_PREV. Outcast leaves initial grants to the map.
+	// Academy ClientSpawn refills health and shields after importing the previous
+	// level unless the start requests KEEP_PREV. Outcast keeps carried values.
 	if ( gameLocal.world != NULL && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
-		if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 && !spawnArgs.GetBool( "spawn_keep_prev" ) ) {
-			spawnArgs.SetInt( "armor", spawnArgs.GetInt( "maxhealth", "100" ) );
+		CampaignUserInfo( *this );
+		const bool refill = gameLocal.CampaignTitle( ) == jkx::GAME_JK3 && !spawnArgs.GetBool( "spawn_keep_prev" );
+		spawnArgs.SetInt( "health",
+						  jkx::CampaignSpawnHealth( inventory.maxHealth, refill, persistent.FindKey( "health" ) != NULL,
+													persistent.GetInt( "health" ) ) );
+		if ( refill ) {
+			spawnArgs.SetInt( "armor", inventory.maxHealth );
 		} else if ( persistent.FindKey( "armor" ) == NULL ) {
 			spawnArgs.SetInt( "armor", spawnArgs.GetInt( "start_armor" ) );
 		}
@@ -14441,6 +14466,10 @@ Called every tic for each player
 ==============
 */
 void idPlayer::Think( void ) {
+	if ( IsJK2ForceWorld( ) && campaignHandicap.IsModified( ) ) {
+		// A live change updates the cap only. ClientSpawn owns refills.
+		CampaignUserInfo( *this );
+	}
 	if ( IsJK2ForceWorld( ) && spawnArgs.FindKey( "anim_hold_until" ) ) {
 		UpdateScriptAnimation( );
 	}

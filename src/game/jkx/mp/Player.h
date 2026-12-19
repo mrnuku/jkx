@@ -113,6 +113,7 @@ public:
 	}
 
 	bool WriteInitialIdlePoseJK3( idBitMsg &msg );
+	bool WriteInitialDeathPose( idBitMsg &msg );
 	bool WriteInitialLookJK3( idBitMsg &msg );
 	bool CorrectMotionMP( );
 	void ApplyBodyPoseMP( bool aim, const idAngles &correction, float legTurn, int direction );
@@ -451,7 +452,8 @@ private:
 		EVENT_DUEL_TAUNT,
 		EVENT_IDLE_POSE,
 		EVENT_SPEED_JUMP,
-		EVENT_LOOK_TARGET
+		EVENT_LOOK_TARGET,
+		EVENT_INITIAL_DEATH_POSE
 	};
 
 	jkx::lookTargetJK3MP_t lookTarget;

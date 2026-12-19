@@ -584,6 +584,30 @@ int jkxMultiplayerPlayer::DeathAnimation( int pose ) const {
 	return jkx::NominalAnimLength( animator, anim ) > 0 ? anim : 0;
 }
 
+bool jkxMultiplayerPlayer::WriteInitialDeathPose( idBitMsg &msg ) {
+	if ( spectating || health > 0 || !pfl.dead || IsActiveAF( ) || spawnArgs.GetBool( "saber_hand_finisher" ) ||
+		 predicted.life != deathPose.life || !deathPose.consumed ) {
+		return false;
+	}
+	const int anim = DeathAnimation( deathPose.number );
+	if ( !anim || animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) != anim ) {
+		return false;
+	}
+	// The live Academy pose event is not retained. Date this envelope now
+	// so it cannot discard newer events in Q4's chronological queue.
+	msg.BeginWriting( );
+	msg.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
+	msg.WriteBits( gameLocal.GetSpawnId( this ), 32 );
+	msg.WriteByte( EVENT_INITIAL_DEATH_POSE );
+	msg.WriteLong( gameLocal.time );
+	msg.WriteBits( 9, idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
+	msg.WriteByteAlign( );
+	msg.WriteLong( deathPose.life );
+	msg.WriteByte( deathPose.number );
+	msg.WriteLong( deathPose.time );
+	return true;
+}
+
 void jkxMultiplayerPlayer::PresentDeathPose( ) {
 	const int pose = deathPose.Consume( predicted.life, pfl.dead && health <= 0 );
 	if ( !pose || spectating || IsActiveAF( ) || spawnArgs.GetBool( "saber_hand_finisher" ) ) {
@@ -720,6 +744,23 @@ bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitM
 				idlePose.Initial( predicted.life, life, pose, time, msg.ReadLong( ) );
 			} else {
 				idlePose.Queue( predicted.life, life, pose, time );
+			}
+		}
+		return true;
+	}
+	if ( event == EVENT_INITIAL_DEATH_POSE ) {
+		if ( msg.GetRemainingReadBits( ) == 72 ) {
+			const int life	= msg.ReadLong( );
+			const int pose	= msg.ReadByte( );
+			const int start = msg.ReadLong( );
+			if ( deathPose.Initial( GetGameTitle( ) == jkx::GAME_JK3, predicted.life, life, pose, time, start ) ) {
+				idAnimBlend *current = animator.CurrentAnim( ANIMCHANNEL_ALL );
+				if ( pfl.dead && health <= 0 && !spectating && !IsActiveAF( ) && current->AnimNum( ) &&
+					 current->AnimNum( ) == DeathAnimation( pose ) ) {
+					current->SetStartTime( Min( gameLocal.time, start ) );
+				}
+			} else {
+				PresentDeathPose( );
 			}
 		}
 		return true;
@@ -882,7 +923,7 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	const int snapshotTime = msg.ReadLong( );
 	if ( pfl.dead && health <= 0 ) {
 		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
-			deathPose.Queue( predicted.life, predicted.life, 1, snapshotTime );
+			deathPose.Queue( predicted.life, predicted.life, 1, snapshotTime, true );
 		}
 		PresentDeathPose( );
 	}
