@@ -2339,6 +2339,28 @@ static bool CheckRemoteSaber( ) {
 }
 
 static bool CheckAcademyTaunts( ) {
+	struct voice_t {
+		jkx::taunt_t command;
+		bool		 first;
+		const char	*bank[ 4 ];
+	};
+
+	const voice_t voices[] = { { jkx::TAUNT_TAUNT, true, { "anger" } },
+							   { jkx::TAUNT_TAUNT, false, { "taunt", "anger" } },
+							   { jkx::TAUNT_FLOURISH, true, { "deflect", "gloat", "anger" } },
+							   { jkx::TAUNT_FLOURISH, false, { "gloat", "deflect", "anger" } },
+							   { jkx::TAUNT_GLOAT, false, { "victory" } },
+							   { jkx::TAUNT_BOW, false, { nullptr } },
+							   { jkx::TAUNT_MEDITATE, false, { nullptr } } };
+	for ( const voice_t &voice : voices ) {
+		for ( int i = 0; i < 4; ++i ) {
+			const char *bank = jkx::DuelTauntBankJK3( voice.command, voice.first, i );
+			if ( bank ? !voice.bank[ i ] || strcmp( bank, voice.bank[ i ] ) : voice.bank[ i ] != nullptr ) {
+				return false;
+			}
+		}
+	}
+
 	struct choice_t {
 		jkx::taunt_t command;
 		bool		 saber;

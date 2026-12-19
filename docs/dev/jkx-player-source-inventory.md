@@ -2000,3 +2000,9 @@ The native `jk2-victory` conversion command resolves the WAV reference through t
 Compare Raven 85f5846 and d71d53e G_CheckClientIdle in the two campaign g_active.cpp files and Academy MP g_active.c. Outcast MP has no corresponding selector. The shared clip selector waits strictly more than five seconds. An interruption retains any later cooldown. The native converter binds named variants from the active model library. Outcast's missing STAND3 and STAND4 variations fail the same animation availability gate. Academy's STAND5 is outside its standing predicate.
 
 SP uses the existing serialized actor clock, current channels and third-person view. Academy MP uses server input, health plus armor, view movement and held actions. A life-tagged instance event carries only life and selection, with Q4's existing event timestamp driving playback on both channels. A late join can miss an already dispatched one-shot. Snapshot and save formats are unchanged.
+
+### Academy Duel voices
+
+Compare d71d53e and OpenJK codemp G_SetTauntAnim, CG_LoadClientInfo and EV_TAUNT. In Duel and Power Duel the native import resolves each of five three-slot voice groups independently, using that body and then the gender-specific directory. The server selects a numbered slot on an accepted request and broadcasts one sound. A missing slot follows the retry order for that command before the unnumbered taunt. Bow and meditation are silent. Model changes select the current voice path. Outcast and ordinary Academy FFA retain their existing plain cue.
+
+The SP client loads basic and combat sounds for Jaden. Both retail Jaden banks contain unnumbered taunt.mp3. The request for numbered speech can retry number one, without a plain cue fallback. Do not copy the Duel choice into campaign playback.

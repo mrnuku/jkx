@@ -92,6 +92,24 @@ def main():
                 raise ValueError(f"Incomplete Academy player mesh for {family}/{skin}")
             else:
                 extra.append(stem)
+        duel_sounds = Path("jkx/sound/jk3mp_duel.sndshd")
+        duel = generated(duel_sounds).read_text(encoding="ascii")
+        numbered = re.findall(r'^"(jk3mp/voice/\w+)/((?:anger|taunt|deflect|gloat|victory)[123])"\n'
+                              r'\{\n[^{}]+?\n(sound/jk3/mpbot/chars/\w+/misc/\w+\.wav)\n\}', duel, re.M)
+        voices_with_taunt = set(re.findall(r'"snd_taunt" "(jk3mp/voice/\w+)/taunt"', definitions + declarations))
+        slots = {(speaker, cue) for speaker, cue, _ in numbered}
+        if len(slots) != len(numbered) or len(slots) != duel.count('"jk3mp/voice/'):
+            raise ValueError("Invalid or duplicate Academy Duel voice")
+        for speaker, cue, sample in numbered:
+            if speaker not in voices_with_taunt or Path(sample).stem != cue or generated(Path("jkx") / sample).stat().st_size <= 44:
+                raise ValueError(f"Unbound Academy Duel voice {speaker}/{cue}")
+        for bank_name in ("anger", "taunt", "deflect", "gloat", "victory"):
+            for index in range(1, 4):
+                if ("jk3mp/voice/Kyle_Katarn", f"{bank_name}{index}") not in slots:
+                    raise ValueError(f"Missing Kyle Duel voice {bank_name}{index}")
+        print(f"Verified {len(slots)} numbered Duel cues across {len({s for s, _ in slots})} voices")
+        shaders += duel
+        files.add(duel_sounds)
         shaders += generated(player_sounds).read_text(encoding="ascii")
         files.update((players, player_sounds))
         print(f"Verified {len(extra)} additional skins and {sum(parts.values())} Jedi combinations")
