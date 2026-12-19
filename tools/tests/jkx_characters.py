@@ -66,8 +66,24 @@ def check_animation_sounds(body, role, bank):
             cues[clip] = events
     generic = [part for clip, events in cues.items() if not clip.startswith("BOTH_CIN_")
                for _, part, _ in events]
-    assert generic.count("upper") == 16 and generic.count("lower") == 62 + 1, (role, len(generic))
-    assert cues["death"] == cues["BOTH_DEATH1"] == [(14, "lower", "player/bodyfall_human")], role
+    trooper = role == "y1b_trooper_model"
+    reborn = role == "duelist_reborn_new_model"
+    assert generic.count("upper") == 16 + int(reborn), (role, generic.count("upper"))
+    assert generic.count("lower") == 63 + (12 if trooper else 0), (role, generic.count("lower"))
+    impact = "chars/stormtrooper/bodyfall_trooper" if trooper else "player/bodyfall_human"
+    assert cues["death"] == cues["BOTH_DEATH1"] == [(14, "lower", impact)], role
+    if trooper:
+        clank = "chars/stormtrooper/clank1"
+        deaths = [event for i in range(1, 26) for event in cues[f"BOTH_DEATH{i}"]]
+        assert len(deaths) == 41 and sum(shader == impact for _, _, shader in deaths) == 29
+        # idAnim groups commands by frame. The replacement bodyfall retains
+        # its base slot in the declaration, ahead of the four added clanks.
+        assert sorted(cues["BOTH_DEATH13"], key=lambda event: event[0]) == [
+            (13, "lower", clank), (18, "lower", clank), (34, "lower", impact),
+            (50, "lower", clank), (51, "lower", clank)]
+    if reborn:
+        assert cues["BOTH_GESTURE1"] == [(38, "upper", "chars/reborn1/misc/victory1")]
+    assert ("frame 7 sound_upper jk3/npc/tusken/anger" in body) == (role == "duelist_tusken_model"), role
     assert cues["BOTH_MELEE1"] == [(3, "upper", "weapons/melee/swing")], role
     assert cues["BOTH_KYLE_PA_2"] == [(1, "upper", "movers/objects/objecthit"),
                                       (50, "upper", "weapons/force/pull"),
@@ -100,9 +116,9 @@ def inventory():
             assert sample in shaders and (game / sample).stat().st_size > 44, sample
     bank = (game / "sound/jk3_anim.sndshd").read_text()
     shaders = re.findall(r"^jk3/anim/(\S+)$", bank, re.M)
-    assert len(shaders) == len(set(shaders)) == 17
+    assert len(shaders) == len(set(shaders)) == 20
     samples = re.findall(r"^sound/jk3/(\S+\.wav)$", bank, re.M)
-    assert len(samples) == len(set(samples)) == 25
+    assert len(samples) == len(set(samples)) == 31
     assert sum(sample.startswith("step_stone_step") for sample in samples) == 4
     for sample in samples:
         assert (game / "sound/jk3" / sample).stat().st_size > 44, sample
@@ -181,11 +197,18 @@ def inventory():
             if role in {"rosh_penin_model", "academy_reborn_model"}:
                 check_steps(body, role)
                 assert '"terrain_foot_placement" "1"' in text and '"ik_numLegs" "2"' in text, role
-            if role in {"rosh_penin_model", "academy_reborn_model"} or path.name == "jk3_intro.def":
+            if role in {"rosh_penin_model", "academy_reborn_model", "y1b_trooper_model", "duelist_reborn_new_model",
+                        "duelist_tusken_model", "duelist_tuskensniper_model"} or path.name == "jk3_intro.def":
                 check_animation_sounds(body, role, shaders)
             roles.add(role)
             meshes.add(mesh_path)
             clips.update(re.findall(r'anim \S+ "([^"]+)"', body))
+    if (game / "def/jk3_duelists.def").is_file():
+        assert {"duelist_reborn_new_model", "duelist_tusken_model", "duelist_tuskensniper_model"} <= roles
+        tusken = (game / "def/jk3_duelist_tusken.def").read_text()
+        sniper = (game / "def/jk3_duelist_tuskensniper.def").read_text()
+        assert (tusken + sniper).count("entityDef walk_ik/models/jk3/duelist_tusken.md5mesh") == 1
+        assert "jk3/npc/tusken/anger" in (game / "sound/jk3_tusken.sndshd").read_text()
     libraries = set()
     for mesh in meshes:
         binding = (game / mesh).with_suffix(".q3anims")

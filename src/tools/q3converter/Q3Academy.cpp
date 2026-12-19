@@ -757,11 +757,11 @@ bool Portraits( bool plan ) {
 }
 
 static bool HumanoidSteps( assetSet_t &assets, const idDict &frames, const idDict &library, idStr &output,
-						   int modelStart );
+						   int modelStart, const char *eventModel );
 
 bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &out, const idStrList *extras = NULL,
 			const idDict *gaits = NULL, bool infantry = false, bool armored = false,
-			const char *armoredAttack = "BOTH_ATTACK1" ) {
+			const char *armoredAttack = "BOTH_ATTACK1", const char *eventModel = "" ) {
 	const bool	cinematic = extras != NULL;
 	const bool	ceremony  = role.Find( "cin_academy1_" ) == 0;
 	const bool	family	  = actor.Find( "jedi_" ) == 0;
@@ -863,7 +863,7 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 			return false;
 		}
 		out += "{\nframe 2 ai_attack weapon rhand\n}\n";
-		if ( !HumanoidSteps( assets, frames, library, out, modelStart ) ) {
+		if ( !HumanoidSteps( assets, frames, library, out, modelStart, eventModel ) ) {
 			return false;
 		}
 		out += "}\n";
@@ -884,7 +884,7 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 				return false;
 			}
 		}
-		if ( !HumanoidSteps( assets, frames, library, out, modelStart ) ) {
+		if ( !HumanoidSteps( assets, frames, library, out, modelStart, eventModel ) ) {
 			return false;
 		}
 		if ( family ) {
@@ -1103,7 +1103,7 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 			return false;
 		}
 	}
-	if ( !HumanoidSteps( assets, frames, library, out, modelStart ) ) {
+	if ( !HumanoidSteps( assets, frames, library, out, modelStart, eventModel ) ) {
 		return false;
 	}
 	out += "}\n";
@@ -1228,6 +1228,20 @@ bool Animations( assetSet_t &assets, bool students, idStrList &clips, bool follo
 	const int	first	  = followup ? 10 : students ? 6 : 0;
 	const int	end		  = followup ? 13 : students ? 10 : 6;
 	return ReadSceneAnimations( assets, "yavin1", scripts + first, end - first, clips );
+}
+
+// G_ParseAnimationEvtFile registers extra events against the model, while
+// CG_PlayerAnimEvents compares modelOnly to NPC_type. A skin or mesh match
+// alone would give the Tusken sniper the staff wielder's taunt.
+static const char *const humanoidEventModels[] = { "stormtrooper", "reborn_new", "tusken" };
+
+static const char *AnimationEventModel( const char *npcType, const idStr &model ) {
+	for ( const char *name : humanoidEventModels ) {
+		if ( !idStr::Icmp( npcType, name ) && !model.Icmp( name ) ) {
+			return name;
+		}
+	}
+	return "";
 }
 
 #include "Q3Duelists.inl"
@@ -1363,10 +1377,73 @@ static bool ReadAnimationSounds( assetSet_t &assets, const char *path, idList<an
 	return true;
 }
 
+static bool AnimationSample( assetSet_t &assets, const animationSound_t &cue, int number, idStr &source ) {
+	source = cue.sample;
+	source.Replace( "%d", va( "%d", number ) );
+	assetReference_t entry;
+	if ( assets.Find( source, entry ) ) {
+		return true;
+	}
+	source.SetFileExtension( source.Right( 4 ) == ".wav" ? ".mp3" : ".wav" );
+	return assets.Find( source, entry );
+}
+
+static bool AddModelSounds( assetSet_t &assets, const char *model, idList<animationSound_t> &sounds ) {
+	idList<animationSound_t> overlay;
+	const idStr				 path = va( "models/players/%s/animevents.cfg", model );
+	if ( !ReadAnimationSounds( assets, path, overlay ) ) {
+		return false;
+	}
+	for ( int i = 0; i < overlay.Num( ); ++i ) {
+		animationSound_t &cue = overlay[ i ];
+		// The shipped hand-loss event names bodyfall1/2, absent from Academy.
+		// Leave unrelated gestures and the skeleton's own events intact.
+		idStr source;
+		int	  n = cue.first;
+		for ( ; n <= cue.last; ++n ) {
+			if ( !AnimationSample( assets, cue, n, source ) ) {
+				if ( !idStr::Icmp( model, "stormtrooper" ) && !cue.clip.Icmp( "BOTH_RIGHTHANDCHOPPEDOFF" ) ) {
+					common->Printf( "jkxQ3Convert: omitted optional %s %s event, missing %s sample %d\n", path.c_str( ),
+									cue.clip.c_str( ), cue.sample.c_str( ), n );
+					break;
+				}
+				common->Warning( "jkxQ3Convert: %s %s event missing %s sample %d", path.c_str( ), cue.clip.c_str( ),
+								 cue.sample.c_str( ), n );
+				break;
+			}
+		}
+		if ( n <= cue.last ) {
+			continue;
+		}
+		// The Tusken voice bank already owns this exact group.
+		if ( cue.sample == "sound/chars/tusken/misc/anger%d.wav" && cue.first == 1 && cue.last == 3 ) {
+			cue.shader = "jk3/npc/tusken/anger";
+		}
+		// Both fixed SOUND and CHAN_AUTO SOUNDCHAN map to a single native
+		// channel cue. Resolve the specific body impact before emitting it.
+		int slot = 0;
+		for ( ; slot < sounds.Num( ); ++slot ) {
+			const animationSound_t &base = sounds[ slot ];
+			if ( base.upper == cue.upper && base.offset == cue.offset && !base.clip.Icmp( cue.clip ) ) {
+				break;
+			}
+		}
+		if ( slot < sounds.Num( ) ) {
+			sounds[ slot ] = cue;
+		} else {
+			sounds.Append( cue );
+		}
+	}
+	return true;
+}
+
 static bool BindAnimationSounds( assetSet_t &assets, const idDict &frames, const idStr &output, int modelStart,
-								 idDict &commands ) {
+								 idDict &commands, const char *eventModel ) {
 	idList<animationSound_t> sounds;
 	if ( !ReadAnimationSounds( assets, "models/players/_humanoid/animevents.cfg", sounds ) ) {
+		return false;
+	}
+	if ( *eventModel && !AddModelSounds( assets, eventModel, sounds ) ) {
 		return false;
 	}
 	const int	 generic = sounds.Num( );
@@ -1417,7 +1494,7 @@ static bool BindAnimationSounds( assetSet_t &assets, const idDict &frames, const
 // Academy's CG_PlayerFootsteps uses the authored side and impact strength, including
 // on acrobatics. The same model can expose BOTH_WALK1 and a root-motion walk alias.
 static bool HumanoidSteps( assetSet_t &assets, const idDict &frames, const idDict &library, idStr &output,
-						   int modelStart ) {
+						   int modelStart, const char *eventModel ) {
 	if ( !frames.GetNumKeyVals( ) ) {
 		return true;
 	}
@@ -1470,7 +1547,7 @@ static bool HumanoidSteps( assetSet_t &assets, const idDict &frames, const idDic
 	}
 	steps.Set( "walk", steps.GetString( "BOTH_WALK1" ) );
 	steps.Set( "run", steps.GetString( "BOTH_RUN1" ) );
-	if ( !BindAnimationSounds( assets, frames, output, modelStart, steps ) ) {
+	if ( !BindAnimationSounds( assets, frames, output, modelStart, steps, eventModel ) ) {
 		return false;
 	}
 	for ( int i = 0; i < steps.GetNumKeyVals( ); ++i ) {
@@ -1504,10 +1581,20 @@ static bool AnimationSounds( assetSet_t &assets, idStr &jobs ) {
 		 !ReadAnimationSounds( assets, "models/players/_humanoid_yavin1/animevents.cfg", sounds ) ) {
 		return false;
 	}
+	for ( const char *model : humanoidEventModels ) {
+		idList<animationSound_t> overlay;
+		if ( !AddModelSounds( assets, model, overlay ) ) {
+			return false;
+		}
+		sounds.Append( overlay );
+	}
 	idStr  shaders;
 	idDict banks;
 	for ( int i = 0; i < sounds.Num( ); ++i ) {
-		const animationSound_t &cue	  = sounds[ i ];
+		const animationSound_t &cue = sounds[ i ];
+		if ( cue.shader.Find( "jk3/npc/" ) == 0 ) {
+			continue;
+		}
 		const idStr				range = va( "%d %d", cue.first, cue.last );
 		if ( banks.FindKey( cue.shader ) ) {
 			if ( range != banks.GetString( cue.shader ) ) {
@@ -1519,16 +1606,11 @@ static bool AnimationSounds( assetSet_t &assets, idStr &jobs ) {
 		banks.Set( cue.shader, range );
 		shaders += cue.shader + "\n{\nminDistance 40\nmaxDistance 600\n";
 		for ( int n = cue.first; n <= cue.last; ++n ) {
-			idStr source = cue.sample;
-			source.Replace( "%d", va( "%d", n ) );
-			assetReference_t entry;
-			if ( !assets.Find( source, entry ) ) {
-				source.SetFileExtension( source.Right( 4 ) == ".wav" ? ".mp3" : ".wav" );
-				if ( !assets.Find( source, entry ) ) {
-					common->Warning( "jkxQ3Convert: missing %s sample %d for %s", cue.sample.c_str( ), n,
-									 cue.clip.c_str( ) );
-					return false;
-				}
+			idStr source;
+			if ( !AnimationSample( assets, cue, n, source ) ) {
+				common->Warning( "jkxQ3Convert: missing %s sample %d for %s", cue.sample.c_str( ), n,
+								 cue.clip.c_str( ) );
+				return false;
 			}
 			idStr stem;
 			if ( source.Find( "sound/player/footsteps/stone_step" ) == 0 ) {
@@ -1907,7 +1989,12 @@ bool FollowupCast( assetSet_t &assets, bool plan ) {
 	idDict trooperGaits;
 	trooperGaits.Set( "walk", "models/jk3/y1b_trooper_walk.md5anim" );
 	trooperGaits.Set( "run", "models/jk3/y1b_trooper_run.md5anim" );
-	if ( !Actor( assets, "y1b_trooper", "y1b_trooper", out, NULL, &trooperGaits, true, true, "BOTH_ATTACK3" ) ) {
+	idList<assetReference_t> sources;
+	idDict					 profile;
+	if ( !assets.List( "ext_data/npcs", ".npc", sources, bspSettings_t( ), true ) ||
+		 !ReadActorProfile( assets, sources, "stormtrooper", profile ) ||
+		 !Actor( assets, "y1b_trooper", "y1b_trooper", out, NULL, &trooperGaits, true, true, "BOTH_ATTACK3",
+				 AnimationEventModel( "stormtrooper", profile.GetString( "playerModel" ) ) ) ) {
 		return false;
 	}
 	out += "entityDef academy_stormtrooper\n{\n\"inherit\" \"stormtrooper\"\n\"title\" \"jk3\"\n"

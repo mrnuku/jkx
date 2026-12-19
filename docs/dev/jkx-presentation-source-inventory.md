@@ -6338,3 +6338,9 @@ The staged F3A2A1E06E3E module matched both build outputs. Both titles completed
 CG_ActualLoadDeferredPlayers in 85f5846 and d71d53e replaces queued client appearances. Outcast keeps the placeholder below four million hunk bytes. Academy has no such limit and bypasses Siege. JKX preserves the live remote character when a replacement is cold and compatible. The local scoreboard queues work after ten visible frames. A new prediction frame rechecks the latest userinfo. This avoids drawing-time replacement and keeps server and local choices immediate.
 
 Two isolated clients on Pit MP and FFA2 with DLL B16479729ABD saw one deferred slot 1 and one drain each, via loaddeferred and scoreboard respectively. Morgan retained the 40560 ms clip clock and Tavion retained 53312 ms, each with six restored blends and a hand bind. The server and local owner never deferred. The initial Q4 body, bots and re-entry bind synchronously. Q4 lacks the Outcast hunk pool and JKX has no Raven server loaddefered command. Keep those differences open.
+
+### Model-specific Academy frame sounds
+
+Academy G_ParseAnimationEvtFile registers extra model events. CG_PlayerAnimEvents compares modelOnly to the actor type. The native converter therefore separates the Tusken and sniper declarations while keeping the same rig. The Reborn victory gesture and Tusken taunt do not propagate to unrelated actors. Trooper deaths replace 29 generic impacts and add 12 clanks. The hand-loss cue names absent samples and produces a diagnostic without substitution.
+
+Fresh player, duelist and Yavin1b cast conversion passed the character inventory over 114 roles and 55 meshes. BOTH_DEATH13 plays on frames 13, 18, 34, 50 and 51. The initial assertion read declaration order before checking how AddFrameCommand groups playback by frame. Stable frame ordering preserves same-frame precedence. No audio listening claim.

@@ -391,7 +391,8 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 		}
 		const idStr key	 = model + "/" + skin;
 		idStr		mesh = models.GetString( key );
-		if ( mesh.IsEmpty( ) ) {
+		const bool	newMesh = mesh.IsEmpty( );
+		if ( newMesh ) {
 			mesh = base ? "academy_reborn" : va( "duelist_%s", role );
 			models.Set( key, mesh );
 			if ( plan ) {
@@ -400,24 +401,31 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 						   model.c_str( ), skeleton.c_str( ), model.c_str( ), skin.c_str( ), mesh.c_str( ) );
 			}
 		}
-		const idStr bindingKey = va( "%s/%d/%d", mesh.c_str( ), walk, run );
+		const char *eventModel = AnimationEventModel( role, model );
+		const idStr bindingKey = va( "%s/%d/%d/%s", mesh.c_str( ), walk, run, eventModel );
 		idStr		binding	   = bindingsBySpeed.GetString( bindingKey );
 		if ( binding.IsEmpty( ) ) {
 			binding = base ? mesh : va( "duelist_%s", role );
 			bindingsBySpeed.Set( bindingKey, binding );
 			if ( !plan ) {
 				idStr bindings;
-				if ( !Actor( assets, binding, mesh, bindings, NULL, &gaits, infantry, armored ) ) {
+				if ( !Actor( assets, binding, mesh, bindings, NULL, &gaits, infantry, armored, "BOTH_ATTACK1",
+							 eventModel ) ) {
 					return false;
 				}
 				if ( base ) {
 					out += bindings;
 				} else {
 					const idStr path = "def/jk3_" + binding + ".def";
-					if ( !PublishWalkIKDefinition( "q3campaign/" + path, bindings ) ) {
+					// Animation commands belong to the declaration, but walk IK
+					// is keyed by mesh and must only be published once.
+					if ( newMesh ? !PublishWalkIKDefinition( "q3campaign/" + path, bindings )
+								 : !WriteText( path, bindings ) ) {
 						return false;
 					}
-					common->Printf( "jkxQ3Convert: campaign output %s\n", path.c_str( ) );
+					if ( newMesh ) {
+						common->Printf( "jkxQ3Convert: campaign output %s\n", path.c_str( ) );
+					}
 				}
 			}
 		}
