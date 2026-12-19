@@ -7,7 +7,11 @@
 #define IDI_ICON1 4001
 #define IDB_BITMAP_LOGO 4000
 
+#ifdef JKX_APPLICATION_ICON
+IDI_ICON1 ICON "..\\..\\..\\..\\assets\\icons\\jkx.ico"
+#else
 IDI_ICON1 ICON "..\\..\\..\\..\\assets\\icons\\quake4.ico"
+#endif
 IDB_BITMAP_LOGO BITMAP "..\\..\\..\\..\\assets\\splash\\quake4_rt_bitmap_4001.bmp"
 
 #define VER_FILEVERSION VERSION_MAJOR_RELEASE,VERSION_MINOR_RELEASE,VERSION_INTERNAL_BUILD,VERSION_BUILD_NUMBER

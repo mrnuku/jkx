@@ -2734,14 +2734,21 @@ if build_engine or build_games
 endif
 
 resource_compiler = find_program('rc', 'windres', required: false)
+application_icon = 'assets/icons/quake4.ico'
+icon_resource_args = []
+if get_option('build_jkx_mod') and host_system == 'windows'
+  application_icon = 'assets/icons/jkx.ico'
+  icon_resource_args = ['-DJKX_APPLICATION_ICON']
+endif
 openq4_version_resources = []
 if host_system == 'windows' and resource_compiler.found()
   windows_mod = import('windows')
   openq4_version_resources = windows_mod.compile_resources(
     'src/sys/win32/rc/openQ4Version.rc',
+    args: icon_resource_args,
     include_directories: [root_include_dir],
     depends: [generated_version_header],
-    depend_files: files('src/sys/AutoVersion.h', 'src/framework/licensee.h'),
+    depend_files: files('src/sys/AutoVersion.h', 'src/framework/licensee.h', application_icon),
   )
   openq4_engine_sources += openq4_version_resources
 endif
@@ -4499,7 +4506,7 @@ if host_system == 'windows' and host_cpu_family == 'x86_64'
 endif
 
 install_data(
-  'assets/icons/quake4.ico',
+  application_icon,
   install_dir: install_root_dir,
   rename: 'openQ4.ico',
 )
