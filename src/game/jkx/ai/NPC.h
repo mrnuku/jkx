@@ -24,6 +24,7 @@ bool InKnockdown( const idAnimBlend &legs, int now );
 
 class jkxNPC : public idAI {
 public:
+	static void StaffKnockdown( idActor &victim, const idVec3 &direction, bool force = false );
 	bool UpdateAnimationHold( );
 	bool BeginNavGoal( bool endWithIdle );
 	bool MovingWithUpperAnim( ) const;
@@ -80,7 +81,6 @@ protected:
 	void StandGuardWithoutLeader( );
 	bool AcademyBehavior( ) const;
 	static const char *ForwardGaitAlias( const char *clip );
-	static void StaffKnockdown( idActor &victim, const idVec3 &direction, bool force = false );
 	bool DoDormantTests( ) override;
 	virtual bool UsesDefaultSleep( ) const;
 	bool ActivateBehaviorSlot( const char *key );
