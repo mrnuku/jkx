@@ -8,9 +8,30 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/build"))
 from stage_jkx_windows import stage
+from stage_fast_install import ROOT_RUNTIME_PATTERNS, copy_matches, stage_jkx_entry_points
 
 
 class StageTest(unittest.TestCase):
+    def test_fast_install_uses_configured_names(self):
+        scratch = ROOT / ".tmp"
+        scratch.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=scratch) as work:
+            root = Path(work)
+            build = root / "build"
+            dest = root / "stage"
+            (build / "meson-info").mkdir(parents=True)
+            (root / "assets/icons").mkdir(parents=True)
+            (root / "assets/icons/jkx.ico").write_bytes(b"icon")
+            for role in ("client", "ded", "updater"):
+                (build / f"openQ4-{role}_x64.exe").write_bytes(role.encode())
+            config = build / "meson-info/intro-buildoptions.json"
+            config.write_text('[{"name":"build_jkx_mod","value":false}]', encoding="utf-8")
+            self.assertEqual(stage_jkx_entry_points(root, build, dest), ())
+            config.write_text('[{"name":"build_jkx_mod","value":true}]', encoding="utf-8")
+            excluded = stage_jkx_entry_points(root, build, dest)
+            copy_matches(build, dest, ROOT_RUNTIME_PATTERNS, excluded)
+            self.assertEqual({p.name for p in dest.iterdir()}, {"jkx.exe", "jkx-ded.exe", "jkx.ico"})
+
     def test_publish_and_refresh(self):
         scratch = ROOT / ".tmp"
         scratch.mkdir(exist_ok=True)
