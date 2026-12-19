@@ -473,6 +473,15 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	const bool				 academy = variant == jkx::gameVariant_t::JK3MP;
 	const bool				 duel	 = gameLocal.gameType == GAME_DUEL;
 	const bool predictionArsenal	 = gameLocal.world && gameLocal.world->spawnArgs.GetBool( "predictionArsenal" );
+	if ( predictionArsenal && definition ) {
+		// Academy's regular definition only grants starting weapons. Resolve
+		// fixture reserves from this title before RestoreInventory runs.
+		const char *prefix = "prediction_";
+		for ( const idKeyValue *entry = definition->MatchPrefix( prefix ); entry;
+			  entry					  = definition->MatchPrefix( prefix, entry ) ) {
+			spawnArgs.Set( entry->GetKey( ).c_str( ) + idStr::Length( prefix ), entry->GetValue( ) );
+		}
+	}
 	const bool arena =
 		( academy || variant == jkx::gameVariant_t::JK2MP ) &&
 		( gameLocal.gameType == GAME_DM || gameLocal.gameType == GAME_TDM || duel || gameLocal.gameType == GAME_CTF ) &&
