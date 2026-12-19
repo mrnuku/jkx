@@ -2308,3 +2308,11 @@ Release build at `de385948f`, LLVM 23.1.7. SHA-256 `3A37B0B715CF29D37EEBFC71EAB7
 [BodyLegClip](../../src/game/jkx/gamesys/PlayerAnimation.inl "idPlayer::BodyLegClip") uses [UseSaberGaitJK3MP](../../src/game/jkx/movement/Gait.h "UseSaberGaitJK3MP") for Academy MP only. Native network cvars deliver g_fixRunWalkAnims at join and on edits. The default retains the previous equipped-saber check. Legacy mode also admits a gun with stored active blade state. The shared stride, touchdown and saber gait consumers keep their existing direction and clip availability checks. No snapshot or save fields change.
 
 Release compilation passed. Four directional fixed and legacy cases and an FFA2 owner and observer check are queued for P8.
+
+### Campaign command order
+
+`player.command-sequence.sp.review1` · In both pinned Pmove implementations (Outcast 85f5846 and Academy d71d53e), the lean, saber and optics filters precede the respawn check. PM_Weapon runs before PM_Use. Both ClientThink_real callers process firing events before Use. OpenJK retains that sequence.
+
+[Think](../../src/game/Player.cpp "idPlayer::Think") now evaluates the filtered primary command. [UpdateWeapon](../../src/game/Player.cpp "idPlayer::UpdateWeapon") calls [CampaignUse](../../src/game/Player.cpp "idPlayer::CampaignUse") after combat even without an equipped weapon. A focused Q4 GUI or interactive entity can itself consume attack, so explicit Use takes priority there. Multiplayer retains its own command replay. This row concerns the human campaign input path. Vehicle commands and controlled NPC producers retain their separate dependencies.
+
+Release compilation passed. Pending P8 checks cover held primary, lean cancellation and repeated Use on both campaigns.

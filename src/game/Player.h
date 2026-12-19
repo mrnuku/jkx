@@ -1634,6 +1634,7 @@ private:
 
 	idUserInterface *		ActiveGui( void );
 
+	bool CampaignUse( void );
 	void					UpdateWeapon				( void );
 	void					UpdateSpectating			( void );
 	void					UpdateAir					( void );
