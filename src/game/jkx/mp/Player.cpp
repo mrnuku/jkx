@@ -404,6 +404,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	ClearBodyShot( spawnArgs );
 	stepCycle  = 0;
 	directionHistory = jkx::movementDirHistory_t( );
+	snapshotSaberSpeed = { };
 	stepMotion = NULL;
 	jumpPose = jkx::jumpPoseMP_t( );
 	spawnArgs.Delete( "roll_until" );
@@ -929,11 +930,15 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		gameLocal.Printf( "JKX_BLADE_PENDING slot=%d command=%d predicted=%d received=%d\n", entityNumber,
 						  processedCommandTime, bladeCommandTime, active );
 	}
+	snapshotSaberSpeed = { };
 	if ( msg.ReadBits( 1 ) ) {
 		jkxWeaponSaber *saber =
 			weapon && weapon->IsType( jkxWeaponSaber::Type ) ? static_cast<jkxWeaponSaber *>( weapon ) : NULL;
 		jkxWeaponSaber::ReadHeldMove( saber, msg, IsLocalClient( ) ? processedCommandTime : snapshotTime,
 									  IsLocalClient( ) && predicted.rejected.attack );
+		if ( slot != GetCurrentWeapon( ) || health <= 0 || spectating ) {
+			snapshotSaberSpeed = { };
+		}
 		if ( saber && IsLocalClient( ) && life == predicted.life && guardTime > previousGuard &&
 			 snapshotTime - guardTime < 500 && guardMove >= jkx::LS_PARRY_UP && guardMove <= jkx::LS_PARRY_LL ) {
 			saber->QueueNetworkGuard( static_cast<jkx::saberMoveName_t>( guardMove ), guardTime );
@@ -2452,6 +2457,17 @@ static bool SaberAttackMP( jkx::saberMoveName_t move, bool academy ) {
 		   ( academy && jkx::SaberInSpecialJK3MP( move ) );
 }
 
+static jkx::saberSpeedMP_t SaberSpeedMP( jkx::saberMoveName_t move, int start, int end, const char *legs,
+										 bool academy ) {
+	return { start, end, SaberAttackMP( move, academy ), legs && SpinningSaberMP( legs, academy ),
+			 move >= jkx::LS_T1_BR__R && move <= jkx::LS_T1_BL__L };
+}
+
+void jkxMultiplayerPlayer::RecordHeldSpeed( jkx::saberMoveName_t move, int style, int start, int end, bool both ) {
+	const idStr legs   = both ? jkxSaberMoveController::Clip( move, style ) : idStr( );
+	snapshotSaberSpeed = SaberSpeedMP( move, start, end, legs.c_str( ), GetGameTitle( ) == jkx::GAME_JK3 );
+}
+
 void jkxMultiplayerPlayer::AdjustClientSpeed( float &speed, float &crouchSpeed ) {
 	if ( spectating || health <= 0 || noclip || IsInVehicle( ) ) {
 		spawnArgs.Delete( "roll_until" );
@@ -2491,15 +2507,30 @@ void jkxMultiplayerPlayer::AdjustClientSpeed( float &speed, float &crouchSpeed )
 	}
 	movement.Force( backward && running && grounded, predicted.gripUntil > gameLocal.time, scale, scopeSlow,
 					predicted.grippedUntil > gameLocal.time );
+	const bool	replay = gameLocal.isClient && IsLocalClient( ) && !gameLocal.isNewFrame;
+	rollGait_t &gait   = rollGaits[ gameLocal.framenum % 256 ];
+	if ( !replay ) {
+		gait.saber = { };
+	}
 	if ( weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
-		const jkxSaberMoveController &moves = static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( );
-		// During command replay the renderer may already show a later attack.
-		if ( moves.StartTime( ) <= gameLocal.time && gameLocal.time < moves.EndTime( ) ) {
-			const jkx::saberMoveName_t move = moves.Current( );
-			const char				  *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
-			movement.Saber( SaberStyle( ), backward, SaberAttackMP( move, academy ), SpinningSaberMP( legs, academy ),
-							move >= jkx::LS_T1_BR__R && move <= jkx::LS_T1_BL__L );
+		jkx::saberSpeedMP_t held;
+		if ( replay ) {
+			const bool sameCommand = gait.frame == gameLocal.framenum && gait.life == predicted.life;
+			held = jkx::ReplaySaberSpeedMP( gameLocal.time, processedCommandTime, predicted.rejected.attack,
+											sameCommand, snapshotSaberSpeed, gait.saber );
+		} else {
+			const jkxSaberMoveController &moves = static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( );
+			if ( moves.StartTime( ) <= gameLocal.time && gameLocal.time < moves.EndTime( ) ) {
+				const char *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
+				held	   = SaberSpeedMP( moves.Current( ), moves.StartTime( ), moves.EndTime( ), legs, academy );
+				gait.saber = held;
+			}
 		}
+		if ( held.Active( gameLocal.time ) ) {
+			movement.Saber( SaberStyle( ), backward, held.attack, held.spinning, held.transition );
+		}
+	} else {
+		snapshotSaberSpeed = { };
 	}
 	if ( UpdateRoll( movement ) ) {
 		// PM_WalkMove excludes active rolls from the lowered hull speed cap.

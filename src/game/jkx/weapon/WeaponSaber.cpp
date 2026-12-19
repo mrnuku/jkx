@@ -1678,6 +1678,13 @@ void jkxWeaponSaber::ReadHeldMove( jkxWeaponSaber *saber, const idBitMsgDelta &m
 		 !jkx::HeldMoveAllowedMP( index, style, gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) ) {
 		return;
 	}
+	// A confirmed move may have already finished on the presentation
+	// clock but still affect the first unacknowledged movement commands.
+	if ( saber->owner->IsLocalClient( ) && saber->owner->IsType( jkxMultiplayerPlayer::Type ) &&
+		 index > jkx::LS_READY && start >= 0 && end > start ) {
+		static_cast<jkxMultiplayerPlayer *>( saber->owner )
+			->RecordHeldSpeed( static_cast<jkx::saberMoveName_t>( index ), style, start, end, both );
+	}
 	if ( saber->remoteWindupStart >= 0 && start == saber->remoteWindupStart && style == saber->moveStyle &&
 		 jkxSaberMoveController::Phase( static_cast<jkx::saberMoveName_t>( index ) ) ==
 			 jkxSaberMoveController::PHASE_START &&

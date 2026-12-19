@@ -1,6 +1,33 @@
 #pragma once
 
 namespace jkx {
+// Weapon animation advances on presentation frames. Retain the movement
+// decisions separately so that replay never starts a cut or rewinds a pose.
+struct saberSpeedMP_t {
+	int	 start		= 0;
+	int	 end		= 0;
+	bool attack		= false;
+	bool spinning	= false;
+	bool transition = false;
+
+	constexpr bool Active( int time ) const {
+		return start <= time && time < end;
+	}
+};
+
+constexpr saberSpeedMP_t ReplaySaberSpeedMP( int time, int processed, bool rejected, bool sameCommand,
+											 const saberSpeedMP_t &server, const saberSpeedMP_t &original ) {
+	if ( server.Active( time ) ) {
+		return server;
+	}
+	// A repeated server command advances simulation time without
+	// acknowledging a later local input. Preserve only unacknowledged cuts.
+	if ( sameCommand && !rejected && original.start > processed && original.Active( time ) ) {
+		return original;
+	}
+	return { };
+}
+
 // Both g_speed defaults are 250. BG_AdjustClientSpeed starts from
 // basespeed on every replay, never from a previously scaled result.
 struct speedMP_t {

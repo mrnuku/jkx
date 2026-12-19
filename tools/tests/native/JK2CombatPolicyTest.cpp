@@ -862,6 +862,23 @@ constexpr bool CheckClientSpeedMP( ) {
 }
 
 static_assert( CheckClientSpeedMP( ) );
+
+constexpr bool CheckSaberSpeedReplayMP( ) {
+	const jkx::saberSpeedMP_t cut{ 200, 400, true, false, false };
+	const jkx::saberSpeedMP_t corrected{ 180, 300, false, true, true };
+	const jkx::saberSpeedMP_t empty;
+	return jkx::ReplaySaberSpeedMP( 240, 160, false, true, empty, cut ).attack &&
+		   jkx::ReplaySaberSpeedMP( 240, 220, false, true, corrected, cut ).spinning &&
+		   !jkx::ReplaySaberSpeedMP( 240, 220, false, true, corrected, cut ).attack &&
+		   !jkx::ReplaySaberSpeedMP( 300, 220, false, true, corrected, cut ).Active( 300 ) &&
+		   !jkx::ReplaySaberSpeedMP( 240, 160, true, true, empty, cut ).attack &&
+		   !jkx::ReplaySaberSpeedMP( 240, 160, false, false, empty, cut ).attack &&
+		   !jkx::ReplaySaberSpeedMP( 240, 200, false, true, empty, cut ).attack &&
+		   !jkx::ReplaySaberSpeedMP( 190, 160, false, true, empty, cut ).attack &&
+		   !jkx::ReplaySaberSpeedMP( 400, 160, false, true, empty, cut ).attack;
+}
+
+static_assert( CheckSaberSpeedReplayMP( ) );
 #include "src/game/jkx/jk2mp/Scope.h"
 #include "src/game/jkx/mp/SaberStyle.h"
 #include "src/game/jkx/mp/SaberVisibility.h"
