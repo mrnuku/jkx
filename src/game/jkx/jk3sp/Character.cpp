@@ -97,6 +97,59 @@ void characterSelection_t::Apply( idEntity &actor ) const {
 					  voice.c_str( ), color.ToString( 0 ) );
 }
 
+void TauntSoundJK3( idActor &actor, taunt_t taunt, float &diversity ) {
+	// G_TauntSound selects the event before CG_TryPlayCustomSound checks
+	// the actor's bank. Even Jaden's missing numbered lines consume the
+	// family and variant draws. Gloat always requests victory.
+	if ( taunt == TAUNT_BOW || taunt == TAUNT_MEDITATE ) {
+		return;
+	}
+	const bool	first = taunt != TAUNT_GLOAT && gameLocal.random.RandomInt( 2 );
+	const char *bank  = TauntBankJK3( taunt, first );
+	if ( !bank ) {
+		return;
+	}
+	const int variant = 1 + gameLocal.random.RandomInt( 3 );
+	// CG_NewClientInfo registers only basic and combat sounds for
+	// players. Taunt, deflect and gloat belong to the NPC Jedi bank.
+	const bool registered =
+		!actor.IsType( idPlayer::Type ) || taunt == TAUNT_GLOAT || ( taunt == TAUNT_TAUNT && first );
+	const char	 *profile = actor.spawnArgs.GetString( "voice_profile" );
+	const idDict *voice =
+		registered && *profile ? gameLocal.FindEntityDefDict( va( "voice_%s", profile ), false ) : NULL;
+	const char			*name	  = voice ? voice->GetString( bank ) : "";
+	const idSoundShader *shader	  = *name ? declManager->FindSound( name, false ) : NULL;
+	int					 selected = -1;
+	if ( shader ) {
+		// CG_RegisterCustomSounds retries only the first numbered slot.
+		// The separate unnumbered taunt in the same shader is not a match.
+		const idStr wanted	 = va( "%s_%s%d", profile, bank, variant );
+		const idStr fallback = va( "%s_%s1", profile, bank );
+		for ( int i = 0; i < shader->GetNumSounds( ); ++i ) {
+			idStr sample = shader->GetSound( i );
+			sample.StripPath( );
+			sample.StripFileExtension( );
+			if ( !sample.Icmp( wanted ) ) {
+				selected = i;
+				break;
+			}
+			if ( !sample.Icmp( fallback ) ) {
+				selected = i;
+			}
+		}
+	}
+	if ( developer.GetBool( ) ) {
+		gameLocal.Printf( "JKX_TAUNT_VOICE actor=%s profile=%s bank=%s variant=%d sample=%d\n", actor.GetName( ),
+						  profile, bank, variant, selected );
+	}
+	if ( selected >= 0 ) {
+		const float previous = diversity;
+		diversity			 = ( selected + 0.5f ) / shader->GetNumSounds( );
+		actor.StartSoundShader( shader, SND_CHANNEL_VOICE, SSF_IS_VO, false, NULL );
+		diversity = previous;
+	}
+}
+
 void PlayAnimationVoice( idEntity &actor, const idStr &key, int chance ) {
 	// CG_TryPlayCustomSound uses the animated client, even during a paired
 	// attack. A missing custom sample must never borrow the player's voice.

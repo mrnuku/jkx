@@ -14,6 +14,21 @@ struct tauntAnim_t {
 	int			blades; // -1 extinguish, 0 unchanged, 1 ignite
 };
 
+// G_TauntSound and Duel's EV_TAUNT agree on the first family.
+// Only multiplayer retries another family when a sample is absent.
+constexpr const char *TauntBankJK3( taunt_t taunt, bool first ) {
+	switch ( taunt ) {
+		case TAUNT_TAUNT:
+			return first ? "anger" : "taunt";
+		case TAUNT_FLOURISH:
+			return first ? "deflect" : "gloat";
+		case TAUNT_GLOAT:
+			return "victory";
+		default:
+			return nullptr;
+	}
+}
+
 // Raven G_SetTauntAnim chooses the same clip and blade intent in both Academy
 // games. Movement admission, hand state and playback ownership differ.
 inline tauntAnim_t TauntAnimJK3( taunt_t taunt, bool saber, int style ) {

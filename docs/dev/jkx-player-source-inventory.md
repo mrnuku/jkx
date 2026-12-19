@@ -2028,3 +2028,7 @@ Academy MP `--idle-variation` on 5FFD651BA177 passed with a server and two clien
 ### Idle on late join
 
 Q4's instance event path does not retain prior idle notifications. At initial reliable delivery after the player spawn messages, send only a same-instance active Academy idle with both channels still on the selected clip. Keep the queue timestamp current and carry the original pose start in the optional initial message. The ordinary live event stays five bytes. Initial delivery uses nine bytes, with no change to the player snapshot. The fixture checks a join 4500 ms into a 7500 ms variation, rejection after interruption, a future timestamp and an older life.
+
+### Campaign voice selection
+
+At d71d53e the live command path calls G_SetTauntAnim and G_TauntSound. The old G_Taunt and G_Victory helper definitions have no active Academy console entry. Bow and meditation omit speech. The other poses select the family before the numbered request, even in the air. Duel and SP share the initial family only. The SP client retries number one, while Duel can switch groups. The actor's current profile supplies the shader and the numbered sample. The unnumbered Jaden taunt is ineligible. All 17 installed Academy saber definition files lack a gesture override.
