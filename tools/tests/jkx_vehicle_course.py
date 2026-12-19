@@ -1052,7 +1052,18 @@ def run(q4, family, restore, destroy, hud, fire, turbo=False):
         if restore and not re.search(r"loading a v.*?^drive \d+ ride .* turbo=[1-9]", log, re.S | re.M):
             raise RuntimeError("Missing restored boost")
         return
+    check_steps = (legacy or family == "walker" or animal) and not (restore or destroy or fire or hud)
+    if check_steps:
+        commands.insert(commands.index("openq4_testInput 2400 run forward 127"), "g_showFrameCmds 1")
     log = run_course(q4, label, commands)
+    if check_steps:
+        # Frame traces strip trailing digits. Tauntauns use the VT gait bank.
+        gait = "BOTH_VT_RUN_FWD" if animal else "BOTH_RUN"
+        contacts = re.findall(rf"framecmd: anim={gait} frame=(\d+) cmd=sound_lower", log)
+        expected = {"4", "14" if animal else "23"}
+        if set(contacts) != expected:
+            raise RuntimeError(f"Unexpected {gait} contacts on {family}: {contacts}")
+        print(family, "lower-channel movement cues", contacts)
     if speeder or animal:
         pose = "BOTH_VT_MOUNT_B" if animal else "BOTH_VS_MOUNTJUMP_L"
         boarding = re.findall(rf"boarding (\d+) ride {pose} until=(\d+)", log)
