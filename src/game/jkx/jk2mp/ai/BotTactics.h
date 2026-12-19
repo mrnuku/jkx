@@ -1,5 +1,6 @@
 #pragma once
 #include "../../mp/Charge.h"
+#include "../../mp/ForcePowers.h"
 
 // Raven ai_main.c. Slot numbers here are JKX inventory slots.
 namespace jkx {
@@ -46,8 +47,10 @@ constexpr bool ContinueCamping( int now, int until, bool visible, bool enabled, 
 	return enabled && !visible && until >= now && CanCampWithWeapon( weapon );
 }
 
-constexpr bool BotMayHeal( int health, int rank, int energy, bool enemy, bool camping ) {
-	return health < 50 && energy > 25 && ( rank > 1 || ( rank == 1 && !enemy && camping ) );
+// StandardBotAI requires a surplus even though casting accepts exact cost.
+constexpr bool BotMayHeal( bool academy, int health, int rank, int energy, bool enemy, bool camping ) {
+	const int cost = ForceHealCost( academy, rank );
+	return health < 50 && cost && energy > cost && ( rank > 1 || ( rank == 1 && !enemy && camping ) );
 }
 
 constexpr int WPFLAG_NOVIS		 = 0x400;

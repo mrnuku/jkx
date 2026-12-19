@@ -7,6 +7,11 @@ constexpr bool KeepGrip( bool academy, int rank, float distance, float dot, bool
 	return distance <= 256 && ( rank == 3 ? !academy || clear : dot > 0.9f && clear );
 }
 
+constexpr int ForceHealCost( bool academy, int rank ) {
+	constexpr int costJK3[] = { 0, 65, 60, 50 };
+	return rank >= 1 && rank <= 3 ? ( academy ? costJK3[ rank ] : 25 ) : 0;
+}
+
 // Raven reduced Academy's top-rank award from 50 to 25 for balance.
 // Both simulations pay the full rank cost even for a single missing point.
 // Only the server applies the returned health gain.
@@ -14,10 +19,9 @@ inline int ForceHeal( bool academy, int rank, int health, int maximum, int &ener
 	if ( rank < 1 || rank > 3 || health <= 0 || health >= maximum ) {
 		return 0;
 	}
-	constexpr int costJK3[] = { 0, 65, 60, 50 };
 	constexpr int healJK3[] = { 0, 5, 10, 25 };
 	constexpr int healJK2[] = { 0, 10, 25, 50 };
-	const int	  cost		= academy ? costJK3[ rank ] : 25;
+	const int	  cost		= ForceHealCost( academy, rank );
 	if ( energy < cost ) {
 		return 0;
 	}

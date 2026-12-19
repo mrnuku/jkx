@@ -173,7 +173,8 @@ static bool UseForce( jkxMultiplayerPlayer &self, jkxBot &state, bool facing, fl
 		impulse = 56;
 	} else if ( facing && distance < 256 && energy > 75 && ranks.GetInt( "force_pull_level" ) ) {
 		impulse = 55;
-	} else if ( jkx::BotMayHeal( self.health, ranks.GetInt( "force_heal_level" ), energy, state.targetId != -1,
+	} else if ( jkx::BotMayHeal( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP, self.health,
+								 ranks.GetInt( "force_heal_level" ), energy, state.targetId != -1,
 								 jkxBotRoute::IsCamping( self.entityNumber ) ) ) {
 		impulse = 57;
 	}
