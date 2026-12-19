@@ -61,7 +61,13 @@ def run(q4):
         if ledge:
             commands.extend(["echo CHECK_GAIT", "openq4_testInput 160 forward 127", "waitMsec 110", "testMission player1",
                              "waitMsec 150", "openq4_testInput 110 jump", "waitMsec 80", "testMission player1",
-                             "waitMsec 1200", "testMission player1", "remove jump_step"])
+                             "waitMsec 1200", "testMission player1"])
+            if name in ("shelf_high", "shelf_early"):
+                # The hull catches the edge with only the right foot over the step.
+                # Walk onto the flat top before checking the neutral stance.
+                commands.extend(["echo LEAVE_EDGE", "openq4_testInput 260 right 127",
+                                 "waitMsec 1300", "testMission player1"])
+            commands.append("remove jump_step")
         if wall and not break_wall:
             commands.append("remove jump_wall")
         commands.append(f"echo END_JUMP_{name}")
@@ -130,6 +136,10 @@ def run(q4):
         if name == "busy" and not any(l == "BOTH_FLIP_R" and t == "BOTH_ATTACK3" for l, t in poses):
             errors.append("busy weapon lost firing pose")
         if name.startswith("shelf"):
+            if name in ("shelf_high", "shelf_early"):
+                edge, _, flat = segment.partition("LEAVE_EDGE")
+                if "legsClip=LEGS_S1_RUP5" not in edge or "walkable=1 support=jump_step " not in flat:
+                    errors.append(name + " failed right-foot edge to flat support")
             if "support=jump_step " not in segment or not any(l == "BOTH_WALK1" for l, t in poses):
                 errors.append(name + " support or walk")
             if poses[-1][0] not in ("BOTH_STAND1", "BOTH_SABERSLOW_STANCE", "BOTH_STAND2", "BOTH_SABERFAST_STANCE"):

@@ -332,6 +332,19 @@ Count one status key per applicable variant and responsibility. The starting reg
 
 </details>
 
+#### P3–P5 dependency review after de385948f
+
+The same 57 responsibilities now have 186 implemented outcomes, 11 partial and three missing. Two Academy MP entries moved from the applicable denominator to inactive after review. The forceKickFlip writes are commented out and the G_LetGoOfWall callers require g_debugMelee. Neither counts as an implementation gain.
+
+| Phase | Before | JK2SP | JK2MP | JK3SP | JK3MP | Total |
+|---|---:|---:|---:|---:|---:|---:|
+| P3 commands and replay | 27/77 | 15/17 | 15/17 | 21/23 | 16/20 | 67/77 |
+| P4 contact and recovery | 50/71 | 18/18 | 16/17 | 18/18 | 16/16 | 68/69 |
+| P5 locomotion and feedback | 16/54 | 13/13 | 10/10 | 16/17 | 12/14 | 51/54 |
+| **Applicable outcomes** | **93/202** | **46/48** | **41/44** | **55/58** | **44/50** | **186/200** |
+
+Use [the outstanding input review](../jkx-player-source-inventory.md#p3-through-p5-remaining-inputs) when implementing controlled NPCs, vehicles, MP combat and bot inputs, object trajectories, Siege interactions or environmental weather. Keep the 14 dependencies open until the producer and consumer can run together. See [the qualification record](../jkx-player-source-inventory.md#p3-through-p5-integrated-checks) and [terrain conversion limits](../jkx-presentation-source-inventory.md#ground-contacts-and-listener-feedback). The ratio counts source implementation. Live checks cover selected commands, actors and maps.
+
 #### P0–P2 dependency review after d9cdc5bf1
 
 Compare the same 58 responsibilities at `a42d6a718` and the refreshed register. The 177 outcomes include three inactive branches. MP entity occupancy in both titles was reclassified inactive and Academy MP random crew remains inactive. The table excludes those three from both denominators. No implementation credit is assigned for a dependency.

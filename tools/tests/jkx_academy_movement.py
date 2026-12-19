@@ -153,7 +153,7 @@ def run(q4, selected):
     case("run", [(350, "run forward 127"), (150, "run forward 127 crouch")], "BOTH_ROLL_F")
     case("duck", [(180, "crouch")], "BOTH_CROUCH1IDLE")
     if selected and "duck_jump" in selected:
-        case("duck_jump", [(180, "crouch")], "BOTH_CROUCH1IDLE")
+        case("duck_jump", [(180, "crouch")], "BOTH_JUMP1")
     case("cart", [(160, "jump attack left 127")], "BOTH_CARTWHEEL_LEFT")
     case("aerial", [(160, "jump attack right 127")], "BOTH_ARIAL_RIGHT")
     case("staff_left", [(160, "jump attack left 127")], "BOTH_BUTTERFLY_LEFT")
@@ -229,10 +229,13 @@ def run(q4, selected):
             continue
         poses = re.findall(r"legsClip=(\w+) torsoClip=(\w+)", segment)
         samples = re.findall(r"testMissionJump: rank=(\d+) energy=(\d+) vz=([-\d.]+) walkable=(\d+)", segment)
-        if name == "duck" and "legsClip=BOTH_CROUCH1IDLE" not in segment.partition("DUCK_CLEARANCE")[2].split("testMissionObjective:")[0]:
+        if name in ("duck", "duck_jump") and "legsClip=BOTH_CROUCH1IDLE" not in segment.partition("DUCK_CLEARANCE")[2].split("testMissionObjective:")[0]:
             failed.append("ceiling")
         if name == "duck_jump":
             low = segment.partition("LOW_JUMP")[2].partition("LOW_END")[0]
+            if "legsClip=BOTH_JUMP1 torsoClip=BOTH_JUMP1" not in low or not re.search(
+                    r"testMissionJump: rank=3 energy=100 vz=[1-9][\d.]* walkable=0", low):
+                failed.append("duck_jump_takeoff")
             levels = [float(z) for z in re.findall(r"name=player1 health=.*?origin=\([^ ]+ [^ ]+ ([-.\d]+)\)", low)]
             # Floor Z=900, ceiling Z=950 and a 40-unit crouch hull.
             if not levels or not 902 < max(levels) <= 910.5:

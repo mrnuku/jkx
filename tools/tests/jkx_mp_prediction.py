@@ -2839,9 +2839,11 @@ def run(args):
             if args.landing:
                 # A shallow hop and a clear descent without directional flips,
                 # using the stock pistol to observe an independent torso.
+                # A 32 ms pulse can span three commands and clear 64 units
+                # with Academy levitation. Request one tick for the short hop.
                 (game / "actions.cfg").write_text(
                     "waitMsec 2000\necho PREDICT_START\n_impulse0\nwaitMsec 1600\n"
-                    'set in_movementProbe _moveUp\nwaitMsec 32\nset in_movementProbe ""\nwaitMsec 1500\n'
+                    'set in_movementProbe _moveUp\nwaitMsec 16\nset in_movementProbe ""\nwaitMsec 1500\n'
                     'set in_movementProbe _moveUp\nwaitMsec 320\nset in_movementProbe ""\nwaitMsec 2200\n'
                     # Academy stays aloft about 80 ms longer on this course.
                     'set in_movementProbe _moveUp\nwaitMsec 320\nset in_movementProbe ""\nwaitMsec %d\n'
