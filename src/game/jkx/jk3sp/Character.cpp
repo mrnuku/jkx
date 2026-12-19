@@ -3,6 +3,7 @@
 #pragma hdrstop
 #include "../../Game_local.h"
 #include "Character.h"
+#include "../../anim/Anim_Library.h"
 #include "../gamesys/Character.h"
 #include "MovementReset.h"
 
@@ -93,6 +94,31 @@ void characterSelection_t::Apply( idEntity &actor ) const {
 	charSex.SetString( sex );
 	gameLocal.Printf( "Academy character %s %s voice=%s tint=%s\n", args.GetString( "model" ), SkinName( ).c_str( ),
 					  voice.c_str( ), color.ToString( 0 ) );
+}
+
+void PlayAnimationVoice( idEntity &actor, const idStr &key, int chance ) {
+	// CG_TryPlayCustomSound uses the animated client, even during a paired
+	// attack. A missing custom sample must never borrow the player's voice.
+	if ( GameVariant( actor.GetGameTitle( ), gameLocal.isMultiplayer ) != gameVariant_t::JK3SP ) {
+		return;
+	}
+	const char *profile = actor.spawnArgs.GetString( "voice_profile" );
+	if ( !*profile ) {
+		return;
+	}
+	const idDict *voice	 = gameLocal.FindEntityDefDict( va( "voice_%s", profile ), false );
+	const char	 *shader = voice ? voice->GetString( key ) : "";
+	if ( !*shader || !AnimationVoiceAdmitted( chance, chance ? gameLocal.random.RandomInt( 100 ) : 0 ) ) {
+		return;
+	}
+	const idSoundShader *sample = declManager->FindSound( shader );
+	if ( developer.GetBool( ) && g_showFrameCmds.GetBool( ) && sample && actor.GetAnimator( ) ) {
+		const idAnimBlend *pose = actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO );
+		gameLocal.Printf( "JKX_FRAME_VOICE actor=%s profile=%s key=%s shader=%s torso=%s elapsed=%d step=%d\n",
+						  actor.GetName( ), profile, key.c_str( ), sample->GetName( ), pose->AnimFullName( ),
+						  gameLocal.time - pose->GetStartTime( ), gameLocal.time - gameLocal.previousTime );
+	}
+	actor.StartSoundShader( sample, SND_CHANNEL_ANY, 0, false, NULL );
 }
 
 const char *CharacterSound( const idEntity &actor, const char *name ) {

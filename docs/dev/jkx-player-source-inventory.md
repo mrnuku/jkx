@@ -1886,3 +1886,11 @@ SP PM_SetAnimFinal samples Speed at admission. A torso-only command leaves the l
 All six Jaden profiles passed replacement and restore. Changing from Twi'lek to human during the same walk preserved the leg clock. The normal and rank-two Speed periods were 1200 and 600 ms on Academy, 1296 and 648 ms on Outcast. The mixed-title run with DLL 172021737700 passed both NPC rate assertions, an independent player split, save/load, callback cancellation and the transitions through Kejim Post, Yavin1b, Pit and Pit2. Pit restored zero armor and Pit2 granted 100.
 
 Outcast and Academy rank-two Grip checks observed 86–92 airborne samples per peer. Only the Academy victim used BOTH_CHOKE3 on airborne legs. Under Outcast Lightning all three peers observed five distinct frames of the grip pose.
+
+### Academy actor frame voices
+
+G_ParseAnimationEvtFile registers 45 actor-relative SOUNDCHAN events in the humanoid library. CG_PlayerAnimEventDo asks the animated actor for its custom sound. The native converter now binds 41 upper and four lower commands, preserves the fixed choke1 and numbered variants, and emits separate Kyle and boss Kyle voice jobs. The native animator checks channel ownership and permits the final victim pain sample at 86 of 86 for a validated Raven clip. Zero probability means always, while a value of 30 admits draws 0 through 29. A missing actor sample stays silent.
+
+Kyle's miss and the PA_1 and PA_3 pairs account for 27 events. PA_2 accounts for 14 more but has no autonomous attack producer. Four are conditional hand-loss events. Saber swings and catches already have separate playback owners. The victory and showoff effect clips still lack a request path. These counts measure bindings, not audible playback.
+
+On the staged Release DLL 871DE19330BA, the inventory covered 114 roles, 55 meshes and 1,448 compatible animations. Both Jaden and Kyle voice pairs resolved. On Yavin1b, Kyle's miss produced land1 at 64 ms and PA_3 produced jump1 at 176 and 4,144 ms. Female Jaden's PA_3 choke requests arrived at 1,232, 1,904 and 2,704 ms. Her PA_1 terminal pain75 played at 2,976 ms. The initial fixture incorrectly required one occurrence per shader. It now matches every occurrence against the authored frames and checks the selected profile, clip and one-step timing. Muted traces establish requests, not audio quality.

@@ -1312,6 +1312,7 @@ struct animationSound_t {
 	int	  first;
 	int	  last;
 	bool  upper;
+	bool  voice;
 };
 
 static bool ReadAnimationSounds( assetSet_t &assets, const char *path, idList<animationSound_t> &sounds ) {
@@ -1345,10 +1346,14 @@ static bool ReadAnimationSounds( assetSet_t &assets, const char *path, idList<an
 		if ( ( channel && !lex.ReadToken( &bus ) ) || !lex.ReadToken( &name ) ) {
 			return false;
 		}
-		// Academy resolves * sounds from the actor's current voice. Saber cues and
-		// Tusken swings already have owners in the saber controller and StartStaffAttack.
-		if ( name == "*" || name.Find( "sound/weapons/saber/" ) == 0 ||
-			 name.Find( "sound/weapons/tusken_staff/swing" ) == 0 ) {
+		// CG_PlayerAnimEventDo resolves * sounds on the speaker at playback.
+		cue.voice = name == "*";
+		if ( cue.voice && !lex.ReadToken( &name ) ) {
+			return false;
+		}
+		// Saber cues and Tusken swings already have their own combat owners.
+		if ( !cue.voice &&
+			 ( name.Find( "sound/weapons/saber/" ) == 0 || name.Find( "sound/weapons/tusken_staff/swing" ) == 0 ) ) {
 			continue;
 		}
 		cue.sample			= name;
@@ -1363,8 +1368,10 @@ static bool ReadAnimationSounds( assetSet_t &assets, const char *path, idList<an
 		cue.first			  = lex.ParseInt( );
 		cue.last			  = lex.ParseInt( );
 		const int probability = lex.ParseInt( );
-		if ( lex.HadError( ) || ( channel && bus != "CHAN_AUTO" ) || probability != 0 ||
-			 cue.sample.Find( "sound/" ) != 0 || cue.sample.Find( ".." ) >= 0 || cue.sample.Find( "\\" ) >= 0 ||
+		if ( lex.HadError( ) || ( channel && bus != "CHAN_AUTO" ) ||
+			 ( probability != 0 && ( !cue.voice || probability != 30 ) ) ||
+			 ( cue.voice ? cue.sample.Find( "/" ) >= 0 : cue.sample.Find( "sound/" ) != 0 ) ||
+			 cue.sample.Find( ".." ) >= 0 || cue.sample.Find( "\\" ) >= 0 ||
 			 ( numbered ? cue.first < 1 || cue.last < cue.first || cue.last > 8 : cue.first != 0 || cue.last != 0 ) ) {
 			common->Warning( "jkxQ3Convert: unsupported sound in %s: %s", path, line.c_str( ) );
 			return false;
@@ -1372,7 +1379,14 @@ static bool ReadAnimationSounds( assetSet_t &assets, const char *path, idList<an
 		cue.shader = cue.sample;
 		cue.shader.StripFileExtension( );
 		cue.shader.Replace( "%d", "" );
-		cue.shader = "jk3/anim/" + cue.shader.Mid( 6, cue.shader.Length( ) - 6 );
+		if ( cue.voice ) {
+			if ( !idGameDirPolicy::IsPortableSegment( cue.shader ) ) {
+				return false;
+			}
+			cue.shader = va( "snd_jk3frame_%d_%s", probability, cue.shader.c_str( ) );
+		} else {
+			cue.shader = "jk3/anim/" + cue.shader.Mid( 6, cue.shader.Length( ) - 6 );
+		}
 		sounds.Append( cue );
 	}
 	return true;
@@ -1401,7 +1415,7 @@ static bool AddModelSounds( assetSet_t &assets, const char *model, idList<animat
 		// Leave unrelated gestures and the skeleton's own events intact.
 		idStr source;
 		int	  n = cue.first;
-		for ( ; n <= cue.last; ++n ) {
+		for ( ; !cue.voice && n <= cue.last; ++n ) {
 			if ( !AnimationSample( assets, cue, n, source ) ) {
 				if ( !idStr::Icmp( model, "stormtrooper" ) && !cue.clip.Icmp( "BOTH_RIGHTHANDCHOPPEDOFF" ) ) {
 					common->Printf( "jkxQ3Convert: omitted optional %s %s event, missing %s sample %d\n", path.c_str( ),
@@ -1413,7 +1427,7 @@ static bool AddModelSounds( assetSet_t &assets, const char *model, idList<animat
 				break;
 			}
 		}
-		if ( n <= cue.last ) {
+		if ( !cue.voice && n <= cue.last ) {
 			continue;
 		}
 		// The Tusken voice bank already owns this exact group.
@@ -1593,7 +1607,7 @@ static bool AnimationSounds( assetSet_t &assets, idStr &jobs ) {
 	idDict banks;
 	for ( int i = 0; i < sounds.Num( ); ++i ) {
 		const animationSound_t &cue = sounds[ i ];
-		if ( cue.shader.Find( "jk3/npc/" ) == 0 ) {
+		if ( cue.voice || cue.shader.Find( "jk3/npc/" ) == 0 ) {
 			continue;
 		}
 		const idStr				range = va( "%d %d", cue.first, cue.last );
@@ -2102,6 +2116,44 @@ bool Cast( assetSet_t &assets, bool students, bool plan ) {
 	return WriteText( students ? "def/jk3_students.def" : "def/jk3_intro.def", out );
 }
 
+// Bind only the samples requested by the event. In particular *choke1 is
+// fixed and *taunt%d excludes the separate, unnumbered taunt in Kyle's bank.
+static bool AnimationVoice( assetSet_t &assets, const idStr &speaker, const idDict &samples, const idDict &groups,
+							idStr &definition, idStr &shaders ) {
+	idList<animationSound_t> sounds;
+	if ( !ReadAnimationSounds( assets, "models/players/_humanoid/animevents.cfg", sounds ) ) {
+		return false;
+	}
+	idStrList bound;
+	for ( int i = 0; i < sounds.Num( ); ++i ) {
+		const animationSound_t &cue = sounds[ i ];
+		if ( !cue.voice || bound.FindIndex( cue.shader ) >= 0 ) {
+			continue;
+		}
+		bound.Append( cue.shader );
+		idStr stem = cue.sample;
+		stem.StripFileExtension( );
+		idStr bank;
+		for ( int n = cue.first; n <= cue.last; ++n ) {
+			idStr sample = stem;
+			sample.Replace( "%d", va( "%d", n ) );
+			bank += samples.GetString( sample );
+		}
+		if ( bank.IsEmpty( ) ) {
+			continue;
+		}
+		stem.Replace( "%d", "" );
+		const idStr base   = "jk3/npc/" + speaker + "/";
+		idStr		shader = base + stem;
+		if ( bank != groups.GetString( stem ) ) {
+			shader = base + cue.shader;
+			shaders += shader + "\n{\nminDistance 80\nmaxDistance 1200\n" + bank + "}\n";
+		}
+		definition += "\"" + cue.shader + "\" \"" + shader + "\"\n";
+	}
+	return true;
+}
+
 bool Voice( assetSet_t &assets, const idStr &speaker ) {
 	idList<assetReference_t> files;
 	if ( !assets.List( "sound/chars/" + speaker + "/misc", ".mp3", files ) ) {
@@ -2120,6 +2172,7 @@ bool Voice( assetSet_t &assets, const idStr &speaker ) {
 	}
 	idStrList cues;
 	idDict	  groups;
+	idDict	  samples;
 	idStr	  jobs;
 	for ( int i = 0; i < files.Num( ); ++i ) {
 		idStr path = files[ i ].name;
@@ -2144,6 +2197,7 @@ bool Voice( assetSet_t &assets, const idStr &speaker ) {
 			return false;
 		}
 		const idStr stem = speaker + "_" + name;
+		samples.Set( name, "sound/jk3/" + stem + ".wav\n" );
 		cues.AddUnique( cue );
 		groups.Set( cue, idStr( groups.GetString( cue ) ) + "sound/jk3/" + stem + ".wav\n" );
 		jobs += "sound " + path + " " + stem + "\n";
@@ -2161,6 +2215,9 @@ bool Voice( assetSet_t &assets, const idStr &speaker ) {
 		const idStr shader = "jk3/npc/" + speaker + "/" + cues[ i ];
 		definition += "\"" + cues[ i ] + "\" \"" + shader + "\"\n";
 		shaders += shader + "\n{\nminDistance 80\nmaxDistance 1200\n" + groups.GetString( cues[ i ] ) + "}\n";
+	}
+	if ( !AnimationVoice( assets, speaker, samples, groups, definition, shaders ) ) {
+		return false;
 	}
 	if ( speaker == "jaden_fmle" ) {
 		idStr		captionsOut;

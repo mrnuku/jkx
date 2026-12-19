@@ -1108,9 +1108,8 @@ def publish_character_voice(base, run, speaker="rosh"):
         # ICARUS numbers samples in traversal order. Rebuild the alternate
         # declarations from both current scripts even when every old file exists.
         # Older step banks can lack surface groups or the animation sound bank.
-        # Regenerate both declarations and convert only previously absent samples.
-        if speaker not in ("jaden_fmle", "footsteps"):
-            return
+        # Actor voice declarations also carry the current animation cue bindings.
+        # Regenerate the declarations and convert only previously absent samples.
     keys = (campaign_assets(base, run, "footsteps") if speaker == "footsteps"
             else campaign_assets(base, run, "voice", speaker))
     keys.remove("jobs/voice.txt")
