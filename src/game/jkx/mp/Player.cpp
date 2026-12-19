@@ -197,6 +197,7 @@ void jkx::predictionState_t::Write( idBitMsgDelta &msg ) const {
 }
 
 void jkx::predictionState_t::Read( const idBitMsgDelta &msg ) {
+	const int previousLife = life;
 	life			= msg.ReadLong( );
 	flight			  = saberFlight_t( );
 	flight.rank		  = msg.ReadBits( 2 );
@@ -230,7 +231,7 @@ void jkx::predictionState_t::Read( const idBitMsgDelta &msg ) {
 	jumping			= msg.ReadBits( 1 ) != 0;
 	levitating		= msg.ReadBits( 1 ) != 0;
 	rejected.jump	= msg.ReadBits( 1 ) != 0;
-	rejected.attack = msg.ReadBits( 1 ) != 0;
+	rejected.RestoreAttack( msg.ReadBits( 1 ) != 0, life != previousLife );
 	jumpHeld		= msg.ReadBits( 1 ) != 0;
 	jumpMove		= static_cast<jumpMove_t>( msg.ReadBits( 5 ) );
 	if ( jumpMove != jumpMove_t::None ) {
@@ -383,6 +384,14 @@ void jkxMultiplayerPlayer::SetSaberSession( int slot, const idEntity *previous )
 	saberSessions[ slot ].saberLevel   = player->SaberStyle( );
 }
 
+// PmoveSingle clears PMF_RESPAWNED on release, not when a weapon
+// change masks the command. Q4's holdable uses are reliable impulses,
+// not the held world-use button. Jump itself never keeps this latch set.
+static bool PrimaryHeldMP( const idPlayer &actor ) {
+	const int slot = actor.IsFakeClient( ) ? MAX_CLIENTS : actor.entityNumber;
+	return gameLocal.usercmds && ( gameLocal.usercmds[ slot ].buttons & BUTTON_ATTACK ) != 0;
+}
+
 void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &angles ) {
 	CancelEvents( &EV_FallingToDeath );
 	ClearBodyShot( spawnArgs );
@@ -490,6 +499,8 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 		predicted.style =
 			jkx::SpawnSaberStyleJK2MP( saberLevel, spawnArgs.GetInt( "saber_offense" ), predictionArsenal );
 	}
+	// SpawnToPoint runs the first Think before returning.
+	predicted.rejected.RestoreAttack( gameLocal.isServer && !spectating && PrimaryHeldMP( *this ), true );
 	idPlayer::SpawnToPoint( origin, angles );
 	if ( arena && gameLocal.isServer && !spectating ) {
 		if ( academy && duel ) {
@@ -1536,6 +1547,7 @@ void jkxMultiplayerPlayer::RejectFirstInput( const usercmd_t &cmd ) {
 	}
 	if ( ( cmd.buttons & BUTTON_ATTACK ) && !rejectedShot ) {
 		rejectedShot			  = true;
+		predicted.rejected.fromSpawn = false;
 		predicted.rejected.attack = true;
 		gameLocal.Printf( "JKX_DENY slot=%d life=%d frame=%d action=attack\n", entityNumber, predicted.life,
 						  gameLocal.framenum );
@@ -1587,18 +1599,28 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 	}
 	physics.SetMaxJumpHeight( jkx::normalJumpVelocity * jkx::normalJumpVelocity / ( 2 * gravity ) );
 	physics.SetMaxStepHeight( 18.0f );
-	if ( !gameLocal.isClient && d_rejectFirstInput.GetBool( ) && d_predictionLog.GetBool( ) &&
+	const bool held = predicted.rejected.attack && predicted.rejected.SpawnHeld( PrimaryHeldMP( *this ) );
+	if ( !gameLocal.isClient && !held && d_rejectFirstInput.GetBool( ) && d_predictionLog.GetBool( ) &&
 		 cvarSystem->GetCVarBool( "net_allowCheats" ) ) {
 		RejectFirstInput( cmd );
 	}
-	predicted.rejected.Update( cmd.upmove >= 10, ( cmd.buttons & BUTTON_ATTACK ) != 0 );
-	if ( predicted.rejected.jump ) {
+	predicted.rejected.Update( cmd.upmove >= 10, held || ( cmd.buttons & BUTTON_ATTACK ) != 0 );
+	if ( predicted.rejected.jump || ( held && cmd.upmove > 0 ) ) {
 		cmd.upmove	   = 0;
 		usercmd.upmove = 0;
 	}
 	if ( predicted.rejected.attack ) {
-		cmd.buttons &= ~BUTTON_ATTACK;
-		usercmd.buttons &= ~BUTTON_ATTACK;
+		// In both games PM_WeaponLightsaber handles throws before
+		// checking the latch. Ordinary PM_Weapon gates both attacks.
+		const int blocked = held && ( !weapon || !weapon->IsType( jkxWeaponSaber::Type ) ) ? BUTTON_ATTACK | BUTTON_ZOOM
+																						   : BUTTON_ATTACK;
+		cmd.buttons &= ~blocked;
+		usercmd.buttons &= ~blocked;
+		if ( held && gameLocal.isNewFrame && d_predictionLog.GetBool( ) ) {
+			gameLocal.Printf( "JKX_SPAWN_PRESS slot=%d life=%d frame=%d up=%d attack=%d\n", entityNumber,
+							  predicted.life, gameLocal.framenum, int( cmd.upmove ),
+							  int( cmd.buttons & BUTTON_ATTACK ) );
+		}
 	}
 	if ( gameLocal.isClient && !IsLocalClient( ) ) {
 		return;
@@ -2469,6 +2491,11 @@ void jkxMultiplayerPlayer::UseMedPack( ) {
 }
 
 void jkxMultiplayerPlayer::ApplyImpulseCommand( int impulse ) {
+	if ( ( impulse == jkx::useShieldImpulse || impulse == jkx::useSeekerImpulse || impulse == jkx::useBactaImpulse ||
+		   impulse == jkx::useBinocularsImpulse || impulse == jkx::useSentryImpulse ) &&
+		 predicted.rejected.SpawnHeld( PrimaryHeldMP( *this ) ) ) {
+		return;
+	}
 	if ( impulse == jkx::useShieldImpulse ) {
 		if ( gameLocal.isServer && portableShield && !spectating && health > 0 && !IsInVehicle( ) &&
 			 jkxPortableShield::Place( *this ) ) {

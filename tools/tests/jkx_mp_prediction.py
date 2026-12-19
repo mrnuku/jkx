@@ -3015,8 +3015,9 @@ def run(args):
             if args.respawn:
                 (game / "actions.cfg").write_text(
                     "waitMsec 2000\necho PREDICT_START\n_impulse59\nwaitMsec 600\n_impulse56\nwaitMsec 600\nkill\nwaitMsec 4500\n"
-                    "set in_presentationViewProbeAttack 1\nwaitMsec 350\nset in_presentationViewProbeAttack 0\n"
-                    "waitMsec 2500\necho PREDICT_END\n")
+                    "set in_presentationViewProbeAttack 1\nset in_movementProbe _moveUp\nwaitMsec 1100\n"
+                    "set in_presentationViewProbeAttack 0\nwaitMsec 240\nset in_movementProbe \"\"\n"
+                    "waitMsec 2000\necho PREDICT_END\n")
             if args.reconnect and i != args.clients:
                 # The third client releases follow from standing and crouched players.
                 pose = "set in_movementProbe _moveDown\n" if i == 2 else ""
@@ -4370,6 +4371,20 @@ def run(args):
                 if not active or not any(int(life) > active[0] and int(hp) > 0 and energy == "100" and speed == "0"
                                          for life, energy, speed, hp in rows):
                     raise RuntimeError(f"Missing respawn reset on {trace}")
+                life = rows[-1][0]
+                held = re.findall(rf"JKX_SPAWN_PRESS slot=0 life={life} frame=(\d+) up=(-?\d+) attack=(\d+)", data)
+                if not held or any((up, attack) != ("0", "0") for _, up, attack in held):
+                    raise RuntimeError(f"Unmasked respawn press on {trace}: {held[:3]}")
+                jumps = re.findall(rf"JKX_MOVE client=0 life={life} frame=(\d+) replay=0 .*?jump=1 ", data)
+                if not jumps or int(jumps[0]) <= int(held[-1][0]):
+                    raise RuntimeError(f"Jump did not wait for attack release on {trace}: {jumps[:3]}")
+                if args.academy_contact:
+                    pattern = rf"JKX_DEATH_POSE slot=0 life={active[0]} pose=(\d+)"
+                    poses = re.findall(pattern, data)
+                    if len(poses) != 1 or not 1 <= int(poses[0]) <= 25 or poses != re.findall(pattern, log.read_text(errors="replace")):
+                        raise RuntimeError(f"Academy death mismatch on {trace}: {poses}")
+                    print("Academy respawn press and release", life, len(held), jumps[0])
+                    continue
                 if not re.search(r"JKX_STYLE slot=0 time=\d+ style=3 queue=0\b", data):
                     raise RuntimeError(f"Strong style did not commit before death on {trace}")
                 if not re.search(rf"JKX_STYLE_SPAWN slot=0 life={rows[-1][0]} style=3 queue=0\b", data):
@@ -4733,9 +4748,9 @@ if __name__ == "__main__":
         args.clients = 2
     if args.academy_contact and args.lightning and args.academy_spawn:
         parser.error("Academy Lightning needs the dedicated contact arena without --academy-spawn")
-    if args.academy_contact and not (args.reconnect or args.contact or args.idle_blade or args.trick or args.bacta or args.binoculars
+    if args.academy_contact and not (args.respawn or args.reconnect or args.contact or args.idle_blade or args.trick or args.bacta or args.binoculars
                                      or args.recovery or args.grip or args.gesture or args.idle_variation or args.dual_throw or args.lightning or args.acrobatics or args.landing):
-        parser.error("--academy-contact requires --reconnect, --contact, --idle-blade, --trick, --bacta, --recovery, --grip, --gesture, --idle-variation, --dual-throw, --lightning, --acrobatics, --landing or --binoculars")
+        parser.error("--academy-contact requires --respawn, --reconnect, --contact, --idle-blade, --trick, --bacta, --recovery, --grip, --gesture, --idle-variation, --dual-throw, --lightning, --acrobatics, --landing or --binoculars")
     if (args.academy_teams or args.academy_combat) and not args.academy_spawn:
         parser.error("--academy-teams and --academy-combat require --academy-spawn")
     if args.listen_defer:

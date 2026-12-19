@@ -1240,3 +1240,9 @@ These findings trace the remaining open outcomes to active callers or missing de
 P0, modes.respawn.mp.1 and .3. Outcast 85f5846 ClientSpawn retains ps.fd, while the pending cycle lives outside that data. WP_ForcePowersUpdate caps the committed preference by offense. JKX 44bce91d9 remembered the stance only for Academy. [SpawnToPoint](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::SpawnToPoint") now restores Outcast's committed stance after bot grants. First spawn uses the configured default. Spectator, Speed and queue resets retain their existing owners. No snapshot change.
 
 Release compiled. Combat policy checks cover default, cap and queue reset. Deferred loopback check `--respawn` commits strong before death and expects strong with no pending cycle on the next life.
+
+### Held respawn press
+
+In both MP titles, ClientSpawn sets PMF_RESPAWNED. PmoveSingle clears it when a living command no longer holds attack or use-holdable. PM_CheckJump and ordinary PM_Weapon reject before execution. Saber throw selection precedes this test. JKX samples primary before the first spawn Think. The raw press survives Q4's weapon-change mask. Immediate item impulses respect it, while held world use has separate semantics. A release lets an already-held jump proceed on that command. The existing attack rejection bit carries the veto and the current life distinguishes it from later test denials.
+
+Release D4562B9DFFC7 passed both dedicated loopbacks. Outcast retained strong style 3 after Speed and death. Academy logged 66 authority and 61 fresh client samples with jump and primary suppressed. Both peers first jumped on command 828 and selected death pose 3. Peak player baselines remained 3084 and 3171 bits of 4096. Siege class ownership remains independent.

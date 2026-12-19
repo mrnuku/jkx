@@ -7,6 +7,18 @@ namespace jkx {
 struct rejectedInput_t {
 	bool jump	= false;
 	bool attack = false;
+	// Only the existing attack veto crosses the wire. Retain its origin
+	// across replay, without treating later server denials as a new life.
+	bool fromSpawn = false;
+
+	void RestoreAttack( bool rejected, bool newLife ) {
+		attack	  = rejected;
+		fromSpawn = rejected && ( newLife || fromSpawn );
+	}
+
+	bool SpawnHeld( bool primary ) const {
+		return fromSpawn && attack && primary;
+	}
 
 	void Update( bool up, bool fire ) {
 		jump   = jump && up;
