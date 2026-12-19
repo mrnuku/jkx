@@ -2,6 +2,7 @@
 #include "../gamesys/Taunt.h"
 #include "BoltPrediction.h"
 #include "Animation.h"
+#include "MovementSpeed.h"
 #include "DeathPose.h"
 #include "../jk3mp/Idle.h"
 #include "../jk3mp/PowerDuel.h"
@@ -130,6 +131,10 @@ public:
 	bool ClientStale( ) override;
 	void ClientPredictionThink( ) override;
 	void EndMove( idPhysics_Player &physics, const idVec3 &origin, const usercmd_t &cmd );
+
+	bool RolledOnLanding( ) const {
+		return !stepSupported && predicted.jumpMoveTime == gameLocal.time && jkx::InRollMP( predicted.jumpMove );
+	}
 
 	bool ConsumeImpulse( ) {
 		return jkx::ConsumeImpulseEdge( gameLocal.isNewFrame, ( usercmd.flags & UCF_IMPULSE_SEQUENCE ) != 0,
@@ -336,11 +341,28 @@ private:
 	// bob resets while zoomed or airborne and has user-adjustable rates.
 	int stepCycle = 0;
 	jkx::movementDirHistory_t directionHistory;
-	// Scratch between BeginMove and EndMove on the server only.
+
+	// Replay uses the original pre-duck gait, never a later presentation frame.
+	struct rollGait_t {
+		int	 life	  = 0;
+		int	 frame	  = -1;
+		bool running  = false;
+		bool rolling  = false;
+		bool busy	  = false;
+		bool starting = false;
+		bool paired	  = false;
+		int	 soulCal  = 0;
+	};
+
+	rollGait_t rollGaits[ 256 ];
+	bool UpdateRoll( jkx::speedMP_t &movement );
+	bool TryRoll( const idPhysics_Player &physics, const usercmd_t &cmd, float delta );
+	float LandingDelta( const idPhysics_Player &physics, const idVec3 &origin ) const;
+	// Scratch between BeginMove and EndMove on authority and local prediction.
 	bool		 stepSupported = false;
 	float		 stepVelocity  = 0.0f;
 	waterLevel_t stepWater	   = WATERLEVEL_NONE;
-	void CrashLandStep( const idPhysics_Player &physics, const idVec3 &origin );
+	void CrashLandStep( const idPhysics_Player &physics, float delta );
 	// Client presentation only. Compatible model swaps retain the underlying track.
 	const idMD5Anim *stepMotion = NULL;
 	int				 stepStart	= 0;

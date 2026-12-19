@@ -611,6 +611,26 @@ static_assert( jkx::BlinkFraction( false, true, 0 ) == 1.0f && jkx::BlinkFractio
 
 #include "src/game/jkx/jk2mp/Movement.h"
 #include "src/game/jkx/mp/Animation.h"
+#include "src/game/jkx/mp/Roll.h"
+
+static_assert( jkx::PostureCrouches( jkx::playerPosture_t::Rolling, false ) );
+static_assert( !jkx::PostureLowersEyes( jkx::playerPosture_t::Rolling, true ) );
+static_assert( jkx::RollForDirectionMP( -1, 1 ) == jkx::jumpMove_t::RollBack );
+static_assert( jkx::RollForDirectionMP( 0, -1 ) == jkx::jumpMove_t::RollLeft );
+static_assert( !jkx::RollAllowedMP( false, 0, true, false, false, true, 0 ) );
+static_assert( jkx::RollAllowedMP( false, 1, true, false, false, true, 0 ) );
+static_assert( !jkx::RollAllowedMP( true, 1, true, false, true, true, 250 ) );
+static_assert( jkx::RollAllowedMP( true, 1, true, false, true, true, 251 ) );
+static_assert( jkx::RollAllowedMP( true, 1, false, true, false, false, 0 ) );
+static_assert( !jkx::RollAllowedMP( false, 1, false, true, false, false, 0 ) );
+static_assert( jkx::RollImpactMP( 4, false, true ) == 2 );
+static_assert( jkx::CmdForRollMP( false, jkx::jumpMove_t::RollLeft, 320, 250 ).speed == 213 );
+static_assert( !jkx::CmdForRollMP( false, jkx::jumpMove_t::RollLeft, 320, 200 ).force );
+static_assert( jkx::CmdForRollMP( true, jkx::jumpMove_t::RollRight, 800, 250 ).speed == 160 );
+static_assert( jkx::CmdForRollMP( true, jkx::jumpMove_t::RollRight, 1000, 250 ).speed == 600 );
+static_assert( jkx::CmdForRollMP( true, jkx::jumpMove_t::RollBack, 300, 250 ).speed == 50 );
+static_assert( jkx::CmdForRollMP( true, jkx::jumpMove_t::RollBack, 300, 50 ).forward == -127 );
+static_assert( !jkx::CmdForRollMP( true, jkx::jumpMove_t::RollBack, 0, 250 ).force );
 #include "src/game/jkx/movement/Direction.h"
 
 static_assert( jkx::SetMovementDir( 5, 1, 0 ) == 0 );

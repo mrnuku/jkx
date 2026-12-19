@@ -23,7 +23,7 @@ PM_WalkMove N p.WalkMove Q4 ground movement and stepping.
 PM_DeadMove N p.DeadMove Native dead movement.
 PM_NoclipMove N p.NoclipMove Q4 noclip.
 PM_FootstepForSurface U - Surface sound selection needs an MP material comparison.
-PM_TryRoll M - Running and landing TryRoll are campaign-only. JK2MP needs its own saber admission and solid trace.
+PM_TryRoll P m.TryRoll Check gait and saber admission before the 64-unit solid hull trace.
 PM_CrashLand P q.CrashLand Native landing handles impact. JK2 roll and event thresholds remain unverified.
 PM_CorrectAllSolid N p.CorrectAllSolid Native overlap recovery.
 PM_GroundTraceMissed N p.CheckGround Native support loss detection. Jump poses tracked separately.
@@ -43,8 +43,8 @@ PM_Animate U - Compare gestures, torso timers and action suppression.
 PM_DropTimers N p.DropTimers Physics timers handled natively. Weapon and pose deadlines have separate owners.
 PM_UpdateViewAngles N q.UpdateViewAngles Native input and view constraints.
 PM_AdjustAttackStates P m.ScopeZoom Scope and charge state adapted. Check all alternate input transformations.
-BG_CmdForRoll U - Check forced directional command windows.
-BG_AdjustClientSpeed P m.AdjustClientSpeed Start from base speed with integer reductions for Force and directional saber attacks. Roll speed and additional mode restrictions remain under review.
+BG_CmdForRoll P m.UpdateRoll Restore replicated roll direction within the Outcast speed gate.
+BG_AdjustClientSpeed P m.AdjustClientSpeed Start from base speed with integer reductions for Force and directional saber attacks. Use remaining leg time for roll speed. Additional mode restrictions remain under review.
 PmoveSingle P m.BeginMove BeginMove and EndMove wrap native movement. Retail event sequence only partly mapped.
 Pmove N p.MovePlayer Q4 command simulation replaces retail substep loop.
 [game/bg_slidemove.c]

@@ -190,7 +190,7 @@ def launch(args, role, options, commands):
             allocation = f"7-1-01000000000000{args.seeing}111"
         settings.update(forcepowers=allocation, g_debugDamage=1, win_noActivate=1, com_showFPS=1,
                         com_showLightCount=1, net_clientServerTimeout=240, net_serverClientTimeout=240)
-    if getattr(args, "landing", False) or getattr(args, "gesture", False):
+    if getattr(args, "landing", False) or getattr(args, "gesture", False) or getattr(args, "roll", False):
         settings.update(com_showFPS=1, com_showLightCount=1)
     if getattr(args, "academy_stores", False):
         settings.update(win_noActivate=1, com_showFPS=1, com_showLightCount=1)
@@ -2765,6 +2765,14 @@ def run(args):
                 if args.acrobatics.startswith("run"):
                     commands += ["set in_movementProbe _moveUp", "waitMsec 100", 'set in_movementProbe ""']
                 (game / "actions.cfg").write_text("\n".join(commands + ["waitMsec 1600", "echo PREDICT_END", ""]))
+            if args.roll:
+                commands = ["waitMsec 2000", "echo PREDICT_START", "_impulse2", "waitMsec 1600"]
+                if i == args.clients:
+                    # Release movement while the roll still owns the command.
+                    commands.extend(["set in_movementProbe _forward", "waitMsec 260",
+                                     "set in_movementProbe _forward,_moveDown", "waitMsec 160",
+                                     'set in_movementProbe ""', "waitMsec 1800"])
+                (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.landing:
                 # A shallow hop and a clear descent without directional flips,
                 # using the stock pistol to observe an independent torso.
@@ -3859,6 +3867,30 @@ def run(args):
                     raise RuntimeError(f"Incorrect acrobatics on {trace}: {poses[:2]}")
                 check_jump(trace, 0)
             return
+        if args.roll:
+            slot = args.clients - 1
+            traces = [log, path]
+            if args.clients == 2:
+                traces.append(OUT / "client1/jkx/logs/prediction.log")
+            expected = None
+            for trace in traces:
+                data = trace.read_text(errors="replace")
+                starts = re.findall(rf"JKX_ROLL slot={slot} time=(\d+) landing=0 direction=0 duration=(\d+)", data)
+                if trace in (log, path):
+                    if len(starts) != 1 or (expected is not None and starts[0] != expected):
+                        raise RuntimeError(f"Incorrect roll admission on {trace}: {starts}, expected {expected}")
+                    expected = starts[0]
+                start, duration = map(int, expected)
+                poses = re.findall(rf"JKX_AIR slot={slot} time=(\d+) start=(\d+) request=BOTH_ROLL_F "
+                                   r"legs=(\w+) torso=(\w+)", data)
+                print(trace.parents[2].name, "roll", expected, "samples", len(poses), poses[:1], poses[-1:])
+                if not poses or any(int(origin) != start or not start <= int(now) < start + duration
+                                    or legs.upper() != "BOTH_ROLL_F" or torso.upper() != "BOTH_ROLL_F"
+                                    for now, origin, legs, torso in poses):
+                    raise RuntimeError(f"Incorrect roll playback on {trace}: {poses[:3]}")
+                if trace in (log, path) and int(poses[-1][0]) < start + duration - 64:
+                    raise RuntimeError(f"Roll did not survive input release on {trace}: {poses[-1]}")
+            return
         if args.landing:
             contacts = check_landing(log), check_landing(path)
             if contacts[0] != contacts[1]:
@@ -4610,6 +4642,7 @@ if __name__ == "__main__":
     scenario.add_argument("--reject", action="store_true")
     parser.add_argument("--speed-jump", action="store_true", help="Cast Speed before the acrobatics fixture")
     scenario.add_argument("--acrobatics", choices=("back", "front", "left", "right", "runleft", "runright"))
+    scenario.add_argument("--roll", action="store_true", help="Check predicted running roll and remote playback in Pit")
     scenario.add_argument("--landing", action="store_true", help="Check shallow and ordinary landing channels in Pit")
     scenario.add_argument("--flips", action="store_true")
     scenario.add_argument("--expiry", type=int, choices=(1, 2, 3))
@@ -4751,6 +4784,8 @@ if __name__ == "__main__":
         if not args.lightning:
             parser.error("--melee-lightning requires --lightning")
         args.academy_contact = True
+    if args.roll and (args.hud or args.latency or args.jitter or args.drop or args.academy_spawn):
+        parser.error("--roll requires an unimpaired Pit arena without HUD capture")
     if args.landing and (args.clients != 1 or args.hud or args.latency or args.jitter or args.drop):
         parser.error("--landing requires a single unimpaired local client without HUD capture")
     if args.idle_variation:
@@ -4765,8 +4800,8 @@ if __name__ == "__main__":
     if args.academy_contact and args.lightning and args.academy_spawn:
         parser.error("Academy Lightning needs the dedicated contact arena without --academy-spawn")
     if args.academy_contact and not (args.scope or args.respawn or args.reconnect or args.contact or args.idle_blade or args.trick or args.bacta or args.binoculars
-                                     or args.recovery or args.grip or args.gesture or args.idle_variation or args.dual_throw or args.lightning or args.acrobatics or args.landing):
-        parser.error("--academy-contact requires --scope, --respawn, --reconnect, --contact, --idle-blade, --trick, --bacta, --recovery, --grip, --gesture, --idle-variation, --dual-throw, --lightning, --acrobatics, --landing or --binoculars")
+                                     or args.recovery or args.grip or args.gesture or args.idle_variation or args.dual_throw or args.lightning or args.acrobatics or args.landing or args.roll):
+        parser.error("--academy-contact requires --scope, --respawn, --reconnect, --contact, --idle-blade, --trick, --bacta, --recovery, --grip, --gesture, --idle-variation, --dual-throw, --lightning, --acrobatics, --landing, --roll or --binoculars")
     if (args.academy_teams or args.academy_combat) and not args.academy_spawn:
         parser.error("--academy-teams and --academy-combat require --academy-spawn")
     if args.listen_defer:
