@@ -496,6 +496,16 @@ constexpr bool CheckCampaignControl( ) {
 }
 
 static_assert( CheckCampaignControl( ) );
+static_assert( jkx::DisruptorUnzoomSP( true, 0, false ) );
+static_assert( !jkx::DisruptorUnzoomSP( true, -127, false ) );
+static_assert( !jkx::DisruptorUnzoomSP( true, 0, true ) );
+static_assert( jkx::DisruptorUnzoomSP( false, 1, true ) );
+static_assert( !jkx::DisruptorUnzoomSP( false, 0, false ) );
+static_assert( jkx::DisruptorToggleSP( false, 0, true, false ) );
+static_assert( !jkx::DisruptorToggleSP( true, 0, true, false ) );
+static_assert( jkx::DisruptorToggleSP( true, -1, true, false ) );
+static_assert( !jkx::DisruptorToggleSP( false, 0, true, true ) );
+static_assert( !jkx::DisruptorToggleSP( false, 0, false, false ) );
 
 constexpr bool CheckMovementContacts( ) {
 	jkx::movementContacts_t contacts = { };

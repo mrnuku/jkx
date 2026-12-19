@@ -26,12 +26,15 @@ void jkxWeaponDisruptor::ProcessTrigger( bool altFire ) {
 	if ( weaponChargeTime >= 0 ) {
 		if ( gameLocal.isMultiplayer && !owner->IsZoomed( ) ) {
 			CancelTrigger( );
-		} else if ( !wsfl.attack || !jkxWeaponFire::HoldCharge( *owner, weaponChargeTime ) ) {
+		} else if ( !owner->IsZoomed( ) || !wsfl.attack || !jkxWeaponFire::HoldCharge( *owner, weaponChargeTime ) ) {
+			// SP PM_DoChargedWeapons releases the charged shot as soon as
+			// zoom ends, even when primary fire is still held.
 			DisruptorAltFire( );
 		}
 		return;
 	}
-	if ( !wsfl.attack || altFire || gameLocal.time < nextAttackTime ) {
+	// In SP the scope button toggles the view independently of firing.
+	if ( !wsfl.attack || ( gameLocal.isMultiplayer && altFire ) || gameLocal.time < nextAttackTime ) {
 		return;
 	}
 	if ( owner->IsZoomed( ) ) {
