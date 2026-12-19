@@ -1,4 +1,5 @@
 #pragma once
+#include "../movement/Wall.h"
 
 // Academy SP PM_CheckJump, PM_SaberAttackForMovement and G_TryingCartwheel.
 namespace jkx {
@@ -20,10 +21,6 @@ inline const char *SaberGaitJK3( int style, bool running, bool backward ) {
 inline bool CanReboundJK3( int rank, int power, int airTime, float ascent, float verticalSpeed ) {
 	// forceJumpHeightMax[3] - G_ForceWallJumpStrength() / 2
 	return rank >= 3 && power > 10 && airTime > 250 && ascent < 250 && verticalSpeed > -1200;
-}
-
-inline bool WallRunSurfaceJK3( float normalZ ) {
-	return normalZ >= 0.0f && normalZ <= 0.4f;
 }
 
 inline bool CanLongLeapJK3( int rank, int power, int speedAge, int forward, int right ) {

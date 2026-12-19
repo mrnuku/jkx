@@ -207,15 +207,16 @@ static void UpdateAcrobatics( idPlayer &player, idPhysics_Player &physics, const
 				if ( state.Academy( ) ) {
 					const idVec3  along = idAngles( 0, facing.yaw, 0 ).ToForward( );
 					const trace_t block = JumpTrace( player, hull, from, along * 32, MASK_PLAYERSOLID );
-					if ( block.fraction < 1 && block.c.normal * along <= -0.999f ) {
+					if ( WallRunBlockedJK3( block.fraction, block.fraction < 1 ? block.c.normal * along : 0 ) ) {
 						SetJumpPose( player, rightSide ? "BOTH_WALL_RUN_RIGHT_STOP" : "BOTH_WALL_RUN_LEFT_STOP" );
 						return;
 					}
 				}
 				player.SetViewAngles( facing );
-				const float speed = input.forwardmove < 0 ? 100.0f : input.forwardmove > 0 ? 250.0f : 175.0f;
+				const float speed = WallRunSpeed( input.forwardmove );
 				const float z	  = Min( velocity.z, 295.0f );
-				velocity		  = idAngles( 0, facing.yaw, 0 ).ToForward( ) * speed - wall.c.normal * 128;
+				velocity		  = ( state.Academy( ) ? forward : idAngles( 0, facing.yaw, 0 ).ToForward( ) ) * speed -
+									wall.c.normal * 128;
 				velocity.z		  = z;
 				physics.SetLinearVelocity( velocity );
 				return;
