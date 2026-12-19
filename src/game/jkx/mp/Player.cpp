@@ -28,6 +28,7 @@
 #include "Pickup.h"
 #include "Charge.h"
 #include "Roll.h"
+#include "../movement/Wall.h"
 #include "MovementSpeed.h"
 #include "../weapon/SaberOffense.h"
 #include "../jk2mp/ForcePowers.h"
@@ -1409,15 +1410,25 @@ void jkxMultiplayerPlayer::AdjustAngleForWallRun( idPhysics_Player &physics, use
 		return;
 	}
 	const trace_t wall = WallTrace( *this, physics.GetOrigin( ), side * 128, MASK_PLAYERSOLID );
-	if ( wall.fraction >= 1 ) {
+	const bool	  academy = GetGameTitle( ) == jkx::GAME_JK3;
+	if ( wall.fraction >= 1 || ( academy && !jkx::WallRunSurfaceJK3( wall.c.normal.z ) ) ) {
 		StartJumpMove( right ? jumpMove_t::StopRight : jumpMove_t::StopLeft );
 		return;
 	}
 	idAngles facing = viewAngles;
-	facing.yaw		= wall.c.normal.ToYaw( ) + ( right ? -90 : 90 );
+	facing.yaw			 = wall.c.normal.ToYaw( ) + ( right ? -90 : 90 );
+	const idVec3 tangent = idAngles( 0, facing.yaw, 0 ).ToForward( );
+	if ( academy ) {
+		const trace_t block = WallTrace( *this, physics.GetOrigin( ), tangent * 32, MASK_PLAYERSOLID );
+		if ( jkx::WallRunBlockedJK3( block.fraction, block.fraction < 1 ? block.c.normal * tangent : 0 ) ) {
+			StartJumpMove( right ? jumpMove_t::StopRight : jumpMove_t::StopLeft );
+			return;
+		}
+	}
+	// Academy probes along the new facing but pushes along the incoming heading.
+	const idVec3 forward = academy ? idAngles( 0, viewAngles.yaw, 0 ).ToForward( ) : tangent;
 	SetViewAngles( facing );
-	const float speed = cmd.forwardmove < 0 ? 100.0f : cmd.forwardmove > 0 ? 250.0f : 175.0f;
-	idVec3		along = idAngles( 0, facing.yaw, 0 ).ToForward( ) * speed + side * 128;
+	idVec3 along	  = forward * jkx::WallRunSpeed( cmd.forwardmove ) + side * 128;
 	along.z			  = velocity.z;
 	physics.SetLinearVelocity( along );
 	cmd.rightmove	= right ? 127 : -127;

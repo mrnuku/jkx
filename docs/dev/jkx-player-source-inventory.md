@@ -2124,3 +2124,7 @@ ReadHeldMove supplies the validated interval before the newer presentation pose 
 ### Flip contact authority
 
 Only Outcast MP queues player contacts during the wall flip. Its server consumes and clears the victim after physics, using the final velocity for damage and push. Academy retains ClientThink_real but all three forceKickFlip writes in PM_CheckJump are commented out in d71d53e and OpenJK. No victim can enter the impact branch. The previous direct invocation used launch velocity (d4b749db9, 6ba1c12a9). CheckJump now lets the JK2MP launch feed AirMove. EndMove consumes an idEntityPtr on the server only. No victim reference crosses the network. The --kick probe compares launch and post-move velocities and distinguishes the two retail rules.
+
+### Wall run facing
+
+All four PM_AdjustAngleForWallRun paths select 100, 175 or 250 from forward input. Academy rejects steep contact or head-on obstruction on the new tangent, preserving incoming forward for this command. Outcast uses its updated yaw. Campaign and MP retain distinct lateral pull and Z handling. The 32-unit forward probe stops at a dot product of −0.999 or less. Academy admits Z normals from 0 to 0.4 inclusive. The earlier campaign helper (7e949b00d) served only SP. Both MP titles previously accepted any side impact (6ba1c12a9). Native assertions check the inclusive thresholds and clear traces.
