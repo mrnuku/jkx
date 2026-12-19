@@ -62,6 +62,11 @@ def check_animation_sounds(body, role, bank):
                     for style in ("FAST", "MEDIUM", "STRONG", "DUAL", "STAFF"))
     bindings = re.findall(r"^anim (\w+) ", body, re.M)
     assert all(bindings.count(clip) == 1 for clip in gestures), (role, gestures - set(bindings))
+    pulses = [(clip, int(frame)) for clip, commands in re.findall(
+        r'^anim (\w+) "[^"]+"\n\{\n([^}]+)\}', body, re.M)
+        for frame in re.findall(r"^frame (\d+) event jkxPushBlur$", commands, re.M)]
+    assert sorted(pulses) == [("BOTH_VICTORY_STAFF", n) for n in range(84, 95)] + [
+        ("BOTH_VICTORY_STRONG", n) for n in range(66, 69)], (role, pulses)
     voices = {}
     weapons = []
     saber = []
@@ -175,6 +180,11 @@ def inventory():
         with (game / "models/jk2/kyle_gameplay.md5mesh").open() as source:
             rig = re.findall(r'^"(\w+)" (-?\d+) \(', source.read(12000), re.M)
         check_walk_rig(rig, kyle.read_text(), "kyle")
+    burst = (game / "effects/jk3/force/pushblur.fx").read_text()
+    assert re.findall(r'spawner "pushblur_0_\d" \{ start ([\d.]+),\1 count 1,1', burst) == [
+        "0", "0.016", "0.033"]
+    assert burst.count('duration 0.3,0.3 blend add material "jk3/env/forcePush"') == 3
+    assert (game / "textures/jk3/env/force_push.jpg").is_file()
     shaders = (game / "sound/jk3_steps.sndshd").read_text()
     for cue in ("stone_step", "stone_run", "metal_step", "metal_run", "wood_walk", "wood_run",
                 "rug_step", "rug_run", "water_walk", "water_run", "water_wade_0"):
@@ -348,6 +358,8 @@ void begin() {
 
 def check_voice_frames(log):
     assert "VOICE_FRAMES_STARTED" in log and "VOICE_FRAMES_DONE" in log and "ERROR:" not in log
+    pulses = re.findall(r"JKX_PUSH_BLUR actor=player1 time=(\d+)", log)
+    assert len(set(pulses)) == len(pulses) == 11, pulses
     for clip, frame, channel in (("BOTH_A3_SPECIAL", 29, "upper"),
                                  ("BOTH_A7_SOULCAL", 17, "lower"),
                                  ("BOTH_VICTORY_STAFF", 15, "upper_weapon")):

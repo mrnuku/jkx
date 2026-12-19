@@ -6430,3 +6430,11 @@ ReadAnimationSounds retains 145 swings in three independent banks (88 fast, 44 m
 The installed character inventory passed on six families, 114 roles and 55 meshes after the duelist refresh. A check during conversion caught the prior Reborn declaration before publication. The final bank has 29 unique shaders and 46 samples. Attached effects, Tusken weapon cues and custom hilt overrides need separate comparisons.
 
 Staged CC631D5737D6, Yavin1b --voice-frames. The live script saw exactly one upper command at BOTH_A3_SPECIAL frame 29, lower at BOTH_A7_SOULCAL frame 17 and upper weapon at BOTH_VICTORY_STAFF frame 15. Kyle's two jump cues and Jaden's three choke frames and final held pain cue passed. This checks command dispatch with audio muted.
+
+### Academy victory pulses
+
+The native converter now binds 14 upper-body events to the weighted `*r_hand` marker. The actor samples its world transform at each frame command and leaves the burst in world space. Missing bindings skip the event. Dedicated servers and command replays do not emit it. All 196 inspected Academy marker declarations had one full-weight right-hand binding.
+
+Academy’s scheduler distributes three particles over 50 ms. The converted `force/pushblur` uses the authored `gfx/effects/force_push.jpg` image and BSE spawners at 0, 16 and 33 ms. Compare d71d53e and OpenJK FxScheduler.cpp, plus JKX e7df82b2d, d6f875b31 and c1fa82eb4. Eight `*blade1` events still require the nested smoke, volumetric, spark, tail, steam and sound effects. Conversion reports those omissions.
+
+The 04A77A30999D staged module and matching converter passed the declaration audit across 114 roles and 55 meshes. Yavin1b `jkx_characters.py --voice-frames` dispatched 11 distinct right-hand effects for staff victory frames 84–94 alongside single upper, lower and weapon sound samples. This checks accepted effect launches. Pixel appearance and the strong-style burst remain unverified. Outcast MP splash timing follows 6ec92f0a4 and still needs a live water traversal.

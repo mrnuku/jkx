@@ -331,6 +331,7 @@ const idEventDef EV_FootstepLeft( "leftFoot" );
 const idEventDef EV_FootstepRight( "rightFoot" );
 const idEventDef		EV_HeavyLeftFoot( "heavyLeftFoot" );
 const idEventDef		EV_HeavyRightFoot( "heavyRightFoot" );
+const idEventDef		EV_PushBlur( "jkxPushBlur" );
 const idEventDef EV_EnableWalkIK( "EnableWalkIK" );
 const idEventDef EV_DisableWalkIK( "DisableWalkIK" );
 const idEventDef EV_EnableLegIK( "EnableLegIK", "d" );
@@ -384,6 +385,7 @@ CLASS_DECLARATION( idAFEntity_Gibbable, idActor )
 	EVENT( EV_FootstepRight, idActor::Event_RightFoot )
 	EVENT( EV_HeavyLeftFoot, idActor::Event_HeavyLeftFoot )
 	EVENT( EV_HeavyRightFoot, idActor::Event_HeavyRightFoot )
+	EVENT( EV_PushBlur, idActor::Event_PushBlur )
 	EVENT( EV_EnableWalkIK,				idActor::Event_EnableWalkIK )
 	EVENT( EV_DisableWalkIK,			idActor::Event_DisableWalkIK )
 	EVENT( EV_EnableLegIK,				idActor::Event_EnableLegIK )
@@ -3867,6 +3869,32 @@ bool idActor::EnterVehicle ( idEntity* ent ) {
 ***********************************************************************/
 
 #include "jkx/gamesys/Footstep.inl"
+
+// Academy CG_PlayerAnimEventDo samples the bolt at each event. The
+// particle burst stays in world space after the hand moves on.
+void idActor::Event_PushBlur( ) {
+	if ( gameLocal.localClientNum == -1 || GetGameTitle( ) != jkx::GAME_JK3 || !gameLocal.isNewFrame ) {
+		return;
+	}
+	const idRenderModel *model = animator.ModelHandle( );
+	const idDict *markers = model ? gameLocal.FindEntityDefDict( va( "hitMarkers/%s", model->Name( ) ), false ) : NULL;
+	idVec3		  offset;
+	if ( !markers || markers->GetInt( "*r_hand" ) != 1 || markers->GetFloat( "*r_hand_weight0" ) != 1.0f ||
+		 !markers->GetVector( "*r_hand_offset0", NULL, offset ) ) {
+		return;
+	}
+	const jointHandle_t hand = animator.GetJointHandle( markers->GetString( "*r_hand_joint0" ) );
+	idVec3				origin;
+	idMat3				axis;
+	if ( hand == INVALID_JOINT || !GetJointWorldTransform( hand, gameLocal.time, origin, axis ) ) {
+		return;
+	}
+	const idDecl *effect = declManager->FindType( DECL_EFFECT, "effects/jk3/force/pushblur", false );
+	if ( effect && gameLocal.PlayEffect( effect, origin + offset * axis, idVec3( 0, 1, 0 ).ToMat3( ) ) &&
+		 g_showFrameCmds.GetBool( ) ) {
+		gameLocal.Printf( "JKX_PUSH_BLUR actor=%s time=%d\n", GetName( ), gameLocal.time );
+	}
+}
 
 /*
 =====================
