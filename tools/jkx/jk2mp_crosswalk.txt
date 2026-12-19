@@ -90,7 +90,7 @@ WP_InitForcePowers P m.ForceRank Rank lookup exists. Multiplayer loadout legaliz
 WP_SpawnInitForcePowers P m.SpawnToPoint Spawn resets prediction state. Mode-specific grants incomplete.
 ForcePowerUsableOn P m.ForceShootLightning Target filtering per action. Team and immunity interactions incomplete.
 WP_ForcePowerAvailable P m.ApplyForceImpulse Individual energy checks. No full mode-dependent policy.
-WP_ForcePowerInUse P f.SpeedActive Individual deadlines and active fields replace part of the retail mask.
+WP_ForcePowerInUse P force.SpeedActive Individual deadlines and active fields replace part of the retail mask.
 WP_ForcePowerUsable P m.ApplyForceImpulse Busy and resource gates exist. Ysalamiri and full gametype restrictions outstanding.
 WP_AbsorbConversion M - Absorb cannot turn hostile power into energy.
 WP_ForcePowerRegenerate P m.BeginMove Energy recovers with action gates. Check mode and artifact modifiers.
@@ -114,7 +114,7 @@ ForceShootDrain M - No line or radius Drain targeting.
 ForceJumpCharge U h.ForceJumpVelocity Held ascent is separate. Check conditional METROID_JUMP and selected-power callers.
 WP_GetVelocityForForceJump U h.ForceJumpVelocity Do not equate charged ground launch with held ascent.
 ForceJump U m.CheckGroundJump Establish reachability of explicit Levitation release separately.
-WP_AddAsMindtricked P f.MindTrickBit One 32-bit mask versus four retail 16-bit spans. Check reachable client cap.
+WP_AddAsMindtricked P force.MindTrickBit One 32-bit mask versus four retail 16-bit spans. Check reachable client cap.
 ForceTelepathy P m.ForceTelepathy Aimed, volume and PVS selection by rank. Seeing and team cases missing.
 GEntity_UseFunc U - Check Force activation of world entities.
 CanCounterThrow P f.ThrowDefense Moving defense and rank handled. Full state restrictions open.
