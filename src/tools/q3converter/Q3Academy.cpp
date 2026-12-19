@@ -63,6 +63,7 @@ const image_t images[] = { { "gfx/effects/gcircle", "gfx/effects/gcircle.tga" },
 						   { "gfx/effects/fire4", "gfx/effects/fire4.jpg" },
 						   { "gfx/misc/black_smoke2", "gfx/effects/black_smoke2.tga" },
 						   { "gfx/misc/steam", "gfx/misc/steam.jpg" },
+						   { "gfx/misc/spark", "gfx/misc/spark.jpg" },
 						   { "wake", "gfx/misc/splash.jpg" },
 						   { "gfx/effects/alpha_smoke", "gfx/effects/alpha_smoke.tga" },
 						   { "gfx/effects/whiteFlare", "gfx/effects/whiteflare.jpg" },
@@ -130,7 +131,8 @@ struct range_t {
 
 bool Particle( idLexer &lex, const char *name, int index, idStr &output, int interval = 0, bool tail = false,
 			   const image_t *media = images, int mediaCount = sizeof( images ) / sizeof( images[ 0 ] ),
-			   bool burst = false, idStr *tables = NULL, bool boltedBeam = false, bool animationPulse = false ) {
+			   bool burst = false, idStr *tables = NULL, bool boltedBeam = false, bool animationPulse = false,
+			   idDict *clash = NULL ) {
 	idToken		token;
 	idDict		fields;
 	idList<int> shaders;
@@ -144,7 +146,7 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 				break;
 			}
 			prefix.Clear( );
-		} else if ( token.Icmp( "shaders" ) == 0 ) {
+		} else if ( !token.Icmp( "shaders" ) || ( clash && !token.Icmp( "shader" ) ) ) {
 			if ( !lex.ExpectTokenString( "[" ) ) {
 				return false;
 			}
@@ -174,6 +176,9 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 	range_t delay;
 	// Each fx_runner pulse specifies a particle count, not a rate per second.
 	const bool pulse = burst || tables != NULL || animationPulse;
+	if ( clash && fields.FindKey( "vel" ) ) {
+		fields.Set( "velocity", fields.GetString( "vel" ) );
+	}
 	if ( pulse && !delay.Read( fields, "delay" ) ) {
 		return false;
 	}
@@ -198,7 +203,35 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 		 !gravity.Read( fields, "gravity" ) || !rotation.Read( fields, "rotation" ) ) {
 		return false;
 	}
-	if ( ( burst || boltedBeam ) && !fields.FindKey( "alpha.end" ) ) {
+	if ( clash ) {
+		// FxScheduler rounds the particle count once and chooses the delay of
+		// each instance separately. One BSE spawner here represents one sample.
+		if ( shaders.Num( ) != 1 || count.v[ 0 ] < 1 || count.v[ 1 ] > 32 || delay.v[ 0 ] != 0 || delay.v[ 1 ] < 0 ||
+			 delay.v[ 1 ] > 1000 ) {
+			return false;
+		}
+		clash->Set( name, fields.GetString( "count" ) );
+		if ( index != 3 ) {
+			if ( !index ) {
+				clash->Set( "offset", fields.GetString( "origin" ) );
+			}
+			if ( fields.GetVector( "origin" ) != clash->GetVector( "offset" ) || delay.v[ 1 ] != 0 ) {
+				return false;
+			}
+			origin		 = range_t( );
+			origin.count = 6;
+		}
+		if ( !index ) {
+			if ( idStr::Icmp( fields.GetString( "spawnFlags" ), "orgOnSphere axisFromSphere" ) ||
+				 idStr::Icmp( fields.GetString( "alpha.flags" ), "nonlinear" ) ) {
+				return false;
+			}
+			clash->SetFloat( "radius", fields.GetFloat( "radius" ) );
+			clash->SetFloat( "height", fields.GetFloat( "height", "10" ) );
+		}
+		count.v[ 0 ] = count.v[ 1 ] = 1;
+	}
+	if ( ( burst || boltedBeam || clash ) && !fields.FindKey( "alpha.end" ) ) {
 		finalFade = fade;
 	}
 	if ( !fields.FindKey( "size.end" ) ) {
@@ -248,9 +281,24 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 		}
 		*tables += " } }\n";
 	}
+	if ( clash && !index ) {
+		// FX_ALPHA_NONLINEAR holds start until parm percent, then interpolates.
+		const int hold = fields.GetInt( "alpha.parm" );
+		if ( hold <= 0 || hold >= 100 ) {
+			return false;
+		}
+		fadeEnvelope = "jk3_saber_clash_alpha";
+		*tables += "table " + fadeEnvelope + " { clamp { ";
+		for ( int i = 0; i <= 100; ++i ) {
+			*tables += va( "%s%.7g", i ? ", " : "", ( i > hold ? i - hold : 0 ) / double( 100 - hold ) );
+		}
+		*tables += " } }\n";
+	}
 	const bool tintChange = ( interval || burst ) && fields.FindKey( "rgb.end" );
-	acceleration.v[ 2 ] += gravity.v[ 0 ];
-	acceleration.v[ 5 ] += gravity.v[ 1 ];
+	if ( !clash ) {
+		acceleration.v[ 2 ] += gravity.v[ 0 ];
+		acceleration.v[ 5 ] += gravity.v[ 1 ];
+	}
 	// FxScheduler distributes this burst by count, not count - 1. Each
 	// start is truncated to milliseconds before it enters the effect queue.
 	int copies = 1;
@@ -283,6 +331,13 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 			output += " locked";
 		}
 		output += ( tail ? "\nline { duration " : "\nsprite { duration " ) + life.Format( 1000 );
+		if ( clash ) {
+			// FX gravity is absolute world Z, independent of the bolt basis.
+			output += va( " gravity %g,%g", -gravity.v[ 1 ], -gravity.v[ 0 ] );
+			if ( tail ) {
+				output += " generatedLine";
+			}
+		}
 		output += idStr( image.source ).Find( ".tga" ) >= 0 && ( !burst || material != "burst" )
 					  ? "  material "
 					  : " blend add material ";
@@ -315,6 +370,85 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 		output += " }\n}\n}\n";
 	}
 	return true;
+}
+
+static bool ClashRunner( idLexer &lex, idDict &parameters, idStr &samples ) {
+	if ( !lex.ExpectTokenString( "FxRunner" ) || !lex.ExpectTokenString( "{" ) ) {
+		return false;
+	}
+	idToken token;
+	while ( lex.ReadToken( &token ) && token != "playfx" ) {
+		if ( token != "delay" && token != "origin" && token != "count" ) {
+			return false;
+		}
+		idStr value;
+		lex.ReadRestOfLine( value );
+		value.StripTrailingWhitespace( );
+		parameters.Set( token == "origin" ? "runnerOffset" : token == "count" ? "runners" : "delay", value );
+	}
+	range_t count;
+	range_t delay;
+	if ( !parameters.FindKey( "runnerOffset" ) ||
+		 parameters.GetVector( "runnerOffset" ) != parameters.GetVector( "offset" ) ||
+		 !count.Read( parameters, "runners" ) || count.v[ 0 ] < 1 || count.v[ 1 ] > 8 ||
+		 !delay.Read( parameters, "delay" ) || delay.v[ 0 ] < 0 || delay.v[ 1 ] > 1000 ||
+		 !lex.ExpectTokenString( "[" ) || !lex.ExpectTokenString( "volumetric/smoke" ) ||
+		 !lex.ExpectTokenString( "]" ) || !lex.ExpectTokenString( "}" ) || !lex.ExpectTokenString( "Sound" ) ||
+		 !lex.ExpectTokenString( "{" ) || !lex.ExpectTokenString( "sounds" ) || !lex.ExpectTokenString( "[" ) ) {
+		return false;
+	}
+	for ( int i = 1; i <= 3; ++i ) {
+		if ( !lex.ExpectTokenString( va( "sound/weapons/saber/saberhitwall%d.mp3", i ) ) ) {
+			return false;
+		}
+		samples += va( "sound/jk3/anim_weapons_saber_saberhitwall%d.wav\n", i );
+	}
+	parameters.Delete( "runnerOffset" );
+	return lex.ExpectTokenString( "]" ) && lex.ExpectTokenString( "}" ) && !lex.ReadToken( &token ) && !lex.HadError( );
+}
+
+static bool BladeClash( assetSet_t &assets, idStr &materials ) {
+	idDict		 parameters;
+	idStr		 samples;
+	idList<byte> source;
+	idList<byte> child;
+	const char	*path  = "effects/saber/saber_clash.efx";
+	const char	*smoke = "effects/volumetric/smoke.efx";
+	if ( !Source( assets, path, source ) || !Source( assets, smoke, child ) ) {
+		return false;
+	}
+	idLexer root( reinterpret_cast<const char *>( source.Ptr( ) ), source.Num( ) - 1, path, lexerFlags );
+	idLexer nested( reinterpret_cast<const char *>( child.Ptr( ) ), child.Num( ) - 1, smoke, lexerFlags );
+	if ( !root.ExpectTokenString( "repeatDelay" ) || root.ParseInt( ) <= 0 ) {
+		return false;
+	}
+	const char *names[] = { "radial", "tail", "puff", "smoke" };
+	for ( int i = 0; i < 4; ++i ) {
+		idLexer	   &lex	 = i == 3 ? nested : root;
+		const idStr file = idStr( "effects/jk3/saber/clash_" ) + names[ i ];
+		idStr		out	 = "effect " + file + "\n{\nsize 512\n";
+		if ( !lex.ExpectTokenString( i < 2 ? "Tail" : "Particle" ) ||
+			 !Particle( lex, names[ i ], i, out, 0, i < 2, images, sizeof( images ) / sizeof( images[ 0 ] ), false,
+						&materials, false, false, &parameters ) ||
+			 lex.HadError( ) || !WriteText( file + ".fx", out + "}\n" ) ) {
+			return false;
+		}
+	}
+	idToken tail;
+	if ( !ClashRunner( root, parameters, samples ) || nested.ReadToken( &tail ) || nested.HadError( ) ) {
+		return false;
+	}
+	idStr declaration = "entityDef jk3/animation/blade_clash\n{\n";
+	for ( int i = 0; i < parameters.GetNumKeyVals( ); ++i ) {
+		const idKeyValue *entry = parameters.GetKeyVal( i );
+		declaration += va( "\"%s\" \"%s\"\n", entry->GetKey( ).c_str( ), entry->GetValue( ).c_str( ) );
+	}
+	return WriteText( "def/jk3_blade_clash.def", declaration + "}\n" ) &&
+		   WriteText( "effects/jk3/saber/clash_sound.fx",
+					  "effect effects/jk3/saber/clash_sound\n{\n"
+					  "sound \"clash\" { soundShader \"jk3/saber/clash\" }\n}\n" ) &&
+		   WriteText( "sound/jk3_clash.sndshd",
+					  "jk3/saber/clash\n{\nminDistance 40\nmaxDistance 600\n" + samples + "}\n" );
 }
 
 bool Environment( assetSet_t &assets ) {
@@ -373,7 +507,7 @@ bool Environment( assetSet_t &assets ) {
 			return false;
 		}
 	}
-	return WriteText( "materials/jk3/env.mtr", materials );
+	return BladeClash( assets, materials ) && WriteText( "materials/jk3/env.mtr", materials );
 }
 
 struct caption_t {
@@ -1575,7 +1709,6 @@ static bool HumanoidSteps( assetSet_t &assets, const idDict &frames, const idDic
 	}
 	idDict		steps;
 	bool		upper		   = false;
-	int			unboundClashes = 0;
 	const char *cursor = reinterpret_cast<const char *>( events.Ptr( ) );
 	idStr		line;
 	while ( NextLine( cursor, line ) ) {
@@ -1598,18 +1731,14 @@ static bool HumanoidSteps( assetSet_t &assets, const idDict &frames, const idDic
 				common->Warning( "jkxQ3Convert: unsupported animation effect in %s: %s", path, line.c_str( ) );
 				return false;
 			}
-			if ( !effect.Icmp( "saber/saber_clash.efx" ) && !bolt.Icmp( "blade1" ) ) {
-				// The screen-space clash flare is not the blade-bolted spark
-				// burst, nested volumetric smoke and sound in this EFX.
-				++unboundClashes;
-				continue;
-			}
-			if ( effect.Icmp( "force/pushblur.efx" ) || bolt.Icmp( "r_hand" ) ) {
+			const bool clash = !effect.Icmp( "saber/saber_clash.efx" ) && !bolt.Icmp( "blade1" );
+			if ( !clash && ( effect.Icmp( "force/pushblur.efx" ) || bolt.Icmp( "r_hand" ) ) ) {
 				common->Warning( "jkxQ3Convert: unknown animation effect in %s: %s", path, line.c_str( ) );
 				return false;
 			}
 			const int frame = samples < 0 ? -samples - offset : offset + 1;
-			steps.Set( clip, idStr( steps.GetString( clip ) ) + va( "frame %d event jkxPushBlur\n", frame ) );
+			steps.Set( clip, idStr( steps.GetString( clip ) ) +
+								 va( "frame %d event %s\n", frame, clash ? "jkxBladeClash" : "jkxPushBlur" ) );
 			continue;
 		}
 		if ( !lex.CheckTokenString( "AEV_FOOTSTEP" ) ) {
@@ -1640,10 +1769,6 @@ static bool HumanoidSteps( assetSet_t &assets, const idDict &frames, const idDic
 		}
 		const int eventFrame = samples < 0 ? count - frame : frame + 1;
 		steps.Set( clip, idStr( steps.GetString( clip ) ) + va( "frame %d %s\n", eventFrame, command ) );
-	}
-	if ( unboundClashes ) {
-		common->Printf( "jkxQ3Convert: %s omitted %d saber/saber_clash.efx *blade1 events (nested EFX unsupported)\n",
-						path, unboundClashes );
 	}
 	if ( !steps.FindKey( "BOTH_WALK1" ) || !steps.FindKey( "BOTH_RUN1" ) ) {
 		return false;
@@ -1749,6 +1874,10 @@ static bool AnimationSounds( assetSet_t &assets, idStr &jobs ) {
 			shaders += "sound/jk3/" + stem + ".wav\n";
 		}
 		shaders += "}\n";
+	}
+	// The first sample also has its own authored frame cue.
+	for ( int i = 2; i <= 3; ++i ) {
+		jobs += va( "sound sound/weapons/saber/saberhitwall%d.mp3 anim_weapons_saber_saberhitwall%d\n", i, i );
 	}
 	return WriteText( "sound/jk3_anim.sndshd", shaders );
 }

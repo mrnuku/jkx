@@ -1004,8 +1004,9 @@ void idAnim::CallFrameCommands( idEntity *ent, int from, int to, jkx::frameComma
 		end = index + frameLookup[ frame ].num;
 		while( index < end ) {
 			const frameCommand_t &command = frameCommands[ index++ ];
-			const bool			  upperEffect =
-				command.type == FC_EVENTFUNCTION && command.string && !command.string->Icmp( EV_PushBlur.GetName( ) );
+			const bool			  upperEffect = command.type == FC_EVENTFUNCTION && command.string &&
+												( !command.string->Icmp( EV_PushBlur.GetName( ) ) ||
+												  !command.string->Icmp( EV_BladeClash.GetName( ) ) );
 			const bool upperSound = command.type == FC_SOUND_UPPER || command.type == FC_SOUND_UPPER_WEAPON;
 			const bool			  heavy		 = command.type == FC_EVENTFUNCTION && command.string &&
 											   ( !command.string->Icmp( EV_HeavyLeftFoot.GetName( ) ) ||

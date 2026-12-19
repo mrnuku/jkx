@@ -67,6 +67,11 @@ def check_animation_sounds(body, role, bank):
         for frame in re.findall(r"^frame (\d+) event jkxPushBlur$", commands, re.M)]
     assert sorted(pulses) == [("BOTH_VICTORY_STAFF", n) for n in range(84, 95)] + [
         ("BOTH_VICTORY_STRONG", n) for n in range(66, 69)], (role, pulses)
+    clashes = [(clip, int(frame)) for clip, commands in re.findall(
+        r'^anim (\w+) "[^"]+"\n\{\n([^}]+)\}', body, re.M)
+        for frame in re.findall(r"^frame (\d+) event jkxBladeClash$", commands, re.M)]
+    assert sorted(clashes) == [("BOTH_SHOWOFF_DUAL", n) for n in (7, 9, 11, 13)] + [
+        ("BOTH_VICTORY_DUAL", n) for n in range(16, 20)], (role, clashes)
     voices = {}
     weapons = []
     saber = []
@@ -185,6 +190,24 @@ def inventory():
         "0", "0.016", "0.033"]
     assert burst.count('duration 0.3,0.3 blend add material "jk3/env/forcePush"') == 3
     assert (game / "textures/jk3/env/force_push.jpg").is_file()
+    blade = (game / "def/jk3_blade_clash.def").read_text()
+    params = dict(re.findall(r'^"(\w+)" "([^"]+)"$', blade, re.M))
+    assert {key: tuple(map(float, value.split())) for key, value in params.items()} == {
+        "offset": (0, -20, 0), "radius": (6,), "height": (10,), "radial": (5, 8),
+        "tail": (5, 8), "puff": (1, 2), "smoke": (4, 5), "runners": (1, 2), "delay": (0, 100)}
+    layers = {name: (game / f"effects/jk3/saber/clash_{name}.fx").read_text()
+              for name in ("radial", "tail", "puff", "smoke", "sound")}
+    for layer in ("radial", "tail"):
+        assert 'generatedLine blend add material "jk3/env/spark"' in layers[layer]
+    assert "gravity 350,450" in layers["tail"]
+    assert "fade { envelope jk3_saber_clash_alpha }" in layers["radial"]
+    assert "start 0,0.12 count 1,1" in layers["smoke"] and "gravity -32,-12" in layers["smoke"]
+    assert "velocity { box 15,-12,-12,20,12,12 }" in layers["smoke"]
+    assert 'soundShader "jk3/saber/clash"' in layers["sound"]
+    clash_bank = (game / "sound/jk3_clash.sndshd").read_text()
+    for i in range(1, 4):
+        sample = f"sound/jk3/anim_weapons_saber_saberhitwall{i}.wav"
+        assert sample in clash_bank and (game / sample).stat().st_size > 44
     shaders = (game / "sound/jk3_steps.sndshd").read_text()
     for cue in ("stone_step", "stone_run", "metal_step", "metal_run", "wood_walk", "wood_run",
                 "rug_step", "rug_run", "water_walk", "water_run", "water_wade_0"):
@@ -345,6 +368,10 @@ void begin() {
     sys.wait( 4.2 );
     if ( !jaden.playBodyAnim( "BOTH_VICTORY_STAFF" ) ) { return; }
     sys.wait( 5.3 );
+    if ( !jaden.playBodyAnim( "BOTH_SHOWOFF_DUAL" ) ) { return; }
+    sys.wait( 1.2 );
+    if ( !jaden.playBodyAnim( "BOTH_VICTORY_DUAL" ) ) { return; }
+    sys.wait( 4.3 );
     if ( !kyle.playBodyAnim( "BOTH_KYLE_MISS" ) ) { return; }
     sys.wait( 1 );
     if ( !kyle.playBodyAnim( "BOTH_KYLE_PA_3" ) || !jaden.playBodyAnim( "BOTH_PLAYER_PA_3" ) ) { return; }
@@ -360,6 +387,10 @@ def check_voice_frames(log):
     assert "VOICE_FRAMES_STARTED" in log and "VOICE_FRAMES_DONE" in log and "ERROR:" not in log
     pulses = re.findall(r"JKX_PUSH_BLUR actor=player1 time=(\d+)", log)
     assert len(set(pulses)) == len(pulses) == 11, pulses
+    clashes = re.findall(r"JKX_BLADE_CLASH actor=player1 time=(\d+) bolted=(\d) particles=(\d+) runners=(\d+) sound=(\d)", log)
+    assert len({item[0] for item in clashes}) == len(clashes) == 8, clashes
+    assert all(bolt == sound == "1" and 11 <= int(count) <= 18 and int(runners) in (1, 2)
+               for _, bolt, count, runners, sound in clashes), clashes
     for clip, frame, channel in (("BOTH_A3_SPECIAL", 29, "upper"),
                                  ("BOTH_A7_SOULCAL", 17, "lower"),
                                  ("BOTH_VICTORY_STAFF", 15, "upper_weapon")):
@@ -400,7 +431,7 @@ def live_voice_frames(q4):
                 "pm_thirdPerson 1",
                 'spawn academy_kyle name voice_kyle origin "368 -4656 470" angle 180 ignore_enemies 1',
                 "waitMsec 400", "g_showFrameCmds 1", "testMission call voiceFrames::begin configs/check_voice.script",
-                "waitMsec 24100", "g_showFrameCmds 0", "echo VOICE_FRAMES_DONE", "quit"]
+                "waitMsec 29600", "g_showFrameCmds 0", "echo VOICE_FRAMES_DONE", "quit"]
     cfg = PROFILE / "jkx/configs/check_voice.cfg"
     fixture = cfg.with_suffix(".script")
     cfg.parent.mkdir(parents=True, exist_ok=True)

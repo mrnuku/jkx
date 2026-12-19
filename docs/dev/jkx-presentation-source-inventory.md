@@ -6438,3 +6438,11 @@ The native converter now binds 14 upper-body events to the weighted `*r_hand` ma
 Academy’s scheduler distributes three particles over 50 ms. The converted `force/pushblur` uses the authored `gfx/effects/force_push.jpg` image and BSE spawners at 0, 16 and 33 ms. Compare d71d53e and OpenJK FxScheduler.cpp, plus JKX e7df82b2d, d6f875b31 and c1fa82eb4. Eight `*blade1` events still require the nested smoke, volumetric, spark, tail, steam and sound effects. Conversion reports those omissions.
 
 The 04A77A30999D staged module and matching converter passed the declaration audit across 114 roles and 55 meshes. Yavin1b `jkx_characters.py --voice-frames` dispatched 11 distinct right-hand effects for staff victory frames 84–94 alongside single upper, lower and weapon sound samples. This checks accepted effect launches. Pixel appearance and the strong-style burst remain unverified. Outcast MP splash timing follows 6ec92f0a4 and still needs a live water traversal.
+
+### Dual saber display cues
+
+Academy upper-body events at BOTH_SHOWOFF_DUAL frames 7, 9, 11 and 13 and BOTH_VICTORY_DUAL frames 16 through 19 request saber/saber_clash. The display pose reads the primary blade socket independently of the damage sweep. SP swaps the bolt's first two axes and samples the delayed smoke at the moving socket. MP retains the initial transform and uses the fixed forward axis. The client effect path ignores dedicated simulation and prediction replays. A local generator keeps presentation draws out of combat random state.
+
+Native conversion reads the two tails, steam particles, delayed smoke child and three hit-wall samples. Each BSE sample has its own start. The generated line follows instantaneous velocity, whereas the retail tail uses prior endpoints. One event can start 11–18 initial particles, 4–10 delayed smoke particles and one sound. Simultaneous gestures under heavy effect load remain unmeasured.
+
+The 5FFD651BA177 Release build passed the four native fixtures. The native environment export resolved the offset, sphere, counts, child delays and material definitions. This establishes conversion separately from actor playback.

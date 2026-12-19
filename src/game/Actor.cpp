@@ -15,6 +15,7 @@
 #include "jkx/weapon/ForcePresentation.h"
 #include "jkx/weapon/Blaster.h"
 #include "jkx/weapon/SaberMoveController.h"
+#include "jkx/weapon/WeaponSaber.h"
 #include "mp/match/MatchDeadline.h"
 
 
@@ -332,6 +333,8 @@ const idEventDef EV_FootstepRight( "rightFoot" );
 const idEventDef		EV_HeavyLeftFoot( "heavyLeftFoot" );
 const idEventDef		EV_HeavyRightFoot( "heavyRightFoot" );
 const idEventDef		EV_PushBlur( "jkxPushBlur" );
+const idEventDef		EV_BladeClash( "jkxBladeClash" );
+static const idEventDef EV_BladeSmoke( "<jkxBladeSmoke>", "d" );
 const idEventDef EV_EnableWalkIK( "EnableWalkIK" );
 const idEventDef EV_DisableWalkIK( "DisableWalkIK" );
 const idEventDef EV_EnableLegIK( "EnableLegIK", "d" );
@@ -386,6 +389,8 @@ CLASS_DECLARATION( idAFEntity_Gibbable, idActor )
 	EVENT( EV_HeavyLeftFoot, idActor::Event_HeavyLeftFoot )
 	EVENT( EV_HeavyRightFoot, idActor::Event_HeavyRightFoot )
 	EVENT( EV_PushBlur, idActor::Event_PushBlur )
+	EVENT( EV_BladeClash, idActor::Event_BladeClash )
+	EVENT( EV_BladeSmoke, idActor::Event_BladeSmoke )
 	EVENT( EV_EnableWalkIK,				idActor::Event_EnableWalkIK )
 	EVENT( EV_DisableWalkIK,			idActor::Event_DisableWalkIK )
 	EVENT( EV_EnableLegIK,				idActor::Event_EnableLegIK )
@@ -3869,6 +3874,8 @@ bool idActor::EnterVehicle ( idEntity* ent ) {
 ***********************************************************************/
 
 #include "jkx/gamesys/Footstep.inl"
+
+#include "jkx/gamesys/BladeEffects.inl"
 
 // Academy CG_PlayerAnimEventDo samples the bolt at each event. The
 // particle burst stays in world space after the hand moves on.
