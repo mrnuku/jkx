@@ -13599,7 +13599,7 @@ void idPlayer::Move( void ) {
 	}
 
 	if ( networkPlayer ) {
-		networkPlayer->EndMove( physicsObj, oldOrigin );
+		networkPlayer->EndMove( physicsObj, oldOrigin, moveInput );
 	}
 	if ( slowFall ) {
 		physicsObj.SetGravity( gravity );

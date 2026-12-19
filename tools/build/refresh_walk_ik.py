@@ -7,6 +7,40 @@ from convert_kejim_campaign import ROOT, native_run
 from stage_direct_run_game_module import atomic_copy_if_changed
 
 
+def install_splashes(retail: Path, q4: Path) -> None:
+    """Supply the MP step bank to existing Outcast installs without rebuilding maps."""
+    stage = ROOT / ".install"
+    profile = ROOT / ".tmp/jkx/test-profiles/charge-light"
+    game = profile / "jkx"
+    runtime = stage / "jkx"
+    bank = Path("sound/jk2_mp_splash.sndshd")
+    samples = [Path(f"sound/jk2/footstep_splash{i}.wav") for i in range(1, 5)]
+    paths = [*samples, bank]
+    ready = (runtime / bank).exists()
+    if not ready:
+        for path in paths:
+            if (game / path).exists() or (runtime / path).exists():
+                raise FileExistsError(path)
+        exe = "openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64"
+        label = "mp-splash-refresh"
+        (profile / f"{label}-process.log").unlink(missing_ok=True)
+        native_run(stage / exe, stage, q4, profile, ROOT / ".tmp/jkx/runtime-cache", label,
+                   ["+jkxQ3Convert", "jk2-mp-splashes", str(retail)], 240)
+    source = runtime if ready else game
+    shader = (source / bank).read_text().splitlines()
+    if not shader or shader[0] != "footstep_splash":
+        raise ValueError(bank)
+    for path in samples:
+        if shader.count(path.as_posix()) != 1 or (source / path).stat().st_size <= 44:
+            raise ValueError(path)
+    if not ready:
+        for path in paths:
+            atomic_copy_if_changed(game / path, runtime / path)
+        for path in paths:
+            (game / path).unlink()
+    print("Verified four Outcast MP splash samples and one sound shader.")
+
+
 def refresh(retail: Path, q4: Path) -> None:
     stage = ROOT / ".install"
     profile = ROOT / ".tmp/jkx/test-profiles/charge-light"
@@ -93,5 +127,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--retail", type=Path, required=True)
     parser.add_argument("--q4", type=Path, required=True)
+    parser.add_argument("--mp-splashes", action="store_true", help="Install only the missing Outcast MP splash bank")
     args = parser.parse_args()
-    refresh(args.retail.resolve(), args.q4.resolve())
+    action = install_splashes if args.mp_splashes else refresh
+    action(args.retail.resolve(), args.q4.resolve())

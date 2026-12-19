@@ -36,6 +36,7 @@ PHASES = {
         ("jk2-e11-effects", "def/e11_effects.def"),
         ("jk2-npc-voices", "def/npc_voices.def"),
         ("jk2-npc-footsteps", "sound/footsteps.sndshd"),
+        ("jk2-mp-splashes", "sound/jk2_mp_splash.sndshd"),
         ("jk2-anim-sounds", "sound/jk2_animation.sndshd"),
         ("jk2-shuttle-guards", "def/shuttle_guards.def"),
         ("jk2-facial-poses", "models/jk2/face_dead.md5anim"),

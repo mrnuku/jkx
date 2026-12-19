@@ -17069,8 +17069,8 @@ static bool BindJK2ActorFootsteps( const char *base, const char *actor, const ch
 	return false;
 }
 
-static void ExportJK2NpcFootsteps( const char *base ) {
-	const idStr output = "sound/footsteps.sndshd";
+static void ExportJK2Footsteps( const char *base, bool splash ) {
+	const idStr output = splash ? "sound/jk2_mp_splash.sndshd" : "sound/footsteps.sndshd";
 	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
 		common->Warning( "jkxQ3Convert: JK2 footstep shader already exists" );
 		return;
@@ -17079,13 +17079,16 @@ static void ExportJK2NpcFootsteps( const char *base ) {
 	if ( !OpenSources( base, assets ) ) {
 		return;
 	}
-	const char *const cues[] = { "boot", "clank" };
+	const char *const cues[] = { "boot", "clank", "splash" };
 	idStr			  declaration;
 	idList<idStr>	  owned;
 	uint64_t		  outputBudget = 8u * 1024u * 1024u;
 	uint64_t		  workBudget   = bspSettings_t( ).maximumReferences;
 	bool			  success	   = true;
 	for ( const char *cue : cues ) {
+		if ( splash != ( idStr::Icmp( cue, "splash" ) == 0 ) ) {
+			continue;
+		}
 		declaration += va( "footstep_%s\n{\nminDistance 40\nmaxDistance 600\n", cue );
 		for ( int sample = 1; sample <= 4; ++sample ) {
 			assetReference_t reference;
@@ -17106,7 +17109,8 @@ static void ExportJK2NpcFootsteps( const char *base ) {
 	}
 	if ( success && PublishGeneratedFile( output, declaration.c_str( ), declaration.Length( ) ) ) {
 		if ( DeclManager_RegisterFile( output, DECL_SOUND ) ) {
-			common->Printf( "jkxQ3Convert: exported JK2 NPC boot and clank footstep samples\n" );
+			common->Printf( "jkxQ3Convert: exported JK2 %s footstep samples\n",
+							splash ? "MP splash" : "NPC boot and clank" );
 			return;
 		}
 		fileSystem->RemoveFileChecked( output );
@@ -17114,7 +17118,7 @@ static void ExportJK2NpcFootsteps( const char *base ) {
 	for ( int index = owned.Num( ) - 1; index >= 0; --index ) {
 		fileSystem->RemoveFileChecked( owned[ index ] );
 	}
-	common->Warning( "jkxQ3Convert: JK2 NPC footstep export failed; incomplete owned outputs removed" );
+	common->Warning( "jkxQ3Convert: JK2 footstep export failed; incomplete owned outputs removed" );
 }
 
 static const char *const jk2JanMesh			 = "models/players/jan/model.glm";
@@ -26686,7 +26690,11 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-npc-footsteps" ) == 0 ) {
-		ExportJK2NpcFootsteps( args.Argv( 2 ) );
+		ExportJK2Footsteps( args.Argv( 2 ), false );
+		return;
+	}
+	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 1 ), "jk2-mp-splashes" ) ) {
+		ExportJK2Footsteps( args.Argv( 2 ), true );
 		return;
 	}
 	if ( args.Argc( ) == 3 || ( args.Argc( ) == 4 && idStr::Cmp( args.Argv( 3 ), "refresh" ) == 0 ) ) {
@@ -27322,6 +27330,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 			common->Printf( "jkxQ3Convert %s <retail base directory> [refresh]\n", bundle.command );
 		}
 		common->Printf( "jkxQ3Convert jk2-npc-footsteps <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert jk2-mp-splashes <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-anim-sounds <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-bacta <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-reticles <retail base directory>\n" );

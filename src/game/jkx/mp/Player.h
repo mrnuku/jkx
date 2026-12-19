@@ -120,7 +120,7 @@ public:
 	void BeginMove( idPhysics_Player &physics, usercmd_t &cmd );
 	bool ClientStale( ) override;
 	void ClientPredictionThink( ) override;
-	void EndMove( idPhysics_Player &physics, const idVec3 &origin );
+	void EndMove( idPhysics_Player &physics, const idVec3 &origin, const usercmd_t &cmd );
 
 	bool ConsumeImpulse( ) {
 		return jkx::ConsumeImpulseEdge( gameLocal.isNewFrame, ( usercmd.flags & UCF_IMPULSE_SEQUENCE ) != 0,
@@ -304,6 +304,9 @@ private:
 	void AdjustAngleForWallRun( idPhysics_Player &physics, usercmd_t &cmd, bool pressed );
 	void StartJumpMove( jkx::jumpMove_t move );
 	jkx::jumpPoseMP_t jumpPose;
+	// Authoritative liquid contacts have their own cadence. Q4's camera
+	// bob resets while zoomed or airborne and has user-adjustable rates.
+	int stepCycle = 0;
 	// Client presentation only. Compatible model swaps retain the underlying track.
 	const idMD5Anim *stepMotion = NULL;
 	int				 stepStart	= 0;

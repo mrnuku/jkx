@@ -383,6 +383,7 @@ void jkxMultiplayerPlayer::SetSaberSession( int slot, const idEntity *previous )
 void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &angles ) {
 	CancelEvents( &EV_FallingToDeath );
 	ClearBodyShot( spawnArgs );
+	stepCycle  = 0;
 	stepMotion = NULL;
 	jumpPose = jkx::jumpPoseMP_t( );
 	predictedBolts.Clear( );
@@ -1892,7 +1893,23 @@ void jkxMultiplayerPlayer::ReplayBladeContact( jkxMultiplayerPlayer &remote ) {
 	}
 }
 
-void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &origin ) {
+void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &origin, const usercmd_t &cmd ) {
+	if ( gameLocal.isServer && GetGameTitle( ) == jkx::GAME_JK2 ) {
+		if ( health <= 0 || spectating || noclip || gameLocal.mpGame.ArenaCampaignLocksPlayers( ) ) {
+			stepCycle = 0;
+		} else {
+			const waterLevel_t water  = physics.GetWaterLevel( );
+			const bool		   moving = cmd.forwardmove || cmd.rightmove;
+			if ( jkx::SplashJK2MP( stepCycle, gameLocal.GetMSec( ), physics.HasWalkableSupport( ), moving,
+								   moving ? 0.0f : physics.GetLinearVelocity( ).ToVec2( ).Length( ),
+								   physics.IsCrouching( ), ( cmd.buttons & BUTTON_RUN ) != 0,
+								   water == WATERLEVEL_FEET || water == WATERLEVEL_WAIST ) ) {
+				// One native server event reaches the listen host and remote
+				// clients. Replaying a usercmd cannot duplicate the splash.
+				StartSoundShader( declManager->FindSound( "footstep_splash", false ), SND_CHANNEL_BODY, 0, true, NULL );
+			}
+		}
+	}
 	if ( prePower > predicted.forcePower ) {
 		predicted.forcePower = prePower - Max( 1, ( prePower - predicted.forcePower ) / 2 );
 	}
