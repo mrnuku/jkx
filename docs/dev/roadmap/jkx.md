@@ -313,6 +313,27 @@ Use stable IDs from the [responsibility register](../../../tools/jkx/sourcemap/)
 
 ### Implementation checkpoints
 
+#### P0–P2 evidence through 17b28fb49
+
+Between a42d6a718 and 17b28fb49, 841 → 907 of the same 3,994 registered outcomes reached implemented. The gains include confirmed existing behavior. The starting implementation count was unchanged at the 560819aa8 resume point.
+
+| Subsystem | JK2SP | JK2MP | JK3SP | JK3MP | Gain |
+|---|---:|---:|---:|---:|---:|
+| Game systems | 13 → 18 | 6 → 7 | 11 → 17 | 6 → 6 | 12 |
+| Player | 29 → 33 | 21 → 26 | 28 → 34 | 18 → 23 | 20 |
+| Mission scripting | 46 → 53 | 0 → 0 | 62 → 70 | 0 → 0 | 15 |
+| NPCs | 55 → 58 | 1 → 1 | 49 → 52 | 0 → 0 | 6 |
+| Presentation | 16 → 18 | 9 → 11 | 13 → 15 | 6 → 7 | 7 |
+| Force | 10 → 10 | 9 → 9 | 13 → 14 | 8 → 9 | 2 |
+| Bots | — | 9 → 11 | — | 6 → 8 | 4 |
+| All subsystems | 326 → 347 | 137 → 147 | 282 → 308 | 96 → 105 | 66 |
+
+The eight other subsystem totals stayed flat. The latest live evidence covers [both reset paths](../jkx-presentation-source-inventory.md#cross-title-client-reset), [three-peer slot reuse](../jkx-presentation-source-inventory.md#multiplayer-client-reset) and [death during a linked WAIT](../jkx-mission-source-inventory.md#suspended-student-lifetime).
+
+P1 astromech surface changes need an R2 eye joint, R5 head surface and damage dispatch. Neither converted campaign has those actor profiles. Outcast R5 uses its own animation library while Academy binds it to R2. The MP deferred model path still lacks Raven's late listen-server addbot loaddefered notification. Neither Q4 title uses Outcast's fixed hunk allocator.
+
+P2 MP landing and roll holds need movement commands from P3. Academy's grapple and combined get-up and Push need their own replicated action state. The animation bank alone cannot produce them. Keep per-saber swing timing and blade effects with the equipment and contact owners.
+
 #### P0–P2 evidence through 5e5791849
 
 Against 560819aa8, 61 additional outcomes have implementation evidence. JK2SP gained 20, JK2MP 9, JK3SP 24 and JK3MP 8. Two other MP outcomes advanced from missing to partial. The register now stores each subsystem in [its own file](../../../tools/jkx/sourcemap/) with the original review history and order.
