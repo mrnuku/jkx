@@ -1,3 +1,5 @@
+#include "PlayerAnimation.h"
+
 // Raven JK2 bg_panimate.cpp and cg_players.cpp, OpenJK 260c59c2907187af555a676fe0cc798893bf7757.
 enum jk2MoveDirection_t {
 	JK2_MOVE_FORWARD,
@@ -190,6 +192,14 @@ const char *idPlayer::UpdateForcePose( ) {
 	}
 	const char *clip = spawnArgs.GetString( "force_pose" );
 	bool		loop = false;
+	int				   holdRank	 = 0;
+	const idAnimBlend *torsoPose = animator.CurrentAnim( ANIMCHANNEL_TORSO );
+	const char		  *active	 = spawnArgs.GetString( "force_pose_active" );
+	const bool		   ownsTorso = !idStr::Cmp( active, torsoPose->AnimFullName( ) );
+	const bool		   blocked	 = torsoAnim.Disabled( ) || spawnArgs.GetBool( "script_player_locked" ) ||
+								   gameLocal.time < spawnArgs.GetInt( "sonicPainUntil" ) ||
+								   gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ||
+								   gameLocal.time < spawnArgs.GetInt( "gripTorsoUntil" );
 	const bool	meditating =
 		spawnArgs.GetInt( "force_heal_level" ) == 1 && spawnArgs.GetInt( "force_heal_remaining" ) > 0;
 	if ( meditating ) {
@@ -211,6 +221,7 @@ const char *idPlayer::UpdateForcePose( ) {
 	} else if ( spawnArgs.GetInt( "force_grip_target" ) != 0 ) {
 		clip = "BOTH_FORCEGRIP_HOLD";
 		loop = true;
+		holdRank = spawnArgs.GetInt( "force_grip_level" );
 	} else if ( gameLocal.time < spawnArgs.GetInt( "force_lightning_until" ) ) {
 		clip = spawnArgs.GetInt( "force_lightning_level" ) == 1 ? "BOTH_FORCELIGHTNING" : "BOTH_FORCELIGHTNING_START";
 		const idAnimBlend *pose = animator.CurrentAnim( ANIMCHANNEL_TORSO );
@@ -219,30 +230,39 @@ const char *idPlayer::UpdateForcePose( ) {
 			   ( pose->AnimNum( ) == animator.GetAnim( clip ) && pose->IsDone( gameLocal.time ) ) ) ) {
 			clip = "BOTH_FORCELIGHTNING_HOLD";
 			loop = true;
+			holdRank = spawnArgs.GetInt( "force_lightning_level" );
 		}
-	} else if ( idStr::Cmp( spawnArgs.GetString( "force_pose_active" ), "BOTH_FORCEGRIP_HOLD" ) == 0 ) {
-		StartJK2ForceGesture( *this, "BOTH_FORCEGRIP_RELEASE", 0 );
-		clip = spawnArgs.GetString( "force_pose" );
-	} else if ( idStr::FindText( spawnArgs.GetString( "force_pose_active" ), "BOTH_FORCELIGHTNING" ) == 0 &&
-				idStr::Cmp( spawnArgs.GetString( "force_pose_active" ), "BOTH_FORCELIGHTNING_RELEASE" ) != 0 ) {
-		StartJK2ForceGesture( *this, "BOTH_FORCELIGHTNING_RELEASE", 0 );
-		clip = spawnArgs.GetString( "force_pose" );
+	} else if ( !idStr::Cmp( active, "BOTH_FORCEGRIP_HOLD" ) || !idStr::Cmp( active, "BOTH_FORCELIGHTNING_HOLD" ) ||
+				!idStr::Cmp( active, "BOTH_FORCELIGHTNING_START" ) || !idStr::Cmp( active, "BOTH_FORCELIGHTNING" ) ) {
+		// WP_ForcePowerStop checks the actual torso before playing a release.
+		// A displaced gesture must not cancel pain or a newly requested action.
+		const bool pending =
+			*clip && spawnArgs.GetInt( "force_pose_start" ) != spawnArgs.GetInt( "force_pose_played", "-1" );
+		if ( !pending ) {
+			if ( !ownsTorso || blocked || !idStr::Cmp( active, "BOTH_FORCELIGHTNING" ) ) {
+				spawnArgs.Delete( "force_pose_active" );
+				spawnArgs.Delete( "force_pose" );
+				return NULL;
+			}
+			const bool grip = !idStr::Cmp( active, "BOTH_FORCEGRIP_HOLD" );
+			StartJK2ForceGesture( *this, grip ? "BOTH_FORCEGRIP_RELEASE" : "BOTH_FORCELIGHTNING_RELEASE", 0 );
+			clip = spawnArgs.GetString( "force_pose" );
+		}
 	}
 	const int animation = animator.GetAnim( clip );
-	if ( animation == 0 || torsoAnim.Disabled( ) ) {
+	if ( animation == 0 || torsoAnim.Disabled( ) || ( holdRank && blocked ) ) {
 		return NULL;
 	}
 	const int		   started	 = spawnArgs.GetInt( "force_pose_start" );
 	const bool		   restart	 = idStr::Cmp( spawnArgs.GetString( "force_pose_active" ), clip ) != 0 ||
 								   started != spawnArgs.GetInt( "force_pose_played", "-1" );
-	const idAnimBlend *torsoPose = animator.CurrentAnim( ANIMCHANNEL_TORSO );
 	if ( !meditating && !loop && !restart &&
 		 ( torsoPose->AnimNum( ) != animation || torsoPose->IsDone( gameLocal.time ) ) ) {
 		spawnArgs.Delete( "force_pose" );
 		spawnArgs.Delete( "force_pose_active" );
 		return NULL;
 	}
-	if ( restart ) {
+	if ( restart || jkx::ResumeForceHold( holdRank, ownsTorso, blocked ) ) {
 		if ( loop ) {
 			animator.CycleAnim( ANIMCHANNEL_TORSO, animation, gameLocal.time, 100 );
 		} else {
