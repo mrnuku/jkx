@@ -35,6 +35,21 @@ def check():
         assert f'"q3_door_{index}"' in proc
     cast = (game / "def/jk3_intro.def").read_text()
     assert '"def_attach_scepter" "cin_tavion_scepter"' in cast
+    followup = (game / "maps/jk3/yavin1b.map").read_text()
+    for source_id, suffix in ((172, ""), (237, "_scepter")):
+        actor = followup.split(f'"q3_source_entity" "{source_id}"', 1)[1].split("}", 1)[0]
+        assert f'"def_spawn_actor" "cin_yavin1b_tavion{suffix}"' in actor, source_id
+    cast_b = (game / "def/jk3_yavin1b_cast.def").read_text()
+    model = cast_b.split("model cin_yavin1b_tavion_model\n", 1)[1].split("entityDef", 1)[0]
+    assert 'anim BOTH_CIN_15 "models/jk3/y1b_both_cin_15.md5anim"\n{\nframe 4 event jkxScepterBeam\n' in model
+    assert cast_b.count("event jkxScepterBeam") == 1
+    assert '"def_attach_scepter" "cin_outro_scepter"' in cast_b
+    prop = cast_b.split("entityDef cin_outro_scepter\n", 1)[1].split("}", 1)[0]
+    assert '"scepter_duration" "22500"' in prop
+    assert '"flash_joint" "ModView internal default"' in prop
+    beam = (game / "effects/jk3/scepter/beam.fx").read_text()
+    assert beam.count("locked\nline {") == 2 and beam.count("locked\nsprite {") == 3
+    assert "length { box -512,0,0,-490,0,0 }" in beam and "length { box -516,0,0,-496,0,0 }" in beam
     for prop in ("cin_scepter", "cin_hilt_single_1", "cin_datapad"):
         assert (game / f"models/jk3/{prop}.md5mesh").is_file()
         assert (game / f"materials/jk3/{prop}_skin_0.mtr").is_file()

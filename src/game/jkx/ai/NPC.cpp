@@ -1061,6 +1061,7 @@ const idEventDef		AI_HoldAnim( "jkxHoldAnim", NULL, 'd' );
 const idEventDef		AI_HoldUpperAnim( "jkxHoldUpperAnim", NULL, 'd' );
 const idEventDef		AI_PlayUpperAnim( "jkxPlayUpperAnim", "s", 'd' );
 const idEventDef		AI_PlayLowerAnim( "jkxPlayLowerAnim", "s", 'd' );
+static const idEventDef AI_ScepterBeam( "jkxScepterBeam" );
 const idEventDef		AI_PlayBodyAnim( "playBodyAnim", "s", 'd' );
 static const idEventDef AI_LookTarget( "jkxLookTarget", "s", 'd' );
 static const idEventDef AI_SetNamedEnemy( "setNamedEnemy", "s", 'd' );
@@ -1088,6 +1089,7 @@ EVENT( AI_ViewTarget, jkxNPC::Event_ViewTarget )
 EVENT( AI_CaptureGoal, jkxNPC::Event_CaptureGoal )
 EVENT( AI_WatchTarget, jkxNPC::Event_WatchTarget )
 EVENT( AI_SetNamedLeader, jkxNPC::Event_SetNamedLeader )
+EVENT( AI_ScepterBeam, jkxNPC::Event_ScepterBeam )
 EVENT( AI_PlayBodyAnim, jkxNPC::Event_PlayBodyAnim )
 EVENT( AI_PlayUpperAnim, jkxNPC::Event_PlayUpperAnim )
 EVENT( AI_PlayLowerAnim, jkxNPC::Event_PlayLowerAnim )
@@ -2588,6 +2590,41 @@ bool jkxNPC::UpdateAnimationHold( ) {
 		}
 	}
 	return true;
+}
+
+void jkxNPC::Event_ScepterBeam( ) {
+	if ( !AcademyBehavior( ) || !cinematic || !spawnArgs.FindKey( "scepter_clip" ) ) {
+		return;
+	}
+	const int clip = animator.GetAnim( spawnArgs.GetString( "scepter_clip" ) );
+	if ( !clip || animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) != clip ) {
+		return;
+	}
+	// CG_PlayerAnimEventDo bolts the loop to the cinematic staff, independently
+	// of the script's sound and the autonomous Jedi's damaging beam.
+	const idEventDef *stop = idEventDef::FindEvent( "stopEffect" );
+	for ( int i = 0; i < attachments.Num( ); ++i ) {
+		idEntity *staff = attachments[ i ].ent.GetEntity( );
+		if ( !staff || !staff->spawnArgs.FindKey( "fx_scepterBeam" ) || !staff->GetAnimator( ) ) {
+			continue;
+		}
+		const idDict	   &args	 = staff->spawnArgs;
+		const jointHandle_t flash	 = staff->GetAnimator( )->GetJointHandle( args.GetString( "flash_joint" ) );
+		const int			duration = args.GetInt( "scepter_duration" );
+		if ( !stop || flash == INVALID_JOINT || duration <= 0 ) {
+			gameLocal.Warning( "Invalid cinematic scepter binding on %s", GetName( ) );
+			return;
+		}
+		// BOTH clips can dispatch a frame command on both synchronized channels.
+		if ( !staff->EventIsPosted( stop ) &&
+			 staff->PlayEffect( "fx_scepterBeam", flash, args.GetVector( "flash_origin" ),
+								args.GetMatrix( "flash_axis" ), true ) ) {
+			staff->PostEventMS( stop, duration, "fx_scepterBeam" );
+			gameLocal.DPrintf( "JKX_SCEPTER_BEAM actor=%s duration=%d time=%d\n", GetName( ), duration,
+							   gameLocal.time );
+		}
+		return;
+	}
 }
 
 void jkxNPC::Event_PlayBodyAnim( const char *clip ) {
