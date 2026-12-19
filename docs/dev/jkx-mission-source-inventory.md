@@ -2801,3 +2801,7 @@ These findings trace the remaining open outcomes to active callers or missing de
 Outcast 85f5846 and Academy d71d53e register SET_ANIM_BOTH in Q3_GetString. Both Q3_GetAnimBoth implementations require two valid channels and deliberately return the legs on disagreement. OpenJK keeps this behavior. The native translator compares a literal on either side using the receiver's current clip. Invalid reads fail both equality and inequality. The existing independent legs setter from 289a94f63 also supersedes the earlier missing lower-animation finding.
 
 Release converter tests pass in both source modes. These results cover literal comparisons. Indirect GET-to-GET expressions and reverse aliases need separate translation support. MP has no corresponding actor script dispatcher.
+
+### Script receiver lifetime
+
+Retail target_scriptrunner selects the runner or activator as the receiver. The 654019771d path assigned a receiver only to AI actors. With child inheritance from ac9cd2c49 and removal cleanup from e5913fde5, that left direct non-AI callbacks outside cleanup. Both campaigns now propagate the actual receiver's spawn ID into RunTargetScript. Removing the runner cancels its own task tree while retaining work on a surviving activator. This does not implement arbitrary parallel DO recall or Academy MP ICARUS.

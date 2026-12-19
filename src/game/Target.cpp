@@ -43,8 +43,13 @@ idThread *RunTargetScript( const function_t *function, idEntity *owner, const ch
 	thread->ClearStack( );
 	thread->PushEntity( owner );
 	thread->CallFunction( function, false );
-	if ( owner != NULL && owner->IsType( idAI::Type ) ) {
+	const bool actor = owner != NULL && owner->IsType( idAI::Type );
+	if ( actor || ( owner != NULL && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) ) {
+		// Raven's target_scriptrunner runs on the receiver's sequencer. Freeing
+		// the runner must leave a script running on its activator intact.
 		thread->SetActorOwner( gameLocal.GetSpawnId( owner ), false );
+	}
+	if ( actor ) {
 		const bool	patrol = target.IsType( jkxCinematicSpawner::Type ) && target.spawnArgs.GetBool( "combat_spawn" ) &&
 							 target.spawnArgs.GetBool( "spawn_patrol" );
 		const char *category = patrol ? "jkx-patrol" : "jkx-actor";
