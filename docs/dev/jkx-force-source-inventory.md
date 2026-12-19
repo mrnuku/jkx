@@ -927,3 +927,7 @@ Release game module SHA-256 `53780D71BB23BFB35CADCF4712DDE60F3461029D9BA8BC16694
 | Outcast recovery 3 with Speed | 49 to 99 | 75 | 1635, 45 |
 
 Clear-line rank-three Grip in each title lasted 4016 ms, consumed 30 Force and ended with a 3000 ms cooldown. The victim landed at 52 HP after one squeeze. The native assertions cover blocked traces, facing away, range and bot reserve thresholds. The live arena did not put a wall between players during Grip or force a bot Heal decision.
+
+### Academy multiplayer Lightning holds
+
+Academy PM_Weapon checks WP_MELEE and activeForcePass above rank two. The shared ForceHoldMP selector at 78b411652 applies this to Academy alone. The server and both clients agreed on the normal rank-three armed cast, normal rank-two melee cast and two-handed rank-three melee cast. The initial runs exposed late arc loads. Declaring the four Academy player dependencies at spawn cleared that failure in all three reruns on module 172021737700. Outcast rank-three Lightning and both titles’ rank-two Grip also passed the two-client checks. These observations cover poses and media loading only. Damage and Absorb have separate requirements.

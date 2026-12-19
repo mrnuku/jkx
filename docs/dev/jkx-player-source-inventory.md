@@ -1880,3 +1880,9 @@ Twelve deterministic Academy cases and Outcast controls passed in the native swe
 ### NPC animation clock
 
 SP PM_SetAnimFinal samples Speed at admission. A torso-only command leaves the legs on their own clock. Native player, script and NPC playback share the source-rate calculation. Jedi one-shots use the active actor's modifier when they own the pose. Saber move playback stays with BindPose. Explicit hold durations, locomotion loops and MP replay retain their independent owners. Neither campaign has a MatrixMode camera clock.
+
+### Live campaign movement and channel checks
+
+All six Jaden profiles passed replacement and restore. Changing from Twi'lek to human during the same walk preserved the leg clock. The normal and rank-two Speed periods were 1200 and 600 ms on Academy, 1296 and 648 ms on Outcast. The mixed-title run with DLL 172021737700 passed both NPC rate assertions, an independent player split, save/load, callback cancellation and the transitions through Kejim Post, Yavin1b, Pit and Pit2. Pit restored zero armor and Pit2 granted 100.
+
+Outcast and Academy rank-two Grip checks observed 86–92 airborne samples per peer. Only the Academy victim used BOTH_CHOKE3 on airborne legs. Under Outcast Lightning all three peers observed five distinct frames of the grip pose.
