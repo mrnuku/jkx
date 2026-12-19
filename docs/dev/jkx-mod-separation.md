@@ -18,7 +18,7 @@ python tools/build/meson_setup.py test -C builddir jkx-native-module --no-rebuil
 
 For a fresh build, supply `-Dbuild_jkx_mod=true` during its initial setup. The
 option defaults off, requires the unified SDK build, and currently supports
-desktop Windows/Linux/macOS. It introduces no JKX preprocessor variant. Existing
+desktop Windows/Linux/macOS. Gameplay dispatch remains runtime-only. Existing
 base module targets and filenames remain unchanged.
 
 The link target is named `jkx-game_<arch>` to avoid making existing Meson
@@ -36,6 +36,29 @@ to that list. The mod pack builds independently of the core `baseoq4` pack
 checksums. Converted retail assets stay in the local campaign profile.
 Direct-run staging removes previous loose pack members when its receipt
 confirms they are untouched build outputs. Local overrides remain usable.
+
+## Windows application branding
+
+After a full build, refresh the Windows entry points and install the matching
+manifest with the existing JKX build configuration.
+
+```powershell
+python tools/build/meson_setup.py compile -C builddir jkx-stage jkx-manifest
+python tools/build/meson_setup.py install -C builddir --no-rebuild --skip-subprojects
+python tools/jkx/netradiant.py --refresh-profile
+```
+
+The last command applies only to existing JKX NetRadiant installations.
+New installations already select `jkx.exe`. The `jkx-stage` target links the
+normal engine targets and publishes `jkx.exe`, `jkx-ded.exe` and `jkx.ico`
+under `.install/`. A normal Meson install also publishes these files. Existing
+upstream filenames remain available to development tools. Both sets of names
+use the same linked binaries, so they share the JKX title, icon and CalVer.
+Engine compatibility identifiers and player paths remain unchanged.
+
+Use the development launchers or the release's `Start-JKX.cmd` to supply
+the game paths and `fs_game jkx`. The player ZIP includes the client and icon.
+The dedicated server remains a development output.
 
 ## Interactive launch
 
