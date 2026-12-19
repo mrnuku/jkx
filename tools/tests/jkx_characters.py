@@ -37,9 +37,11 @@ def check_steps(body, role):
         if steps:
             assert name not in cues, (role, name)
             cues[name] = steps
-    # 74 authored clips plus the walk/run aliases. Q4 reserves five non-looping
-    # terminal samples, so they cannot be emitted as ordinary frame commands.
-    assert len(cues) == 76 and sum(map(len, cues.values())) == 180 + 4, role
+    # 74 authored clips plus the walk/run aliases, including one-shot final contacts.
+    assert len(cues) == 76 and sum(map(len, cues.values())) == 185 + 4, role
+    for clip, frame in (("BOTH_PULL_IMPALE_SWING", 31), ("BOTH_GETUP_FROLL_F", 27),
+                        ("BOTH_GETUP_BROLL_L", 26), ("BOTH_GETUP_BROLL_R", 26), ("BOTH_KYLE_MISS", 14)):
+        assert cues[clip][-1][0] == frame, (role, clip, cues[clip])
     left, right = "leftfoot", "rightfoot"
     heavy_left, heavy_right = "event heavyLeftFoot", "event heavyRightFoot"
     assert cues["walk"] == cues["BOTH_WALK1"] == [(7, right), (21, left)], role
