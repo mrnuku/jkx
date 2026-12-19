@@ -142,7 +142,10 @@ static bool CheckJumpJK3( idPlayer &player, idPhysics_Player &physics, const use
 		return true;
 	}
 	if ( takeoff && input.rightmove ) {
-		return ( input.buttons & BUTTON_ATTACK ) ||
+		// PM_CheckJump gives a lateral saber attack priority over a wall move.
+		const bool saberAttack =
+			player.weapon && player.weapon->IsType( jkxWeaponSaber::Type ) && ( input.buttons & BUTTON_ATTACK );
+		return TryingCartwheelJK3( rank, input.rightmove, saberAttack, true, input.upmove, false, 0 ) ||
 			   jkxWeaponSaber::RestrictsMovement( player, input.forwardmove ? "no_wall_runs" : "no_wall_flips" );
 	}
 	if ( takeoff && pressed && input.forwardmove > 0 && rank > 1 && energy >= 10 && incoming.LengthSqr( ) > 40000 ) {

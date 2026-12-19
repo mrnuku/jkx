@@ -72,9 +72,15 @@ enum class jumpMove_t {
 	ReboundForward,
 	ReboundBack,
 	ReboundLeft,
-	ReboundRight
+	ReboundRight,
+	AerialLeft,
+	AerialRight
 };
-static_assert( int( jumpMove_t::ReboundRight ) < 32 );
+static_assert( int( jumpMove_t::AerialRight ) == 31 );
+
+constexpr bool AerialMP( jumpMove_t move ) {
+	return move == jumpMove_t::AerialLeft || move == jumpMove_t::AerialRight;
+}
 
 constexpr bool InReboundMP( jumpMove_t move ) {
 	return move >= jumpMove_t::ReboundForward && move <= jumpMove_t::ReboundRight;
@@ -147,6 +153,9 @@ inline jumpMove_t JumpForDirection( int rank, int forward, int right, bool later
 }
 
 inline const char *JumpClip( jumpMove_t move ) {
+	if ( AerialMP( move ) ) {
+		return move == jumpMove_t::AerialLeft ? "BOTH_ARIAL_LEFT" : "BOTH_ARIAL_RIGHT";
+	}
 	if ( InVerticalWallMoveMP( move ) ) {
 		static const char *const walls[] = { "BOTH_FORCEWALLRUNFLIP_START", "BOTH_FORCEWALLRUNFLIP_END",
 											 "BOTH_FORCEWALLRUNFLIP_ALT",	"BOTH_FORCEWALLREBOUND_FORWARD",

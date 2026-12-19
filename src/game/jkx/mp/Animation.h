@@ -129,8 +129,8 @@ constexpr bool ChokeLegsMP( bool academy, bool grounded ) {
 // Force flip (BOTH_FLIP_B) is not the acrobatic backflip (BOTH_FLIP_BACK1).
 constexpr bool SpecialJumpMP( jumpMove_t move, bool academy ) {
 	return ( move >= jumpMove_t::Backflip && move <= jumpMove_t::DismountRight ) ||
-		   ( academy &&
-			 ( move == jumpMove_t::StopLeft || move == jumpMove_t::StopRight || InVerticalWallMoveMP( move ) ) );
+		   ( academy && ( move == jumpMove_t::StopLeft || move == jumpMove_t::StopRight ||
+						  InVerticalWallMoveMP( move ) || AerialMP( move ) ) );
 }
 
 enum class landingMP_t {

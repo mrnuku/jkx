@@ -127,6 +127,7 @@ public:
 	}
 	bool CanSaberJump( ) const;
 	void DrainDualJumpJK3MP( );
+	jkx::saberMoveName_t CartwheelAttackJK3MP( int style );
 	void LaunchSaberAttack( jkx::saberMoveName_t move, const idVec3 &velocity );
 	void CheckGroundJump( idPhysics_Player &physics, const idVec3 &origin, const usercmd_t &cmd );
 	void BeginMove( idPhysics_Player &physics, usercmd_t &cmd );
@@ -296,6 +297,7 @@ private:
 	jkx::predictionState_t predicted;
 	int					   saberLaunchTime	   = -1;
 	idVec3				   saberLaunchVelocity = vec3_origin;
+	jkx::saberMoveName_t   saberLaunchMove	   = jkx::LS_NONE;
 	bool				   rejectedJump = false;
 	bool				   rejectedShot = false;
 	void RejectFirstInput( const usercmd_t &cmd );

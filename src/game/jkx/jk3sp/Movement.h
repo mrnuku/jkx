@@ -78,7 +78,9 @@ inline bool CanLongLeapJK3( int rank, int power, int speedAge, int forward, int 
 	return rank >= 3 && power >= 20 && speedAge >= 0 && speedAge <= 250 && forward > 0 && right == 0;
 }
 
-inline bool TryingCartwheelJK3( int rank, int right, bool attack, bool jumping, int airTime ) {
-	return rank > 0 && right && attack && ( airTime < 0 ? jumping : airTime <= 50 );
+inline bool TryingCartwheelJK3( int rank, int right, bool attack, bool grounded, int up, bool jumping, int airTime ) {
+	// G_TryingCartwheel, default controls. OpenJK narrows the launch window to 50 ms.
+	// Walking off an edge also updates lastOnGround, but never sets PMF_JUMPING.
+	return rank > 0 && right && attack && ( grounded ? up > 0 : jumping && airTime >= 0 && airTime <= 50 );
 }
 }
