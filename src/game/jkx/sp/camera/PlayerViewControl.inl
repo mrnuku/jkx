@@ -92,7 +92,7 @@ void idPlayer::ApplyRemoteMouseInput( ) {
 			deadline &&
 			( ( ( usercmd.flags ^ oldFlags ) & UCF_IMPULSE_SEQUENCE && usercmd.impulse == JK2_MIND_TRICK_IMPULSE ) ||
 			  ( ( usercmd.buttons & BUTTON_FORCE ) && !camera->spawnArgs.GetBool( "controlForceHeld" ) &&
-				!idStr::Icmp( selectedForcePower.GetString( ), "mindtrick" ) ) );
+				!idStr::Icmp( jkx::SelectedForcePower( *this ), "mindtrick" ) ) );
 		camera->spawnArgs.SetBool( "controlForceHeld", ( usercmd.buttons & BUTTON_FORCE ) != 0 );
 		if ( recast ||
 			 ( deadline && ( gameLocal.time >= deadline || spawnArgs.GetInt( "force_mindtrick_level" ) < 4 ) ) ||
