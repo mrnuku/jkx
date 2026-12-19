@@ -8,9 +8,11 @@ Advanced `upstream/openq4` from `9453fe45b` to `846507f84` and merged into JKX f
 
 The isolated Kejim Post smoke reached gameplay at (1692, -1692, -3.8) with 49 view lights and shut down cleanly. The optional `jkxStatus` command was unavailable. Shadow mapping remained off, so this run leaves the Yavin shadow crash unqualified.
 
+The [common-first campaigns](#common-first-campaigns) set the active order. The initial coverage work and original Academy sequence preserve earlier checkpoints and evidence.
+
 ## Phase 1 — Establish coverage
 
-Begin with JK2MP bots on FFA Raven. Trace spawn, waypoint selection, navigation, pickups, opponent selection, combat and respawn through a live match. Record which decisions come from bot AI and which run through the same command path as human players. Continue with match rules, team objectives and multiplayer loadouts. Carry gaps into the inventory even when they require Academy content to exercise.
+The initial coverage pass began with JK2MP bots on FFA Raven. Trace spawn, waypoint selection, navigation, pickups, opponent selection, combat and respawn through a live match. Record which decisions come from bot AI and which run through the same command path as human players. Continue with match rules, team objectives and multiplayer loadouts. Carry gaps into the inventory even when they require Academy content to exercise.
 
 The [Imperial Labs qualification](../jkx-mp-sourcemap.md#imperial-labs-ffa-trials-2026-12-13) records six FFA runs. Outstanding work includes recovery after repeated item goals, sustained equipment use, reaction and aim differences, and remote presentation.
 
@@ -252,7 +254,73 @@ Show fixture results separately. Also show verified weight over total applicable
 
 For example, if four equal outcomes are applicable, two are implemented and one has passed gameplay, implementation is 50%, gameplay verification is 50% of implemented work and verified coverage is 25% of total scope.
 
-## Phase 2 — Academy port order
+## Phase 2 — Implementation across all four variants
+
+### Common-first campaigns
+
+Start with **P0 → P1 → P2** below. Use the [dashboard](../jkx-sourcemap.md#implementation-sharing) to identify existing shared execution. For gaps, compare pinned Raven decisions, OpenJK changes and current JKX callers across all applicable variants. Document a proposed owner in the crosswalk until the decision executes in JKX. Only observed targets enter the sharing counts.
+
+Within each campaign, follow this order where applicable.
+
+1. Trace native Q4 and mixed Q4/JKX decisions through their consumers. Retain native equivalents and isolate the missing policy.
+2. Complete verified common decisions across all four variants.
+3. Complete shared SP and shared MP decisions. These can proceed independently when their prerequisites are satisfied.
+4. Address rules shared across modes within one title and other verified combinations. Finish variant-specific exceptions through runtime dispatch.
+5. Qualify affected paths together, reconcile changed blocks and callers, and refresh the dashboard. Report implementation, sharing and live evidence independently.
+
+Prioritize dependencies and observable defects within each pass. Bring a blocking rule forward when needed and record its owner. Keep save/restore, prediction, authority, presentation and regression coverage alongside the behavior they serve. Follow [batched qualification](../jkx-sourcemap-qualification.md) and preserve separate structural and gameplay commits.
+
+| Order | Phase | Campaign | Dependency or observable checkpoint |
+|---:|---|---|---|
+| 1 | Execution | Entity lifecycle, timers and persistence | Only the state needed to initialize, reset and restore actors |
+| 2 | Execution | Player identity and skeletal bindings | Replace models and rebind equipment without stale handles |
+| 3 | Execution | Animation execution and interruption | Channel ownership, events, holds and recovery |
+| 4 | Execution | Input and prediction foundations | Command order, replay and authority boundaries before movement changes |
+| 5 | Execution | Movement and environment | Ground, air, water, collision and locomotion under equivalent inputs |
+| 6 | Mechanics | Damage, armor, knockback and recovery | Resolve hits against actor state and movement |
+| 7 | Mechanics | World interaction and inventory | Touch, use, pickup eligibility and item ownership |
+| 8 | Mechanics | Weapons and projectiles | Firing, ammunition, impacts and remote presentation |
+| 9 | Mechanics | Force powers | Activation, costs, sustained effects, targeting and counters |
+| 10 | Mechanics | Saber configuration and combat | Bindings, transitions, contacts, defense and locks |
+| 11 | Mechanics | Advanced acrobatics and combat restrictions | Combine movement with Force costs, saber state and interruptions |
+| 12 | Autonomous actors | Common NPC behavior | Perception, navigation, dispatch and combat requests |
+| 13 | Autonomous actors | Jedi AI | Trace tactical requests through Force and saber acceptance |
+| 14 | Autonomous actors | Specialists and creatures | Actor overrides, linked states and victim release |
+| 15 | Autonomous actors | Vehicles and mounted combat | Rider handoff, pilot decisions and damage recovery |
+| 16 | Campaign and multiplayer | Mission scripting and progression | Tasks, cinematics, objectives and transitions through required actors |
+| 17 | Campaign and multiplayer | Replication, rules and loadouts | Close remaining replay, respawn, scoring and mode-specific gaps |
+| 18 | Campaign and multiplayer | Bots | Use authoritative player commands under the applicable match rules |
+| 19 | Completion | Remaining presentation and interface | Close outstanding HUD, feedback, audio and menu gaps |
+| 20 | Completion | Integrated reconciliation and qualification | Recheck dependent variants, transitions and regressions against staged builds |
+
+The order follows dependencies. MP rules can advance once the relevant simulation paths are ready, independently of campaign AI and scripting. Bring forward scripts needed to reach a test scenario.
+
+### First campaign batches
+
+Use stable IDs from the [responsibility register](../../../tools/jkx/sourcemap.json). These are starting points for each batch. Check existing outcomes before changing code.
+
+| Batch | Scope and example IDs | Acceptance |
+|---|---|---|
+| P0 | Lifecycle and timers, `systems.frame`, `systems.lifetime`, `systems.save`, `systems.timer-cleanup` | Spawn, restore and reset leave one owner for each timer and actor reference |
+| P1 | Identity, `player.humanoid-binding`, `player.pose-bounds`, `player.network-appearance` | Spawn and model changes preserve valid joints, equipment and independent remote appearance |
+| P2 | `player.animation-library`, `player.animation-loop`, `player.channel-holds` | Players, NPCs and bots interrupt and resume the expected channels without repeating events |
+| P3 | `player.commands`, `player.direction-octant`, `player.movement-trace` | Fixed commands select the expected direction and reconcile after replay |
+| P4 | `player.collision-impact`, `player.touch-dedup`, `player.unstick` | Contact, repeated touch and blocked movement produce the expected events and recovery |
+| P5 | `player.stride`, `player.slope-poses`, `player.water-events` | Locomotion and footsteps follow terrain, landing and water transitions |
+| P6 | SP and MP decisions, `player.command-sequence`, `player.network-pose` | Script ownership and remote pose updates respect their mode boundaries |
+| P7 | Title and variant exceptions, `player.campaign-model-swap`, `player.mp-runwalk-fix` | Verify each applicable exception and record combat-dependent movement for campaign 11 |
+| P8 | Batched qualification across all four variants | Compare deterministic decisions, then check affected paths on Kejim Post, Pit or Pit2, Yavin, FFA Raven and an Academy MP arena |
+
+### Implementation checkpoints
+
+- **Foundations** — implement each confirmed common prerequisite or document the blocking dependency, owner and required check. Blocked outcomes retain their weight.
+- **Player** — target at least 80% weighted implementation independently in each variant. Revisit deferred movement after campaign 11.
+- **Combat** — target at least 60% weighted implementation in the Combat subsystem per variant.
+- **Overall** — apply the [60% architecture review](#phase-3--60-architecture-review) independently to each variant. Continue toward 100% of applicable registered outcomes. Sharing has no percentage target.
+
+### Original Academy port order (historical)
+
+The following twelve steps record the original rollout and its checkpoints. Use the active campaigns above for scheduling.
 
 Build on existing Yavin and Classic HUD work. Start each row by identifying what already works. Compare all four references before deciding which differences need new code. Keep the existing DLL, native Q4 execution and independent title and mode dispatch.
 
@@ -271,7 +339,7 @@ Build on existing Yavin and Classic HUD work. Start each row by identifying what
 | 11 | Mission scripting | [Exit and tier selection](../jkx-mission-source-inventory.md#authored-academy-exit-qualification) exercised in isolation. Close five Yavin1b runner bindings, cinematic dependencies and campaign ICARUS gaps. |
 | 12 | Multiplayer specialization | Check Academy prediction, loadouts, bots, scoring, Siege objectives and Power Duel roles in local sessions. |
 
-Use the end of step 6 as the first playable Jaden review. Resolve blocking dependencies earlier when needed, including scripts required to reach a test encounter. Keep full subsystem qualification in its owning row. For each change, compare fixed inputs and decisions, then exercise the result in the existing staged runtime during [batched qualification](../jkx-sourcemap-qualification.md). Recheck affected Outcast paths on Kejim Post, Pit, Pit2 or FFA Raven and Academy paths on Yavin or suitable Academy content.
+The original plan placed the first playable Jaden review after step 6. Resolve blocking dependencies earlier when needed, including scripts required to reach a test encounter. Keep full subsystem qualification in its owning row. For each change, compare fixed inputs and decisions, then exercise the result in the existing staged runtime during [batched qualification](../jkx-sourcemap-qualification.md). Recheck affected Outcast paths on Kejim Post, Pit, Pit2 or FFA Raven and Academy paths on Yavin or suitable Academy content.
 
 Step 1 evidence is in [Academy character qualification](../jkx-sp-sourcemap.md#academy-character-qualification). Six configurable families, shared skeleton checks, save restore and the opening transition passed. Death, restart and independent content staging still need qualification.
 
