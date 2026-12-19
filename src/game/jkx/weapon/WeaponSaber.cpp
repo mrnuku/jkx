@@ -2423,13 +2423,18 @@ void jkxWeaponSaber::PresentBlade( ) {
 		return;
 	}
 	const bool extras = !owner->spectating && !gameLocal.inCinematic && owner->GetPrivateCameraView( ) == NULL;
+	// Tie Outcast's gesture trail to actual channel ownership so an
+	// interruption also drops the trail without a second timer.
+	const bool gesture = !gameLocal.isMultiplayer && owner->GetGameTitle( ) == jkx::GAME_JK2 &&
+						 !idStr::Icmp( owner->spawnArgs.GetString( "anim_hold_torso_clip" ), "BOTH_GESTURE1" ) &&
+						 !idStr::Icmp( owner->spawnArgs.GetString( "anim_hold_legs_clip" ), "BOTH_GESTURE1" );
 	presentation.Present(
 		*owner, base, tip, tint,
 		jkx::SaberBladeLengthAt( travelLength, bladeExtending, gameLocal.time - travelStart, travelDuration ) /
 			jkx::SABER_BLADE_LENGTH,
 		viewID, owner->GetRenderView( ), solid.fraction >= 1.0f,
-		bladeExtending && saberMoves.Phase( ) != jkxSaberMoveController::PHASE_NONE &&
-			saberMoves.Phase( ) != jkxSaberMoveController::PHASE_START,
+		bladeExtending && ( gesture || ( saberMoves.Phase( ) != jkxSaberMoveController::PHASE_NONE &&
+										 saberMoves.Phase( ) != jkxSaberMoveController::PHASE_START ) ),
 		extras, config ? config->GetFloat( "saberRadius", "3" ) / 3.0f : 1.0f );
 	if ( !firstPerson ) {
 		const idPhysics *physics = GetWorldModel( )->GetPhysics( );
