@@ -931,3 +931,7 @@ Clear-line rank-three Grip in each title lasted 4016 ms, consumed 30 Force and e
 ### Academy multiplayer Lightning holds
 
 Academy PM_Weapon checks WP_MELEE and activeForcePass above rank two. The shared ForceHoldMP selector at 78b411652 applies this to Academy alone. The server and both clients agreed on the normal rank-three armed cast, normal rank-two melee cast and two-handed rank-three melee cast. The initial runs exposed late arc loads. Declaring the four Academy player dependencies at spawn cleared that failure in all three reruns on module 172021737700. Outcast rank-three Lightning and both titles’ rank-two Grip also passed the two-client checks. These observations cover poses and media loading only. Damage and Absorb have separate requirements.
+
+### Campaign Lightning channels
+
+Academy's ForceLightningAnim and ForceLightningCheck2Handed in game/wp_saber.cpp choose a hold immediately unless the chosen start is still active. Rank three accepts WP_NONE, melee or an extinguished saber. Outcast retains its explicit start. Both leave the legs available for movement. Player and Jedi now choose through the same decision and match release to the torso that still owns the cast. Superseding pain and script poses must survive. The bindings at 2524a366b and aafb2c142 previously selected the one-handed start on both titles. Damage, cost and emitter placement remain independent decisions.

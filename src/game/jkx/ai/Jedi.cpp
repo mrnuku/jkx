@@ -4246,6 +4246,13 @@ bool jkxJedi::ReceiveForceThrow( idActor &caster, bool pull, int rank ) {
 	return true;
 }
 
+static bool LightningHandsFree( const idDict &args ) {
+	const char *weapon = args.GetString( "npc_weapon", args.GetBool( "saber_equipped", "1" ) ? "wp_saber" : "wp_none" );
+	return jkx::ForceLightningCheck2Handed( *weapon && idStr::Icmp( weapon, "wp_none" ),
+											!idStr::Icmp( weapon, "wp_melee" ), !idStr::Icmp( weapon, "wp_saber" ),
+											args.GetBool( "saber_active" ) );
+}
+
 bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 	const forceMove_t &powerDef = forceMoves[ power ];
 	const int		   now		= gameLocal.time;
@@ -4286,9 +4293,12 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 		power == FORCE_SABER_THROW && AcademyBehavior( ) && jkx::ForceClass( *this, "alora" ) && saberAnimLevel == 6 &&
 		!SaberInFlight( ) &&
 		( target.GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( ) ).LengthSqr( ) >= Square( 120.0f );
-	const char *clip	   = spinThrow								 ? "BOTH_ALORA_SPIN_THROW"
-							 : power == FORCE_LIGHTNING && rank == 1 ? "BOTH_FORCELIGHTNING"
-																	 : powerDef.clip;
+	const char *clip		  = spinThrow ? "BOTH_ALORA_SPIN_THROW" : powerDef.clip;
+	bool		lightningLoop = false;
+	if ( power == FORCE_LIGHTNING ) {
+		clip = jkx::ForceLightningAnim( *animator.CurrentAnim( ANIMCHANNEL_TORSO ), AcademyBehavior( ), rank,
+										LightningHandsFree( spawnArgs ), true, lightningLoop );
+	}
 	const bool	forceThrow = power == FORCE_PUSH || power == FORCE_PULL;
 	const bool	moving	   = physicsObj.GetLinearVelocity( ).LengthSqr( ) > 0.0f;
 	const bool	down	   = tactic == KNOCKDOWN || tactic == GETTING_UP;
@@ -4315,7 +4325,9 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 			const int skill = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
 			const int holdUntil = now + 1000 + JediRandomInt( 2001 + skill * 500 );
 			spawnArgs.SetInt( "holdLightning", holdUntil );
-			spawnArgs.SetInt( "lightningStartEnd", phaseEnd );
+			if ( lightningLoop ) {
+				animator.CurrentAnim( ANIMCHANNEL_TORSO )->SetCycleCount( -1 );
+			}
 		}
 		spawnArgs.SetInt( "npc_force_channel", power );
 		spawnArgs.SetInt( "npc_force_target", gameLocal.GetSpawnId( &target ) );
@@ -4435,7 +4447,6 @@ void jkxJedi::EndForceChannel( bool playRelease ) {
 		const int delay = spawnArgs.GetInt( "force_lightning_level" ) < 2 ? 3000 : 1000;
 		spawnArgs.SetInt( "lightningDebounce", gameLocal.time + delay );
 		spawnArgs.Delete( "holdLightning" );
-		spawnArgs.Delete( "lightningStartEnd" );
 	}
 	spawnArgs.Delete( "npc_force_target" );
 	spawnArgs.Delete( "npc_force_channel" );
@@ -4450,9 +4461,11 @@ void jkxJedi::EndForceChannel( bool playRelease ) {
 		if ( !StartPhase( RECOVER, "BOTH_FORCEGRIP_RELEASE" ) ) {
 			ProcessEvent( &AI_ScriptedStop );
 		}
-	} else if ( idStr::Icmp( torsoClip, "BOTH_FORCELIGHTNING_START" ) == 0 ||
-				idStr::Icmp( torsoClip, "BOTH_FORCELIGHTNING_HOLD" ) == 0 ) {
-		StartPhase( RECOVER, "BOTH_FORCELIGHTNING_RELEASE", false, true );
+	} else {
+		const char *release = jkx::LightningReleaseSP( torsoClip );
+		if ( release ) {
+			StartPhase( RECOVER, release, false, true );
+		}
 	}
 }
 
@@ -4523,12 +4536,19 @@ void jkxJedi::UpdateForcePower( ) {
 		}
 		target->spawnArgs.SetInt( "force_grip_until", now + 100 );
 	} else {
-		const int startEnd = spawnArgs.GetInt( "lightningStartEnd" );
-		if ( startEnd > 0 && now >= startEnd && jk2::JediTimerActive( spawnArgs.GetInt( "holdLightning" ), now ) &&
-			 idStr::Icmp( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ), "BOTH_FORCELIGHTNING_START" ) ==
-				 0 ) {
-			animator.CycleAnim( ANIMCHANNEL_TORSO, GetAnim( ANIMCHANNEL_TORSO, "BOTH_FORCELIGHTNING_HOLD" ), now, 0 );
-			spawnArgs.Delete( "lightningStartEnd" );
+		if ( jk2::JediTimerActive( spawnArgs.GetInt( "holdLightning" ), now ) ) {
+			const idAnimBlend *torso = animator.CurrentAnim( ANIMCHANNEL_TORSO );
+			bool			   loop	 = false;
+			const char		  *clip =
+				jkx::ForceLightningAnim( *torso, AcademyBehavior( ), spawnArgs.GetInt( "force_lightning_level" ),
+										 LightningHandsFree( spawnArgs ), false, loop );
+			if ( loop && ( idStr::Icmp( torso->AnimFullName( ), clip ) || torso->GetCycleCount( ) >= 0 ) ) {
+				const int animation = GetAnim( ANIMCHANNEL_TORSO, clip );
+				if ( animation ) {
+					animator.CycleAnim( ANIMCHANNEL_TORSO, animation, now, 0 );
+					jkx::SetBodyPlaybackRate( animator, ANIMCHANNEL_TORSO, animation, jkx::GetTimeScaleMod( *this ) );
+				}
+			}
 		}
 		const idVec3 wrist	 = jkx::LightningHand( *this );
 		const idVec3 forward = idAngles( lookAng.pitch, move.current_yaw, 0.0f ).ToForward( );

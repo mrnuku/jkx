@@ -1619,7 +1619,7 @@ private:
 	void UpdateAnimState( void );
 	const char *BodyLegClip( void ) const;
 	const char *UpdateUsePose( );
-	const char *UpdateForcePose( );
+	const char *UpdateForcePose( bool handsFree );
 	void					AdjustBodyAngles( void );
 	void					Move( void );
 	void					SetSpectateOrigin( void );

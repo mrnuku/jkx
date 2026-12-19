@@ -11,6 +11,35 @@
 
 namespace jkx {
 
+// Raven's FIXME about a stationary full-body pose was never implemented.
+// Both games keep locomotion on the legs, even for the two-handed version.
+inline const char *ForceLightningAnim( const idAnimBlend &torso, bool academy, int rank, bool handsFree,
+									   bool activation, bool &loop ) {
+	loop = false;
+	if ( rank < 2 ) {
+		return "BOTH_FORCELIGHTNING";
+	}
+	const bool	twoHanded	 = TwoHandedLightningSP( academy, rank, handsFree );
+	const char *start		 = twoHanded ? "BOTH_FORCE_2HANDEDLIGHTNING_START" : "BOTH_FORCELIGHTNING_START";
+	const bool	playingStart = !idStr::Icmp( torso.AnimFullName( ), start ) && !torso.IsDone( gameLocal.time );
+	loop					 = HoldLightningSP( academy, rank, activation, playingStart );
+	if ( !loop ) {
+		return start;
+	}
+	return twoHanded ? "BOTH_FORCE_2HANDEDLIGHTNING_HOLD" : "BOTH_FORCELIGHTNING_HOLD";
+}
+
+inline const char *LightningReleaseSP( const char *clip ) {
+	if ( !idStr::Icmp( clip, "BOTH_FORCELIGHTNING_START" ) || !idStr::Icmp( clip, "BOTH_FORCELIGHTNING_HOLD" ) ) {
+		return "BOTH_FORCELIGHTNING_RELEASE";
+	}
+	if ( !idStr::Icmp( clip, "BOTH_FORCE_2HANDEDLIGHTNING_START" ) ||
+		 !idStr::Icmp( clip, "BOTH_FORCE_2HANDEDLIGHTNING_HOLD" ) ) {
+		return "BOTH_FORCE_2HANDEDLIGHTNING_RELEASE";
+	}
+	return NULL;
+}
+
 // Outcast ForceShootLightning uses the hand as the ray origin and the view as its direction.
 inline idVec3 LightningHand( idActor &caster ) {
 	idVec3				start = caster.GetEyePosition( );

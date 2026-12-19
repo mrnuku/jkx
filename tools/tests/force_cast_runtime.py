@@ -121,6 +121,7 @@ def response_commands():
 
 
 LIGHTNING_SCRIPT = """void prepareLightning() {
+    $player1.setKey("script_unarmed", "1");
     $player1.setKey("force_lightning_level", "3");
     $player1.setKey("forcePower", "100");
 }
@@ -159,7 +160,8 @@ def lightning(q4, arena):
                         'passive 1 neverDormant 1')
     commands += ["waitMsec 800", f"testMission call prepareLightning configs/{script.name}", "wait 5",
                  "testMission cone_front", "testMission cone_rear",
-                 "openq4_testInput 550 forcelightning aim cone_front", "waitMsec 680", "openq4_testInput 0",
+                 "openq4_testInput 550 forcelightning aim cone_front", "waitMsec 300", "testMission player1",
+                 "waitMsec 380", "openq4_testInput 0", "testMission player1",
                  "testMission call sampleLightning", "waitMsec 300", "testMission call sampleLightning",
                  "testMission cone_front", "testMission cone_rear",
                  "waitMsec 900", "testMission call sampleLightning", "wait 5", "quit"]
@@ -181,6 +183,11 @@ def lightning(q4, arena):
     front_hp, rear_hp = ([int(hp) for hp in re.findall(rf"testMission: name=cone_{side} health=(\d+)", log)]
                          for side in ("front", "rear"))
     print(arena, "Lightning samples", samples, "front", front_hp, "rear", rear_hp)
+    # The unarmed actor has both hands free on either map, but only Academy uses them.
+    stem = "BOTH_FORCELIGHTNING" if arena == "pit" else "BOTH_FORCE_2HANDEDLIGHTNING"
+    poses = re.findall(r"^testMissionAnim: name=player1 .*?legsClip=(\S*) torsoClip=(\S+)", log, re.M)
+    assert [torso for legs, torso in poses] == [stem + "_HOLD", stem + "_RELEASE"], poses
+    assert all("LIGHTNING" not in legs for legs, torso in poses), poses
     assert len(samples) == 3 and samples[0] == samples[1], samples
     energy, tick, regen, until = samples[0]
     # Each hit schedules the next tick at +100 ms and recovery at +1000 ms.
