@@ -951,6 +951,22 @@ static bool BindSpeechPoses( idStr &out, const idDict &library ) {
 	return true;
 }
 
+// Keep speech poses already bound at the front of a campaign bank.
+// Append new clips only after the actor's last animation command so a
+// restored channel still selects the same clip by its original index.
+static bool BindExpressions( idStr &out, const idDict &library, bool speechBound ) {
+	if ( !speechBound && !BindSpeechPoses( out, library ) ) {
+		return false;
+	}
+	const char *expressions[] = { "FACE_ALERT", "FACE_FROWN", "FACE_SMILE", "FACE_TALK0" };
+	for ( const char *pose : expressions ) {
+		if ( !BindClip( out, pose, library.GetString( pose ) ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &out, const idStrList *extras = NULL,
 			const idDict *gaits = NULL, bool infantry = false, bool armored = false,
 			const char *armoredAttack = "BOTH_ATTACK1", const char *eventModel = "" ) {
@@ -970,21 +986,30 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 	if ( cinematic || ( role != "jaden" && !family ) ) {
 		out += "offset ( 0 0 24 )\n";
 	}
+	idStr model;
+	if ( !ReadGenerated( mesh, model ) ) {
+		return false;
+	}
+	const bool hasFace =
+		model.Find( "\n\"face\" " ) >= 0 && model.Find( "\n\"jaw\" " ) >= 0 && library.FindKey( "FACE_TALK1" );
+	const bool speechBound = cinematic || companion || family;
+	if ( ( speechBound || role == "jaden" ) && !hasFace ) {
+		common->Warning( "jkxQ3Convert: missing required face bindings on %s", actor.c_str( ) );
+		return false;
+	}
 	if ( armored ) {
-		idStr model;
-		if ( !ReadGenerated( mesh, model ) || model.Find( "\n\"lower_lumbar\" " ) < 0 ||
-			 model.Find( "\n\"rhand\" " ) < 0 ) {
+		if ( model.Find( "\n\"lower_lumbar\" " ) < 0 || model.Find( "\n\"rhand\" " ) < 0 ) {
 			common->Warning( "jkxQ3Convert: incomplete armored bindings on %s", actor.c_str( ) );
 			return false;
 		}
-		out += "channel torso ( *lower_lumbar )\nchannel legs ( *origin -*lower_lumbar )\n";
-	} else if ( cinematic || companion || family || role == "jaden" ) {
-		idStr model;
-		if ( !ReadGenerated( mesh, model ) || model.Find( "\n\"face\" " ) < 0 || model.Find( "\n\"jaw\" " ) < 0 ) {
-			return false;
-		}
+		// Armored attack bindings do not imply a separate animation rig.
+		// Keep Motion on the legs even when the head has its own channel.
+		out += hasFace ? "channel torso ( *lower_lumbar -*face )\nchannel legs ( *origin -*lower_lumbar -*face )\n"
+						 "channel head ( *face )\n"
+					   : "channel torso ( *lower_lumbar )\nchannel legs ( *origin -*lower_lumbar )\n";
+	} else if ( hasFace ) {
 		out += playerChannels;
-		if ( role != "jaden" && !BindSpeechPoses( out, library ) ) {
+		if ( speechBound && !BindSpeechPoses( out, library ) ) {
 			return false;
 		}
 	} else {
@@ -1051,7 +1076,8 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 			return false;
 		}
 		out += "{\nframe 2 ai_attack weapon rhand\n}\n";
-		if ( !HumanoidSteps( assets, frames, library, out, modelStart, eventModel ) ) {
+		if ( !HumanoidSteps( assets, frames, library, out, modelStart, eventModel ) ||
+			 ( hasFace && !BindExpressions( out, library, speechBound ) ) ) {
 			return false;
 		}
 		out += "}\n";
@@ -1072,7 +1098,8 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 				return false;
 			}
 		}
-		if ( !HumanoidSteps( assets, frames, library, out, modelStart, eventModel ) ) {
+		if ( !HumanoidSteps( assets, frames, library, out, modelStart, eventModel ) ||
+			 ( hasFace && !BindExpressions( out, library, speechBound ) ) ) {
 			return false;
 		}
 		if ( family ) {
@@ -1292,20 +1319,9 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 			return false;
 		}
 	}
-	if ( !HumanoidSteps( assets, frames, library, out, modelStart, eventModel ) ) {
+	if ( !HumanoidSteps( assets, frames, library, out, modelStart, eventModel ) ||
+		 ( hasFace && !BindExpressions( out, library, speechBound ) ) ) {
 		return false;
-	}
-	if ( family || role == "jaden" ) {
-		// Append to the existing bank so existing gait indices do not move.
-		if ( !family && !BindSpeechPoses( out, library ) ) {
-			return false;
-		}
-		const char *expressions[] = { "FACE_ALERT", "FACE_FROWN", "FACE_SMILE", "FACE_TALK0" };
-		for ( const char *pose : expressions ) {
-			if ( !BindClip( out, pose, library.GetString( pose ) ) ) {
-				return false;
-			}
-		}
 	}
 	out += "}\n";
 	if ( family ) {

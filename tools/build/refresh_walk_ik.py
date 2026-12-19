@@ -53,10 +53,14 @@ def refresh(retail: Path, q4: Path) -> None:
     runtime = stage / "jkx"
     names = ["jan_gameplay_media", "stormtrooper_af_model", "shuttle_guards", "base_security", "default_imperial",
              "kyle_presentation", "saber_directions", "saber_styles"]
-    names.extend(path.stem for path in sorted((runtime / "def").glob("*.def"))
+    duelists = [path.stem for path in sorted((runtime / "def").glob("*.def"))
                  if not path.stem.startswith("jk3_") and
-                 '"spawnclass" "jkxJedi"' in path.read_text(encoding="utf-8", errors="replace"))
-    names.extend(stem for stem in ("jk2mp_models", "jk2mp_team_models", "cinematic2_actors")
+                 '"spawnclass" "jkxJedi"' in path.read_text(encoding="utf-8", errors="replace")]
+    names.extend(duelists)
+    faces = dict.fromkeys(["jan_gameplay_media", "base_security", "default_imperial", *duelists], 1)
+    casts = {"cinematic_actors": 2, "cinematic2_actors": 3, "cinematic3_actors": 3}
+    faces.update(casts)
+    names.extend(stem for stem in ("jk2mp_models", "jk2mp_team_models", *casts)
                  if (runtime / f"def/{stem}.def").is_file())
     commands = [arg for name in names for arg in ("+jkxQ3Convert", "refresh-walk-ik", name, str(retail))]
     bank = Path("sound/jk2_animation.sndshd")
@@ -87,11 +91,16 @@ def refresh(retail: Path, q4: Path) -> None:
             expected = "model kyle_mp_model"
         elif name == "shuttle_guards":
             expected = "anim BOTH_WALKBACK2 "
-        elif name == "cinematic2_actors":
-            expected = "frame 7 footstep"
-            if text.count(expected) != 4 or text.count("frame 21 footstep") != 4:
+        elif name in casts:
+            expected = "channel head ( *face )"
+            if name == "cinematic2_actors" and (text.count("frame 7 footstep") != 4 or text.count("frame 21 footstep") != 4):
                 raise RuntimeError(f"Missing Outcast cinematic step commands in {relative}")
-        if name not in ("saber_directions", "saber_styles", "default_imperial", "cinematic2_actors") and not name.startswith("jk2mp_"):
+        if name in faces:
+            tokens = ["channel head ( *face )", *(f"anim FACE_{pose} " for pose in
+                      ("TALK1", "TALK2", "TALK3", "TALK4", "DEAD", "ALERT", "FROWN", "SMILE"))]
+            if any(text.count(token) != faces[name] for token in tokens):
+                raise RuntimeError(f"Missing Outcast facial bindings in {relative}")
+        if name not in (*casts, "saber_directions", "saber_styles", "default_imperial") and not name.startswith("jk2mp_"):
             if "anim BOTH_WALKBACK2 " not in text or "footstep" not in text or "sound_lower jk2/anim/" not in text:
                 raise RuntimeError(f"Missing Outcast footstep bindings in {relative}")
         if expected not in text:

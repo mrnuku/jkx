@@ -16383,6 +16383,75 @@ static void AppendJK2ActorChannels( idStr &definition, bool anatomical = false )
 	}
 }
 
+// Keep the original standalone speech/death exports and their alias order.
+// CG facial expressions use the actor's own humanoid animation set. In
+// particular, the cinematic and anatomical hierarchies are not interchangeable.
+static bool BindJK2ActorFaces( idStr &definition, int actorCount = 1 ) {
+	idLexer declarations( LEXFL_ALLOWPATHNAMES | LEXFL_NOFATALERRORS );
+	if ( !declarations.LoadMemory( definition, definition.Length( ), "Outcast facial bindings" ) ) {
+		return false;
+	}
+	idStr	updated;
+	int		cursor = 0;
+	idToken type;
+	idToken name;
+	while ( actorCount > 0 && declarations.ReadToken( &type ) ) {
+		if ( !declarations.ReadToken( &name ) || !declarations.ExpectTokenString( "{" ) ) {
+			return false;
+		}
+		const int start = declarations.GetFileOffset( );
+		if ( !declarations.SkipBracedSection( false ) ) {
+			return false;
+		}
+		if ( type != "model" ) {
+			continue;
+		}
+		const int end  = declarations.GetFileOffset( ) - 1;
+		idStr	  body = definition.Mid( start, end - start );
+		idLexer	  model( LEXFL_ALLOWPATHNAMES | LEXFL_NOFATALERRORS );
+		idToken	  mesh;
+		if ( !model.LoadMemory( body, body.Length( ), name ) || !model.SkipUntilString( "mesh" ) ||
+			 !model.ReadToken( &mesh ) || mesh.Icmpn( "models/jk2/", 11 ) ) {
+			return false;
+		}
+		idStr stem;
+		mesh.ExtractFileBase( stem );
+		idDict paths;
+		if ( !ReadJK2GameplayClips( stem, paths ) ) {
+			return false;
+		}
+		// Older officer declarations claimed the face with the torso first.
+		body.Replace( "channel torso ( *lower_lumbar *Motion )\nchannel legs ( *origin -*lower_lumbar -*Motion )\n",
+					  playerChannels );
+		if ( body.Find( playerChannels ) < 0 ) {
+			return false;
+		}
+		const char *const poses[] = { "FACE_TALK1", "FACE_TALK2", "FACE_TALK3", "FACE_TALK4",
+									  "FACE_DEAD",	"FACE_ALERT", "FACE_FROWN", "FACE_SMILE" };
+		for ( const char *pose : poses ) {
+			if ( body.Find( va( "\nanim %s ", pose ) ) >= 0 ) {
+				continue;
+			}
+			const char *path = paths.GetString( pose );
+			if ( !*path || fileSystem->ReadFile( path, NULL ) <= 0 ) {
+				common->Warning( "jkxQ3Convert: missing %s animation %s", stem.c_str( ), pose );
+				return false;
+			}
+			body += va( "anim %s \"%s\"\n", pose, path );
+		}
+		updated.Append( definition.c_str( ) + cursor, start - cursor );
+		updated += body;
+		cursor = end;
+		--actorCount;
+	}
+	if ( actorCount || declarations.HadError( ) ) {
+		return false;
+	}
+	updated += definition.c_str( ) + cursor;
+	definition = updated;
+	return true;
+}
+
 static void ExportJK2FacePoses( const char *base, bool anatomical = false ) {
 	const char *const mesh	   = "models/players/kyle/model.glm";
 	const char *const skeleton = "models/players/_humanoid/_humanoid.gla";
@@ -16460,7 +16529,8 @@ static void ExportJK2BridgeActors( const char *base ) {
 						 stem.c_str( ), stem.c_str( ) );
 		definitions += declaration;
 	}
-	if ( success && PublishGeneratedFile( output, definitions.c_str( ), definitions.Length( ) ) ) {
+	if ( success && BindJK2ActorFaces( definitions, 2 ) &&
+		 PublishGeneratedFile( output, definitions.c_str( ), definitions.Length( ) ) ) {
 		common->Printf( "jkxQ3Convert: exported JK2 bridge actors and cockpit clips\n" );
 		return;
 	}
@@ -16599,7 +16669,7 @@ static void ExportJK2Cinematic2Actors( const char *base ) {
 						 stem.c_str( ), stem.c_str( ) );
 		definitions += declaration;
 	}
-	if ( success && BindJK2CinematicWalks( base, definitions ) &&
+	if ( success && BindJK2CinematicWalks( base, definitions ) && BindJK2ActorFaces( definitions, 3 ) &&
 		 PublishGeneratedFile( output, definitions.c_str( ), definitions.Length( ) ) ) {
 		common->Printf( "jkxQ3Convert: exported JK2 cinematic2 Kyle, Galak and Imperial actors\n" );
 		return;
@@ -16681,7 +16751,8 @@ static void ExportJK2Cinematic3Actors( const char *base ) {
 						 stem, stem );
 		definitions += declaration;
 	}
-	if ( success && PublishGeneratedFile( output, definitions.c_str( ), definitions.Length( ) ) ) {
+	if ( success && BindJK2ActorFaces( definitions, 3 ) &&
+		 PublishGeneratedFile( output, definitions.c_str( ), definitions.Length( ) ) ) {
 		common->Printf( "jkxQ3Convert: exported JK2 cinematic3 Kyle, Jan and Mon Mothma actors\n" );
 		return;
 	}
@@ -17179,7 +17250,7 @@ static void ExportJK2JanGameplay( const char *base ) {
 		definition += va( "anim %s models/jk2/%s.md5anim\n", aliases[ i ], stem.c_str( ) );
 	}
 	definition += "}\n";
-	if ( success && BindJK2ActorFootsteps( base, "jan", "jan", definition ) &&
+	if ( success && BindJK2ActorFootsteps( base, "jan", "jan", definition ) && BindJK2ActorFaces( definition ) &&
 		 PublishWalkIKDefinition( descriptor, definition ) ) {
 		common->Printf( "jkxQ3Convert: exported JK2 gameplay Jan and authored death clips\n" );
 		return;
@@ -18671,7 +18742,7 @@ static void ExportJK2BaseSecurity( const char *base ) {
 						   key, 981107 + key );
 	}
 	if ( success && BindJK2ActorFootsteps( base, "imperial", officerStem, definitions ) &&
-		 PublishWalkIKDefinition( output, definitions ) ) {
+		 BindJK2ActorFaces( definitions ) && PublishWalkIKDefinition( output, definitions ) ) {
 		common->Printf( "jkxQ3Convert: exported JK2 Base security officer, panel and key bundle\n" );
 		return;
 	}
@@ -18794,7 +18865,7 @@ static void ExportJK2DefaultImperial( const char *base ) {
 			"\"mins\" \"-1 -1 -1\"\n\"maxs\" \"1 1 1\"\n\"impact_gib\" \"0\"\n\"push\" \"300\"\n}\n"
 			"entityDef damage_bryar_imperial\n{\n\"inherit\" \"damage_blaster\"\n"
 			"\"damage\" \"14\"\n\"knockback\" \"0\"\n\"noDifficultyScale\" \"1\"\n\"noDynamicProtection\" \"1\"\n}\n";
-		success = success && PublishWalkIKDefinition( descriptor, definition );
+		success = success && BindJK2ActorFaces( definition ) && PublishWalkIKDefinition( descriptor, definition );
 		if ( success ) {
 			owned.Append( descriptor );
 			success = DeclManager_RegisterFile( soundDecl, DECL_SOUND ) &&
@@ -23819,7 +23890,7 @@ static void ExportJK2Duelist( const char *base, const char *actor, bool definiti
 	}
 	const idStr output = idStr( "def/" ) + stem + ".def";
 	if ( success && BindJK2ActorFootsteps( base, npc.GetString( "playerModel" ), stem, definition, true ) &&
-		 PublishWalkIKDefinition( output, definition ) ) {
+		 BindJK2ActorFaces( definition ) && PublishWalkIKDefinition( output, definition ) ) {
 		common->Printf( "jkxQ3Convert: exported %s and the retail attack library\n", actor );
 		return;
 	}
@@ -26513,10 +26584,11 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		if ( fileSystem->ReadFile( output, &raw ) > 0 ) {
 			idStr definition( static_cast<const char *>( raw ) );
 			fileSystem->FreeFile( raw );
-			if ( stem == "cinematic2_actors" ) {
-				if ( !BindJK2CinematicWalks( args.Argv( 3 ), definition ) ||
+			if ( stem == "cinematic_actors" || stem == "cinematic2_actors" || stem == "cinematic3_actors" ) {
+				if ( ( stem == "cinematic2_actors" && !BindJK2CinematicWalks( args.Argv( 3 ), definition ) ) ||
+					 !BindJK2ActorFaces( definition, stem == "cinematic_actors" ? 2 : 3 ) ||
 					 !PublishGeneratedFile( output, definition, definition.Length( ) ) ) {
-					common->Warning( "jkxQ3Convert: cannot refresh cinematic2 walk commands" );
+					common->Warning( "jkxQ3Convert: cannot refresh cinematic actor bindings" );
 				}
 				return;
 			}
@@ -26538,9 +26610,14 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 					return;
 				}
 			}
+			const bool faces = jan || officer || stem == "default_imperial";
+			if ( faces && !BindJK2ActorFaces( definition ) ) {
+				common->Warning( "jkxQ3Convert: cannot refresh facial bindings for %s", stem.c_str( ) );
+				return;
+			}
 			if ( !guards && definition.Find( "anim ik_pose " ) < 0 ) {
 				PublishWalkIKDefinition( output, definition );
-			} else if ( footsteps ) {
+			} else if ( footsteps || faces ) {
 				PublishGeneratedFile( output, definition, definition.Length( ) );
 			}
 		}

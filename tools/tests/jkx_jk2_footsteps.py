@@ -58,6 +58,30 @@ def verify_mech(game: Path) -> None:
     assert sum(map(len, cues.values())) == 53
 
 
+def verify_actor_faces(game: Path, stem: str, count: int) -> None:
+    text = (game / f"def/{stem}.def").read_text()
+    models = re.findall(r"^model (\w+)\s*\{((?:[^{}]|\{[^{}]*\})*)^\}", text, re.M)
+    assert len(models) >= count, stem
+    for role, body in models[:count]:
+        assert re.findall(r"^channel (.+)$", body, re.M) == [
+            "torso ( *lower_lumbar *Motion -*face )", "legs ( *origin -*lower_lumbar -*Motion -*face )",
+            "head ( *face )"], role
+        mesh = game / re.search(r"^mesh (\S+)", body, re.M)[1]
+        with mesh.open() as source:
+            rig = re.findall(r'^"(\w+)" (-?\d+) \(', source.read(12000), re.M)
+        assert {"face", "jaw"} <= dict(rig).keys(), role
+        index = mesh.with_suffix(".q3anims").read_text().strip().strip('"')
+        library = dict(re.findall(r'^clip "(FACE_\w+)" "([^"]+)"', (game / index).read_text(), re.M))
+        poses = re.findall(r'^anim (FACE_\w+) "?([^"\s]+)', body, re.M)
+        assert len(poses) == 8 and set(dict(poses)) == set(library), role
+        for pose, path in poses:
+            if pose in {"FACE_ALERT", "FACE_FROWN", "FACE_SMILE"}:
+                assert path == library[pose], (role, pose)
+            with (game / path).open() as source:
+                hierarchy = source.read(8000).split("hierarchy {", 1)[1].split("}", 1)[0]
+                assert re.findall(r'^"(\w+)" (-?\d+) ', hierarchy, re.M) == rig, (role, pose)
+
+
 def verify(game: Path) -> None:
     verify_mech(game)
     directory = game / "def"
@@ -150,6 +174,14 @@ def verify(game: Path) -> None:
             for number in (13, 17, 18, 19):
                 commands(stem, f"death{number}", steps[f"DEATH{number}"])
         print(stem, sum(map(len, steps.values())), "authored step commands")
+
+    for stem in set(actors) - {"shuttle_guards", "stormtrooper_af_model"}:
+        verify_actor_faces(game, stem, 1)
+    if (directory / "default_imperial.def").is_file():
+        verify_actor_faces(game, "default_imperial", 1)
+    for stem, count in (("cinematic_actors", 2), ("cinematic2_actors", 3), ("cinematic3_actors", 3)):
+        if (directory / f"{stem}.def").is_file():
+            verify_actor_faces(game, stem, count)
 
     cinematic = directory / "cinematic2_actors.def"
     if cinematic.is_file():
