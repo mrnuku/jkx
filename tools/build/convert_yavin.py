@@ -1051,8 +1051,8 @@ def publish_character_voice(base, run, speaker="rosh"):
                 raise ValueError(f"Changed voice asset {key}")
         # ICARUS numbers samples in traversal order. Rebuild the alternate
         # declarations from both current scripts even when every old file exists.
-        # A previous step bank may cover fewer surfaces. Regenerate the
-        # declaration and convert only new samples from the native job list.
+        # Older step banks can lack surface groups or the animation sound bank.
+        # Regenerate both declarations and convert only previously absent samples.
         if speaker not in ("jaden_fmle", "footsteps"):
             return
     keys = (campaign_assets(base, run, "footsteps") if speaker == "footsteps"
@@ -1587,7 +1587,8 @@ def main():
                                          "models/weapons2/blaster_pistol/blaster_pistol_w.glm",
                                          "*default", "-", "academy_pistol"])
         return
-    if args.step in ("character-voices", "character-refresh", "characters", "refresh-characters", "player-bindings", "actors"):
+    if args.step in ("character-voices", "character-refresh", "characters", "refresh-characters",
+                     "player-bindings", "character-bindings", "actors"):
         publish_character_voice(base, run, "footsteps")
     if args.step == "character-voices":
         for speaker in ("jaden_male", "jaden_fmle"):

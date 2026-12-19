@@ -1848,3 +1848,9 @@ See [independent animation owners](jkx-mission-source-inventory.md#independent-a
 The JK2MP loopback released the follow camera from standing and crouched players at 60 and 36 units before the native collision trace. Each command checks its own release. An additional lifecycle release made the old last-two-samples assertion unreliable. The initial reconnect had 121 health because the old fanout arena lacked predictionArsenal. Regenerating that fixture restored the 100 health assertion on both peers. Speed cleared before rejoining play. The largest observed baseline used 3,084 of 4,096 bits.
 
 On the same staged module (E0277BEA924D prefix), server and client agreed on the Outcast right wall run at 9920 ms and dismount flip at 10384 ms with 75 Force, and the Academy front wall flip at 9776 ms with 80 Force. These qualify the exercised transitions only.
+
+### Academy channel sounds
+
+Academy CG_PlayerAnimEvents checks the current upper and lower parts independently. The native converter binds 78 fixed humanoid cues and 17 Yavin opening cues from the matching animation library. Frame offsets become one-based Q4 commands, respecting reversed spans. The two new commands use automatic channels and always-play sample groups. Synchronized copies can supply their own part's sound. Fading copies, obscured parts and replay are excluded. Existing commands retain their enable flag.
+
+The 312 general SOUNDCHAN entries include 175 saber swing and spin events, 45 actor voice events and 92 fixed events. Saber execution and Tusken staff attacks already have sound owners. Aligning those exact event timings, actor-specific voices, unavailable clips and the 22 victory or showoff effects remain separate work. The original 24 Howler events are independent. This is source and conversion coverage, with audible playback still unverified.

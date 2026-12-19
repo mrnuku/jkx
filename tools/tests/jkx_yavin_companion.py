@@ -28,7 +28,7 @@ void inspectHowlers() {
 
 def check_howler_assets():
     cast = (RUNTIME / "jkx/def/jk3_yavin1b_cast.def").read_text(encoding="utf-8")
-    model = re.search(r"\bmodel\s+y1b_howler_model\s*\{([^}]*)\}", cast)
+    model = re.search(r"\bmodel\s+y1b_howler_model\s*\{((?:[^{}]|\{[^{}]*\})*)\}", cast)
     if not model or not re.search(r"\boffset\s*\(\s*0\s+0\s+24\s*\)", model[1]):
         raise ValueError("Howler model must place Academy's actor origin 24 units above the Q4 hull floor")
     root = RUNTIME / "jkx"
@@ -45,7 +45,7 @@ def check_howler_assets():
         "BOTH_ATTACK3": [(3, "prespit"), (18, "spit")],
         "BOTH_STAND6": [(71, "tongue")],
     }.items():
-        binding = re.search(rf"^anim {clip} (\S+)\n\{{([^}}]+)\}}", cast, re.M)
+        binding = re.search(rf"^anim {clip} (\S+)\n\{{([^}}]+)\}}", model[1], re.M)
         if not binding or not (root / binding[1]).is_file():
             raise ValueError(f"Missing Howler animation {clip}")
         cues = re.findall(r"frame (\d+) sound_body jk3/howler/(\w+)", binding[2])
