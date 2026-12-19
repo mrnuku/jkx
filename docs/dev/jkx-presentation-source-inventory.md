@@ -6322,3 +6322,13 @@ In `c49e4e335`, the Bryar material export selects brightness through parm6. The 
 ### Actor foot command delivery
 
 The former player-only hook now runs at the common actor command boundary. Left, right and heavy cues pass through the native virtual FootStep call, preserving AI script callbacks. The current material, fluid and skeletal checks run once for matching full-body commands. Outcast MP traces along the torso. Academy SP follows the animated leg, using the talus offset where available, while MP traces downward. The MD5 rig lacks the original foot bolt orientation. Noise alerts remain movement-driven. Material groups and effects still differ from retail. No emitted sound is inferred solely from conversion.
+
+### Actor presentation lifetime
+
+Outcast and Academy SP CG_Player read the game NPC's clientInfo. jkxNPC::Spawn (483f82373) seeds the available part animations. Native idActor, idAnimator and idEntity destruction stop sound, release joint and render resources, and detach client objects. The two SP outcomes concern lifetime only. Per-model dependencies are reviewed separately.
+
+JK2MP CG_KillCEntityInstances deliberately keeps client entities. LocalMapRestart calls PrepareForRestart, MapClear(false) and player restart. Snapshot unstaling is separate. Academy's kg2 and limb/body queue restoration also require replicated NPC and dismemberment state.
+
+In both MP variants ReadFromSnapshot compares the weapon's view and world spawn IDs per player. Compatible rig changes preserve hand binding and the BOTH_RUN2 clock across owner, server and remote observations (4510c53e4 and 22f2707c7). Spectating does not copy an observer's weapon to the followed player. PresentNetworkFlight hides the hand hilt for flight, and ClearThrow restores it (802191c94). The limb-loss exception remains open. Academy NPCs require server spawn and per-entity replicated model and attachment identity. Horde replicas, item seekers and player-slot bots do not supply that path.
+
+The staged F3A2A1E06E3E module matched both build outputs. Both titles completed nested receiver save and restore, including two callers on the same player and repeat use. Yavin1b's Howler sequence reached zero remaining. Jan cleared the living target, retained 1618 ms on the next enemy check and fired after reacquisition. Five Academy Kyle encounters spawned successfully but selected no grabs. This run supplies no live evidence for mid-grab restoration.
