@@ -105,6 +105,7 @@ public:
 	const char *ForceHandPose( ) const;
 	const char *JumpPose( int &start, bool &legsOnly, int &blend );
 	bool CanSaberJump( ) const;
+	void DrainDualJumpJK3MP( );
 	void LaunchSaberAttack( jkx::saberMoveName_t move, const idVec3 &velocity );
 	void BeginMove( idPhysics_Player &physics, usercmd_t &cmd );
 	void ClientPredictionThink( ) override;

@@ -1,4 +1,6 @@
 #include "../../../src/game/jkx/jk3sp/weapon/SaberCombat.h"
+#include "../../../src/game/jkx/jk3mp/SaberAttack.h"
+#include "../../../src/game/jkx/jk3mp/SaberContact.h"
 #include "../../../src/game/jkx/weapon/SaberLock.h"
 
 #include "../../../src/idlib/math/RandomInteger.h"
@@ -275,6 +277,21 @@ int main( ) {
 	static_assert( !jkx::DualJumpWindow( 399, 1450 ) && jkx::DualJumpWindow( 400, 1450 ) );
 	static_assert( !jkx::DualJumpWindow( 400, 1449 ) && !jkx::DualJumpWindow( 1099, 400 ) );
 	static_assert( jkx::DualJumpWindow( 1100, 400 ) && !jkx::DualJumpWindow( 1100, 399 ) );
+	static_assert( jkx::DualJumpAttackJK3MP( 6, jkx::LS_READY, 1, 0, true, true, 0, false, 25 ) );
+	static_assert( !jkx::DualJumpAttackJK3MP( 6, jkx::LS_READY, 1, 0, true, true, 0, false, 24 ) );
+	static_assert( !jkx::DualJumpAttackJK3MP( 6, jkx::LS_READY, 1, 0, true, true, -1, false, 25 ) );
+	static_assert( !jkx::DualJumpAttackJK3MP( 6, jkx::LS_READY, 1, 1, true, true, 0, false, 25 ) );
+	static_assert( !jkx::DualJumpAttackJK3MP( 6, jkx::LS_READY, 1, 0, true, true, 0, true, 25 ) );
+	static_assert( !jkx::DualJumpAttackJK3MP( 6, jkx::LS_A_T2B, 1, 0, true, true, 0, false, 25 ) );
+	static_assert( !jkx::DualJumpAttackJK3MP( 3, jkx::LS_READY, 1, 0, true, true, 0, false, 100 ) );
+	static_assert( jkx::DualJumpMotion( 249, 1600 ).forward == 0 && jkx::DualJumpMotion( 250, 1600 ).forward == 127 );
+	static_assert( !jkx::DualJumpMotion( 399, 1600 ).jump && jkx::DualJumpMotion( 400, 1600 ).jump );
+	static_assert( !jkx::DualJumpMotion( 400, 1599 ).jump && !jkx::DualJumpMotion( 949, 900 ).jump );
+	static_assert( jkx::DualJumpMotion( 950, 900 ).jump && !jkx::DualJumpMotion( 950, 899 ).jump );
+	static_assert( jkx::HeldMoveAllowedMP( jkx::LS_JUMPATTACK_DUAL, 6, true ) );
+	static_assert( !jkx::HeldMoveAllowedMP( jkx::LS_JUMPATTACK_DUAL, 6, false ) );
+	static_assert( !jkx::HeldMoveAllowedMP( jkx::LS_JUMPATTACK_DUAL, 3, true ) );
+	static_assert( jkx::SaberTraceDamageJK3MP( jkx::LS_JUMPATTACK_DUAL, 6, 1000, 0, 2000, 0, 0 ) == 90 );
 	static_assert( jkx::FixMins( 1.0f, 0.0f, 0 ) == jkx::fixMins_t::Expand );
 	static_assert( jkx::FixMins( 0.5f, 1.0f, 201 ) == jkx::fixMins_t::Lift );
 	static_assert( jkx::FixMins( 0.5f, 0.5f, 201 ) == jkx::fixMins_t::Retry );

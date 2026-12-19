@@ -57,6 +57,7 @@ public:
 	static void ReadHeldMove( jkxWeaponSaber *saber, const idBitMsgDelta &msg, int snapshotTime, bool rejected );
 	void InterruptMoveForForceThrow( );
 	void InterruptDualJumpAttack( );
+	bool PrepareDualJumpJK3MP( const idPhysics_Player &physics );
 	bool SetSaberActive( bool active );
 	bool ToggleSaber( ) override;
 	void ExtinguishForMeditation( );

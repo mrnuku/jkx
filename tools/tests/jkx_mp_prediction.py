@@ -1560,6 +1560,46 @@ def check_body_swap(data, peer, model):
     print("Live body switch", peer, swaps)
 
 
+def check_academy_dual_jump(authority, local):
+    results = []
+    for role, data in (("server", authority), ("client", local)):
+        if "JKX_HILTS slot=0 primary=single_2 secondary=single_3 masks=1/1" not in data:
+            raise RuntimeError(f"{role} did not equip both hilts")
+        cuts = set(re.findall(
+            r"JKX_CUT slot=0 frame=\d+ move=(\d+) start=(\d+) end=(\d+) phase=7 style=6 clip=BOTH_JUMPATTACK6\b",
+            data))
+        if len(cuts) != 1:
+            raise RuntimeError(f"{role} expected one dual jump attack, got {cuts}")
+        move, start, end = map(int, cuts.pop())
+        # EndMove logs the original command before the weapon accepts the attack.
+        # The next command must carry its debit, even during snapshot replay.
+        samples = {int(frame) * 16: (int(up), float(z), int(jump), int(energy))
+                   for frame, up, z, jump, energy in re.findall(
+                       r"JKX_MOVE client=0 life=\d+ frame=(\d+) replay=0 up=(-?\d+) z=(-?[\d.]+) "
+                       r"jump=(\d) force=\d energy=(\d+)", data)}
+        if start not in samples or samples[start][0] <= 0 or samples[start][2] or not re.search(
+                rf"JKX_TRIGGER slot=0 frame={start // 16} weapon=2 ", data):
+            raise RuntimeError(f"{role} missing simultaneous attack and deferred jump at {start}: {samples.get(start)}")
+        before = samples[start][3]
+        during = {row[3] for time, row in samples.items() if start < time < end}
+        if before < 25 or during != {before - 25}:
+            raise RuntimeError(f"{role} expected one 25-point debit, got {before} -> {during}")
+        launches = [(int(t), float(vz)) for t, vz in re.findall(
+            rf"JKX_SABER_LAUNCH slot=0 time=(\d+) move={move} velocity=[^,]+,[^,]+,(-?[\d.]+)", data)]
+        if len(launches) != 2:
+            raise RuntimeError(f"{role} expected two delayed launches at {start}..{end}, got {launches}")
+        for (time, vz), (elapsed, remaining) in zip(launches, ((400, 1600), (950, 900))):
+            if vz != 250 or time - start < elapsed or end - time < remaining:
+                raise RuntimeError(f"{role} wrong dual jump launch at {start}..{end}: {launches}")
+            if time not in samples or not any(row[1] > samples[time][1] for tick, row in samples.items()
+                                              if time < tick <= time + 160):
+                raise RuntimeError(f"{role} dual jump launched without ascending at {time}")
+        results.append((move, start, end, launches, before, before - 25))
+    if results[0] != results[1]:
+        raise RuntimeError(f"Dual jump prediction disagrees with authority: {results}")
+    print("Academy dual jump move, start, end, launches and energy", results[0])
+
+
 def academy_spawn(args):
     """Check authoritative FFA loadouts and receipt of local player commands for every slot."""
     if args.academy_models:
@@ -1675,6 +1715,10 @@ def academy_spawn(args):
                     'waitMsec 1000\necho ACADEMY_SPAWN_END'))
             if args.academy_hilts and i <= 2:
                 actions = actions.replace("_impulse0", "_impulse59\nwaitMsec 850\n_impulse59\nwaitMsec 850\n_impulse0")
+            if args.academy_dual_jump:
+                actions = actions.replace('echo ACADEMY_SPAWN_END', (
+                    'set in_movementProbe _forward,_moveUp\nset in_presentationViewProbeAttack 1\nwaitMsec 130\n'
+                    'set in_movementProbe ""\nset in_presentationViewProbeAttack 0\nwaitMsec 3200\necho ACADEMY_SPAWN_END'))
             if args.team_power:
                 command = 'force_healother' if args.team_power == 'heal' else 'force_forcepowerother'
                 prepare = ('set in_presentationViewProbeAttack 1\nwaitMsec 4500\nset in_presentationViewProbeAttack 0\n'
@@ -1694,7 +1738,8 @@ def academy_spawn(args):
             (game / "academy_spawn.cfg").write_text(actions)
             equipment = (("single_2", "single_3", 3, 5), ("dual_1", "single_1", 2, 1),
                          ("tavion", "dual_2", 4, 5), ("SINGLE_9", "remove", 0, 3))
-            first, second, color, other = equipment[i-1] if args.academy_hilts else ("Kyle", "none", 4, 4)
+            first, second, color, other = (equipment[i-1] if args.academy_hilts or args.academy_dual_jump
+                                           else ("Kyle", "none", 4, 4))
             appearance = models[i - 1][0] if args.academy_models and not (args.appearance_swap and i == 2) else "kyle"
             connect = ["+connect", "127.0.0.1:28990"]
             if args.academy_appearances:
@@ -1863,6 +1908,8 @@ def academy_spawn(args):
             local = path.read_text(errors="replace")
             if args.academy_melee:
                 check_academy_punches(slot, authority, local)
+            if args.academy_dual_jump:
+                check_academy_dual_jump(authority, local)
             if args.academy_hilts:
                 profile = ("single_2 secondary=single_3 masks=1/1 colors=green/purple",
                            "dual_1 secondary=none masks=3/0 colors=yellow/orange",
@@ -3973,6 +4020,8 @@ if __name__ == "__main__":
     parser.add_argument("--appearance-swap", action="store_true",
                         help="Replace the second player's model while moving and verify the pose and weapon on each peer")
     parser.add_argument("--academy-hilts", action="store_true")
+    parser.add_argument("--academy-dual-jump", action="store_true",
+                        help="Check ordinary forward+jump+attack selection, both impulses and Force cost on FFA2")
     scenario.add_argument("--academy-stores", action="store_true")
     scenario.add_argument("--academy-pickup", action="store_true")
     scenario.add_argument("--team-power", choices=("energy", "heal"))
@@ -4026,6 +4075,10 @@ if __name__ == "__main__":
     if args.academy_restrictions and (args.academy_spawn != "ffa2" or args.clients != 1 or args.academy_combat
                                       or args.academy_teams or args.academy_hilts):
         parser.error("--academy-restrictions requires one --academy-spawn ffa2 client without combat")
+    if args.academy_dual_jump and (args.academy_spawn != "ffa2" or args.clients != 1 or args.academy_hilts
+                                   or args.academy_combat or args.academy_teams or args.academy_restrictions
+                                   or args.academy_melee or args.team_power or args.academy_rank_reset):
+        parser.error("--academy-dual-jump requires one unrestricted --academy-spawn ffa2 client")
     if args.academy_hilts:
         if not args.academy_spawn or args.academy_teams:
             parser.error("--academy-hilts requires --academy-spawn in FFA")

@@ -17,7 +17,7 @@ constexpr int SaberTraceDamageJK3MP( saberMoveName_t move, int style, int time, 
 	if ( time <= attackWound ) {
 		return 0;
 	}
-	if ( move < LS_A_TL2BR || move > LS_A_FLIP_SLASH ) {
+	if ( ( move < LS_A_TL2BR || move > LS_A_FLIP_SLASH ) && !( style == 6 && move == LS_JUMPATTACK_DUAL ) ) {
 		return time > idleWound ? 1 : 0;
 	}
 	const int duration	= end - start;

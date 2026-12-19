@@ -1,6 +1,18 @@
 #pragma once
 
 namespace jkx {
+struct saberMotionJK3_t {
+	int	 forward;
+	bool jump;
+};
+
+// G_CheckClampUcmd and PmoveSingle delay both takeoffs until the legs
+// reach the launch poses. The raised hull has separate, longer windows.
+constexpr saberMotionJK3_t DualJumpMotion( int elapsed, int remaining ) {
+	return { elapsed >= 250 && remaining >= 100 ? 127 : 0,
+			 ( elapsed >= 400 && remaining >= 1600 ) || ( elapsed >= 950 && remaining >= 900 ) };
+}
+
 // Academy G_CheckClampUcmd and PM_CheckDualForwardJumpDuck let the player
 // pass over an opponent during the two sideways parts of BOTH_JUMPATTACK6.
 constexpr bool DualJumpWindow( int elapsed, int remaining ) {

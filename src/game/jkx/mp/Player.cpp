@@ -29,6 +29,7 @@
 #include "../jk2mp/PortableShield.h"
 #include "../jk2mp/ai/BotPersonality.h"
 #include "../jk2mp/SaberAttack.h"
+#include "../jk3mp/SaberAttack.h"
 #include "../weapon/ArsenalPickupPolicy.h"
 
 static idCVar g_forceRegenTime( "g_forceRegenTime", "200", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE | CVAR_SERVERINFO,
@@ -1378,6 +1379,29 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 			cmd.upmove		= 0;
 			return;
 		}
+		if ( academy && moves.Current( ) == jkx::LS_JUMPATTACK_DUAL ) {
+			const int elapsed	= gameLocal.time - moves.StartTime( );
+			const int remaining = moves.EndTime( ) - gameLocal.time;
+			// A predicted pose can be ahead of the command being replayed.
+			special = elapsed > 0 && remaining > 0;
+			if ( special ) {
+				const jkx::saberMotionJK3_t motion = jkx::DualJumpMotion( elapsed, remaining );
+				cmd.forwardmove					   = motion.forward;
+				cmd.rightmove					   = 0;
+				cmd.upmove						   = 0;
+				const idEntity *ground			   = physics.GetGroundEntity( );
+				if ( motion.jump && physics.HasWalkableSupport( ) && ( !ground || !ground->IsType( idPlayer::Type ) ) &&
+					 CanSaberJump( ) ) {
+					idVec3 velocity = physics.GetLinearVelocity( );
+					velocity.z		= 250.0f;
+					LaunchSaberAttack( moves.Current( ), velocity );
+					if ( gameLocal.isNewFrame ) {
+						StartSoundShader( declManager->FindSound( "jkx/jk2/force/jump" ), SND_CHANNEL_BODY, 0, false,
+										  NULL );
+					}
+				}
+			}
+		}
 		int forward = 0;
 		if ( jkx::SpecialSaberInput( moves.Current( ), moves.StartTime( ), moves.EndTime( ), gameLocal.time,
 									 forward ) ) {
@@ -1446,6 +1470,24 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 		predicted.speedUntil = 0;
 	}
 	RunSaberThrow( cmd );
+	if ( academy && weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
+		jkxWeaponSaber				 &saber	 = *static_cast<jkxWeaponSaber *>( weapon );
+		const jkxSaberMoveController &moves	 = saber.HeldMoves( );
+		const bool					  replay = !gameLocal.isNewFrame && moves.Current( ) == jkx::LS_JUMPATTACK_DUAL &&
+											   moves.StartTime( ) == gameLocal.time;
+		// PM_SaberDualJumpAttackMove defers takeoff to the animation. Suppress
+		// native jump input only when the forward attack can take the command.
+		const bool busy = weapon->GetNextAttackTime( ) > gameLocal.time || GetCurrentWeapon( ) != GetIdealWeapon( ) ||
+						  predicted.handUntil > gameLocal.time || predicted.gripUntil || predicted.lightningUntil;
+		const bool request =
+			gameLocal.isNewFrame &&
+			jkx::DualJumpAttackJK3MP( SaberStyle( ), moves.Current( ), cmd.forwardmove, cmd.rightmove,
+									  ( cmd.buttons & BUTTON_ATTACK ) != 0, cmd.upmove > 0 || predicted.jumpHeld,
+									  physics.GetLinearVelocity( ).z, busy, predicted.forcePower );
+		if ( replay || ( request && CanSaberJump( ) && saber.PrepareDualJumpJK3MP( physics ) ) ) {
+			cmd.upmove = 0;
+		}
+	}
 	const bool pressed = cmd.upmove >= 10 && !predicted.jumpHeld;
 	predicted.jumpHeld = cmd.upmove >= 10;
 	if ( predicted.levitating && physics.GetOrigin( ) * -physics.GetGravityNormal( ) < predicted.jumpStart ) {
@@ -1506,6 +1548,10 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 	if ( cmd.upmove < 10 || speed <= 0 || height < 0 ) {
 		predicted.jumping = false;
 	}
+}
+
+void jkxMultiplayerPlayer::DrainDualJumpJK3MP( ) {
+	predicted.forcePower = Max( 0, predicted.forcePower - jkx::saberAltAttackPowerFB );
 }
 
 bool jkxMultiplayerPlayer::CanSaberJump( ) const {
@@ -1669,6 +1715,15 @@ void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &ori
 		predicted.forcePower = prePower - Max( 1, ( prePower - predicted.forcePower ) / 2 );
 	}
 	prePower = 0;
+	// Weapon playback runs on new frames only. Restore its one-time Force
+	// cost on the accepted command after movement, just as on the server.
+	if ( gameLocal.isClient && IsLocalClient( ) && !gameLocal.isNewFrame && health > 0 && !spectating &&
+		 gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
+		const jkxSaberMoveController &moves = static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( );
+		if ( moves.Current( ) == jkx::LS_JUMPATTACK_DUAL && moves.StartTime( ) == gameLocal.time ) {
+			DrainDualJumpJK3MP( );
+		}
+	}
 	if ( gameLocal.isClient && IsLocalClient( ) && d_predictionLog.GetBool( ) && gameLocal.usercmds &&
 		 cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
 		for ( int i = 0; i < gameLocal.numClients; ++i ) {
