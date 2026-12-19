@@ -2511,6 +2511,26 @@ void jkxMultiplayerPlayer::ApplyForceImpulse( int impulse ) {
 	}
 }
 
+// Resolve from the current voice rather than caching optional cues
+// across model changes. The accepted event broadcasts one shader to
+// every listener. Replayed commands never roll another voice.
+static const idSoundShader *DuelTauntSoundJK3( const char *ordinary, jkx::taunt_t taunt ) {
+	idStr voice = ordinary;
+	voice.StripFilename( );
+	const bool first = taunt != jkx::TAUNT_GLOAT && gameLocal.random.RandomInt( 2 );
+	for ( int attempt = 0;; ++attempt ) {
+		const char *bank = jkx::DuelTauntBankJK3( taunt, first, attempt );
+		if ( !bank ) {
+			return NULL;
+		}
+		const char			*shader = va( "%s/%s%d", voice.c_str( ), bank, 1 + gameLocal.random.RandomInt( 3 ) );
+		const idSoundShader *sound	= declManager->FindSound( shader, false );
+		if ( sound ) {
+			return sound;
+		}
+	}
+}
+
 void jkxMultiplayerPlayer::RequestTaunt( jkx::taunt_t taunt ) {
 	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
 	const bool duel	   = gameLocal.gameType == GAME_DUEL;
@@ -2563,7 +2583,13 @@ void jkxMultiplayerPlayer::RequestTaunt( jkx::taunt_t taunt ) {
 		}
 	}
 	if ( taunt != jkx::TAUNT_BOW && taunt != jkx::TAUNT_MEDITATE && spawnArgs.FindKey( "snd_taunt" ) ) {
-		StartSound( "snd_taunt", SND_CHANNEL_VOICE, 0, true, NULL );
+		const idSoundShader *sound =
+			academy && duel ? DuelTauntSoundJK3( spawnArgs.GetString( "snd_taunt" ), taunt ) : NULL;
+		if ( sound ) {
+			StartSoundShader( sound, SND_CHANNEL_VOICE, 0, true, NULL );
+		} else {
+			StartSound( "snd_taunt", SND_CHANNEL_VOICE, 0, true, NULL );
+		}
 	}
 	if ( d_predictionLog.GetBool( ) ) {
 		gameLocal.Printf( "JKX_TAUNT slot=%d time=%d clip=%s until=%d\n", entityNumber, now, pose.clip,

@@ -15,6 +15,31 @@ constexpr bool AdmitTauntMP( bool academy, taunt_t taunt, bool duel, bool moving
 	return !busy && ( !academy || !moving ) && ( taunt == TAUNT_TAUNT || ( academy && duel ) );
 }
 
+// Academy CG_EntityEvent, EV_TAUNT. Retry only after a missing
+// numbered slot, with a fresh number for each attempt. Returning NULL
+// leaves the ordinary unnumbered taunt to the caller.
+constexpr const char *DuelTauntBankJK3( taunt_t taunt, bool first, int attempt ) {
+	switch ( taunt ) {
+		case TAUNT_TAUNT:
+			if ( !attempt ) {
+				return first ? "anger" : "taunt";
+			}
+			return !first && attempt == 1 ? "anger" : nullptr;
+		case TAUNT_FLOURISH:
+			if ( !attempt ) {
+				return first ? "deflect" : "gloat";
+			}
+			if ( attempt == 1 ) {
+				return first ? "gloat" : "deflect";
+			}
+			return attempt == 2 ? "anger" : nullptr;
+		case TAUNT_GLOAT:
+			return !attempt ? "victory" : nullptr;
+		default:
+			return nullptr;
+	}
+}
+
 constexpr handExtend_t TauntHandMP( taunt_t taunt ) {
 	switch ( taunt ) {
 		case TAUNT_TAUNT:
