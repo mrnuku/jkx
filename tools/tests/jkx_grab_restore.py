@@ -15,6 +15,14 @@ void prepareGrapple() {
     $player1.setViewAngles('0 90 0');
     $player1.setKey("saber_active", "1");
     kyle.setKey("saber_active", "1");
+    $player1.setKey("force_sight_level", "3");
+    $player1.setKey("forcePower", "100");
+}
+void sampleGrapple() {
+    sys.println("GRAB_FACING " + $player1.getViewAngles());
+    if ($player1.getFloatKey("force_sight_until") || !$player1.getFloatKey("saber_active")) {
+        sys.println("GRAB_INPUT_ESCAPED");
+    }
 }
 """
 
@@ -33,16 +41,26 @@ def commands(script, label):
                    "testMission boss", "testMission player1", f"saveGame {label}_{move}", "wait 12",
                    f"loadGame {label}_{move}", "wait 8", "echo GRAB_RESUME",
                    "testHitMaterials boss staffKnockdown", "testHitMaterials player1 staffKnockdown",
-                   "wait 3", "testMission boss", "testMission player1", "waitMsec 8000",
+                   "testMission call sampleGrapple", "wait 3", "force_sight",
+                   "openq4_testInput 600 yaw 180 pitch 90 attack jump forward 127 impulse 2", "wait 12",
+                   "testMission call sampleGrapple", "wait 3", "openq4_testInput 0", "wait 4",
+                   "testMission boss", "testMission player1", "waitMsec 8000",
                    "testMission player1", f"echo GRAB_DONE_{move}"]
     return result + ["quit"]
 
 
 def verify(log, move):
     part = log.split(f"GRAB_BEGIN_{move}")[-1].split(f"GRAB_DONE_{move}")[0]
-    if f"GRAB_DONE_{move}" not in log or "loadingSaveGame=1" not in part or "TEST_KYLE_GRAB entered=1" not in part:
+    if f"GRAB_DONE_{move}" not in log or "TEST_KYLE_GRAB entered=1" not in part:
         raise RuntimeError(f"No restored Kyle PA_{move} grapple")
     initial, resumed = part.split("GRAB_RESUME")
+    saved = f"Saved 'jk3_grab_restore_{move}'"
+    if initial.count("Game Map Init SaveGame") != 1 or saved not in initial.split("Game Map Init SaveGame")[0]:
+        raise RuntimeError(f"Expected a mid-grapple save followed by restore for PA_{move}")
+    facing = re.findall(r"GRAB_FACING ([-\d.]+) ([-\d.]+) ", resumed)
+    if (len(facing) != 2 or any(abs(float(a) - float(b)) > 0.02 for a, b in zip(*facing))
+            or "GRAB_INPUT_ESCAPED" in resumed or "JKX_SABER_TOGGLE active=0" in resumed):
+        raise RuntimeError(f"Academy victim input interrupted PA_{move}: {facing}")
     for actor, role in (("boss", "KYLE"), ("player1", "PLAYER")):
         clip = f"BOTH_{role}_PA_{move}"
         pattern = rf"testMissionAnim: name={actor} .* start=(\d+) end=(\d+) legsClip={clip} torsoClip={clip}\b"

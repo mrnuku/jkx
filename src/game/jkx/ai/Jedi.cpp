@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "../gamesys/Timer.h"
+#include "../sp/script/ScriptAnimation.h"
 #include "../weapon/ForceSpeed.h"
 #include "AlertEvents.h"
 #include "../weapon/SaberBlade.h"
@@ -758,6 +759,12 @@ static bool ProtectedPainLegs( const idAnimBlend &legs, int now ) {
 }
 
 bool jkxJedi::HasProtectedPainPose( ) {
+	// A grapple hit still deals damage and may trigger the pain script.
+	// Its ordinary flinch must not reset either participant's controller.
+	if ( jkx::TimedLockedChannelJK3( *this, ANIMCHANNEL_TORSO ) &&
+		 ( saberMoves.Paired( ) || jkx::TimedLockedChannelJK3( *this, ANIMCHANNEL_LEGS ) ) ) {
+		return true;
+	}
 	const idAnimBlend *torso = animator.CurrentAnim( ANIMCHANNEL_TORSO );
 	const char		  *clip	 = torso->AnimFullName( );
 	if ( jkx::SaberInSpecialAttack( clip ) ||
@@ -2564,6 +2571,11 @@ static bool SaberRestrictsEvasionJK3( const idDict &args, const char *key ) {
 }
 
 bool jkxJedi::SaberBlockAt( const idVec3 &incoming, const idVec3 &motion, float distance, bool missile ) {
+	// Academy Jedi_SaberBlockGo declines even a missile before choosing
+	// an evasion, so a failed defense cannot spend a jump or parry timer.
+	if ( jkx::TimedLockedChannelJK3( *this, ANIMCHANNEL_TORSO ) ) {
+		return false;
+	}
 	const jkx::saberMoveName_t moveName		= saberMoves.Current( );
 	const bool				   spin			= saberMoves.FullBody( moveName, saberAnimLevel );
 	const bool				   broken		= jkx::SaberInBrokenParry( moveName );
@@ -4254,6 +4266,11 @@ static bool LightningHandsFree( const idDict &args ) {
 }
 
 bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
+	// Direct counters and autonomous requests share WP_ForcePowerUsable's
+	// hold check before facing or asking the opponent for a reaction.
+	if ( jkx::TimedLockedChannelJK3( *this, ANIMCHANNEL_TORSO ) ) {
+		return false;
+	}
 	const forceMove_t &powerDef = forceMoves[ power ];
 	const int		   now		= gameLocal.time;
 	const bool		   channel	= power == FORCE_GRIP || power == FORCE_LIGHTNING;

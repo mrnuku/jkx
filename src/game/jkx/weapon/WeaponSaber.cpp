@@ -13,6 +13,7 @@
 #include "../jk3sp/weapon/SaberCombat.h"
 #include "../jk3sp/Movement.h"
 #include "../sp/MovementSpeed.h"
+#include "../sp/script/ScriptAnimation.h"
 #include "../sp/LookEnemy.h"
 #include "LooseSaber.h"
 #include "../mp/Player.h"
@@ -338,11 +339,12 @@ int jkxWeaponSaber::ReactToSaberWound( int damage, int priorDebounce ) {
 		// can replace the clip while the move still says the attacker is committed.
 		const bool momentum =
 			jk2::CheckForStrongAttackMomentum( saberMoves.Current( ), moveStyle, matches, torso.Length( ), remaining );
-		if ( !momentum && !jkx::SaberInSpecialAttack( clip ) && !jkx::SpinningSaberAnim( gait ) &&
-			 !jk2::InKnockdown( legs, now ) ) {
+		if ( !momentum && !jkx::TimedLockedChannelJK3( *owner, ANIMCHANNEL_TORSO ) &&
+			 !jkx::SaberInSpecialAttack( clip ) && !jkx::SpinningSaberAnim( gait ) && !jk2::InKnockdown( legs, now ) ) {
 			const bool running = !idStr::Icmpn( gait, "BOTH_RUN", 8 ) || !idStr::Icmp( gait, "BOTH_WALKTORUN1" );
 			const bool both	   = owner->GetPhysics( )->HasGroundContacts( ) && !running && !jk2::CrouchPose( gait ) &&
-								 !jkx::SpinFlipOrRollPose( gait ) && !jkx::InSpecialJump( gait );
+								 !jkx::SpinFlipOrRollPose( gait ) && !jkx::InSpecialJump( gait ) &&
+								 !jkx::TimedLockedChannelJK3( *owner, ANIMCHANNEL_LEGS );
 			if ( priorDebounce < now ) {
 				const int pain =
 					animator.GetAnim( jk2::RandomInteger( gameLocal.random, 2 ) ? "BOTH_PAIN3" : "BOTH_PAIN2" );
@@ -401,7 +403,42 @@ bool jkxWeaponSaber::PlayThrowReaction( const char *clip ) {
 	return true;
 }
 
+static bool ClampGrappleInputJK3( idPlayer &player ) {
+	if ( player.health <= 0 || gameLocal.inCinematic || gameLocal.GetCamera( ) || player.GetPrivateCameraView( ) ||
+		 jkx::GameVariant( player.GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::gameVariant_t::JK3SP ) {
+		return false;
+	}
+	const char *legs   = player.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
+	const bool	victim = !idStr::Icmp( legs, "BOTH_PLAYER_PA_1" ) || !idStr::Icmp( legs, "BOTH_PLAYER_PA_2" ) ||
+						 !idStr::Icmp( legs, "BOTH_PLAYER_PA_3" );
+	const bool	flying = !idStr::Icmp( legs, "BOTH_PLAYER_PA_3_FLY" );
+	if ( !victim && !flying && idStr::Icmp( legs, "BOTH_KYLE_PA_1" ) && idStr::Icmp( legs, "BOTH_KYLE_PA_2" ) &&
+		 idStr::Icmp( legs, "BOTH_KYLE_PA_3" ) ) {
+		return false;
+	}
+	// G_CheckClampUcmd holds both actors' facing. Leave the airborne
+	// release to UpdateParryFall so it can observe the quick get-up input.
+	player.UpdateDeltaViewAngles( player.viewAngles );
+	if ( flying ) {
+		return false;
+	}
+	player.usercmd.forwardmove = 0;
+	player.usercmd.rightmove   = 0;
+	player.usercmd.upmove	   = 0;
+	if ( victim ) {
+		// Academy ClientThink also clears the victim's buttons. Q4 sends
+		// weapon toggles as impulse edges, which must not replay on release.
+		player.usercmd.buttons = 0;
+		player.usercmd.flags &= ~UCF_SABER_BLOCK;
+		player.oldFlags = ( player.oldFlags & ~UCF_IMPULSE_SEQUENCE ) | ( player.usercmd.flags & UCF_IMPULSE_SEQUENCE );
+	}
+	return true;
+}
+
 void jkxWeaponSaber::AdjustSaberAttackStates( idPlayer &player ) {
+	if ( ClampGrappleInputJK3( player ) ) {
+		return;
+	}
 	// G_CheckClampUcmd leaves the view angles free while a heavy wound suppresses movement and buttons.
 	if ( player.spawnArgs.GetInt( "aimDebounceTime" ) > gameLocal.time ) {
 		player.usercmd.buttons	   = 0;

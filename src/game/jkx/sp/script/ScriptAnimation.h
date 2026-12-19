@@ -39,6 +39,18 @@ inline bool AnimationTimedJK3( const idAnimBlend &current, int deadline ) {
 	return deadline ? AnimationHoldActive( gameLocal.time, deadline ) : !current.IsDone( gameLocal.time );
 }
 
+inline bool TimedLockedChannelJK3( idActor &actor, int channel ) {
+	if ( GameVariant( actor.GetGameTitle( ), gameLocal.isMultiplayer ) != gameVariant_t::JK3SP ) {
+		return false;
+	}
+	const idAnimBlend &pose = *actor.GetAnimator( )->CurrentAnim( channel );
+	if ( !LockedAnimationJK3( pose.AnimFullName( ) ) ) {
+		return false;
+	}
+	const animationHold_t hold = ReadAnimationHold( actor.spawnArgs );
+	return AnimationTimedJK3( pose, channel == ANIMCHANNEL_TORSO ? hold.upper : hold.lower );
+}
+
 inline bool ScriptMayReplaceJK3( bool alive, const idAnimBlend &current, int deadline, const char *clip ) {
 	const bool timed = AnimationTimedJK3( current, deadline );
 	return CanReplaceLockedAnimation( alive, timed, LockedAnimationJK3( current.AnimFullName( ) ),
