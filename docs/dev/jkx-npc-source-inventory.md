@@ -5181,3 +5181,7 @@ These findings trace the remaining open outcomes to active callers or missing de
 - **JK3MP** · inactive. Raven d71d53e and OpenJK 260c59c2: SetTeamNumbers has no caller beyond its prototype and definition. No team census is scheduled by the frame or AI dispatch. [Prior evidence](#implementation-npc-team-strength)
 - **JK3SP** · inactive. Raven d71d53e and OpenJK 260c59c2: SetTeamNumbers has no caller beyond its prototype and definition. No team census is scheduled by the frame or AI dispatch. [Prior evidence](#implementation-npc-team-strength)
 - **JK2SP** · inactive. Raven 85f5846 and OpenJK 260c59c2: SetTeamNumbers has no caller beyond its prototype and definition. No team census is scheduled by the frame or AI dispatch. [Prior evidence](#implementation-npc-team-strength)
+
+### Howler timer ownership
+
+P0, npc.specialist-howler.sp.1 and npc.howler-pain.sp.review1. Academy AI_Howler.cpp checks existence before starting an attack and retires it after damage. [Actor deadlines](jkx-systems-source-inventory.md#actor-deadlines) records the exact boundary and pending checks. The change leaves the random attack draw and jump thresholds intact.

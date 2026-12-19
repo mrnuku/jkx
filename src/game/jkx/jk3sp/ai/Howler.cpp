@@ -1,6 +1,7 @@
 #include "../../../Game_local.h"
 #include "Howler.h"
 #include "../../OutcastRandom.h"
+#include "../../gamesys/Timer.h"
 
 CLASS_DECLARATION( jkxNPC, jkxHowler )
 END_CLASS
@@ -72,7 +73,7 @@ void jkxHowler::StopHowl( ) {
 void jkxHowler::Think( ) {
 	if ( spawnArgs.GetInt( "jumpBackupTime" ) &&
 		 ( !enemy.ent || enemy.ent->health <= 0 || health <= 0 || aifl.scripted || CinematicOwnsBehavior( ) ||
-		   IsFrozenSolid( ) || gameLocal.time < spawnArgs.GetInt( "takingPain" ) ) ) {
+		   IsFrozenSolid( ) || !jkx::TimerDone( spawnArgs, "takingPain", gameLocal.time ) ) ) {
 		spawnArgs.Delete( "jumpBackupTime" );
 		spawnArgs.Delete( "jumpBackupTarget" );
 		if ( !aifl.scripted && move.moveCommand == MOVE_OUT_OF_RANGE ) {
@@ -170,7 +171,7 @@ void jkxHowler::Howl( ) {
 
 void jkxHowler::Attack( float distance, bool howl ) {
 	const int now = gameLocal.time;
-	if ( now >= spawnArgs.GetInt( "attacking" ) ) {
+	if ( !spawnArgs.FindKey( "attacking" ) ) {
 		StopMove( MOVE_STATUS_DONE );
 		const int	attack = distance <= 54 && EnemyDown( )	 ? 2
 							 : !Draw( 0, 4 ) || howl		 ? 3
@@ -212,6 +213,9 @@ void jkxHowler::Attack( float distance, bool howl ) {
 	} else if ( attack == 3 && elapsed >= 950 && left > 1800 ) {
 		Howl( );
 	}
+	// Howler_Attack retires the old attack after checking its damage window.
+	// A replacement can start on the next decision, never on this same tick.
+	jkx::TimerDone2( spawnArgs, "attacking", now, true );
 }
 
 bool jkxHowler::EnemyDown( ) const {
@@ -357,7 +361,7 @@ stateResult_t jkxHowler::State_Howler( const stateParms_t &parms ) {
 		return State_DefaultCombat( parms );
 	}
 	const int now = gameLocal.time;
-	if ( health <= 0 || IsFrozenSolid( ) || now < spawnArgs.GetInt( "takingPain" ) ) {
+	if ( health <= 0 || IsFrozenSolid( ) || !jkx::TimerDone( spawnArgs, "takingPain", now ) ) {
 		return SRESULT_WAIT;
 	}
 	move.fl.allowAnimMove = true;
@@ -366,8 +370,11 @@ stateResult_t jkxHowler::State_Howler( const stateParms_t &parms ) {
 	}
 	spawnArgs.SetInt( "howlerThink", now + 100 );
 	SpeakHowler( );
-	if ( now < spawnArgs.GetInt( "attacking" ) ) {
+	if ( !jkx::TimerDone( spawnArgs, "attacking", now ) ) {
 		Attack( 0 );
+		return SRESULT_WAIT;
+	}
+	if ( jkx::TimerDone2( spawnArgs, "takingPain", now, true ) ) {
 		return SRESULT_WAIT;
 	}
 	if ( enemy.ent && enemy.ent->health <= 0 ) {
@@ -502,7 +509,7 @@ bool jkxHowler::Pain( idEntity *inflictor, idEntity *attacker, int damage, const
 	}
 	const int now = gameLocal.time;
 	spawnArgs.SetInt( "aggression", spawnArgs.GetInt( "aggression", "3" ) + damage );
-	spawnArgs.SetInt( "attacking", 0 );
+	spawnArgs.Delete( "attacking" );
 	StopHowl( );
 	StopMove( MOVE_STATUS_DONE );
 	const int pain = animator.GetAnim( "pain" );
