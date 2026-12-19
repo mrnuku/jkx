@@ -14,6 +14,7 @@
 #include "jkx/sp/Roll.h"
 #include "jkx/jk3sp/Movement.h"
 #include "jkx/sp/MovementSpeed.h"
+#include "jkx/movement/Movement.h"
 #include "jkx/mp/Player.h"
 #include "jkx/mp/PlayerDefinition.h"
 #include "jkx/mp/Armor.h"
@@ -71,15 +72,15 @@ bool idPlayer::UsesJediMovementBounds( ) {
 
 // Raven measures its hull and view from a point 24 units above the feet.
 float idPlayer::MovementHullHeight( bool crouched ) {
-	if ( UsesJediMovementBounds( ) ) {
-		return crouched ? 40.0f : 64.0f;
+	if ( gameLocal.world && gameLocal.GameVariant( ) != jkx::gameVariant_t::NONE ) {
+		return jkx::HullHeight( crouched );
 	}
 	return crouched ? pm_crouchheight.GetFloat( ) : pm_normalheight.GetFloat( );
 }
 
 float idPlayer::MovementViewHeight( bool crouched ) {
-	if ( UsesJediMovementBounds( ) ) {
-		return crouched ? 36.0f : 60.0f;
+	if ( gameLocal.world && gameLocal.GameVariant( ) != jkx::gameVariant_t::NONE ) {
+		return jkx::ViewHeight( crouched );
 	}
 	return crouched ? pm_crouchviewheight.GetFloat( ) : pm_normalviewheight.GetFloat( );
 }
@@ -11992,7 +11993,7 @@ void idPlayer::SetClipModel( bool forceSpectatorBBox ) {
 	if ( spectating || forceSpectatorBBox ) {
  		bounds = idBounds( vec3_origin ).Expand( pm_spectatebbox.GetFloat() * 0.5f );
 	} else {
-		const float halfWidth = UsesJediMovementBounds( ) ? 16.0f : pm_bboxwidth.GetFloat( ) * 0.5f;
+		const float halfWidth = jkx::PlayerHalfWidth( gameLocal.GameVariant( ), pm_bboxwidth.GetFloat( ) * 0.5f );
 		bounds[ 0 ].Set( -halfWidth, -halfWidth, 0 );
 		bounds[ 1 ].Set( halfWidth, halfWidth, MovementHullHeight( false ) );
 	}
@@ -12007,7 +12008,9 @@ void idPlayer::SetClipModel( bool forceSpectatorBBox ) {
 	if ( gameLocal.isMultiplayer ) {
 		// < 0: don't use alternate alignment, > 0: use alternate alignment (faces aligned with axes for even-sided cylinders)
 		// 0: use AABB; 1: use 8-sided cylinder; 3+: use custom number of sides for cylinder
-		int sides = pm_usecylinder.GetInteger();
+		int	 sides	   = jkx::MultiplayerBounds( gameLocal.GameVariant( ) ) && !spectating && !forceSpectatorBBox
+							 ? 0
+							 : pm_usecylinder.GetInteger( );
 		bool alt_align = (sides > 0);
 		sides = idMath::Abs( sides );
 
@@ -13347,7 +13350,7 @@ void idPlayer::UpdateEyeHeight( bool snap ) {
 	if ( spectating ) {
 		newEyeOffset = 0.0f;
 	} else if ( health <= 0 ) {
-		newEyeOffset = pm_deadviewheight.GetFloat();
+		newEyeOffset = jkx::DeadViewHeight( gameLocal.GameVariant( ), pm_deadviewheight.GetFloat( ) );
 	} else if ( physicsObj.IsCrouching() ) {
 		newEyeOffset = MovementViewHeight( true );
 	} else if ( IsInVehicle() ) {
@@ -23949,7 +23952,7 @@ float idPlayer::GetViewHeight(void) {
 		newEyeOffset = 0.0f;
 	}
 	else if (health <= 0) {
-		newEyeOffset = pm_deadviewheight.GetFloat();
+		newEyeOffset = jkx::DeadViewHeight( gameLocal.GameVariant( ), pm_deadviewheight.GetFloat( ) );
 	}
 	else if (physicsObj.IsCrouching()) {
 		newEyeOffset = MovementViewHeight( true );

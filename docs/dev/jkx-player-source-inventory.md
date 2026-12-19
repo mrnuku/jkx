@@ -1689,3 +1689,9 @@ These findings trace the remaining open outcomes to active callers or missing de
 P1. [ChangePlayerModel](../../src/game/jkx/jk3sp/Character.cpp "ChangePlayerModel") and [SetupGameModelMP](../../src/game/jkx/mp/Character.inl "jkxMultiplayerPlayer::SetupGameModelMP") validate joint count before [IncompatibleJoint](../../src/game/jkx/gamesys/Character.h "IncompatibleJoint") checks every indexed name and parent. A mismatched joint rejects the swap before changing model or voice. The campaign owns cinematic guards and the multiplayer caller owns roster and team choices. Rename and extraction compiled. Queue six Jaden families, reload and MP roster changes for integrated qualification.
 
 The pinned SP ClientUserinfoChanged copies a bounded netname. OpenJK 74f6957f added ClientCleanName later. No active campaign decision was found using that cleaned value. Retain the native dictionary and numeric name policy for command lookup. The separate campaign name comparison stays partial.
+
+### On-foot player bounds
+
+P1, player.pose-bounds and player.duck. Both SP g_client.cpp defaults use half-width 16. Both MP PM_CheckDuck implementations use 15. Raven's mins Z is -24, giving standing and crouched heights of 64 and 40 relative to the feet, with eyes four units below the top. MP death gives 16 and 8. The former MP defaults were a configurable Q4 cylinder, heights 77/49/20 and live view offsets 68/32. The [movement policy](../../src/game/jkx/movement/Movement.h "PlayerHalfWidth") now keeps the JKX MP player box consistent across creation and crouch changes. Spectators keep native shape selection. Air tuck stays campaign-only. Q4 owns clearance and actual collision.
+
+Release compiled. Combat policy checks cover title/mode and dimensions. Recheck MP spawn, respawn and weapon traces during loopback. Roll-specific posture and mounted or special actor bounds remain separate.

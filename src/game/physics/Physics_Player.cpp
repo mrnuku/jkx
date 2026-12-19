@@ -4,6 +4,7 @@
 #include "../Game_local.h"
 #include "../bots/Bot.h"
 #include "../jkx/sp/MovementSpeed.h"
+#include "../jkx/movement/Movement.h"
 
 CLASS_DECLARATION( idPhysics_Actor, idPhysics_Player )
 END_CLASS
@@ -1296,7 +1297,7 @@ void idPhysics_Player::CheckDuck( void ) {
 	const float heightChange = idPlayer::MovementHullHeight( false ) - idPlayer::MovementHullHeight( true );
 
 	if ( current.movementType == PM_DEAD ) {
-		maxZ = pm_deadheight.GetFloat();
+		maxZ = jkx::DeadHeight( gameLocal.GameVariant( ), pm_deadheight.GetFloat( ) );
 	} else {
 		// stand up when up against a ladder
 		// openQ4 VR: a head crouched in the room crouches the body too
@@ -1355,7 +1356,7 @@ void idPhysics_Player::CheckDuck( void ) {
 
 		// < 0: don't use alternate alignment, > 0: use alternate alignment (faces aligned with axes for even-sided cylinders)
 		// 0: use AABB; 1: use 8-sided cylinder; 3+: use custom number of sides for cylinder
-		int sides = pm_usecylinder.GetInteger();
+		int	 sides	   = jkx::MultiplayerBounds( gameLocal.GameVariant( ) ) ? 0 : pm_usecylinder.GetInteger( );
 		bool alt_align = (sides > 0);
 		sides = idMath::Abs( sides );
 		if ( !gameLocal.isMultiplayer ) {
