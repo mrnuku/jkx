@@ -140,6 +140,7 @@ bool ForceDrainJK3( idActor &caster, const idVec3 &forward, bool held ) {
 		}
 		args.SetInt( "force_stand_until", now + 100 );
 		target->spawnArgs.SetInt( "force_drain_grabbed", now + 100 );
+		SetForceLookTarget( caster, *target );
 	}
 	if ( args.GetInt( "force_drain_tick" ) > now ) {
 		if ( ref.GetEntity( ) && gameLocal.random.RandomInt( 5 ) == 0 ) {

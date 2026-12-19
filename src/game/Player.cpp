@@ -12,6 +12,8 @@
 #include "jkx/vehicle/Mount.h"
 #include "jkx/jk3sp/MovementReset.h"
 #include "jkx/sp/Roll.h"
+#include "jkx/sp/Commands.h"
+#include "jkx/sp/LookEnemy.h"
 #include "jkx/jk3sp/Movement.h"
 #include "jkx/sp/MovementSpeed.h"
 #include "jkx/movement/Movement.h"
@@ -90,6 +92,13 @@ static void SetPlayerTimeScale( const idPlayer &player, float wheelBlend );
 
 static bool IsJK2ForceWorld( ) {
 	return idPlayer::UsesJediMovementBounds( );
+}
+
+static jkx::campaignControl_t CampaignControl( const idPlayer &player ) {
+	return jkx::CampaignControl( jkx::GameVariant( player.GetGameTitle( ), gameLocal.isMultiplayer ), player.health,
+								 player.spawnArgs.GetBool( "script_player_locked" ), gameLocal.time,
+								 player.spawnArgs.GetInt( "force_grip_until" ),
+								 player.spawnArgs.GetInt( "force_drain_grabbed" ) );
 }
 
 // Outcast wp_saber.cpp levitation ranks and ForcePowerRun drain cadence.
@@ -11388,6 +11397,21 @@ void idPlayer::UpdateViewAngles( void ) {
 		viewAngles.pitch = centerView.GetCurrentValue( gameLocal.time );
 	}
 
+	// PM_AdjustAnglesToGripper uses actor origins, not eyes or the grip
+	// joint. The camera and private view guards above retain ownership.
+	if ( IsJK2ForceWorld( ) && !vrTrackedAim && !noclip && !IsInVehicle( ) ) {
+		const jkx::campaignControl_t control = CampaignControl( *this );
+		if ( control.held ) {
+			const idActor *enemy = jkx::PlayerLookEnemy( *this );
+			if ( enemy ) {
+				viewAngles = ( enemy->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).ToAngles( );
+				viewAngles.Normalize180( );
+			} else if ( !control.scripted ) {
+				viewAngles = previous;
+			}
+		}
+	}
+
 	// clamp the pitch
 	if ( noclip ) {
 		if ( viewAngles.pitch > 89.0f ) {
@@ -12872,13 +12896,6 @@ idPlayer::EvaluateControls
 ==============
 */
 void idPlayer::EvaluateControls( void ) {
-	if ( health > 0 && IsJK2ForceWorld( ) && spawnArgs.GetBool( "script_player_locked" ) ) {
-		usercmd.forwardmove = 0;
-		usercmd.rightmove	= 0;
-		usercmd.upmove		= 0;
-		usercmd.buttons		= 0;
-		oldFlags			= usercmd.flags;
-	}
 	// check for respawning
 	if ( pfl.dead || pfl.objectiveFailed ) {
 // RITUAL BEGIN
@@ -12927,8 +12944,7 @@ void idPlayer::EvaluateControls( void ) {
 	if ( IsJK2ForceWorld( ) && gameLocal.isNewFrame ) {
 		if ( jkx::AcademyForce( *this ) ) {
 			jkx::ForcePowersUpdateJK3( *this, CanUseJK2Force( this ) );
-			if ( spawnArgs.GetInt( "force_stand_until" ) > gameLocal.time ||
-				 spawnArgs.GetInt( "force_drain_grabbed" ) > gameLocal.time ) {
+			if ( spawnArgs.GetInt( "force_stand_until" ) > gameLocal.time ) {
 				usercmd.forwardmove = 0;
 				usercmd.rightmove	= 0;
 				usercmd.upmove		= 0;
@@ -13401,7 +13417,6 @@ idPlayer::Move
 ==============
 */
 #include "jkx/sp/Door.h"
-#include "jkx/sp/LookEnemy.h"
 #include "jkx/sp/Roll.inl"
 
 void idPlayer::Move( void ) {
@@ -13418,10 +13433,10 @@ void idPlayer::Move( void ) {
 											   spawnArgs.GetInt( "jump_pose_end" ) };
 	const bool				   campaign	   = movement.Campaign( );
 	const bool				   interrupted =
-		movement.Academy( ) &&
-		( !CanUseJK2Force( this ) || spawnArgs.GetBool( "script_player_locked" ) ||
-		  gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) || jkxSaberMoveController::IsPaired( this ) ||
-		  pfl.objectiveFailed || influenceActive == INFLUENCE_LEVEL2 || legsAnim.Disabled( ) );
+		campaign && ( CampaignControl( *this ).Locked( ) ||
+					  ( movement.Academy( ) &&
+						( !CanUseJK2Force( this ) || jkxSaberMoveController::IsPaired( this ) || pfl.objectiveFailed ||
+						  influenceActive == INFLUENCE_LEVEL2 || legsAnim.Disabled( ) ) ) );
 	if ( interrupted && spawnArgs.FindKey( "wall_direction" ) ) {
 		spawnArgs.Delete( "wall_direction" );
 		spawnArgs.Delete( "jump_pose" );
@@ -13536,10 +13551,6 @@ void idPlayer::Move( void ) {
 		moveInput.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
 	}
 	if ( campaign && health > 0 && !noclip && !spectating && gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ) {
-		moveInput.forwardmove = 0;
-		moveInput.rightmove	  = 0;
-		moveInput.upmove	  = 0;
-		usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
 		physicsObj.SetLinearVelocity( spawnArgs.GetVector( "force_grip_velocity" ) );
 	}
 	const bool acrobaticsAllowed = campaign && !interrupted && CanUseJK2Force( this ) && !pfl.objectiveFailed &&
@@ -14312,7 +14323,8 @@ void idPlayer::Think( void ) {
 	usercmd.buttons &= ~buttonMask;
 	ApplyWeaponWheelInputMask();
 	ApplyTestInput();
-	if ( IsJK2ForceWorld( ) ) {
+	const jkx::campaignControl_t control = IsJK2ForceWorld( ) ? CampaignControl( *this ) : jkx::campaignControl_t{ };
+	if ( IsJK2ForceWorld( ) && !control.Locked( ) ) {
 		if ( GetGameTitle( ) == jkx::GAME_JK3 && spawnArgs.FindKey( "anim_hold_legs_clip" ) ) {
 			UpdateTauntJK3( );
 		} else if ( GetGameTitle( ) == jkx::GAME_JK2 && spawnArgs.FindKey( "taunting" ) ) {
@@ -14357,6 +14369,21 @@ void idPlayer::Think( void ) {
 			}
 			oldFlags = usercmd.flags;
 		}
+	}
+	if ( control.Locked( ) ) {
+		// The menus above still receive their own input. Suppress gameplay
+		// before zoom, use and held Force buttons. Grip leaves the separate
+		// Push impulse available.
+		usercmd.forwardmove = 0;
+		usercmd.rightmove	= 0;
+		usercmd.upmove		= 0;
+		// MLOOK is a native preference. Synthesizing a release recenters the view.
+		usercmd.buttons &= BUTTON_MLOOK;
+		usercmd.flags &= ~( UCF_SABER_BLOCK | UCF_GESTURE );
+		if ( control.scripted ) {
+			oldFlags = usercmd.flags;
+		}
+		ReleaseJK2ForceBinding( );
 	}
 	if ( objectiveSystemOpen ) {
 		HandleCheats();
