@@ -156,9 +156,13 @@ static void ChangePlayerModel( idPlayer &player, characterSelection_t &selection
 	selection.Apply( player );
 	if ( replace ) {
 		jkx::ResetMovementJK3( player );
+		// G_ChangePlayerModel replaces the body on the existing player.
+		// Rebind matching tracks in place. A full-body idle would mask both
+		// the legs and torso even after they resume their own animations.
+		idAnimator::modelPose_t pose;
+		player.GetAnimator( )->CaptureModelPose( pose );
 		player.SetModel( name );
-		idAnimator *animator = player.GetAnimator( );
-		animator->CycleAnim( ANIMCHANNEL_ALL, animator->GetAnim( "idle" ), gameLocal.time, 0 );
+		player.GetAnimator( )->RestoreModelPose( pose );
 	}
 	player.ApplyCharacterSkin( );
 	charModel.SetString( selection.model );

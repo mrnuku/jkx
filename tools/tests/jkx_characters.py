@@ -239,7 +239,8 @@ def main():
     commands = ["com_skipLoadingContinue 1", "developer 1", "devmap jk3/yavin1b", "waitMsec 9500",
                 "god", "notarget", "pm_thirdPerson 1", "testMission player1"]
     for model, parts in cases:
-        commands += ["playerModel " + " ".join((model, *parts)), "playerTint 100 180 230", "wait 30",
+        commands += ["echo CHECK_SWAP_BEGIN", "testMission player1", "playerModel " + " ".join((model, *parts)),
+                     "playerTint 100 180 230", "testMission player1", "echo CHECK_SWAP_END", "wait 30",
                      "testMission player1", "playerModel", "playerTint"]
     commands += ["playerModel jedi_tf invalid torso_a1 lower_a1", "playerModel",
                  "saveGame character_swap", "wait 30", "set g_char_model jedi_hm",
@@ -275,6 +276,15 @@ def main():
             assert f"Academy character cin_{model}_model {appearance} voice={voice}" in log, model
         assert "effective=jk2 model=" in log and "effective=jk3 model=jedi_zf_model" in log.split("effective=jk2 model=")[-1]
         return
+    swaps = re.findall(r"CHECK_SWAP_BEGIN(.*?)CHECK_SWAP_END", log, re.S)
+    assert len(swaps) == len(cases), len(swaps)
+    for (model, _), segment in zip(cases, swaps, strict=True):
+        # Same tick, same clock and channels, including a skin-only change.
+        poses = re.findall(r"testMissionAnim: name=player1 anim= torso=\S+ time=(\d+) start=(\d+) "
+                           r"end=(-?\d+) legsClip=(\S+) torsoClip=(\S+)", segment)
+        assert len(poses) == 2 and poses[0] == poses[1], (model, poses)
+        assert f"effective=jk3 model={model}_model" in segment.split("testMissionAnim:", 1)[1]
+    assert "testMissionAnim: name=player1 anim=idle " not in log
     assert "Invalid Academy character" in log
     restored = log.split("CHECK_RESTORED")[-1]
     assert "model=jedi_zf_model" in restored and "playerTint 100 180 230" in restored
