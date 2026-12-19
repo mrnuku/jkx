@@ -28,6 +28,7 @@
 #include "Pickup.h"
 #include "Charge.h"
 #include "Roll.h"
+#include "../jk3mp/Wall.h"
 #include "../movement/Wall.h"
 #include "MovementSpeed.h"
 #include "../weapon/SaberOffense.h"
@@ -242,7 +243,9 @@ void jkx::predictionState_t::Read( const idBitMsgDelta &msg ) {
 		jumpMoveTime = msg.ReadLong( );
 		jumpLegsOnly = msg.ReadBits( 1 ) != 0;
 		// Consume the optional fields before discarding unknown identities.
-		if ( jumpMove > jumpMove_t::RollRight ) {
+		const jumpMove_t last =
+			gameLocal.GameVariant( ) == gameVariant_t::JK3MP ? jumpMove_t::ReboundRight : jumpMove_t::RollRight;
+		if ( jumpMove > last ) {
 			jumpMove = jumpMove_t::None;
 		}
 	}
@@ -1292,6 +1295,8 @@ static trace_t WallTrace( idPlayer &actor, const idVec3 &feet, const idVec3 &del
 	return trace;
 }
 
+#include "../jk3mp/Wall.inl"
+
 int jkxMultiplayerPlayer::KnockDown( ) {
 	predicted.hand		= jkx::handExtend_t::Knockdown;
 	predicted.handUntil = gameLocal.time + 1100;
@@ -1340,8 +1345,15 @@ void jkxMultiplayerPlayer::CheckGroundJump( idPhysics_Player &physics, const idV
 		return;
 	}
 	predicted.jumpMove = jumpMove_t::None;
-	if ( !weapon || !weapon->IsType( jkxWeaponSaber::Type ) || physics.GetWaterLevel( ) >= WATERLEVEL_WAIST ||
-		 predicted.handUntil > gameLocal.time || predicted.gripUntil || predicted.lightningUntil ) {
+	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
+	// Only Outcast checks the forward wall on the initial ground jump.
+	// Academy requires another press in the air with a walkable floor below.
+	if ( academy && cmd.forwardmove > 0 && !cmd.rightmove ) {
+		return;
+	}
+	if ( !weapon || ( !weapon->IsType( jkxWeaponSaber::Type ) && !( academy && GetCurrentWeapon( ) == 12 ) ) ||
+		 physics.GetWaterLevel( ) >= WATERLEVEL_WAIST || predicted.handUntil > gameLocal.time || predicted.gripUntil ||
+		 predicted.lightningUntil ) {
 		return;
 	}
 	const jumpMove_t move = jkx::GroundJump( ForceRank( "force_jump_level" ), cmd.forwardmove, cmd.rightmove,
@@ -1671,6 +1683,7 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 		gait.frame		 = gameLocal.framenum;
 		gait.life		 = predicted.life;
 		const char *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
+		gait.forwardAir	 = !idStr::Icmp( legs, "BOTH_JUMP1" ) || !idStr::Icmp( legs, "BOTH_INAIR1" );
 		gait.running	 = !idStr::Icmp( legs, "BOTH_RUN1" ) || !idStr::Icmp( legs, "BOTH_RUN2" ) ||
 						   !idStr::Icmp( legs, "BOTH_RUNBACK1" ) || !idStr::Icmp( legs, "BOTH_RUNBACK2" );
 		if ( GetGameTitle( ) == jkx::GAME_JK3 ) {
@@ -1837,6 +1850,11 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 							  predicted.handUntil, rise );
 		}
 	}
+	if ( academy && ( jkx::KnockedDown( predicted.hand ) || predicted.lifted ) &&
+		 jkx::InVerticalWallMoveMP( predicted.jumpMove ) ) {
+		predicted.jumpMove = jkx::jumpMove_t::None;
+		jumpPose		   = jkx::jumpPoseMP_t( );
+	}
 	if ( jkx::KnockedDown( predicted.hand ) ) {
 		usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
 		cmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
@@ -1924,6 +1942,13 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 	} else {
 		jkx::RegenerateForceJK2MP( gameLocal.time, base, blocked, boonUntil > gameLocal.time, predicted.forceRegenTime,
 								   predicted.forcePower );
+	}
+	if ( academy && UpdateWallJK3MP( physics, cmd, pressed ) ) {
+		if ( predicted.levitating ) {
+			jkx::DrainJump( ForceRank( "force_jump_level" ), gameLocal.time, predicted.forcePower,
+							predicted.jumpDrainTime );
+		}
+		return;
 	}
 	if ( predicted.levitating && ( !predicted.jumping || predicted.jumpMove >= jkx::jumpMove_t::Backflip ) ) {
 		AdjustAngleForWallRun( physics, cmd, pressed );

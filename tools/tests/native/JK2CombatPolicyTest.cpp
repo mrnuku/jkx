@@ -619,6 +619,30 @@ static_assert( jkx::BlinkFraction( false, true, 0 ) == 1.0f && jkx::BlinkFractio
 #include "src/game/jkx/jk2mp/Movement.h"
 #include "src/game/jkx/mp/Animation.h"
 #include "src/game/jkx/mp/Roll.h"
+#include "src/game/jkx/jk3mp/Wall.h"
+
+static_assert( jkx::RunUpJK3MP( 2, 1, true, 80 ) );
+static_assert( !jkx::RunUpJK3MP( 2, 1, true, 81 ) );
+static_assert( !jkx::RunUpJK3MP( 1, 1, true, 10 ) );
+static_assert( !jkx::RunUpJK3MP( 3, 1, false, 10 ) );
+static_assert( jkx::ReboundJK3MP( 2, 1, 1, 0, 0 ) == jkx::jumpMove_t::None );
+static_assert( jkx::ReboundJK3MP( 3, 1, 1, 249, -1199 ) == jkx::jumpMove_t::ReboundRight );
+static_assert( jkx::ReboundJK3MP( 3, 1, -1, 250, 0 ) == jkx::jumpMove_t::None );
+static_assert( jkx::ReboundJK3MP( 3, -1, 0, 10, -1200 ) == jkx::jumpMove_t::None );
+static_assert( jkx::ReboundJK3MP( 3, -1, 0, 10, 0 ) == jkx::jumpMove_t::ReboundBack );
+static_assert( jkx::GrabWallJK3MP( -0.2f, 0.71f, false, 0 ) );
+static_assert( !jkx::GrabWallJK3MP( 0.21f, 1, false, 0 ) );
+static_assert( !jkx::GrabWallJK3MP( 0, 0.7f, false, 0 ) );
+static_assert( !jkx::GrabWallJK3MP( 0, 1, false, 1 ) );
+static_assert( jkx::HoldWallJK3MP( 101, 0.9f, 0.2f ) );
+static_assert( !jkx::HoldWallJK3MP( 100, 0.9f, 0.2f ) );
+static_assert( !jkx::HoldWallJK3MP( 101, 1, 0 ) );
+static_assert( jkx::CrestJK3MP( 0.51f, 0.5f, 0.71f ) );
+static_assert( !jkx::CrestJK3MP( 0.5f, 0.5f, 0.71f ) );
+static_assert( !jkx::CrestJK3MP( 0.51f, 0.0f, 0.71f ) );
+static_assert( !jkx::CrestJK3MP( 0.51f, 0.5f, 0.7f ) );
+static_assert( jkx::SpecialJumpMP( jkx::jumpMove_t::WallRunUp, true ) );
+static_assert( !jkx::SpecialJumpMP( jkx::jumpMove_t::WallRunUp, false ) );
 
 static_assert( jkx::PostureCrouches( jkx::playerPosture_t::Rolling, false ) );
 static_assert( !jkx::PostureLowersEyes( jkx::playerPosture_t::Rolling, true ) );

@@ -2760,6 +2760,19 @@ def run(args):
                 commands = ["waitMsec 2000", "echo PREDICT_START", "_impulse2", "waitMsec 1600",
                             "set in_movementProbe _moveUp," + direction, "waitMsec 160",
                             'set in_movementProbe ""', "waitMsec 330"]
+                if args.academy_contact and args.acrobatics == "front":
+                    # Academy enters a vertical run only on a second airborne press.
+                    commands[4:] = ["set in_movementProbe _moveUp,_forward", "waitMsec 48",
+                                    "set in_movementProbe _forward", "waitMsec 48",
+                                    "set in_movementProbe _moveUp,_forward", "waitMsec 176",
+                                    'set in_movementProbe ""']
+                elif args.acrobatics.startswith("rebound"):
+                    # Approach before jumping straight up to exclude the ground side flip.
+                    commands[4:] = ["set in_movementProbe " + side, "waitMsec 192",
+                                    "set in_movementProbe _moveUp", "waitMsec 48",
+                                    "set in_movementProbe " + side, "waitMsec 48",
+                                    "set in_movementProbe _moveUp," + side, "waitMsec 80",
+                                    'set in_movementProbe ""']
                 if args.speed_jump:
                     commands[4:4] = ["_impulse56", "waitMsec 320"]
                 if args.acrobatics.startswith("run"):
@@ -3799,18 +3812,28 @@ def run(args):
             victim = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
             owner = path.read_text(errors="replace")
             contacts = re.findall(r"JKX_FLIP_CONTACT slot=1 target=0 time=(\d+) kick=([01]) launch=([\d.]+)", authority)
+            if args.academy_contact:
+                # The initial forward jump at another player is ordinary in Academy.
+                positions = {(int(slot), int(frame)): (float(x), float(y), int(up), int(jump))
+                             for slot, frame, up, jump, x, y in re.findall(
+                                 r"JKX_MOVE client=([01]) life=\d+ frame=(\d+) replay=0 up=(-?\d+) "
+                                 r"z=\S+ jump=(\d) .*? x=(\S+) y=(\S+)", authority)}
+                if not any(slot == 1 and jump and up > 0 and (0, frame) in positions and
+                           (x - positions[0, frame][0]) ** 2 + (y - positions[0, frame][1]) ** 2 <= 46 ** 2
+                           for (slot, frame), (x, y, up, jump) in positions.items()):
+                    raise RuntimeError("Missing Academy forward jump at player contact")
+                if any(marker in authority + owner + victim for marker in
+                       ("JKX_FLIP_CONTACT ", "JKX_KICK ", "request=BOTH_WALL_FLIP_BACK1")):
+                    raise RuntimeError("Academy admitted an Outcast ground flip or kick")
+                print("Academy ordinary jump at player contact")
+                return
             if len(contacts) != 1 or "JKX_FLIP_CONTACT " in owner + victim:
                 raise RuntimeError(f"Expected one authority flip contact {contacts}")
-            start, allowed, launch = contacts[0]
+            start, allowed, launch_speed = contacts[0]
             clip = "BOTH_WALL_FLIP_BACK1"
             for data in (authority, owner, victim):
                 if f"start={start} request={clip} legs={clip} torso={clip}" not in data:
                     raise RuntimeError("Missing kick pose or inconsistent launch time")
-            if args.academy_contact:
-                if allowed != "0" or "JKX_KICK" in authority + owner + victim:
-                    raise RuntimeError("Academy produced a retired forceKickFlip event")
-                print("Academy player-assisted flip without kick damage", start)
-                return
             kicks = re.findall(rf"JKX_KICK slot=1 target=0 time={start} strength=(\d+) hp=(\d+) "
                                r"knockdown=([01]) vz=200\.0 speed=([\d.]+)", authority)
             if allowed != "1" or len(kicks) != 1 or authority.count("JKX_KICK ") != 1 or "JKX_KICK " in owner + victim:
@@ -3818,9 +3841,9 @@ def run(args):
             strength, remaining, knockdown, speed = kicks[0]
             # AirMove accelerates into the flip and applies gravity before the
             # server samples the speed. A constant takeoff speed hides that order.
-            if (not 0 < float(speed) < float(launch) or int(strength) != int(float(speed)) // 20
+            if (not 0 < float(speed) < float(launch_speed) or int(strength) != int(float(speed)) // 20
                     or int(remaining) != 100 - int(strength)):
-                raise RuntimeError(f"Incorrect post-move kick {launch} -> {kicks}")
+                raise RuntimeError(f"Incorrect post-move kick {launch_speed} -> {kicks}")
             impact = re.findall(rf"JKX_KICK_SOUND target=0 time={start} punch=([1-4])", authority)
             if len(impact) != 1 or "JKX_KICK_SOUND " in owner + victim:
                 raise RuntimeError(f"Expected a single server impact cue {impact}")
@@ -3849,11 +3872,19 @@ def run(args):
             expected = ["BOTH_FLIP_BACK1"] if args.acrobatics == "back" else ["BOTH_WALL_FLIP_" + side]
             if args.acrobatics == "front":
                 expected = ["BOTH_WALL_FLIP_BACK1"]
+            rebound = args.acrobatics.startswith("rebound")
+            vertical = args.academy_contact and args.acrobatics == "front"
+            if vertical:
+                expected = ["BOTH_FORCEWALLRUNFLIP_START", "BOTH_FORCEWALLRUNFLIP_END"]
+            if rebound:
+                expected = ["BOTH_FORCEWALLREBOUND_" + side, "BOTH_FORCEJUMP1"]
             if args.acrobatics.startswith("run"):
                 expected = ["BOTH_WALL_RUN_" + side, "BOTH_WALL_RUN_" + side + "_FLIP"]
             holds = {"BOTH_FLIP_BACK1": 750, "BOTH_WALL_FLIP_BACK1": 1350,
                      f"BOTH_WALL_FLIP_{side}": 850, f"BOTH_WALL_RUN_{side}": 1850,
                      f"BOTH_WALL_RUN_{side}_FLIP": 714}
+            holds.update({"BOTH_FORCEWALLRUNFLIP_START": 1350, "BOTH_FORCEWALLRUNFLIP_END": 950,
+                          "BOTH_FORCEWALLREBOUND_" + side: 600, "BOTH_FORCEJUMP1": 850})
             accelerated = args.speed_jump and not args.academy_contact
             if accelerated:
                 holds = {clip: int(ms / 1.7) for clip, ms in holds.items()}
@@ -3872,6 +3903,26 @@ def run(args):
                     durations = re.findall(r"JKX_AIR_HOLD slot=0 request=(\w+) msec=(\d+)", data)
                     if [(clip, int(ms)) for clip, ms in durations] != [(clip, holds[clip]) for clip in expected]:
                         raise RuntimeError(f"Incorrect nominal acrobatic holds on {trace}: {durations}")
+                if vertical or rebound:
+                    if trace == log:
+                        events = re.findall(r"JKX_WALL slot=0 time=(\d+) move=(\w+) energy=(\d+) vz=([-\d.]+)", data)
+                        if [event[1] for event in events] != expected:
+                            raise RuntimeError(f"Incorrect Academy wall events: {events}")
+                        first, last = events
+                        if vertical and (float(first[3]) != 420 or float(last[3]) != 200 or int(first[2]) > 95):
+                            raise RuntimeError(f"Incorrect wall launch or automatic exit: {events}")
+                        if rebound and (float(last[3]) != 336 or int(last[2]) != int(first[2]) - 10
+                                        or not 500 <= int(last[0]) - int(first[0]) <= 516):
+                            raise RuntimeError(f"Incorrect timed rebound: {events}")
+                    wall_poses = re.findall(r"JKX_AIR slot=0 time=\d+ start=(\d+) request=(\w+) legs=(\w+) torso=(\w+)", data)
+                    observed = list(dict.fromkeys(clip for _, clip, legs, torso in wall_poses
+                                                  if clip in expected and legs.upper() == clip and
+                                                  (torso.upper() == clip or rebound and clip == "BOTH_FORCEJUMP1")))
+                    if observed != expected:
+                        raise RuntimeError(f"Incorrect wall poses on {trace}: {wall_poses[:2]}")
+                    print(trace.parents[2].name, observed, "samples", len(wall_poses))
+                    continue
+
                 poses = re.findall(r"JKX_AIR slot=0 time=\d+ start=(\d+) request=(\w+) legs=(\w+) torso=(\w+)", data)
                 # Landing is a separate legs-only decision checked by --landing.
                 poses = [row for row in poses if not row[1].startswith("BOTH_LAND")]
@@ -4656,7 +4707,8 @@ if __name__ == "__main__":
     scenario.add_argument("--reject-input", action="store_true")
     scenario.add_argument("--reject", action="store_true")
     parser.add_argument("--speed-jump", action="store_true", help="Cast Speed before the acrobatics fixture")
-    scenario.add_argument("--acrobatics", choices=("back", "front", "left", "right", "runleft", "runright"))
+    scenario.add_argument("--acrobatics", choices=("back", "front", "left", "right", "runleft", "runright",
+                                                  "reboundleft", "reboundright"))
     scenario.add_argument("--roll", action="store_true", help="Check predicted running roll and remote playback in Pit")
     scenario.add_argument("--landing", action="store_true", help="Check shallow and ordinary landing channels in Pit")
     scenario.add_argument("--flips", action="store_true")
@@ -4721,6 +4773,8 @@ if __name__ == "__main__":
     duel_test.add_argument("--duel-drop", type=int, choices=(0, 1, 2))
     duel_test.add_argument("--duel-draw", action="store_true", help="Resolve a scoreless one-minute Academy Duel")
     args = parser.parse_args()
+    if args.acrobatics and args.acrobatics.startswith("rebound") and not args.academy_contact:
+        parser.error("Wall rebounds require --academy-contact")
     if args.speed_jump and not args.acrobatics:
         parser.error("--speed-jump needs --acrobatics")
     if (args.duel_series or args.duel_draw or args.duel_drop is not None) and (args.academy_spawn != "duel8" or args.clients != 3):
