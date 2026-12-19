@@ -888,6 +888,12 @@ def main():
                     "openq4_testInput 9500 aim escort attack", "waitMsec 9700", "testMission call reportTurn",
                     "waitMsec 3000", "testMission call reportTurn", "waitMsec 100"]
         if args.ally_guilt:
+            # Keep --ally-turn as the live E-11 exchange. For the save test
+            # apply four confirmed hits outside the 500 ms debounce and
+            # before the next 3 s fade. The first count fades immediately.
+            first = commands.index("openq4_testInput 9500 aim escort attack")
+            commands[first:first + 2] = ["testMission hit escort damage_e11_player", "waitMsec 650"] * 4
+            commands.insert(first + 8, "waitMsec 5900")
             commands.insert(commands.index("give all"), "god")
             commands.insert(commands.index("testMission call prepareTurn") + 1, "testMission call prepareGuilt")
             commands.insert(commands.index("testMission call prepareGuilt") + 1, "testMission call probeCampaignExit")
@@ -896,6 +902,9 @@ def main():
             commands.insert(commands.index("testWeaponScope weapon_saber"), "testMission call probeCampaignExit")
             pending = commands.index("testWeaponScope weapon_saber")
             commands[pending:pending] = [
+                # testMission posts the probe for the next game tick. Let it
+                # finish before saving or the restored thread runs it again.
+                "wait 3",
                 "saveGame guilt_manual", "saveGame quick", "saveGame checkPoint",
                 "testAutoSave guilt_timer", "wait 6", "loadGame guilt_timer", "wait 6",
                 "saveGame guilt_restored",
