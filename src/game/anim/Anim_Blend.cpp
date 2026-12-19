@@ -11,6 +11,7 @@
 #include "../Projectile.h"
 #include "../ai/AI.h"
 #include "../awakening/ContentRepairs.h"
+#include "Anim_Library.h"
 
 static const char *channelNames[ ANIM_NumAnimChannels ] = {
 	"all", "torso", "legs", "head", "eyelids"
@@ -165,9 +166,7 @@ void idAnim::SetAnim( const idDeclModelDef *modelDef, const char *sourcename, co
 
 void idAnim::SetLibraryAnim( const idDeclModelDef *definition, const char *clip, const char *path, int loopFrames ) {
 	if ( numAnims != 0 ) {
-		// Explicit declarations can add footsteps to a library cycle. Keep their commands,
-		// flags and inheritance, and leave replacement clips and synced blends alone.
-		if ( loopFrames >= 0 && numAnims == 1 && !idStr::Cmp( anims[ 0 ]->Name( ), path ) ) {
+		if ( jkx::BindLibraryTiming( numAnims, anims[ 0 ]->Name( ), path, loopFrames ) ) {
 			idMD5Anim *cycle = animationLib->GetAnim( path );
 			if ( cycle != NULL && cycle == anims[ 0 ] ) {
 				sourceLoopFrames = loopFrames;
@@ -959,7 +958,7 @@ void idAnim::CallFrameCommands( idEntity *ent, int from, int to ) const {
 	while( frame != to ) {
 		frame++;
 		if ( frame >= numframes ) {
-			frame = 0;
+			frame = jkx::CommandLoopStart( numframes, sourceLoopFrames, to );
 		}
 
 		index = frameLookup[ frame ].firstCommand;

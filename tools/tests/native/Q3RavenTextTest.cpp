@@ -1,4 +1,5 @@
 #include "src/idlib/precompiled.h"
+#include "src/game/anim/Anim_Library.h"
 #include "src/tools/q3converter/Q3Skeletal.h"
 #include "src/tools/q3converter/Q3Arena.h"
 
@@ -87,6 +88,14 @@ void TestRavenSkin( ) {
 }
 
 void TestRavenClip( ) {
+	Check( jkx::BindLibraryTiming( 1, "idle", "idle", -1 ) && jkx::BindLibraryTiming( 1, "run", "run", 0 ) &&
+			   jkx::BindLibraryTiming( 1, "run", "run", 4 ) && !jkx::BindLibraryTiming( 1, "run", "run", -2 ) &&
+			   !jkx::BindLibraryTiming( 1, "replacement", "idle", -1 ) && !jkx::BindLibraryTiming( 2, "run", "run", 0 ),
+		   "Explicit clips must retain library timing without changing replacements or synced blends" );
+	Check( jkx::CommandLoopStart( 12, 4, 8 ) == 8 && jkx::CommandLoopStart( 12, 4, 9 ) == 8 &&
+			   jkx::CommandLoopStart( 12, 4, 7 ) == 0 && jkx::CommandLoopStart( 12, 0, 3 ) == 0 &&
+			   jkx::CommandLoopStart( 12, -1, 3 ) == 0 && jkx::CommandLoopStart( 12, 12, 3 ) == 0,
+		   "A suffix wrap must skip lead-in commands and preserve direct seeks" );
 	const char			 config[] = "// animation ranges\r\n IDLE 2 +08 -1 20\r\nRUN 10 12 4 -40 // reverse\n";
 	const unsigned char *data	  = reinterpret_cast<const unsigned char *>( config );
 	ravenClip_t			 clip;
