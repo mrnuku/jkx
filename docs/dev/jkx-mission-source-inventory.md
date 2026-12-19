@@ -2805,3 +2805,11 @@ Release converter tests pass in both source modes. These results cover literal c
 ### Script receiver lifetime
 
 Retail target_scriptrunner selects the runner or activator as the receiver. The 654019771d path assigned a receiver only to AI actors. With child inheritance from ac9cd2c49 and removal cleanup from e5913fde5, that left direct non-AI callbacks outside cleanup. Both campaigns now propagate the actual receiver's spawn ID into RunTargetScript. Removing the runner cancels its own task tree while retaining work on a surviving activator. This does not implement arbitrary parallel DO recall or Academy MP ICARUS.
+
+### Independent animation owners
+
+Both campaigns now use the same upper and lower timers for players and NPCs. A request on one part can finish without cancelling a different part. Academy rejects protected poses channel by channel. The translator waits on the requested deadlines. Navigation retains movement ownership during upper-only requests in both command orders. Lower and full-body movement still compete for the same legs.
+
+On 5C4821EFBD88 the mixed test preserved poses, navigation, independent waits and callbacks through reload, then failed the damage assertion. Both actors stayed in BOTH_STAND1 after its deadline. They were already in reach of the second goal, so no move ended to restart their tactics. The corrected ordinary animation completion returns control independently of travel. Cinematic orders retain ownership. E0277BEA924D passed the unchanged damage check with the resident going from 50 to -102 HP. The same process retained Jaden's separate WALK1 and RUN1 through reload and exercised Kyle's separate releases on Pit. Pit and Pit2 started with 0 and 100 armor.
+
+The direct receiver test passed on Pit and Yavin1b after correcting a mixed entity and scalar expression in the fixture. The removed runner's observer woke, its callbacks stayed cancelled, and the activator's child and parent each completed once after restore.

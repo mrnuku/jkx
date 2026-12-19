@@ -642,6 +642,11 @@ CLASS_DECLARATION( idActor, idPlayer )
 //MCG: setArmor
 	EVENT( EV_Player_SetArmor,				idPlayer::Event_SetArmor )
 	EVENT( AI_SetActor, idPlayer::Event_SetActor )
+	EVENT( AI_PlayBodyAnim, idPlayer::Event_PlayBodyAnim )
+	EVENT( AI_PlayUpperAnim, idPlayer::Event_PlayUpperAnim )
+	EVENT( AI_PlayLowerAnim, idPlayer::Event_PlayLowerAnim )
+	EVENT( AI_HoldAnim, idPlayer::Event_HoldAnim )
+	EVENT( AI_HoldUpperAnim, idPlayer::Event_HoldUpperAnim )
 	EVENT( EV_Player_GetArmor, idPlayer::Event_GetArmor )
 	EVENT( EV_Player_SetViewEntity, idPlayer::Event_SetViewEntity )
 	// RAVEN END;
@@ -14226,6 +14231,9 @@ Called every tic for each player
 ==============
 */
 void idPlayer::Think( void ) {
+	if ( IsJK2ForceWorld( ) && spawnArgs.FindKey( "anim_hold_until" ) ) {
+		UpdateScriptAnimation( );
+	}
 	playerView.UpdateGogglesBattery( );
 	renderEntity_t *headRenderEnt;
 

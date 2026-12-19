@@ -6032,14 +6032,12 @@ idAI::ScriptedMove
 ================
 */
 void idAI::ScriptedMove( idEntity *destEnt, float minDist, bool endWithIdle, bool allowFallback ) {
-	if ( !ScriptedBegin ( endWithIdle ) ) {
+	jkxNPC *receiver =
+		allowFallback && IsType( jkxNPC::Type ) && gameLocal.world && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET
+			? static_cast<jkxNPC *>( this )
+			: NULL;
+	if ( receiver ? !receiver->BeginNavGoal( endWithIdle ) : !ScriptedBegin( endWithIdle ) ) {
 		return;
-	}
-
-	// Only the native SP NAVGOAL entry point opts into concurrent combat.
-	if ( allowFallback && !gameLocal.isMultiplayer && gameLocal.world != NULL &&
-		 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
-		spawnArgs.SetBool( "navgoal_combat", true );
 	}
 
 	const bool moveStarted = TryScriptedRoute( destEnt, minDist, allowFallback );
@@ -6083,7 +6081,9 @@ void idAI::ScriptedMove( idEntity *destEnt, float minDist, bool endWithIdle, boo
 	move.lastMoveTime = gameLocal.time;
 
 	// Move the torso to the idle state if its not already there
-	SetAnimState( ANIMCHANNEL_TORSO, "Torso_Idle", 4 ); 
+	if ( !receiver || !receiver->MovingWithUpperAnim( ) ) {
+		SetAnimState( ANIMCHANNEL_TORSO, "Torso_Idle", 4 );
+	}
 
 	// Move the legs into the idle state so he will start moving
 	SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 4 ); 

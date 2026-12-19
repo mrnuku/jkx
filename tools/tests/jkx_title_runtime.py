@@ -10,9 +10,39 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/build"))
 from convert_yavin import PROFILE, RUNTIME, native_run
 
-CALLBACK = """scriptEvent float jkxStartNavGoal( string goal );
+PLAYER_CHANNELS = """scriptEvent float playBodyAnim( string clip );
+scriptEvent float jkxSetActor( string field, float value );
+scriptEvent float jkxHoldAnim();
+scriptEvent float jkxHoldUpperAnim();
+scriptEvent float jkxPlayUpperAnim( string clip );
 scriptEvent float jkxPlayLowerAnim( string clip );
 scriptEvent float jkxMatchAnimBoth( string clip );
+namespace playerChannels {
+void beginSplit() {
+    entity player = sys.getEntity( "player1" );
+    if ( !player.playBodyAnim( "BOTH_WALK1" ) || !player.jkxHoldAnim() ) { return; }
+    if ( !player.jkxPlayUpperAnim( "BOTH_RUN1" ) || !player.jkxHoldUpperAnim() ) { return; }
+    if ( player.jkxPlayLowerAnim( "NONEXISTENT_CLIP" ) ) { return; }
+    if ( player.jkxMatchAnimBoth( "BOTH_WALK1" ) != 1 ) { return; }
+    if ( player.getFloatKey( "anim_hold_until" ) != -1 || player.getFloatKey( "anim_hold_legs_until" ) != -1 ) { return; }
+    sys.println( "TITLE_PLAYER_SPLIT" );
+}
+void checkRelease() {
+    entity player = sys.getEntity( "player1" );
+    if ( player.getFloatKey( "anim_hold_until" ) != -1 || player.getFloatKey( "anim_hold_legs_until" ) != -1 ) { return; }
+    if ( !player.jkxPlayLowerAnim( "BOTH_RUN1" ) || player.jkxMatchAnimBoth( "BOTH_RUN1" ) != 1 ) { return; }
+    if ( player.getFloatKey( "anim_hold_legs_until" ) <= 0 ) { return; }
+    if ( !player.jkxSetActor( "SET_ANIM_HOLDTIME_LOWER", 80 ) ) { return; }
+    sys.wait( 0.2 );
+    if ( player.getFloatKey( "anim_hold_legs_until" ) || player.getFloatKey( "anim_hold_until" ) != -1 ) { return; }
+    if ( player.getKey( "body_torso" ) != "BOTH_RUN1" ) { return; }
+    if ( !player.jkxSetActor( "SET_ANIM_HOLDTIME_UPPER", 0 ) || player.getFloatKey( "anim_hold_until" ) ) { return; }
+    sys.println( "TITLE_PLAYER_RELEASE_OK" );
+}
+}
+"""
+
+CALLBACK = PLAYER_CHANNELS + """scriptEvent float jkxStartNavGoal( string goal );
 scriptEvent float jkxNavGoalStatus( string goal );
 scriptEvent float jkxMakeNonSolid();
 scriptEvent float jkxSetInvisible( float invisible );
@@ -37,6 +67,11 @@ void prepare() {
     if ( !resident.jkxPlayLowerAnim( "BOTH_STAND1TO2" ) ) { return; }
     entity invalid = sys.getEntity( "title_invalid" );
     entity player = sys.getEntity( "player1" );
+    if ( !player.jkxPlayUpperAnim( "BOTH_PLAYER_PA_1" ) ) { return; }
+    if ( player.jkxPlayUpperAnim( "BOTH_RUN1" ) || !player.playBodyAnim( "BOTH_WALK1" ) ) { return; }
+    if ( player.jkxMatchAnimBoth( "BOTH_WALK1" ) != 1 || player.getKey( "anim_hold_torso_clip" ) != "BOTH_PLAYER_PA_1" ) { return; }
+    if ( !player.jkxSetActor( "SET_ANIM_HOLDTIME_BOTH", 0 ) || !player.jkxPlayUpperAnim( "BOTH_WALK1" ) ) { return; }
+    sys.println( "TITLE_PLAYER_LOCK_OK" );
     if ( !invalid || invalid.jkxMatchAnimBoth( "BOTH_STAND1" ) != -1 ) { return; }
     if ( player.jkxMatchAnimBoth( "NONEXISTENT_CLIP" ) != 0 ) { return; }
     if ( visitor.jkxMatchAnimBoth( "both_stand1" ) != 1 ) { return; }
@@ -52,6 +87,40 @@ void prepare() {
     if ( !resident.jkxSetActor( "SET_ANIM_HOLDTIME_LOWER", 0 ) ) { return; }
     if ( visitor.getFloatKey( "anim_hold_until" ) || resident.getFloatKey( "anim_hold_legs_until" ) ) { return; }
     sys.println( "TITLE_CHANNELS_OK" );
+}
+void startMovingHolds() {
+    entity visitor = sys.getEntity( "visitor" );
+    entity resident = sys.getEntity( "resident" );
+    // Both command orders must keep the original navigation task alive.
+    if ( !visitor.jkxPlayUpperAnim( "BOTH_STAND1" ) ) { return; }
+    if ( !visitor.jkxSetActor( "SET_ANIM_HOLDTIME_UPPER", -1 ) ) { return; }
+    if ( visitor.jkxStartNavGoal( "resident" ) != 0 ) { return; }
+    if ( resident.jkxStartNavGoal( "visitor" ) != 0 ) { return; }
+    if ( !resident.jkxPlayUpperAnim( "BOTH_STAND1" ) ) { return; }
+    if ( !resident.jkxSetActor( "SET_ANIM_HOLDTIME_UPPER", -1 ) ) { return; }
+    if ( !visitor.getFloatKey( "anim_hold_upper" ) || !resident.getFloatKey( "anim_hold_upper" ) ) { return; }
+    if ( visitor.jkxNavGoalStatus( "resident" ) != 0 || resident.jkxNavGoalStatus( "visitor" ) != 0 ) { return; }
+    sys.println( "TITLE_HOLDS_MOVING" );
+}
+void finishMovingHolds() {
+    entity visitor = sys.getEntity( "visitor" );
+    entity resident = sys.getEntity( "resident" );
+    float visitorStatus = visitor.jkxNavGoalStatus( "resident" );
+    float residentStatus = resident.jkxNavGoalStatus( "visitor" );
+    while ( visitorStatus == 0 || residentStatus == 0 ) {
+        sys.waitFrame();
+        visitorStatus = visitor.jkxNavGoalStatus( "resident" );
+        residentStatus = resident.jkxNavGoalStatus( "visitor" );
+    }
+    if ( visitorStatus != 1 || residentStatus != 1 ) { return; }
+    if ( visitor.getFloatKey( "anim_hold_until" ) != -1 || resident.getFloatKey( "anim_hold_until" ) != -1 ) { return; }
+    if ( visitor.getFloatKey( "anim_hold_legs_until" ) || resident.getFloatKey( "anim_hold_legs_until" ) ) { return; }
+    if ( !visitor.jkxSetActor( "SET_ANIM_HOLDTIME_UPPER", 80 ) ) { return; }
+    if ( !resident.jkxSetActor( "SET_ANIM_HOLDTIME_UPPER", 0 ) ) { return; }
+    if ( visitor.getFloatKey( "anim_hold_until" ) <= 0 || resident.getFloatKey( "anim_hold_until" ) ) { return; }
+    sys.wait( 0.2 );
+    if ( visitor.getFloatKey( "anim_hold_until" ) ) { return; }
+    sys.println( "TITLE_HOLDS_ARRIVED" );
 }
 void prepareDeath() {
     entity player = sys.getEntity( "player1" );
@@ -262,6 +331,7 @@ def main():
         check_yavin_terrain(args.terrain_bsp, RUNTIME / "jkx/maps/jk3/yavin1")
     cfg = PROFILE / "jkx/configs/academy_check.cfg"
     fixture = PROFILE / "jkx/configs/academy_check.script"
+    pit_fixture = PROFILE / "jkx/configs/player_channels.script"
     label = "title-switch" if args.switch else "title-mixed"
     commands = ["com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1", "developer 1", "set g_char_model jedi_tf",
                 "set g_char_skin_head head_a1", "set g_char_skin_torso torso_a1", "set g_char_skin_legs lower_a1"]
@@ -276,11 +346,15 @@ def main():
         'spawn academy_reborn name resident navgoal_radius 64 navgoal_name resident source_script_targetname resident origin "368 -4656 470" angle 180',
         "testMission call jk3::prepare configs/academy_check.script",
         "waitMsec 450", "testMission visitor", "testMission resident",
+        "testMission call playerChannels::beginSplit", "wait 4", "testMission player1",
+        "testMission call jk3::startMovingHolds configs/academy_check.script", "wait 1",
     ]
     if args.switch:
         commands += ["saveGame academy_titles", "wait 20", "loadGame academy_titles", "wait 60",
                      "testMission player1", "testMission visitor", "testMission resident"]
     commands += [
+        "testMission call playerChannels::checkRelease", "waitMsec 400",
+        "testMission call jk3::finishMovingHolds configs/academy_check.script", "waitMsec 2500",
         'spawn func_cameraview name q3_ref_tag_fixture ref_tag 1 ignore_enemies 1 origin "296 -4848 510"',
         "wait 4", "testMission call jk3::cinematicRequests configs/academy_check.script", "waitMsec 450",
         "testMission call jk3::exercise configs/academy_check.script", "wait 30",
@@ -290,22 +364,28 @@ def main():
         commands += ["echo ACADEMY_WEAPONS", "give weaponnum 2", "give weaponnum 13", "testMission player1",
                      "give weaponnum 17", "give weaponnum 18", "wait 15", "testMission player1",
                      "devmap jk2/pit", "wait 150", "testMission player1", "testMission tavion",
+                     "testMission call playerChannels::beginSplit configs/player_channels.script", "wait 4", "testMission player1",
+                     "testMission call playerChannels::checkRelease", "waitMsec 400",
                      "devmap jk2/pit2", "wait 150", "testMission player1", "testMission tavion"]
     else:
         commands += ["testMission call jk3::prepareDeath configs/academy_check.script", "wait 4", "kill", "wait 3",
                      "testMission call jk3::checkDeath configs/academy_check.script", "wait 4"]
     commands += ["echo TITLE_CHECK_DONE", "quit", ""]
-    if cfg.exists() or fixture.exists():
+    if cfg.exists() or fixture.exists() or (args.switch and pit_fixture.exists()):
         raise FileExistsError("Title fixture already present")
     (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
     try:
         fixture.write_text(CALLBACK, encoding="ascii")
+        if args.switch:
+            pit_fixture.write_text(PLAYER_CHANNELS, encoding="ascii")
         cfg.write_text("\n".join(commands), encoding="ascii")
         log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, args.q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name],
                          420, visible=True)
     finally:
         fixture.unlink(missing_ok=True)
+        if args.switch:
+            pit_fixture.unlink(missing_ok=True)
         cfg.unlink(missing_ok=True)
     print(PROFILE / f"jkx/logs/{label}.log")
     for marker in ["TITLE_LOCK_OK", "TITLE_ANIM_QUERY_OK", "TITLE_CHANNELS_OK", "TITLE_SOLID_OK", "TITLE_ALIGNMENT_OK", "TITLE_OBJECTIVES_OK", "TITLE_CAMERA_OK", "TITLE_CHECK_DONE", "TITLE_SIGNAL_OK", "TITLE_SETUP_OK", "TITLE_CALLBACK visitor", "TITLE_CALLBACK resident",
@@ -340,6 +420,13 @@ def main():
     if abs(end[1] - start[1]) < 32:
         raise RuntimeError("No substantial forward movement")
     exchange = scene[-1].split("Mission title jk2 map")[0]
+    split_pose = r"testMissionAnim: name=player1 .*?legsClip=BOTH_WALK1 torsoClip=BOTH_RUN1\b"
+    if "TITLE_PLAYER_LOCK_OK" not in scene[1] or "TITLE_PLAYER_SPLIT" not in scene[1] or not re.search(split_pose, scene[1]):
+        raise RuntimeError("Academy script failed to lock the upper channel or play independent player clips")
+    if not re.search(split_pose, exchange) or "TITLE_PLAYER_RELEASE_OK" not in exchange:
+        raise RuntimeError("Academy player channel pose or release lost across the hold")
+    if "TITLE_HOLDS_MOVING" not in scene[1] or "TITLE_HOLDS_ARRIVED" not in exchange:
+        raise RuntimeError("Independent torso or navigation task lost across movement and restore")
     damaged = False
     for fighter in ("visitor", "resident"):
         health = re.findall(rf"testMission: name={fighter} health=(-?\d+)", exchange)
@@ -364,6 +451,9 @@ def main():
             raise RuntimeError(f"Wrong Academy grants {initial} {before} {after}")
         for arena in ("pit", "pit2"):
             segment = log.split(f"Mission title jk2 map maps/jk2/{arena}\n")[-1].split("Mission title ")[0]
+            if arena == "pit" and ("TITLE_PLAYER_SPLIT" not in segment or not re.search(split_pose, segment)
+                                   or "TITLE_PLAYER_RELEASE_OK" not in segment):
+                raise RuntimeError("Outcast player failed to play and release independent channel poses")
             if "name=player1 mission=jk2 effective=jk2 model=kyle_saber_style_model" not in segment:
                 raise RuntimeError(f"Missing Outcast player in {arena}")
             armor, weapons = re.findall(inventory, segment)[0]
