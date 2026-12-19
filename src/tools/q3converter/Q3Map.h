@@ -140,6 +140,7 @@ struct mapScriptRunner_t {
 	bool  checkpoint;
 	bool				  secret;
 	char			 nextMap[ 128 ];
+	char				  exitSpawnTarget[ 128 ];
 	char				  tierStory[ 12 ];
 	char				  storyHead[ 64 ];
 	char				  saberMenu[ 12 ];

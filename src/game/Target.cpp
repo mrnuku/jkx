@@ -282,8 +282,21 @@ void idTarget_EndLevel::Event_Activate( idEntity *activator ) {
 		}
 	}
 
-	if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 && gameLocal.GetLocalPlayer( ) ) {
-		jkxCampaign::RecordExit( gameLocal.GetLocalPlayer( )->spawnArgs, spawnArgs );
+	if ( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET && gameLocal.GetLocalPlayer( ) ) {
+		idDict &player = gameLocal.GetLocalPlayer( )->spawnArgs;
+		if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ) {
+			jkxCampaign::RecordExit( player, spawnArgs );
+		}
+		// Raven target_level_change_use passes its own target to G_ChangeMap.
+		// Carry the name as data, never as Q4's optional entity-filter argument.
+		player.Delete( "next_spawntarget" );
+		player.Delete( "next_spawnmap" );
+		const char *destination = spawnArgs.GetString( "spawntarget" );
+		if ( *destination && spawnArgs.GetBool( "require_compiled_nextmap" ) && !spawnArgs.GetInt( "devmap" ) &&
+			 !( spawnArgs.GetInt( "spawnflags" ) & 1 ) ) {
+			player.Set( "next_spawntarget", destination );
+			player.Set( "next_spawnmap", idStr( "maps/" ) + nextMap );
+		}
 	}
 	if ( spawnArgs.GetInt( "devmap", "0" ) ) {
 		gameLocal.sessionCommand = "devmap ";	// only for special demos

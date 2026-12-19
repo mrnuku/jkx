@@ -1727,6 +1727,13 @@ const idDict &idGameLocal::GetPersistentPlayerInfo( int clientNum ) {
 		player->SavePersistantInfo( );
 		if ( CampaignTitle( ) != jkx::TITLE_UNSET ) {
 			persistentPlayerInfo[ clientNum ].Set( "mission_title", jkx::GameTitleName( gameTitle ) );
+			// Give the receiving map a destination, not a second outgoing order.
+			// RestorePersistantInfo copies incoming keys into the next player's spawnArgs.
+			const char *destination = player->spawnArgs.GetString( "next_spawntarget" );
+			if ( *destination ) {
+				persistentPlayerInfo[ clientNum ].Set( "spawntarget", destination );
+				persistentPlayerInfo[ clientNum ].Set( "spawnmap", player->spawnArgs.GetString( "next_spawnmap" ) );
+			}
 			if ( player->health > 0 && !player->CanChangeCampaignMap( ) ) {
 				// Raven's GameAllowedToSaveHere rejects player saves during the guilt countdown.
 				// Report the live event to the session without archiving a second timer flag.
