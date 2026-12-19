@@ -4447,7 +4447,7 @@ Additional variants reviewed against `2909bd671`
 [Select speech and blink facial poses](#scope-presentation-actor-face)
 
 - **JK2SP, JK3SP** · partial · `presentation.actor-face.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::UpdateFace`. AI Think selects FACE_TALK levels from voice amplitude or death on compatible campaign heads. Blink coverage and head-extension skins remain separate.
-- **JK3MP** · missing. The JK3MP roster binding in SetupGameModelJK3MP (571fe5c9d) supplies skin and body joints. CheckBlink requires a blink animation on ANIMCHANNEL_EYELIDS and the Academy campaign face updater declines MP. No MP speech/expression state drives that rig.
+- **JK3MP** · missing. The JK3MP roster binding in SetupGameModelMP (571fe5c9d) supplies skin and body joints. CheckBlink requires a blink animation on ANIMCHANNEL_EYELIDS and the Academy campaign face updater declines MP. No MP speech/expression state drives that rig.
 
 ### Implementation presentation-actor-icons
 
@@ -4466,7 +4466,7 @@ Additional variants reviewed against `2909bd671`
 
 [Choose the render radius for an entity](#scope-presentation-actor-radius)
 
-- **JK3MP** · missing. SetupGameModelJK3MP selects player rigs and the animator supplies frame bounds. No Academy NPC class or vehicle g2radius enters the player snapshot or the HUD bracket decision.
+- **JK3MP** · missing. SetupGameModelMP selects player rigs and the animator supplies frame bounds. No Academy NPC class or vehicle g2radius enters the player snapshot or the HUD bracket decision.
 
 Additional variants reviewed against `2909bd671`
 
@@ -5174,7 +5174,7 @@ Additional variants reviewed against `2909bd671`
 
 [Attach and release jetpack models](#scope-presentation-jetpack-model)
 
-- **JK3MP** · missing. The converter lists i_icon_jetpack.tga, but academyHoldables in jk3mp/hud/Inventory.inl omits a usable pack. SetupGameModelJK3MP has no synchronized pack attachment, fuel or equipped state.
+- **JK3MP** · missing. The converter lists i_icon_jetpack.tga, but academyHoldables in jk3mp/hud/Inventory.inl omits a usable pack. SetupGameModelMP has no synchronized pack attachment, fuel or equipped state.
 
 ### Implementation presentation-kothos-beam
 
@@ -5526,9 +5526,9 @@ Additional variants reviewed against `2909bd671`
 [Discard and rebuild replicated model instances](#scope-presentation-network-model-reset)
 
 - **JK2MP** · partial · `presentation.network-model-reset.mp.owner1` · `src/game/Player.cpp:idPlayer::ClientUnstale`. ClientStale frees the render definition, removes head and powerup effects and hides the player. On snapshot re-entry the player restores placement, effects and weapon. UpdateModelSetup delegates to an Academy-only branch, so full Outcast model recreation is unverified.
-- **JK3MP** · partial · `src/game/jkx/jk3mp/Character.inl:jkxMultiplayerPlayer::SetupGameModelJK3MP`. Snapshot re-entry calls ClientUnstale and UpdateModelSetup. Academy resolves a team or roster model, checks compatible joint parents and names and replaces a changed body and sounds. Explicit server removal and nonplayer reset remain unverified. Bound through `presentation.network-model-reset.mp.candidate`.
-  - Mixed structure, different call tree. Raven d71d53e dispatches kg2, rcg and ircg inline. OpenJK extracts CG_KillGhoul2_f and CG_RestoreClientGhoul_f. Q4 snapshot staleness hides the player and frees the model definition. ClientUnstale restarts effects and calls UpdateModelSetup, with roster, skin and joint validation in SetupGameModelJK3MP (571fe5c9d). These are lifecycle analogues only. There is no matching indexed kill, global bolt reset, corpse copy or reliable limb and ragdoll reset in this chain.
-  - `CG_KillCEntityG2 → idEntity::ClientStale, idPlayer::ClientStale / CG_KillCEntityInstances → no equivalent identified / CG_KillGhoul2_f → no equivalent identified / CG_RestoreClientGhoul_f → idPlayer::ClientUnstale, UpdateModelSetup, SetupGameModelJK3MP`
+- **JK3MP** · partial · `src/game/jkx/mp/Character.inl:jkxMultiplayerPlayer::SetupGameModelMP`. Snapshot re-entry calls ClientUnstale and UpdateModelSetup. Academy resolves a team or roster model, checks compatible joint parents and names and replaces a changed body and sounds. Explicit server removal and nonplayer reset remain unverified. Bound through `presentation.network-model-reset.mp.candidate`.
+  - Mixed structure, different call tree. Raven d71d53e dispatches kg2, rcg and ircg inline. OpenJK extracts CG_KillGhoul2_f and CG_RestoreClientGhoul_f. Q4 snapshot staleness hides the player and frees the model definition. ClientUnstale restarts effects and calls UpdateModelSetup, with roster, skin and joint validation in SetupGameModelMP (571fe5c9d). These are lifecycle analogues only. There is no matching indexed kill, global bolt reset, corpse copy or reliable limb and ragdoll reset in this chain.
+  - `CG_KillCEntityG2 → idEntity::ClientStale, idPlayer::ClientStale / CG_KillCEntityInstances → no equivalent identified / CG_KillGhoul2_f → no equivalent identified / CG_RestoreClientGhoul_f → idPlayer::ClientUnstale, UpdateModelSetup, SetupGameModelMP`
 
 ### Implementation presentation-npc-client-lifetime
 
@@ -5836,7 +5836,7 @@ Additional variants reviewed against `2909bd671`
 
 - **JK2SP** · partial · `presentation.speech-event.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::PlayCombatVoice`. Suspicion and push reactions resolve profile cues on SND_CHANNEL_VOICE. JKX checks cinematic state and team debounce before emission. Event range coverage remains open.
 - **JK3SP** · partial · `presentation.speech-event.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::PlayCombatVoice`. AI reactions suppress chatter during cameras and reserve team time only after playback. This gate is broader than G_SpeechEvent skipping cinematics.
-- **JK3MP** · missing. SetupGameModelJK3MP consumes player and bot slots, not NPC class speech events. The Siege creature spawner is omitted and jkxNPC::UpdateFace rejects MP, so neither the class cue nor a speaking NPC enters the client path.
+- **JK3MP** · missing. SetupGameModelMP consumes player and bot slots, not NPC class speech events. The Siege creature spawner is omitted and jkxNPC::UpdateFace rejects MP, so neither the class cue nor a speaking NPC enters the client path.
 
 ### Implementation presentation-speech-head-bob
 
@@ -6158,9 +6158,9 @@ These findings trace the remaining open outcomes to active callers or missing de
 ### Review presentation-cvar-reactions
 
 - **JK2MP** · Refresh client presentation after setting changes · missing. UserInfoChanged reaches UpdateModelSetup, but the JKX route only processes Academy roster models. The Outcast forced model refresh and team overlay setting callbacks are not consumed. [Prior evidence](#scope-presentation-cvar-reactions)
-- **JK3MP** · Refresh client presentation after setting changes · partial · `src/game/jkx/jk3mp/Character.inl:jkxMultiplayerPlayer::SetupGameModelJK3MP`. UserInfoChanged reaches SetupGameModelJK3MP to apply validated model and team skin changes. General modified-cvar callback coverage remains unverified (571fe5c9d). Bound through `presentation.cvar-reactions.mp.inline`. [Prior evidence](#scope-presentation-cvar-reactions)
+- **JK3MP** · Refresh client presentation after setting changes · partial · `src/game/jkx/mp/Character.inl:jkxMultiplayerPlayer::SetupGameModelMP`. UserInfoChanged reaches SetupGameModelMP to apply validated model and team skin changes. General modified-cvar callback coverage remains unverified (571fe5c9d). Bound through `presentation.cvar-reactions.mp.inline`. [Prior evidence](#scope-presentation-cvar-reactions)
   - JK3MP · direct · different. Raven cg_main.c explicitly checks cg_forceModel and disables teamoverlay. OpenJK cg_cvar.c dispatches modified-cvar callbacks. UserInfoChanged refreshes validated Academy player models without the full callback table.
-  - `CG_UpdateCvars → SetupGameModelJK3MP`
+  - `CG_UpdateCvars → SetupGameModelMP`
 
 ### Review presentation-deferred-models
 

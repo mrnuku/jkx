@@ -74,7 +74,7 @@ static idCVar d_rejectFirstInput(
 	"d_rejectFirstInput", "0", CVAR_GAME | CVAR_BOOL | CVAR_CHEAT,
 	"Reject initial jump and attack holds and a first sentry impulse on the JKX prediction test server" );
 
-#include "../jk3mp/Character.inl"
+#include "Character.inl"
 #include "../jk3mp/Telepathy.h"
 #include "../jk3mp/ForceLoadout.inl"
 #include "../jk3mp/SaberLoadout.inl"

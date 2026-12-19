@@ -4492,7 +4492,7 @@ composite model.
 void idPlayer::UpdateModelSetup( bool forceReload ) {
 	// JKX resolves appearance separately from Q4 marine classes.
 	if ( IsType( jkxMultiplayerPlayer::Type ) ) {
-		static_cast<jkxMultiplayerPlayer *>( this )->SetupGameModelJK3MP( );
+		static_cast<jkxMultiplayerPlayer *>( this )->SetupGameModelMP( );
 		return;
 	}
 	const idDict* dict;
