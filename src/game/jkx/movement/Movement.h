@@ -14,6 +14,27 @@ constexpr bool MultiplayerBounds( gameVariant_t variant ) {
 	return variant == gameVariant_t::JK2MP || variant == gameVariant_t::JK3MP;
 }
 
+// Only normal airborne movement reaches this SP branch. A native gravity
+// area can remove gravity without rotating the axis of the player hull.
+constexpr bool ZeroGravityFlight( gameVariant_t variant, bool zeroGravity ) {
+	return zeroGravity && ( variant == gameVariant_t::JK2SP || variant == gameVariant_t::JK3SP );
+}
+
+// PM_FlyMove records the current height even without a ground contact.
+// The projected height is zero when the gravity normal vanishes.
+constexpr float DepartureHeightSP( bool zeroGravity, float z, float projected ) {
+	return zeroGravity ? z : projected;
+}
+
+constexpr bool CheckPushOff( int up, bool held ) {
+	return up >= 10 && !held;
+}
+
+constexpr int PushOffSpeed( float fraction ) {
+	// Both releases pass JUMP_VELOCITY / 2 to VectorMA as integer division.
+	return fraction < 1.0f ? 225 / 2 : 0;
+}
+
 // PM_CorrectAllSolid deliberately retries support at the original position.
 // The first open neighbor only authorizes the retry. It is not a new origin.
 constexpr int SolidProbeCount( gameVariant_t variant ) {
@@ -57,6 +78,39 @@ constexpr float GroundDragMP( bool academy, bool onPlayer, bool wet, float groun
 	// standing on a client, and only if there is no water friction.
 	return wet ? ground + water : academy && onPlayer ? 0.0f : ground;
 }
+
+constexpr float SpectatorSpeed( gameVariant_t variant, float standard ) {
+	return MultiplayerBounds( variant ) ? 400.0f : standard;
+}
+
+// SpectatorThink and Grip both select PM_FlyMove. Only a spectator
+// can steer or boost. A floating Grip victim retains nearly all momentum.
+struct flightMP_t {
+	bool academy;
+	bool floating;
+
+	constexpr bool CanMove( bool noSpecMove ) const {
+		return !academy || floating || !noSpecMove;
+	}
+
+	constexpr bool KeepVertical( ) const {
+		return floating || !academy;
+	}
+
+	constexpr float Drag( ) const {
+		return floating ? 0.1f : 5.0f;
+	}
+
+	constexpr float Scale( float planar, bool alternate ) const {
+		return floating ? 0.0f : academy && alternate ? planar * 10.0f : planar;
+	}
+
+	constexpr float PureVertical( float speed, int up ) const {
+		// Academy handles pure ascent separately, outside the turbo branch.
+		// Outcast deliberately leaves a zero horizontal scale at rest.
+		return academy && !floating ? speed * ( up / 127.0f ) : 0.0f;
+	}
+};
 
 constexpr float HullHeight( bool crouched ) {
 	return 24.0f + ( crouched ? 16.0f : 40.0f );

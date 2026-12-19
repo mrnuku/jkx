@@ -256,8 +256,13 @@ void idForce_Field::Evaluate( int time ) {
 			case FORCEFIELD_APPLY_VELOCITY: {
 				const idVec3 appliedVel = force * magnitude;
 				physics->SetLinearVelocity( appliedVel, cm->GetId() );
-				if ( owner != NULL && owner->IsType( rvJumpPad::GetClassType() ) && entity->IsType( idAI::GetClassType() ) ) {
-					static_cast< idAI * >( entity )->OnJumpPadLaunch( static_cast< rvJumpPad * >( owner ), appliedVel );
+				if ( owner && owner->IsType( rvJumpPad::GetClassType( ) ) ) {
+					rvJumpPad *pad = static_cast<rvJumpPad *>( owner );
+					if ( entity->IsType( idAI::GetClassType( ) ) ) {
+						static_cast<idAI *>( entity )->OnJumpPadLaunch( pad, appliedVel );
+					} else if ( entity->IsType( idPlayer::GetClassType( ) ) ) {
+						pad->OnPlayerLaunch( *static_cast<idPlayer *>( entity ) );
+					}
 				}
 				if ( randomTorque != 0.0f ) {
 					angularVelocity = physics->GetAngularVelocity( cm->GetId() );

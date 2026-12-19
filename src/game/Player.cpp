@@ -4477,6 +4477,7 @@ void idPlayer::RestorePersistantInfo( void ) {
 	}
 
 	if ( IsJK2ForceWorld( ) ) {
+		spawnArgs.Delete( "trigger_pushed" );
 		jkxWeaponSaber::RestorePlayerStyle( persistent );
 		const int rank	 = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "force_jump_level" ) );
 		const int energy = GetForcePower( spawnArgs );
@@ -13034,7 +13035,8 @@ void idPlayer::AdjustSpeed( int campaignLimit ) {
 	float speed;
 
 	if ( spectating ) {
-		speed = pm_spectatespeed.GetFloat() * spectatorSpeedScale;
+		const jkx::gameVariant_t variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
+		speed	= jkx::SpectatorSpeed( variant, pm_spectatespeed.GetFloat( ) ) * spectatorSpeedScale;
 		bobFrac = 0.0f;
 	} else if ( noclip ) {
 		speed = pm_noclipspeed.GetFloat();
@@ -13481,13 +13483,21 @@ void idPlayer::Move( void ) {
 		spawnArgs.Delete( "slowMoFall" );
 	}
 	const bool				   wasGrounded = campaign ? movement.grounded : physicsObj.HasGroundContacts( );
+	const bool zeroGravity = jkx::ZeroGravityFlight( movement.variant, physicsObj.GetGravity( ) == vec3_origin );
 	if ( campaign ) {
+		if ( zeroGravity ) {
+			spawnArgs.Delete( "jump_extend" );
+			spawnArgs.Delete( "shallow_step" );
+		}
 		if ( noclip || spectating || health <= 0 || IsInVehicle( ) ) {
 			spawnArgs.Delete( "shallow_step" );
 			spawnArgs.SetBool( "fall_tracking", false );
-		} else if ( wasGrounded || physicsObj.OnLadder( ) || physicsObj.GetWaterLevel( ) == WATERLEVEL_HEAD ) {
-			spawnArgs.SetFloat( "fall_departure", oldOrigin * -physicsObj.GetGravityNormal( ) );
-			spawnArgs.SetBool( "fall_tracking", true );
+		} else if ( zeroGravity || wasGrounded || physicsObj.OnLadder( ) ||
+					physicsObj.GetWaterLevel( ) == WATERLEVEL_HEAD ) {
+			const float height =
+				jkx::DepartureHeightSP( zeroGravity, oldOrigin.z, oldOrigin * -physicsObj.GetGravityNormal( ) );
+			spawnArgs.SetFloat( "fall_departure", height );
+			spawnArgs.SetBool( "fall_tracking", !zeroGravity || height != 0.0f );
 		}
 	}
 
@@ -13639,7 +13649,7 @@ void idPlayer::Move( void ) {
 		if ( wasGrounded && !jumpPressed && moveInput.upmove >= 10 ) {
 			moveInput.upmove = 0;
 		}
-		if ( !wasGrounded ) {
+		if ( !wasGrounded && !zeroGravity ) {
 			jkx::UpdateAcrobatics( *this, physicsObj, moveInput, viewAngles, forceJumpRank, false, jumpPressed,
 								   acrobaticsAllowed, oldOrigin, movement, oldVelocity );
 		}
@@ -13752,7 +13762,16 @@ void idPlayer::Move( void ) {
 		}
 	}
 
-	if ( gameLocal.isNewFrame && forceJumpRank > 0 && physicsObj.HasJumped( ) ) {
+	if ( gameLocal.isNewFrame && zeroGravity && physicsObj.HasJumped( ) ) {
+		if ( jkx::SetJumpPose( *this, "BOTH_FORCEJUMP1" ) ) {
+			spawnArgs.SetBool( "jump_legs_only", true );
+		}
+		const int			  index = GetSoundEmitter( );
+		const idSoundEmitter *voice = index > 0 ? soundSystem->EmitterForIndex( SOUNDWORLD_GAME, index ) : NULL;
+		if ( !voice || !voice->CurrentlyPlaying( SND_CHANNEL_VOICE ) ) {
+			jkx::PlayForceCue( *this, "snd_jump" );
+		}
+	} else if ( gameLocal.isNewFrame && forceJumpRank > 0 && physicsObj.HasJumped( ) ) {
 		spawnArgs.SetBool( "jump_extend", true );
 		spawnArgs.SetFloat( "jump_start_height", oldOrigin * -physicsObj.GetGravityNormal( ) );
 		spawnArgs.Delete( "jump_played_cue" );
@@ -13763,7 +13782,7 @@ void idPlayer::Move( void ) {
 				( usercmd.forwardmove >= 0 || oldVelocity * -physicsObj.GetGravityNormal( ) >= 0.0f ),
 			oldOrigin, movement, oldVelocity );
 	}
- 	// update our last valid AAS location for the AI
+	// update our last valid AAS location for the AI
 	if ( !gameLocal.isMultiplayer ) {
 		SetAASLocation(); 
 	}
@@ -13853,6 +13872,11 @@ void idPlayer::Move( void ) {
 		 ( noclip || physicsObj.HasWalkableSupport( ) || physicsObj.GetWaterLevel( ) == WATERLEVEL_HEAD ) ) {
 		spawnArgs.Delete( "shallow_step" );
 		spawnArgs.SetBool( "fall_tracking", false );
+	}
+	// PM_Move clears a pad launch after the landing, never before PM_CrashLand.
+	if ( campaign && spawnArgs.FindKey( "trigger_pushed" ) &&
+		 ( noclip || spectating || health <= 0 || IsInVehicle( ) || physicsObj.HasWalkableSupport( ) ) ) {
+		spawnArgs.Delete( "trigger_pushed" );
 	}
 }
 
@@ -16302,6 +16326,7 @@ void idPlayer::Teleport( const idVec3 &origin, const idAngles &angles, idEntity 
 		spawnArgs.SetBool( "fall_tracking", false );
 		spawnArgs.Delete( "jump_start_height" );
 		spawnArgs.Delete( "jump_extend" );
+		spawnArgs.Delete( "trigger_pushed" );
 		spawnArgs.Delete( "jump_pose" );
 		spawnArgs.Delete( "jump_pose_end" );
 		spawnArgs.Delete( "long_leap_rate" );

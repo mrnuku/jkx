@@ -589,6 +589,9 @@ Handles both ground friction and water friction
 ==================
 */
 void idPhysics_Player::Friction( void ) {
+	const bool			  flight = current.movementType == PM_SPECTATOR && MultiplayerMovement( self );
+	const jkx::flightMP_t flying{ flight && self->GetGameTitle( ) == jkx::GAME_JK3,
+								  flight && ( clipModel->GetContents( ) & CONTENTS_BODY ) != 0 };
 	idVec3	vel;
 	float	speed, newspeed, control;
 	float	drop;
@@ -601,7 +604,8 @@ void idPhysics_Player::Friction( void ) {
 
 	speed = vel.Length();
 	if ( speed < 1.0f ) {
-		if ( MultiplayerMovement( self ) && current.movementType == PM_NORMAL ) {
+		if ( ( MultiplayerMovement( self ) && current.movementType == PM_NORMAL ) ||
+			 ( flight && flying.KeepVertical( ) ) ) {
 			// Raven keeps the vertical component so the player can sink.
 			current.velocity = gravityNormal * ( current.velocity * gravityNormal );
 		} else {
@@ -615,6 +619,11 @@ void idPhysics_Player::Friction( void ) {
 	// spectator friction
 	if ( pm_frictionoverride.GetFloat() > -1 ) {
 		drop += speed * pm_frictionoverride.GetFloat() * frametime;
+	} else if ( flight ) {
+		if ( flying.floating && waterLevel ) {
+			drop += speed * PM_WATERFRICTION * waterLevel * frametime;
+		}
+		drop += speed * flying.Drag( ) * frametime;
 	} else if ( current.movementType == PM_SPECTATOR ) {
 		drop += speed * PM_FLYFRICTION * frametime;
 	}
@@ -767,29 +776,71 @@ idPhysics_Player::FlyMove
 ===================
 */
 void idPhysics_Player::FlyMove( void ) {
+	if ( !gameLocal.isMultiplayer ) {
+		// PM_FlyMove, ordinary SP actor in zero gravity. Unlike a spectator,
+		// jump consumes its input even when there is no wall to push off.
+		const float drift = current.velocity.z;
+		const bool	slow  = current.velocity.Length( ) < 1.0f;
+		Friction( );
+		if ( slow ) {
+			current.velocity.z = drift;
+		}
+		idVec3 forward;
+		idVec3 right;
+		viewAngles.ToVectors( &forward, &right, NULL );
+		if ( jkx::CheckPushOff( command.upmove, ( current.movementFlags & PMF_JUMP_HELD ) != 0 ) ) {
+			int mask = clipMask;
+			if ( self->GetGameTitle( ) == jkx::GAME_JK3 ) {
+				mask &= ~( CONTENTS_PLAYERCLIP | CONTENTS_MONSTERCLIP );
+			}
+			trace_t back;
+			gameLocal.Translation( self, back, current.origin, current.origin - forward * 8.0f, clipModel,
+								   clipModel->GetAxis( ), mask, self );
+			const int push = jkx::PushOffSpeed( back.fraction );
+			if ( push ) {
+				current.velocity += forward * push;
+				current.movementFlags |= PMF_JUMPED | PMF_JUMP_HELD;
+				groundPlane = false;
+			}
+		}
+		if ( command.upmove >= 10 ) {
+			command.upmove = 0;
+		}
+		const float scale = CmdScale( command, true );
+		idVec3		wish  = scale * forward * command.forwardmove + scale * right * command.rightmove;
+		wish.z += scale * command.upmove;
+		wish *= 0.5f;
+		const float speed = wish.Normalize( );
+		Accelerate( wish, speed, 1.0f );
+		SlideMove( true, true, false, false );
+		return;
+	}
+
 	idVec3	wishvel;
 	float	wishspeed;
 	idVec3	wishdir;
 	float	scale;
 
-	// normal slowdown
-	idPhysics_Player::Friction();
+	const jkx::flightMP_t flying{ self->GetGameTitle( ) == jkx::GAME_JK3,
+								  ( clipModel->GetContents( ) & CONTENTS_BODY ) != 0 };
+	Friction( );
 
-	scale = idPhysics_Player::CmdScale( command );
-
+	// PM_CmdScale omits upmove. Apply it after the planar wish speed,
+	// so climbing diagonally does not slow horizontal spectator travel.
+	usercmd_t planar = command;
+	planar.upmove	 = 0;
+	scale			 = flying.Scale( CmdScale( planar ), ( command.buttons & BUTTON_ZOOM ) != 0 );
 	if ( !scale ) {
-		wishvel = vec3_origin;
+		wishvel = -gravityNormal * flying.PureVertical( playerSpeed, command.upmove );
 	} else {
-		wishvel = scale * (viewForward * command.forwardmove + viewRight * command.rightmove);
+		wishvel = scale * ( viewForward * command.forwardmove + viewRight * command.rightmove );
 		wishvel -= scale * gravityNormal * command.upmove;
 	}
 
 	wishdir = wishvel;
-	wishspeed = wishdir.Normalize();
-
-	idPhysics_Player::Accelerate( wishdir, wishspeed, PM_FLYACCELERATE );
-
-	idPhysics_Player::SlideMove( false, false, false, false );
+	wishspeed = wishdir.Normalize( );
+	Accelerate( wishdir, wishspeed, PM_FLYACCELERATE );
+	SlideMove( false, true, false, false );
 }
 
 static void SetMovementDir( idEntity *actor, const usercmd_t &cmd ) {
@@ -1879,9 +1930,27 @@ void idPhysics_Player::MovePlayer( int msec ) {
 	viewRight = gravityNormal.Cross( viewForward );
 	viewRight.Normalize();
 
-	if ( jkx::CheckFloatingHull( gameLocal.GameVariant( ), current.movementType == PM_SPECTATOR,
-								 ( clipModel->GetContents( ) & CONTENTS_BODY ) != 0 ) ) {
-		idPhysics_Player::CheckDuck( );
+	if ( current.movementType == PM_SPECTATOR && MultiplayerMovement( self ) ) {
+		// Native spectators keep Q4's eye-centred camera hull. Grip retains
+		// the player body, checks crouch clearance and samples water.
+		const jkx::gameVariant_t variant = jkx::GameVariant( self->GetGameTitle( ), gameLocal.isMultiplayer );
+		const jkx::flightMP_t	 flying{
+			variant == jkx::gameVariant_t::JK3MP,
+			jkx::CheckFloatingHull( variant, true, ( clipModel->GetContents( ) & CONTENTS_BODY ) != 0 ) };
+		if ( flying.floating ) {
+			SetWaterLevel( );
+			CheckDuck( );
+		} else {
+			waterLevel = WATERLEVEL_NONE;
+			waterType  = 0;
+		}
+		// PmoveSingle still releases timers for a locked spectator.
+		if ( flying.CanMove( gameLocal.serverInfo.GetBool( "g_noSpecMove" ) ) ) {
+			FlyMove( );
+		}
+		DropTimers( );
+		ClearPushedVelocity( );
+		return;
 	}
 	// fly in spectator mode
 // RAVEN BEGIN
@@ -1976,8 +2045,11 @@ void idPhysics_Player::MovePlayer( int msec ) {
 	else if ( walking ) {
 		// walking on ground
 		idPhysics_Player::WalkMove();
-	}
-	else {
+	} else if ( current.movementType == PM_NORMAL && self &&
+				jkx::ZeroGravityFlight( jkx::GameVariant( self->GetGameTitle( ), gameLocal.isMultiplayer ),
+										gravityVector == vec3_origin ) ) {
+		FlyMove( );
+	} else {
 		// airborne
 		idPhysics_Player::AirMove();
 	}

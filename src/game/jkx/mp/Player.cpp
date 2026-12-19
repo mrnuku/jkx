@@ -58,6 +58,9 @@ static idCVar g_weaponDisable( "g_weaponDisable", "0", CVAR_GAME | CVAR_INTEGER 
 static idCVar g_duelWeaponDisable( "g_duelWeaponDisable", "1", CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO,
 								   "Multiplayer duel disabled weapon mask" );
 
+static idCVar g_noSpecMove( "g_noSpecMove", "0", CVAR_GAME | CVAR_BOOL | CVAR_SERVERINFO,
+							"Lock free spectator movement in Jedi Academy multiplayer" );
+
 static int ArenaWeaponMask( ) {
 	const bool duel = gameLocal.gameType == GAME_DUEL || gameLocal.gameType == GAME_TOURNEY;
 	return duel ? gameLocal.serverInfo.GetInt( "g_duelWeaponDisable", "1" )

@@ -599,6 +599,16 @@ constexpr bool CheckMovementContacts( ) {
 }
 
 static_assert( CheckMovementContacts( ) );
+static_assert( jkx::ZeroGravityFlight( jkx::gameVariant_t::JK2SP, true ) );
+static_assert( jkx::ZeroGravityFlight( jkx::gameVariant_t::JK3SP, true ) );
+static_assert( !jkx::ZeroGravityFlight( jkx::gameVariant_t::JK3SP, false ) );
+static_assert( !jkx::ZeroGravityFlight( jkx::gameVariant_t::JK2MP, true ) );
+static_assert( !jkx::ZeroGravityFlight( jkx::gameVariant_t::JK3MP, true ) );
+static_assert( jkx::DepartureHeightSP( true, 432.0f, 0.0f ) == 432.0f );
+static_assert( jkx::DepartureHeightSP( true, -64.0f, 0.0f ) == -64.0f );
+static_assert( jkx::DepartureHeightSP( false, 432.0f, 600.0f ) == 600.0f );
+static_assert( !jkx::CheckPushOff( 9, false ) && !jkx::CheckPushOff( 127, true ) && jkx::CheckPushOff( 10, false ) );
+static_assert( jkx::PushOffSpeed( 0.99f ) == 112 && jkx::PushOffSpeed( 1 ) == 0 );
 static_assert( jkx::SolidProbeCount( jkx::gameVariant_t::JK2SP ) == 0 );
 static_assert( jkx::SolidProbeCount( jkx::gameVariant_t::JK3SP ) == 0 );
 static_assert( jkx::SolidProbeCount( jkx::gameVariant_t::JK2MP ) == 27 );
@@ -650,6 +660,21 @@ static_assert( jkx::CheckStandingHull( jkx::gameVariant_t::JK3MP, false ) );
 static_assert( !jkx::CheckStandingHull( jkx::gameVariant_t::JK2SP, false ) );
 static_assert( jkx::CheckStandingHull( jkx::gameVariant_t::JK3SP, true ) );
 static_assert( !jkx::CheckStandingHull( jkx::gameVariant_t::NONE, false ) );
+static_assert( jkx::SpectatorSpeed( jkx::gameVariant_t::NONE, 450 ) == 450 );
+static_assert( jkx::SpectatorSpeed( jkx::gameVariant_t::JK2SP, 450 ) == 450 );
+static_assert( jkx::SpectatorSpeed( jkx::gameVariant_t::JK2MP, 450 ) == 400 );
+static_assert( jkx::SpectatorSpeed( jkx::gameVariant_t::JK3MP, 450 ) == 400 );
+static constexpr jkx::flightMP_t spectatorJK2{ false, false };
+static constexpr jkx::flightMP_t spectatorJK3{ true, false };
+static constexpr jkx::flightMP_t floatingJK3{ true, true };
+static_assert( spectatorJK2.CanMove( true ) && floatingJK3.CanMove( true ) );
+static_assert( !spectatorJK3.CanMove( true ) && spectatorJK3.CanMove( false ) );
+static_assert( spectatorJK2.KeepVertical( ) && !spectatorJK3.KeepVertical( ) && floatingJK3.KeepVertical( ) );
+static_assert( spectatorJK2.Drag( ) == 5 && spectatorJK3.Drag( ) == 5 && floatingJK3.Drag( ) == 0.1f );
+static_assert( spectatorJK2.PureVertical( 400, 127 ) == 0 && spectatorJK3.PureVertical( 400, -127 ) == -400 );
+static_assert( spectatorJK2.Scale( 2, true ) == 2 && spectatorJK3.Scale( 2, true ) == 20 );
+static_assert( spectatorJK3.Scale( 2, false ) == 2 && spectatorJK3.Scale( 0, true ) == 0 );
+static_assert( floatingJK3.Scale( 2, true ) == 0 && floatingJK3.PureVertical( 400, 127 ) == 0 );
 static_assert( jkx::CheckFloatingHull( jkx::gameVariant_t::JK2MP, true, true ) );
 static_assert( jkx::CheckFloatingHull( jkx::gameVariant_t::JK3MP, true, true ) );
 static_assert( !jkx::CheckFloatingHull( jkx::gameVariant_t::JK2MP, true, false ) );
