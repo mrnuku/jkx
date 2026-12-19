@@ -456,6 +456,8 @@ Use `python tools/jkx/sourcemap.py --audit` for the queue keyed by variant and r
 
 ## Responsibility evidence
 
+Follow [batched qualification](jkx-sourcemap-qualification.md) for implementation agent assignments, pending checks and separate compilation, fixture and gameplay evidence.
+
 1383 responsibilities across 15 subsystems. Recorded revisions identify the report containing the observation. Open entries require comparison even if the variants share a function name.
 
 ## Function source map

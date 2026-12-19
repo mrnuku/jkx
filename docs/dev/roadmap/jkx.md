@@ -271,7 +271,7 @@ Build on existing Yavin and Classic HUD work. Start each row by identifying what
 | 11 | Mission scripting | [Exit and tier selection](../jkx-mission-source-inventory.md#authored-academy-exit-qualification) exercised in isolation. Close five Yavin1b runner bindings, cinematic dependencies and campaign ICARUS gaps. |
 | 12 | Multiplayer specialization | Check Academy prediction, loadouts, bots, scoring, Siege objectives and Power Duel roles in local sessions. |
 
-Use the end of step 6 as the first playable Jaden review. Resolve blocking dependencies earlier when needed, including scripts required to reach a test encounter. Keep full subsystem qualification in its owning row. For each change, compare fixed inputs and decisions, then exercise the result in the existing staged runtime. Recheck affected Outcast paths on Kejim Post, Pit, Pit2 or FFA Raven and Academy paths on Yavin or suitable Academy content.
+Use the end of step 6 as the first playable Jaden review. Resolve blocking dependencies earlier when needed, including scripts required to reach a test encounter. Keep full subsystem qualification in its owning row. For each change, compare fixed inputs and decisions, then exercise the result in the existing staged runtime during [batched qualification](../jkx-sourcemap-qualification.md). Recheck affected Outcast paths on Kejim Post, Pit, Pit2 or FFA Raven and Academy paths on Yavin or suitable Academy content.
 
 Step 1 evidence is in [Academy character qualification](../jkx-sp-sourcemap.md#academy-character-qualification). Six configurable families, shared skeleton checks, save restore and the opening transition passed. Death, restart and independent content staging still need qualification.
 
