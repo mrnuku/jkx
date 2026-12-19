@@ -423,13 +423,15 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 		InitForcePowersJK3( *this );
 		predicted.style.saberAnimLevel = jkx::SpawnSabersJK3MP( *this, saberLevel );
 	}
-	const bool academyMatch =
-		gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
-		( gameLocal.gameType == GAME_TDM || gameLocal.gameType == GAME_DUEL || gameLocal.gameType == GAME_CTF );
-	const bool arenaLoadout = ( gameLocal.gameType == GAME_DM || academyMatch ) && gameLocal.world &&
-							  !gameLocal.world->spawnArgs.GetBool( "predictionArsenal" );
+	const jkx::gameVariant_t variant = gameLocal.GameVariant( );
+	const bool				 academy = variant == jkx::gameVariant_t::JK3MP;
+	const bool				 duel	 = gameLocal.gameType == GAME_DUEL;
+	const bool				 arena =
+		( academy || variant == jkx::gameVariant_t::JK2MP ) &&
+		( gameLocal.gameType == GAME_DM || gameLocal.gameType == GAME_TDM || duel || gameLocal.gameType == GAME_CTF ) &&
+		gameLocal.world && !gameLocal.world->spawnArgs.GetBool( "predictionArsenal" );
+	const bool arenaLoadout = arena && ( gameLocal.gameType == GAME_DM || academy );
 	if ( arenaLoadout ) {
-		const jkx::gameVariant_t variant = gameLocal.GameVariant( );
 		if ( variant == jkx::gameVariant_t::JK2MP ) {
 			jkxBotPersonality::ApplyForceRanks( *this );
 		}
@@ -451,23 +453,30 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 		predicted.style = jkx::SpawnSaberStyleJK2MP( saberLevel, spawnArgs.GetInt( "saber_offense" ) );
 	}
 	idPlayer::SpawnToPoint( origin, angles );
-	if ( arenaLoadout && gameLocal.isServer && !spectating ) {
-		if ( gameLocal.gameType == GAME_CTF ) {
-			useInitialSpawns = false;
-		}
-		if ( academyMatch && gameLocal.gameType == GAME_DUEL ) {
+	if ( arena && gameLocal.isServer && !spectating ) {
+		if ( academy && duel ) {
 			inventory.maxHealth = jkx::DuelSpawnHealth( entityNumber );
 			// UserInfoChanged reads this cap again during play, including on ready changes.
 			spawnArgs.SetInt( "maxhealth", inventory.maxHealth );
-			health				= inventory.maxHealth;
-			inventory.armor		= 0;
-			if ( d_predictionLog.GetBool( ) ) {
-				gameLocal.Printf( "JKX_DUEL_LOADOUT slot=%d life=%d health=%d max=%d armor=%d\n", entityNumber,
-								  predicted.life, health, inventory.maxHealth, inventory.armor );
-			}
-		} else {
-			health			= inventory.maxHealth * 5 / 4;
-			inventory.armor = inventory.maxHealth / 4;
+		}
+		const jkx::spawnVitalsMP_t vitals = jkx::SpawnVitalsMP( variant, inventory.maxHealth, duel );
+		// Native SpawnToPoint schedules decay only for overhealth present during Init.
+		// Raven's first ClientTimerActions drain comes one second into the new life.
+		if ( vitals.health > inventory.maxHealth && health <= inventory.maxHealth ) {
+			nextHealthPulse = gameLocal.time + 1000;
+		}
+		health			= vitals.health;
+		inventory.armor = vitals.armor;
+		if ( d_predictionLog.GetBool( ) ) {
+			gameLocal.Printf( "%s slot=%d life=%d health=%d max=%d armor=%d decay=%d\n",
+							  academy && duel ? "JKX_DUEL_LOADOUT" : "JKX_ARENA_VITALS", entityNumber, predicted.life,
+							  health, inventory.maxHealth, inventory.armor,
+							  health > inventory.maxHealth ? nextHealthPulse - gameLocal.time : 0 );
+		}
+	}
+	if ( arenaLoadout && gameLocal.isServer && !spectating ) {
+		if ( gameLocal.gameType == GAME_CTF ) {
+			useInitialSpawns = false;
 		}
 		inventory.weapons = spawnArgs.GetInt( "weapon_bits" );
 		SetWeaponReserve( 1, 100 );

@@ -1556,6 +1556,15 @@ def check_academy_attack_bindings():
     print("Academy attack bindings", len(models), "models")
 
 
+def check_arena_vitals(authority, clients):
+    # Check every active life before overhealth decay, pickups or damage.
+    vitals = re.findall(r"JKX_ARENA_VITALS slot=(\d+) life=\d+ health=(-?\d+) max=(-?\d+) "
+                        r"armor=(-?\d+) decay=(-?\d+)", authority)
+    if set(vitals) != {(str(slot), "125", "100", "25", "1000") for slot in range(clients)}:
+        raise RuntimeError(f"Incorrect arena spawn health or armor: {vitals}")
+    print("Arena health, maximum, armor and first decay delay", vitals)
+
+
 def check_ffa_starts(authority, clients):
     text = (RUNTIME / "jkx/maps/jk3/ffa2.map").read_text()
     starts = set(re.findall(r'"classname" "info_player_(?:deathmatch|start)"\n"name" "q3_start_(\d+)"', text))
@@ -1852,6 +1861,7 @@ def academy_spawn(args):
         authority = log.read_text(errors="replace")
         if args.academy_spawn == "ffa2":
             check_ffa_starts(authority, args.clients)
+            check_arena_vitals(authority, args.clients)
         if rotation:
             # Each client can omit players outside its PVS. Read its own competitive seat.
             for slot, path in enumerate(clients):
@@ -2859,6 +2869,8 @@ def run(args):
             raise RuntimeError("Missing or oversized player state")
         print("Largest player baseline in bits (used, available)", max(budgets))
         if args.outcast_models or args.outcast_teams:
+            if args.outcast_teams:
+                check_arena_vitals(log.read_text(errors="replace"), args.clients)
             first, second = ("red", "blue") if args.outcast_teams else ("default", "default_mp")
             expected = ((f"mpbot_tavion_{first}_model", "jk2mp/voice/Tavion/death", "73"),
                         (f"mpbot_morgan_{second}_model", "jk2mp/voice/Morgan/death", "73"))

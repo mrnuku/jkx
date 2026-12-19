@@ -2670,6 +2670,25 @@ static_assert( jkx::SpawnWeaponSlot( jkx::gameVariant_t::JK2MP, true, true ) == 
 static_assert( jkx::SpawnWeaponSlot( jkx::gameVariant_t::JK3MP, false, false ) == 12 );
 
 namespace {
+constexpr bool CheckSpawnVitals( jkx::gameVariant_t variant, int cap, bool duel, int health, int armor ) {
+	const jkx::spawnVitalsMP_t vitals = jkx::SpawnVitalsMP( variant, cap, duel );
+	return vitals.health == health && vitals.armor == armor;
+}
+
+static_assert( CheckSpawnVitals( jkx::gameVariant_t::JK2MP, 100, true, 125, 25 ) );
+static_assert( CheckSpawnVitals( jkx::gameVariant_t::JK2MP, 120, false, 150, 30 ) );
+static_assert( CheckSpawnVitals( jkx::gameVariant_t::JK3MP, 99, false, 123, 24 ) );
+static_assert( CheckSpawnVitals( jkx::gameVariant_t::JK3MP, 100, false, 125, 25 ) );
+static_assert( CheckSpawnVitals( jkx::gameVariant_t::JK3MP, 101, false, 125, 25 ) );
+static_assert( CheckSpawnVitals( jkx::gameVariant_t::JK3MP, 124, false, 125, 31 ) );
+static_assert( CheckSpawnVitals( jkx::gameVariant_t::JK3MP, 125, false, 125, 31 ) );
+static_assert( CheckSpawnVitals( jkx::gameVariant_t::JK3MP, 150, false, 150, 37 ) );
+static_assert( CheckSpawnVitals( jkx::gameVariant_t::JK3MP, 100, true, 100, 0 ) );
+static_assert( CheckSpawnVitals( jkx::gameVariant_t::JK3MP, 132, true, 132, 0 ) );
+static_assert( CheckSpawnVitals( jkx::gameVariant_t::JK3MP, 90, true, 90, 0 ) );
+} // namespace
+
+namespace {
 using allocation		  = jkx::forceLoadout_t;
 constexpr allocation dark = jkx::LegalizedForcePowers( "7-2-111111111111111111", 7, false, 0, false, 0 );
 static_assert( dark.level[ allocation::Heal ] == 0 && dark.level[ allocation::Grip ] == 1 );

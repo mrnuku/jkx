@@ -893,3 +893,9 @@ Ordinary SP exits transfer the exit's target to a named start after validating t
 Travel preserves the campaign inventory separately from the transient weapon deadline and Classic selector cleared by player initialization. Academy travel and same-process title switching exercised the ordinary route. Pit arrived with zero armor and Pit2 with 100. Both retained weapon bits 5. Selector restoration exercised both SP titles.
 
 The follow-up guilt test recorded four direct E-11 hits. Luke turned at 4272 ms. Manual, quick and checkpoint saves were rejected, the automatic save restored the deadline, and manual saving was still denied. Death occurred at 14288 ms with BOTH_FORCEHEAL_START and a respawn deadline of 16288 ms.
+
+### Multiplayer spawn vitals
+
+Outcast g_client.c ClientSpawn assigns 125 percent health and a quarter of the health cap as armor independently of the selected weapon. The FFA-only weapon grant had wrongly restricted vitals for TDM, CTF and Duel. Apply them after native spawn for live participants. Preserve spectators and predictionArsenal. The first overhealth drain is due after one second.
+
+Academy uses 125 for caps of 101–124 and the cap itself at 125 or more. Duel and Power Duel keep their role-based health and zero armor. Siege class overrides, including explicit zero armor, depend on class selection. The fixture checks the boundaries and the match harness inspects per-life grants.
