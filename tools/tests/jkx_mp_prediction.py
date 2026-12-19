@@ -169,7 +169,7 @@ def launch(args, role, options, commands):
                     win_ypos=845 if role in ('client3', 'client4') else 80,
                     d_predictionLog=1, r_swapInterval=0, com_maxfps=60)
     if getattr(args, 'academy_contact', False):
-        pair = args.paired_contact if role == "client2" else None
+        pair = ("staff" if getattr(args, "gesture", False) else args.paired_contact) if role == "client2" else None
         if role.startswith("client"):
             settings.update(saber1="dual_1" if pair == "staff" else "Kyle", saber2="single_2" if pair == "dual" else "none")
         allocation = f"7-1-01000{args.trick}000000000111" if args.trick else "7-1-032330000000001333"
@@ -188,7 +188,7 @@ def launch(args, role, options, commands):
             allocation = f"7-1-01000000000000{args.seeing}111"
         settings.update(forcepowers=allocation, g_debugDamage=1, win_noActivate=1, com_showFPS=1,
                         com_showLightCount=1, net_clientServerTimeout=240, net_serverClientTimeout=240)
-    if getattr(args, "landing", False):
+    if getattr(args, "landing", False) or getattr(args, "gesture", False):
         settings.update(com_showFPS=1, com_showLightCount=1)
     if getattr(args, "academy_stores", False):
         settings.update(win_noActivate=1, com_showFPS=1, com_showLightCount=1)
@@ -964,6 +964,52 @@ def check_grip_posture(data, role):
         if row[0] != life or row[2] >= 0 or row[4:] != (64, 60):
             raise RuntimeError(f"Incorrect lifted hull or released crouch input on {role}: {row}")
     print(role, "Grip crouch, stand, crouch", life, start, end)
+
+
+def check_gestures(log, owner, academy):
+    # The staged Academy staff clip has 101 frames at 20 Hz. PM_Animate
+    # instead holds the Outcast torso for a fixed second, even while ducking.
+    clip, duration, count = ("BOTH_STAFF_TAUNT", 5050, 2) if academy else ("BOTH_ENGAGETAUNT", 1000, 3)
+    authority = log.read_text(errors="replace")
+    accepted = [(int(start), pose, int(end)) for start, pose, end in re.findall(
+        r"JKX_TAUNT slot=1 time=(\d+) clip=(\S+) until=(\d+)", authority)]
+    duck = [16 * int(frame) for frame in re.findall(
+        r"JKX_POSTURE slot=1 life=\d+ frame=(\d+) up=-\d+ lifted=0 top=40 eye=36", authority)]
+    if not duck or len(accepted) != count or any(pose != clip or end - start != duration
+                                                for start, pose, end in accepted):
+        raise RuntimeError(f"Incorrect gesture admission {accepted}, duck samples {len(duck)}")
+    if (duck[0] <= accepted[0][0] <= duck[-1]) == academy or accepted[-1][0] < accepted[-2][2] + 300:
+        raise RuntimeError(f"Incorrect duck or busy gate {accepted}, duck {duck[0]}..{duck[-1]}")
+    print("Gesture admissions", accepted, "crouch", duck[0], duck[-1])
+    observer = OUT / "client1/jkx/logs/prediction.log"
+    for role, record in (("authority", log), ("owner", owner), ("observer", observer)):
+        data = record.read_text(errors="replace")
+        if role != "authority" and "JKX_TAUNT slot=" in data:
+            raise RuntimeError(f"Non-authoritative gesture admission on {role}")
+        if role == "owner" and "GESTURE_BUSY" not in data:
+            raise RuntimeError("Missing duplicate request during the hand hold")
+        # UpdateAnimState logs the actual gait immediately before the hand.
+        # Group by gait time so a single long hold cannot stand in for recovery.
+        samples = []
+        last_idle = -1
+        for match in re.finditer(r"JKX_GAIT slot=1 time=(\d+) [^\n]*?legs=(\S+) frame=\d+\s*"
+                                 r"(?:JKX_HAND slot=1 pose=(\S+) legs=(\S+) )?", data):
+            tick, legs, pose, lower = match.groups()
+            tick = int(tick)
+            if not pose:
+                if legs != clip:
+                    last_idle = tick
+                continue
+            if pose != clip or (lower == clip) != academy:
+                raise RuntimeError(f"{role} unexpected gesture at {tick}: {pose} / {lower}")
+            if not samples or last_idle > samples[-1][1] + 300:
+                samples.append([tick, tick])
+            else:
+                samples[-1][1] = tick
+        if (len(samples) != count or last_idle < samples[-1][1] + 300
+                or any(abs(end - start - duration) > 250 for start, end in samples)):
+            raise RuntimeError(f"{role} missed gesture, expiry or recovery {samples}, last free {last_idle}")
+        print(role, clip, samples, "recovered", last_idle)
 
 
 def check_choke_channels(data, academy):
@@ -2519,6 +2565,16 @@ def run(args):
                 (game / "reply.cfg").write_text("waitMsec 32\nexec reply.cfg\n")
                 commands.append("exec reply.cfg")
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
+            if args.gesture:
+                commands = ["waitMsec 2400", "echo PREDICT_START"]
+                if i == 2:
+                    # The repeated request clears Q4's 500 ms flood gate but
+                    # falls inside both games' holds. FFA must decline a Duel-only bow.
+                    commands.extend(["set in_movementProbe _moveDown", "waitMsec 450", "taunt",
+                                     "waitMsec 900", 'set in_movementProbe ""', "waitMsec 900", "bow",
+                                     "waitMsec 900", "emote taunt", "waitMsec 650", "echo GESTURE_BUSY", "taunt",
+                                     "waitMsec 5300", "taunt", "waitMsec 6100"])
+                (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.grip:
                 # Let Academy spawn overhealth decay before measuring damage.
                 commands = ["waitMsec 18000" if args.academy_contact else "waitMsec 2000", "echo PREDICT_START"]
@@ -3221,6 +3277,9 @@ def run(args):
         if not budgets or any(bits <= 0 or bits > cap for bits, cap in budgets):
             raise RuntimeError("Missing or oversized player state")
         print("Largest player baseline in bits (used, available)", max(budgets))
+        if args.gesture:
+            check_gestures(log, path, args.academy_contact)
+            return
         if args.outcast_models or args.outcast_teams:
             if args.appearance_swap:
                 drain_deferred_model(jobs, log, scoreboard=False)
@@ -4412,6 +4471,7 @@ if __name__ == "__main__":
     scenario.add_argument("--getup", choices=("quick", "force"))
     scenario.add_argument("--kick", action="store_true")
     scenario.add_argument("--reciprocal", type=int, choices=(1, 2), help="Client that initiates reciprocal Grip")
+    scenario.add_argument("--gesture", action="store_true", help="Check shared MP gestures with a second observer")
     scenario.add_argument("--grip", type=int, choices=(1, 2, 3))
     scenario.add_argument("--charge-guard", action="store_true", help="Cast Lightning toward an owned wall charge")
     scenario.add_argument("--sentry", choices=["clear", "blocked", "reject", "expiry", "exhaust", "destroy"])
@@ -4562,11 +4622,15 @@ if __name__ == "__main__":
         args.academy_contact = True
     if args.landing and (args.clients != 1 or args.hud or args.latency or args.jitter or args.drop):
         parser.error("--landing requires a single unimpaired local client without HUD capture")
+    if args.gesture:
+        if args.hud or args.latency or args.jitter or args.drop:
+            parser.error("--gesture requires an unimpaired loopback pair without HUD probes")
+        args.clients = 2
     if args.academy_contact and args.lightning and args.academy_spawn:
         parser.error("Academy Lightning needs the dedicated contact arena without --academy-spawn")
     if args.academy_contact and not (args.reconnect or args.contact or args.idle_blade or args.trick or args.bacta or args.binoculars
-                                     or args.recovery or args.grip or args.lightning or args.acrobatics or args.landing):
-        parser.error("--academy-contact requires --reconnect, --contact, --idle-blade, --trick, --bacta, --recovery, --grip, --lightning, --acrobatics, --landing or --binoculars")
+                                     or args.recovery or args.grip or args.gesture or args.lightning or args.acrobatics or args.landing):
+        parser.error("--academy-contact requires --reconnect, --contact, --idle-blade, --trick, --bacta, --recovery, --grip, --gesture, --lightning, --acrobatics, --landing or --binoculars")
     if (args.academy_teams or args.academy_combat) and not args.academy_spawn:
         parser.error("--academy-teams and --academy-combat require --academy-spawn")
     if args.listen_defer:

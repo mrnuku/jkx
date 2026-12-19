@@ -14310,6 +14310,9 @@ void idPlayer::Think( void ) {
 	ApplyWeaponWheelInputMask();
 	ApplyTestInput();
 	if ( IsJK2ForceWorld( ) ) {
+		if ( GetGameTitle( ) == jkx::GAME_JK3 && spawnArgs.FindKey( "anim_hold_legs_clip" ) ) {
+			UpdateTauntJK3( );
+		}
 		jkxWeaponSaber::AdjustSaberAttackStates( *this );
 	}
 	if ( gameLocal.isMultiplayer ) {
@@ -19804,6 +19807,7 @@ void idPlayer::Event_SetArmor( float newArmor ) {
 #include "jkx/weapon/PlayerSaber.inl"
 
 #include "jkx/sp/script/PlayerEvents.inl"
+#include "jkx/jk3sp/Taunt.inl"
 
 #include "jkx/sp/camera/PlayerViewControl.inl"
 
@@ -21950,6 +21954,12 @@ bool idPlayer::ServerReceiveEvent( int event, int time, const idBitMsg &msg ) {
 				return true;
 			}
 
+			if ( newEmote == PE_TAUNT && IsType( jkxMultiplayerPlayer::Type ) ) {
+				// Only the admitted hand gesture travels back in player snapshots.
+				SetEmote( PE_TAUNT );
+				return true;
+			}
+
 			idBitMsg	forwardMsg;
 			byte		forwardBuf[8];
 
@@ -23479,6 +23489,10 @@ idPlayer::SetEmote
 ===============
 */
 void idPlayer::SetEmote( playerEmote_t newEmote ) {
+	if ( newEmote == PE_TAUNT && IsType( jkxMultiplayerPlayer::Type ) ) {
+		static_cast<jkxMultiplayerPlayer *>( this )->RequestTaunt( jkx::TAUNT_TAUNT );
+		return;
+	}
 	emote = newEmote;
 
 	// if we're the ones generating the emote, pass it along

@@ -47,7 +47,14 @@ enum class handExtend_t {
 	QuickKnockdown = 13,
 	Getup		   = 14,
 	QuickGetup	   = 15,
-	ForceGetup	   = 5
+	ForceGetup	   = 5,
+	// Fill the remaining four-bit hand values. Existing snapshots retain
+	// separate low three-bit and high one-bit deltas.
+	Taunt	 = 3,
+	Bow		 = 4,
+	Meditate = 6,
+	Flourish = 7,
+	Gloat	 = 8
 };
 
 constexpr bool KnockedDown( handExtend_t hand ) {

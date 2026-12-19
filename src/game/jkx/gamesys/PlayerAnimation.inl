@@ -364,8 +364,8 @@ void idPlayer::UpdateAnimState( ) {
 		// the legs to locomotion without restarting the upper-body choke.
 		const bool suspended = !idStr::Cmp( handPose, "BOTH_CHOKE3" ) &&
 							   jkx::ChokeLegsMP( GetGameTitle( ) == jkx::GAME_JK3, physicsObj.HasWalkableSupport( ) );
-		if ( suspended || !idStr::Cmp( handPose, "BOTH_KNOCKDOWN1" ) || !idStr::Cmp( handPose, "BOTH_GETUP1" ) ||
-			 !idStr::Cmpn( handPose, "BOTH_FORCE_GETUP_", 17 ) ) {
+		if ( suspended || networkPlayer->FullBodyTaunt( handPose ) || !idStr::Cmp( handPose, "BOTH_KNOCKDOWN1" ) ||
+			 !idStr::Cmp( handPose, "BOTH_GETUP1" ) || !idStr::Cmpn( handPose, "BOTH_FORCE_GETUP_", 17 ) ) {
 			legs = handPose;
 		}
 	}

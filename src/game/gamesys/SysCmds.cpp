@@ -1632,6 +1632,24 @@ void Cmd_SetPlayerGravity_f( const idCmdArgs& args ) {
 }
 // RAVEN END
 
+static void Cmd_Taunt_f( const idCmdArgs &args ) {
+	idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( !player ) {
+		return;
+	}
+	const char		  *name	 = args.Argv( 0 );
+	const jkx::taunt_t taunt = !idStr::Icmp( name, "bow" )		  ? jkx::TAUNT_BOW
+							   : !idStr::Icmp( name, "meditate" ) ? jkx::TAUNT_MEDITATE
+							   : !idStr::Icmp( name, "flourish" ) ? jkx::TAUNT_FLOURISH
+							   : !idStr::Icmp( name, "gloat" )	  ? jkx::TAUNT_GLOAT
+																  : jkx::TAUNT_TAUNT;
+	if ( player->IsType( jkxMultiplayerPlayer::Type ) ) {
+		static_cast<jkxMultiplayerPlayer *>( player )->RequestTaunt( taunt );
+	} else if ( jkx::GameVariant( player->GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP ) {
+		player->SetTauntAnimJK3( taunt );
+	}
+}
+
 /*
 =================
 Cmd_PlayerModel_f
@@ -7059,6 +7077,11 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "blinkline",				Cmd_BlinkDebugLine_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"blinks a debug line" );
 	cmdSystem->AddCommand( "listLines",				Cmd_ListDebugLines_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"lists all debug lines" );
 	jkxWeaponSaber::RegisterCommands( );
+	cmdSystem->AddCommand( "taunt", Cmd_Taunt_f, CMD_FL_GAME, "taunt an opponent" );
+	cmdSystem->AddCommand( "bow", Cmd_Taunt_f, CMD_FL_GAME, "bow to an opponent" );
+	cmdSystem->AddCommand( "meditate", Cmd_Taunt_f, CMD_FL_GAME, "meditate" );
+	cmdSystem->AddCommand( "flourish", Cmd_Taunt_f, CMD_FL_GAME, "perform a saber flourish" );
+	cmdSystem->AddCommand( "gloat", Cmd_Taunt_f, CMD_FL_GAME, "perform a victory gesture" );
 	cmdSystem->AddCommand( "playerTint", jkx::PlayerTint, CMD_FL_GAME, "set Academy character tint" );
 	cmdSystem->AddCommand( "playerModel",			Cmd_PlayerModel_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"sets the given model on the player", idCmdSystem::ArgCompletion_Decl<DECL_MODELDEF> );
 	cmdSystem->AddCommand( "actorFlashlight",		Cmd_Flashlight_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"toggle actor's flashlight", idGameLocal::ArgCompletion_AIName );
