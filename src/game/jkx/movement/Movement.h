@@ -40,6 +40,18 @@ constexpr float PlayerHalfWidth( gameVariant_t variant, float standard ) {
 	return variant == gameVariant_t::NONE ? standard : MultiplayerBounds( variant ) ? 15.0f : 16.0f;
 }
 
+// Both multiplayer PM_WalkMove paths use air control on slick surfaces
+// and during knockback. They do not inherit Q4's faster MP acceleration.
+constexpr float AccelerationMP( bool air ) {
+	return air ? 1.0f : 10.0f;
+}
+
+constexpr float GroundDragMP( bool academy, bool onPlayer, bool wet, float ground, float water ) {
+	// Wading adds to ground friction. Only Academy suppresses drag while
+	// standing on a client, and only if there is no water friction.
+	return wet ? ground + water : academy && onPlayer ? 0.0f : ground;
+}
+
 constexpr float HullHeight( bool crouched ) {
 	return 24.0f + ( crouched ? 16.0f : 40.0f );
 }
