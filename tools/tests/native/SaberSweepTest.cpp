@@ -293,6 +293,26 @@ int main( ) {
 	static_assert( !jkx::DualJumpMotion( 399, 1600 ).jump && jkx::DualJumpMotion( 400, 1600 ).jump );
 	static_assert( !jkx::DualJumpMotion( 400, 1599 ).jump && !jkx::DualJumpMotion( 949, 900 ).jump );
 	static_assert( jkx::DualJumpMotion( 950, 900 ).jump && !jkx::DualJumpMotion( 950, 899 ).jump );
+	static_assert( jkx::CartwheelAttackJK3MP( 2, 0, 1, true, true, 21, 69, 10 ) == jkx::LS_JUMPATTACK_ARIAL_RIGHT );
+	static_assert( jkx::CartwheelAttackJK3MP( 6, 6, -1, true, true, 21, 69, 10 ) == jkx::LS_JUMPATTACK_ARIAL_LEFT );
+	static_assert( jkx::CartwheelAttackJK3MP( 7, 7, -1, true, true, 21, 69, 10 ) == jkx::LS_BUTTERFLY_LEFT );
+	static_assert( jkx::CartwheelAttackJK3MP( 7, 7, 1, true, true, 21, 69, 10 ) == jkx::LS_BUTTERFLY_RIGHT );
+	static_assert( jkx::CartwheelAttackJK3MP( 2, 7, 1, true, true, 21, 69, 10 ) == jkx::LS_NONE );
+	static_assert( jkx::CartwheelAttackJK3MP( 2, 0, 1, true, true, 20, 69, 10 ) == jkx::LS_NONE );
+	static_assert( jkx::CartwheelAttackJK3MP( 2, 0, 1, true, true, 21, 70, 10 ) == jkx::LS_NONE );
+	static_assert( jkx::CartwheelAttackJK3MP( 2, 0, 1, true, true, 21, 69, 9 ) == jkx::LS_NONE );
+	static_assert( jkx::CartwheelLiftJK3MP( jkx::LS_BUTTERFLY_LEFT ) == 250 );
+	static_assert( jkx::CartwheelLiftJK3MP( jkx::LS_JUMPATTACK_ARIAL_RIGHT ) == 300 );
+	static_assert( jkx::ButterflyMotionJK3MP( jkx::LS_BUTTERFLY_LEFT, 1200 ).lift == 350 );
+	static_assert( jkx::ButterflyMotionJK3MP( jkx::LS_BUTTERFLY_LEFT, 1400 ).lift == 0 );
+	static_assert( jkx::ButterflyMotionJK3MP( jkx::LS_BUTTERFLY_RIGHT, 1799 ).lift == 250 );
+	static_assert( jkx::ButterflyMotionJK3MP( jkx::LS_BUTTERFLY_RIGHT, 1800 ).lift == 0 );
+	static_assert( jkx::ButterflyMotionJK3MP( jkx::LS_BUTTERFLY_RIGHT, 451 ).right == 127 );
+	static_assert( jkx::ButterflyMotionJK3MP( jkx::LS_BUTTERFLY_LEFT, 450 ).right == 0 );
+	static_assert( jkx::HeldMoveAllowedMP( jkx::LS_BUTTERFLY_LEFT, 7, true ) );
+	static_assert( !jkx::HeldMoveAllowedMP( jkx::LS_BUTTERFLY_LEFT, 6, true ) );
+	static_assert( !jkx::HeldMoveAllowedMP( jkx::LS_BUTTERFLY_LEFT, 7, false ) );
+	static_assert( !jkx::HeldMoveAllowedMP( jkx::LS_JUMPATTACK_ARIAL_RIGHT, 7, true ) );
 	static_assert( jkx::HeldMoveAllowedMP( jkx::LS_JUMPATTACK_DUAL, 6, true ) );
 	static_assert( !jkx::HeldMoveAllowedMP( jkx::LS_JUMPATTACK_DUAL, 6, false ) );
 	static_assert( !jkx::HeldMoveAllowedMP( jkx::LS_JUMPATTACK_DUAL, 3, true ) );
@@ -388,8 +408,21 @@ int main( ) {
 	if ( !jkx::WallRunSurfaceJK3( 0.4f ) || jkx::WallRunSurfaceJK3( -0.01f ) || jkx::WallRunSurfaceJK3( 0.41f ) ||
 		 !jkx::CanLongLeapJK3( 3, 20, 250, 127, 0 ) || jkx::CanLongLeapJK3( 3, 20, 251, 127, 0 ) ||
 		 jkx::CanLongLeapJK3( 2, 20, 0, 127, 0 ) || jkx::CanLongLeapJK3( 3, 19, 0, 127, 0 ) ||
-		 jkx::CanLongLeapJK3( 3, 20, 0, 127, 1 ) || !jkx::TryingCartwheelJK3( 1, 127, true, true, -1 ) ||
-		 jkx::TryingCartwheelJK3( 3, -127, true, true, 51 ) ) {
+		 jkx::CanLongLeapJK3( 3, 20, 0, 127, 1 ) ) {
+		return 92;
+	}
+	if ( !jkx::TryingCartwheelJK3( 1, 127, true, true, 1, false, -1 ) ||
+		 jkx::TryingCartwheelJK3( 0, 127, true, true, 1, false, -1 ) ||
+		 jkx::TryingCartwheelJK3( 3, 127, true, true, 0, true, 0 ) ||
+		 jkx::TryingCartwheelJK3( 3, 0, true, true, 127, false, 0 ) ||
+		 jkx::TryingCartwheelJK3( 3, -127, false, true, 127, false, 0 ) ||
+		 jkx::TryingCartwheelJK3( 3, -127, true, false, 127, false, 0 ) ||
+		 !jkx::TryingCartwheelJK3( 1, -127, true, false, 0, true, 50 ) ||
+		 jkx::TryingCartwheelJK3( 3, -127, true, false, 127, true, 51 ) ||
+		 jkx::AttackMotionJK3( jkx::LS_BUTTERFLY_RIGHT, 400, 1800 ).jump ||
+		 !jkx::AttackMotionJK3( jkx::LS_BUTTERFLY_LEFT, 400, 1700 ).jump ||
+		 jkx::AttackMotionJK3( jkx::LS_BUTTERFLY_LEFT, 400, 1699 ).jump ||
+		 jkx::AttackMotionJK3( jkx::LS_BUTTERFLY_RIGHT, 400, 1750 ).forward ) {
 		return 92;
 	}
 	for ( int i = jkx::LS_A_TL2BR; i <= jkx::LS_S_T2B; ++i ) {

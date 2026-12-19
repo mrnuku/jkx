@@ -1803,6 +1803,12 @@ void jkxWeaponSaber::ReadHeldMove( jkxWeaponSaber *saber, const idBitMsgDelta &m
 				pose->SetStartTime( start );
 			}
 		}
+		if ( jkx::ButterflyJK3MP( move ) && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+			idAnimator *body = saber->owner->GetAnimator( );
+			gameLocal.Printf( "JKX_STAFF_AIR slot=%d start=%d legs=%s torso=%s\n", saber->owner->entityNumber, start,
+							  body->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ),
+							  body->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
+		}
 	}
 	if ( move != saber->saberMoves.Current( ) || start != saber->saberMoves.StartTime( ) ) {
 		saber->recoveryStrikeStart = -1;
@@ -2931,6 +2937,15 @@ const char *jkxWeaponSaber::SelectSpecial( int style, idVec3 &velocity ) const {
 		jkxMultiplayerPlayer &player  = *static_cast<jkxMultiplayerPlayer *>( owner );
 		const usercmd_t		 &cmd	  = player.usercmd;
 		const idVec3		  forward = idAngles( 0, player.viewAngles.yaw, 0 ).ToForward( );
+		if ( saberMoves.Current( ) == jkx::LS_READY && cmd.rightmove && wsfl.attack ) {
+			const jkx::saberMoveName_t cartwheel = player.CartwheelAttackJK3MP( style );
+			if ( cartwheel != jkx::LS_NONE && player.GetAnimator( )->GetAnim( jkx::saberMoveData[ cartwheel ].anim ) ) {
+				velocity =
+					idAngles( 0, player.viewAngles.yaw, 0 ).ToMat3( )[ 1 ] * ( cmd.rightmove > 0 ? -190.0f : 190.0f );
+				velocity.z = jkx::CartwheelLiftJK3MP( cartwheel );
+				return jkx::saberMoveData[ cartwheel ].anim;
+			}
+		}
 		if ( style == 6 && jumpAttackFrame == gameLocal.framenum ) {
 			return jkx::saberMoveData[ jkx::LS_JUMPATTACK_DUAL ].anim;
 		}
@@ -2985,7 +3000,7 @@ const char *jkxWeaponSaber::SelectSpecial( int style, idVec3 &velocity ) const {
 		const usercmd_t &cmd  = owner->usercmd;
 		if ( !saberMoves.Committed( ) && flight == FLIGHT_HELD && pm_thirdPerson.GetBool( ) &&
 			 !PlayerSaberOpticsActive( *owner ) ) {
-			if ( jumpAttackFrame == gameLocal.framenum ) {
+			if ( jumpAttackFrame == gameLocal.framenum && !cmd.rightmove ) {
 				const jkx::saberMoveName_t jump =
 					style == 6 ? jkx::LS_JUMPATTACK_DUAL
 							   : ( jk2::RandomInteger( gameLocal.random, 2 ) ? jkx::LS_JUMPATTACK_STAFF_LEFT
@@ -3001,17 +3016,25 @@ const char *jkxWeaponSaber::SelectSpecial( int style, idVec3 &velocity ) const {
 			 args.GetInt( "jump_pose_end" ) - gameLocal.time >= 200 ) {
 			return "BOTH_FORCELONGLEAP_ATTACK";
 		}
+		const idPhysics_Player &physics	 = *static_cast<idPhysics_Player *>( owner->GetPlayerPhysics( ) );
+		const bool				staff	 = style == 7;
+		const bool				reserved = staff && cmd.rightmove && jumpAttackFrame == gameLocal.framenum;
 		if ( pm_thirdPerson.GetBool( ) && !PlayerSaberOpticsActive( *owner ) &&
-			 !args.GetBool( "lock_player_weapons" ) && !RestrictsMovement( *owner, "no_cartwheels" ) &&
+			 !args.GetBool( "lock_player_weapons" ) && ( staff || !RestrictsMovement( *owner, "no_cartwheels" ) ) &&
 			 !args.GetBool( "script_player_locked" ) && gameLocal.time >= args.GetInt( "force_grip_until" ) &&
-			 !args.FindKey( "wall_direction" ) && !saberMoves.Committed( ) &&
-			 jkx::TryingCartwheelJK3( args.GetInt( "force_jump_level" ), cmd.rightmove, wsfl.attack, cmd.upmove > 0,
-									  owner->GetPhysics( )->HasGroundContacts( )
-										  ? -1
-										  : gameLocal.time - args.GetInt( "last_ground", "-1000" ) ) ) {
+			 !args.FindKey( "wall_direction" ) && !saberMoves.Committed( ) && flight == FLIGHT_HELD &&
+			 ( reserved ||
+			   jkx::TryingCartwheelJK3( args.GetInt( "force_jump_level" ), cmd.rightmove,
+										wsfl.attack && ( cmd.buttons & BUTTON_ATTACK ), physics.HasWalkableSupport( ),
+										cmd.upmove, physics.HasJumped( ) || args.FindKey( "takeoff_until" ),
+										gameLocal.time - args.GetInt( "last_ground", "-1000" ) ) ) ) {
 			const bool right = cmd.rightmove > 0;
-			velocity		 = owner->viewAngles.ToMat3( )[ 1 ] * ( right ? -190.0f : 190.0f );
-			velocity.z		 = 225.0f;
+			velocity		 = idAngles( 0, owner->viewAngles.yaw, 0 ).ToMat3( )[ 1 ] * ( right ? -190.0f : 190.0f );
+			if ( staff ) {
+				velocity.z = physics.GetLinearVelocity( ).z;
+				return jkx::saberMoveData[ right ? jkx::LS_BUTTERFLY_RIGHT : jkx::LS_BUTTERFLY_LEFT ].anim;
+			}
+			velocity.z = 225.0f;
 			return right ? "BOTH_ARIAL_RIGHT" : "BOTH_CARTWHEEL_LEFT";
 		}
 	}
@@ -3079,6 +3102,14 @@ const char *jkxWeaponSaber::SelectSpecial( int style, idVec3 &velocity ) const {
 
 bool jkxWeaponSaber::StartSpecial( const char *clip, const idVec3 &velocity, int rank ) {
 	const jkx::saberMoveName_t move = saberMoves.Special( clip );
+	if ( owner->IsType( jkxMultiplayerPlayer::Type ) && jkx::AerialAttackJK3MP( move ) ) {
+		// PM_SetSaberMove sets only the legs for aerials. The torso does
+		// not enter a strike, so do not start a damage swing or saber FX.
+		static_cast<jkxMultiplayerPlayer *>( owner )->LaunchSaberAttack( move, velocity );
+		owner->StartSound( "snd_jump", SND_CHANNEL_VOICE, 0, false, NULL );
+		nextAttackTime = gameLocal.time + 100;
+		return true;
+	}
 	if ( move == jkx::LS_NONE || !StartMove( move, jkxSaberMoveController::JUMP_ATTACK ) ) {
 		return false;
 	}
@@ -3097,12 +3128,21 @@ bool jkxWeaponSaber::StartSpecial( const char *clip, const idVec3 &velocity, int
 		owner->spawnArgs.Set( "jump_pose", clip );
 		owner->spawnArgs.SetInt( "jump_pose_end", saberMoves.EndTime( ) );
 	}
-	if ( velocity.LengthSqr( ) > 0.0f ) {
+	if ( ( move == jkx::LS_BUTTERFLY_LEFT || move == jkx::LS_BUTTERFLY_RIGHT ) &&
+		 jkx::GameVariant( owner->GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP ) {
+		// G_CheckClampUcmd owns takeoff and its sound on the animation clock.
+		owner->GetPhysics( )->SetLinearVelocity( velocity );
+	} else if ( velocity.LengthSqr( ) > 0.0f ) {
 		const bool network = owner->IsType( jkxMultiplayerPlayer::Type );
 		if ( network ) {
 			static_cast<jkxMultiplayerPlayer *>( owner )->LaunchSaberAttack( move, velocity );
 		} else {
 			owner->GetPhysics( )->SetLinearVelocity( velocity );
+		}
+		if ( network && jkx::ButterflyJK3MP( move ) ) {
+			// Staff jump feedback belongs to the later grounded re-launch.
+			swing.Begin( rank, gameLocal.time, saberMoves.EndTime( ) - gameLocal.time );
+			return true;
 		}
 		int jumpMsec  = 0;
 		int forceMsec = 0;
@@ -3167,6 +3207,14 @@ bool jkxWeaponSaber::StartMove( jkx::saberMoveName_t move, jkxSaberMoveControlle
 
 stateResult_t jkxWeaponSaber::AdvanceSaberAttack( ) {
 	const int rank = OffenseRank( );
+	if ( owner->IsType( jkxMultiplayerPlayer::Type ) && owner->GetGameTitle( ) == jkx::GAME_JK3 &&
+		 saberMoves.Current( ) == jkx::LS_READY && gameLocal.time < nextAttackTime ) {
+		if ( !wsfl.attack ) {
+			SetState( "Idle", 0 );
+			return SRESULT_DONE;
+		}
+		return SRESULT_WAIT;
+	}
 	if ( flight == FLIGHT_DROPPED && jkx::SaberInBrokenParry( saberMoves.Current( ) ) && saberMoves.Committed( ) &&
 		 owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) == actorAttack ) {
 		return SRESULT_WAIT;

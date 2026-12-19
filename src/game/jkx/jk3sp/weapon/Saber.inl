@@ -280,7 +280,19 @@ void jkxWeaponSaber::AdjustAttackJK3( idPlayer &actor ) {
 	}
 	usercmd_t &cmd		= actor.usercmd;
 	idPhysics *physics	= actor.GetPhysics( );
-	const bool grounded = physics->HasGroundContacts( );
+	const idPhysics_Player &body	 = *static_cast<idPhysics_Player *>( actor.GetPlayerPhysics( ) );
+	const bool				grounded = body.HasWalkableSupport( );
+	const int				rank	 = actor.spawnArgs.GetInt( "force_jump_level" );
+	// PM_CheckJump reserves a grounded rank-three staff butterfly before the ordinary jump.
+	if ( saberMoves.Current( ) == jkx::LS_READY && moveStyle == 7 && grounded && rank >= 3 &&
+		 jkx::TryingCartwheelJK3( rank, cmd.rightmove, cmd.buttons & BUTTON_ATTACK, true, cmd.upmove, false, 0 ) &&
+		 !actor.spawnArgs.GetBool( "jump_button_held" ) && !actor.spawnArgs.GetBool( "lock_player_weapons" ) &&
+		 gameLocal.time >= actor.spawnArgs.GetInt( "force_rage_recovery" ) && pm_thirdPerson.GetBool( ) &&
+		 !PlayerSaberOpticsActive( actor ) && body.GetWaterLevel( ) < WATERLEVEL_WAIST ) {
+		jumpAttackFrame = gameLocal.framenum;
+		cmd.upmove		= 0;
+		return;
+	}
 	if ( saberMoves.Current( ) == jkx::LS_READY && ( moveStyle == 6 || moveStyle == 7 ) &&
 		 ( cmd.buttons & BUTTON_ATTACK ) && !( cmd.buttons & BUTTON_ZOOM ) && cmd.forwardmove > 0 && !cmd.rightmove &&
 		 actor.spawnArgs.GetInt( "force_jump_level" ) >= 2 && !actor.spawnArgs.GetBool( "lock_player_weapons" ) &&

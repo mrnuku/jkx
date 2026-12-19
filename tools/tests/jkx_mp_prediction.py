@@ -2745,6 +2745,15 @@ def run(args):
                     (game / "resume.cfg").write_text("waitMsec 100\nexec resume.cfg\n")
                     commands.append("exec resume.cfg")
                 (game / "actions.cfg").write_text("\n".join(commands + ["waitMsec 1500", "echo PREDICT_END", ""]))
+            if args.cartwheel:
+                commands = ["waitMsec 2000", "echo PREDICT_START"]
+                if i == 2:
+                    side = "_moveRight" if args.cartwheel == "right" else "_moveLeft"
+                    commands.extend(["set in_movementProbe _moveUp," + side,
+                                     "set in_presentationViewProbeAttack 1", "waitMsec 64",
+                                     'set in_movementProbe ""', "set in_presentationViewProbeAttack 0",
+                                     "waitMsec 3200"])
+                (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.kick:
                 commands = ["waitMsec 18000" if args.academy_contact else "waitMsec 2000", "echo PREDICT_START"]
                 if i == 2:
@@ -3807,6 +3816,32 @@ def run(args):
                     raise RuntimeError(f"{role} unlocks {observed} vs server {releases}")
             print("Both clients replicated lock and releases", releases)
             return
+        if args.cartwheel:
+            authority = log.read_text(errors="replace")
+            owner = path.read_text(errors="replace")
+            observer = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
+            staff = args.paired_contact == "staff"
+            right = args.cartwheel == "right"
+            clip = ("BOTH_BUTTERFLY_" if staff else "BOTH_ARIAL_") + args.cartwheel.upper()
+            lift = (350 if right else 250) if staff else (300 if right else 350)
+            for role, data in (("authority", authority), ("owner", owner)):
+                launches = re.findall(r"JKX_CARTWHEEL slot=1 time=(\d+) clip=(\w+) power=(\d+) "
+                                      r"lateral=([\d.]+) lift=([\d.]+)", data)
+                if len(launches) != 1 or launches[0][1:] != (clip, "90", "190.0", f"{lift}.0"):
+                    raise RuntimeError(f"Incorrect {role} cartwheel {launches}")
+            if "JKX_CARTWHEEL slot=1" in observer:
+                raise RuntimeError("The observing client spent Force on a remote cartwheel")
+            if staff:
+                if not re.search(rf"JKX_STAFF_AIR slot=1 start=\d+ legs={clip} torso={clip}", observer, re.I):
+                    raise RuntimeError(f"Missing remote staff pose {clip}")
+            else:
+                for role, data in (("authority", authority), ("owner", owner), ("observer", observer)):
+                    poses = re.findall(rf"JKX_AIR slot=1 time=\d+ start=\d+ request={clip} legs={clip} torso=(\w+)",
+                                       data, re.I)
+                    if not poses or clip in (pose.upper() for pose in poses):
+                        raise RuntimeError(f"Missing or full-body {role} aerial {clip}")
+            print(clip, "authority, owner and observer", lift, "vertical", 190, "lateral")
+            return
         if args.kick:
             authority = log.read_text(errors="replace")
             victim = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
@@ -4690,6 +4725,8 @@ if __name__ == "__main__":
     scenario.add_argument("--recovery", type=int, choices=(1, 2, 3))
     scenario.add_argument("--getup", choices=("quick", "force"))
     scenario.add_argument("--kick", action="store_true")
+    scenario.add_argument("--cartwheel", choices=("left", "right"),
+                          help="Check lateral Academy saber attacks with an observing client")
     scenario.add_argument("--reciprocal", type=int, choices=(1, 2), help="Client that initiates reciprocal Grip")
     scenario.add_argument("--idle-variation", action="store_true", help="Check Academy MP idle timing and interruption on two clients")
     scenario.add_argument("--gesture", action="store_true", help="Check shared MP gestures with a second observer")
@@ -4844,9 +4881,14 @@ if __name__ == "__main__":
             parser.error("--dual-throw needs the unimpaired Academy contact pair")
         args.academy_contact = True
         args.clients = 2
+    if args.cartwheel:
+        if args.academy_spawn or args.hud:
+            parser.error("--cartwheel uses the Academy contact arena without HUD capture")
+        args.clients = 2
+        args.academy_contact = True
     if args.paired_contact:
-        if not args.contact:
-            parser.error("--paired-contact requires --contact")
+        if not (args.contact or args.cartwheel):
+            parser.error("--paired-contact requires --contact or --cartwheel")
         args.academy_contact = True
     if args.binoculars == "selector":
         args.academy_contact = True
@@ -4870,8 +4912,8 @@ if __name__ == "__main__":
     if args.academy_contact and args.lightning and args.academy_spawn:
         parser.error("Academy Lightning needs the dedicated contact arena without --academy-spawn")
     if args.academy_contact and not (args.scope or args.respawn or args.reconnect or args.contact or args.idle_blade or args.trick or args.bacta or args.binoculars
-                                     or args.kick or args.recovery or args.grip or args.gesture or args.idle_variation or args.dual_throw or args.lightning or args.acrobatics or args.landing or args.roll):
-        parser.error("--academy-contact requires --scope, --respawn, --reconnect, --contact, --kick, --idle-blade, --trick, --bacta, --recovery, --grip, --gesture, --idle-variation, --dual-throw, --lightning, --acrobatics, --landing, --roll or --binoculars")
+                                     or args.kick or args.cartwheel or args.recovery or args.grip or args.gesture or args.idle_variation or args.dual_throw or args.lightning or args.acrobatics or args.landing or args.roll):
+        parser.error("--academy-contact requires --scope, --respawn, --reconnect, --contact, --kick, --cartwheel, --idle-blade, --trick, --bacta, --recovery, --grip, --gesture, --idle-variation, --dual-throw, --lightning, --acrobatics, --landing, --roll or --binoculars")
     if (args.academy_teams or args.academy_combat) and not args.academy_spawn:
         parser.error("--academy-teams and --academy-combat require --academy-spawn")
     if args.listen_defer:

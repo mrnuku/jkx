@@ -244,7 +244,7 @@ void jkx::predictionState_t::Read( const idBitMsgDelta &msg ) {
 		jumpLegsOnly = msg.ReadBits( 1 ) != 0;
 		// Consume the optional fields before discarding unknown identities.
 		const jumpMove_t last =
-			gameLocal.GameVariant( ) == gameVariant_t::JK3MP ? jumpMove_t::ReboundRight : jumpMove_t::RollRight;
+			gameLocal.GameVariant( ) == gameVariant_t::JK3MP ? jumpMove_t::AerialRight : jumpMove_t::RollRight;
 		if ( jumpMove > last ) {
 			jumpMove = jumpMove_t::None;
 		}
@@ -1817,6 +1817,23 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 				}
 			}
 		}
+		if ( academy && jkx::ButterflyJK3MP( moves.Current( ) ) && moves.StartTime( ) < gameLocal.time &&
+			 moves.EndTime( ) > gameLocal.time && !jkx::KnockedDown( predicted.hand ) && !predicted.lifted ) {
+			const jkx::butterflyMotion_t motion =
+				jkx::ButterflyMotionJK3MP( moves.Current( ), moves.EndTime( ) - gameLocal.time );
+			cmd.forwardmove = 0;
+			cmd.rightmove	= motion.right;
+			cmd.upmove		= 0;
+			if ( motion.lift && physics.HasWalkableSupport( ) ) {
+				idVec3 velocity = physics.GetLinearVelocity( );
+				velocity.z		= motion.lift;
+				physics.SetLinearVelocity( velocity );
+				predicted.jumpStart = physics.GetOrigin( ).z;
+				if ( gameLocal.isNewFrame ) {
+					StartSound( "snd_jump", SND_CHANNEL_VOICE, 0, false, NULL );
+				}
+			}
+		}
 		int forward = 0;
 		if ( jkx::SpecialSaberInput( moves.Current( ), moves.StartTime( ), moves.EndTime( ), gameLocal.time,
 									 forward ) ) {
@@ -1997,6 +2014,23 @@ bool jkxMultiplayerPlayer::CanSaberJump( ) const {
 		   !predicted.flight.rank && !predicted.lifted && health > 0 && !spectating;
 }
 
+jkx::saberMoveName_t jkxMultiplayerPlayer::CartwheelAttackJK3MP( int style ) {
+	if ( GetGameTitle( ) != jkx::GAME_JK3 || !CanSaberJump( ) || !usercmd.rightmove || predicted.rejected.attack ||
+		 predicted.rejected.jump || predicted.handUntil > gameLocal.time ||
+		 ( gameLocal.isClient && !IsLocalClient( ) ) ) {
+		return jkx::LS_NONE;
+	}
+	const idPhysics_Player &physics = *static_cast<idPhysics_Player *>( GetPlayerPhysics( ) );
+	const idVec3			origin	= physics.GetOrigin( );
+	trace_t					ground;
+	gameLocal.TraceBounds( this, ground, origin, origin + physics.GetGravityNormal( ) * 4096.0f, physics.GetBounds( ),
+						   MASK_SOLID, this );
+	return jkx::CartwheelAttackJK3MP( style, jkx::PairedStyleJK3MP( spawnArgs ), usercmd.rightmove,
+									  ( usercmd.buttons & BUTTON_ATTACK ) != 0,
+									  usercmd.upmove > 0 || predicted.jumpHeld, physics.GetLinearVelocity( ).z,
+									  ground.fraction * 4096.0f, predicted.forcePower );
+}
+
 void jkxMultiplayerPlayer::LaunchSaberAttack( jkx::saberMoveName_t move, const idVec3 &velocity ) {
 	idPhysics *physics = GetPhysics( );
 	physics->SetLinearVelocity( velocity );
@@ -2008,7 +2042,21 @@ void jkxMultiplayerPlayer::LaunchSaberAttack( jkx::saberMoveName_t move, const i
 		predicted.levitating = false;
 		predicted.jumpMove	 = jkx::jumpMove_t::None;
 	}
+	if ( jkx::CartwheelJK3MP( move ) ) {
+		predicted.forcePower = Max( 0, predicted.forcePower - jkx::saberAltAttackPowerLR );
+		if ( jkx::AerialAttackJK3MP( move ) ) {
+			StartJumpMove( move == jkx::LS_JUMPATTACK_ARIAL_RIGHT ? jkx::jumpMove_t::AerialRight
+																  : jkx::jumpMove_t::AerialLeft );
+			predicted.jumpLegsOnly = true;
+		}
+		if ( gameLocal.isNewFrame && d_predictionLog.GetBool( ) ) {
+			gameLocal.Printf( "JKX_CARTWHEEL slot=%d time=%d clip=%s power=%d lateral=%.1f lift=%.1f\n", entityNumber,
+							  gameLocal.time, jkx::saberMoveData[ move ].anim, predicted.forcePower,
+							  velocity.ToVec2( ).Length( ), velocity.z );
+		}
+	}
 	if ( gameLocal.isNewFrame ) {
+		saberLaunchMove		= move;
 		saberLaunchTime		= gameLocal.time;
 		saberLaunchVelocity = velocity;
 		if ( d_predictionLog.GetBool( ) ) {
@@ -2356,8 +2404,14 @@ void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &ori
 	if ( gameLocal.isClient && !gameLocal.isNewFrame && saberLaunchTime == gameLocal.time && weapon &&
 		 weapon->IsType( jkxWeaponSaber::Type ) && health > 0 && !spectating ) {
 		const jkxSaberMoveController &moves = static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( );
-		if ( moves.StartTime( ) == saberLaunchTime && moves.Current( ) >= jkx::LS_A_LUNGE &&
-			 moves.Current( ) <= jkx::LS_A_FLIP_SLASH ) {
+		if ( jkx::CartwheelJK3MP( saberLaunchMove ) && !predicted.rejected.attack && !predicted.rejected.jump &&
+			 processedCommandTime < saberLaunchTime && CanSaberJump( ) &&
+			 predicted.forcePower >= jkx::saberAltAttackPowerLR &&
+			 ( jkx::AerialAttackJK3MP( saberLaunchMove ) ||
+			   ( moves.StartTime( ) == saberLaunchTime && moves.Current( ) == saberLaunchMove ) ) ) {
+			LaunchSaberAttack( saberLaunchMove, saberLaunchVelocity );
+		} else if ( moves.StartTime( ) == saberLaunchTime && moves.Current( ) >= jkx::LS_A_LUNGE &&
+					moves.Current( ) <= jkx::LS_A_FLIP_SLASH ) {
 			LaunchSaberAttack( moves.Current( ), saberLaunchVelocity );
 		}
 	}

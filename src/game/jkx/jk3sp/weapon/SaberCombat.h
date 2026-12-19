@@ -176,6 +176,10 @@ inline saberMotionJK3_t AttackMotionJK3( saberMoveName_t move, int elapsed, int 
 		case LS_JUMPATTACK_STAFF_LEFT:
 		case LS_JUMPATTACK_STAFF_RIGHT:
 			return { elapsed >= 250 && remaining >= 100 ? 127 : 0, remaining >= 1700 && remaining < 1800 };
+		case LS_BUTTERFLY_LEFT:
+		case LS_BUTTERFLY_RIGHT:
+			// The lateral butterflies use the same jump window without the forward push.
+			return { 0, remaining >= 1700 && remaining < 1800 };
 		case LS_DUAL_SPIN_PROTECT:
 			return { 0, false };
 		case LS_STAFF_SOULCAL:
