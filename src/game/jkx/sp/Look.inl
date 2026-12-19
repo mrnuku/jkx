@@ -1,0 +1,157 @@
+// Included by WeaponSaber.cpp alongside the campaign's enemy selector.
+#include "../weapon/ArsenalPickupPolicy.h"
+
+// BG_CanItemBeGrabbed is a query. Do not call GiveToPlayer to probe a pickup.
+static bool CanLookAtItem( idPlayer &player, const idDict &item ) {
+	const idDict &state = player.spawnArgs;
+	const bool academy = player.GetGameTitle( ) == jkx::GAME_JK3;
+	if ( item.GetBool( "inv_carry" ) ) {
+		const char *name = item.GetString( "classname" );
+		if ( item.GetBool( "inv_bacta" ) || !idStr::Icmp( name, "light_amp_goggles" ) ) {
+			int count = 0;
+			for ( int i = 0; i < player.inventory.items.Num( ); ++i ) {
+				if ( !idStr::Icmp( player.inventory.items[ i ]->GetString( "classname" ), name ) ) {
+					++count;
+				}
+			}
+			return count < 5;
+		}
+		return true;
+	}
+	if ( item.GetInt( "inv_health" ) > 0 ) {
+		return jkx::LookAtHealth( academy, state.GetInt( "force_rage_until" ) > gameLocal.time, player.health,
+								  player.inventory.maxHealth );
+	}
+	if ( item.GetInt( "inv_armor" ) > 0 ) {
+		return player.inventory.armor < player.inventory.maxHealth;
+	}
+	if ( item.GetInt( "battery_pickup" ) > 0 ) {
+		return state.GetInt( "battery_charge", "2500" ) < 2500;
+	}
+	const char *weapon = item.GetString( "inv_weapon" );
+	if ( *weapon ) {
+		if ( academy && !idStr::Icmp( weapon, "weapon_saber" ) ) {
+			// Academy ignores pickups when both hands are already occupied.
+			const idDict *primary = jkx::SaberDefinition( state.GetString( "sab_primary" ) );
+			return !*state.GetString( "sab_secondary" ) && !( primary && primary->GetBool( "twoHanded" ) );
+		}
+		const int slot = player.SlotForWeapon( weapon );
+		if ( slot >= 0 && !( player.inventory.weapons & ( 1 << slot ) ) ) {
+			return true;
+		}
+	}
+	if ( item.GetInt( "inv_ammo_force" ) > 0 ) {
+		return state.GetInt( "forcePower", "100" ) < 200;
+	}
+	const char *const reserves[] = { "ammo_powercell", "ammo_metal_bolts", "ammo_thermal", "ammo_tripmine", "ammo_detpack" };
+	const int limits[] = { 300, 400, 10, TRIPMINE_AMMO_MAX, DETPACK_AMMO_MAX };
+	for ( int i = 0; i < 5; ++i ) {
+		if ( item.GetInt( va( "inv_%s", reserves[ i ] ) ) > 0 ) {
+			return state.GetInt( reserves[ i ] ) < limits[ i ];
+		}
+	}
+	const char *const nativeAmmo[] = { "ammo_blaster", "ammo_rocketlauncher" };
+	for ( const char *ammo : nativeAmmo ) {
+		if ( item.GetInt( va( "inv_%s", ammo ) ) > 0 ) {
+			const int index = player.inventory.AmmoIndexForAmmoClass( ammo );
+			return player.inventory.ammo[ index ] < player.inventory.MaxAmmoForAmmoClass( &player, ammo );
+		}
+	}
+	return false;
+}
+
+static idItem *FindLookItem( idPlayer &player, const idVec3 &origin, const idVec3 &forward ) {
+	idEntity *nearby[ MAX_GENTITIES ];
+	const int count = gameLocal.EntitiesTouchingBounds( &player, idBounds( origin ).Expand( 256.0f ), MASK_ALL,
+														nearby, MAX_GENTITIES );
+	idVec3 eye;
+	jk2::ActorSightPose( player, eye, NULL, false );
+	idItem *best = NULL;
+	float bestRating = 0.0f;
+	for ( int i = 0; i < count; ++i ) {
+		if ( !nearby[ i ]->IsType( idItem::Type ) ) {
+			continue;
+		}
+		idItem *item = static_cast<idItem *>( nearby[ i ] );
+		if ( !item->CanPickUp( ) || ( item->spawnArgs.GetInt( "spawnflags" ) & 4 ) ||
+			 !CanLookAtItem( player, item->spawnArgs ) || !gameLocal.InPlayerPVS( item ) ) {
+			continue;
+		}
+		const idVec3 point = item->GetPhysics( )->GetOrigin( );
+		idVec3 direction = point - origin;
+		const float distance = direction.Normalize( );
+		const char *name = item->spawnArgs.GetString( "classname" );
+		const bool key = !idStr::Icmpn( name, "base_security_key", 17 );
+		const float rating = jkx::LookItemRating( distance, direction * forward, key );
+		if ( rating > bestRating && player.CanSeeFrom( eye, point, false ) ) {
+			best = item;
+			bestRating = rating;
+		}
+	}
+	return best;
+}
+
+namespace jkx {
+idAngles PlayerLookAngles( idPlayer &player, bool aim ) {
+	if ( gameLocal.isMultiplayer ) {
+		return ang_zero;
+	}
+	idDict &state = player.spawnArgs;
+	idActor *enemy = PlayerLookEnemy( player );
+	idEntityPtr<idEntity> item;
+	const int spawnId = state.GetInt( "lookItem" );
+	idEntity *target = enemy;
+	if ( !enemy && spawnId && item.SetSpawnId( spawnId ) ) {
+		target = item.GetEntity( );
+	}
+	const bool looking = aim && target && !target->IsHidden( );
+	const bool active = aim && ( looking || state.GetInt( "lookingDebounceTime" ) > gameLocal.time );
+	if ( !active && !state.FindKey( "lastHeadAngles" ) ) {
+		return ang_zero;
+	}
+	idAngles angles = ang_zero;
+	if ( active ) {
+		if ( looking ) {
+			const idVec3 point = enemy ? enemy->GetEyePosition( ) : target->GetPhysics( )->GetOrigin( );
+			angles = ( point - player.GetEyePosition( ) ).ToAngles( ) - player.viewAngles;
+			angles.Normalize180( );
+			angles.pitch = idMath::ClampFloat( -50, 50, angles.pitch );
+			angles.yaw = idMath::ClampFloat( -70, 70, angles.yaw );
+			angles.roll = 0;
+			state.SetInt( "lookingDebounceTime", gameLocal.time + 1000 );
+		}
+		// CG_UpdateLookAngles eases back for one second after losing the target.
+		// Update once per simulation command, independent of render interpolation.
+		const idAngles prior = state.GetAngles( "lastHeadAngles", "0 0 0" );
+		angles = prior + ( angles - prior ) * ( enemy ? 0.3f : 0.15f );
+		state.SetAngles( "lastHeadAngles", angles );
+		angles.pitch = idMath::ClampFloat( -25, 50, angles.pitch );
+		angles.yaw = idMath::ClampFloat( -55, 50, angles.yaw );
+	} else {
+		state.Delete( "lastHeadAngles" );
+		state.Delete( "lookingDebounceTime" );
+	}
+	idAnimator &animator = *player.GetAnimator( );
+	const char *const names[] = { "cervical", "cranium" };
+	for ( int i = 0; i < 2; ++i ) {
+		const jointHandle_t joint = animator.GetJointHandle( names[ i ] );
+		if ( joint == INVALID_JOINT ) {
+			continue;
+		}
+		if ( active ) {
+			const idAngles turn( angles.pitch * ( i ? 0.4f : 0.2f ), 0, angles.yaw * ( i ? 0.6f : 0.3f ) );
+			animator.SetJointAxis( joint, JOINTMOD_LOCAL, turn.ToMat3( ) );
+		} else {
+			animator.ClearJoint( joint );
+		}
+	}
+	return angles;
+}
+
+void BlendLookTorso( idAngles &adjustment, const idAngles &gaze ) {
+	if ( gaze != ang_zero ) {
+		adjustment.pitch = LookTorsoAngle( adjustment.pitch, gaze.pitch * 0.4f );
+		adjustment.roll = LookTorsoAngle( adjustment.roll, gaze.yaw * 0.1f );
+	}
+}
+}

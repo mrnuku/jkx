@@ -32,6 +32,7 @@
 #include "Pickup.h"
 #include "Charge.h"
 #include "Roll.h"
+#include "../jk3mp/Knockdown.h"
 #include "../jk3mp/Wall.h"
 #include "../movement/Wall.h"
 #include "MovementSpeed.h"
@@ -671,8 +672,22 @@ void jkxMultiplayerPlayer::SaberClash( const idVec3 &point ) {
 #include "../jk3mp/DuelTeam.inl"
 #include "../jk2mp/ForceRegen.h"
 #include "../jk3mp/ForceRegen.h"
+#include "Pose.inl"
 
 bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_LOOK_TARGET ) {
+		if ( GetGameTitle( ) == jkx::GAME_JK3 && msg.GetRemainingReadBits( ) == 96 ) {
+			// This can precede either actor's first snapshot. Resolve only
+			// once both lifetimes and the target's slot generation match.
+			const int life		 = msg.ReadLong( );
+			const int spawn		 = msg.ReadLong( );
+			const int targetLife = msg.ReadLong( );
+			if ( life >= predicted.life && life >= lookTarget.life ) {
+				lookTarget = { life, spawn, targetLife };
+			}
+		}
+		return true;
+	}
 	if ( event == EVENT_LOAD_DEFERRED ) {
 		if ( msg.GetRemainingReadBits( ) == 0 ) {
 			LoadDeferredPlayers( );
@@ -1244,6 +1259,10 @@ const char *jkxMultiplayerPlayer::JumpPose( int &start, bool &legsOnly, int &ble
 		jumpPose.until = spawnArgs.GetInt( "roll_until" );
 		start		   = jumpPose.start;
 		legsOnly	   = false;
+		if ( GetGameTitle( ) == jkx::GAME_JK3 && predicted.jumpLegsOnly ) {
+			blend = 0;
+			return jkx::RollGetupClipMP( jumpPose.move, true );
+		}
 		blend		   = 150;
 		return jkx::JumpClip( jumpPose.move );
 	}
@@ -2021,7 +2040,7 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 	if ( predicted.style.saberCycleQueue && !SaberBusy( ) ) {
 		predicted.style.Update( false );
 	}
-	if ( jkx::KnockedDown( predicted.hand ) ) {
+	if ( !academy && jkx::KnockedDown( predicted.hand ) ) {
 		const jkx::handExtend_t previous = predicted.hand;
 		const int rise = jkx::UpdateKnockdown( predicted.hand, predicted.handUntil, gameLocal.time, cmd.upmove,
 											   ForceRank( "force_jump_level" ) );
@@ -2780,6 +2799,39 @@ void jkxMultiplayerPlayer::AdjustClientSpeed( float &speed, float &crouchSpeed )
 	const idPhysics_Player &physics	 = *static_cast<idPhysics_Player *>( GetPlayerPhysics( ) );
 	const bool				grounded = physics.HasWalkableSupport( );
 	jkx::speedMP_t			movement{ academy, gameLocal.serverInfo.GetInt( "g_speed", "250" ) };
+	// Academy can recover into a roll immediately. Read the original
+	// command before UpdateRoll replaces it and BeginMove locks input.
+	if ( academy && jkx::KnockedDown( predicted.hand ) && !gameLocal.mpGame.ArenaCampaignLocksPlayers( ) &&
+		 ( !gameLocal.isClient || IsLocalClient( ) ) && gameLocal.time > predicted.handUntil ) {
+		const jkx::handExtend_t previous  = predicted.hand;
+		const jkx::jumpMove_t	direction = jkx::SpecialRollGetupMP( usercmd.forwardmove, usercmd.rightmove );
+		const char			   *clip	  = jkx::RollGetupClipMP( direction, true );
+		const bool				rolled	  = jkx::ProneMP( previous ) && clip && animator.GetAnim( clip );
+		const int				rise =
+			jkx::UpdateKnockdownJK3MP( predicted.hand, predicted.handUntil, gameLocal.time, usercmd.upmove, rolled );
+		if ( rolled ) {
+			predicted.jumpMove	   = direction;
+			predicted.jumpMoveTime = gameLocal.time;
+			predicted.jumpLegsOnly = true;
+			predicted.jumping	   = false;
+			predicted.levitating   = false;
+			stepCycle			   = 0;
+		}
+		if ( rise ) {
+			idVec3 velocity = physics.GetLinearVelocity( );
+			velocity.z		= rise;
+			GetPlayerPhysics( )->SetLinearVelocity( velocity );
+		}
+		if ( gameLocal.isServer && ( rolled || rise ) ) {
+			StartSound( "snd_jump", SND_CHANNEL_VOICE, 0, true, NULL );
+		} else if ( gameLocal.isServer && predicted.hand == jkx::handExtend_t::ForceGetup ) {
+			StartSoundShader( declManager->FindSound( "jkx/jk2/force/jump" ), SND_CHANNEL_BODY, 0, true, NULL );
+		}
+		if ( previous != predicted.hand && d_predictionLog.GetBool( ) && gameLocal.isNewFrame ) {
+			gameLocal.Printf( "JKX_GETUP slot=%d time=%d until=%d rise=%d roll=%s\n", entityNumber, gameLocal.time,
+							  predicted.handUntil, rise, rolled ? clip : "-" );
+		}
+	}
 	if ( jkx::KnockedDown( predicted.hand ) ) {
 		movement.speed = 0.0f;
 	}
@@ -2841,7 +2893,10 @@ bool jkxMultiplayerPlayer::UpdateRoll( jkx::speedMP_t &movement ) {
 		return false;
 	}
 	const int elapsed	= gameLocal.time - predicted.jumpMoveTime;
-	const int remaining = JumpLegDuration( JumpMoveLengthMP( animator, move ) ) - elapsed;
+	const char *getup	  = movement.academy ? jkx::RollGetupClipMP( move, predicted.jumpLegsOnly ) : NULL;
+	const int	duration  = getup ? jkx::NominalAnimLength( animator, animator.GetAnim( getup ) )
+								  : JumpLegDuration( JumpMoveLengthMP( animator, move ) );
+	const int	remaining = duration - elapsed;
 	if ( remaining <= 0 || elapsed < 0 || jkx::KnockedDown( predicted.hand ) || predicted.lifted ) {
 		predicted.jumpMove = jkx::jumpMove_t::None;
 		spawnArgs.Delete( "roll_until" );
@@ -2853,7 +2908,8 @@ bool jkxMultiplayerPlayer::UpdateRoll( jkx::speedMP_t &movement ) {
 		spawnArgs.SetInt( "roll_until", deadline );
 		spawnArgs.SetInt( "roll_direction", int( move ) - int( jkx::jumpMove_t::RollForward ) );
 	}
-	const jkx::rollCommandMP_t cmd = jkx::CmdForRollMP( movement.academy, move, remaining, movement.speed );
+	const jkx::rollCommandMP_t cmd = getup ? jkx::RollGetupCommandMP( getup, remaining, duration, movement.speed )
+										   : jkx::CmdForRollMP( movement.academy, move, remaining, movement.speed );
 	if ( cmd.force ) {
 		usercmd.forwardmove = cmd.forward;
 		usercmd.rightmove	= cmd.right;
@@ -3443,6 +3499,9 @@ const char *jkxMultiplayerPlayer::ForceHandPose( ) const {
 		}
 		return hold == jkx::forceHoldMP_t::TwoHandedLightning ? "BOTH_FORCE_2HANDEDLIGHTNING_HOLD"
 															  : "BOTH_FORCELIGHTNING_HOLD";
+	}
+	if ( GetGameTitle( ) == jkx::GAME_JK3 && jkx::ProneMP( predicted.hand ) ) {
+		return "BOTH_KNOCKDOWN1";
 	}
 	if ( predicted.handUntil < now || ( predicted.handUntil == now && !jkx::KnockedDown( predicted.hand ) ) ) {
 		return NULL;

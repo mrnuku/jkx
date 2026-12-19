@@ -24123,6 +24123,12 @@ static void ExportJK2PlayerSaber( const char *base ) {
 	common->Warning( "jkxQ3Convert: player saber export failed; incomplete owned outputs removed" );
 }
 
+// WP_SaberPositionUpdate and CG_RunLerpFrame animate the upper lumbar
+// subtree in Outcast MP. Academy and both campaigns split one joint lower.
+static const char playerChannelsJK2MP[] = "channel torso ( *upper_lumbar *Motion -*face )\n"
+										  "channel legs ( *origin -*upper_lumbar -*Motion -*face )\n"
+										  "channel head ( *face )\n";
+
 // Outcast MP cg_players.c uses leg animation thresholds instead of SP's
 // actor animsounds.cfg. Names in the Raven enum ranges may have no frames
 // in the shipped animation table. Only bind thresholds the clip can cross.
@@ -24190,6 +24196,10 @@ static bool AppendJK2MultiplayerFootsteps( idStr &definition, const idDict &path
 		return false;
 	}
 	definition += "model kyle_mp_model\n{\ninherit kyle_saber_style_model\n";
+	// Rebind the same mesh so the inherited campaign channel assignments
+	// are cleared before idDeclModelDef parses the multiplayer boundary.
+	definition += "mesh models/jk2/kyle_gameplay.md5mesh\n";
+	definition += playerChannelsJK2MP;
 	definition += va( "anim BOTH_ENGAGETAUNT \"%s\"\n", taunt );
 	if ( !AppendJK2FootstepClips( definition, paths, steps ) ) {
 		return false;
@@ -26270,9 +26280,7 @@ static bool ExportBotBody( const char *base, const idDict &entry, idStr &definit
 		models.Append( stem );
 		definitions += va( "model %s_model\n{\ninherit %s\nmesh %s\n", stem.c_str( ),
 						   academy ? "jaden_model" : "kyle_mp_model", mesh.c_str( ) );
-		definitions +=
-			academy ? playerChannels
-					: "channel torso ( *lower_lumbar *Motion )\nchannel legs ( *origin -*lower_lumbar -*Motion )\n";
+		definitions += academy ? playerChannels : playerChannelsJK2MP;
 		definitions += "}\n";
 	}
 	// Team skins share the original player definition and voice profile.
@@ -26603,6 +26611,9 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 			}
 			if ( stem == "jk2mp_models" || stem == "jk2mp_team_models" ) {
 				definition.Replace( "inherit kyle_saber_style_model\n", "inherit kyle_mp_model\n" );
+				definition.Replace(
+					"channel torso ( *lower_lumbar *Motion )\nchannel legs ( *origin -*lower_lumbar -*Motion )\n",
+					playerChannelsJK2MP );
 				PublishGeneratedFile( output, definition, definition.Length( ) );
 				return;
 			}

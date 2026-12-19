@@ -18,6 +18,7 @@
 #include "../sp/MovementSpeed.h"
 #include "../sp/script/ScriptAnimation.h"
 #include "../sp/LookEnemy.h"
+#include "../sp/Look.h"
 #include "LooseSaber.h"
 #include "../mp/Animation.h"
 #include "../mp/Player.h"
@@ -69,7 +70,9 @@ static idActor *SaberLookEnemy( idPlayer &player, const idVec3 &origin, const id
 		}
 		const idVec3 point	   = jkx::OutcastActorOrigin( actor );
 		idVec3		 direction = point - origin;
-		if ( actor.health <= 0 && ( ( player.usercmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) ||
+		if ( actor.health <= 0 && ( !jkx::LookAtCorpse( player.GetGameTitle( ) == jkx::GAME_JK3,
+														player.usercmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ),
+														player.usercmd.flags & UCF_SABER_BLOCK ) ||
 									!ValidLookCorpse( actor, direction, forward ) ) ) {
 			continue;
 		}
@@ -119,6 +122,8 @@ static bool KeepLookEnemy( idPlayer &player, idActor &enemy, const idVec3 &origi
 	return player.CanSeeFrom( eye, point, false ) || player.CanSeeFrom( eye, &enemy, false );
 }
 
+static idItem *FindLookItem( idPlayer &player, const idVec3 &origin, const idVec3 &forward );
+
 static void UpdatePlayerLookEnemy( idPlayer &player, bool paired, bool backstab ) {
 	if ( paired ) {
 		player.spawnArgs.SetInt( "lookTargetClearTime", gameLocal.time + 1000 );
@@ -141,10 +146,21 @@ static void UpdatePlayerLookEnemy( idPlayer &player, bool paired, bool backstab 
 		}
 	}
 	if ( next ) {
+		player.spawnArgs.Delete( "lookItem" );
 		player.spawnArgs.SetInt( "lookEnemy", gameLocal.GetSpawnId( next ) );
 		player.spawnArgs.SetInt( "lookTargetClearTime", gameLocal.time + 1000 );
 	} else {
 		player.spawnArgs.Delete( "lookEnemy" );
+		// A pickup can attract the head but must never become a combat target.
+		idItem	 *item	 = FindLookItem( player, origin, forward );
+		const int target = item ? gameLocal.GetSpawnId( item ) : 0;
+		if ( previous || target != player.spawnArgs.GetInt( "lookItem" ) ) {
+			player.spawnArgs.SetInt( "lookItem", target );
+			player.spawnArgs.SetInt( "lookTargetClearTime", gameLocal.time + 1000 );
+			if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
+				gameLocal.Printf( "PLAYER_LOOK_ITEM t=%d item=%s\n", gameLocal.time, item ? item->GetName( ) : "none" );
+			}
+		}
 	}
 	if ( next != previous && cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
 		gameLocal.Printf( "SABER_LOOK t=%d old=%s new=%s\n", gameLocal.time, previous ? previous->GetName( ) : "none",
@@ -527,6 +543,7 @@ static idVec3 PlayerThrowForward( const idPlayer &player ) {
 }
 
 #include "SaberEquipment.h"
+#include "../sp/Look.inl"
 #include "../jk3sp/weapon/Saber.inl"
 
 namespace jkx {

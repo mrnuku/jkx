@@ -95,6 +95,13 @@ def refresh(retail: Path, q4: Path) -> None:
             expected = "channel head ( *face )"
             if name == "cinematic2_actors" and (text.count("frame 7 footstep") != 4 or text.count("frame 21 footstep") != 4):
                 raise RuntimeError(f"Missing Outcast cinematic step commands in {relative}")
+        if name.startswith("jk2mp_") or name == "saber_styles":
+            channels = ("channel torso ( *upper_lumbar *Motion -*face )\n"
+                        "channel legs ( *origin -*upper_lumbar -*Motion -*face )\n"
+                        "channel head ( *face )\n")
+            count = 1 if name == "saber_styles" else text.count("inherit kyle_mp_model\n")
+            if not count or text.count(channels) != count:
+                raise RuntimeError(f"Missing Outcast MP upper lumbar bindings in {relative}")
         if name in faces:
             tokens = ["channel head ( *face )", *(f"anim FACE_{pose} " for pose in
                       ("TALK1", "TALK2", "TALK3", "TALK4", "DEAD", "ALERT", "FROWN", "SMILE"))]

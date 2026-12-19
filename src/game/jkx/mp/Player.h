@@ -2,6 +2,7 @@
 #include "../gamesys/Taunt.h"
 #include "BoltPrediction.h"
 #include "Animation.h"
+#include "Pose.h"
 #include "MovementSpeed.h"
 #include "DeathPose.h"
 #include "../jk3mp/Idle.h"
@@ -112,6 +113,9 @@ public:
 	}
 
 	bool WriteInitialIdlePoseJK3( idBitMsg &msg );
+	bool WriteInitialLookJK3( idBitMsg &msg );
+	bool CorrectMotionMP( );
+	void ApplyBodyPoseMP( bool aim, const idAngles &correction, float legTurn, int direction );
 	bool WriteInitialSpeedJumpJK2( idBitMsg &msg );
 	bool KeepSpeedJumpTorso( const char *clip );
 	const char *CheckClientIdleJK3( const char *legs, bool busy, bool melee, int &start );
@@ -446,8 +450,20 @@ private:
 		EVENT_LOAD_DEFERRED,
 		EVENT_DUEL_TAUNT,
 		EVENT_IDLE_POSE,
-		EVENT_SPEED_JUMP
+		EVENT_SPEED_JUMP,
+		EVENT_LOOK_TARGET
 	};
+
+	jkx::lookTargetJK3MP_t lookTarget;
+	int					   lookTime	 = 0;
+	int					   poseLife	 = 0;
+	int					   poseFrame = -1;
+	idAngles			   lastHeadAngles{ 0, 0, 0 };
+	jkx::torsoPitchJK2MP_t torsoPitch;
+	jkxMultiplayerPlayer *FindLookTargetJK3( );
+	jkxMultiplayerPlayer *LookTargetJK3( ) const;
+	void UpdateLookTargetJK3( bool aim );
+	void WriteLookTargetJK3( idBitMsg &msg ) const;
 
 	jkx::idlePoseJK3MP_t idlePose;
 	idAngles			 idleViewAngles{ 0, 0, 0 };

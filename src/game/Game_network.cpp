@@ -748,10 +748,14 @@ void idGameLocal::ServerWriteInitialReliableMessages( int clientNum ) {
 		// the actor's current arena needs its unfinished pose admission.
 		if ( clientNum >= 0 && clientNum < MAX_CLIENTS && entities[ clientNum ] &&
 			 entities[ i ]->IsType( jkxMultiplayerPlayer::Type ) &&
-			 entities[ i ]->GetInstance( ) == entities[ clientNum ]->GetInstance( ) &&
-			 ( static_cast<jkxMultiplayerPlayer *>( entities[ i ] )->WriteInitialIdlePoseJK3( outMsg ) ||
-			   static_cast<jkxMultiplayerPlayer *>( entities[ i ] )->WriteInitialSpeedJumpJK2( outMsg ) ) ) {
-			networkSystem->ServerSendReliableMessage( clientNum, outMsg );
+			 entities[ i ]->GetInstance( ) == entities[ clientNum ]->GetInstance( ) ) {
+			jkxMultiplayerPlayer *actor = static_cast<jkxMultiplayerPlayer *>( entities[ i ] );
+			if ( actor->WriteInitialIdlePoseJK3( outMsg ) || actor->WriteInitialSpeedJumpJK2( outMsg ) ) {
+				networkSystem->ServerSendReliableMessage( clientNum, outMsg );
+			}
+			if ( actor->WriteInitialLookJK3( outMsg ) ) {
+				networkSystem->ServerSendReliableMessage( clientNum, outMsg );
+			}
 		}
 	}
 
