@@ -6478,3 +6478,5 @@ In both MP releases PM_GroundTrace calls PM_CrashLand on arrival from the air be
 ### Academy offhand during flight
 
 Raven d71d53e and OpenJK CG_Player start the held hilt loop at index one during a primary throw. JKX b7a44998d and 684836edd cleared additional blades and skipped hand interpolation for the entire flight. For a live Academy multiplayer dual wielder, the left hand now keeps the secondary hilt, its active blade mask, interpolated pose and hum during outbound and return. The primary flight still owns attacks. Clearing the offhand history prevents a catch from sweeping across the entire flight. No extra snapshot data is needed. A remote limb loss still needs a replicated limb state.
+
+The first two-client throw on 511761BFC530 recorded all primary transitions but only 70 outbound hand samples on client1. No return sample appeared. The next probe reads the same handles immediately after ReadHeldMove as well as Think because a snapshot can advance the flight before the next new command. Both phases and both handles remain mandatory.

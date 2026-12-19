@@ -86,6 +86,7 @@ private:
 	void ReleaseGuidingPose( );
 	void RunThrownSaber( );
 	void PresentNetworkFlight( );
+	void TraceOffhand( const char *source, int time ) const;
 	void PresentNetworkGuard( );
 	void ClearNetworkGuard( );
 	int					 guardPose	  = 0;

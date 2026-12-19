@@ -740,11 +740,9 @@ void jkxWeaponSaber::Think( ) {
 				jkx::SaberBladeLengthAt( travelLength, bladeExtending, gameLocal.time - travelStart, travelDuration ) /
 				jkx::SABER_BLADE_LENGTH;
 			PresentAdditionalBlades( extension, firstPerson ? owner->entityNumber + 1 : 0 );
-			if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
-				gameLocal.Printf( "JKX_OFFHAND slot=%d phase=%d hilt=%d blade=%d\n", owner->entityNumber, int( flight ),
-								  offhandHandle >= 0,
-								  additionalBlades[ 1 ][ 0 ] && additionalBlades[ 1 ][ 0 ]->IsVisible( ) );
-			}
+		}
+		if ( network && gameLocal.isNewFrame ) {
+			TraceOffhand( "tick", gameLocal.time );
 		}
 		if ( !network ) {
 			RunThrownSaber( );
@@ -1443,6 +1441,16 @@ void jkxWeaponSaber::PresentNetworkGuard( ) {
 	}
 }
 
+void jkxWeaponSaber::TraceOffhand( const char *source, int time ) const {
+	if ( flight == FLIGHT_HELD || owner->GetGameTitle( ) != jkx::GAME_JK3 ||
+		 !cvarSystem->GetCVarBool( "d_predictionLog" ) || !jkx::EquippedSaber( owner, 2 ) ) {
+		return;
+	}
+	const jkxSaberPresentation *blade = additionalBlades[ 1 ][ 0 ];
+	gameLocal.Printf( "JKX_OFFHAND slot=%d phase=%d hilt=%d blade=%d source=%s time=%d\n", owner->entityNumber,
+					  int( flight ), offhandHandle >= 0, blade && blade->IsVisible( ), source, time );
+}
+
 void jkxWeaponSaber::PresentNetworkFlight( ) {
 	jkx::saberFlight_t state = static_cast<jkxMultiplayerPlayer *>( owner )->SaberFlight( );
 	// If the first sample after outbound is already caught, interpolate the
@@ -1703,6 +1711,10 @@ void jkxWeaponSaber::ReadHeldMove( jkxWeaponSaber *saber, const idBitMsgDelta &m
 	// local input tick. Bind its world pose here just like the held move below.
 	if ( !saber->owner->IsLocalClient( ) && saber->owner->IsType( jkxMultiplayerPlayer::Type ) ) {
 		saber->PresentNetworkFlight( );
+		// A remote return and catch can both arrive before the next
+		// Think. Inspect the retained render handles without resampling
+		// the owner's left hand on the snapshot clock.
+		saber->TraceOffhand( "snapshot", snapshotTime );
 	}
 	if ( saber->flight != FLIGHT_HELD ) {
 		return;
