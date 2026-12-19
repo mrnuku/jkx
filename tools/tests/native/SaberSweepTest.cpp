@@ -425,6 +425,12 @@ int main( ) {
 		 !jkx::RollPathClear( true, true, false, false ) ) {
 		return 1;
 	}
+	if ( jkx::CanFlipOnAscent( "BOTH_FLIP_R", false ) || jkx::CanFlipOnAscent( "BOTH_FLIP_B", true ) ||
+		 jkx::CanFlipOnAscent( "BOTH_ALORA_FLIP_2", true ) || !jkx::CanFlipOnAscent( "BOTH_JUMP1", false ) ||
+		 !jkx::CanFlipOnAscent( "BOTH_JUMPBACK1", true ) || !jkx::HoldAirKickJK3( "BOTH_A7_KICK_F_AIR", 1 ) ||
+		 jkx::HoldAirKickJK3( "BOTH_A7_KICK_F_AIR", 0 ) || jkx::HoldAirKickJK3( "BOTH_A7_KICK_F", 1 ) ) {
+		return 1;
+	}
 	if ( !jkx::GroundKickJK3( "BOTH_A7_KICK_BF" ) || !jkx::GroundKickJK3( "BOTH_A7_HILT" ) ||
 		 jkx::GroundKickJK3( "BOTH_A7_KICK_F_AIR" ) || !jkx::GroundKickJK3( "BOTH_GETUP_BROLL_B" ) ||
 		 jkx::GroundKickJK3( "BOTH_GETUP_BROLL_L" ) || jkx::SpecialJumpJK3( "BOTH_FLIP_B" ) ||

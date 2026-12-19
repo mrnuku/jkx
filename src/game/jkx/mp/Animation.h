@@ -298,6 +298,28 @@ constexpr int JumpLegHoldMP( int duration, bool speedAdmission ) {
 	return speedAdmission ? static_cast<int>( duration / 1.7 ) : duration;
 }
 
+// Both versions of PM_CheckJump use the FORCELAND clips, despite
+// still climbing. PM_CrashLand chooses a separate pose at touchdown.
+constexpr const char *AirLandClipMP( jumpMove_t move ) {
+	switch ( move ) {
+		case jumpMove_t::ForceForward:
+			return "BOTH_FORCELAND1";
+		case jumpMove_t::ForceBack:
+			return "BOTH_FORCELANDBACK1";
+		case jumpMove_t::ForceLeft:
+			return "BOTH_FORCELANDLEFT1";
+		case jumpMove_t::ForceRight:
+			return "BOTH_FORCELANDRIGHT1";
+		default:
+			return nullptr;
+	}
+}
+
+constexpr bool ExtendingJumpMP( int rank, float height, float speed, bool held, int power ) {
+	return rank >= 1 && rank <= 3 && height > jumpHeightsMP[ 0 ] && height < jumpHeightsMP[ rank ] && speed > 0 &&
+		   held && power > 0;
+}
+
 // Animation ownership only. Touchdown clears movement prediction immediately,
 // but PM_ForceLegsAnim cannot replace a live special jump with a normal landing.
 struct jumpPoseMP_t {
@@ -310,6 +332,7 @@ struct jumpPoseMP_t {
 	bool		airborne  = false;
 	bool		backwards = false;
 	landingMP_t landing	  = landingMP_t::None;
+	int			airLandStart = 0;
 
 	bool Active( int now ) const {
 		return move != jumpMove_t::None && start <= now && now < until;
@@ -320,6 +343,11 @@ struct jumpPoseMP_t {
 			backwards = back;
 			inAirAnim = false;
 		}
+		if ( airLandStart && airborne && move == request && start == time ) {
+			inAirAnim = inAirAnim || clearBelow;
+			return;
+		}
+		airLandStart = 0;
 		airborne  = true;
 		landing	  = landingMP_t::None;
 		landed	  = false;
@@ -330,12 +358,26 @@ struct jumpPoseMP_t {
 		legsOnly  = legs;
 	}
 
+	bool BeginAirLand( int now, int duration, bool extending, bool ownsLegs, bool weaponBusy ) {
+		if ( !airborne || airLandStart || !AirLandClipMP( move ) || until <= start || now < until || !extending ||
+			 !ownsLegs || duration <= 0 ) {
+			return false;
+		}
+		// Keep the request and its original stamp for snapshot identity. The
+		// second pose owns a new hold and samples weaponTime again.
+		airLandStart = now;
+		until		 = now + duration;
+		legsOnly	 = weaponBusy;
+		return true;
+	}
+
 	bool BeginLanding( int now, landingMP_t request, int duration, bool both, bool saberSpecial ) {
 		if ( !airborne || request == landingMP_t::None || duration <= 0 ) {
 			return false;
 		}
 		// PM_CrashLand writes TIMER_LAND after the initial Force hold only
 		// if the descent passed the clearance test and no special owns it.
+		airLandStart = 0;
 		landing	 = request;
 		move	 = jumpMove_t::None;
 		airborne = false;

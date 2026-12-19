@@ -143,6 +143,13 @@ constexpr bool CheckStandingHull( gameVariant_t variant, bool tuckFeet ) {
 	return MultiplayerBounds( variant ) || tuckFeet;
 }
 
+// All four PM_CheckDuck paths keep the short hull if standing would
+// overlap a ceiling. PM_WalkMove still tries the jump before applying
+// duck speed. Forced poses and room-scale crouching remain distinct.
+constexpr bool CrouchedJump( gameVariant_t variant, playerPosture_t posture, bool vrCrouch ) {
+	return variant != gameVariant_t::NONE && posture == playerPosture_t::Free && !vrCrouch;
+}
+
 // PM_FLOAT takes away movement input, but PM_CheckDuck still runs before flight.
 // Q4 uses the same movement mode for Grip and for spectators without a body.
 constexpr bool CheckFloatingHull( gameVariant_t variant, bool spectatorMove, bool body ) {

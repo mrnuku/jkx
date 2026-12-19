@@ -78,8 +78,14 @@ static void LandFromJump( idPlayer &player, int direction ) {
 
 static void SelectRisingPose( idPlayer &player, int rank, const idVec3 &velocity, const idAngles &angles ) {
 	const usercmd_t &input = player.usercmd;
-	if ( JumpCameraAllowsFlip( player ) && !jkxWeaponSaber::RestrictsMovement( player, "no_flips" ) &&
-		 ( input.forwardmove || input.rightmove ) ) {
+	const idAnimBlend &legs	   = *player.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS );
+	const char		  *clip	   = legs.AnimFullName( );
+	const bool		   academy = player.GetGameTitle( ) == GAME_JK3;
+	if ( academy && HoldAirKickJK3( clip, legs.GetEndTime( ) - gameLocal.time ) ) {
+		return;
+	}
+	if ( CanFlipOnAscent( clip, academy ) && JumpCameraAllowsFlip( player ) &&
+		 !jkxWeaponSaber::RestrictsMovement( player, "no_flips" ) && ( input.forwardmove || input.rightmove ) ) {
 		SetJumpPose( player, jkx::DirectionalJumpClip( input.forwardmove, input.rightmove, true, true ) );
 	} else if ( rank > 1 ) {
 		const idMat3 yaw	 = idAngles( 0, angles.yaw, 0 ).ToMat3( );

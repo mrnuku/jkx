@@ -819,6 +819,15 @@ static_assert( jkx::DeadHeight( jkx::gameVariant_t::JK3MP, 20 ) == 16 );
 static_assert( jkx::DeadViewHeight( jkx::gameVariant_t::JK2MP, 10 ) == 8 );
 static_assert( jkx::DeadHeight( jkx::gameVariant_t::JK2SP, 20 ) == 20 );
 static_assert( jkx::DeadViewHeight( jkx::gameVariant_t::NONE, 10 ) == 10 );
+static_assert( jkx::CrouchedJump( jkx::gameVariant_t::JK2SP, jkx::playerPosture_t::Free, false ) );
+static_assert( jkx::CrouchedJump( jkx::gameVariant_t::JK3SP, jkx::playerPosture_t::Free, false ) );
+static_assert( jkx::CrouchedJump( jkx::gameVariant_t::JK2MP, jkx::playerPosture_t::Free, false ) );
+static_assert( jkx::CrouchedJump( jkx::gameVariant_t::JK3MP, jkx::playerPosture_t::Free, false ) );
+static_assert( !jkx::CrouchedJump( jkx::gameVariant_t::JK3SP, jkx::playerPosture_t::Free, true ) );
+static_assert( !jkx::CrouchedJump( jkx::gameVariant_t::JK3SP, jkx::playerPosture_t::Rising, false ) );
+static_assert( !jkx::CrouchedJump( jkx::gameVariant_t::JK2MP, jkx::playerPosture_t::Down, false ) );
+static_assert( !jkx::CrouchedJump( jkx::gameVariant_t::JK3MP, jkx::playerPosture_t::Rolling, false ) );
+static_assert( !jkx::CrouchedJump( jkx::gameVariant_t::NONE, jkx::playerPosture_t::Free, false ) );
 static_assert( jkx::CheckStandingHull( jkx::gameVariant_t::JK2MP, false ) );
 static_assert( jkx::CheckStandingHull( jkx::gameVariant_t::JK3MP, false ) );
 static_assert( !jkx::CheckStandingHull( jkx::gameVariant_t::JK2SP, false ) );
@@ -3542,6 +3551,29 @@ int main( ) {
 		 !drop.BeginLanding( 700, landingMP_t::Left, 200, true, false ) || drop.legsOnly || drop.until != 900 ) {
 		return 1;
 	}
+	static_assert( jkx::ExtendingJumpMP( 3, 240, 260, true, 5 ) );
+	static_assert( !jkx::ExtendingJumpMP( 3, 384, 260, true, 5 ) );
+	static_assert( !jkx::ExtendingJumpMP( 2, 192, 260, true, 5 ) );
+	static_assert( !jkx::ExtendingJumpMP( 3, 240, 0, true, 5 ) );
+	static_assert( !jkx::ExtendingJumpMP( 3, 240, 260, false, 5 ) );
+	static_assert( !jkx::ExtendingJumpMP( 3, 240, 260, true, 0 ) );
+	jkx::jumpPoseMP_t ascent;
+	ascent.Airborne( jumpMove_t::ForceForward, 100, 850, false, true );
+	if ( strcmp( jkx::AirLandClipMP( ascent.move ), "BOTH_FORCELAND1" ) ||
+		 strcmp( jkx::AirLandClipMP( jumpMove_t::ForceLeft ), "BOTH_FORCELANDLEFT1" ) ||
+		 strcmp( jkx::AirLandClipMP( jumpMove_t::ForceRight ), "BOTH_FORCELANDRIGHT1" ) ||
+		 strcmp( jkx::AirLandClipMP( jumpMove_t::ForceBack ), "BOTH_FORCELANDBACK1" ) ||
+		 jkx::AirLandClipMP( jumpMove_t::WallFlipBack ) || jkx::AirLandClipMP( jumpMove_t::AerialRight ) ||
+		 ascent.BeginAirLand( 949, 700, true, true, true ) || ascent.BeginAirLand( 950, 700, false, true, true ) ||
+		 ascent.BeginAirLand( 950, 700, true, false, true ) || !ascent.BeginAirLand( 950, 700, true, true, true ) ) {
+		return 1;
+	}
+	ascent.Airborne( jumpMove_t::ForceForward, 100, 850, false, false );
+	if ( !ascent.legsOnly || ascent.airLandStart != 950 || !ascent.Active( 1649 ) || ascent.Active( 1650 ) ||
+		 ascent.BeginAirLand( 1650, 700, true, true, false ) ||
+		 !ascent.BeginLanding( 1650, landingMP_t::Forward, 250, false, false ) || ascent.airLandStart ) {
+		return 1;
+	}
 	jkx::jumpPoseMP_t jumpPose;
 	jumpPose.Airborne( jumpMove_t::WallRunLeft, 100, 1850, false, true );
 	jumpPose.Airborne( jumpMove_t::WallRunLeft, 100, 1850, false, false );
@@ -3594,6 +3626,10 @@ int main( ) {
 			}
 		}
 	}
+	static_assert( jkx::ForceJumpZStartMP( false, -24.0f ) == -24.0f );
+	static_assert( jkx::ForceJumpZStartMP( true, -24.0f ) == -24.1f );
+	static_assert( jkx::ForceJumpZStartMP( true, 0.0f ) == 0.0f );
+	static_assert( jkx::ForceJumpZStartMP( true, -23.99f ) == -23.99f );
 	static_assert( jkx::LevitationCostMP( 1, 0 ) == 0 && jkx::LevitationCostMP( 1, 50 ) == 4 &&
 				   jkx::LevitationCostMP( 1, 100 ) == 6 && jkx::LevitationCostMP( 1, 150 ) == 8 &&
 				   jkx::LevitationCostMP( 1, 200 ) == 12 && jkx::LevitationCostMP( 1, 250 ) == 16 &&

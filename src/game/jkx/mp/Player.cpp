@@ -1223,6 +1223,14 @@ bool jkxMultiplayerPlayer::DoSlowFall( ) {
 	return duration > 0 && JumpLegDuration( duration ) - ( gameLocal.time - predicted.jumpMoveTime ) > 500;
 }
 
+static bool SpecialJumpAttackMP( rvWeapon *weapon, bool academy ) {
+	if ( !weapon || !weapon->IsType( jkxWeaponSaber::Type ) ) {
+		return false;
+	}
+	const jkx::saberMoveName_t move = static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( ).Current( );
+	return academy ? jkx::SaberInSpecialJK3MP( move ) : move >= jkx::LS_A_BACKSTAB && move <= jkx::LS_A_FLIP_SLASH;
+}
+
 const char *jkxMultiplayerPlayer::JumpPose( int &start, bool &legsOnly, int &blend ) {
 	if ( health <= 0 || spectating || noclip || predicted.rejected.jump || jkx::KnockedDown( predicted.hand ) ||
 		 legsAnim.Disabled( ) ) {
@@ -1259,12 +1267,7 @@ const char *jkxMultiplayerPlayer::JumpPose( int &start, bool &legsOnly, int &ble
 				return NULL;
 			}
 		} else if ( jumpPose.airborne ) {
-			bool special = false;
-			if ( weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
-				const jkx::saberMoveName_t move = static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( ).Current( );
-				special							= academy ? jkx::SaberInSpecialJK3MP( move )
-														  : move >= jkx::LS_A_BACKSTAB && move <= jkx::LS_A_FLIP_SLASH;
-			}
+			const bool			   special	= SpecialJumpAttackMP( weapon, academy );
 			const bool			   force	= academy && jumpPose.move >= jkx::jumpMove_t::ForceForward &&
 											  jumpPose.move <= jkx::jumpMove_t::ForceLeft &&
 											  !idStr::Icmp( current, jkx::JumpClip( jumpPose.move ) );
@@ -1297,8 +1300,40 @@ const char *jkxMultiplayerPlayer::JumpPose( int &start, bool &legsOnly, int &ble
 		const int duration = JumpMoveLengthMP( *GetAnimator( ), predicted.jumpMove );
 		jumpPose.Airborne( predicted.jumpMove, predicted.jumpMoveTime, JumpLegDuration( duration ),
 						   predicted.jumpLegsOnly, clearBelow, predicted.jumping && usercmd.forwardmove < 0 );
-		if ( !jumpPose.Active( gameLocal.time ) ) {
-			return NULL;
+		if ( jumpPose.airLandStart || !jumpPose.Active( gameLocal.time ) ) {
+			const char *clip = jkx::AirLandClipMP( jumpPose.move );
+			if ( !clip ) {
+				return NULL;
+			}
+			const char *current = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
+			if ( jumpPose.airLandStart ) {
+				if ( gameLocal.time < jumpPose.airLandStart || !jumpPose.Active( gameLocal.time ) ||
+					 idStr::Icmp( current, clip ) ) {
+					return NULL;
+				}
+			} else {
+				const idVec3 up		   = -physics.GetGravityNormal( );
+				const bool	 held	   = predicted.jumping && predicted.levitating && predicted.jumpHeld &&
+										 !physics.OnLadder( ) && physics.GetWaterLevel( ) < WATERLEVEL_WAIST &&
+										 !EventIsPosted( &EV_FallingToDeath );
+				const bool	 extending = jkx::ExtendingJumpMP(
+					ForceRank( "force_jump_level" ), physics.GetOrigin( ) * up - predicted.jumpStart,
+					physics.GetLinearVelocity( ) * up, held, predicted.forcePower );
+				const bool ownsLegs = !idStr::Icmp( current, jkx::JumpClip( jumpPose.move ) ) &&
+									  !SpecialJumpAttackMP( weapon, GetGameTitle( ) == jkx::GAME_JK3 );
+				const bool busy = weapon && ( !weapon->IsReady( ) || weapon->GetNextAttackTime( ) > gameLocal.time );
+				const bool speed =
+					GetGameTitle( ) == jkx::GAME_JK2 && jkx::SpeedActive( gameLocal.time, predicted.speedUntil );
+				const int hold =
+					jkx::JumpLegHoldMP( jkx::NominalAnimLength( animator, animator.GetAnim( clip ) ), speed );
+				if ( !jumpPose.BeginAirLand( gameLocal.time, hold, extending, ownsLegs, busy ) ) {
+					return NULL;
+				}
+			}
+			blend	 = 150;
+			start	 = jumpPose.airLandStart;
+			legsOnly = jumpPose.legsOnly;
+			return clip;
 		}
 	}
 	blend	 = jumpPose.move >= jkx::jumpMove_t::Backflip ? 0 : 150;
@@ -2541,9 +2576,10 @@ void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &ori
 	jkxMultiplayerPlayer *target = forceKickFlip.GetEntity( );
 	forceKickFlip				 = NULL;
 	if ( physics.HasJumped( ) && health > 0 && !spectating && !noclip ) {
-		predicted.jumpStart = origin * -physics.GetGravityNormal( );
+		const bool academy	= GetGameTitle( ) == jkx::GAME_JK3;
+		predicted.jumpStart = jkx::ForceJumpZStartMP( academy, origin * -physics.GetGravityNormal( ) );
 		predicted.jumping	= true;
-		if ( GetGameTitle( ) == jkx::GAME_JK3 ) {
+		if ( academy ) {
 			CheckGroundJump( physics, origin, usercmd );
 		} else if ( gameLocal.isServer && target ) {
 			ForceKickFlip( *target, physics.GetLinearVelocity( ) );

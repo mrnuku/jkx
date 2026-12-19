@@ -216,19 +216,27 @@ inline void DrainJump( int rank, float speed, int now, int &power, int &drainTim
 	}
 }
 
+// PM_SetForceJumpZStart reserves zero for a cleared jump on slopes.
+// Q4 stores the feet, 24 units below Raven's player origin. Preserve
+// Outcast's unadjusted height and Academy's direct saber launch writes.
+constexpr float ForceJumpZStartMP( bool academy, float feet ) {
+	return academy && feet == -24.0f ? feet - 0.1f : feet;
+}
+
+static constexpr float jumpHeightsMP[] = { 32, 96, 192, 384 };
+
 inline float ForceJumpVelocity( int rank, float height, float speed, bool held, int power, bool &levitating ) {
-	static const float limits[]	   = { 32, 96, 192, 384 };
 	static const float strengths[] = { 0, 420, 590, 840 };
 	// Releasing jump clears PMF_JUMP_HELD before PM_ForceJumpingUp.
 	if ( !held || rank < 1 || rank > 3 || speed <= 0 || height < 0 ) {
 		return speed;
 	}
-	if ( height >= limits[ rank ] || ( height > limits[ 0 ] && !power ) ) {
+	if ( height >= jumpHeightsMP[ rank ] || ( height > jumpHeightsMP[ 0 ] && !power ) ) {
 		return speed > normalJumpVelocity ? normalJumpVelocity : speed;
 	}
-	if ( height > limits[ 0 ] ) {
+	if ( height > jumpHeightsMP[ 0 ] ) {
 		levitating = true;
 	}
-	return normalJumpVelocity + ( limits[ rank ] - height ) / limits[ rank ] * strengths[ rank ] / 10;
+	return normalJumpVelocity + ( jumpHeightsMP[ rank ] - height ) / jumpHeightsMP[ rank ] * strengths[ rank ] / 10;
 }
 }
