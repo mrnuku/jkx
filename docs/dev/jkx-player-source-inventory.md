@@ -1774,3 +1774,7 @@ A userinfo model change previously discarded active animation blends in FreeData
 ### Forced posture
 
 The PM_CheckDuck get-up order distinguishes torso height from eye recovery. Standing get-ups test clearance with low eyes. Falls and rolls use a reduced anchored box without a voluntary airborne tuck. Both MP variants read their existing predicted knockdown state without inventing vertical commands. Academy's locked release and rolling get-up windows stay separate. Base box measurements from c4642a62d remain applicable. Release compiled. MP roll selection and transient dual-jump clearance remain separate checks.
+
+#### Same-frame lock release
+
+The first mixed-title run reached TITLE_LOCK_OK but missed TITLE_CHANNELS_OK. A queued idle state left the released locked clip visible to the next SET in the same frame. Academy now clears only the released locked blend before checking replacement. Ordinary poses and still-owned channels remain intact. Rerun pending.
