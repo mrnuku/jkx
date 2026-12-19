@@ -1786,3 +1786,9 @@ Outcast G_StandardHumanoid uses a model list and Academy checks its animation li
 ### Nominal animation duration
 
 PM_AnimLength and BG_AnimLength count every frame interval in both retail releases. OpenJK also checks invalid indices. Use the current model's validated clip and the nominal duration for the side wall-run dismount window, Academy vertical run and MP HOLD timers. A 37-frame wall run at 20 Hz has a nominal length of 1,850 ms and reaches the last pose at 1,800 ms. Native frame events remain bound to the active clip. SP rejects a missing pose before consuming resources. Academy MP random selection among available death clips remains separate. Release compiled.
+
+### Multiplayer appearance qualification
+
+With E6362F5A5E64 the server and two clients retained six layers, unchanged BOTH_RUN2 clocks and a valid weapon bind on Kyle to Morgan (73 joints) and Kyle to Tavion_new (54). F0F00F178F80 passed red Tavion and blue Morgan on all peers. Academy's four-client FFA2 run passed both custom tints including the dark-color rejection, a non-roster model and an alternate skin. Profile setup uses a pre-connect cfg for those choices after the first launch exceeded Q4's 64-command cap.
+
+CG_G2AnimEntModelLoad has an additional NPC recipient with its own model index and saber slots. No equivalent MP NPC lifecycle is present in JKX. The player model path does not exercise that branch.

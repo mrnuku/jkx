@@ -1688,17 +1688,24 @@ def academy_spawn(args):
             equipment = (("single_2", "single_3", 3, 5), ("dual_1", "single_1", 2, 1),
                          ("tavion", "dual_2", 4, 5), ("SINGLE_9", "remove", 0, 3))
             first, second, color, other = equipment[i-1] if args.academy_hilts else ("Kyle", "none", 4, 4)
+            appearance = models[i - 1][0] if args.academy_models and not (args.appearance_swap and i == 2) else "kyle"
+            connect = ["+connect", "127.0.0.1:28990"]
             if args.academy_appearances:
-                # The fourth player's almost black tint must become white in FFA.
-                settings.update(char_color_red=16, char_color_green=24, char_color_blue=4 if i == 4 else 160)
+                # Set the entire appearance before connecting without exceeding
+                # Q4's 64 startup commands. The fourth tint should become white.
+                (game / "academy_appearance.cfg").write_text(
+                    f'set model "{appearance}"\nset char_color_red 16\nset char_color_green 24\n'
+                    f'set char_color_blue {4 if i == 4 else 160}\n')
+                connect[:0] = ["+exec", "academy_appearance.cfg"]
+            else:
+                settings["model"] = appearance
             client, path = launch(args, role, dict(settings, net_port=28990+i, saber1=first, saber2=second,
                                   color1=color, color2=other, ui_name=role, ui_spectate="Play",
-                                  model=models[i - 1][0] if args.academy_models and not (args.appearance_swap and i == 2) else "kyle",
                                   forcepowers=allocations[i - 1][0], ui_team="Marine" if i % 2 else "Strogg",
                                   net_forceLatency=args.latency, net_forceJitter=args.jitter,
                                   net_forceDrop=args.drop, net_forceSeed=40708,
                                   g_autoExecAfterMapLoad="academy_spawn.cfg", g_autoExecAfterMapLoadDelayMs=500),
-                                  ["+connect", "127.0.0.1:28990"])
+                                  connect)
             jobs.append(client)
             clients.append(path)
             token = "JKX_MOVE client=0" if args.team_power and i == 1 else "ACADEMY_SPAWN_END"
