@@ -858,3 +858,7 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 - **JK2MP** · Choose team healing or Force support for a friendly in the firing line · missing. The JK3MP guard in CheckForFriendInLOF returns before selecting either team power for Outcast. Team play also bypasses the arena command controller. [Prior evidence](#reverse-bots-team-aid)
 - **JK3MP** · Choose team healing or Force support for a friendly in the firing line · partial · `src/game/jkx/mp/ai/Bot.cpp:jkxBot::CheckForFriendInLOF` · `bots.team-aid.mp.review1`. After the friendly trace, BotTeamPowerJK3 checks health at most 50 before Force at most 50 and requires energy above the rank cost. CheckForFriendInLOF submits the impulse with a one-second cooldown (ff4632a53). Raven selects a power directly and the impulse can lose arbitration. [Prior evidence](#reverse-bots-team-aid)
+
+## Bot Heal reserve
+
+Academy StandardBotAI (codemp/game/ai_main.c) checks for energy strictly above forcePowerNeeded. [UseForce](../../src/game/jkx/mp/ai/Bot.cpp "UseForce") passes the MP variant to [BotMayHeal](../../src/game/jkx/jk2mp/ai/BotTactics.h "BotMayHeal"). Below 50 health, ranks two and three can request Heal in combat. Rank one requires camping without an enemy. The shared [cost table](../../src/game/jkx/mp/ForcePowers.h "ForceHealCost") keeps Outcast at 25 and uses 65/60/50 in Academy. Native assertions distinguish exact cost from one point above.
