@@ -2194,3 +2194,7 @@ SP rejects jump during knockdown and live recovery. Both MP command paths sample
 ### MP base speed and landing stance
 
 Both MP paths take the integral base speed from replicated server settings. Outcast resets the next Speed ramp using the sum of absolute horizontal components. On touchdown both titles cancel older shots, keep same-tick shots and select the ranged weapon ready pose. JK2MP PM_WalkMove evaluates its 200-unit threshold before swimming or jumping. A velocity of (-120, -120, 0) retains the ramp. JK3MP does not use this reset. The server-only 317 speed probe checks client replay. The third jump fires during descent. PM_CrashLand restores WeaponReadyAnim before PM_Weapon, superseding the earlier idle-pistol expectation. The native Q4 server-info channel carries the setting.
+
+### Use timing and campaign lean
+
+SP spends the 250 ms Use timer even on a miss. MP uses a strict server deadline 100 ms after each attempt. Outcast consumes Use before motion and Academy after motion. Both campaigns trace a four-unit lean step up to 32. Academy keeps a stationary offset with Use and checks a third-person dodge against held poses and usable targets. Outcast eases back when lateral input ends. The campaign spawn latch waits for the first living command with primary attack released. Full restore and MP do not arm it. Existing Q4 activation routes remain responsible for supported targets. The native input probe adds Use behind its existing cheat gate. Siege dispensers, class-specific targets and jetpack activation remain dependencies.

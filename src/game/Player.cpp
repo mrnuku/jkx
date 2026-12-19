@@ -2284,7 +2284,11 @@ void idPlayer::ApplyCharacterSkin( ) {
 void idPlayer::Init( void ) {
 	jkx::ResetMovementJK3( *this );
 	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET ) {
+		spawnArgs.Delete( "useTime" );
 		spawnArgs.SetInt( "idleTime", gameLocal.time );
+		spawnArgs.Delete( "leanofs" );
+		spawnArgs.Delete( "leanStopDebounceTime" );
+		spawnArgs.Delete( "leanDodgeUntil" );
 	}
 	CancelEvents( &EV_Player_GuiltDeath );
 	spawnArgs.Delete( "guiltDeath" );
@@ -4150,6 +4154,11 @@ void idPlayer::SpawnToPoint( const idVec3 &spawn_origin, const idAngles &spawn_a
 
 	// don't allow full run speed for a bit
 	physicsObj.SetKnockBack( SPAWN_KNOCKBACK_MSEC );
+	if ( jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::TITLE_UNSET ) {
+		// The initial Think can precede the first usercmd. Restoring a full
+		// save resumes its existing input state without spawning again.
+		spawnArgs.SetBool( "spawn_attack_lock", true );
+	}
 
 	// set our respawn time and buttons so that if we're killed we don't respawn immediately
 	minRespawnTime = gameLocal.time;
@@ -6360,7 +6369,8 @@ idPlayer::FireWeapon
 void idPlayer::FireWeapon( void ) {
 	idMat3 axis;
 	idVec3 muzzle;
-	if ( IsJK2ForceWorld( ) && gameLocal.time < spawnArgs.GetInt( "roll_until" ) ) {
+	if ( IsJK2ForceWorld( ) && ( gameLocal.time < spawnArgs.GetInt( "roll_until" ) ||
+								 gameLocal.time < spawnArgs.GetInt( "leanDodgeUntil" ) ) ) {
 		return;
 	}
 
@@ -9291,6 +9301,8 @@ static idEntity *AimUseControl( idPlayer *player, idEntity *hit, const trace_t &
 	return selected;
 }
 
+#include "jkx/sp/Lean.inl"
+
 void idPlayer::UpdateWeapon( void ) {
 	if ( health <= 0 ) {
 		return;
@@ -9305,52 +9317,50 @@ void idPlayer::UpdateWeapon( void ) {
 	}
 
 	idEntity *focused = focusEnt.GetEntity( );
-	const bool usePressed = ( oldButtons & BUTTON_USE ) == 0;
-	if ( ( usercmd.buttons & BUTTON_USE ) && !g_dragEntity.GetInteger( ) && IsJK2ForceWorld( ) ) {
-		if ( !gameLocal.inCinematic ) {
+	if ( IsJK2ForceWorld( ) && gameLocal.isNewFrame && !gameLocal.inCinematic ) {
+		const int				remaining = spawnArgs.GetInt( "useTime" );
+		const bool				held	  = ( usercmd.buttons & BUTTON_USE ) && !g_dragEntity.GetInteger( );
+		const jkx::useCommand_t use		  = jkx::UseSP( remaining, gameLocal.GetMSec( ), held );
+		if ( use.remaining != remaining ) {
+			spawnArgs.SetInt( "useTime", use.remaining );
+		}
+		if ( use.emit ) {
 			trace_t		 trace;
 			const idVec3 start = GetEyePosition( );
 			const idVec3 end   = start + viewAngles.ToForward( ) * 64.0f;
 			gameLocal.TracePoint( this, trace, start, end, MASK_SHOT_BOUNDINGBOX, this );
 			idEntity *hit = trace.fraction < 1.0f ? gameLocal.entities[ trace.c.entityNum ] : NULL;
-			if ( usePressed ) {
-				idEntity *control = AimUseControl( this, hit, trace, start, end );
-				if ( control != NULL ) {
-					StartUsePose( );
-					control->ProcessEvent( &EV_Activate, this );
-					ClearFocus( );
-					return;
-				}
+			idEntity *control = AimUseControl( this, hit, trace, start, end );
+			if ( control != NULL ) {
+				StartUsePose( );
+				control->ProcessEvent( &EV_Activate, this );
+				ClearFocus( );
+				return;
 			}
 			if ( hit != NULL && hit->spawnArgs.GetBool( "floor_station" ) && !GuiActive( ) &&
 				 privateCameraView == NULL && gameLocal.GetCamera( ) == NULL ) {
-				if ( usePressed ) {
-					StartUsePose( );
-				}
+				StartUsePose( );
 				hit->ProcessEvent( &EV_Activate, this );
-				if ( usePressed ) {
-					return;
-				}
+				return;
 			}
-			if ( usePressed && hit != NULL && hit->IsType( idAI::Type ) && hit->health > 0 && !hit->IsHidden( ) &&
+			if ( hit != NULL && hit->IsType( idAI::Type ) && hit->health > 0 && !hit->IsHidden( ) &&
 				 hit->spawnArgs.GetBool( "actor_player_usable" ) &&
 				 ( hit->spawnArgs.GetBool( "actor_native_use" ) ||
 				   hit->spawnArgs.GetString( "actor_use_function" )[ 0 ] != '\0' ) ) {
 				hit->ProcessEvent( &EV_Activate, this );
 				return;
 			}
-		}
-		if ( usePressed &&
-			 ( focusType == FOCUS_VEHICLE || focusType == FOCUS_USABLE_VEHICLE || focusType == FOCUS_USABLE ) &&
-			 focused != NULL &&
-			 ( UsesCampaignSeat( focused ) || focused->spawnArgs.GetString( "security_key" )[ 0 ] != '\0' ||
-			   focused->spawnArgs.GetBool( "player_use_brush" ) ) ) {
-			if ( !UsesCampaignSeat( focused ) ) {
-				StartUsePose( );
+			if ( ( focusType == FOCUS_VEHICLE || focusType == FOCUS_USABLE_VEHICLE || focusType == FOCUS_USABLE ) &&
+				 focused != NULL &&
+				 ( UsesCampaignSeat( focused ) || focused->spawnArgs.GetString( "security_key" )[ 0 ] != '\0' ||
+				   focused->spawnArgs.GetBool( "player_use_brush" ) ) ) {
+				if ( !UsesCampaignSeat( focused ) ) {
+					StartUsePose( );
+				}
+				focused->ProcessEvent( &EV_Activate, this );
+				ClearFocus( );
+				return;
 			}
-			focused->ProcessEvent( &EV_Activate, this );
-			ClearFocus( );
-			return;
 		}
 	}
 
@@ -12976,6 +12986,7 @@ void idPlayer::EvaluateControls( int campaignLimit ) {
 		}
 		UpdateJK2ForceGrip( );
 		UpdateJK2ForceLightning( );
+		UpdateLean( );
 	}
 }
 
@@ -14399,6 +14410,19 @@ void idPlayer::Think( void ) {
 	usercmd.buttons &= ~buttonMask;
 	ApplyWeaponWheelInputMask();
 	ApplyTestInput();
+	if ( IsJK2ForceWorld( ) && spawnArgs.GetBool( "spawn_attack_lock" ) ) {
+		const bool				  attack  = ( usercmd.buttons & BUTTON_ATTACK ) && !CampaignControl( *this ).Locked( );
+		const jkx::spawnCommand_t command = jkx::SpawnCommandSP( health, attack );
+		if ( command == jkx::spawnCommand_t::Release ) {
+			spawnArgs.Delete( "spawn_attack_lock" );
+		} else if ( command == jkx::spawnCommand_t::Block && !gameLocal.inCinematic ) {
+			// PM_CheckJump and both weapon paths wait. Movement and use continue.
+			usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
+			if ( usercmd.upmove > 0 ) {
+				usercmd.upmove = 0;
+			}
+		}
+	}
 	if ( IsJK2ForceWorld( ) && spawnArgs.GetBool( "disruptor_zoom" ) &&
 		 jkx::DisruptorUnzoomSP( usercmd.forwardmove || usercmd.rightmove, usercmd.upmove,
 								 ( usercmd.buttons & BUTTON_USE ) != 0 ) ) {
@@ -14406,6 +14430,14 @@ void idPlayer::Think( void ) {
 	}
 	const jkx::campaignControl_t control = IsJK2ForceWorld( ) ? CampaignControl( *this ) : jkx::campaignControl_t{ };
 	if ( IsJK2ForceWorld( ) && !control.Locked( ) ) {
+		// ClientThink_real samples the previous offset. The disruptor may
+		// still zoom around corners while ordinary fire is suppressed.
+		if ( health > 0 && spawnArgs.GetInt( "leanofs" ) ) {
+			usercmd.buttons &= ~BUTTON_ATTACK;
+			if ( !weapon || !weapon->spawnArgs.GetBool( "disruptor" ) ) {
+				usercmd.buttons &= ~BUTTON_ZOOM;
+			}
+		}
 		if ( GetGameTitle( ) == jkx::GAME_JK3 && spawnArgs.FindKey( "anim_hold_legs_clip" ) ) {
 			UpdateTauntJK3( );
 		} else if ( GetGameTitle( ) == jkx::GAME_JK2 && spawnArgs.FindKey( "taunting" ) ) {
@@ -15293,7 +15325,8 @@ bool idPlayer::GetHeldWeaponInput( bool &alternate ) {
 	alternate = ( usercmd.buttons & BUTTON_ZOOM ) != 0;
 	return ( IsJK2ForceWorld( ) || IsType( jkxMultiplayerPlayer::GetClassType( ) ) ) &&
 		   gameLocal.time >= spawnArgs.GetInt( "roll_until" ) && health > 0 && !gameLocal.inCinematic &&
-		   !hiddenWeapon && !influenceActive && !weaponGone && !GuiActive( ) && CanFire( ) &&
+		   ( gameLocal.isMultiplayer || gameLocal.time >= spawnArgs.GetInt( "leanDodgeUntil" ) ) && !hiddenWeapon &&
+		   !influenceActive && !weaponGone && !GuiActive( ) && CanFire( ) &&
 		   !spawnArgs.GetBool( "script_player_locked" ) && GetPrivateCameraView( ) == NULL &&
 		   GetBindMaster( ) == NULL && currentWeapon == idealWeapon;
 }
@@ -16570,6 +16603,11 @@ void idPlayer::CalculateViewWeaponPos( idVec3 &origin, idMat3 &axis, const idVec
 	const idPlayer* player = gameLocal.GetLocalPlayer();
 	if (player && (this == player || player->spectating && player->spectator == this->entityNumber) ) {
 		gunpos += weapon->GetViewModelOffset();
+		if ( IsJK2ForceWorld( ) && !LeanThirdPerson( spawnArgs ) ) {
+			const int lean = spawnArgs.GetInt( "leanofs" );
+			gunpos.y += lean * 0.25f;
+			gunpos.z -= idMath::Abs( lean ) * 0.1f;
+		}
 	} else {
 		gunpos = weapon->GetViewModelOffset();
 	}
@@ -17152,8 +17190,10 @@ void idPlayer::GetViewPos( idVec3 &origin, idMat3 &axis ) const {
   		playerView.ShakeOffsets( shakeOffset, shakeAngleOffset, relBounds );
   		origin = GetEyePosition() + viewBob + shakeOffset;  		
 		angles = viewAngles + viewBobAngles + shakeAngleOffset + playerView.AngleOffset();
-
+		const int lean = IsJK2ForceWorld( ) && !LeanThirdPerson( spawnArgs ) ? spawnArgs.GetInt( "leanofs" ) : 0;
+		angles.roll += lean * 0.5f;
 		axis = angles.ToMat3() * physicsObj.GetGravityAxis();
+		origin -= axis[ 1 ] * lean;
 
 		// adjust the origin based on the camera nodal distance (eye distance from neck)
 		origin += physicsObj.GetGravityNormal() * g_viewNodalZ.GetFloat();

@@ -24,6 +24,7 @@
 #include "ForceLoadout.h"
 #include "Seeing.h"
 #include "TeamForce.h"
+#include "Use.h"
 #include "Taunt.h"
 #include "Pickup.h"
 #include "Charge.h"
@@ -47,6 +48,9 @@ static idCVar g_speed( "g_speed", "250", CVAR_GAME | CVAR_INTEGER | CVAR_SERVERI
 
 static idCVar g_forceRegenTime( "g_forceRegenTime", "200", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE | CVAR_SERVERINFO,
 								"Multiplayer Force regeneration interval in milliseconds", 1, 60000 );
+
+static idCVar g_ff_objectives( "g_ff_objectives", "0", CVAR_GAME | CVAR_BOOL | CVAR_CHEAT,
+							   "Allow interaction with friendly Siege objectives" );
 
 static idCVar g_weaponDisable( "g_weaponDisable", "0", CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO,
 							   "Multiplayer disabled weapon mask" );
@@ -409,6 +413,7 @@ static bool PrimaryHeldMP( const idPlayer &actor ) {
 }
 
 void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &angles ) {
+	useDelay = 0;
 	CancelEvents( &EV_FallingToDeath );
 	ClearBodyShot( spawnArgs );
 	weaponLanding	   = { };
@@ -1681,6 +1686,50 @@ void jkxMultiplayerPlayer::RejectFirstInput( const usercmd_t &cmd ) {
 	}
 }
 
+void jkxMultiplayerPlayer::TryUse( const usercmd_t &cmd ) {
+	const int now = gameLocal.time;
+	if ( !gameLocal.isServer || !jkx::UseReadyMP( now, useDelay, ( cmd.buttons & BUTTON_USE ) != 0 ) ) {
+		return;
+	}
+	useDelay		   = now + 100;
+	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
+	const bool siege   = academy && jkx::SiegeJK3MP( );
+	if ( siege ) {
+		const mpGameState_t state =
+			gameLocal.mpGame.GetGameState( ) ? gameLocal.mpGame.GetGameState( )->GetMPGameState( ) : INACTIVE;
+		if ( state != GAMEON && state != SUDDENDEATH ) {
+			return;
+		}
+	}
+	if ( academy ) {
+		const char *pose	= animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( );
+		const bool	holding = !idStr::Icmp( pose, "BOTH_BUTTON_HOLD" ) || !idStr::Icmp( pose, "BOTH_CONSOLE1" );
+		if ( IsInVehicle( ) || predicted.handUntil > now || predicted.gripUntil || predicted.lightningUntil ||
+			 ( !holding && ( SaberBusy( ) || ( weapon && !weapon->IsReady( ) ) ) ) ) {
+			return;
+		}
+	}
+	trace_t		 trace;
+	const idVec3 eye  = CommandEyePosition( );
+	const int	 mask = MASK_OPAQUE | MASK_SHOT_BOUNDINGBOX | CONTENTS_ITEMCLIP | CONTENTS_CORPSE;
+	gameLocal.TracePoint( this, trace, eye, eye + viewAngles.ToForward( ) * 64.0f, mask, this );
+	const int number = trace.fraction < 1.0f ? trace.c.entityNum : ENTITYNUM_NONE;
+	idEntity *target =
+		number >= ( academy ? 0 : 1 ) && number < ENTITYNUM_MAX_NORMAL ? gameLocal.entities[ number ] : NULL;
+	const int  side = team == TEAM_MARINE ? 1 : 2;
+	const bool valid =
+		target && target->GetInstance( ) == GetInstance( ) && !target->IsHidden( ) &&
+		target->RespondsTo( EV_Activate ) &&
+		jkx::ValidUseTargetMP( academy, target->fl.usable, target->spawnArgs.GetBool( "inactive" ), siege,
+							   target->spawnArgs.GetInt( "alliedTeam" ), side, g_ff_objectives.GetBool( ) );
+	if ( d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_USE slot=%d time=%d target=%d valid=%d\n", entityNumber, now, number, int( valid ) );
+	}
+	if ( valid ) {
+		target->ProcessEvent( &EV_Activate, this );
+	}
+}
+
 static bool SpinningSaberMP( const char *clip, bool academy );
 static bool SaberAttackMP( jkx::saberMoveName_t move, bool academy );
 
@@ -1768,6 +1817,10 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 		predicted.seeingUntil	 = 0;
 		predicted.speedUntil	 = 0;
 		return;
+	}
+	// Outcast traces before Pmove. Academy deliberately waits until after it.
+	if ( !academy ) {
+		TryUse( cmd );
 	}
 	const float gravity = physics.GetGravity( ).Length( );
 	if ( gravity <= 0 ) {
@@ -2350,6 +2403,9 @@ void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &ori
 		if ( health <= 0 || spectating || noclip || gameLocal.mpGame.ArenaCampaignLocksPlayers( ) ) {
 			stepCycle = 0;
 		} else {
+			if ( GetGameTitle( ) == jkx::GAME_JK3 ) {
+				TryUse( cmd );
+			}
 			if ( rolled ) {
 				stepCycle = 0;
 				StartSound( "snd_jump", SND_CHANNEL_VOICE, 0, true, NULL );

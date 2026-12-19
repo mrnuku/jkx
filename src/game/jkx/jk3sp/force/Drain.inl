@@ -76,7 +76,7 @@ bool ForceDrainJK3( idActor &caster, const idVec3 &forward, bool held ) {
 	const int  now	  = gameLocal.time;
 	const int  rank	  = args.GetInt( "force_drain_level" );
 	const bool active = ActiveRank( caster, campaignPower_t::Drain ) != 0;
-	if ( !active && ( !held || ForcePoseLockedJK3( caster ) ) ) {
+	if ( !active && ( !held || args.GetInt( "leanofs" ) || ForcePoseLockedJK3( caster ) ) ) {
 		return false;
 	}
 	if ( !AcademyForce( caster ) || rank < 1 || rank > 3 || caster.health <= 0 || gameLocal.inCinematic ||

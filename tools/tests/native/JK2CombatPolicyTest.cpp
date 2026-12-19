@@ -262,6 +262,19 @@ static_assert( jkx::BotWeaponCanLead( 3 ) == 0 );
 #include "src/game/jkx/mp/ForceLoadout.h"
 #include "src/game/jkx/mp/Armor.h"
 #include "src/game/jkx/mp/TeamForce.h"
+#include "src/game/jkx/mp/Use.h"
+
+static_assert( !jkx::UseReadyMP( 0, 0, true ) );
+static_assert( !jkx::UseReadyMP( 200, 200, true ) );
+static_assert( jkx::UseReadyMP( 201, 200, true ) );
+static_assert( !jkx::UseReadyMP( 201, 200, false ) );
+static_assert( !jkx::ValidUseTargetMP( false, false, false, false, 0, 1, false ) );
+static_assert( jkx::ValidUseTargetMP( false, true, true, false, 0, 1, false ) );
+static_assert( !jkx::ValidUseTargetMP( true, true, true, false, 0, 1, false ) );
+static_assert( !jkx::ValidUseTargetMP( true, true, false, true, 1, 1, false ) );
+static_assert( jkx::ValidUseTargetMP( true, true, false, true, 2, 1, false ) );
+static_assert( jkx::ValidUseTargetMP( true, true, false, true, 1, 1, true ) );
+
 #include "src/game/jkx/jk3mp/Pistol.h"
 #include "src/game/jkx/jk3mp/SaberContact.h"
 #include "src/game/jkx/jk3mp/DuelResult.h"
@@ -483,6 +496,7 @@ static_assert( jkx::WallRunBlockedJK3( 0.99f, -0.999f ) );
 
 #include "src/game/jkx/movement/Contacts.h"
 #include "src/game/jkx/sp/Commands.h"
+#include "src/game/jkx/sp/Lean.h"
 
 static_assert( jkx::AccelerationMP( false ) == 10.0f && jkx::AccelerationMP( true ) == 1.0f );
 static_assert( jkx::GroundDragMP( false, true, false, 6, 1 ) == 6 );
@@ -519,6 +533,10 @@ constexpr bool CheckCampaignControl( ) {
 }
 
 static_assert( CheckCampaignControl( ) );
+static_assert( jkx::SpawnCommandSP( 0, true ) == jkx::spawnCommand_t::Keep );
+static_assert( jkx::SpawnCommandSP( -1, false ) == jkx::spawnCommand_t::Keep );
+static_assert( jkx::SpawnCommandSP( 1, true ) == jkx::spawnCommand_t::Block );
+static_assert( jkx::SpawnCommandSP( 1, false ) == jkx::spawnCommand_t::Release );
 static_assert( jkx::DisruptorUnzoomSP( true, 0, false ) );
 static_assert( !jkx::DisruptorUnzoomSP( true, -127, false ) );
 static_assert( !jkx::DisruptorUnzoomSP( true, 0, true ) );
@@ -529,6 +547,39 @@ static_assert( !jkx::DisruptorToggleSP( true, 0, true, false ) );
 static_assert( jkx::DisruptorToggleSP( true, -1, true, false ) );
 static_assert( !jkx::DisruptorToggleSP( false, 0, true, true ) );
 static_assert( !jkx::DisruptorToggleSP( false, 0, false, false ) );
+
+constexpr bool CheckCampaignLean( ) {
+	using jkx::gameVariant_t;
+	const gameVariant_t campaigns[] = { gameVariant_t::JK2SP, gameVariant_t::JK3SP };
+	for ( gameVariant_t variant : campaigns ) {
+		if ( jkx::LeanOffset( variant, 0, false, true, -127, 0, -127 ) != -4 ||
+			 jkx::LeanOffset( variant, 31, false, true, 127, 0, 0 ) != 32 ||
+			 jkx::LeanOffset( variant, -32, false, true, 127, 0, 0 ) != -28 ||
+			 jkx::LeanOffset( variant, 3, false, false, 127, 0, 0 ) ||
+			 jkx::LeanOffset( variant, -8, false, true, 127, 0, 1 ) != -4 ||
+			 jkx::LeanOffset( variant, 8, false, true, 127, 1, 0 ) != 4 ||
+			 jkx::LeanOffset( variant, 0, true, true, 127, 0, 0 ) ) {
+			return false;
+		}
+	}
+	return jkx::LeanOffset( gameVariant_t::JK2SP, 24, false, true, 0, 0, 0 ) == 20 &&
+		   jkx::LeanOffset( gameVariant_t::JK3SP, 24, false, true, 0, 0, 0 ) == 24 &&
+		   !jkx::LeanOffset( gameVariant_t::JK2MP, 0, false, true, 127, 0, 0 ) &&
+		   !jkx::LeanOffset( gameVariant_t::JK3MP, 0, false, true, 127, 0, 0 );
+}
+
+static_assert( CheckCampaignLean( ) );
+static_assert( jkx::OkayToLeanJK3( true, false, false, false, false, false ) );
+static_assert( jkx::OkayToLeanJK3( true, true, true, false, false, false ) );
+static_assert( !jkx::OkayToLeanJK3( true, false, true, false, false, false ) );
+static_assert( !jkx::OkayToLeanJK3( false, true, false, false, false, false ) );
+static_assert( !jkx::OkayToLeanJK3( true, true, false, true, false, false ) );
+static_assert( !jkx::OkayToLeanJK3( true, true, false, false, true, false ) );
+static_assert( !jkx::OkayToLeanJK3( true, true, false, false, false, true ) );
+static_assert( jkx::LeanDodgeTimeJK3( 50, false, true ) == 250 );
+static_assert( jkx::LeanDodgeTimeJK3( 50, true, false ) == 100 );
+static_assert( jkx::LeanDodgeTimeJK3( 200, false, true ) == 200 );
+static_assert( jkx::LeanDirectionJK3( -1, 1 )[ 1 ] == 'L' && jkx::LeanDirectionJK3( 1, -1 )[ 0 ] == 'B' );
 
 constexpr bool CheckMovementContacts( ) {
 	jkx::movementContacts_t contacts = { };
@@ -552,6 +603,19 @@ static_assert( jkx::SolidProbeCount( jkx::gameVariant_t::JK2SP ) == 0 );
 static_assert( jkx::SolidProbeCount( jkx::gameVariant_t::JK3SP ) == 0 );
 static_assert( jkx::SolidProbeCount( jkx::gameVariant_t::JK2MP ) == 27 );
 static_assert( jkx::SolidProbeCount( jkx::gameVariant_t::JK3MP ) == 27 );
+
+constexpr bool CheckUseSP( ) {
+	const jkx::useCommand_t tap		 = jkx::UseSP( 0, 16, true );
+	const jkx::useCommand_t released = jkx::UseSP( tap.remaining, 90, false );
+	const jkx::useCommand_t early	 = jkx::UseSP( released.remaining, 159, true );
+	const jkx::useCommand_t repeat	 = jkx::UseSP( early.remaining, 1, true );
+	return tap.emit && tap.remaining == 250 && !released.emit && released.remaining == 160 && !early.emit &&
+		   early.remaining == 1 && repeat.emit && repeat.remaining == 250 &&
+		   jkx::UseSP( 250, 300, true ).remaining == 50 && !jkx::UseSP( 1, 16, false ).emit &&
+		   !jkx::UseSP( 0, 16, false ).remaining;
+}
+
+static_assert( CheckUseSP( ) );
 
 constexpr bool CheckProbeOrder( ) {
 	int index = 0;
