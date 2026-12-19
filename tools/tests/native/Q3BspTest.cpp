@@ -509,6 +509,11 @@ static void TestCollisionGeometry( ) {
 	const collisionPolicy_t opaque = CollisionPolicy( raven::CONTENTS_SOLID | raven::CONTENTS_OPAQUE );
 	const collisionPolicy_t player = CollisionPolicy( raven::CONTENTS_PLAYERCLIP );
 	const collisionPolicy_t shot   = CollisionPolicy( raven::CONTENTS_SHOTCLIP );
+	const collisionPolicy_t bot		= CollisionPolicy( raven::CONTENTS_BOTCLIP );
+	const collisionPolicy_t monster = CollisionPolicy( raven::CONTENTS_MONSTERCLIP );
+	Check( bot.restrictsBots && !bot.blocksPlayers && !bot.blocksActors && !bot.blocksShots && monster.blocksActors &&
+			   !monster.blocksPlayers && !monster.restrictsBots && !monster.blocksShots,
+		   "BOTCLIP and MONSTERCLIP must survive as distinct movement filters" );
 	Check( opaque.occludes && player.blocksPlayers && !player.blocksActors && !player.occludes,
 		   "opaque/player-clip policy changed" );
 	Check( shot.blocksShots && !shot.blocksPlayers && !shot.occludes, "shot clip promoted to solid" );
@@ -4244,11 +4249,13 @@ static void TestCollisionMap( ) {
 				NULL,
 		"helper opacity/filtered collision regression" );
 	Check( strstr( definitions, "/filtered_0\n{\nqer_editorimage textures/common/nodraw.tga\n" ) &&
-			   strstr( definitions, "/filtered_2\n{\nqer_editorimage textures/common/monster_clip.tga\n" ) &&
+			   strstr( definitions, "/filtered_2\n{\nqer_editorimage textures/common/monster_clip.tga\n"
+									"noShadows\ntranslucent\nnonsolid\nmonsterclip\n}" ) &&
 			   strstr( definitions, "/filtered_3\n{\nqer_editorimage textures/common/clip.tga\n" ) &&
 			   strstr( definitions, "/filtered_4\n{\nqer_editorimage textures/common/shotclip.tga\n" ) &&
 			   strstr( definitions, "/filtered_7\n{\nqer_editorimage textures/common/full_clip.tga\n" ) &&
-			   strstr( definitions, "/filtered_8\n{\nqer_editorimage textures/editor/aassolid.tga\n" ) &&
+			   strstr( definitions, "/filtered_8\n{\nqer_editorimage textures/editor/aassolid.tga\n"
+									"noShadows\ntranslucent\nnonsolid\naassolid\n}" ) &&
 			   strstr( definitions, "/filtered_15\n{\nqer_editorimage textures/common/full_clip.tga\n" ),
 		   "collision editor images do not distinguish clip contents" );
 	testFile_t failure;

@@ -13455,6 +13455,14 @@ void idPlayer::Move( void ) {
 		}
 	}
 
+	jkxMultiplayerPlayer *networkPlayer =
+		IsType( jkxMultiplayerPlayer::GetClassType( ) ) ? static_cast<jkxMultiplayerPlayer *>( this ) : NULL;
+	// Academy bots collide with monsterclip. Leave corpses out of that
+	// mask, as in player_die, so they cannot block a living bot.
+	const int corpseContents = networkPlayer && movement.variant == jkx::gameVariant_t::JK3MP
+								   ? CONTENTS_CORPSE
+								   : CONTENTS_CORPSE | CONTENTS_MONSTERCLIP;
+
 	// set physics variables
 	physicsObj.SetMaxStepHeight( campaign ? 18.0f : pm_stepsize.GetFloat( ) );
 	float jumpHeight	  = pm_jumpheight.GetFloat( );
@@ -13480,9 +13488,8 @@ void idPlayer::Move( void ) {
 		physicsObj.SetContents( 0 );
 		physicsObj.SetMovementType( PM_SPECTATOR );
 	} else if ( gameLocal.isMultiplayer && gameLocal.mpGame.ArenaCampaignLocksPlayers() ) {
-		physicsObj.SetContents( health <= 0
-			? CONTENTS_CORPSE | CONTENTS_MONSTERCLIP
-			: CONTENTS_BODY | ( use_combat_bbox ? CONTENTS_SOLID : 0 ) );
+		physicsObj.SetContents( health <= 0 ? corpseContents
+											: CONTENTS_BODY | ( use_combat_bbox ? CONTENTS_SOLID : 0 ) );
 		// PM_FREEZE returns from MovePlayer before gravity and before the ground
 		// trace, so freezing a player who is still falling suspends them in
 		// mid-air in a falling pose - which is exactly what the match-start shot
@@ -13490,7 +13497,7 @@ void idPlayer::Move( void ) {
 		// landed; the zeroed input below is what actually stops them acting.
 		physicsObj.SetMovementType( physicsObj.OnGround() ? PM_FREEZE : PM_NORMAL );
 	} else if ( health <= 0 ) {
-		physicsObj.SetContents( CONTENTS_CORPSE | CONTENTS_MONSTERCLIP );
+		physicsObj.SetContents( corpseContents );
 		physicsObj.SetMovementType( PM_DEAD );
 	} else if ( gameLocal.inCinematic || pfl.objectiveFailed || gameLocal.GetCamera( ) || privateCameraView ||
 				( influenceActive == INFLUENCE_LEVEL2 ) ||
@@ -13503,18 +13510,29 @@ void idPlayer::Move( void ) {
 		physicsObj.SetMovementType( PM_NORMAL );
 	}
 
-	if ( spectating || ( gameLocal.isClient && gameLocal.GetLocalPlayer() && gameLocal.GetLocalPlayer()->GetInstance() != instance ) ) {
-		physicsObj.SetClipMask( MASK_DEADSOLID );
-	} else if ( health <= 0 ) {
-		physicsObj.SetClipMask( MASK_DEADSOLID );
-	} else {
-		physicsObj.SetClipMask( MASK_PLAYERSOLID );
+	// SpectatorThink and dead clients ignore bodies even in a bot slot.
+	const bool passBodies = spectating || health <= 0 ||
+							( gameLocal.isClient && gameLocal.GetLocalPlayer( ) &&
+							  gameLocal.GetLocalPlayer( )->GetInstance( ) != instance );
+	int		   mask		  = passBodies ? MASK_DEADSOLID : MASK_PLAYERSOLID;
+	if ( networkPlayer ) {
+		// The roster entity definition is replicated. Only the server
+		// owns the bot manager, including slot reuse after disconnect.
+		const char			*identity = gameLocal.isClient ? GetEntityDefName( ) : NULL;
+		const bool			 bot	  = gameLocal.isClient ? identity && !idStr::Icmpn( identity, "player_bot_", 11 )
+														   : botManager.IsBot( entityNumber );
+		const jkx::botClip_t clip	  = jkx::BotClip( movement.variant, bot, passBodies );
+		if ( clip == jkx::botClip_t::Bot ) {
+			// The native converter preserves BOTCLIP in filtered bit 8.
+			mask |= CONTENTS_AAS_SOLID;
+		} else if ( clip == jkx::botClip_t::Monster ) {
+			mask |= CONTENTS_MONSTERCLIP;
+		}
 	}
+	physicsObj.SetClipMask( mask );
 
 	physicsObj.SetDebugLevel( g_debugMove.GetBool() );
 	usercmd_t  moveInput   = usercmd;
-	jkxMultiplayerPlayer *networkPlayer =
-		IsType( jkxMultiplayerPlayer::GetClassType( ) ) ? static_cast<jkxMultiplayerPlayer *>( this ) : NULL;
 	const bool wallRun = networkPlayer && networkPlayer->DoSlowFall( );
 	if ( networkPlayer ) {
 		networkPlayer->BeginMove( physicsObj, moveInput );
