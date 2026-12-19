@@ -1,25 +1,30 @@
-// Academy ClientUserinfoChanged and SetupGameGhoul2Model. Network userinfo
+// ClientUserinfoChanged and SetupGameGhoul2Model. Network userinfo
 // names a retail model, never a declaration or file supplied by the client.
 #include "../gamesys/Character.h"
 #include "ai/Bot.h"
 
-static idCVar modelMP( "model", "kyle", CVAR_GAME | CVAR_ARCHIVE | CVAR_USERINFO, "Academy multiplayer model" );
+static idCVar modelMP( "model", "kyle", CVAR_GAME | CVAR_ARCHIVE | CVAR_USERINFO, "Multiplayer model" );
+static idCVar teamModelMP( "team_model", "kyle", CVAR_GAME | CVAR_ARCHIVE | CVAR_USERINFO,
+						   "Outcast multiplayer team model" );
 
 static idStr PlayerBodyMP( const char *request, const char *&skin ) {
+	const bool	academy	 = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	const char *fallback = academy ? "Kyle Katarn" : "Kyle";
 	idStr	  model = request;
 	const int slash = model.Find( '/' );
-	if ( slash >= 0 ) {
+	// Outcast roster keys can include an authored skin such as Morgan/default_mp.
+	if ( slash >= 0 && ( academy || !idStr::Icmp( model.c_str( ) + slash, "/default" ) ) ) {
 		const char *suffix = model.c_str( ) + slash;
 		if ( !idStr::Icmp( suffix, "/red" ) ) {
 			skin = "red";
 		} else if ( !idStr::Icmp( suffix, "/blue" ) ) {
 			skin = "blue";
 		} else if ( idStr::Icmp( suffix, "/default" ) ) {
-			return jkxBot::PlayerDefinition( "Kyle Katarn" );
+			return jkxBot::PlayerDefinition( fallback );
 		}
 		model.CapLength( slash );
 	}
-	const idDict *roster = gameLocal.FindEntityDefDict( "jk3mp_roster", false );
+	const idDict *roster = gameLocal.FindEntityDefDict( academy ? "jk3mp_roster" : "jk2mp_roster", false );
 	if ( roster ) {
 		for ( int i = 0; i < roster->GetInt( "count" ); ++i ) {
 			const char	 *name	  = roster->GetString( va( "bot%d", i ) );
@@ -30,16 +35,18 @@ static idStr PlayerBodyMP( const char *request, const char *&skin ) {
 		}
 	}
 	skin = NULL;
-	return jkxBot::PlayerDefinition( "Kyle Katarn" );
+	return jkxBot::PlayerDefinition( fallback );
 }
 
 void jkxMultiplayerPlayer::SetupGameModelMP( ) {
-	if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP ) {
+	const jkx::gameVariant_t variant = gameLocal.GameVariant( );
+	const bool				 academy = variant == jkx::gameVariant_t::JK3MP;
+	if ( !academy && variant != jkx::gameVariant_t::JK2MP ) {
 		return;
 	}
 	const char *identity  = GetEntityDefName( );
-	const bool	rosterBot = !idStr::Icmpn( identity, "player_bot_jk3_", 15 );
-	if ( !rosterBot && idStr::Icmp( identity, "player_academy_mp" ) ) {
+	const bool	rosterBot = academy && !idStr::Icmpn( identity, "player_bot_jk3_", 15 );
+	if ( !rosterBot && idStr::Icmp( identity, jkx::MultiplayerPlayerDefinition( variant ) ) ) {
 		return;
 	}
 	const idDict		 *info	  = GetUserInfo( );
@@ -47,10 +54,13 @@ void jkxMultiplayerPlayer::SetupGameModelMP( ) {
 	if ( ( !info && !rosterBot ) || !current ) {
 		return;
 	}
+	// Outcast selects a separate model in team games. Academy keeps the
+	// player's normal model and overrides its skin with the team color.
+	const char *key	 = !academy && gameLocal.IsTeamGame( ) ? "team_model" : "model";
 	const char *skin = NULL;
-	const idStr body = rosterBot ? idStr( identity ) : PlayerBodyMP( info->GetString( "model", "kyle" ), skin );
+	const idStr body = rosterBot ? idStr( identity ) : PlayerBodyMP( info->GetString( key, "kyle" ), skin );
 	// BG_ValidateSkinForTeam overrides a requested default or opposite skin.
-	if ( gameLocal.gameType == GAME_TDM || gameLocal.gameType == GAME_CTF ) {
+	if ( academy && ( gameLocal.gameType == GAME_TDM || gameLocal.gameType == GAME_CTF ) ) {
 		if ( team == TEAM_MARINE ) {
 			skin = "red";
 		} else if ( team == TEAM_STROGG ) {
@@ -75,12 +85,12 @@ void jkxMultiplayerPlayer::SetupGameModelMP( ) {
 	const idDeclModelDef *next =
 		static_cast<const idDeclModelDef *>( declManager->FindType( DECL_MODELDEF, name, false ) );
 	if ( !voice || !next || !next->ModelHandle( ) || current->NumJoints( ) != next->NumJoints( ) ) {
-		gameLocal.Warning( "Incomplete Academy model %s", name.c_str( ) );
+		gameLocal.Warning( "Incomplete multiplayer model %s", name.c_str( ) );
 		return;
 	}
 	const int joint = jkx::IncompatibleJoint( *current, *next );
 	if ( joint >= 0 ) {
-		gameLocal.Warning( "Incompatible Academy model %s at joint %d", name.c_str( ), joint );
+		gameLocal.Warning( "Incompatible multiplayer model %s at joint %d", name.c_str( ), joint );
 		return;
 	}
 	spawnArgs.Set( "model", name );

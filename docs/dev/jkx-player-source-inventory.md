@@ -1695,3 +1695,7 @@ The pinned SP ClientUserinfoChanged copies a bounded netname. OpenJK 74f6957f ad
 P1, player.pose-bounds and player.duck. Both SP g_client.cpp defaults use half-width 16. Both MP PM_CheckDuck implementations use 15. Raven's mins Z is -24, giving standing and crouched heights of 64 and 40 relative to the feet, with eyes four units below the top. MP death gives 16 and 8. The former MP defaults were a configurable Q4 cylinder, heights 77/49/20 and live view offsets 68/32. The [movement policy](../../src/game/jkx/movement/Movement.h "PlayerHalfWidth") now keeps the JKX MP player box consistent across creation and crouch changes. Spectators keep native shape selection. Air tuck stays campaign-only. Q4 owns clearance and actual collision.
 
 Release compiled. Combat policy checks cover title/mode and dimensions. Recheck MP spawn, respawn and weapon traces during loopback. Roll-specific posture and mounted or special actor bounds remain separate.
+
+### Roster model selection
+
+Outcast MP at 85f5846 selects `team_model` for team play in ClientUserinfoChanged. Both MP titles now resolve human userinfo through their converted roster and check indexed joints before replacing the body and voice. This supersedes the earlier Academy-only human model path. Outcast keeps authored keys such as Morgan/default_mp. Academy applies team skins. Outcast team colors and arbitrary non-roster skins remain open. The batched checks cover `--outcast-models` and `--academy-skins` separately.

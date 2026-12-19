@@ -2462,7 +2462,8 @@ def run(args):
                     "waitMsec 3000\necho PREDICT_START\n_impulse1\nwaitMsec 1800\n"
                     "set in_presentationViewProbeAttack 1\nwaitMsec 350\n"
                     "set in_presentationViewProbeAttack 0\nwaitMsec 1000\necho PREDICT_END\n")
-            proc, path = launch(args, role, dict(net_port=28990+i, ui_name=role, ui_spectate="Play",
+            appearance = {"model": ("Tavion/default", "Morgan/default_mp")[i-1]} if args.outcast_models else {}
+            proc, path = launch(args, role, dict(appearance, net_port=28990+i, ui_name=role, ui_spectate="Play",
                                 d_saberBattleLog=int(args.guard == "mutual" or args.shock_respawn),
                                 net_forceLatency=args.latency, net_forceJitter=args.jitter,
                                 net_forceDrop=args.drop, net_forceSeed=40708,
@@ -2690,6 +2691,16 @@ def run(args):
         if not budgets or any(bits <= 0 or bits > cap for bits, cap in budgets):
             raise RuntimeError("Missing or oversized player state")
         print("Largest player baseline in bits (used, available)", max(budgets))
+        if args.outcast_models:
+            expected = (("mpbot_tavion_default_model", "jk2mp/voice/Tavion/death", "73"),
+                        ("mpbot_morgan_default_mp_model", "jk2mp/voice/Morgan/death", "73"))
+            for peer in (log, OUT / "client1/jkx/logs/prediction.log", OUT / "client2/jkx/logs/prediction.log"):
+                data = peer.read_text(errors="replace")
+                for slot, body in enumerate(expected):
+                    choices = re.findall(rf"JKX_PLAYER_BODY slot={slot} model=(\S+) voice=(\S+) joints=(\d+)", data)
+                    if not choices or choices[-1] != body:
+                        raise RuntimeError(f"Outcast body on {peer} slot {slot}: {choices}, wanted {body}")
+                print("Outcast bodies and voices", peer, expected)
         if args.getup:
             authority = log.read_text(errors="replace")
             defender = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
@@ -3854,6 +3865,7 @@ if __name__ == "__main__":
     scenario.add_argument("--charge", action="store_true")
     scenario.add_argument("--shock-respawn", action="store_true")
     scenario.add_argument("--respawn", action="store_true")
+    scenario.add_argument("--outcast-models", action="store_true", help="Check Outcast model and voice on both peers")
     scenario.add_argument("--reconnect", action="store_true")
     parser.add_argument("--last-alt", action="store_true", help="Request guided fire with one remaining rocket")
     parser.add_argument("--academy-restrictions", choices=("selective", "saber"))
@@ -3953,7 +3965,7 @@ if __name__ == "__main__":
         parser.error("--lunge checks unobstructed single-client movement")
     if args.sentry or args.bacta or args.aerial in ("cut", "flip") or args.rear or args.guard or args.crossing or args.getup or args.kick or args.rocket or args.disarm or args.escape or args.reciprocal or args.grip or args.lightning or args.recovery or args.trick or args.lock or args.contact or args.idle_blade or args.push or args.pull or args.throw_guard:
         args.clients = 2
-    if args.bolt_hit:
+    if args.bolt_hit or args.outcast_models:
         args.clients = 2
     if args.charge_guard:
         if args.clients != 1:
