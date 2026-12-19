@@ -5223,3 +5223,9 @@ Kejim Base requests BOTH_WALK1 on cinematic_officer4 and cinematic2_kyle. The sm
 Raven 85f5846 and OpenJK NPC_ParseParms can invoke NPC_BuildRandom through the spawn console command or a missing type. This constructs a segmented Starfleet crew member with a Kyle voice. The effective Outcast archives lack the crew parts, including garren, chakotay, paris, doctor, kim, crewfemale and crewthin. The original munroscav and imperial/raider fallback directories are also absent. OpenJK a09d4827 already changed the fallback to a mouse lower model with empty torso and head.
 
 The archive audit found no random requests among 45 BSPs and 1,356 IBI files. All four generic spawners have explicit types. Reproducing original assembly needs the missing model set. Selecting an Academy student from spawn_variants would change both the actor and the random decisions. Keep the outcome missing.
+
+### Script flag defaults at spawn
+
+Both SP releases start with SCF_CHASE_ENEMIES and SCF_LOOK_FOR_ENEMIES (85f5846 and d71d53e8, NPC_spawn.cpp, NPC_DefaultScriptFlags). JKX reads default-on policy in RangedChaseEnabled and CheckForEnemy. Outcast does not have the additional Academy table. Academy's NPC_SetMiscDefaultData applies G_ClassSetDontFlee to 37 classes and four roles, except the friendly seeker. Rax and the Destroyer receive the flag before team dispatch. OpenJK retains that ordering.
+
+[Spawn](../../src/game/jkx/ai/NPC.cpp "jkxNPC::Spawn") applies [ClassSetDontFleeJK3](../../src/game/jkx/jk3sp/ai/Spawn.h "ClassSetDontFleeJK3") only to Academy SP. Explicit no_flee wins. Event_SetActor and idEntity save/restore preserve later overrides. The Academy-specific guard in State_Trooper precedes a new disarmed fleescript request, leaving running and forced orders alone. Alert and saber responses have separate consumers. JK3MP lacks the NPC spawn path, JK2MP lacks this NPC lifecycle. The Q3 Raven text fixture checks class, team, role and override combinations.
