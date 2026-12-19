@@ -179,24 +179,39 @@ inline const char *JumpClip( jumpMove_t move ) {
 								true, flip );
 }
 
-inline void DrainJump( int rank, int now, int &power, int &drainTime ) {
+// Raven BG_ForcePowerDrain replaces every non-zero levitation charge,
+// even a Duel discount or a wall release, with the current ascent cost.
+constexpr int LevitationCostMP( int rank, float speed ) {
+	const int drain = speed > 250	? 20
+					  : speed > 200 ? 16
+					  : speed > 150 ? 12
+					  : speed > 100 ? 8
+					  : speed > 50	? 6
+					  : speed > 0	? 4
+									: 0;
+	return rank > 0 ? drain / rank : drain;
+}
+
+inline void SpendLevitationMP( int rank, float speed, int &power ) {
+	const int drain = LevitationCostMP( rank, speed );
+	power			= power >= drain ? power - drain : 0;
+}
+
+inline void DrainJump( int rank, float speed, int now, int &power, int &drainTime ) {
 	if ( drainTime < now ) {
-		power	  = power >= 5 ? power - 5 : 0;
+		SpendLevitationMP( rank, speed, power );
 		drainTime = now + ( rank >= 2 ? 300 : 200 );
 	}
 }
 
-inline float ForceJumpVelocity( int rank, float height, float speed, bool held, int now, int &power, int &drainTime,
-								bool &levitating ) {
+inline float ForceJumpVelocity( int rank, float height, float speed, bool held, int power, bool &levitating ) {
 	static const float limits[]	   = { 32, 96, 192, 384 };
 	static const float strengths[] = { 0, 420, 590, 840 };
-	if ( rank < 1 || rank > 3 || speed <= 0 || height < 0 ) {
+	// Releasing jump clears PMF_JUMP_HELD before PM_ForceJumpingUp.
+	if ( !held || rank < 1 || rank > 3 || speed <= 0 || height < 0 ) {
 		return speed;
 	}
-	if ( levitating ) {
-		DrainJump( rank, now, power, drainTime );
-	}
-	if ( height >= limits[ rank ] || ( height > limits[ 0 ] && ( !held || !power ) ) ) {
+	if ( height >= limits[ rank ] || ( height > limits[ 0 ] && !power ) ) {
 		return speed > normalJumpVelocity ? normalJumpVelocity : speed;
 	}
 	if ( height > limits[ 0 ] ) {

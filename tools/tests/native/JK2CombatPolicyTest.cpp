@@ -3219,18 +3219,34 @@ int main( ) {
 		int			power	 = 100;
 		int			deadline = 0;
 		bool		active	 = false;
-		const float speed	 = jkx::ForceJumpVelocity( rank, 33, 180, true, 100, power, deadline, active );
+		const float speed	 = jkx::ForceJumpVelocity( rank, 33, 180, true, power, active );
 		if ( active != ( rank > 0 ) || ( rank == 0 ? speed != 180 : speed <= 225 ) ) {
 			return 1;
 		}
 		if ( rank > 0 ) {
-			jkx::ForceJumpVelocity( rank, 45, speed, true, 116, power, deadline, active );
-			if ( power != 95 || deadline != ( rank == 1 ? 316 : 416 ) ||
-				 jkx::ForceJumpVelocity( rank, 60, speed, false, 132, power, deadline, active ) != 225 ||
-				 power != 95 ) {
+			jkx::DrainJump( rank, speed, 116, power, deadline );
+			const int expected = 100 - 20 / rank;
+			if ( power != expected || deadline != ( rank == 1 ? 316 : 416 ) ||
+				 jkx::ForceJumpVelocity( rank, 60, speed, false, power, active ) != speed ||
+				 jkx::ForceJumpVelocity( rank, 60, speed, true, 0, active ) != 225 ) {
+				return 1;
+			}
+			const int due = deadline;
+			jkx::DrainJump( rank, speed, due, power, deadline );
+			jkx::DrainJump( rank, -1, due + 1, power, deadline );
+			if ( power != expected || deadline != due + 1 + ( rank == 1 ? 200 : 300 ) ) {
 				return 1;
 			}
 		}
+	}
+	static_assert( jkx::LevitationCostMP( 1, 0 ) == 0 && jkx::LevitationCostMP( 1, 50 ) == 4 &&
+				   jkx::LevitationCostMP( 1, 100 ) == 6 && jkx::LevitationCostMP( 1, 150 ) == 8 &&
+				   jkx::LevitationCostMP( 1, 200 ) == 12 && jkx::LevitationCostMP( 1, 250 ) == 16 &&
+				   jkx::LevitationCostMP( 3, 420 ) == 6 && jkx::LevitationCostMP( 3, 336 ) == 6 );
+	int reserve = 5;
+	jkx::SpendLevitationMP( 3, 336, reserve );
+	if ( reserve ) {
+		return 1;
 	}
 	const int nextPacket = jk2::StationDeadline( 500, true );
 	const int done		 = jk2::StationDeadline( 500, false );

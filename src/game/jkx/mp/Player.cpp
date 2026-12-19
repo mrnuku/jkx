@@ -1943,30 +1943,32 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 		jkx::RegenerateForceJK2MP( gameLocal.time, base, blocked, boonUntil > gameLocal.time, predicted.forceRegenTime,
 								   predicted.forcePower );
 	}
-	if ( academy && UpdateWallJK3MP( physics, cmd, pressed ) ) {
-		if ( predicted.levitating ) {
-			jkx::DrainJump( ForceRank( "force_jump_level" ), gameLocal.time, predicted.forcePower,
-							predicted.jumpDrainTime );
-		}
+	const int	 rank = ForceRank( "force_jump_level" );
+	const idVec3 up	  = -physics.GetGravityNormal( );
+	// Wall adjustment precedes PM_CheckJump, while a fresh wall launch
+	// follows its periodic drain. Each charge uses the velocity at that point.
+	const bool adjusting = academy && jkx::InVerticalWallMoveMP( predicted.jumpMove );
+	const bool adjusted	 = adjusting && UpdateWallJK3MP( physics, cmd, pressed );
+	if ( predicted.levitating ) {
+		jkx::DrainJump( rank, physics.GetLinearVelocity( ) * up, gameLocal.time, predicted.forcePower,
+						predicted.jumpDrainTime );
+	}
+	if ( adjusted || ( academy && !adjusting && UpdateWallJK3MP( physics, cmd, pressed ) ) ) {
 		return;
 	}
 	if ( predicted.levitating && ( !predicted.jumping || predicted.jumpMove >= jkx::jumpMove_t::Backflip ) ) {
 		AdjustAngleForWallRun( physics, cmd, pressed );
-		const int rank = ForceRank( "force_jump_level" );
-		jkx::DrainJump( rank, gameLocal.time, predicted.forcePower, predicted.jumpDrainTime );
 		return;
 	}
 	if ( !predicted.jumping || physics.OnLadder( ) || physics.GetWaterLevel( ) >= WATERLEVEL_WAIST ) {
 		return;
 	}
-	const idVec3 up		  = -physics.GetGravityNormal( );
 	const float	 height	  = physics.GetOrigin( ) * up - predicted.jumpStart;
 	const idVec3 velocity = physics.GetLinearVelocity( );
 	const float	 speed	  = velocity * up;
-	const int	 rank	  = ForceRank( "force_jump_level" );
 	const bool	 rising	  = predicted.levitating;
-	const float	 next = jkx::ForceJumpVelocity( rank, height, speed, cmd.upmove >= 10, gameLocal.time,
-												predicted.forcePower, predicted.jumpDrainTime, predicted.levitating );
+	const float	 next =
+		jkx::ForceJumpVelocity( rank, height, speed, cmd.upmove >= 10, predicted.forcePower, predicted.levitating );
 	if ( !rising && predicted.levitating ) {
 		idVec3 forward;
 		idVec3 right;

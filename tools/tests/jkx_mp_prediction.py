@@ -3909,9 +3909,10 @@ def run(args):
                         if [event[1] for event in events] != expected:
                             raise RuntimeError(f"Incorrect Academy wall events: {events}")
                         first, last = events
-                        if vertical and (float(first[3]) != 420 or float(last[3]) != 200 or int(first[2]) > 95):
+                        if vertical and (float(first[3]) != 420 or float(last[3]) != 200 or
+                                         int(first[2]) > 94 or (not args.speed_jump and int(first[2]) != 94)):
                             raise RuntimeError(f"Incorrect wall launch or automatic exit: {events}")
-                        if rebound and (float(last[3]) != 336 or int(last[2]) != int(first[2]) - 10
+                        if rebound and (float(last[3]) != 336 or int(last[2]) != int(first[2]) - 6
                                         or not 500 <= int(last[0]) - int(first[0]) <= 516):
                             raise RuntimeError(f"Incorrect timed rebound: {events}")
                     wall_poses = re.findall(r"JKX_AIR slot=0 time=\d+ start=(\d+) request=(\w+) legs=(\w+) torso=(\w+)", data)
