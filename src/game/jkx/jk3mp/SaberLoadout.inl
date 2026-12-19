@@ -112,7 +112,7 @@ static int SpawnSabersJK3MP( idPlayer &player, int previous ) {
 	BindPlayerSabers( player, first, second, teams ? teamColor : SaberColorMP( info.GetInt( "color1", "4" ) ),
 					  teams ? teamColor : SaberColorMP( info.GetInt( "color2", "4" ) ) );
 	SetSecondBlade( player, true );
-	return staff ? 7 : second ? 6 : SpawnSaberStyleJK3MP( previous, player.spawnArgs.GetInt( "saber_offense" ) );
+	return staff ? 7 : second ? 6 : SpawnSaberStyle( previous, player.spawnArgs.GetInt( "saber_offense" ) );
 }
 
 static void ReadSabersJK3MP( idPlayer &player, const idBitMsgDelta &msg ) {

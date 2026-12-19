@@ -4749,3 +4749,7 @@ The [Academy MP attack window](#saber-attack-window) and both aerial attacks tra
 - **JK3SP** · Restore the selected saber style after a level change · partial · `src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::RestorePlayerStyle` · `saber.style-persistence.sp.review1`. Player persistence uses CopySaberState on Academy store and restore, retaining the selected equipment state. The learned-style fallback for changed profiles remains unverified. [Prior evidence](#reverse-saber-style-persistence)
 - **JK2MP** · Restore the selected saber style after a level change · missing. SpawnToPoint resets predicted.style to the default. Only Academy consumes the previous level. No Outcast G_WriteClientSessionData saber-style round trip was found. [Prior evidence](#reverse-saber-style-persistence)
 - **JK3MP** · Restore the selected saber style after a level change · missing. SpawnToPoint passes the previous live style to SpawnSabersJK3MP for respawn. A new map loses predicted.life and no matching session transfer of the selected style was found. [Prior evidence](#reverse-saber-style-persistence)
+
+### Spawn style ownership
+
+P0, 2026-12-19. The [single-style clamp](../../src/game/jkx/mp/SaberStyle.h "SpawnSaberStyle") takes a preference and offense ceiling. The rename preserves Academy's fast fallback for invalid preferences and separate dual and staff branches at the caller. Release compilation passed. The native fixture checks invalid, normal and capped inputs at the P0 batch boundary.

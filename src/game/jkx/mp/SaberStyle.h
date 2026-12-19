@@ -4,7 +4,7 @@ namespace jkx {
 constexpr int saberAttackCycleImpulse = 59;
 
 // WP_InitForcePowers validates the saved preference before ClientSpawn applies the offense ceiling.
-constexpr int SpawnSaberStyleJK3MP( int saberLevel, int offense ) {
+constexpr int SpawnSaberStyle( int saberLevel, int offense ) {
 	const int preferred = saberLevel >= 1 && saberLevel <= 3 ? saberLevel : 1;
 	return offense <= 0 ? 1 : offense < preferred ? offense : preferred;
 }
