@@ -2038,3 +2038,11 @@ At d71d53e the live command path calls G_SetTauntAnim and G_TauntSound. The old 
 Both releases use G_GetSelfForPlayerCmd in game/g_svcmds.cpp. Only a client carrying a saber can receive a redirected gesture. Outcast keeps victory on Kyle. Academy routes all five gestures and chooses the voice on the recipient. JKX uses the level-four possession target and its own gameplay title, style and animator. Full-body poses consume camera deltas during the lock. Release clears only channels that still own that pose. The controlled actor's animation deadline stays independent of script tasks.
 
 Source and Release compilation checked. The possession fixture in force_cast_runtime.py exercises both recipients separately from the local gesture checks.
+
+### Humanoid frames and controlled gestures
+
+Release module 0DBE237AAFDB matched the linked build and both staged copies. All four native fixtures passed. Comparing assets1.pk3 with the refreshed player definitions using jkx_characters.py --retail-events matched each clip, offset plus one, event type and multiplicity for 312 sound events, 185 steps and 22 effects on all six Jaden rigs. The first broader inventory ran before the duelist refresh and found stale staff declarations. After publication it passed across 114 roles and 55 meshes. Cinematic banks add 17 commands independently.
+
+Yavin1b replayed the voice and blade frame probes and five gesture commands, including dual and staff. Female Jaden's sampled numbered requests resolved no sample. On Pit, controlled Tavion kept her first start at 3264 ms and the Academy cultist at 6880 ms. Both held BOTH_GESTURE1 through a second request, then released to idle. Kyle stayed in BOTH_STAND2. The cultist issued one numbered taunt request, variant 2. Pit2 repeated Kyle's gesture without extending it and sheathed on victory. Muted traces establish sample selection only.
+
+The Academy MP rule covers admission and pose selection. Retain the [earlier delayed onset and successful repeat](#gesture-recovery-and-repeat) as separate networking evidence. Duel audio and specialist rig coverage are independent of player frame bindings.
