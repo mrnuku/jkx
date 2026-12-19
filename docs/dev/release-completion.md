@@ -18676,4 +18676,9 @@ Classic automatically selects the campaign's gauges. Refresh Academy content to 
 
 ### JKX campaign gameplay
 
+- Characters can speak and blink while continuing gestures and saber moves. Refresh converted character and cinematic assets with the game update. Refresh the optional Galak Mech conversion if installed. Older saves can fail script checksum validation after campaign scripts are refreshed.
 - Academy characters with the corresponding ranks can use Protect, Absorb, Rage, Sight and Drain. Academy healing now scales with difficulty. The new powers are available through campaign Force commands. HUD and datapad selection artwork remains pending.
+
+### JKX multiplayer
+
+- Multiplayer now waits for the respawn press to be released before accepting another primary attack or held jump.
