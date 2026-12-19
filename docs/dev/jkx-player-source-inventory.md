@@ -1930,3 +1930,9 @@ Release D9F883FB04F7 on Yavin1b recorded 19900–20550 ms on both START channels
 ### Equipment during model replacement
 
 Raven's G_ChangePlayerModel rebuilds the weapon attachment on character replacement. JKX keeps the bound entity across compatible joint tables. The ordinary weapon switch later updates the mesh. The opt-in jkx_characters.py --equipment fixture observes the outgoing active saber, a requested Bryar switch, the animated reverse switch, and the recovered saber. It checks all seven third-person samples against the hand joint, entity number, selected mesh, model identity, current and requested slots, readiness and animation time.
+
+On the .install Release module 14E29DC041A0, jkx_characters.py --equipment observed world entity 572 bound to Jaden's weapon hand on all seven Yavin1b samples. Twi'lek to human at 17152 ms retained the outgoing single_1 saber and requested pistol. Human to Zabrak at 19088 ms retained the lowering Bryar and pending saber. The same entity returned ready with single_1 at 20960 ms. The two swaps did not advance either sample clock.
+
+### Matrix camera time dependency
+
+Both campaign CG_MatrixEffect implementations own a timed orbit. G_StartMatrixEffect requires normal time at admission. The overlapping case is Speed starting during a shot, including on an independently accelerated NPC. JKX has no active orbit clock. The weapon wheel, trails and ordinary cinematic flag do not establish that condition. Keep player.animation-timescale partial until presentation.slow-death and presentation.matrix-trail supply the camera lifecycle for GetTimeScaleMod. Recheck active and expired cases separately from the verified long leap.
