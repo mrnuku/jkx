@@ -76,6 +76,13 @@ class ReleaseMapTests(unittest.TestCase):
                 self.assertEqual(target.read_bytes(), b"editor")
                 self.assertEqual(calls, ["jk3-movement"])
 
+    def test_windows_player_entry_point(self):
+        self.assertIn("jkx.exe", package.FILES)
+        self.assertIn("jkx.ico", package.FILES)
+        self.assertNotIn("openQ4-client_x64.exe", package.FILES)
+        script = (package.TEMPLATES / "JKX.ps1").read_text(encoding="utf-8")
+        self.assertIn("Join-Path $PSScriptRoot 'jkx.exe'", script)
+
     def test_both_windows_modules_are_staged_checked_and_packaged(self):
         (ROOT / ".tmp").mkdir(exist_ok=True)
         with tempfile.TemporaryDirectory(dir=ROOT / ".tmp") as tmp:

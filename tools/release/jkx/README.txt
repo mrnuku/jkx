@@ -9,7 +9,8 @@ Kejim Post is standalone. The exit to Kejim Base is disabled in this build.
 Setup requires time and several GB of free space. Progress appears in the
 console and detailed logs are under content.pending\jkx\logs during setup.
 
-Start-JKX.cmd opens the menu. Start-JKX.cmd -Map kejim_post and
+Start-JKX.cmd launches jkx.exe with your configured game paths.
+Use jkx.ico for custom shortcuts. Start-JKX.cmd -Map kejim_post and
 Start-JKX.cmd -Map pit start those maps directly.
 Use Start-JKX.cmd -Map pit2 for the edited arena. Saves and settings go in
 %LOCALAPPDATA%\JKX\player. Neither Python nor a source checkout is required.

@@ -10,14 +10,14 @@ import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile
 
 import convert_kejim_campaign as campaign
-from jkx_runtime import module_filename
+from jkx_runtime import WINDOWS_CLIENT, WINDOWS_ICON, module_filename
 from jkx_version import archive_name
 
 ROOT = Path(__file__).resolve().parents[2]
 TEMPLATES = ROOT / "tools/release/jkx"
 GAME_DLL = module_filename("win32")
 FILES = (
-    "openQ4-client_x64.exe", "renderer-gl_x64.dll", "OpenAL32.dll",
+    WINDOWS_CLIENT, WINDOWS_ICON, "renderer-gl_x64.dll", "OpenAL32.dll",
     f"baseoq4/{GAME_DLL}", "baseoq4/mod.json", "baseoq4/pak0.pk4",
     f"jkx/{GAME_DLL}", "jkx/mod.json", "jkx/jkx.pk4",
 )
