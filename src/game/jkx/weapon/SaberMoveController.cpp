@@ -2660,6 +2660,13 @@ static bool RejectLock( const idActor &actor, const idActor &peer, const char *r
 	return false;
 }
 
+// Library names reserve indices before their clips load. Validate the pair
+// before alignment and again after a restore or a change of character.
+static int GrabAnimation( const idAnimator &animator, const char *name ) {
+	const int index = animator.GetAnim( name );
+	return animator.GetAnim( index ) ? index : 0;
+}
+
 // Academy WP_SabersCheckLock2 uses paired, uninterrupted clips rather than a button contest.
 bool jkxSaberMoveController::BeginKyleGrab( idActor &attacker, idActor &victim, bool throwGrab ) {
 	idActor				   *actors[] = { &attacker, &victim };
@@ -2671,7 +2678,7 @@ bool jkxSaberMoveController::BeginKyleGrab( idActor &attacker, idActor &victim, 
 		return false;
 	}
 	for ( int i = 0; i < 2; ++i ) {
-		animations[ i ] = actors[ i ]->GetAnimator( )->GetAnim( clips[ i ] );
+		animations[ i ] = GrabAnimation( *actors[ i ]->GetAnimator( ), clips[ i ] );
 		if ( !animations[ i ] || !sides[ i ] || sides[ i ]->Paired( ) || actors[ i ]->health <= 0 ||
 			 actors[ i ]->IsHidden( ) || !actors[ i ]->spawnArgs.GetBool( "saber_active", "1" ) ) {
 			return false;
@@ -3242,16 +3249,16 @@ bool jkxSaberMoveController::UpdateSaberLock( idActor &actor, bool interrupted )
 		 ( lockClipJK3.Find( "BOTH_KYLE_PA_" ) == 0 || lockClipJK3.Find( "BOTH_PLAYER_PA_" ) == 0 ) ) {
 		const bool victim	 = lockPose == LOCK_BF2;
 		const bool throwGrab = lockClipJK3 == "BOTH_PLAYER_PA_3";
+		idAnimator &anim	  = *actor.GetAnimator( );
+		const int	clip	  = GrabAnimation( anim, lockClipJK3 );
 		if ( interrupted || !linked || actor.health <= 0 || other->health <= 0 || other->IsHidden( ) ||
-			 gameLocal.inCinematic ) {
+			 gameLocal.inCinematic || !clip || !GrabAnimation( *other->GetAnimator( ), peer->HeldLockClip( ) ) ) {
 			if ( linked ) {
 				peer->BreakSaberLock( *other, LOCK_STALEMATE, false, false );
 			}
 			BreakSaberLock( actor, LOCK_STALEMATE, false, false );
 			return false;
 		}
-		idAnimator &anim = *actor.GetAnimator( );
-		const int	clip = anim.GetAnim( lockClipJK3 );
 		for ( int index = 0; index < 2; ++index ) {
 			const int channel = index ? ANIMCHANNEL_TORSO : ANIMCHANNEL_LEGS;
 			if ( anim.CurrentAnim( channel )->AnimNum( ) != clip ) {
