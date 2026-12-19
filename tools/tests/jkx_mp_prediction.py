@@ -5,9 +5,13 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools/build"))
+from jkx_runtime import WINDOWS_CLIENT, WINDOWS_SERVER
+
 RUNTIME = ROOT / ".install"
 OUT = ROOT / ".tmp/jkx/test-profiles/prediction"
 MAP = "jk2/pit_mp"
@@ -225,8 +229,7 @@ def launch(args, role, options, commands):
         # The dedicated process has no renderer. Keep room for mode-specific rules.
         settings = {k: v for k, v in settings.items() if not k.startswith("r_")}
         settings.setdefault("si_teamDamage", 0)
-    exe = 'ded' if role == "server" else 'client'
-    cmd = [RUNTIME / f"openQ4-{exe}_x64.exe"]
+    cmd = [RUNTIME / (WINDOWS_SERVER if role == "server" else WINDOWS_CLIENT)]
     for k, v in settings.items():
         cmd.extend(["+set", k, str(v)])
     with (profile / "console.log").open("wb") as stream:

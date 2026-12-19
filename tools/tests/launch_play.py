@@ -23,7 +23,7 @@ class LauncherTest(unittest.TestCase):
         for platform, suffix in (("win32", ".dll"), ("linux", ".so"), ("darwin", ".dylib")):
             with self.subTest(platform=platform), patch.object(sys, "platform", platform):
                 client, module = LAUNCH["platform_filenames"]()
-                self.assertEqual(client, "openQ4-client_x64" + (".exe" if platform == "win32" else ""))
+                self.assertEqual(client, "jkx.exe" if platform == "win32" else "openQ4-client_x64")
                 self.assertEqual(module, "game_x64" + suffix)
 
     def test_campaign_uses_title_paths(self):

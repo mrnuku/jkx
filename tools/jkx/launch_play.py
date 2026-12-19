@@ -16,7 +16,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/build"))
-from jkx_runtime import module_filename
+from jkx_runtime import WINDOWS_CLIENT, module_filename
 
 SCRATCH = ROOT / ".tmp/jkx"
 DEFAULT_Q4 = Path("D:/games/steam/steamapps/common/Quake 4") if os.name == "nt" else None
@@ -93,7 +93,7 @@ def overlap(first: Path, second: Path) -> bool:
 
 
 def platform_filenames() -> tuple[str, str]:
-    client = "openQ4-client_x64.exe" if sys.platform == "win32" else "openQ4-client_x64"
+    client = WINDOWS_CLIENT if sys.platform == "win32" else "openQ4-client_x64"
     return client, module_filename(sys.platform)
 
 

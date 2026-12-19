@@ -4,7 +4,8 @@ param([switch]$Setup, [string]$Quake4, [string]$Outcast,
       [switch]$SmokeTest)
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
-$client = Join-Path $PSScriptRoot 'openQ4-client_x64.exe'
+$client = Join-Path $PSScriptRoot 'jkx.exe'
+if (!(Test-Path -LiteralPath $client -PathType Leaf)) { throw 'Missing jkx.exe. Extract the complete JKX package.' }
 $data = Join-Path $PSScriptRoot 'content'
 $pending = Join-Path $PSScriptRoot 'content.pending'
 $utf8 = New-Object Text.UTF8Encoding($false)

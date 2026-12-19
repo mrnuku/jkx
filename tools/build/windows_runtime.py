@@ -11,7 +11,7 @@ from pathlib import Path
 
 from game_layer import GAME_MODULE_STEM, PACKAGED_LAYER_GAME_DIRS, RETIRED_GAME_MODULE_STEMS
 from openq4_pak import OPENQ4_PACK_NAMES, copy_file_if_changed
-from jkx_runtime import module_filename
+from jkx_runtime import WINDOWS_CLIENT, WINDOWS_SERVER, module_filename
 
 
 PRODUCT_NAME = "openQ4"
@@ -56,6 +56,8 @@ WINDOWS_EMPTY_STAGE_DIRECTORY_MANIFEST = (
     "baseoq4/skins",
 )
 RUNTIME_BINARY_PATTERNS = (
+    WINDOWS_CLIENT,
+    WINDOWS_SERVER,
     "jkx/" + module_filename("win32", "*"),
     f"{PRODUCT_NAME}-client_*.exe",
     f"{PRODUCT_NAME}-ded_*.exe",
