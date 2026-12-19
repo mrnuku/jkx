@@ -1,4 +1,5 @@
 #pragma once
+#include "../mp/ForcePowers.h"
 
 namespace jkx {
 // JK2MP ForceThrow and TossClientWeapon. The draw is inclusive, 1..10.
@@ -36,11 +37,6 @@ inline int ForceHeal( int rank, int health, int maximum, int &energy ) {
 	const int amount[] = { 0, 10, 25, 50 };
 	energy -= 25;
 	return amount[ rank ] < maximum - health ? amount[ rank ] : maximum - health;
-}
-
-// WP_ForcePowersUpdate stops timed powers strictly after their deadline.
-constexpr bool SpeedActive( int now, int until ) {
-	return until != 0 && now <= until;
 }
 
 // ForceSpeed and WP_ForcePowerStart. Cancellation is strictly after the
@@ -89,26 +85,6 @@ inline bool RunLightning( int rank, bool held, bool busy, int now, int &energy, 
 	return true;
 }
 
-enum class handExtend_t {
-	None,
-	Push,
-	Pull,
-	// Preserve the JKX snapshot's high bit for incoming gestures.
-	CounterPush	   = 9,
-	CounterPull	   = 10,
-	Knockdown	   = 11,
-	Choke		   = 12,
-	QuickKnockdown = 13,
-	Getup		   = 14,
-	QuickGetup	   = 15,
-	ForceGetup	   = 5
-};
-
-constexpr bool KnockedDown( handExtend_t hand ) {
-	return hand == handExtend_t::Knockdown || hand == handExtend_t::QuickKnockdown || hand == handExtend_t::Getup ||
-		   hand == handExtend_t::QuickGetup || hand == handExtend_t::ForceGetup;
-}
-
 // WP_ForcePowersUpdate keeps the recovery in HANDEXTEND_KNOCKDOWN through its deadline.
 inline int UpdateKnockdown( handExtend_t &hand, int &until, int now, int upmove, int rank ) {
 	if ( !KnockedDown( hand ) || now <= until ) {
@@ -134,20 +110,8 @@ inline int UpdateKnockdown( handExtend_t &hand, int &until, int now, int upmove,
 	return 0;
 }
 
-constexpr int GripDuration( int rank ) {
-	return rank == 1 ? 5000 : 4000;
-}
-
-constexpr int GripTransportSpeed( float distance ) {
-	return distance < 16 ? 8 : distance < 64 ? 128 : distance < 128 ? 256 : distance < 200 ? 512 : 700;
-}
-
 constexpr bool KeepGrip( int rank, float distance, float dot, bool clear ) {
 	return distance <= 256 && ( rank == 3 || ( dot > 0.9f && clear ) );
-}
-
-constexpr int GripSqueeze( int rank, int elapsed, bool applied ) {
-	return applied || elapsed <= 3000 || rank < 2 ? 0 : rank == 2 ? 20 : 40;
 }
 
 // Raven JK2MP ForceThrow. Moving costs a rank even if the remaining
@@ -169,17 +133,6 @@ constexpr bool ThrowKnockdown( int rank, int defense, float distance ) {
 
 constexpr int ThrowDuration( bool pull ) {
 	return pull ? 400 : 1000;
-}
-
-// Raven JK2MP ForceTelepathy and WP_ForcePowerStart.
-constexpr int mindTrickDistance = 512;
-
-constexpr unsigned int MindTrickBit( int slot ) {
-	return slot >= 0 && slot < 32 ? 1u << slot : 0u;
-}
-
-constexpr int MindTrickDuration( int rank ) {
-	return rank >= 1 && rank <= 3 ? 15000 + rank * 5000 : 0;
 }
 
 constexpr bool MindTrickTarget( int rank, bool aimed, bool inBox, bool inPVS ) {

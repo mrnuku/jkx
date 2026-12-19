@@ -1,7 +1,7 @@
 #pragma once
 #include "BoltPrediction.h"
 #include "../jk3mp/PowerDuel.h"
-#include "../jk2mp/ForcePowers.h"
+#include "ForcePowers.h"
 #include "Holdable.h"
 #include "SaberStyle.h"
 #include "../jk2mp/SaberThrow.h"

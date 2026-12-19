@@ -2075,6 +2075,7 @@ int main( ) {
 		 !jkx::DuelLockOpponent( jkx::LS_A_L2R, jkx::LS_READY, true ) ) {
 		return 1;
 	}
+	static_assert( jkx::GripDuration( 1 ) == 5000 && jkx::GripDuration( 2 ) == 4000 && jkx::GripDuration( 3 ) == 4000 );
 	static_assert( jkx::KeepGrip( 1, 256, 1, true ) && !jkx::KeepGrip( 2, 128, 1, false ) &&
 				   !jkx::KeepGrip( 2, 96, 0.5f, true ) && jkx::KeepGrip( 3, 256, -1, false ) &&
 				   !jkx::KeepGrip( 3, 257, 1, true ) );

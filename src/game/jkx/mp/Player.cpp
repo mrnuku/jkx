@@ -23,6 +23,7 @@
 #include "TeamForce.h"
 #include "Pickup.h"
 #include "Charge.h"
+#include "../jk2mp/ForcePowers.h"
 #include "../jk2mp/SeekerDrone.h"
 #include "../jk2mp/PortableShield.h"
 #include "../jk2mp/ai/BotPersonality.h"

@@ -4,7 +4,7 @@
 #include "../../mp/Player.h"
 #include "../../mp/Charge.h"
 #include "../../mp/ai/Bot.h"
-#include "../ForcePowers.h"
+#include "../../mp/ForcePowers.h"
 #include "BotCombat.h"
 #include "BotPersonality.h"
 

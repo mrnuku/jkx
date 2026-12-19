@@ -865,3 +865,13 @@ Raven WP_ForcePowersUpdate and WP_ForcePowerRegenerate in both w_force.c files u
 | Blocks | Variants | Compilation | Fixture | Live check |
 |---|---|---|---|---|
 | force.reserve.mp.1 and force.reserve.mp.3 | Both MP | Release linked | JK2CombatPolicyTest exact deadline, blocked, delayed and capped grants pending | Recovery and Power Duel command replay pending |
+
+## Multiplayer policy
+
+Both multiplayer players consume [GripDuration](../../src/game/jkx/mp/ForcePowers.h "GripDuration"), [GripTransportSpeed](../../src/game/jkx/mp/ForcePowers.h "GripTransportSpeed") and [GripSqueeze](../../src/game/jkx/mp/ForcePowers.h "GripSqueeze") through ForceGrip and DoGripAction. Raven limits transport updates to reduce network traffic. Rank one holds for 5000 ms, ranks two and three for 4000 ms. The latter ranks allow one squeeze after 3000 ms. The hand state retains its wire values. MP Speed stays active at its deadline. Both titles retain the same Mind Trick duration and JKX recipient bit calculation. Eligibility and effect delivery remain with their callers. See dddb2faed, 76d54c8b6 and cfa021dbd.
+
+The source review keeps two gameplay corrections separate from this move. The [rank-three obstruction difference](#reverse-discovery-of-mp-interruption-and-recovery) remains open. Raven ForceHeal and bg_pmove forcePowerNeeded give Academy 5/10/25 health at costs of 65/60/50, also present in OpenJK. JKX applies Outcast's 10/25/50 for 25 to both MP titles. Check each rank at cost minus one, exact cost and near the health cap on both prediction and authority before changing the Academy path.
+
+| Blocks | Variants | Compilation | Fixture | Live check |
+|---|---|---|---|---|
+| force.grip.mp.1 and .4, force.trick.mp.1, force.speed.mp.1, force.eligibility.mp.1 | Both MP | Release linked | Duration, transport, squeeze, masks and Speed boundaries pending | Grip and Mind Trick loopback pending |

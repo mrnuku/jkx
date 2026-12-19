@@ -22,6 +22,7 @@ OWNERS = {
     "p": "physics/Physics_Player.cpp", "q": "Player.cpp",
     "m": "jkx/mp/Player.cpp", "v": "jkx/mp/Player.h",
     "a": "jkx/jk2mp/SaberAttack.h", "t": "jkx/jk2mp/SaberContact.h",
+    "force": "jkx/mp/ForcePowers.h",
     "h": "jkx/jk2mp/Movement.h", "f": "jkx/jk2mp/ForcePowers.h",
     "b": "jkx/weapon/WeaponSaber.cpp", "c": "jkx/weapon/SaberMoveController.cpp",
     "d": "jkx/weapon/SaberMoveData.h", "s": "jkx/weapon/SaberSweep.h",
