@@ -65,7 +65,7 @@ def run(q4, title):
     sample("rest")
     commands += ["openq4_testInput 1400 use right 127", "waitMsec 450"]
     sample("right")
-    commands += ["openq4_testInput 1200 use", "waitMsec 300"]
+    commands += ["openq4_testInput 1200 use", "waitMsec 440"]
     sample("stationary")
     commands += ["openq4_testInput 1200 use left 127", "waitMsec 510"]
     sample("left")
@@ -128,7 +128,15 @@ def run(q4, title):
         print(title, case, states[case], poses[case], eyes[case])
     for case, offset in (("rest", 0), ("right", 32), ("left", -32), ("stationary", 32 if academy else 0),
                          ("released", 0), ("unblocked", 32)):
-        if states[case][0] != offset or states[case][3] != 0:
+        # PM_UpdateViewAngles stops masking Use after 20 commands. Held Use
+        # can repeat while stationary even when Academy retains the lean.
+        _, debounce, _, use_time = states[case]
+        if case == "stationary":
+            if debounce or not 0 < use_time <= 250:
+                raise AssertionError((title, "stationary use", states[case]))
+        elif use_time:
+            raise AssertionError((title, "unexpected use", case, states[case]))
+        if states[case][0] != offset:
             raise AssertionError((title, case, states[case]))
     if (states["right"][1] != 19 or not 0 < states["blocked"][0] < 24 or
             not eyes["left"] + 22 < eyes["rest"] < eyes["right"] - 22 or

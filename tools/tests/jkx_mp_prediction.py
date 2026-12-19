@@ -2818,12 +2818,12 @@ def run(args):
                 # using the stock pistol to observe an independent torso.
                 (game / "actions.cfg").write_text(
                     "waitMsec 2000\necho PREDICT_START\n_impulse0\nwaitMsec 1600\n"
-                    'set in_movementProbe _moveUp\nwaitMsec 16\nset in_movementProbe ""\nwaitMsec 1500\n'
+                    'set in_movementProbe _moveUp\nwaitMsec 32\nset in_movementProbe ""\nwaitMsec 1500\n'
                     'set in_movementProbe _moveUp\nwaitMsec 320\nset in_movementProbe ""\nwaitMsec 2200\n'
-                    # Previous 320 ms jumps touched down 1136/1152 ms after launch.
-                    'set in_movementProbe _moveUp\nwaitMsec 320\nset in_movementProbe ""\nwaitMsec 704\n'
+                    # Academy stays aloft about 80 ms longer on this course.
+                    'set in_movementProbe _moveUp\nwaitMsec 320\nset in_movementProbe ""\nwaitMsec %d\n'
                     "set in_presentationViewProbeAttack 1\nwaitMsec 64\nset in_presentationViewProbeAttack 0\n"
-                    "waitMsec 1400\necho PREDICT_END\n")
+                    "waitMsec 1400\necho PREDICT_END\n" % (784 if args.academy_contact else 704))
             if args.flips:
                 commands = ["waitMsec 2000", "echo PREDICT_START", "_impulse1", "waitMsec 1500"]
                 directions = ("_moveLeft", "_moveRight", "_forward", "_back,_moveRight") if i == args.clients else ()
