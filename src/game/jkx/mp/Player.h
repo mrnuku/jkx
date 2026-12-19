@@ -264,6 +264,7 @@ public:
 	bool PickupArenaItem( const idDict &args );
 	bool PickupDroppedWeapon( const idDict &args );
 	void AdjustClientSpeed( float &speed, float &crouchSpeed );
+	void RecordHeldSpeed( jkx::saberMoveName_t move, int style, int start, int end, bool both );
 
 	bool AcceptAmmoSnapshot( ) const {
 		return !IsLocalClient( ) || processedCommandTime >= inventory.ammoPredictTime;
@@ -352,9 +353,11 @@ private:
 		bool starting = false;
 		bool paired	  = false;
 		int	 soulCal  = 0;
+		jkx::saberSpeedMP_t saber;
 	};
 
 	rollGait_t rollGaits[ 256 ];
+	jkx::saberSpeedMP_t snapshotSaberSpeed;
 	bool UpdateRoll( jkx::speedMP_t &movement );
 	bool TryRoll( const idPhysics_Player &physics, const usercmd_t &cmd, float delta );
 	float LandingDelta( const idPhysics_Player &physics, const idVec3 &origin ) const;

@@ -2116,3 +2116,7 @@ The native Q4 hull solver and velocity integration remain in place. Both MP comm
 PM_TryRoll and BG_CmdForRoll in 85f5846 and d71d53e drive the MP admission, solid trace and direction windows. Preserve the Outcast client-zero veto and integer reductions. Academy applies direction even below the speed gate. Follow the pinned running pose test before OpenJK's additional speed threshold. The SoulCal window needs an active move producer to exercise it.
 
 BeginMove records gait by life and frame. EndMove checks landing impact before the step event. A successful roll owns both channels and the crouched hull with standing eyes. Four remaining values in the existing five-bit move field carry direction. UpdateRoll recomputes commands from the original start on replay. Native decision cases and two-client --roll probes cover these paths separately.
+
+### Saber speed replay
+
+ReadHeldMove supplies the validated interval before the newer presentation pose can suppress an older confirmed move (c523ff8e2). ReplaySaberSpeedMP uses server timing first and discards acknowledged, rejected or expired predictions. This adapts BG_AdjustClientSpeed to Q4 replay without extending the snapshot or restarting an animation. Both MP titles preserve the pinned reductions. The additional OpenJK hilt scaling is outside d71d53e. CheckSaberSpeedReplayMP covers the interval boundaries and corrections.
