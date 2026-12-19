@@ -56,6 +56,21 @@ def check_steps(body, role):
 
 
 def check_animation_sounds(body, role, bank):
+    voices = {}
+    for clip, commands in re.findall(r'^anim (\w+) "[^"]+"\n\{\n([^}]+)\}', body, re.M):
+        voiced = re.findall(r"^frame (\d+) sound_(upper|lower) snd_jk3frame_(\d+)_(\w+)$", commands, re.M)
+        if voiced:
+            assert clip not in voices, (role, clip)
+            voices[clip] = [(int(frame), part, int(chance), name) for frame, part, chance, name in voiced]
+    assert sum(map(len, voices.values())) == 45, role
+    assert sum(part == "lower" for events in voices.values() for _, part, _, _ in events) == 4, role
+    assert voices["BOTH_KYLE_MISS"] == [(2, "upper", 0, "land1")], role
+    assert (86, "upper", 0, "pain75") in voices["BOTH_PLAYER_PA_1"], role
+    assert (87, "lower", 0, "choke1") in voices["BOTH_PLAYER_PA_2"], role
+    assert (6, "lower", 0, "jump1") in voices["BOTH_KYLE_PA_3"], role
+    assert (36, "upper", 0, "choke") in voices["BOTH_PLAYER_PA_3"], role
+    assert voices["BOTH_RIGHTHANDCHOPPEDOFF"] == [
+        (frame, "upper", chance, "death") for frame, chance in ((26, 30), (65, 0), (89, 30), (101, 30))], role
     cues = {}
     for clip, commands in re.findall(r'^anim (\w+) "[^"]+"\n\{\n([^}]+)\}', body, re.M):
         events = [(int(frame), part, shader) for frame, part, shader in re.findall(
@@ -100,8 +115,29 @@ def check_animation_sounds(body, role, bank):
         assert not cinema, (role, cinema)
 
 
+def check_frame_voice(game, speaker):
+    profile = (game / f"def/jk3_{speaker}_voice.def").read_text()
+    bank = (game / f"sound/jk3_{speaker}.sndshd").read_text()
+    def samples(cue):
+        key = re.search(rf'^"snd_jk3frame_{cue}" "([^"]+)"$', profile, re.M)
+        assert key and key[1].startswith(f"jk3/npc/{speaker}/"), (speaker, cue)
+        shader = re.search(rf"^{re.escape(key[1])}\n\{{([^}}]+)\}}", bank, re.M)
+        assert shader, (speaker, cue)
+        paths = re.findall(r"^sound/\S+\.wav$", shader[1], re.M)
+        assert paths and all((game / path).is_file() for path in paths), (speaker, cue)
+        return sorted(paths)
+    for name in ("choke1", "land1", "jump1", "pain25", "pain50", "pain75", "pain100"):
+        assert samples(f"0_{name}") == [f"sound/jk3/{speaker}_{name}.wav"]
+    for name in ("choke", "pushed", "death") + (("taunt", "gloat", "combat") if speaker.startswith("kyle") else ()):
+        assert samples(f"0_{name}") == [f"sound/jk3/{speaker}_{name}{i}.wav" for i in range(1, 4)]
+    assert samples("30_death") == samples("0_death")
+    assert '"snd_jk3frame_0_gasp"' not in profile, speaker
+
+
 def inventory():
     game = RUNTIME / "jkx"
+    for speaker in ("jaden_male", "jaden_fmle"):
+        check_frame_voice(game, speaker)
     kyle = game / "def/kyle_presentation.def"
     if kyle.is_file():
         with (game / "models/jk2/kyle_gameplay.md5mesh").open() as source:
@@ -204,6 +240,8 @@ def inventory():
             meshes.add(mesh_path)
             clips.update(re.findall(r'anim \S+ "([^"]+)"', body))
     if (game / "def/jk3_duelists.def").is_file():
+        for speaker in ("kyle", "kyle_boss"):
+            check_frame_voice(game, speaker)
         assert {"duelist_reborn_new_model", "duelist_tusken_model", "duelist_tuskensniper_model"} <= roles
         tusken = (game / "def/jk3_duelist_tusken.def").read_text()
         sniper = (game / "def/jk3_duelist_tuskensniper.def").read_text()
@@ -248,12 +286,92 @@ def check_masks():
     print(count, "verified tint masks")
 
 
+FRAME_VOICE_SCRIPT = """scriptEvent float playBodyAnim( string clip );
+scriptEvent float jkxHoldAnim();
+namespace voiceFrames {
+void begin() {
+    entity kyle = sys.getEntity( "voice_kyle" );
+    entity jaden = sys.getEntity( "player1" );
+    if ( !kyle.playBodyAnim( "BOTH_KYLE_MISS" ) ) { return; }
+    sys.wait( 1 );
+    if ( !kyle.playBodyAnim( "BOTH_KYLE_PA_3" ) || !jaden.playBodyAnim( "BOTH_PLAYER_PA_3" ) ) { return; }
+    sys.wait( 6.5 );
+    if ( !jaden.playBodyAnim( "BOTH_PLAYER_PA_1" ) || !jaden.jkxHoldAnim() ) { return; }
+    sys.println( "VOICE_FRAMES_STARTED" );
+}
+}
+"""
+
+
+def check_voice_frames(log):
+    assert "VOICE_FRAMES_STARTED" in log and "VOICE_FRAMES_DONE" in log and "ERROR:" not in log
+    rows = re.findall(r"JKX_FRAME_VOICE actor=(\S+) profile=(\S+) key=(\S+) shader=(\S+) torso=(\S+) "
+                      r"elapsed=(-?\d+) step=(\d+)", log)
+    # First frame is numbered 1. Converted Raven libraries round each
+    # frame interval up, including the final frozen PA1 pain cue.
+    for actor, profile, clip, cue, frames, fps in (
+            ("voice_kyle", "kyle", "BOTH_KYLE_MISS", "land1", (2,), 20),
+            ("voice_kyle", "kyle", "BOTH_KYLE_PA_3", "jump1", (6, 119), 29),
+            ("player1", "jaden_fmle", "BOTH_PLAYER_PA_3", "choke", (36, 55, 78), 29),
+            ("player1", "jaden_fmle", "BOTH_PLAYER_PA_1", "pain75", (86,), 29)):
+        key = f"snd_jk3frame_0_{cue}"
+        voice = (RUNTIME / f"jkx/def/jk3_{profile}_voice.def").read_text()
+        shader = re.search(rf'^"{key}" "([^"]+)"$', voice, re.M)
+        assert shader and shader[1].startswith(f"jk3/npc/{profile}/"), (profile, key)
+        matches = [row for row in rows if row[0] == actor and row[2] == key and row[4] == clip]
+        assert len(matches) == len(frames), (clip, cue, matches, frames)
+        for row, frame in zip(matches, frames, strict=True):
+            assert row[1] == profile and row[3] == shader[1], (row, shader[1])
+            due = (frame - 1) * ((1000 + fps - 1) // fps)
+            elapsed, step = map(int, row[-2:])
+            assert due <= elapsed < due + step, (row, due)
+            assert re.search(rf"framecmd: anim=\S+ frame={frame} cmd=\S+ parm={key}\b", log), (clip, frame, key)
+            print(actor, clip, frame, row[3], elapsed, "ms")
+
+
+def live_voice_frames(q4):
+    for speaker in ("jaden_fmle", "kyle"):
+        check_frame_voice(RUNTIME / "jkx", speaker)
+    label = "character-voice-frames"
+    commands = ["developer 1", "com_skipLoadingContinue 1", "com_showFPS 1", "com_showLightCount 1",
+                "set g_char_model jedi_tf", "set g_char_skin_head head_a1", "set g_char_skin_torso torso_a1",
+                "set g_char_skin_legs lower_a1", "devmap jk3/yavin1b", "waitMsec 9500", "god", "notarget",
+                "pm_thirdPerson 1",
+                'spawn academy_kyle name voice_kyle origin "368 -4656 470" angle 180 ignore_enemies 1',
+                "waitMsec 400", "g_showFrameCmds 1", "testMission call voiceFrames::begin configs/check_voice.script",
+                "waitMsec 12000", "g_showFrameCmds 0", "echo VOICE_FRAMES_DONE", "quit"]
+    cfg = PROFILE / "jkx/configs/check_voice.cfg"
+    fixture = cfg.with_suffix(".script")
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
+    with fixture.open("x", encoding="ascii") as script:
+        script.write(FRAME_VOICE_SCRIPT)
+    try:
+        with cfg.open("x", encoding="ascii") as script:
+            script.write("\n".join(commands) + "\n")
+        try:
+            log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4.resolve(strict=True),
+                             PROFILE, ROOT / ".tmp/jkx/runtime-cache", label,
+                             ["+exec", "configs/" + cfg.name], 240, visible=True)
+        finally:
+            cfg.unlink()
+    finally:
+        fixture.unlink()
+    check_voice_frames(log)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path)
     parser.add_argument("--cinematics", action="store_true", help="Load each family in the Yavin transport scene")
     parser.add_argument("--pixels", action="store_true", help="Verify reconstructed tint layer pixels with Pillow")
+    parser.add_argument("--voice-frames", action="store_true", help="Check Jaden and Kyle frame cues on Yavin1b")
     args = parser.parse_args()
+    if args.voice_frames:
+        if not args.q4 or args.cinematics or args.pixels:
+            parser.error("--voice-frames requires --q4 and a separate run")
+        live_voice_frames(args.q4)
+        return
     if args.pixels:
         check_masks()
     cases = list(inventory())

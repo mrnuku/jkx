@@ -130,6 +130,14 @@ void TestRavenClip( ) {
 	Check( fullBody.Accepts( true, false ) && fullBody.Accepts( false, true ) && !replay.Accepts( true, false ) &&
 			   !replay.Accepts( false, true ) && replay.Accepts( false, false ),
 		   "Full-body cues must skip prediction replay and outgoing blends without filtering native commands" );
+	const idStr pain		= "snd_jk3frame_0_pain75";
+	const idStr death		= "snd_jk3frame_30_death";
+	const idStr nativeSound = "snd_pain";
+	Check( jkx::AnimationVoiceChance( NULL ) == -1 && jkx::AnimationVoiceChance( &nativeSound ) == -1 &&
+			   jkx::AnimationVoiceChance( &pain ) == 0 && jkx::AnimationVoiceChance( &death ) == 30 &&
+			   jkx::AnimationVoiceAdmitted( 0, 99 ) && jkx::AnimationVoiceAdmitted( 30, 29 ) &&
+			   !jkx::AnimationVoiceAdmitted( 30, 30 ),
+		   "Academy actor voice commands lost their probability boundary" );
 	Check( jkx::TerminalFootstepCandidate( "models/jk3/anims/human/miss.md5anim", 1, 14 ) &&
 			   !jkx::TerminalFootstepCandidate( "models/characters/miss.md5anim", 1, 14 ) &&
 			   !jkx::TerminalFootstepCandidate( "models/jk3/anims/human/miss.md5anim", 2, 14 ) &&

@@ -349,7 +349,8 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 		if ( infantry && idStr::Icmpn( profile.GetString( "weapon" ), "wp_", 3 ) ) {
 			return false;
 		}
-		if ( plan && ( infantry || !idStr::Icmp( role, "cultist_saber" ) || !idStr::Icmp( role, "rosh_dark" ) ||
+		if ( plan && ( infantry || !idStr::Icmp( role, "kyle" ) || !idStr::Icmp( role, "kyle_boss" ) ||
+					   !idStr::Icmp( role, "cultist_saber" ) || !idStr::Icmp( role, "rosh_dark" ) ||
 					   !idStr::Icmp( role, "dkothos" ) || !idStr::Icmp( role, "vkothos" ) ) ) {
 			const idStr speaker = profile.GetString( "snd" );
 			if ( !idGameDirPolicy::IsPortableSegment( speaker ) ) {

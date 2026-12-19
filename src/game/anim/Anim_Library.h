@@ -18,6 +18,19 @@ constexpr frameCommandOwner_t FrameCommandOwner( bool ordinary, bool current, bo
 	return { ordinary, current && torso, current && legs };
 }
 
+// Only actor-resolved AEV_SOUNDCHAN commands emitted by the Academy importer.
+// Zero is always, not never. Leave unrelated native snd_ keys alone.
+inline int AnimationVoiceChance( const idStr *key ) {
+	if ( key && !key->IcmpPrefix( "snd_jk3frame_0_" ) ) {
+		return 0;
+	}
+	return key && !key->IcmpPrefix( "snd_jk3frame_30_" ) ? 30 : -1;
+}
+
+constexpr bool AnimationVoiceAdmitted( int chance, int draw ) {
+	return chance == 0 || draw < chance;
+}
+
 // A model can add frame commands to a library clip without replacing
 // its timing. Raven freezes -1 clips and loops clips marked zero.
 inline bool BindLibraryTiming( int numAnims, const char *path, const char *libraryPath, int loopFrames ) {

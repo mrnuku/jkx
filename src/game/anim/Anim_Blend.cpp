@@ -12,6 +12,7 @@
 #include "../ai/AI.h"
 #include "../awakening/ContentRepairs.h"
 #include "Anim_Library.h"
+#include "../jkx/jk3sp/Character.h"
 
 static const char *channelNames[ ANIM_NumAnimChannels ] = {
 	"all", "torso", "legs", "head", "eyelids"
@@ -777,8 +778,11 @@ const char *idAnim::AddFrameCommand( const idDeclModelDef *modelDef, const idLis
 		// a real final contact, validated after the model binds its library.
 		const int  count   = anims[ 0 ]->NumFrames( );
 		const bool step	   = fc.type == FC_FOOTSTEP || fc.type == FC_LEFTFOOT || fc.type == FC_RIGHTFOOT;
-		const bool contact =
-			framenum == count && step && jkx::TerminalFootstepCandidate( anims[ 0 ]->Name( ), numAnims, count );
+		// BOTH_PLAYER_PA_1 puts the victim's last pain cue on sample 86 of 86.
+		const bool voice =
+			( fc.type == FC_SOUND_UPPER || fc.type == FC_SOUND_LOWER ) && jkx::AnimationVoiceChance( fc.string ) >= 0;
+		const bool contact = framenum == count && ( step || voice ) &&
+							 jkx::TerminalFootstepCandidate( anims[ 0 ]->Name( ), numAnims, count );
 		if ( framenum < 1 || ( framenum >= count && !contact ) ) {
 			gameLocal.Error( "Frame command out of range: %d on anim '%s'. Max %d.", framenum, anims[ 0 ]->Name( ),
 							 count - 1 );
@@ -1066,11 +1070,15 @@ void idAnim::CallFrameCommands( idEntity *ent, int from, int to, jkx::frameComma
 				}
 // bdube: support indirection and simplify
 				case FC_SOUND_UPPER:
-				case FC_SOUND_LOWER:
-					// These fixed AEV_SOUND and AEV_SOUNDCHAN cues use CHAN_AUTO
-					// and probability zero (always). The shader selects the sample.
-					CallFrameCommandSound( command, ent, SND_CHANNEL_ANY );
+				case FC_SOUND_LOWER: {
+					const int chance = jkx::AnimationVoiceChance( command.string );
+					if ( chance >= 0 ) {
+						jkx::PlayAnimationVoice( *ent, *command.string, chance );
+					} else {
+						CallFrameCommandSound( command, ent, SND_CHANNEL_ANY );
+					}
 					break;
+				}
 				case FC_SOUND:
 				case FC_SOUND_VOICE:
 				case FC_SOUND_VOICE2:
