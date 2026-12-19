@@ -1287,7 +1287,7 @@ static bool SpecialJumpAttackMP( rvWeapon *weapon, bool academy ) {
 	return academy ? jkx::SaberInSpecialJK3MP( move ) : move >= jkx::LS_A_BACKSTAB && move <= jkx::LS_A_FLIP_SLASH;
 }
 
-const char *jkxMultiplayerPlayer::JumpPose( int &start, bool &legsOnly, int &blend ) {
+const char *jkxMultiplayerPlayer::JumpPose( int &start, bool &legsOnly ) {
 	if ( health <= 0 || spectating || noclip || predicted.rejected.jump || jkx::KnockedDown( predicted.hand ) ||
 		 legsAnim.Disabled( ) ) {
 		jumpPose = jkx::jumpPoseMP_t( );
@@ -1301,10 +1301,8 @@ const char *jkxMultiplayerPlayer::JumpPose( int &start, bool &legsOnly, int &ble
 		start		   = jumpPose.start;
 		legsOnly	   = false;
 		if ( GetGameTitle( ) == jkx::GAME_JK3 && predicted.jumpLegsOnly ) {
-			blend = 0;
 			return jkx::RollGetupClipMP( jumpPose.move, true );
 		}
-		blend		   = 150;
 		return jkx::JumpClip( jumpPose.move );
 	}
 	const idPhysics_Player &physics = *static_cast<idPhysics_Player *>( GetPlayerPhysics( ) );
@@ -1345,7 +1343,6 @@ const char *jkxMultiplayerPlayer::JumpPose( int &start, bool &legsOnly, int &ble
 		if ( jumpPose.landing != jkx::landingMP_t::None ) {
 			start	 = jumpPose.start;
 			legsOnly = jumpPose.legsOnly;
-			blend	 = 0;
 			return jkx::LandingClipMP( jumpPose.landing );
 		}
 	} else {
@@ -1390,13 +1387,11 @@ const char *jkxMultiplayerPlayer::JumpPose( int &start, bool &legsOnly, int &ble
 					return NULL;
 				}
 			}
-			blend	 = 150;
 			start	 = jumpPose.airLandStart;
 			legsOnly = jumpPose.legsOnly;
 			return clip;
 		}
 	}
-	blend	 = jumpPose.move >= jkx::jumpMove_t::Backflip ? 0 : 150;
 	start	 = jumpPose.start;
 	legsOnly = jumpPose.legsOnly;
 	return jkx::JumpClip( jumpPose.move );

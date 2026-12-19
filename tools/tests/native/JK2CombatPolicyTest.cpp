@@ -3618,6 +3618,15 @@ int main( ) {
 	}
 	const bool flipTitles[] = { false, true };
 	for ( bool academy : flipTitles ) {
+		if ( jkx::BodyBlendMP( "", "BOTH_RUN1", academy, false, true ) != ( academy ? 100 : 150 ) ||
+			 jkx::BodyBlendMP( "BOTH_RUN1", "BOTH_FLIP_F", academy, false, true ) != 200 ||
+			 jkx::BodyBlendMP( "BOTH_WALL_RUN_LEFT", "BOTH_LAND1", academy, false, true ) != 200 ||
+			 jkx::BodyBlendMP( "BOTH_JUMPATTACK6", "BOTH_STAND1", academy, false, true ) != ( academy ? 200 : 150 ) ||
+			 jkx::BodyBlendMP( "BOTH_RUN1", "BOTH_FLIP_F", academy, false, false ) != 0 ||
+			 jkx::BodyBlendMP( "BOTH_RUN1", "BOTH_FLIP_F", academy, true, false ) != 150 ||
+			 jkx::BodyBlendMP( "BOTH_FLIP_B", "BOTH_LAND1", academy, true, true ) != 150 ) {
+			return 1;
+		}
 		const jkx::flipPoseMP_t direct = jkx::FlipPoseMP( "BOTH_FLIP_B", academy );
 		const jkx::flipPoseMP_t back   = jkx::FlipPoseMP( "BOTH_FLIP_BACK2", academy );
 		const jkx::flipPoseMP_t wall   = jkx::FlipPoseMP( "BOTH_WALL_RUN_LEFT_STOP", academy );

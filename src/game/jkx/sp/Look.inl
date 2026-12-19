@@ -6,11 +6,14 @@ static bool CanLookAtItem( idPlayer &player, const idDict &item ) {
 	const idDict &state = player.spawnArgs;
 	const bool academy = player.GetGameTitle( ) == jkx::GAME_JK3;
 	if ( item.GetBool( "inv_carry" ) ) {
-		const char *name = item.GetString( "classname" );
-		if ( item.GetBool( "inv_bacta" ) || !idStr::Icmp( name, "light_amp_goggles" ) ) {
+		// Map travel and GiveJK2Category both retain only the inv_* fields.
+		const bool bacta = item.GetBool( "inv_bacta" );
+		const char *name = item.GetString( "inv_name" );
+		if ( bacta || !idStr::Icmp( name, "#str_981128" ) ) {
 			int count = 0;
 			for ( int i = 0; i < player.inventory.items.Num( ); ++i ) {
-				if ( !idStr::Icmp( player.inventory.items[ i ]->GetString( "classname" ), name ) ) {
+				const idDict &entry = *player.inventory.items[ i ];
+				if ( bacta ? entry.GetBool( "inv_bacta" ) : !idStr::Icmp( entry.GetString( "inv_name" ), name ) ) {
 					++count;
 				}
 			}

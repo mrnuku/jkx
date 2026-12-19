@@ -44,6 +44,8 @@ static bool PlayerGaitActive( const usercmd_t &cmd, const idVec3 &velocity ) {
 	return gameLocal.isMultiplayer && velocity.ToVec2( ).LengthSqr( ) >= 25.0f;
 }
 
+static idCVar cg_animBlend( "cg_animBlend", "1", CVAR_GAME | CVAR_BOOL, "Blend multiplayer player animations on the client" );
+
 // Native synced cvars carry OpenJK's CS_LEGACY_FIXES choice to both
 // predicted and remote players, including changes during a match.
 static idCVar g_fixRunWalkAnims( "g_fixRunWalkAnims", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL | CVAR_NETWORKSYNC,
@@ -458,9 +460,8 @@ void idPlayer::UpdateAnimState( ) {
 	const bool resistFullBody =
 		forcePose && !idStr::Cmp( forcePose, "BOTH_RESISTPUSH" ) && spawnArgs.GetBool( "force_resist_both" );
 	int jumpStart = 0;
-	int			jumpBlend = 0;
 	bool legsOnly = spawnArgs.GetBool( "jump_legs_only" );
-	const char *airClip	  = networkPlayer ? networkPlayer->JumpPose( jumpStart, legsOnly, jumpBlend ) : NULL;
+	const char *airClip	  = networkPlayer ? networkPlayer->JumpPose( jumpStart, legsOnly ) : NULL;
 	const bool	rangedMP  = networkPlayer && armed && !saber && !melee;
 	if ( rangedMP && networkPlayer->WeaponLanding( ).Interrupts( shotTime ) ) {
 		firing = false;
@@ -659,15 +660,19 @@ void idPlayer::UpdateAnimState( ) {
 							  current->GetStartTime( ) != gameLocal.time;
 		const bool starting = animation != 0 && ( newShot || newJump || pushOff || current->AnimNum( ) != animation );
 		if ( starting ) {
+			const int blend = networkPlayer ? jkx::BodyBlendMP( current->AnimFullName( ), clips[ index ],
+															  variant == jkx::gameVariant_t::JK3MP,
+															  gameLocal.isServer, cg_animBlend.GetBool( ) )
+											: 100;
 			if ( !torsoChannel && slopeActive ) {
-				animator.PlayAnim( channel, animation, gameLocal.time, 100 );
+				animator.PlayAnim( channel, animation, gameLocal.time, blend );
 			} else if ( mpIdle || spIdle ) {
-				const int blend = spIdle ? 100 : 0;
+				const int idleBlend = spIdle ? 100 : 0;
 				if ( torsoChannel && torso == legs && legsAccepted ) {
-					animator.SyncAnimChannels( ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS, gameLocal.time, blend );
+					animator.SyncAnimChannels( ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS, gameLocal.time, idleBlend );
 					animator.CurrentAnim( channel )->AllowFrameCommands( false );
 				} else {
-					animator.PlayAnim( channel, animation, gameLocal.time, blend );
+					animator.PlayAnim( channel, animation, gameLocal.time, idleBlend );
 					if ( mpIdle ) {
 						animator.CurrentAnim( channel )->SetStartTime( idleStart );
 					}
@@ -677,25 +682,24 @@ void idPlayer::UpdateAnimState( ) {
 				// stop on their last frame as specified by the animation library.
 				const idAnim *pose = animator.GetAnim( animation );
 				if ( pose && pose->UsesAuthoredLoop( ) ) {
-					animator.CycleAnim( channel, animation, gameLocal.time, 100 );
+					animator.CycleAnim( channel, animation, gameLocal.time, blend );
 				} else {
-					const int blend = !idStr::Cmp( handPose, "BOTH_MEDITATE_END" ) ? 0 : 100;
-					animator.PlayAnim( channel, animation, gameLocal.time, blend );
+					const int handBlend = !idStr::Cmp( handPose, "BOTH_MEDITATE_END" ) ? 0 : blend;
+					animator.PlayAnim( channel, animation, gameLocal.time, handBlend );
 				}
 			} else if ( torsoChannel && torso == legs && legsAccepted ) {
-				animator.SyncAnimChannels( ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS, gameLocal.time,
-										   rolling && networkPlayer ? jumpBlend : 100 );
+				animator.SyncAnimChannels( ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS, gameLocal.time, blend );
 				animator.CurrentAnim( channel )->AllowFrameCommands( false );
 			} else if ( ( legTransition && ( !torsoChannel || torso == legs ) ) ||
 						( torsoChannel && ( firing || thermalReady ) ) ) {
 				if ( airClip && clips[ index ] == airClip ) {
-					animator.PlayAnim( channel, animation, gameLocal.time, jumpBlend );
+					animator.PlayAnim( channel, animation, gameLocal.time, blend );
 					animator.CurrentAnim( channel )->SetStartTime( jumpStart );
 				} else {
 					animator.PlayAnim( channel, animation, gameLocal.time, 0 );
 				}
 			} else {
-				animator.CycleAnim( channel, animation, gameLocal.time, 100 );
+				animator.CycleAnim( channel, animation, gameLocal.time, blend );
 			}
 			if ( newShot && animator.CurrentAnim( channel )->AnimNum( ) == animation ) {
 				playedShot = true;
