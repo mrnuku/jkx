@@ -1004,13 +1004,15 @@ void idAnim::CallFrameCommands( idEntity *ent, int from, int to, jkx::frameComma
 		end = index + frameLookup[ frame ].num;
 		while( index < end ) {
 			const frameCommand_t &command = frameCommands[ index++ ];
+			const bool			  upperEffect =
+				command.type == FC_EVENTFUNCTION && command.string && !command.string->Icmp( EV_PushBlur.GetName( ) );
 			const bool upperSound = command.type == FC_SOUND_UPPER || command.type == FC_SOUND_UPPER_WEAPON;
 			const bool			  heavy		 = command.type == FC_EVENTFUNCTION && command.string &&
 											   ( !command.string->Icmp( EV_HeavyLeftFoot.GetName( ) ) ||
 												 !command.string->Icmp( EV_HeavyRightFoot.GetName( ) ) );
 			const bool			  step =
 				heavy || command.type == FC_FOOTSTEP || command.type == FC_LEFTFOOT || command.type == FC_RIGHTFOOT;
-			if ( !owner.Accepts( upperSound, command.type == FC_SOUND_LOWER, step ) ) {
+			if ( !owner.Accepts( upperSound || upperEffect, command.type == FC_SOUND_LOWER, step ) ) {
 				continue;
 			}
 
@@ -1036,7 +1038,7 @@ void idAnim::CallFrameCommands( idEntity *ent, int from, int to, jkx::frameComma
 			// openQ4 MP-26: a client's monster is a replica of the server's, so it
 			// only plays what its animation looks and sounds like; the server
 			// runs the attacks, damage, script calls and AI state changes
-			const bool isPresentation = FrameCommandIsPresentation( command.type );
+			const bool isPresentation = upperEffect || FrameCommandIsPresentation( command.type );
 			if ( replica && !isPresentation ) {
 				continue;
 			}
