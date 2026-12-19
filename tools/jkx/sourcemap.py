@@ -597,6 +597,8 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
                   "- **Behavior** records matched, partial, different or missing. Account for each outcome and distinguish "
                   "source conclusions from live evidence. Update the existing outcome fields separately.", "",
                   "## Responsibility evidence", "",
+                  "Follow [batched qualification](jkx-sourcemap-qualification.md) for implementation agent assignments, "
+                  "pending checks and separate compilation, fixture and gameplay evidence.", "",
                   f"{sum(areas.values())} responsibilities across {len(areas)} subsystems. "
                   "Recorded revisions identify the report containing the observation. "
                   "Open entries require comparison even if the variants share a function name.", "",
