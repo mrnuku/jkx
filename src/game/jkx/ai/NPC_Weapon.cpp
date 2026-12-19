@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "../gamesys/Timer.h"
+#include "../sp/script/ScriptAnimation.h"
 #include "../weapon/Blaster.h"
 #include "../../Projectile.h"
 #include "../../ai/AI_Manager.h"
@@ -213,8 +214,19 @@ void jkxNPC::StaffKnockdown( idActor &victim, const idVec3 &direction, bool forc
 		 !idStr::Icmp( victim.spawnArgs.GetString( "npc_class" ), "rockettrooper" ) ) {
 		return;
 	}
+	// Academy G_Knockdown checks for the special leg poses before it
+	// breaks a saber lock. WP_ForceKnockdown checks even before Boba's evasion.
+	const bool locked =
+		jkx::GameVariant( victim.GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP &&
+		jkx::LockedAnimationJK3( pose );
+	if ( force && locked ) {
+		return;
+	}
 	if ( victim.IsType( jkxStormtrooper::Type ) &&
 		 static_cast<jkxStormtrooper &>( victim ).BobaStopKnockdown( direction, force ) ) {
+		return;
+	}
+	if ( locked ) {
 		return;
 	}
 	const idVec3 forward = idAngles( 0, victim.viewAxis[ 0 ].ToYaw( ), 0 ).ToForward( );

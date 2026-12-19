@@ -4610,6 +4610,26 @@ static void Cmd_TestHitMaterials_f( const idCmdArgs &args ) {
 		}
 		return;
 	}
+	if ( args.Argc( ) == 5 && !idStr::Icmp( args.Argv( 2 ), "kyleGrab" ) ) {
+		idEntity  *other   = gameLocal.FindEntity( args.Argv( 3 ) );
+		const bool launch  = !idStr::Cmp( args.Argv( 4 ), "3" );
+		const bool entered = gameLocal.CampaignTitle( ) == jkx::GAME_JK3 && entity && other &&
+							 entity->IsType( jkxJedi::Type ) && other->IsType( idActor::Type ) &&
+							 ( launch || !idStr::Cmp( args.Argv( 4 ), "1" ) ) &&
+							 jkxSaberMoveController::BeginKyleGrab( *static_cast<jkxJedi *>( entity ),
+																	*static_cast<idActor *>( other ), launch );
+		gameLocal.Printf( "TEST_KYLE_GRAB entered=%d\n", int( entered ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 2 ), "staffKnockdown" ) ) {
+		if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 && entity && entity->IsType( idActor::Type ) ) {
+			idActor &actor = *static_cast<idActor *>( entity );
+			jkxNPC::StaffKnockdown( actor, actor.viewAxis[ 0 ] );
+			gameLocal.Printf( "TEST_STAFF_KNOCKDOWN actor=%s paired=%d\n", actor.GetName( ),
+							  int( jkxSaberMoveController::IsPaired( &actor ) ) );
+		}
+		return;
+	}
 	if ( ( args.Argc( ) == 4 || args.Argc( ) == 5 ) && !idStr::Icmp( args.Argv( 2 ), "saberLock" ) ) {
 		jkx::saberMoveName_t cut = jkx::LS_A_T2B;
 		if ( args.Argc( ) == 5 ) {

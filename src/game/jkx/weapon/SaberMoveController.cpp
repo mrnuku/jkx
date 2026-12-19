@@ -3350,6 +3350,10 @@ bool jkxSaberMoveController::UpdateSaberLock( idActor &actor, bool interrupted )
 			if ( damage > 0 ) {
 				actor.Damage( other, other, vec3_zero, "academy_melee_damage", damage, INVALID_JOINT );
 			}
+			if ( d_saberBattleLog.GetBool( ) ) {
+				gameLocal.Printf( "JEDI_GRAB_BEAT t=%d victim=%s index=%d remaining=%d damage=%d\n", gameLocal.time,
+								  actor.GetName( ), i, remaining, damage );
+			}
 			if ( actor.health <= 0 || !Paired( ) ) {
 				return false;
 			}
@@ -3375,6 +3379,10 @@ bool jkxSaberMoveController::UpdateSaberLock( idActor &actor, bool interrupted )
 			release.clip		  = throwGrab ? "BOTH_PLAYER_PA_3_FLY" : "BOTH_KNOCKDOWN2";
 			release.move		  = LS_NONE;
 			PlayLockRelease( actor, release );
+			if ( d_saberBattleLog.GetBool( ) ) {
+				gameLocal.Printf( "JEDI_GRAB_END t=%d victim=%s release=%s\n", gameLocal.time, actor.GetName( ),
+								  anim.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) );
+			}
 		}
 		return true;
 	}
