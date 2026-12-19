@@ -1,4 +1,4 @@
-"""Verify ordinary Outcast Heal and Telepathy casts in the staged Pit runtime."""
+"""Verify Outcast Heal and Telepathy or both campaigns' Lightning and recovery."""
 import argparse
 from pathlib import Path
 import re
@@ -120,6 +120,78 @@ def response_commands():
     return commands
 
 
+LIGHTNING_SCRIPT = """void prepareLightning() {
+    $player1.setKey("force_lightning_level", "3");
+    $player1.setKey("forcePower", "100");
+}
+void sampleLightning() {
+    sys.println("LIGHTNING_SAMPLE " + $player1.getIntKey("forcePower") + " " +
+        $player1.getIntKey("force_lightning_tick") + " " +
+        $player1.getIntKey("force_regen_at") + " " + $player1.getIntKey("force_lightning_until"));
+}
+"""
+
+
+def lightning(q4, arena):
+    stage = ROOT / ".install"
+    profile = ROOT / ".tmp/jkx/test-profiles/charge-light"
+    label = "force-lightning-" + arena
+    config = profile / "jkx/configs"
+    config.mkdir(parents=True, exist_ok=True)
+    script = config / ("force_lightning_" + arena + ".script")
+    cfg = config / (label + ".cfg")
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+                "com_loadingContinueAutoAdvance 1"]
+    if arena == "pit":
+        commands += ["devmap jk2/pit", "waitMsec 800", "remove tavion", "notarget", "god",
+                     'spawn func_static name floor_probe angle 0 origin "820 -1092 64" '
+                     'mins "-220 -120 -10" maxs "220 120 0" solid 1',
+                     "wait 5", "setviewpos 820 -1092 142 0 180 0"]
+        actor, front, rear = "stormtrooper", "700 -1092 69", "940 -1092 69"
+    else:
+        commands += ["devmap jk3/yavin1b", "waitMsec 10000", "notarget", "god",
+                     'spawn func_static name floor_probe angle 0 origin "294 -4843 900" '
+                     'mins "-500 -500 -10" maxs "500 500 0" solid 1',
+                     "wait 5", "setviewpos 294 -4843 978 0 0 0"]
+        actor, front, rear = "rosh_penin_noforce", "485 -4843 905", "103 -4843 905"
+    for name, origin in (("cone_front", front), ("cone_rear", rear)):
+        commands.append(f'spawn {actor} name {name} team 1 ignore_enemies 1 health 500 origin "{origin}" '
+                        'passive 1 neverDormant 1')
+    commands += ["waitMsec 800", f"testMission call prepareLightning configs/{script.name}", "wait 5",
+                 "testMission cone_front", "testMission cone_rear",
+                 "openq4_testInput 550 forcelightning aim cone_front", "waitMsec 680", "openq4_testInput 0",
+                 "testMission call sampleLightning", "waitMsec 300", "testMission call sampleLightning",
+                 "testMission cone_front", "testMission cone_rear",
+                 "waitMsec 900", "testMission call sampleLightning", "wait 5", "quit"]
+    with script.open("x", encoding="ascii") as output:
+        output.write(LIGHTNING_SCRIPT)
+    try:
+        with cfg.open("x", encoding="ascii") as output:
+            output.write("\n".join(commands) + "\n")
+        try:
+            (profile / (label + "-process.log")).unlink(missing_ok=True)
+            log = native_run(stage / "openQ4-client_x64.exe", stage, q4.resolve(strict=True), profile,
+                             ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name],
+                             180, visible=True)
+        finally:
+            cfg.unlink()
+    finally:
+        script.unlink()
+    samples = [tuple(map(int, row)) for row in re.findall(r"^LIGHTNING_SAMPLE (\d+) (\d+) (\d+) (\d+)", log, re.M)]
+    front_hp, rear_hp = ([int(hp) for hp in re.findall(rf"testMission: name=cone_{side} health=(\d+)", log)]
+                         for side in ("front", "rear"))
+    print(arena, "Lightning samples", samples, "front", front_hp, "rear", rear_hp)
+    assert len(samples) == 3 and samples[0] == samples[1], samples
+    energy, tick, regen, until = samples[0]
+    # Each hit schedules the next tick at +100 ms and recovery at +1000 ms.
+    # Check the two deadlines directly to tolerate different render rates.
+    assert 0 < energy <= 96 and energy % 2 == 0 and tick > 0 and regen - tick == 900 and until == 0, samples
+    assert samples[2][0] > energy and samples[2][1] == tick and samples[2][2] > regen, samples
+    assert len(front_hp) == 2 and front_hp[1] < front_hp[0], front_hp
+    assert len(rear_hp) == 2 and rear_hp[1] == rear_hp[0], rear_hp
+    assert "clip model outside world bounds for entity 'cone_" not in log
+
+
 def run(q4, responses=False):
     stage = ROOT / ".install"
     profile = ROOT / ".tmp/jkx/test-profiles/charge-light"
@@ -213,6 +285,13 @@ def run(q4, responses=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
-    parser.add_argument("--responses", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--responses", action="store_true")
+    mode.add_argument("--lightning", choices=("pit", "yavin1b", "both"),
+                      help="Check rank-three Lightning cone, debit and regeneration")
     args = parser.parse_args()
-    run(args.q4, args.responses)
+    if args.lightning:
+        for arena in (("pit", "yavin1b") if args.lightning == "both" else (args.lightning,)):
+            lightning(args.q4, arena)
+    else:
+        run(args.q4, args.responses)

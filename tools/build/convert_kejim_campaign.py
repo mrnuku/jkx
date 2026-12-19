@@ -455,7 +455,9 @@ def test_config_arguments(profile: Path, cinematics: bool) -> list[str]:
 
 def native_run(client: Path, runtime: Path, q4: Path, profile: Path, cache: Path, label: str,
                command: list[str], timeout: int, *, cinematics: bool = False, visible: bool = False,
-               arena_mode: str | None = None, render_api: str = "gl") -> str:
+               arena_mode: str | None = None, render_api: str | None = None) -> str:
+    if render_api is None:
+        render_api = os.environ.get("JKX_TEST_RENDER_API", "gl") if visible else "gl"
     engine_log = profile / "jkx/logs" / f"{label}.log"
     process_log = profile / f"{label}-process.log"
     variables = {

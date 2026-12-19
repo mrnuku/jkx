@@ -883,3 +883,13 @@ The source review keeps two gameplay corrections separate from this move. The [r
 | Blocks | Variants | Compilation | Fixture | Live check |
 |---|---|---|---|---|
 | force.selector-cycle.sp.review1 and force.selector-cycle.mp.review2 | All four | Release linked | Source comparison of valid names, unknown names and Jump | Cast and held input pending |
+
+## Force batch qualification
+
+On 2026-12-19 the development build through a66989632 linked and staged the same JKX DLL (`4A16B2B8D97A08AA7F05CD0A53D7B31A6DD38632A4AA5B578494A99E53B33B72`). The Release native combat policy target compiled and passed, including rank, mask, radius, owner, clock and saturation checks. The gameplay scores stay unchanged by structural extraction.
+
+Use `JKX_TEST_RENDER_API=vulkan` for the visible Force fixtures and MP prediction clients on this Intel machine. The initial Pit GL session failed before the cast in `igxe2hpgicd64.dll+0x13CDD9` with a read at 0x120. The isolated profile had shadow mapping enabled. The offset matches five earlier dumps. This does not isolate a particular rendering operation. Preserve the crash as a separate unresolved GL issue. The test selector retains the previous GL default and explicit renderer requests.
+
+Run `python tools/tests/force_cast_runtime.py --q4 <base> --lightning both` to check the rank-three cone against two passive targets on level support. The first probe had a tokenized script path and unsupported target placement on Pit. The final fixture verifies script samples and rejects a target leaving world bounds. On Pit and Yavin1b, front health fell from 500 to 480, rear health stayed 500, energy sampled 90, 90, 94 and the recovery deadline was 900 ms after the next tick. The active timer cleared on release.
+
+Outcast MP `--fanout` produced 65 simultaneous victim ticks. All three clients saw 22 pulses. The baseline used at most 2963 of 4096 bits in this session. This checks local fan-out and presentation without claiming Academy MP fan-out or packet-loss coverage.
