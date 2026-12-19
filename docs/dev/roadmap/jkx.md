@@ -321,6 +321,14 @@ The twelve player responsibilities outside the P0–P5 lists have 24 applicable 
 - P7 covers `player.mp-runwalk-fix`, `player.campaign-model-swap`, `player.get-up`, `player.drag-target`, `player.limb-ik` and `player.monster-capture`. Check the actual holder and victim producers before attributing an arm or camera constraint.
 - P8 checks the combined build across both campaigns and both multiplayer variants. Retain the prior model replacement and recovery evidence separately from fresh qualification.
 
+At `35cb38c35`, the same 25 keys have 18 implemented, two partial, two blocked and three inactive outcomes. The two additional inactive keys are the disabled SP arm constraint and the non-final MP grab commands. The [Outcast channel review](../jkx-player-source-inventory.md#outcast-authoritative-skeletal-channels) separates weapon contact timing from pose admission. The [player checks](../jkx-player-source-inventory.md#p8-campaign-qualification) and [integrated rerun](../jkx-player-source-inventory.md#integrated-player-checks-at-35cb38c35) cover selected gameplay paths across all four variants.
+
+| Remaining key | Dependency and acceptance |
+|---|---|
+| player.network-animation in JK3MP | Academy needs cumulative arm damage, broken-limb replication and the death pose before sever evaluation. Check disabled and enabled arm breakage independently. |
+| player.network-pose in JK3MP | Academy NPC replication must provide the NPC pose inputs. Verify a non-player actor's turn, neck and equipment independently of player slots. |
+| player.monster-capture in JK3SP and JK3MP | Rancor and SP Wampa need rigs, captor AI and hold events. Verify capture, victim input, death, release and MP ownership before scoring the victim path. |
+
 #### P3–P5 scope at `df899b0de`
 
 Count one status key per applicable variant and responsibility. The starting register contains 93 implemented, 70 partial and 39 missing outcomes in these 57 responsibilities. Seven inactive cases are excluded. Compare the same keys through each batch. Retest P1 bounds and P2 holds when movement commands unlock their dependent branches. Keep their credit in the original group.

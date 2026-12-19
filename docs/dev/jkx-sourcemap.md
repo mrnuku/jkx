@@ -68,7 +68,7 @@ Only source-identified outcomes enter this table. It includes both native-first 
 | Variant | Sourced outcomes | Implemented | Partial | Missing | Blocked | Inactive | Open |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 507 | 60 | 279 | 154 | 0 | 14 | 0 |
-| JK2MP | 336 | 28 | 181 | 120 | 0 | 7 | 0 |
+| JK2MP | 336 | 29 | 180 | 120 | 0 | 7 | 0 |
 | JK3SP | 663 | 66 | 313 | 268 | 1 | 15 | 0 |
 | JK3MP | 673 | 31 | 221 | 399 | 1 | 21 | 0 |
 
@@ -89,7 +89,7 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 
 | Subsystem | JK2SP | JK2MP | JK3SP | JK3MP |
 |---|---:|---:|---:|---:|
-| Player | 97.1% · 93.2% · 0.0% | 99.0% · 87.5% · 0.0% | 98.3% · 88.8% · 0.0% | 99.7% · 74.3% · 0.0% |
+| Player | 97.1% · 93.2% · 0.0% | 99.0% · 89.3% · 0.0% | 98.3% · 88.8% · 0.0% | 99.7% · 74.3% · 0.0% |
 | Combat | 100.0% · 27.3% · 0.0% | 96.4% · 5.0% · 0.0% | 100.0% · 12.0% · 0.0% | 97.7% · 8.7% · 0.0% |
 | World | 100.0% · 23.4% · 0.0% | 100.0% · 6.9% · 0.0% | 100.0% · 7.8% · 0.0% | 100.0% · 6.4% · 0.0% |
 | Presentation | 98.7% · 11.5% · 0.0% | 91.4% · 6.6% · 0.0% | 98.8% · 9.8% · 0.0% | 96.0% · 4.3% · 0.0% |
@@ -104,7 +104,7 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 | Modes | 60.0% · 0.0% · N/A | 100.0% · 7.1% · 0.0% | 60.0% · 0.0% · N/A | 100.0% · 13.8% · 0.0% |
 | Bots | N/A · N/A · N/A | 99.7% · 27.5% · 0.0% | N/A · N/A · N/A | 99.7% · 18.6% · 0.0% |
 | Vehicle | 100.0% · 20.0% · 0.0% | N/A · 0.0% · N/A | 97.9% · 21.9% · 0.0% | 98.7% · 0.0% · N/A |
-| All | 99.4% · 39.6% · 0.0% | 97.1% · 26.5% · 0.0% | 99.4% · 29.4% · 0.0% | 98.8% · 11.8% · 0.0% |
+| All | 99.4% · 39.6% · 0.0% | 97.1% · 26.6% · 0.0% | 99.4% · 29.4% · 0.0% | 98.8% · 11.8% · 0.0% |
 
 ## JKX reverse discovery
 
@@ -168,7 +168,7 @@ Each cell shows raw citations · reviewed / eligible definitions by primary sour
 
 | Subsystem | Responsibilities | JK2SP | JK2MP | JK3SP | JK3MP |
 |---|---:|---:|---:|---:|---:|
-| [Player](jkx-player-source-inventory.md) | 79 | 161 · 98/243 · 54/58 | 82 · 65/203 · 47.33/54 | 154 · 102/361 · 66/75 | 89 · 79/341 · 50.33/68 |
+| [Player](jkx-player-source-inventory.md) | 79 | 161 · 98/243 · 54/58 | 82 · 65/203 · 48.33/54 | 154 · 102/361 · 66/75 | 89 · 79/341 · 50.33/68 |
 | [Combat](jkx-combat-source-inventory.md) | 28 | 25 · 14/42 · 5.5/21 | 14 · 10/28 · 0.5/19 | 25 · 15/46 · 2.5/24 | 17 · 14/43 · 1.5/22 |
 | [World](jkx-world-source-inventory.md) | 144 | 138 · 42/291 · 28.33/121 | 124 · 25/160 · 5/70 | 144 · 45/340 · 12/139 | 131 · 36/280 · 7/107 |
 | [Presentation](jkx-presentation-source-inventory.md) | 276 | 271 · 70/818 · 19/173 | 232 · 82/687 · 12.5/194 | 271 · 76/897 · 18.5/192 | 234 · 79/875 · 8.83/230 |
@@ -212,7 +212,7 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 | Variant | Budget | Implemented | Partial | Missing | Blocked | Inactive | Open | Recorded | Verified | Failed | Stale |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 933 | 364.33 | 372.17 | 182.5 | 0 | 14 | 0 | 60.5 | 0 | 0 | 0 |
-| JK2MP | 643 | 167.83 | 299.5 | 166 | 0 | 9.67 | 0 | 62.83 | 0 | 0 | 0 |
+| JK2MP | 643 | 168.83 | 298.5 | 166 | 0 | 9.67 | 0 | 62.83 | 0 | 0 | 0 |
 | JK3SP | 1166 | 328.11 | 485.56 | 335.33 | 1 | 16 | 0 | 52.43 | 0 | 0 | 0 |
 | JK3MP | 1180 | 135 | 401.67 | 618.67 | 1 | 23.67 | 0 | 48.17 | 0 | 0 | 0 |
 
@@ -244,7 +244,7 @@ These are unweighted counts of individual JK2MP outcomes. Open means the compari
 
 | Subsystem | Implemented | Partial | Missing | Blocked | Inactive | Open | Recorded | Verified |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Player | 49 | 4 | 0 | 0 | 3 | 0 | 8 | 0 |
+| Player | 50 | 3 | 0 | 0 | 3 | 0 | 9 | 0 |
 | Combat | 1 | 16 | 2 | 0 | 1 | 0 | 0 | 0 |
 | World | 5 | 8 | 59 | 0 | 0 | 0 | 0 | 0 |
 | Presentation | 13 | 132 | 49 | 0 | 3 | 0 | 2 | 0 |
@@ -259,7 +259,7 @@ These are unweighted counts of individual JK2MP outcomes. Open means the compari
 | Modes | 3 | 20 | 19 | 0 | 0 | 0 | 1 | 0 |
 | Bots | 11 | 20 | 9 | 0 | 0 | 0 | 2 | 0 |
 | Vehicle | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 |
-| Total | 173 | 303 | 167 | 0 | 10 | 0 | 56 | 0 |
+| Total | 174 | 302 | 167 | 0 | 10 | 0 | 57 | 0 |
 
 ## Academy SP outcome audit
 
