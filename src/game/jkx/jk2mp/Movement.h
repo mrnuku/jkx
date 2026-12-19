@@ -1,4 +1,5 @@
 #pragma once
+#include "../GameVariant.h"
 #include "../gamesys/Jump.h"
 
 namespace jkx {
@@ -91,7 +92,14 @@ inline jumpMove_t GroundJump( int rank, int forward, int right, bool attack ) {
 	return forward < 0 && !attack ? jumpMove_t::Backflip : jumpMove_t::None;
 }
 
-// JK2MP ClientThink_real truncates the launch speed before scaling it.
+// Outcast PM_CheckJump records only traced flips against players. Academy
+// retained the consumer but disabled every producer of forceKickFlip.
+constexpr bool KickFlipContact( gameVariant_t variant, jumpMove_t move ) {
+	return variant == gameVariant_t::JK2MP && ( move == jumpMove_t::WallFlipLeft || move == jumpMove_t::WallFlipRight ||
+												move == jumpMove_t::WallFlipBack );
+}
+
+// ClientThink_real truncates the speed after air movement and collision.
 constexpr int KickFlipDamage( float speed ) {
 	return static_cast<int>( speed ) / 20;
 }

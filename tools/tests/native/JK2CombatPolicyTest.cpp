@@ -3101,6 +3101,20 @@ int main( ) {
 			return 1;
 		}
 	}
+	const jumpMove_t flips[] = { jumpMove_t::WallFlipLeft, jumpMove_t::WallFlipRight, jumpMove_t::WallFlipBack };
+	for ( jumpMove_t move : flips ) {
+		if ( !jkx::KickFlipContact( jkx::gameVariant_t::JK2MP, move ) ||
+			 jkx::KickFlipContact( jkx::gameVariant_t::JK3MP, move ) ||
+			 jkx::KickFlipContact( jkx::gameVariant_t::JK2SP, move ) ||
+			 jkx::KickFlipContact( jkx::gameVariant_t::JK3SP, move ) ) {
+			return 1;
+		}
+	}
+	if ( jkx::KickFlipContact( jkx::gameVariant_t::JK2MP, jumpMove_t::WallRunLeft ) ||
+		 jkx::KickFlipContact( jkx::gameVariant_t::JK2MP, jumpMove_t::WallRunRight ) ||
+		 jkx::KickFlipContact( jkx::gameVariant_t::JK2MP, jumpMove_t::Backflip ) ) {
+		return 1;
+	}
 	if ( jkx::KickFlipDamage( 419.99f ) != 20 || jkx::KickFlipDamage( 420.0f ) != 21 || !jkx::KickFlipKnockdown( 3 ) ||
 		 jkx::KickFlipKnockdown( 4 ) ) {
 		return 1;

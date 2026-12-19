@@ -2746,7 +2746,7 @@ def run(args):
                     commands.append("exec resume.cfg")
                 (game / "actions.cfg").write_text("\n".join(commands + ["waitMsec 1500", "echo PREDICT_END", ""]))
             if args.kick:
-                commands = ["waitMsec 2000", "echo PREDICT_START"]
+                commands = ["waitMsec 18000" if args.academy_contact else "waitMsec 2000", "echo PREDICT_START"]
                 if i == 2:
                     commands.extend(["set in_movementProbe _forward", "waitMsec 650",
                                      "set in_movementProbe _moveUp,_forward", "waitMsec 160",
@@ -3798,10 +3798,29 @@ def run(args):
             authority = log.read_text(errors="replace")
             victim = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
             owner = path.read_text(errors="replace")
-            kicks = re.findall(r"JKX_KICK slot=1 target=0 time=(\d+) strength=20 hp=80 knockdown=([01]) vz=200.0", authority)
-            if len(kicks) != 1 or authority.count("JKX_KICK ") != 1 or "JKX_KICK " in owner + victim:
+            contacts = re.findall(r"JKX_FLIP_CONTACT slot=1 target=0 time=(\d+) kick=([01]) launch=([\d.]+)", authority)
+            if len(contacts) != 1 or "JKX_FLIP_CONTACT " in owner + victim:
+                raise RuntimeError(f"Expected one authority flip contact {contacts}")
+            start, allowed, launch = contacts[0]
+            clip = "BOTH_WALL_FLIP_BACK1"
+            for data in (authority, owner, victim):
+                if f"start={start} request={clip} legs={clip} torso={clip}" not in data:
+                    raise RuntimeError("Missing kick pose or inconsistent launch time")
+            if args.academy_contact:
+                if allowed != "0" or "JKX_KICK" in authority + owner + victim:
+                    raise RuntimeError("Academy produced a retired forceKickFlip event")
+                print("Academy player-assisted flip without kick damage", start)
+                return
+            kicks = re.findall(rf"JKX_KICK slot=1 target=0 time={start} strength=(\d+) hp=(\d+) "
+                               r"knockdown=([01]) vz=200\.0 speed=([\d.]+)", authority)
+            if allowed != "1" or len(kicks) != 1 or authority.count("JKX_KICK ") != 1 or "JKX_KICK " in owner + victim:
                 raise RuntimeError(f"Expected one server kick {kicks}")
-            start, knockdown = kicks[0]
+            strength, remaining, knockdown, speed = kicks[0]
+            # AirMove accelerates into the flip and applies gravity before the
+            # server samples the speed. A constant takeoff speed hides that order.
+            if (not 0 < float(speed) < float(launch) or int(strength) != int(float(speed)) // 20
+                    or int(remaining) != 100 - int(strength)):
+                raise RuntimeError(f"Incorrect post-move kick {launch} -> {kicks}")
             impact = re.findall(rf"JKX_KICK_SOUND target=0 time={start} punch=([1-4])", authority)
             if len(impact) != 1 or "JKX_KICK_SOUND " in owner + victim:
                 raise RuntimeError(f"Expected a single server impact cue {impact}")
@@ -3810,16 +3829,12 @@ def run(args):
                 if heard != impact:
                     raise RuntimeError(f"Kick sound starts {heard}, expected {impact}")
             print("Kick sound on both clients", impact)
-            clip = "BOTH_WALL_FLIP_BACK1"
-            for data in (authority, owner, victim):
-                if f"start={start} request={clip} legs={clip} torso={clip}" not in data:
-                    raise RuntimeError("Missing kick pose or inconsistent launch time")
             landings = []
             for data in (authority, victim):
                 rows = re.findall(r"JKX_MOVE client=0 .*?replay=0 .*? z=(\S+) .*? y=(\S+) .*?hp=(\d+)", data)
                 # The first trace belongs to a falling spawn. Use the last healthy position before impact.
                 base, origin = next((float(z), float(y)) for z, y, hp in reversed(rows) if hp == "100")
-                if not any(hp == "80" and float(z) > base + 3 and abs(float(y) - origin) > 3 for z, y, hp in rows):
+                if not any(hp == remaining and float(z) > base + 3 and abs(float(y) - origin) > 3 for z, y, hp in rows):
                     raise RuntimeError(f"Kick failed to lift and displace the target {rows[-1:]}")
                 landings.append(rows[-1])
             if landings[0] != landings[1]:
@@ -4800,8 +4815,8 @@ if __name__ == "__main__":
     if args.academy_contact and args.lightning and args.academy_spawn:
         parser.error("Academy Lightning needs the dedicated contact arena without --academy-spawn")
     if args.academy_contact and not (args.scope or args.respawn or args.reconnect or args.contact or args.idle_blade or args.trick or args.bacta or args.binoculars
-                                     or args.recovery or args.grip or args.gesture or args.idle_variation or args.dual_throw or args.lightning or args.acrobatics or args.landing or args.roll):
-        parser.error("--academy-contact requires --scope, --respawn, --reconnect, --contact, --idle-blade, --trick, --bacta, --recovery, --grip, --gesture, --idle-variation, --dual-throw, --lightning, --acrobatics, --landing, --roll or --binoculars")
+                                     or args.kick or args.recovery or args.grip or args.gesture or args.idle_variation or args.dual_throw or args.lightning or args.acrobatics or args.landing or args.roll):
+        parser.error("--academy-contact requires --scope, --respawn, --reconnect, --contact, --kick, --idle-blade, --trick, --bacta, --recovery, --grip, --gesture, --idle-variation, --dual-throw, --lightning, --acrobatics, --landing, --roll or --binoculars")
     if (args.academy_teams or args.academy_combat) and not args.academy_spawn:
         parser.error("--academy-teams and --academy-combat require --academy-spawn")
     if args.listen_defer:

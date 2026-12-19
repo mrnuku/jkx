@@ -1305,7 +1305,8 @@ void jkxMultiplayerPlayer::ForceKickFlip( jkxMultiplayerPlayer &target, const id
 		return;
 	}
 	idVec3	  oppDir   = -velocity;
-	const int strength = jkx::KickFlipDamage( oppDir.Normalize( ) );
+	const float speed	 = oppDir.Normalize( );
+	const int	strength = jkx::KickFlipDamage( speed );
 	target.Damage( this, this, oppDir, "damage_kick_flip_mp", strength, INVALID_JOINT );
 	const bool pushTarget = target.health > 0 && !( jkx::KnockedDown( target.predicted.hand ) &&
 													target.predicted.handUntil > gameLocal.time );
@@ -1326,25 +1327,30 @@ void jkxMultiplayerPlayer::ForceKickFlip( jkxMultiplayerPlayer &target, const id
 	push.z		= 200;
 	target.GetPhysics( )->SetLinearVelocity( push );
 	if ( d_predictionLog.GetBool( ) ) {
-		gameLocal.Printf( "JKX_KICK slot=%d target=%d time=%d strength=%d hp=%d knockdown=%d vz=%.1f\n", entityNumber,
-						  target.entityNumber, gameLocal.time, strength, target.health, knockdown, push.z );
+		gameLocal.Printf( "JKX_KICK slot=%d target=%d time=%d strength=%d hp=%d knockdown=%d vz=%.1f speed=%.6f\n",
+						  entityNumber, target.entityNumber, gameLocal.time, strength, target.health, knockdown, push.z,
+						  speed );
 	}
 }
 
-void jkxMultiplayerPlayer::CheckGroundJump( idPhysics_Player &physics, const idVec3 &origin ) {
+void jkxMultiplayerPlayer::CheckGroundJump( idPhysics_Player &physics, const idVec3 &origin, const usercmd_t &cmd ) {
 	using jkx::jumpMove_t;
+	if ( ( gameLocal.isClient && !IsLocalClient( ) ) || health <= 0 || spectating || noclip ) {
+		return;
+	}
+	predicted.jumpMove = jumpMove_t::None;
 	if ( !weapon || !weapon->IsType( jkxWeaponSaber::Type ) || physics.GetWaterLevel( ) >= WATERLEVEL_WAIST ||
 		 predicted.handUntil > gameLocal.time || predicted.gripUntil || predicted.lightningUntil ) {
 		return;
 	}
-	const jumpMove_t move = jkx::GroundJump( ForceRank( "force_jump_level" ), usercmd.forwardmove, usercmd.rightmove,
-											 ( usercmd.buttons & BUTTON_ATTACK ) != 0 );
+	const jumpMove_t move = jkx::GroundJump( ForceRank( "force_jump_level" ), cmd.forwardmove, cmd.rightmove,
+											 ( cmd.buttons & BUTTON_ATTACK ) != 0 );
 	if ( move == jumpMove_t::None ) {
 		return;
 	}
 	const idMat3 yaw	= idAngles( 0, viewAngles.yaw, 0 ).ToMat3( );
 	const bool	 back	= move == jumpMove_t::Backflip || move == jumpMove_t::WallFlipBack;
-	const idVec3 toward = back ? yaw[ 0 ] : usercmd.rightmove > 0 ? -yaw[ 1 ] : yaw[ 1 ];
+	const idVec3 toward	 = back ? yaw[ 0 ] : cmd.rightmove > 0 ? -yaw[ 1 ] : yaw[ 1 ];
 	int			 contact = ENTITYNUM_NONE;
 	if ( move != jumpMove_t::Backflip ) {
 		const trace_t trace = WallTrace( *this, origin, toward * 16, MASK_PLAYERSOLID );
@@ -1360,10 +1366,18 @@ void jkxMultiplayerPlayer::CheckGroundJump( idPhysics_Player &physics, const idV
 	physics.SetLinearVelocity( velocity );
 	predicted.levitating = true;
 	StartJumpMove( move );
-	if ( !gameLocal.isClient && !run && contact >= 0 && contact < MAX_CLIENTS ) {
+	if ( gameLocal.isServer && !run && contact >= 0 && contact < MAX_CLIENTS ) {
 		idPlayer *target = gameLocal.GetClientByNum( contact );
 		if ( target && target->IsType( jkxMultiplayerPlayer::Type ) ) {
-			ForceKickFlip( *static_cast<jkxMultiplayerPlayer *>( target ), velocity );
+			const bool kick =
+				jkx::KickFlipContact( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ), move );
+			if ( kick ) {
+				forceKickFlip = static_cast<jkxMultiplayerPlayer *>( target );
+			}
+			if ( d_predictionLog.GetBool( ) ) {
+				gameLocal.Printf( "JKX_FLIP_CONTACT slot=%d target=%d time=%d kick=%d launch=%.6f\n", entityNumber,
+								  contact, gameLocal.time, int( kick ), velocity.Length( ) );
+			}
 		}
 	}
 }
@@ -1679,6 +1693,7 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 	}
 	const bool academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
 	bool	   special = false;
+	forceKickFlip	   = NULL;
 	prePower = boonUntil > gameLocal.time ? predicted.forcePower : 0;
 	if ( health <= 0 || spectating || noclip || gameLocal.mpGame.ArenaCampaignLocksPlayers( ) ) {
 		if ( health <= 0 && predicted.style.saberCycleQueue && ( !gameLocal.isClient || IsLocalClient( ) ) ) {
@@ -2281,11 +2296,16 @@ void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &ori
 		}
 		return;
 	}
+	jkxMultiplayerPlayer *target = forceKickFlip.GetEntity( );
+	forceKickFlip				 = NULL;
 	if ( physics.HasJumped( ) && health > 0 && !spectating && !noclip ) {
-		predicted.jumpMove	= jkx::jumpMove_t::None;
 		predicted.jumpStart = origin * -physics.GetGravityNormal( );
 		predicted.jumping	= true;
-		CheckGroundJump( physics, origin );
+		if ( GetGameTitle( ) == jkx::GAME_JK3 ) {
+			CheckGroundJump( physics, origin, usercmd );
+		} else if ( gameLocal.isServer && target ) {
+			ForceKickFlip( *target, physics.GetLinearVelocity( ) );
+		}
 	} else if ( physics.HasWalkableSupport( ) ) {
 		if ( !jkx::InRollMP( predicted.jumpMove ) ) {
 			predicted.jumpMove = jkx::jumpMove_t::None;

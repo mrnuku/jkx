@@ -8,6 +8,7 @@
 #include "../jkx/movement/Direction.h"
 #include "../jkx/movement/Posture.h"
 #include "../jkx/movement/JumpAttack.inl"
+#include "../jkx/mp/Player.h"
 
 CLASS_DECLARATION( idPhysics_Actor, idPhysics_Player )
 END_CLASS
@@ -1651,6 +1652,11 @@ bool idPhysics_Player::CheckJump( void ) {
 		groundEntityPtr = NULL;
 	}
 	current.movementFlags |= PMF_JUMP_HELD | PMF_JUMPED;
+	if ( gameLocal.isMultiplayer && self && self->GetGameTitle( ) == jkx::GAME_JK2 &&
+		 self->IsType( jkxMultiplayerPlayer::Type ) ) {
+		// PM_WalkMove continues with air control on the selected launch.
+		static_cast<jkxMultiplayerPlayer *>( self )->CheckGroundJump( *this, current.origin, command );
+	}
 
 	// crouch slide
 	current.crouchSlideTime = 0;

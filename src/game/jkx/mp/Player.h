@@ -127,6 +127,7 @@ public:
 	bool CanSaberJump( ) const;
 	void DrainDualJumpJK3MP( );
 	void LaunchSaberAttack( jkx::saberMoveName_t move, const idVec3 &velocity );
+	void CheckGroundJump( idPhysics_Player &physics, const idVec3 &origin, const usercmd_t &cmd );
 	void BeginMove( idPhysics_Player &physics, usercmd_t &cmd );
 	bool ClientStale( ) override;
 	void ClientPredictionThink( ) override;
@@ -330,7 +331,8 @@ private:
 	int		  localSequence = 0;
 	int		  nextGestureRequest = 0;
 	void ForceKickFlip( jkxMultiplayerPlayer &target, const idVec3 &velocity );
-	void CheckGroundJump( idPhysics_Player &physics, const idVec3 &origin );
+	// Server-only contact between CheckJump and EndMove. Never replay victim effects.
+	idEntityPtr<jkxMultiplayerPlayer> forceKickFlip;
 	void AdjustAngleForWallRun( idPhysics_Player &physics, usercmd_t &cmd, bool pressed );
 	void StartJumpMove( jkx::jumpMove_t move );
 	int JumpLegDuration( int nominal ) const;
