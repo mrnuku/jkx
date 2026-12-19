@@ -25837,8 +25837,8 @@ static bool ExportBotRoster( const char *base ) {
 			 !ExportBotVoice( assets, entry, voices, shaders, samples ) ) {
 			return false;
 		}
-		if ( academy && ( !ExportBotBody( base, entry, teamBodies, models, "red" ) ||
-						  !ExportBotBody( base, entry, teamBodies, models, "blue" ) ) ) {
+		if ( !ExportBotBody( base, entry, teamBodies, models, "red" ) ||
+			 !ExportBotBody( base, entry, teamBodies, models, "blue" ) ) {
 			return false;
 		}
 		definitions += va( "entityDef \"%s_bot_%s\" {\n", prefix.c_str( ), id.c_str( ) );
@@ -25868,7 +25868,7 @@ static bool ExportBotRoster( const char *base ) {
 		 !PublishArenaDecl( idStr( "sound/" ) + prefix + "_voices.sndshd", shaders, owned ) ||
 		 !PublishArenaDecl( idStr( "def/" ) + prefix + "_voices.def", voices, owned ) ||
 		 !PublishArenaDecl( idStr( "def/" ) + prefix + "_models.def", bodies, owned ) ||
-		 ( academy && !PublishArenaDecl( idStr( "def/" ) + prefix + "_team_models.def", teamBodies, owned ) ) ||
+		 !PublishArenaDecl( idStr( "def/" ) + prefix + "_team_models.def", teamBodies, owned ) ||
 		 !PublishArenaDecl( idStr( "def/" ) + prefix + "_roster.def", roster, owned ) ) {
 		return false;
 	}
