@@ -132,7 +132,7 @@ struct range_t {
 bool Particle( idLexer &lex, const char *name, int index, idStr &output, int interval = 0, bool tail = false,
 			   const image_t *media = images, int mediaCount = sizeof( images ) / sizeof( images[ 0 ] ),
 			   bool burst = false, idStr *tables = NULL, bool boltedBeam = false, bool animationPulse = false,
-			   idDict *clash = NULL ) {
+			   idDict *clash = NULL, const char *movement = NULL ) {
 	idToken		token;
 	idDict		fields;
 	idList<int> shaders;
@@ -175,7 +175,7 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 	}
 	range_t delay;
 	// Each fx_runner pulse specifies a particle count, not a rate per second.
-	const bool pulse = burst || tables != NULL || animationPulse;
+	const bool pulse = burst || tables != NULL || animationPulse || movement;
 	if ( clash && fields.FindKey( "vel" ) ) {
 		fields.Set( "velocity", fields.GetString( "vel" ) );
 	}
@@ -231,7 +231,7 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 		}
 		count.v[ 0 ] = count.v[ 1 ] = 1;
 	}
-	if ( ( burst || boltedBeam || clash ) && !fields.FindKey( "alpha.end" ) ) {
+	if ( ( burst || boltedBeam || clash || movement ) && !fields.FindKey( "alpha.end" ) ) {
 		finalFade = fade;
 	}
 	if ( !fields.FindKey( "size.end" ) ) {
@@ -264,6 +264,18 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 			velocity.v[ j + 1 ] = 0;
 		}
 	}
+	range_t	   endpoint;
+	const bool contactLine = movement && fields.FindKey( "origin2" );
+	if ( contactLine ) {
+		if ( !endpoint.Read( fields, "origin2", 6 ) ) {
+			return false;
+		}
+		// Mud kicks sideways as well as upward. Preserve the two lateral
+		// components of the endpoint range in the native line domain.
+		for ( int i = 0; i < 6; ++i ) {
+			endpoint.v[ i ] -= origin.v[ i ];
+		}
+	}
 	if ( !fields.FindKey( "length.end" ) ) {
 		finalLength = length;
 	}
@@ -294,8 +306,52 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 		}
 		*tables += " } }\n";
 	}
-	const bool tintChange = ( interval || burst ) && fields.FindKey( "rgb.end" );
-	if ( !clash ) {
+	const bool	tintChange = ( interval || burst || movement ) && fields.FindKey( "rgb.end" );
+	const idStr spawnFlags = fields.GetString( "spawnFlags" );
+	bool		cylinder   = false;
+	const bool	sphere	   = movement && spawnFlags.Find( "orgOnSphere" ) >= 0;
+	if ( movement ) {
+		if ( spawnFlags.Find( "absoluteVel" ) >= 0 ) {
+			// FX supplies world-up lava velocities. The BSE normal axis is local X.
+			for ( int j = 0; j < 6; j += 3 ) {
+				const double up		= velocity.v[ j + 2 ];
+				velocity.v[ j + 2 ] = velocity.v[ j ];
+				velocity.v[ j ]		= up;
+			}
+		}
+		if ( spawnFlags.Find( "absoluteAccel" ) >= 0 ) {
+			for ( int j = 0; j < 6; j += 3 ) {
+				const double up			= acceleration.v[ j + 2 ];
+				acceleration.v[ j + 2 ] = acceleration.v[ j ];
+				acceleration.v[ j ]		= up;
+			}
+		}
+		if ( sphere ) {
+			range_t radius;
+			if ( !radius.Read( fields, "radius" ) ) {
+				return false;
+			}
+			for ( int i = 0; i < 3; ++i ) {
+				origin.v[ i ] -= radius.v[ 1 ];
+				origin.v[ i + 3 ] += radius.v[ 1 ];
+			}
+		}
+		if ( spawnFlags.Find( "orgOnCylinder" ) >= 0 ) {
+			range_t radius;
+			range_t height;
+			if ( !radius.Read( fields, "radius" ) || !height.Read( fields, "height" ) ) {
+				return false;
+			}
+			cylinder = radius.v[ 1 ] > 0;
+			origin.v[ 0 ] -= height.v[ 1 ];
+			origin.v[ 3 ] += height.v[ 1 ];
+			for ( int i = 1; i < 3; ++i ) {
+				origin.v[ i ] -= radius.v[ 1 ];
+				origin.v[ i + 3 ] += radius.v[ 1 ];
+			}
+		}
+	}
+	if ( !clash && !movement ) {
 		acceleration.v[ 2 ] += gravity.v[ 0 ];
 		acceleration.v[ 5 ] += gravity.v[ 1 ];
 	}
@@ -303,8 +359,8 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 	// start is truncated to milliseconds before it enters the effect queue.
 	int copies = 1;
 	if ( animationPulse ) {
-		if ( idStr::Icmp( fields.GetString( "spawnFlags" ), "evenDistribution" ) || shaders.Num( ) != 1 ||
-			 count.v[ 0 ] != count.v[ 1 ] || count.v[ 0 ] < 1 || count.v[ 0 ] > 64 ||
+		if ( ( movement ? spawnFlags.Find( "evenDistribution" ) < 0 : spawnFlags.Icmp( "evenDistribution" ) != 0 ) ||
+			 shaders.Num( ) != 1 || count.v[ 0 ] != count.v[ 1 ] || count.v[ 0 ] < 1 || count.v[ 0 ] > 64 ||
 			 count.v[ 0 ] != static_cast<int>( count.v[ 0 ] ) || delay.v[ 0 ] != 0 ) {
 			return false;
 		}
@@ -331,26 +387,34 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 			output += " locked";
 		}
 		output += ( tail ? "\nline { duration " : "\nsprite { duration " ) + life.Format( 1000 );
-		if ( clash ) {
+		if ( clash || movement ) {
 			// FX gravity is absolute world Z, independent of the bolt basis.
 			output += va( " gravity %g,%g", -gravity.v[ 1 ], -gravity.v[ 0 ] );
-			if ( tail ) {
+			if ( tail && !fields.FindKey( "origin2" ) ) {
 				output += " generatedLine";
 			}
+			if ( cylinder && spawnFlags.Find( "axisFromSphere" ) >= 0 ) {
+				output += " generatedNormal";
+			}
 		}
-		output += idStr( image.source ).Find( ".tga" ) >= 0 && ( !burst || material != "burst" )
+		output += ( idStr( image.source ).Find( ".tga" ) >= 0 ||
+					( movement && idStr( image.source ).Find( ".png" ) >= 0 ) ) &&
+						  ( !burst || material != "burst" )
 					  ? "  material "
 					  : " blend add material ";
-		output += burst ? "\"jk3/ships/" : "\"jk3/env/";
-		output +=
-			material + "\"\nstart { position { box " + origin.Format( ) + " } velocity { box " + velocity.Format( );
+		output += movement ? va( "\"%s/movement/", movement ) : burst ? "\"jk3/ships/" : "\"jk3/env/";
+		output += material + "\"\nstart { position { ";
+		output += cylinder ? "cylinder " : sphere ? "sphere " : "box ";
+		output += origin.Format( ) + " } velocity { box " + velocity.Format( );
 		output += " } acceleration { box " + acceleration.Format( );
 		if ( !tail ) {
 			output += " } rotate { box " + rotation.Format( 360 );
 		}
 		output += " } size { box " + size.Format( 1, !tail ) + " } tint { box " + tint.Format( ) + " } fade { box " +
 				  fade.Format( ) + " }";
-		if ( tail ) {
+		if ( contactLine ) {
+			output += " length { box " + endpoint.Format( ) + " }";
+		} else if ( tail ) {
 			output += va( " length { box %g,0,0,%g,0,0 }", length.v[ 0 ], length.v[ 1 ] );
 		}
 		output += " }\nmotion { size { envelope linear } fade { envelope " + fadeEnvelope + " }";
@@ -361,7 +425,9 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 			output += " tint { envelope linear }";
 		}
 		output += "\n}\nend { size { box " + end.Format( 1, !tail ) + " } fade { box " + finalFade.Format( ) + " }";
-		if ( tail ) {
+		if ( contactLine ) {
+			output += " length { box " + endpoint.Format( ) + " }";
+		} else if ( tail ) {
 			output += va( " length { box %g,0,0,%g,0,0 }", finalLength.v[ 0 ], finalLength.v[ 1 ] );
 		}
 		if ( tintChange ) {
@@ -2902,6 +2968,8 @@ bool Arsenal( assetSet_t &assets ) {
 }
 
 } // namespace
+
+#include "MovementMedia.inl"
 
 bool ExportGalakMech( assetSet_t &assets ) {
 	idDict seen;

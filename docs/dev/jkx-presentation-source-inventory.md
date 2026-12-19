@@ -6528,3 +6528,7 @@ Release 5CBE2ABB0BE2 passed the four native fixtures. The module linked under bu
 ### Outcast segmented heads
 
 The older CG_PlayerHeadExtension branch in 85f5846 and OpenJK requires ci->headModel. All three active headmodel entries in the effective Outcast NPC configuration specify none. The shipped player directories supply only droid parts as *_head.md3. Preserve the distinction between the absent modular asset path and the reachable script requests on skeletal actors.
+
+### Native movement cue conversion
+
+Native movement-media conversion reads title-qualified retail movement cues and effects. The new optional Particle argument enables movement-specific velocities, cylinders and fade handling only on these calls. Existing clash, tail, delay and curve callers retain the default. Run `python tools/build/convert_yavin.py --q4 <Q4> --title <jk2|jk3> --retail-base <GameData/base> movement-media` to refresh an existing installation. Fresh Outcast asset export and Academy campaign or arena publication use the same native conversion. Both isolated imports passed, with all receipt hashes verified against .install. Outcast produced 36 files including 31 waves and one effect. Academy produced 105 including 75 waves and twelve effects. The ownership fixture passed. The release installer itself was not rerun. No map recompilation was required for these media.

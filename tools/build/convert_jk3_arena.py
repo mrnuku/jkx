@@ -9,7 +9,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 from convert_kejim_campaign import bake_scene_grid, native_run, require_file
-from convert_yavin import CONVERT, PROFILE, ROOT, RUNTIME, model_dependencies, promote_scene, read_member
+from convert_yavin import CONVERT, PROFILE, ROOT, RUNTIME, model_dependencies, promote_scene, publish_movement, read_member
 
 
 def source(base, stem):
@@ -388,6 +388,7 @@ def main():
         for suffix in ("proc", "cm", "aas32"):
             require_file(maps / f"{stem}.{suffix}")
     elif args.step == "publish":
+        publish_movement(base, run, "jk3")
         publish(stem)
     else:
         print(bake_scene_grid(run, PROFILE, stem, map_dir=maps.relative_to(PROFILE), bounces=1, multiplayer=True))
