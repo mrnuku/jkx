@@ -468,10 +468,63 @@ def refresh_water(stem, base, run):
         pending.rmdir()
 
 
+def link_opening_script(base, run, maps, report):
+    """Use the native Yavin linker on the staged scene script and its actor callbacks."""
+    command = []
+    outputs = {}
+    for script, sources in sorted(report["entityScriptReferences"].items()):
+        if all(field.casefold() == "usescript" for _, field in sources):
+            continue
+        stem = "yavin1_" + Path(script).stem
+        if not re.fullmatch(r"[a-z0-9_]+", stem) or stem in outputs:
+            raise ValueError(f"Ambiguous or invalid script identifier {stem}")
+        path = PROFILE / "jkx/script/jk3" / (stem + ".script")
+        if path.exists() or path.resolve() != path:
+            raise FileExistsError(path)
+        outputs[stem] = path
+        command += CONVERT + ["icarus-translate", str(base), script, stem]
+        if all(field.casefold() == "spawnscript" for _, field in sources):
+            command.append("actor-spawn")
+    if not outputs:
+        raise ValueError("No opening actor callbacks")
+    linked = PROFILE / "jkx/maps/jk3/yavin1.linked"
+    if linked.exists() or linked.resolve() != linked:
+        raise FileExistsError(linked)
+    try:
+        log = run("yavin1-scripts", command)
+        results = [line for line in log.splitlines() if "jkxQ3Convert:" in line and "ICARUS" in line]
+        print("\n".join(results))
+        translated = []
+        for stem, path in outputs.items():
+            if path.exists():
+                require_file(path)
+                text = path.read_text(encoding="ascii")
+                if f"void icarus_{stem}( entity owner )" not in text or "namespace jk3 {" not in text:
+                    raise ValueError(stem)
+                translated.append(stem)
+        audit = {"translated": sorted(translated), "diagnostics": results}
+        (ROOT / ".tmp/jkx/yavin1-scripts.json").write_text(json.dumps(audit, indent=2), encoding="utf-8")
+        if set(outputs) != set(translated):
+            raise RuntimeError("Review Academy script capabilities against the source inventory")
+        key, = campaign_assets(base, run, "link", "yavin1", *translated)
+        if (PROFILE / "jkx" / key) != linked:
+            raise ValueError(f"Unexpected native opening output {key}")
+        unit = linked.read_bytes()
+        if unit.count(b"void main()") != 1:
+            raise ValueError("Missing or duplicate opening script entry point")
+        scene = (maps / "yavin1.map").read_text(encoding="utf-8")
+        for name in re.findall(r'^"spawn_function" "jk3::(\w+)"', scene, re.M):
+            if unit.count(f"void {name}( entity owner )".encode("ascii")) != 1:
+                raise ValueError(f"Unresolved actor callback {name}")
+        return unit
+    finally:
+        for path in outputs.values():
+            path.unlink(missing_ok=True)
+        linked.unlink(missing_ok=True)
+
+
 def refresh_script(stem, members, base, run):
-    """Refresh a self-contained Academy script while retaining the installed scene and grids."""
-    if stem == "yavin1":
-        raise ValueError("The opening also links actor loops. Use the complete opening refresh.")
+    """Refresh a single Academy script while retaining the installed scene and grids."""
     installed = RUNTIME / "jkx"
     game = PROFILE / "jkx"
     receipt = ROOT / f".tmp/jkx/{stem}-published.json"
@@ -491,7 +544,10 @@ def refresh_script(stem, members, base, run):
     src.write_bytes(read_member(members[f"maps/{stem}.bsp"]))
     try:
         run(f"{stem}-script-refresh", CONVERT + ["scene-script", str(src), "0", stem, str(base)])
-        native_programs(stem, dest.parent, inventory(stem, members, dest.parent), script=pending)
+        report = inventory(stem, members, dest.parent)
+        native_programs(stem, dest.parent, report, script=pending)
+        if stem == "yavin1":
+            pending.write_bytes(link_opening_script(base, run, dest.parent, report))
         if dest.read_bytes() != original:
             raise FileExistsError(f"Edited during conversion: {dest}")
         try:
@@ -1435,54 +1491,9 @@ def main():
         return
     if args.step == "scripts":
         report = inventory(args.map, members, maps)
-        command = []
-        outputs = {}
         native_programs(args.map, maps, report)
-        if args.map != "yavin1":
-            return
-        for script, sources in sorted(report["entityScriptReferences"].items()):
-            if all(field.lower() == "usescript" for _, field in sources):
-                continue
-            stem = args.map + "_" + Path(script).stem
-            if not re.fullmatch(r"[a-z0-9_]+", stem) or stem in outputs:
-                raise ValueError(f"Ambiguous or invalid script identifier {stem}")
-            path = PROFILE / "jkx/script/jk3" / (stem + ".script")
-            if path.exists() or path.is_symlink():
-                raise FileExistsError(path)
-            outputs[stem] = path
-            command += CONVERT + ["icarus-translate", str(base), script, stem]
-            refs = report["entityScriptReferences"].get(script)
-            if refs and all(field.casefold() == "spawnscript" for _, field in refs):
-                command.append("actor-spawn")
-        label = f"{args.map}-scripts"
-        (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
-        log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, args.q4.resolve(strict=True),
-                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, command, 300, visible=True)
-        results = [line for line in log.splitlines() if "jkxQ3Convert:" in line and "ICARUS" in line]
-        print("\n".join(results))
-        translated = {}
-        for stem, path in outputs.items():
-            if path.exists():
-                require_file(path)
-                text = path.read_text(encoding="ascii")
-                if f"void icarus_{stem}( entity owner )" not in text or "namespace jk3 {" not in text:
-                    raise ValueError(stem)
-                translated[stem] = text
-        audit = {"translated": sorted(translated), "diagnostics": results}
-        (ROOT / ".tmp/jkx" / f"{args.map}-scripts.json").write_text(json.dumps(audit, indent=2), encoding="utf-8")
-        if set(outputs) - translated.keys():
-            raise RuntimeError("Review Academy script capabilities against the source inventory")
-        output = maps / f"{args.map}.script"
-        key, = campaign_assets(base, run, "link", args.map, *translated)
-        linked = PROFILE / "jkx" / key
-        unit = linked.read_bytes()
-        for stem in translated:
-            outputs[stem].unlink()
-        linked.unlink()
-        for name in re.findall(r'^"spawn_function" "jk3::(\w+)"', (maps / f"{args.map}.map").read_text(), re.M):
-            if unit.count(f"void {name}( entity owner )".encode("ascii")) != 1:
-                raise ValueError(f"Unresolved actor callback {name}")
-        write_map_script(output, unit)
+        if args.map == "yavin1":
+            write_map_script(maps / "yavin1.script", link_opening_script(base, run, maps, report))
         return
     if args.step == "publish":
         if args.map != "yavin1":

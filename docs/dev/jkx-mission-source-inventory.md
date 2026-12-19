@@ -2825,3 +2825,7 @@ The native translator distinguishes literal and random ICARUS WAIT from playback
 The script fixture interrupts the same wait twice, including across reload. Untagged sys.wait, ROFF and dialogue deadlines remain control cases. Parameter expressions still need reevaluation on recall. The Yavin opening also requires native linking of its four actor loops before script-only publication.
 
 Both Pit and Yavin1b passed the repeated recall fixture on 10214394E655, including the sampled duration bound after the third callback returned. Both runs also checked task cancellation and exactly one media completion per request.
+
+### Script-only regeneration
+
+The opening now uses the native linker for script-only refresh, with a single main and checked spawn callbacks. The original actor loop commands are shared with initial conversion. Refresh regenerated 14 Yavin1 callbacks plus four linked student scripts, 32 Yavin1b callbacks and 24 Academy1 callbacks. The Kejim Post and Base script-only refreshes also passed their source and ownership checks. Geometry, grids and AAS were left in place.
