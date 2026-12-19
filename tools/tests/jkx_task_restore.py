@@ -33,6 +33,27 @@ void restoreReplacement(entity actor) {
 void restoreDelayed(entity actor) {
     sys.println("RESTORE_TASK delayed_" + actor.getKey("name"));
 }
+void restoreWorker(entity receiver) {
+    sys.println("RESTORE_WORKER start");
+    sys.wait(1.5);
+    receiver.setKey("worker_done", "1");
+    sys.println("RESTORE_WORKER complete");
+}
+void restoreDetached(entity receiver) {
+    float worker = thread restoreWorker(receiver);
+    sys.jkxWait(2);
+    float elapsed = sys.getTime() - receiver.getFloatKey("worker_return");
+    if (elapsed < 1.999 || elapsed > 2.15) { return; }
+    sys.waitForThread(worker);
+    sys.println("RESTORE_WORKER resumed");
+}
+void restoreWorkerInsert(entity receiver) {
+    sys.println("RESTORE_WORKER insert");
+    sys.wait(1.8);
+    if (!receiver.getFloatKey("worker_done")) { return; }
+    receiver.setKey("worker_return", "" + sys.getTime());
+    sys.println("RESTORE_WORKER return");
+}
 void restoreDirectChild(entity receiver) {
     sys.println("RESTORE_DIRECT start_" + receiver.getName());
     sys.wait(4);
@@ -167,6 +188,7 @@ void beginRestoreTasks() {
     $player1.setKey("task_stamp", "@STAMP@");
     $player1.jkxAffect("parm", "restoreParm", "fixture:parm");
     $player1.jkxAffect("keeper", "restoreRoot", "fixture:keep");
+    $player1.jkxAffect("worker", "restoreDetached", "fixture:worker");
     $player1.jkxAffect("replaced", "restoreRoot", "fixture:cancel");
     $player1.jkxAffect("stack", "restoreOuter", "fixture:stack");
     $player1.jkxAffect("orphan", "restoreOrphan", "fixture:orphan");
@@ -184,6 +206,7 @@ void markAfterSave() {
 void verifyRestoreTasks() {
     if ($player1.getKey("task_stamp") != "@STAMP@") { return; }
     sys.println("RESTORE_TASK restored");
+    $player1.jkxInsertAffect("worker", "restoreWorkerInsert", "fixture:worker_insert");
     entity motion = sys.getEntity("task_motion");
     vector offset = motion.getOrigin() - motion.getVectorKey("roff_base_origin");
     if (motion.getFloatKey("roff_active") && offset_z > 0 && offset_z < 59) {
@@ -254,6 +277,7 @@ def run(q4, title):
         'roff_mover 1 roff_0_frames 60 roff_0_interval 50',
         "spawn script_runner name task_gone source_script_targetname orphan function restoreDelayed delay 2 count 1",
         "spawn script_runner name task_direct function restoreDirect",
+        "spawn script_runner name task_worker source_script_targetname worker",
         "spawn script_runner name task_activator function restoreDirect run_on_activator 1",
         "spawn script_runner name task_interrupter function restoreActivatorInsert run_on_activator 1",
         "spawn script_runner name task_parm source_script_targetname parm source_parm16 900",
@@ -297,6 +321,12 @@ def run(q4, title):
     if (re.findall(r"^RESTORE_REPEAT (\w+)", before, re.M) != ["first_start", "second_start"] or
             repeat != ["second_done", "third_start", "third_done", "first_done"]):
         raise RuntimeError(f"{title} incorrect repeated runner order after restore: {repeat}")
+    # Detached DO completion outlives the save and proceeds while the
+    # receiver's timed WAIT is suspended. Explicit blocking joins follow below.
+    worker = re.findall(r"^RESTORE_WORKER (\w+)", after, re.M)
+    if (re.findall(r"^RESTORE_WORKER (\w+)", before, re.M) != ["start"] or
+            worker != ["insert", "complete", "return", "resumed"]):
+        raise RuntimeError(f"{title} incorrect detached completion after restore: {worker}")
     direct = re.findall(r"^RESTORE_DIRECT (\w+)", after, re.M)
     if (sorted(re.findall(r"^RESTORE_DIRECT (\w+)", before, re.M)) != ["interrupt", "start_player1", "start_task_direct"] or
             direct != ["released", "return", "activator_child", "activator_parent"]):
