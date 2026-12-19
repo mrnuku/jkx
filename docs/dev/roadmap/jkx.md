@@ -313,6 +313,25 @@ Use stable IDs from the [responsibility register](../../../tools/jkx/sourcemap/)
 
 ### Implementation checkpoints
 
+#### P3–P5 scope at `df899b0de`
+
+Count one status key per applicable variant and responsibility. The starting register contains 93 implemented, 70 partial and 39 missing outcomes in these 57 responsibilities. Seven inactive cases are excluded. Compare the same keys through each batch. Retest P1 bounds and P2 holds when movement commands unlock their dependent branches. Keep their credit in the original group.
+
+| Phase | JK2SP | JK2MP | JK3SP | JK3MP | Total |
+|---|---:|---:|---:|---:|---:|
+| P3 commands and replay | 9/17 | 5/17 | 8/23 | 5/20 | 27/77 |
+| P4 contact and recovery | 13/18 | 12/17 | 13/18 | 12/18 | 50/71 |
+| P5 locomotion and feedback | 5/13 | 4/10 | 5/17 | 2/14 | 16/54 |
+
+<details>
+<summary>Registered movement responsibilities</summary>
+
+- P3 · `player.commands`, `player.command-scale`, `player.view-input`, `player.direction-octant`, `player.movement-trace`, `player.move-timers`, `player.speed-modifiers`, `player.saber-speed`, `player.push-command`, `player.force-jump`, `player.wall-slowfall`, `player.wall-facing`, `player.academy-traversal`, `player.cartwheel-input`, `player.mp-wall-traversal`, `player.roll`, `player.roll-command`, `player.lean-eligibility`, `player.use-repeat`, `player.flight-dispatch`.
+- P4 · `player.collision-impact`, `player.touch-dedup`, `player.unstick`, `player.support`, `player.slide`, `player.step`, `player.walk-move`, `player.air-move`, `player.acceleration`, `player.friction`, `player.mover-push`, `player.dead`, `player.noclip`, `player.duck`, `player.flight`, `player.swim`, `player.water-exit`, `player.fatal-fall`, `player.kick-flip-contact`, `player.wall-interruption`.
+- P5 · `player.stride`, `player.slope-poses`, `player.water-events`, `player.touchdown`, `player.ground-ik`, `player.saber-gait`, `player.walk-classification`, `player.turn-pose`, `player.hazard-loop`, `player.mp-flip-pose`, `player.jetpack-pose`, `player.wind-pose`, `player.local-events`, `presentation.footstep-material`, `presentation.landing-fx`, `presentation.step-camera`, `npc.footstep-alert`.
+
+</details>
+
 #### P0–P2 dependency review after d9cdc5bf1
 
 Compare the same 58 responsibilities at `a42d6a718` and the refreshed register. The 177 outcomes include three inactive branches. MP entity occupancy in both titles was reclassified inactive and Academy MP random crew remains inactive. The table excludes those three from both denominators. No implementation credit is assigned for a dependency.
