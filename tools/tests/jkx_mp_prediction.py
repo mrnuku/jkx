@@ -4403,6 +4403,10 @@ def run(args):
                     transitions.append(("0", "0"))
                 if events != transitions:
                     raise RuntimeError(f"Incorrect scope transitions on {trace}")
+                zoom = data.split("JKX_SCOPE slot=0", 2)[1]
+                if not re.search(r"JKX_GAIT slot=0 time=\d+ forward=0 right=0 ground=1 speed=[0-4]\.\d+ "
+                                 r"legs=(?i:TORSO_WEAPONREADY4)\b", zoom):
+                    raise RuntimeError(f"Missing stationary scoped leg pose on {trace}")
                 count = 1 if args.academy_contact else 2
                 if len(shots) != count or any(shot[1:] != ("1", "6") for shot in shots) or len(drains) != count + 1 or not all(
                         "JKX_DRAIN slot=0 weapon=3" in part for part in drains[:2]):

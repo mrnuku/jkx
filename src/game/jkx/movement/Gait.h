@@ -3,6 +3,13 @@
 #include <string.h>
 
 namespace jkx {
+inline const char *SwimGaitMP( gameVariant_t variant, float speed ) {
+	if ( variant == gameVariant_t::JK2MP ) {
+		return "BOTH_SWIM1";
+	}
+	return speed > 60.0f ? "BOTH_SWIMFORWARD" : "BOTH_SWIM_IDLE1";
+}
+
 // PM_WalkingAnim has a closed list. WALKTORUN1 really is both a walk
 // and a run in Outcast SP. Outcast MP has no general walking predicate.
 inline bool WalkingAnim( const char *clip, gameVariant_t variant ) {

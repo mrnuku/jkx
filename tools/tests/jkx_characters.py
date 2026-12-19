@@ -238,7 +238,17 @@ def check_player_faces(game: Path) -> None:
             assert not names and re.findall(r"^inherit (\S+)$", body, re.M) == ["jaden_model"], role
             assert library == jaden, role
             return
-        clips = dict(re.findall(r'^clip "(FACE_\w+)" "([^"]+)"', (game / library).read_text(), re.M))
+        # LoadAnimationLibrary publishes the whole table after explicit model
+        # declarations. No duplicate bindings should move saved clip indices.
+        bank = (game / library).read_text()
+        prefixes = ["LEFTUP", "RIGHTUP"]
+        for stance in ([1, 3, 4, 6, 7] if title == "jk3" else [1, 3]):
+            prefixes.extend((f"S{stance}_LUP", f"S{stance}_RUP"))
+        expected_slopes = {f"LEGS_{prefix}{level}" for prefix in prefixes for level in range(1, 6)}
+        slopes = re.findall(r'^clip "(LEGS_\w+UP[1-5])" "([^"]+)" \d+ 2 -1 \d+$', bank, re.M)
+        assert len(slopes) == len(expected_slopes) and set(dict(slopes)) == expected_slopes, role
+        assert all((game / path).is_file() for _, path in slopes), role
+        clips = dict(re.findall(r'^clip "(FACE_\w+)" "([^"]+)"', bank, re.M))
         assert set(clips) == (expected | {"FACE_TALK0"} if title == "jk3" else expected), role
         assert len(names) == len(clips) and dict(names) == clips, role
         for clip in clips.values():

@@ -5,6 +5,7 @@
 #include "../gamesys/Footstep.h"
 #include "../gamesys/Idle.h"
 #include "../movement/Gait.h"
+#include "../movement/Slope.h"
 #include "../movement/Impact.h"
 #include "../gamesys/ForceBindings.h"
 #include "../force/Lightning.h"
@@ -1783,6 +1784,28 @@ void jkxMultiplayerPlayer::TryUse( const usercmd_t &cmd ) {
 static bool SpinningSaberMP( const char *clip, bool academy );
 static bool SaberAttackMP( jkx::saberMoveName_t move, bool academy );
 
+// PM_LegsSlopeBackTransition clears velocity even on a tick which
+// holds the same pose. Replay the original decision, not the current
+// animator, and respect corrected ground contact after a snapshot.
+void jkxMultiplayerPlayer::StopOnSlopeReturn( idPhysics_Player &physics, bool returning ) {
+	if ( GetGameTitle( ) != jkx::GAME_JK3 || ( gameLocal.isClient && !IsLocalClient( ) ) || health <= 0 || spectating ||
+		 noclip || predicted.lifted || jkx::KnockedDown( predicted.hand ) || jkx::InRollMP( predicted.jumpMove ) ) {
+		return;
+	}
+	rollGait_t &gait = rollGaits[ gameLocal.framenum % 256 ];
+	if ( gait.frame != gameLocal.framenum || gait.life != predicted.life ) {
+		return;
+	}
+	if ( !gameLocal.isClient || gameLocal.isNewFrame ) {
+		gait.slopeStop = returning;
+	}
+	if ( gait.slopeStop && jkx::SlopeTransitionMP( usercmd.forwardmove || usercmd.rightmove,
+												   physics.GetLinearVelocity( ).ToVec2( ).LengthSqr( ),
+												   physics.HasWalkableSupport( ), physics.IsCrouching( ) ) ) {
+		physics.SetLinearVelocity( vec3_origin );
+	}
+}
+
 void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd ) {
 	stepSupported = physics.HasWalkableSupport( );
 	stepVelocity  = physics.GetLinearVelocity( ) * -physics.GetGravityNormal( );
@@ -1791,6 +1814,7 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 		rollGait_t &gait = rollGaits[ gameLocal.framenum % 256 ];
 		gait.frame		 = gameLocal.framenum;
 		gait.life		 = predicted.life;
+		gait.slopeStop	 = false;
 		const char *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
 		// Preserve the current legs and saber decision on command replay.
 		const jkx::gameVariant_t variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );

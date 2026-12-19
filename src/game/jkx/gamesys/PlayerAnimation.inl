@@ -1,5 +1,6 @@
 #include "PlayerAnimation.h"
 #include "../movement/Gait.h"
+#include "../movement/Slope.h"
 #include "../sp/script/ScriptAnimation.h"
 #include "../weapon/Weapon.h"
 
@@ -53,6 +54,15 @@ const char *idPlayer::BodyLegClip( ) const {
 	if ( !physicsObj.HasWalkableSupport( ) && ( gameLocal.isMultiplayer || !spawnArgs.GetBool( "shallow_step" ) ) ) {
 		if ( gameLocal.time < spawnArgs.GetInt( "jump_pose_end" ) ) {
 			return spawnArgs.GetString( "jump_pose" );
+		}
+		if ( gameLocal.isMultiplayer && physicsObj.GetWaterLevel( ) >= WATERLEVEL_WAIST && !noclip && !spectating ) {
+			// PM_Footsteps continues the swim only off the bottom. Outcast's
+			// BOTH_SWIM1 is not bound in every humanoid library.
+			const char *pose = jkx::SwimGaitMP( jkx::GameVariant( GetGameTitle( ), true ),
+												physicsObj.GetLinearVelocity( ).ToVec2( ).Length( ) );
+			if ( animator.GetAnim( pose ) ) {
+				return pose;
+			}
 		}
 		if ( !gameLocal.isMultiplayer && physicsObj.GetGravity( ) == vec3_origin && !noclip && !spectating ) {
 			if ( physicsObj.IsCrouching( ) ) {
@@ -244,6 +254,128 @@ const char *idPlayer::UpdateForcePose( bool handsFree ) {
 	return spawnArgs.GetString( "force_pose_active" );
 }
 
+struct slopeStance_t {
+	const char *stance;
+	const char *left;
+	const char *right;
+};
+
+static const slopeStance_t slopeStances[] = { { "BOTH_STAND1", "LEGS_S1_LUP", "LEGS_S1_RUP" },
+											  { "BOTH_STAND2", "LEGS_LEFTUP", "LEGS_RIGHTUP" },
+											  { "BOTH_STAND3", "LEGS_S3_LUP", "LEGS_S3_RUP" },
+											  { "BOTH_STAND4", "LEGS_S4_LUP", "LEGS_S4_RUP" },
+											  { "BOTH_SABERDUAL_STANCE", "LEGS_S6_LUP", "LEGS_S6_RUP" },
+											  { "BOTH_SABERSTAFF_STANCE", "LEGS_S7_LUP", "LEGS_S7_RUP" } };
+
+static const slopeStance_t *StandingPose( const char *clip, bool academySP ) {
+	if ( !idStr::Cmp( clip, "BOTH_SABERFAST_STANCE" ) || !idStr::Cmp( clip, "BOTH_SABERSLOW_STANCE" ) ||
+		 !idStr::Cmp( clip, "BOTH_CROUCH1IDLE" ) ) {
+		return &slopeStances[ 1 ];
+	}
+	for ( int i = 0; i < ( academySP ? 6 : 4 ); ++i ) {
+		if ( !idStr::Cmp( clip, slopeStances[ i ].stance ) ) {
+			return &slopeStances[ i ];
+		}
+	}
+	return NULL;
+}
+
+static const slopeStance_t *CurrentSlopePose( const char *clip, bool academySP, int &current ) {
+	current = 0;
+	if ( idStr::Cmpn( clip, "LEGS_", 5 ) ) {
+		return StandingPose( clip, academySP );
+	}
+	const int length = idStr::Length( clip ) - 1;
+	if ( clip[ length ] < '1' || clip[ length ] > '5' ) {
+		return NULL;
+	}
+	for ( int i = 0; i < ( academySP ? 6 : 4 ); ++i ) {
+		const slopeStance_t &stance = slopeStances[ i ];
+		const bool			 left = idStr::Length( stance.left ) == length && !idStr::Cmpn( clip, stance.left, length );
+		const bool right = idStr::Length( stance.right ) == length && !idStr::Cmpn( clip, stance.right, length );
+		if ( left || right ) {
+			current = clip[ length ] - '0' + ( right ? 5 : 0 );
+			return &stance;
+		}
+	}
+	return NULL;
+}
+
+static int FootSlopeTrace( idPlayer &actor, idAnimator &animator ) {
+	// Use the converted joint bindings. MP characters share the Academy
+	// talus hierarchy even when they have no continuous walk IK settings.
+	const char		*feet[]	 = { actor.spawnArgs.GetString( "ik_foot1", "ltalus" ),
+								 actor.spawnArgs.GetString( "ik_foot2", "rtalus" ) };
+	const idPhysics *physics = actor.GetPhysics( );
+	const float		 bottom	 = physics->GetOrigin( ).z + physics->GetBounds( )[ 0 ].z;
+	const idBounds	 sole( idVec3( -3, -3, 0 ), idVec3( 3, 3, 1 ) );
+	float			 floor[ 2 ];
+	for ( int i = 0; i < 2; ++i ) {
+		const jointHandle_t joint = animator.GetJointHandle( feet[ i ] );
+		idVec3				point;
+		idMat3				axis;
+		if ( joint == INVALID_JOINT || !actor.GetJointWorldTransform( joint, gameLocal.time, point, axis ) ||
+			 FLOAT_IS_NAN( point.x ) || FLOAT_IS_NAN( point.y ) || FLOAT_IS_NAN( point.z ) ) {
+			return 0;
+		}
+		// The bolt supplies horizontal placement only. Using the animated
+		// height here would feed the previous slope pose into the next one.
+		point.z = bottom + 1.0f;
+		trace_t trace;
+		gameLocal.TraceBounds( &actor, trace, point, point - idVec3( 0, 0, 40 ), sole, physics->GetClipMask( ),
+							   &actor );
+		floor[ i ] = trace.endpos.z;
+	}
+	return jkx::FootSlopePose( floor[ 0 ] - floor[ 1 ] );
+}
+
+static bool AdjustStandAnimForSlope( idPlayer &actor, idAnimator &animator, const char *desired, bool standing,
+									 bool saber, idStr &name, bool &returning ) {
+	const bool academy = actor.GetGameTitle( ) == jkx::GAME_JK3;
+	const bool mp	   = gameLocal.isMultiplayer;
+	if ( mp && !academy ) {
+		return false;
+	}
+	const bool			 academySP = academy && !mp;
+	const char			*previous  = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
+	int					 current;
+	const slopeStance_t *stance = CurrentSlopePose( previous, academySP, current );
+	if ( !stance ) {
+		return false;
+	}
+	if ( mp && !standing && !actor.usercmd.forwardmove && !actor.usercmd.rightmove ) {
+		// Still coasting. PM_Footsteps leaves the current legs alone.
+		if ( !current ) {
+			return false;
+		}
+		name = previous;
+		return true;
+	}
+	const bool stand  = StandingPose( desired, academySP ) != NULL;
+	const int  recalc = actor.spawnArgs.GetInt( "slopeRecalcTime" );
+	int		   target = 0;
+	if ( stand && standing && ( !mp || saber ) ) {
+		target = FootSlopeTrace( actor, animator );
+	}
+	jkx::slopePose_t result = jkx::AdjustStandAnimForSlope( current, target, gameLocal.time, recalc, mp );
+	if ( mp && !target &&
+		 ( stand || !idStr::Cmpn( desired, "BOTH_RUN", 8 ) || !idStr::Cmpn( desired, "BOTH_WALK", 9 ) ) ) {
+		result	  = jkx::LegsSlopeBackTransition( current, gameLocal.time, recalc );
+		returning = result.pose != 0;
+	}
+	if ( !result.pose ) {
+		return false;
+	}
+	name = va( "%s%d", result.pose > 5 ? stance->right : stance->left, ( result.pose - 1 ) % 5 + 1 );
+	if ( !animator.GetAnim( name ) ) {
+		return false;
+	}
+	if ( result.recalcTime != recalc ) {
+		actor.spawnArgs.SetInt( "slopeRecalcTime", result.recalcTime );
+	}
+	return true;
+}
+
 void idPlayer::UpdateAnimState( ) {
 	if ( health > 0 && jkxSaberMoveController::IsPaired( this ) ) {
 		return;
@@ -256,6 +388,7 @@ void idPlayer::UpdateAnimState( ) {
 	// ClientPrediction replays commands against the snapshot, but the live
 	// animator still holds the leading frame. Do not rewind its one-shots.
 	if ( networkPlayer && gameLocal.isClient && !gameLocal.isNewFrame ) {
+		networkPlayer->StopOnSlopeReturn( physicsObj, false );
 		return;
 	}
 	if ( health <= 0 ) {
@@ -279,7 +412,7 @@ void idPlayer::UpdateAnimState( ) {
 	const bool	heavy	 = idStr::Cmp( held, "weapon_bowcaster" ) == 0 || idStr::Cmp( held, "weapon_repeater" ) == 0 ||
 						   idStr::Cmp( held, "weapon_flechette" ) == 0 || idStr::Cmp( held, "weapon_rocket" ) == 0;
 	const bool	disruptor = idStr::Cmp( held, "weapon_disruptor" ) == 0;
-	const bool	scoped	  = zoomed && disruptor;
+	const bool	scoped	  = disruptor && ( networkPlayer ? networkPlayer->ScopeActive( ) : zoomed );
 	const bool	melee	 = !idStr::Cmp( held, "weapon_melee" );
 	// PM_Weapon selects the attack at release. The next movement command
 	// can close the scope before the animator presents that shot.
@@ -332,6 +465,12 @@ void idPlayer::UpdateAnimState( ) {
 	const bool legTransition = meleeBoth || jumpPose || forceFullBody || resistFullBody || healFullBody || rolling ||
 							   gameLocal.time < spawnArgs.GetInt( "takeoff_until" ) ||
 							   gameLocal.time < spawnArgs.GetInt( "landing_until" );
+	// Despite its name TORSO_WEAPONREADY4 has a valid lower-body pose.
+	// Both MP versions of PM_Footsteps use it for the stationary scope.
+	if ( networkPlayer && scoped && !legTransition && !physicsObj.IsCrouching( ) && physicsObj.HasWalkableSupport( ) &&
+		 !PlayerGaitActive( usercmd, physicsObj.GetLinearVelocity( ) ) ) {
+		legs = "TORSO_WEAPONREADY4";
+	}
 	if ( rolling ) {
 		torso = legs;
 	} else if ( firing ) {
@@ -389,6 +528,9 @@ void idPlayer::UpdateAnimState( ) {
 	}
 	const char *usePose = forcePose != NULL ? forcePose : firing || rolling || script.upper ? NULL : UpdateUsePose( );
 	const bool	leaning = !networkPlayer && gameLocal.time < spawnArgs.GetInt( "leanDodgeUntil" );
+	// Idle selection follows PM_Footsteps. A slope pose is not a level
+	// standing animation and must not draw a random idle on top of it.
+	const bool	slopeHeld = !idStr::Cmpn( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ), "LEGS_", 5 );
 	const char *spIdle	= NULL;
 	if ( !networkPlayer ) {
 		const bool busy = leaning || !script.Done( ) || firing || legTransition || usePose || gameLocal.inCinematic ||
@@ -398,7 +540,7 @@ void idPlayer::UpdateAnimState( ) {
 						  gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ||
 						  gameLocal.time < spawnArgs.GetInt( "gripTorsoUntil" ) ||
 						  gameLocal.time < spawnArgs.GetInt( "saberThrowLegEnd" );
-		spIdle			= CheckClientIdle( legs, busy );
+		spIdle = CheckClientIdle( legs, busy || slopeHeld );
 		if ( spIdle ) {
 			legs  = spIdle;
 			torso = spIdle;
@@ -419,14 +561,17 @@ void idPlayer::UpdateAnimState( ) {
 	int			idleStart = gameLocal.time;
 	const bool	idleBusy  = networkPlayer && ( handPose || usePose || firing || legTransition || legsAnim.Disabled( ) ||
 											   torsoAnim.Disabled( ) );
-	const char *mpIdle = networkPlayer ? networkPlayer->CheckClientIdleJK3( legs, idleBusy, melee, idleStart ) : NULL;
+	const char *mpIdle =
+		networkPlayer ? networkPlayer->CheckClientIdleJK3( legs, idleBusy || slopeHeld, melee, idleStart ) : NULL;
 	if ( mpIdle ) {
 		legs  = mpIdle;
 		torso = mpIdle;
 	}
 	const bool		  thermalReady = idStr::Cmp( torso, "BOTH_THERMAL_READY" ) == 0;
 	const int		  channels[]   = { ANIMCHANNEL_LEGS, ANIMCHANNEL_TORSO };
-	const char *const clips[]	   = { legs, torso };
+	idStr			  slopeClip;
+	bool			  slopeActive = false;
+	const char		 *clips[]	  = { legs, torso };
 	// Both requested channels use the same pre-transition legs, including
 	// Academy's long-leap exception. Keep animation ownership checks below.
 	const float		  timeScaleMod = jkx::GetTimeScaleMod( *this );
@@ -475,6 +620,25 @@ void idPlayer::UpdateAnimState( ) {
 		if ( torsoChannel ? ( torsoAnim.Disabled( ) || usePose != NULL ) : legsAnim.Disabled( ) ) {
 			continue;
 		}
+		if ( !torsoChannel && !legTransition && !spIdle && !mpIdle && !handPose && !IsInVehicle( ) &&
+			 physicsObj.HasWalkableSupport( ) && !gameLocal.inCinematic && !gameLocal.GetCamera( ) &&
+			 !privateCameraView && !spectating && !noclip &&
+			 ( networkPlayer ? !physicsObj.IsCrouching( ) && !scoped
+							 : pm_thirdPerson.GetBool( ) && !zoomed && !spawnArgs.GetBool( "binoculars_active" ) &&
+								   !spawnArgs.GetBool( "goggles_active" ) ) ) {
+			const bool standing =
+				!usercmd.forwardmove && !usercmd.rightmove &&
+				( !networkPlayer || physicsObj.GetLinearVelocity( ).ToVec2( ).LengthSqr( ) < Square( 5.0f ) );
+			bool returning = false;
+			if ( AdjustStandAnimForSlope( *this, animator, legs, standing, saber, slopeClip, returning ) ) {
+				if ( networkPlayer && returning ) {
+					networkPlayer->StopOnSlopeReturn( physicsObj, true );
+				}
+				slopeActive	   = true;
+				legs		   = slopeClip.c_str( );
+				clips[ index ] = legs;
+			}
+		}
 		const int  animation = animator.GetAnim( clips[ index ] );
 		const bool newShot	 = jkx::RestartBodyShot( firing, clips[ index ] == fireClip, shotTime, previousShot );
 		const idAnimBlend *current	 = animator.CurrentAnim( channel );
@@ -485,7 +649,9 @@ void idPlayer::UpdateAnimState( ) {
 							  current->GetStartTime( ) != gameLocal.time;
 		const bool starting = animation != 0 && ( newShot || newJump || pushOff || current->AnimNum( ) != animation );
 		if ( starting ) {
-			if ( mpIdle || spIdle ) {
+			if ( !torsoChannel && slopeActive ) {
+				animator.PlayAnim( channel, animation, gameLocal.time, 100 );
+			} else if ( mpIdle || spIdle ) {
 				const int blend = spIdle ? 100 : 0;
 				if ( torsoChannel && torso == legs && legsAccepted ) {
 					animator.SyncAnimChannels( ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS, gameLocal.time, blend );

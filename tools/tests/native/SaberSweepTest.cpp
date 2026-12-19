@@ -277,7 +277,10 @@ int main( ) {
 			return 1;
 		}
 	}
-	if ( strcmp( jkx::WeaponGait( jkx::gameVariant_t::JK2MP, true, 2, true, false ), "BOTH_RUN1" ) ||
+	if ( strcmp( jkx::SwimGaitMP( jkx::gameVariant_t::JK2MP, 90.0f ), "BOTH_SWIM1" ) ||
+		 strcmp( jkx::SwimGaitMP( jkx::gameVariant_t::JK3MP, 60.0f ), "BOTH_SWIM_IDLE1" ) ||
+		 strcmp( jkx::SwimGaitMP( jkx::gameVariant_t::JK3MP, 60.1f ), "BOTH_SWIMFORWARD" ) ||
+		 strcmp( jkx::WeaponGait( jkx::gameVariant_t::JK2MP, true, 2, true, false ), "BOTH_RUN1" ) ||
 		 strcmp( jkx::WeaponGait( jkx::gameVariant_t::JK2SP, true, 2, true, false ), "BOTH_RUN2" ) ||
 		 strcmp( jkx::WeaponGait( jkx::gameVariant_t::JK2SP, true, 2, false, false, true ), "BOTH_WALK2" ) ||
 		 strcmp( jkx::WeaponGait( jkx::gameVariant_t::JK3MP, true, 6, true, false ), "BOTH_RUN_DUAL" ) ||

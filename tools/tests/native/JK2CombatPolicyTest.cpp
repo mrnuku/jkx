@@ -743,6 +743,31 @@ static_assert( !jkx::PostureLowersEyes( jkx::playerPosture_t::Free, false ) );
 static_assert( jkx::SpecialKnockdownJK3( 549, true, false ) && !jkx::SpecialKnockdownJK3( 550, true, false ) );
 static_assert( jkx::SpecialKnockdownJK3( 299, false, true ) && !jkx::SpecialKnockdownJK3( 300, false, true ) );
 
+#include "src/game/jkx/movement/Slope.h"
+static_assert( jkx::FootSlopePose( 3.99f ) == 0 && jkx::FootSlopePose( -3.99f ) == 0 );
+static_assert( jkx::FootSlopePose( 4.0f ) == 1 && jkx::FootSlopePose( -4.0f ) == 6 );
+static_assert( jkx::FootSlopePose( 8.0f ) == 2 && jkx::FootSlopePose( -19.9f ) == 9 );
+static_assert( jkx::FootSlopePose( 20.0f ) == 5 && jkx::FootSlopePose( -40.0f ) == 10 );
+static_assert( jkx::AdjustStandAnimForSlope( 0, 5, 10, 0, false ).pose == 1 );
+static_assert( jkx::AdjustStandAnimForSlope( 0, 10, 10, 0, true ).pose == 6 );
+static_assert( jkx::AdjustStandAnimForSlope( 0, 5, 10, 0, false ).recalcTime == 110 );
+static_assert( jkx::AdjustStandAnimForSlope( 1, 5, 110, 110, false ).pose == 1 );
+static_assert( jkx::AdjustStandAnimForSlope( 1, 5, 111, 110, false ).pose == 5 );
+static_assert( jkx::AdjustStandAnimForSlope( 1, 5, 110, 110, true ).pose == 5 );
+static_assert( jkx::AdjustStandAnimForSlope( 1, 5, 111, 110, true ).pose == 2 );
+static_assert( jkx::AdjustStandAnimForSlope( 7, 1, 111, 110, true ).pose == 6 );
+static_assert( jkx::AdjustStandAnimForSlope( 3, 0, 110, 110, false ).pose == 0 );
+static_assert( jkx::SlopeTransitionMP( true, 2500, true, false ) );
+static_assert( !jkx::SlopeTransitionMP( false, 25, true, false ) );
+static_assert( jkx::SlopeTransitionMP( false, 24.9f, true, false ) );
+static_assert( !jkx::SlopeTransitionMP( true, 100, false, false ) );
+static_assert( !jkx::SlopeTransitionMP( true, 100, true, true ) );
+static_assert( jkx::LegsSlopeBackTransition( 2, 111, 110 ).pose == 1 );
+static_assert( jkx::LegsSlopeBackTransition( 1, 120, 119 ).pose == 0 );
+static_assert( jkx::LegsSlopeBackTransition( 4, 110, 110 ).pose == 4 );
+static_assert( jkx::LegsSlopeBackTransition( 4, 111, 110 ).pose == 3 );
+static_assert( jkx::LegsSlopeBackTransition( 9, 111, 110 ).recalcTime == 119 );
+static_assert( jkx::LegsSlopeBackTransition( 6, 111, 110 ).pose == 0 );
 #include "src/game/jkx/gamesys/Face.h"
 static_assert( jkx::FaceLockedToWeapon( false, 1, true ) );
 static_assert( !jkx::FaceLockedToWeapon( false, 0, true ) );
