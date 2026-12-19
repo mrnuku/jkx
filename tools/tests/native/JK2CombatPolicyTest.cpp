@@ -593,6 +593,13 @@ static_assert( !jkx::RestartJumpMP( 799, 100, 800, jkx::jumpMove_t::Backflip, tr
 static_assert( !jkx::RestartJumpMP( 799, 100, 800, jkx::jumpMove_t::FlipBack, false ) );
 static_assert( jkx::RestartJumpMP( 800, 100, 800, jkx::jumpMove_t::FlipBack, true ) );
 static_assert( !jkx::RestartJumpMP( 801, 100, -1, jkx::jumpMove_t::FlipBack, false ) );
+constexpr jkx::speedJumpJK2MP_t acceleratedWall{ 4, 1016, jkx::jumpMove_t::WallRunLeft };
+static_assert( acceleratedWall.Matches( 4, 1016, jkx::jumpMove_t::WallRunLeft ) );
+static_assert( !acceleratedWall.Matches( 5, 1016, jkx::jumpMove_t::WallRunLeft ) );
+static_assert( !acceleratedWall.Matches( 4, 1032, jkx::jumpMove_t::WallRunLeft ) );
+static_assert( !acceleratedWall.Matches( 4, 1016, jkx::jumpMove_t::DismountLeft ) );
+static_assert( jkx::JumpLegHoldMP( 1850, true ) == 1088 );
+static_assert( jkx::JumpLegHoldMP( 1850, false ) == 1850 );
 static_assert( !jkx::JumpLegsOnlyMP( jkx::jumpMove_t::StopLeft, true, false ) );
 static_assert( !jkx::JumpLegsOnlyMP( jkx::jumpMove_t::StopRight, true, true ) );
 static_assert( jkx::JumpLegsOnlyMP( jkx::jumpMove_t::DismountRight, true, false ) );
@@ -2866,7 +2873,8 @@ int main( ) {
 		 jkx::GroundJump( 2, 1, 1, false ) != jumpMove_t::WallRunRight ||
 		 jkx::GroundJump( 2, 0, -1, false ) != jumpMove_t::WallFlipLeft ||
 		 jkx::GroundJump( 3, 1, 0, false ) != jumpMove_t::WallFlipBack || jkx::CanDismount( 400, 401 ) ||
-		 jkx::CanDismount( 401, 400 ) || !jkx::CanDismount( 401, 401 ) ) {
+		 jkx::CanDismount( 401, 400 ) || !jkx::CanDismount( 401, 401 ) || !jkx::CanDismount( 1850 - 1088, 1088 ) ||
+		 jkx::CanDismount( 1850 - 400, 400 ) ) {
 		return 1;
 	}
 	if ( jkx::JumpForDirection( 1, -1, 1, true, 200 ) != jumpMove_t::FlipBack ||

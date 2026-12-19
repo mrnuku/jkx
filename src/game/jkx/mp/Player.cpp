@@ -389,6 +389,10 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	stepCycle  = 0;
 	stepMotion = NULL;
 	jumpPose = jkx::jumpPoseMP_t( );
+	localSpeedJump = jkx::speedJumpJK2MP_t( );
+	if ( !gameLocal.isClient ) {
+		speedJump = jkx::speedJumpJK2MP_t( );
+	}
 	predictedBolts.Clear( );
 	teamPowerReady = 0;
 	if ( shockDeadline ) {
@@ -624,6 +628,23 @@ bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitM
 		}
 		return true;
 	}
+	if ( event == EVENT_SPEED_JUMP ) {
+		if ( GetGameTitle( ) == jkx::GAME_JK2 && msg.GetRemainingReadBits( ) == 72 ) {
+			const int			  life	= msg.ReadLong( );
+			const int			  start = msg.ReadLong( );
+			const jkx::jumpMove_t move	= static_cast<jkx::jumpMove_t>( msg.ReadByte( ) );
+			if ( start >= 0 && start <= time && move > jkx::jumpMove_t::None && move <= jkx::jumpMove_t::StopRight ) {
+				// A dismount can reach us before the run's last snapshot.
+				previousSpeedJump = speedJump;
+				speedJump		  = { life, start, move };
+				if ( d_predictionLog.GetBool( ) ) {
+					gameLocal.Printf( "JKX_SPEED_JUMP slot=%d life=%d start=%d request=%s\n", entityNumber, life, start,
+									  jkx::JumpClip( move ) );
+				}
+			}
+		}
+		return true;
+	}
 	if ( event == EVENT_IDLE_POSE ) {
 		const int bits = msg.GetRemainingReadBits( );
 		if ( GetGameTitle( ) == jkx::GAME_JK3 && ( bits == 40 || bits == 72 ) ) {
@@ -748,6 +769,9 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		jkx::ReadSabersJK3MP( *this, msg );
 	}
 	predicted.Read( msg );
+	// Replay will re-admit unacknowledged input. The reliable marker is
+	// independent of this guess and can arrive before its snapshot.
+	localSpeedJump = jkx::speedJumpJK2MP_t( );
 	if ( life != predicted.life || health <= 0 || spectating || predicted.rejected.jump ) {
 		stepMotion = NULL;
 		jumpPose = jkx::jumpPoseMP_t( );
@@ -1017,14 +1041,74 @@ static int JumpMoveLengthMP( const idAnimator &animator, jkx::jumpMove_t move ) 
 	return jkx::NominalAnimLength( animator, model->GetSpecificAnim( clip ) );
 }
 
+int jkxMultiplayerPlayer::JumpLegDuration( int nominal ) const {
+	const bool accelerated =
+		GetGameTitle( ) == jkx::GAME_JK2 &&
+		( speedJump.Matches( predicted.life, predicted.jumpMoveTime, predicted.jumpMove ) ||
+		  previousSpeedJump.Matches( predicted.life, predicted.jumpMoveTime, predicted.jumpMove ) ||
+		  localSpeedJump.Matches( predicted.life, predicted.jumpMoveTime, predicted.jumpMove ) );
+	return jkx::JumpLegHoldMP( nominal, accelerated );
+}
+
+bool jkxMultiplayerPlayer::KeepSpeedJumpTorso( const char *clip ) {
+	// Speed only shortens the leg timer. Keep an existing full-body
+	// torso through its original interval, never reacquire it from a shot.
+	if ( GetGameTitle( ) != jkx::GAME_JK2 || jumpPose.legsOnly || jumpPose.move == jkx::jumpMove_t::None ||
+		 jumpPose.move != predicted.jumpMove || jumpPose.start != predicted.jumpMoveTime ||
+		 gameLocal.time < jumpPose.until || !clip || !jkx::JumpClip( jumpPose.move ) ||
+		 idStr::Icmp( clip, jkx::JumpClip( jumpPose.move ) ) ) {
+		return false;
+	}
+	const int nominal = JumpMoveLengthMP( animator, jumpPose.move );
+	return JumpLegDuration( nominal ) < nominal && gameLocal.time - jumpPose.start < nominal;
+}
+
+static void WriteSpeedJump( idBitMsg &msg, const jkx::speedJumpJK2MP_t &jump ) {
+	msg.WriteLong( jump.life );
+	msg.WriteLong( jump.start );
+	msg.WriteByte( static_cast<int>( jump.move ) );
+}
+
+bool jkxMultiplayerPlayer::WriteInitialSpeedJumpJK2( idBitMsg &msg ) {
+	if ( GetGameTitle( ) != jkx::GAME_JK2 || health <= 0 || spectating ||
+		 !speedJump.Matches( predicted.life, predicted.jumpMoveTime, predicted.jumpMove ) ||
+		 gameLocal.time - speedJump.start >= JumpMoveLengthMP( animator, speedJump.move ) ) {
+		return false;
+	}
+	msg.BeginWriting( );
+	msg.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
+	msg.WriteBits( gameLocal.GetSpawnId( this ), 32 );
+	msg.WriteByte( EVENT_SPEED_JUMP );
+	msg.WriteLong( gameLocal.time );
+	msg.WriteBits( 9, idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
+	msg.WriteByteAlign( );
+	WriteSpeedJump( msg, speedJump );
+	return true;
+}
+
 void jkxMultiplayerPlayer::StartJumpMove( jkx::jumpMove_t move ) {
 	predicted.jumpMove	   = move;
 	predicted.jumpMoveTime = gameLocal.time;
 	const bool weaponBusy  = weapon && ( !weapon->IsReady( ) || weapon->GetNextAttackTime( ) > gameLocal.time );
 	predicted.jumpLegsOnly = jkx::JumpLegsOnlyMP( move, weaponBusy, predicted.handUntil > gameLocal.time );
+	if ( GetGameTitle( ) == jkx::GAME_JK2 && move != jkx::jumpMove_t::None &&
+		 jkx::SpeedActive( gameLocal.time, predicted.speedUntil ) ) {
+		const jkx::speedJumpJK2MP_t admission{ predicted.life, predicted.jumpMoveTime, move };
+		if ( gameLocal.isClient ) {
+			localSpeedJump = admission;
+		} else {
+			speedJump = admission;
+			byte	 buffer[ 9 ];
+			idBitMsg msg;
+			msg.Init( buffer, sizeof( buffer ) );
+			msg.BeginWriting( );
+			WriteSpeedJump( msg, speedJump );
+			ServerSendInstanceEvent( EVENT_SPEED_JUMP, &msg, false, -1 );
+		}
+	}
 	if ( gameLocal.isNewFrame && d_predictionLog.GetBool( ) && jkx::JumpClip( move ) ) {
 		gameLocal.Printf( "JKX_AIR_HOLD slot=%d request=%s msec=%d\n", entityNumber, jkx::JumpClip( move ),
-						  JumpMoveLengthMP( *GetAnimator( ), move ) );
+						  JumpLegDuration( JumpMoveLengthMP( *GetAnimator( ), move ) ) );
 	}
 }
 
@@ -1033,7 +1117,7 @@ bool jkxMultiplayerPlayer::DoSlowFall( ) {
 		return false;
 	}
 	const int duration = JumpMoveLengthMP( *GetAnimator( ), predicted.jumpMove );
-	return duration > 0 && duration - ( gameLocal.time - predicted.jumpMoveTime ) > 500;
+	return duration > 0 && JumpLegDuration( duration ) - ( gameLocal.time - predicted.jumpMoveTime ) > 500;
 }
 
 const char *jkxMultiplayerPlayer::JumpPose( int &start, bool &legsOnly, int &blend ) {
@@ -1095,8 +1179,8 @@ const char *jkxMultiplayerPlayer::JumpPose( int &start, bool &legsOnly, int &ble
 			clearBelow = floor.fraction >= 1.0f;
 		}
 		const int duration = JumpMoveLengthMP( *GetAnimator( ), predicted.jumpMove );
-		jumpPose.Airborne( predicted.jumpMove, predicted.jumpMoveTime, duration, predicted.jumpLegsOnly, clearBelow,
-						   predicted.jumping && usercmd.forwardmove < 0 );
+		jumpPose.Airborne( predicted.jumpMove, predicted.jumpMoveTime, JumpLegDuration( duration ),
+						   predicted.jumpLegsOnly, clearBelow, predicted.jumping && usercmd.forwardmove < 0 );
 		if ( !jumpPose.Active( gameLocal.time ) ) {
 			return NULL;
 		}
@@ -1204,10 +1288,12 @@ void jkxMultiplayerPlayer::AdjustAngleForWallRun( idPhysics_Player &physics, use
 	if ( duration <= 0 ) {
 		return;
 	}
-	const int	 remaining = duration - elapsed;
+	// PM_CheckJump compares the actual legs timer to the original clip
+	// length minus 400, even when Speed shortened the timer at takeoff.
+	const int	 remaining = JumpLegDuration( duration ) - elapsed;
 	const idVec3 side	   = idAngles( 0, viewAngles.yaw, 0 ).ToMat3( )[ 1 ] * ( right ? -1.0f : 1.0f );
 	const idVec3 velocity  = physics.GetLinearVelocity( );
-	if ( pressed && jkx::CanDismount( elapsed, remaining ) &&
+	if ( pressed && jkx::CanDismount( duration - remaining, remaining ) &&
 		 WallTrace( *this, physics.GetOrigin( ), side * 16, CONTENTS_SOLID | CONTENTS_BODY ).fraction < 1 ) {
 		physics.SetLinearVelocity( idVec3( velocity.x * 0.5f, velocity.y * 0.5f, velocity.z ) - side * 150 );
 		StartJumpMove( right ? jumpMove_t::DismountRight : jumpMove_t::DismountLeft );

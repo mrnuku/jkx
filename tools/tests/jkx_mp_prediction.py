@@ -2758,6 +2758,8 @@ def run(args):
                 commands = ["waitMsec 2000", "echo PREDICT_START", "_impulse2", "waitMsec 1600",
                             "set in_movementProbe _moveUp," + direction, "waitMsec 160",
                             'set in_movementProbe ""', "waitMsec 330"]
+                if args.speed_jump:
+                    commands[4:4] = ["_impulse56", "waitMsec 320"]
                 if args.acrobatics.startswith("run"):
                     commands += ["set in_movementProbe _moveUp", "waitMsec 100", 'set in_movementProbe ""']
                 (game / "actions.cfg").write_text("\n".join(commands + ["waitMsec 1600", "echo PREDICT_END", ""]))
@@ -3826,8 +3828,18 @@ def run(args):
             holds = {"BOTH_FLIP_BACK1": 750, "BOTH_WALL_FLIP_BACK1": 1350,
                      f"BOTH_WALL_FLIP_{side}": 850, f"BOTH_WALL_RUN_{side}": 1850,
                      f"BOTH_WALL_RUN_{side}_FLIP": 714}
+            accelerated = args.speed_jump and not args.academy_contact
+            if accelerated:
+                holds = {clip: int(ms / 1.7) for clip, ms in holds.items()}
             for trace in (path, log):
                 data = trace.read_text(errors="replace")
+                if args.speed_jump:
+                    if not re.search(r"JKX_MOVE client=0 .*?speed=[1-9]", data):
+                        raise RuntimeError(f"No Speed cast on {trace}")
+                    if trace == path:
+                        received = re.findall(r"JKX_SPEED_JUMP slot=0 .*?request=(\w+)", data)
+                        if received != (expected if accelerated else []):
+                            raise RuntimeError(f"Incorrect Speed admissions on {trace}: {received}")
                 if trace == log:
                     # The authority starts every move. A late client may observe an
                     # already-started move through a snapshot without replaying it.
@@ -4561,6 +4573,7 @@ if __name__ == "__main__":
     scenario.add_argument("--reject-saber", action="store_true")
     scenario.add_argument("--reject-input", action="store_true")
     scenario.add_argument("--reject", action="store_true")
+    parser.add_argument("--speed-jump", action="store_true", help="Cast Speed before the acrobatics fixture")
     scenario.add_argument("--acrobatics", choices=("back", "front", "left", "right", "runleft", "runright"))
     scenario.add_argument("--landing", action="store_true", help="Check shallow and ordinary landing channels in Pit")
     scenario.add_argument("--flips", action="store_true")
@@ -4625,6 +4638,8 @@ if __name__ == "__main__":
     duel_test.add_argument("--duel-drop", type=int, choices=(0, 1, 2))
     duel_test.add_argument("--duel-draw", action="store_true", help="Resolve a scoreless one-minute Academy Duel")
     args = parser.parse_args()
+    if args.speed_jump and not args.acrobatics:
+        parser.error("--speed-jump needs --acrobatics")
     if (args.duel_series or args.duel_draw or args.duel_drop is not None) and (args.academy_spawn != "duel8" or args.clients != 3):
         parser.error("Duel rotation requires --academy-spawn duel8 --clients 3")
     if args.power_regen or args.power_targets:

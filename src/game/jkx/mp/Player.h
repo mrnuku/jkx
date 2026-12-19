@@ -111,6 +111,8 @@ public:
 	}
 
 	bool WriteInitialIdlePoseJK3( idBitMsg &msg );
+	bool WriteInitialSpeedJumpJK2( idBitMsg &msg );
+	bool KeepSpeedJumpTorso( const char *clip );
 	const char *CheckClientIdleJK3( const char *legs, bool busy, bool melee, int &start );
 	void RequestTaunt( jkx::taunt_t taunt );
 	bool FullBodyTaunt( const char *clip );
@@ -315,6 +317,10 @@ private:
 	void CheckGroundJump( idPhysics_Player &physics, const idVec3 &origin );
 	void AdjustAngleForWallRun( idPhysics_Player &physics, usercmd_t &cmd, bool pressed );
 	void StartJumpMove( jkx::jumpMove_t move );
+	int JumpLegDuration( int nominal ) const;
+	jkx::speedJumpJK2MP_t speedJump;
+	jkx::speedJumpJK2MP_t previousSpeedJump;
+	jkx::speedJumpJK2MP_t localSpeedJump;
 	jkx::jumpPoseMP_t jumpPose;
 	// Authoritative liquid contacts have their own cadence. Q4's camera
 	// bob resets while zoomed or airborne and has user-adjustable rates.
@@ -373,7 +379,8 @@ private:
 		EVENT_DEATH_POSE,
 		EVENT_LOAD_DEFERRED,
 		EVENT_DUEL_TAUNT,
-		EVENT_IDLE_POSE
+		EVENT_IDLE_POSE,
+		EVENT_SPEED_JUMP
 	};
 
 	jkx::idlePoseJK3MP_t idlePose;
