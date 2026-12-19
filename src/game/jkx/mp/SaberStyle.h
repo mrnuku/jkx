@@ -26,6 +26,14 @@ struct saberStyle_t {
 		}
 	}
 
+	// WP_SaberPositionUpdate honors a busy player's choice even if the
+	// attack ends in death. Follow views and intermissions skip that update.
+	void UpdateAfterDeath( bool spectating, bool intermission ) {
+		if ( !spectating && !intermission ) {
+			Update( false );
+		}
+	}
+
 	void Cycle( int offense, bool busy ) {
 		if ( offense < 1 ) {
 			return;
@@ -55,9 +63,11 @@ struct saberSession_t {
 
 // ClientSpawn retains the Force data that owns the committed stance.
 // The pending cycle belongs to the old life and must not follow it.
-constexpr saberStyle_t SpawnSaberStyleJK2MP( int previous, int offense ) {
+constexpr saberStyle_t SpawnSaberStyleJK2MP( int previous, int offense, bool predictionArsenal ) {
+	// G_InitSessionData starts with zero. WP_InitForcePowers selects fast
+	// for an unset preference. The full-arsenal fixture starts in medium.
 	saberStyle_t style;
-	style.saberAnimLevel = SpawnSaberStyle( previous ? previous : style.saberAnimLevel, offense );
+	style.saberAnimLevel = SpawnSaberStyle( !previous && predictionArsenal ? 2 : previous, offense );
 	return style;
 }
 }

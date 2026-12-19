@@ -449,10 +449,11 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	const jkx::gameVariant_t variant = gameLocal.GameVariant( );
 	const bool				 academy = variant == jkx::gameVariant_t::JK3MP;
 	const bool				 duel	 = gameLocal.gameType == GAME_DUEL;
-	const bool				 arena =
+	const bool predictionArsenal	 = gameLocal.world && gameLocal.world->spawnArgs.GetBool( "predictionArsenal" );
+	const bool arena =
 		( academy || variant == jkx::gameVariant_t::JK2MP ) &&
 		( gameLocal.gameType == GAME_DM || gameLocal.gameType == GAME_TDM || duel || gameLocal.gameType == GAME_CTF ) &&
-		gameLocal.world && !gameLocal.world->spawnArgs.GetBool( "predictionArsenal" );
+		gameLocal.world && !predictionArsenal;
 	const bool arenaLoadout = arena && ( gameLocal.gameType == GAME_DM || academy );
 	if ( arenaLoadout ) {
 		if ( variant == jkx::gameVariant_t::JK2MP ) {
@@ -473,7 +474,8 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	}
 	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
 		// Read the actual loadout after the bot profile has supplied its ranks.
-		predicted.style = jkx::SpawnSaberStyleJK2MP( saberLevel, spawnArgs.GetInt( "saber_offense" ) );
+		predicted.style =
+			jkx::SpawnSaberStyleJK2MP( saberLevel, spawnArgs.GetInt( "saber_offense" ), predictionArsenal );
 	}
 	idPlayer::SpawnToPoint( origin, angles );
 	if ( arena && gameLocal.isServer && !spectating ) {
@@ -1393,6 +1395,12 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 	bool	   special = false;
 	prePower = boonUntil > gameLocal.time ? predicted.forcePower : 0;
 	if ( health <= 0 || spectating || noclip || gameLocal.mpGame.ArenaCampaignLocksPlayers( ) ) {
+		if ( health <= 0 && predicted.style.saberCycleQueue && ( !gameLocal.isClient || IsLocalClient( ) ) ) {
+			const mpGameState_t state =
+				gameLocal.mpGame.GetGameState( ) ? gameLocal.mpGame.GetGameState( )->GetMPGameState( ) : INACTIVE;
+			predicted.style.UpdateAfterDeath( spectating,
+											  state == INACTIVE || state == GAMEREVIEW || state == NEXTGAME );
+		}
 		if ( academy ) {
 			predicted.forceRegenTime = gameLocal.time;
 		}

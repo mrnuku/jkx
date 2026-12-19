@@ -2559,7 +2559,20 @@ int main( ) {
 	if ( style.DrawLevel( ) != 1 || style.saberAnimLevel != 2 ) {
 		return 1;
 	}
+	style.UpdateAfterDeath( true, false );
+	style.UpdateAfterDeath( false, true );
+	if ( style.saberAnimLevel != 2 || style.saberCycleQueue != 1 ) {
+		return 1;
+	}
+	style.UpdateAfterDeath( false, false );
+	if ( style.saberAnimLevel != 1 || style.saberCycleQueue ) {
+		return 1;
+	}
+	style.Cycle( 3, true );
 	style.Update( false );
+	if ( style.saberAnimLevel != 2 || style.saberCycleQueue ) {
+		return 1;
+	}
 	style.Cycle( 1, false );
 	if ( style.saberAnimLevel != 1 || style.saberCycleQueue ) {
 		return 1;
@@ -2981,11 +2994,13 @@ constexpr bool CheckSaberSession( jkx::gameVariant_t variant, jkx::gameVariant_t
 static_assert( CheckSaberSession( jkx::gameVariant_t::JK2MP, jkx::gameVariant_t::JK3MP ) );
 static_assert( CheckSaberSession( jkx::gameVariant_t::JK3MP, jkx::gameVariant_t::JK2MP ) );
 
-static_assert( jkx::SpawnSaberStyleJK2MP( 0, 3 ).saberAnimLevel == 2 );
-static_assert( jkx::SpawnSaberStyleJK2MP( 1, 3 ).saberAnimLevel == 1 );
-static_assert( jkx::SpawnSaberStyleJK2MP( 3, 3 ).saberAnimLevel == 3 );
-static_assert( jkx::SpawnSaberStyleJK2MP( 3, 1 ).saberAnimLevel == 1 );
-static_assert( jkx::SpawnSaberStyleJK2MP( 3, 3 ).saberCycleQueue == 0 );
+static_assert( jkx::SpawnSaberStyleJK2MP( 0, 3, false ).saberAnimLevel == 1 );
+static_assert( jkx::SpawnSaberStyleJK2MP( 0, 3, true ).saberAnimLevel == 2 );
+static_assert( jkx::SpawnSaberStyleJK2MP( 3, 3, true ).saberAnimLevel == 3 );
+static_assert( jkx::SpawnSaberStyleJK2MP( 1, 3, false ).saberAnimLevel == 1 );
+static_assert( jkx::SpawnSaberStyleJK2MP( 3, 3, false ).saberAnimLevel == 3 );
+static_assert( jkx::SpawnSaberStyleJK2MP( 3, 1, false ).saberAnimLevel == 1 );
+static_assert( jkx::SpawnSaberStyleJK2MP( 3, 3, false ).saberCycleQueue == 0 );
 
 static_assert( jkx::SpawnSaberStyle( 0, 3 ) == 1 && jkx::SpawnSaberStyle( 7, 3 ) == 1 );
 static_assert( jkx::SpawnSaberStyle( 2, 3 ) == 2 && jkx::SpawnSaberStyle( 3, 3 ) == 3 );
