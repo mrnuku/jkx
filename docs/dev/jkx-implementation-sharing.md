@@ -127,3 +127,15 @@ The remaining reviews start at `64a3652d1` on 2026-12-18 and cover individual ti
 - The retained rendering loop supports both modes. A particular text binding may still have only one producer. For example, the weapon selector text binding here is Outcast campaign data (`38bdc6872`).
 
 The [variant breakdown](jkx-sourcemap.md#sharing-by-variant) counts active mapped decisions per participant. A three-variant decision can supply a same-mode counterpart to two participants and other sharing to the third. The same target can therefore appear in more than one row.
+
+## Force consolidation on 2026-12-19
+
+At 1bbf96d8c the Force row counted two four-way targets, both pointing at the same selector cycle. The [Force campaign](jkx-force-source-inventory.md#force-batch-qualification) through a66989632 has eight four-way targets across four distinct functions. The new shared decisions are the Lightning bounds and cone test, the owned-projectile exception and Force binding lookup. Each appears on both an SP and an MP mapping. The count measures mappings and should not be read as eight distinct gameplay rules.
+
+| Scope in Force row | Before | After |
+|---|---:|---:|
+| All four | 2 | 8 |
+| Both SP only | 39 | 41 |
+| Both MP only | 32 | 41 |
+
+[Campaign spending](jkx-force-source-inventory.md#campaign-reserve) preserves the energy sampled by each ability. [MP regeneration](jkx-force-source-inventory.md#multiplayer-recovery) shares the amount and saturation policy, with separate clocks. [MP hand state and Grip](jkx-force-source-inventory.md#multiplayer-policy) moved to the active common owner. A retained Outcast rule reached by Academy can still be a gameplay discrepancy. Sharing alone does not raise an outcome score.
