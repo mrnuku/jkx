@@ -135,6 +135,7 @@ public:
 	void LaunchSaberAttack( jkx::saberMoveName_t move, const idVec3 &velocity );
 	void CheckGroundJump( idPhysics_Player &physics, const idVec3 &origin, const usercmd_t &cmd );
 	void BeginMove( idPhysics_Player &physics, usercmd_t &cmd );
+	void StopOnSlopeReturn( idPhysics_Player &physics, bool returning );
 	bool ClientStale( ) override;
 	void ClientPredictionThink( ) override;
 	void EndMove( idPhysics_Player &physics, const idVec3 &origin, const usercmd_t &cmd );
@@ -238,6 +239,10 @@ public:
 
 	const jkx::saberFlight_t &SaberFlight( ) const {
 		return predicted.flight;
+	}
+
+	bool ScopeActive( ) const {
+		return predicted.scope.active;
 	}
 
 	bool ScopeLocked( ) const {
@@ -371,6 +376,7 @@ private:
 		bool				directFlip	 = false;
 		bool				jumpBlocked	 = false;
 		bool				allowRebound = false;
+		bool				slopeStop	 = false;
 		bool running  = false;
 		bool rolling  = false;
 		bool busy	  = false;
