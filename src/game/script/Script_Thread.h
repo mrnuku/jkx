@@ -81,6 +81,7 @@ private:
 
 	void						Init( void );
 	void						Pause( void );
+	void CancelIcarusCallback( );
 
 	void						Event_Execute( void );
 	void						Event_SetThreadName( const char *name );
@@ -297,6 +298,7 @@ public:
 	}
 	static void CancelAffectThread( int spawnId, int scope );
 	static void FlushActorCallbacks( int spawnId );
+	static void FreeActorCallbacks( idEntity *receiver );
 
 	int GetCinematicScope( ) const {
 		return cinematicScope;

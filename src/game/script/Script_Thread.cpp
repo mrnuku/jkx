@@ -792,6 +792,16 @@ void idThread::KillThread( int num ) {
 	}
 }
 
+void idThread::CancelIcarusCallback( ) {
+	End( );
+	CancelEvents( &EV_Thread_Execute );
+	// Execute owns the current callback's exit. A receiver flush and a cutscene
+	// skip can also reach the same suspended callback before its removal runs.
+	if ( this != currentThread && !EventIsPosted( &EV_Remove ) ) {
+		PostEventMS( &EV_Remove, 0 );
+	}
+}
+
 void idThread::CancelCinematicScope( int scope ) {
 	if ( scope == 0 ) {
 		return;
@@ -806,9 +816,7 @@ void idThread::CancelCinematicScope( int scope ) {
 	for ( int i = 0; i < threadList.Num( ); ++i ) {
 		idThread *thread = threadList[ i ];
 		if ( thread->cinematicScope == scope ) {
-			thread->End( );
-			thread->CancelEvents( &EV_Thread_Execute );
-			thread->PostEventMS( &EV_Remove, 0 );
+			thread->CancelIcarusCallback( );
 		}
 	}
 }
@@ -817,9 +825,7 @@ void idThread::CancelAffectThread( int spawnId, int scope ) {
 	for ( int i = 0; i < threadList.Num( ); ++i ) {
 		idThread *thread = threadList[ i ];
 		if ( thread != currentThread && thread->actorOwner == spawnId && thread->cinematicScope == scope ) {
-			thread->End( );
-			thread->CancelEvents( &EV_Thread_Execute );
-			thread->PostEventMS( &EV_Remove, 0 );
+			thread->CancelIcarusCallback( );
 		}
 	}
 }
@@ -838,6 +844,11 @@ void idThread::SetActorOwner( int spawnId, bool insert ) {
 			interruptedThread		   = thread->threadNum;
 			thread->interruptingThread = threadNum;
 			thread->CancelEvents( &EV_Thread_Execute );
+			if ( thread == currentThread ) {
+				// A self-INSERT has no pending wake to cancel. Yield at the AFFECT
+				// instruction so its next command follows the inserted sequence.
+				thread->Pause( );
+			}
 			break;
 		}
 	}
@@ -847,9 +858,26 @@ void idThread::FlushActorCallbacks( int spawnId ) {
 	for ( int i = 0; i < threadList.Num( ); ++i ) {
 		idThread *thread = threadList[ i ];
 		if ( thread != currentThread && thread->actorOwner == spawnId ) {
-			thread->End( );
-			thread->CancelEvents( &EV_Thread_Execute );
-			thread->PostEventMS( &EV_Remove, 0 );
+			thread->CancelIcarusCallback( );
+		}
+	}
+}
+
+void idThread::FreeActorCallbacks( idEntity *receiver ) {
+	// Raven's G_FreeEntity releases the receiver's sequencer. End its entire
+	// return chain before the native entity slot can acquire a different actor.
+	const int spawnId = gameLocal.GetSpawnId( receiver );
+	for ( int i = 0; i < threadList.Num( ); ++i ) {
+		idThread *thread = threadList[ i ];
+		if ( !thread->icarusTask ) {
+			continue;
+		}
+		if ( thread->actorOwner == spawnId ) {
+			thread->CancelIcarusCallback( );
+		} else if ( thread->IsWaitingFor( receiver ) ) {
+			// A different receiver awaiting this movement has no callback left
+			// to wake it. Keep its own work alive, just as a thread join does.
+			thread->ObjectMoveDone( receiver );
 		}
 	}
 }
