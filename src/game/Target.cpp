@@ -44,10 +44,12 @@ idThread *RunTargetScript( const function_t *function, idEntity *owner, const ch
 	thread->PushEntity( owner );
 	thread->CallFunction( function, false );
 	const bool actor = owner != NULL && owner->IsType( idAI::Type );
-	if ( actor || ( owner != NULL && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) ) {
-		// Raven's target_scriptrunner runs on the receiver's sequencer. Freeing
-		// the runner must leave a script running on its activator intact.
-		thread->SetActorOwner( gameLocal.GetSpawnId( owner ), false );
+	const bool campaign = gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET;
+	if ( owner != NULL && ( actor || campaign ) ) {
+		// Both SP sequencers give Run the current sequence as its return path.
+		// A second use interrupts the receiver, even when a different runner
+		// started the first callback on the same activator.
+		thread->SetActorOwner( gameLocal.GetSpawnId( owner ), campaign );
 	}
 	if ( actor ) {
 		const bool	patrol = target.IsType( jkxCinematicSpawner::Type ) && target.spawnArgs.GetBool( "combat_spawn" ) &&

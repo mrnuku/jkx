@@ -52,6 +52,24 @@ void restoreDirect(entity receiver) {
         sys.println("RESTORE_DIRECT stale_parent");
     }
 }
+void restoreActivatorInsert(entity receiver) {
+    if (receiver != $player1 || !receiver.getFloatKey("direct_thread")) { return; }
+    sys.println("RESTORE_DIRECT interrupt");
+    sys.wait(4.8);
+    sys.println("RESTORE_DIRECT return");
+}
+void restoreRepeat(entity receiver) {
+    if (receiver.getFloatKey("repeated")) {
+        sys.println("RESTORE_REPEAT second_start");
+        sys.wait(2);
+        sys.println("RESTORE_REPEAT second_done");
+    } else {
+        receiver.setKey("repeated", "1");
+        sys.println("RESTORE_REPEAT first_start");
+        sys.wait(1);
+        sys.println("RESTORE_REPEAT first_done");
+    }
+}
 void restoreOuter(entity actor) {
     float deadline = sys.getTime() + 2.4;
     sys.println("RESTORE_TASK outer_wait");
@@ -144,16 +162,19 @@ void verifyRestoreTasks() {
     removed.remove();
     entity direct = sys.getEntity("task_direct");
     entity activatorRunner = sys.getEntity("task_activator");
-    if (!direct || !activatorRunner) { return; }
+    entity otherRunner = sys.getEntity("task_interrupter");
+    if (!direct || !activatorRunner || !otherRunner) { return; }
     float child = direct.getFloatKey("direct_thread");
     if (!child || !$player1.getFloatKey("direct_thread")) { return; }
     float deadline = sys.getTime() + 0.5;
     direct.remove();
     activatorRunner.remove();
+    otherRunner.remove();
     sys.waitForThread(child);
     if (sys.getTime() > deadline) { return; }
     if (sys.getEntity("task_direct")) { return; }
     if (sys.getEntity("task_activator")) { return; }
+    if (sys.getEntity("task_interrupter")) { return; }
     sys.println("RESTORE_DIRECT released");
     sys.wait(0.1);
     if (sys.getEntity("task_gone")) { sys.println("RESTORE_TASK stale_receiver"); }
@@ -193,9 +214,12 @@ def run(q4, title):
         "spawn script_runner name task_gone source_script_targetname orphan function restoreDelayed delay 2 count 1",
         "spawn script_runner name task_direct function restoreDirect",
         "spawn script_runner name task_activator function restoreDirect run_on_activator 1",
+        "spawn script_runner name task_interrupter function restoreActivatorInsert run_on_activator 1",
+        "spawn script_runner name task_repeat function restoreRepeat count 2",
         "spawn script_runner name task_delay function restoreDelayed delay 3 count 1", "wait 6",
         f"testMission call beginRestoreTasks configs/{script.name}", "trigger task_delay", "trigger task_gone",
-        "trigger task_direct", "trigger task_activator",
+        "trigger task_direct", "trigger task_activator", "trigger task_repeat", "wait 4",
+        "trigger task_interrupter", "trigger task_repeat",
         "waitMsec 350",
         f"saveGame {label}", "wait 15", "testMission call markAfterSave", "wait 5",
         f"loadGame {label}", "wait 15", "testMission call verifyRestoreTasks", "waitMsec 3400",
@@ -218,11 +242,16 @@ def run(q4, title):
     events = re.findall(r"^RESTORE_TASK (\w+)", log, re.M)
     print(title, events)
     before, _, after = log.partition("RESTORE_TASK restored")
-    # Both runners disappear after reload. Only the player-owned continuation
-    # survives, and the unrelated observer must wake before the old timer.
+    # A runner may interrupt its own sequence or another runner's activator.
+    # The second script outlasts the first deadline in both cases. Both player
+    # callbacks must survive removal of their runners and resume in LIFO order.
+    repeat = re.findall(r"^RESTORE_REPEAT (\w+)", after, re.M)
+    if (re.findall(r"^RESTORE_REPEAT (\w+)", before, re.M) != ["first_start", "second_start"] or
+            repeat != ["second_done", "first_done"]):
+        raise RuntimeError(f"{title} incorrect repeated runner order after restore: {repeat}")
     direct = re.findall(r"^RESTORE_DIRECT (\w+)", after, re.M)
-    if (sorted(re.findall(r"^RESTORE_DIRECT (\w+)", before, re.M)) != ["start_player1", "start_task_direct"] or
-            direct != ["released", "activator_child", "activator_parent"]):
+    if (sorted(re.findall(r"^RESTORE_DIRECT (\w+)", before, re.M)) != ["interrupt", "start_player1", "start_task_direct"] or
+            direct != ["released", "return", "activator_child", "activator_parent"]):
         raise RuntimeError(f"{title} incorrect direct callback lifetime after restore: {direct}")
     media = re.findall(r"^RESTORE_MEDIA (\w+)", after, re.M)
     if (sorted(re.findall(r"^RESTORE_MEDIA (\w+)", before, re.M)) != ["roff_start", "voice_start"] or
