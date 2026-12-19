@@ -34,6 +34,22 @@ def resolve(root: Path) -> tuple[str, str]:
     return version + (".dirty" if dirty else ""), day
 
 
+def application_header(root: Path) -> str:
+    """Keep the Windows product stamp independent of engine compatibility IDs."""
+    version, day = resolve(root)
+    stamp = date.fromisoformat(day)
+    release = TAG.fullmatch("jkx-" + version)
+    revision = int(release[2] or 0) if release else 0
+    if revision > 65535:
+        raise ValueError("JKX hotfix number exceeds the Windows version field")
+    return (
+        '\n#ifndef JKX_VERSION_STRING\n'
+        f'#define JKX_VERSION_STRING "{version}"\n'
+        f'#define JKX_VERSION_FIELDS {stamp.year}, {stamp.month}, {stamp.day}, {revision}\n'
+        '#endif\n'
+    )
+
+
 def archive_name(manifest: Path) -> str:
     data = json.loads(manifest.read_text(encoding="utf-8"))
     version = data["version"]

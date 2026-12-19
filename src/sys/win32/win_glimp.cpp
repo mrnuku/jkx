@@ -44,7 +44,7 @@ If you have questions concerning this license or the applicable additional terms
 
 
 #include "win_local.h"
-#include "openq4_build_id_generated.h"
+#include "../ApplicationTitle.h"
 #include "rc/AFEditor_resource.h"
 #include "rc/doom_resource.h"
 #include "../../renderer/tr_local.h"
@@ -629,22 +629,14 @@ static bool GLW_CreateWindow( glimpParms_t parms ) {
 
 	const bool reuseWindow = win32.hWnd != NULL;
 	if ( reuseWindow ) {
-		SetWindowText( win32.hWnd, GAME_WINDOW_TITLE );
+		SetWindowText( win32.hWnd, SYS_WINDOW_TITLE );
 		SetWindowLong( win32.hWnd, GWL_STYLE, stylebits );
 		SetWindowLong( win32.hWnd, GWL_EXSTYLE, exstyle );
 		SetWindowPos( win32.hWnd, parms.fullScreen ? HWND_TOPMOST : HWND_NOTOPMOST, x, y, w, h, SWP_FRAMECHANGED | SWP_SHOWWINDOW );
 		common->Printf( "...reusing window @ %d,%d (%dx%d)\n", x, y, w, h );
 	} else {
-		win32.hWnd = CreateWindowEx (
-			 exstyle,
-			 WIN32_WINDOW_CLASS_NAME,
-			 GAME_WINDOW_TITLE,
-			 stylebits,
-			 x, y, w, h,
-			 NULL,
-			 NULL,
-			 win32.hInstance,
-			 NULL);
+		win32.hWnd = CreateWindowEx( exstyle, WIN32_WINDOW_CLASS_NAME, SYS_WINDOW_TITLE, stylebits, x, y, w, h, NULL,
+									 NULL, win32.hInstance, NULL );
 
 		if ( !win32.hWnd ) {
 			common->Printf( "^3GLW_CreateWindow() - Couldn't create window^0\n" );

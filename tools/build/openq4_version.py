@@ -26,6 +26,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Compute openQ4 version metadata for builds and CI."
     )
+    parser.add_argument("--jkx-branding", action="store_true")
     parser.add_argument(
         "--source-root",
         default=".",
@@ -466,6 +467,9 @@ def main(argv: list[str]) -> int:
             git_dirty=git_dirty,
             commit_count=commit_count,
         )
+        if args.jkx_branding:
+            from jkx_version import application_header
+            build_id_header_text += application_header(source_root)
         write_if_changed(Path(args.build_id_header_out).resolve(), build_id_header_text)
 
     emit_metadata(

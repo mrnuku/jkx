@@ -56,7 +56,7 @@ along with Doom 3 Source Code.  If not, see <http://www.gnu.org/licenses/>.
 #include "../../framework/Console.h"
 #include "../../framework/FileSystem.h"
 #include "../../framework/licensee.h"
-#include "openq4_build_id_generated.h"
+#include "../ApplicationTitle.h"
 #include "../../framework/Session.h"
 #include "../../ui/RetainedUI.h"
 #include "../../ui/Rectangle.h"
@@ -1020,7 +1020,7 @@ static void SDL3_SetAppMetadataDefaults(void) {
 
 	// Keep the Wayland app_id aligned with the installed openq4.desktop file so
 	// compositors can group the window and select the packaged icon correctly.
-	if (!SDL_SetAppMetadata(GAME_NAME, PROJECT_VERSION, "openq4")) {
+	if ( !SDL_SetAppMetadata( SYS_APP_NAME, SYS_APP_VERSION, "openq4" ) ) {
 		Sys_Printf("SDL3: failed to set application metadata: %s\n", SDL_GetError());
 	}
 }
@@ -9371,7 +9371,7 @@ static bool SDL3_WindowServices_CreateWindowForFramebuffer(const renderFramebuff
 			flags |= SDL_WINDOW_BORDERLESS;
 		}
 
-		s_sdlWindow = SDL_CreateWindow(GAME_WINDOW_TITLE, parms->width, parms->height, flags);
+		s_sdlWindow = SDL_CreateWindow( SYS_WINDOW_TITLE, parms->width, parms->height, flags );
 		if (!s_sdlWindow) {
 			// SDL's reason is the only actionable detail here: without it the
 			// caller reports a bare window-creation failure and the real cause

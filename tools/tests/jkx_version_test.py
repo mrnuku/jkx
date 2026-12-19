@@ -15,6 +15,13 @@ import openq4_version as engine
 
 
 class VersionTest(unittest.TestCase):
+    def test_windows_branding(self):
+        for version, revision in (("2026.01.08.3", 3), ("2026.01.08-dev+abcd1234.dirty", 0)):
+            with patch.object(jkx, "resolve", return_value=(version, "2026-01-08")):
+                header = jkx.application_header(ROOT)
+            self.assertIn(f'#define JKX_VERSION_STRING "{version}"', header)
+            self.assertIn(f"#define JKX_VERSION_FIELDS 2026, 1, 8, {revision}", header)
+
     def version(self, tags="", dirty=""):
         def git(root, command, *args):
             return {"rev-parse": "abc12345", "status": dirty, "tag": tags}[command]
