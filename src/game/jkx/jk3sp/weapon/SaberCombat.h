@@ -6,6 +6,13 @@ class idPlayer;
 
 namespace jkx {
 int SaberStyleJK3( const idPlayer &actor );
+int ReleaseFallJK3( const char *clip );
+
+// G_MinGetUpTime gives the special falls 200 ms. G_CheckClampUcmd
+// still clears the thrown player's input until the final 100 ms.
+constexpr int ReleaseGetUpLeadJK3( bool thrown ) {
+	return thrown ? 100 : 200;
+}
 
 // PM_WeaponLightsaber checks the timer. WP_SabersCheckLock rejects the
 // protected torso pose itself, even during the last frame of its release.

@@ -2934,6 +2934,33 @@ void jkxSaberMoveController::PlayLockRelease( idActor &actor, const lockRelease_
 	idAnimator &anim = *actor.GetAnimator( );
 	releaseAnim		 = GrabAnimation( anim, release.clip );
 	if ( releaseAnim ) {
+		// G_CheckClampUcmd hands the victim to PM_GettingUpFromKnockDown.
+		// Only one owner may drive both the fall and the get-up. Leaving the
+		// release controller active would put the falling pose back next tick.
+		if ( UsesAcademyReturns( actor ) && release.move == LS_NONE ) {
+			const bool extraHold = !idStr::Icmp( release.clip, "BOTH_KNOCKDOWN2" );
+			const int  fall		 = extraHold ? 2 : ReleaseFallJK3( release.clip );
+			bool	   accepted	 = false;
+			if ( fall && actor.IsType( idPlayer::Type ) ) {
+				idPlayer &player = static_cast<idPlayer &>( actor );
+				if ( player.weapon && player.weapon->IsType( jkxWeaponSaber::Type ) ) {
+					accepted = static_cast<jkxWeaponSaber *>( player.weapon )->PlayThrowReaction( release.clip );
+					if ( accepted && extraHold ) {
+						// Kyle's first grapple and a staff knockdown have the same
+						// extended player hold. The airborne throw does not.
+						player.spawnArgs.SetInt( "staffFallPose", releaseAnim );
+					}
+				}
+			} else if ( fall && actor.IsType( jkxJedi::Type ) ) {
+				accepted = static_cast<jkxJedi &>( actor ).PlayReleaseFallJK3(
+					release.clip, fall, LockReleaseDuration( anim, releaseAnim ) );
+			}
+			if ( accepted ) {
+				releaseAnim = 0;
+				releaseEnd	= 0;
+				return;
+			}
+		}
 		anim.PlayAnim( ANIMCHANNEL_TORSO, releaseAnim, gameLocal.time, 0 );
 		anim.PlayAnim( ANIMCHANNEL_LEGS, releaseAnim, gameLocal.time, 0 );
 		releaseEnd = gameLocal.time + LockReleaseDuration( anim, releaseAnim );
@@ -3336,8 +3363,14 @@ bool jkxSaberMoveController::UpdateSaberLock( idActor &actor, bool interrupted )
 				peer->releaseAnim = finish;
 				peer->releaseEnd  = peer->saberLockTime;
 			}
+			if ( player && UsesAcademyReturns( actor ) ) {
+				static_cast<idPlayer &>( actor ).StopSaberAttackPose( clip );
+			}
 			BreakSaberLock( actor, LOCK_STALEMATE, false, false );
 			actor.GetPhysics( )->SetLinearVelocity( dir * 100.0f );
+			if ( throwGrab && UsesAcademyReturns( actor ) ) {
+				actor.spawnArgs.SetInt( "forcePushTime", gameLocal.time + 500 );
+			}
 			lockRelease_t release = LockRelease( LOCK_BF2, LOCK_STALEMATE, false );
 			release.clip		  = throwGrab ? "BOTH_PLAYER_PA_3_FLY" : "BOTH_KNOCKDOWN2";
 			release.move		  = LS_NONE;

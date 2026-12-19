@@ -782,6 +782,15 @@ static bool PainOnLegsOnly( const char *clip ) {
 		   !idStr::Icmp( clip, "BOTH_CARTWHEEL_LEFT" ) || !idStr::Icmp( clip, "BOTH_CARTWHEEL_RIGHT" );
 }
 
+bool jkxJedi::PlayReleaseFallJK3( const char *clip, int fall, int duration ) {
+	if ( !AcademyBehavior( ) || aifl.scripted || health <= 0 || !StartPhase( KNOCKDOWN, clip ) ) {
+		return false;
+	}
+	spawnArgs.SetInt( "knockdownAnim", fall );
+	phaseEnd = phaseStart + duration;
+	return true;
+}
+
 bool jkxJedi::PlayStaffKnockdown( int fall ) {
 	if ( aifl.scripted || health <= 0 ) {
 		return false;
@@ -6398,7 +6407,8 @@ void jkxJedi::ThinkNPC( ) {
 		}
 		if ( tactic == KNOCKDOWN ) {
 			const int	fall = spawnArgs.GetInt( "knockdownAnim" );
-			const char *clip = jkx::KnockdownRecovery( fall, move.fl.crouching, true, false, false,
+			const char *clip = jkx::KnockdownRecovery( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ),
+													   fall, move.fl.crouching, true, false, false,
 													   spawnArgs.GetInt( "force_jump_level", "3" ), JediRandomInt );
 			if ( clip && StartPhase( GETTING_UP, clip ) ) {
 				UpdateBlade( );

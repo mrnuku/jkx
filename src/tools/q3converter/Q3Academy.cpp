@@ -1025,7 +1025,8 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 		}
 	}
 	if ( !cinematic ) {
-		const char *victimMoves[] = { "BOTH_PLAYER_PA_1", "BOTH_PLAYER_PA_3", "BOTH_PLAYER_PA_3_FLY" };
+		const char *victimMoves[] = { "BOTH_PLAYER_PA_1", "BOTH_PLAYER_PA_3", "BOTH_PLAYER_PA_3_FLY", "BOTH_KNOCKDOWN1",
+									  "BOTH_GETUP1",	  "BOTH_KNOCKDOWN5",  "BOTH_GETUP5",		  "BOTH_RELEASED" };
 		for ( const char *clip : victimMoves ) {
 			if ( !BindClip( out, clip, library.GetString( clip ) ) ) {
 				return false;
