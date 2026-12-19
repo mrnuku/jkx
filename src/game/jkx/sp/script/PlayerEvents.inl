@@ -42,13 +42,16 @@ bool idPlayer::PlayScriptAnimation( const char *clip, bool torso, bool legs ) {
 		 ( legs && !animator.ModelDef( )->NumJointsOnChannel( ANIMCHANNEL_LEGS ) ) ) {
 		return false;
 	}
+	// PM_SetAnimFinal tests the outgoing legs. Entering a scripted long leap
+	// can use Speed. Only requests made from that pose lose compensation.
+	const float timeScaleMod = jkx::GetTimeScaleMod( *this );
 	const int channel = legs ? ANIMCHANNEL_LEGS : ANIMCHANNEL_TORSO;
 	animator.PlayAnim( channel, animation, gameLocal.time, 0 );
 	idAnimBlend *pose = animator.CurrentAnim( channel );
 	if ( pose->AnimNum( ) != animation ) {
 		return false;
 	}
-	jkx::SetBodyPlaybackRate( animator, channel, animation, jkx::GetTimeScaleMod( *this ) );
+	jkx::SetBodyPlaybackRate( animator, channel, animation, timeScaleMod );
 	// The initial timer spans one pass. An explicit -1 may then keep the
 	// authored loop running or keep a one-shot at its final pose.
 	const int duration = pose->GetEndTime( ) - gameLocal.time;
