@@ -899,3 +899,11 @@ The follow-up guilt test recorded four direct E-11 hits. Luke turned at 4272 ms.
 Outcast g_client.c ClientSpawn assigns 125 percent health and a quarter of the health cap as armor independently of the selected weapon. The FFA-only weapon grant had wrongly restricted vitals for TDM, CTF and Duel. Apply them after native spawn for live participants. Preserve spectators and predictionArsenal. The first overhealth drain is due after one second.
 
 Academy uses 125 for caps of 101–124 and the cap itself at 125 or more. Duel and Power Duel keep their role-based health and zero armor. Siege class overrides, including explicit zero armor, depend on class selection. The fixture checks the boundaries and the match harness inspects per-life grants.
+
+### Campaign dependency review
+
+The native start selector now delegates campaign requests to SelectCampaignStart. Its SP reference chain changed again with named arrival. Multiplayer retains its existing start branches. RunGameTic copies persistent inventory through Session_CopyPersistentPlayerInfo and drops the transient guilt query flag. The live guard still belongs to CanChangeCampaignMap.
+
+The imported Academy duelist profile passes its infantry and armor information into Actor for rig-specific gait commands. ExportBotBody inherits kyle_mp_model in Outcast so bot steps stay on the MP timing policy. Neither change alters the roster selector. The console registration includes the testMission hit probe. The optics and sentry handlers retain their existing policy.
+
+The 10214394E655 build and staged modules matched. The two-client Imperial Labs team check saw four grants across both players. Academy FFA2 saw both players receive the same ordinary grant. All six observations reported 125 health, cap 100, armor 25 and 1000 ms to the first decay. Baselines peaked at 3084 and 3171 bits respectively within 4096.
