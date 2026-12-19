@@ -36,6 +36,8 @@ void idPlayer::SetTauntAnimJK3( jkx::taunt_t taunt ) {
 			}
 		}
 	}
+	// Only the pose needs ground support. An airborne request still speaks.
+	jkx::TauntSoundJK3( *this, taunt, refSound.diversity );
 }
 
 // Academy g_active only locks input when both parts are taunting.

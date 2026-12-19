@@ -531,6 +531,20 @@ def live_gestures(q4, outcast=False):
         assert "Missing Kyle victory line" not in log
         return
 
+    # CG_NewClientInfo gives Jaden no Jedi speech set. Both retail
+    # Jaden banks lack numbered combat lines, even though taunt.mp3 exists.
+    for name in samples:
+        banks = re.findall(r"JKX_TAUNT_VOICE actor=player1 profile=jaden_fmle bank=(\w+) variant=[123] sample=-1",
+                           chunks[name])
+        if name in ("ENGAGE", "DUAL", "STAFF"):
+            assert banks in (["taunt"], ["anger"]), (name, banks)
+        elif name == "FLOURISH":
+            assert banks in (["deflect"], ["gloat"]), banks
+        elif name == "GLOAT":
+            assert banks == ["victory"], banks
+        else:
+            assert "JKX_TAUNT_VOICE" not in chunks[name], name
+
     # The 20 Hz MD5 clips have one interval fewer than samples. An explicit
     # meditation hold outlives its clip and exits through a separate one-shot.
     for name, clip, duration in (("ENGAGE", "BOTH_ENGAGETAUNT", 1100), ("BUSY", "BOTH_ENGAGETAUNT", 1100),

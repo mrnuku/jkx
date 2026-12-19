@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../gamesys/Taunt.h"
+
 // A campaign selection is data. Each actor keeps its own animator and equipment.
 namespace jkx {
 struct characterSelection_t {
@@ -20,6 +22,7 @@ struct characterSelection_t {
 };
 
 void InitPlayerFromCvars( idEntity &actor );
+void TauntSoundJK3( idActor &actor, taunt_t taunt, float &diversity );
 void PlayAnimationVoice( idEntity &actor, const idStr &key, int chance );
 const char *CharacterSound( const idEntity &actor, const char *name );
 void PlayerTint( const idCmdArgs &args );
