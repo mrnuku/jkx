@@ -63,7 +63,8 @@ static bool AdjustAngleForWallJump( idPlayer &player, idPhysics_Player &physics,
 	const int		  yawAdjust[]  = { 180, 0, 90, -90 };
 	const char *const names[]	   = { "FORWARD", "BACK", "LEFT", "RIGHT" };
 	const idVec3	  check		   = directions[ direction ];
-	const trace_t	  wall		   = JumpTrace( player, hull, from, check * ( attached ? 128 : 16 ), MASK_PLAYERSOLID );
+	const trace_t	  wall =
+		JumpTrace( player, hull, from, check * ( attached ? 128 : 16 ), attached ? MASK_PLAYERSOLID : CONTENTS_SOLID );
 	idDict			 &args		   = player.spawnArgs;
 	if ( !attached ) {
 		if ( wall.fraction >= 1 || !GrabWallJK3( wall.c.normal.z, wall.c.normal * -check, false,
@@ -173,7 +174,8 @@ static bool CheckJumpJK3( idPlayer &player, idPhysics_Player &physics, const use
 		 CanReboundJK3( rank, energy, gameLocal.time - state.lastGround,
 						args.FindKey( "jump_start_height" ) ? from.z - args.GetFloat( "jump_start_height" ) : 0.0f,
 						incoming.z ) &&
-		 ( remaining <= 100 || !InSpecialJump( pose ) || pose.Find( "BOTH_FLIP_BACK" ) == 0 ) ) {
+		 ( remaining <= 100 || !InSpecialJump( pose ) || pose.Find( "BOTH_FLIP_BACK" ) == 0 ||
+		   pose.Find( "BOTH_FORCEWALLREBOUND_" ) == 0 ) ) {
 		const int direction = input.rightmove ? ( input.rightmove > 0 ? JK2_MOVE_RIGHT : JK2_MOVE_LEFT )
 											  : ( input.forwardmove > 0 ? JK2_MOVE_FORWARD : JK2_MOVE_BACKWARD );
 		if ( AdjustAngleForWallJump( player, physics, probe, from, angles, direction, false, remaining ) ) {

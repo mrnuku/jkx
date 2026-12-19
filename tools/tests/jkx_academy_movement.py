@@ -156,6 +156,12 @@ def run(q4, selected):
                 failed.append("leap_start_clock")
         if name == "no_roll" and "BOTH_ROLL_" in segment:
             failed.append("forbidden_roll")
+        if name.startswith("rebound") or name in ("lost", "reload"):
+            caught = re.search(rf"testMissionJump: .*?vz=([-\d.]+) .*?move={clip} ", segment)
+            # A vertical wall supplies horizontal pull only. One native
+            # gravity step during attachment used to leave vz at -12.8.
+            if not caught or float(caught[1]) != 0:
+                failed.append(name + "_attached_gravity")
         if name == "lost":
             release = re.search(r"testMissionJump: .*?vz=([-\d.]+)", segment.partition("CONTACT_LOST")[2])
             if not release or float(release[1]) <= 0:

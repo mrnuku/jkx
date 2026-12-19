@@ -2156,3 +2156,7 @@ Both MP variants sample vertical speed when spending Levitation, divide the posi
 ### Academy wall contact
 
 Both Academy variants test the same wall slope, alignment, approach, release timer and crest clearance. SP probes 16 units and MP probes eight. Native movement still owns trace contents and response. PM_AdjustAngleForWallJump keeps contact above 100 ms remaining. At 100 ms release begins. PM_AdjustAngleForWallRunUp accepts a ledge past half the wall probe only when the downward trace has clear starting space and a walkable normal above 0.7. Existing native assertions now exercise the shared predicates. The earlier SP implementation is e74c14aae and the MP caller is 6b7c9a14c.
+
+### Attached motion
+
+Academy PMF_STUCK_TO_WALL suppresses both gravity and projection in AirMove and SlideMove. SP samples wall_direction and MP the validated rebound interval. Each uses its own release deadline. Interrupted SP orders clear the held pose before physics. In e74c14aae and 2e4d86aaa the lateral pull was followed by ordinary air gravity. The 6b7c9a14c Yavin1b probe recorded −12.8 vertical velocity against an upright wall during an apparent hold. The fixture now checks zero on the first attached sample independently of animation and distinguishes the positive velocity after losing contact. An initial SP grab traces 16 units against solids. Attached movement uses the player mask for 128 units. Existing rebound clips are eligible when a new jump is pressed, under the rank, height and energy gates.
