@@ -15,7 +15,7 @@ struct characterSelection_t {
 	void Read( const idDict &args );
 	void Write( idDict &args ) const;
 	void Apply( idEntity &actor ) const;
-	bool Resolve( );
+	bool Resolve( const char *cinematicPrefix = "cin_" );
 	idStr SkinName( ) const;
 };
 

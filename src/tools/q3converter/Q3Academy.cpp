@@ -1391,6 +1391,25 @@ static bool Character( assetSet_t &assets, const idStr &model ) {
 		return false;
 	}
 	idLexer		md5( mesh.c_str( ), mesh.Length( ), model, lexerFlags );
+	// A Jaden family serves both gameplay and the cinematic stand-in. The
+	// selected parts must not remove either equipment socket or the face rig.
+	if ( !md5.SkipUntilString( "joints" ) || !md5.ExpectTokenString( "{" ) ) {
+		return false;
+	}
+	idStrList joints;
+	idToken	  joint;
+	while ( md5.ReadToken( &joint ) && joint != "}" ) {
+		joints.Append( joint );
+		md5.SkipRestOfLine( );
+	}
+	const char *const required[] = { "origin",	"Motion", "pelvis", "lower_lumbar",	  "thoracic",	   "cervical",
+									 "cranium", "face",	  "jaw",	"rhang_tag_bone", "lhang_tag_bone" };
+	for ( const char *name : required ) {
+		if ( joints.FindIndex( name ) < 0 ) {
+			common->Warning( "jkxQ3Convert: Jaden rig %s lacks %s", model.c_str( ), name );
+			return false;
+		}
+	}
 	const idStr prefix	 = "jk3/" + model + "/";
 	idStr		slots	 = prefix + "hidden\n{\nnoshadows\n}\n";
 	int			surfaces = 0;
