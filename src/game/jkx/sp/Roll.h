@@ -12,7 +12,7 @@ constexpr bool RollLanding( bool crouched, int airborne ) {
 	return crouched && airborne > 500;
 }
 
-inline float RollLandingSeverity( float severity, bool landingRoll ) {
+constexpr float RollLandingSeverity( float severity, bool landingRoll ) {
 	return landingRoll ? severity * 0.5f : severity;
 }
 

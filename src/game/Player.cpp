@@ -10827,6 +10827,8 @@ void idPlayer::SetFocus ( playerFocus_t newType, int _focusTime, idEntity* newEn
 	}
 }
 
+#include "jkx/sp/Landing.inl"
+
 /*
 =================
 idPlayer::CrashLand
@@ -10834,7 +10836,8 @@ idPlayer::CrashLand
 Check for hard landings that generate sound events
 =================
 */
-void idPlayer::CrashLand( const idVec3 &oldOrigin, const idVec3 &oldVelocity, bool landingRoll ) {
+void idPlayer::CrashLand( const idVec3 &oldOrigin, const idVec3 &oldVelocity, bool landingRoll, int priorWater,
+						  bool jumped ) {
 	idVec3		origin, velocity;
 	idVec3		gravityVector, gravityNormal;
 	float		delta;
@@ -10855,15 +10858,17 @@ void idPlayer::CrashLand( const idVec3 &oldOrigin, const idVec3 &oldVelocity, bo
 
 	gravityNormal = physicsObj.GetGravityNormal();
 
-	// if the player wasn't going down
-	if ( ( oldVelocity * -gravityNormal ) >= 0.0f ) {
+	const jkx::gameVariant_t variant  = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
+	const bool				 campaign = variant == jkx::gameVariant_t::JK2SP || variant == jkx::gameVariant_t::JK3SP;
+	// The campaign path is already gated by a new walkable contact.
+	if ( !campaign && ( oldVelocity * -gravityNormal ) >= 0.0f ) {
 		return;
 	}
 
 	waterLevel = physicsObj.GetWaterLevel();
 
-	// never take falling damage if completely underwater
-	if ( waterLevel == WATERLEVEL_HEAD ) {
+	// Campaign PM_GroundTrace uses the water sample from before the move.
+	if ( !campaign && waterLevel == WATERLEVEL_HEAD ) {
 		return;
 	}
 
@@ -10871,8 +10876,8 @@ void idPlayer::CrashLand( const idVec3 &oldOrigin, const idVec3 &oldVelocity, bo
  	noDamage = false;
 	for ( int i = 0; i < physicsObj.GetNumContacts(); i++ ) {
 		const contactInfo_t &contact = physicsObj.GetContact( i );
-		if ( contact.material->GetSurfaceFlags() & SURF_NODAMAGE ) {
- 			noDamage = true;
+		if ( contact.material && ( contact.material->GetSurfaceFlags( ) & SURF_NODAMAGE ) ) {
+			noDamage = true;
  			break;
 		}
 	}
@@ -10894,41 +10899,44 @@ void idPlayer::CrashLand( const idVec3 &oldOrigin, const idVec3 &oldVelocity, bo
 		return;
 	}
 
-	if ( IsJK2ForceWorld( ) ) {
-		const bool	tracked	  = spawnArgs.GetBool( "fall_tracking" );
-		const float drop	  = spawnArgs.GetFloat( "fall_departure" ) - physicsObj.GetOrigin( ) * -gravityNormal;
-		const int	rank	  = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "force_jump_level" ) );
+	if ( campaign ) {
+		const bool		 tracked   = spawnArgs.GetBool( "fall_tracking" );
+		const float		 drop	   = spawnArgs.GetFloat( "fall_departure" ) - physicsObj.GetOrigin( ) * -gravityNormal;
+		const int		 rank	   = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "force_jump_level" ) );
 		const float allowance = Max( 128.0f, JK2_JUMP_HEIGHTS[ rank ] );
-
-		// Raven JK2 PM_CrashLand/PM_DamageForDelta. Measure from departure
-		// when known and use the impact speed only for an untracked fall.
-		float severity = tracked ? Max( 1.0f, ( drop - allowance ) * 0.5f ) : oldVelocity * gravityNormal * 0.1f;
-		severity	   = jkx::RollLandingSeverity( severity, landingRoll );
-		if ( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP ) {
-			if ( waterLevel >= WATERLEVEL_WAIST ) {
-				severity *= 0.4f;
-			}
-		} else if ( waterLevel == WATERLEVEL_WAIST ) {
-			severity *= 0.25f;
-		} else if ( waterLevel == WATERLEVEL_FEET ) {
-			severity *= 0.5f;
+		const float		 speed	   = idMath::Fabs( oldVelocity * gravityNormal );
+		const bool		 crouched  = physicsObj.IsCrouching( );
+		jkx::landingSP_t landing =
+			jkx::CrashLandSP( variant, tracked, drop, allowance, speed, priorWater, jumped, landingRoll, noDamage,
+							  gameLocal.time - minRespawnTime, spawnArgs.GetBool( "trigger_pushed" ) );
+		if ( jkx::CheckQuietLanding( landing, crouched ) && jk2::RandomInteger( gameLocal.random, 4 ) != 0 ) {
+			landing.alertRadius = 0;
 		}
-		severity		= idMath::ClampFloat( 0.0f, 4000.0f, severity );
-		pfl.hardLanding = severity >= 50.0f;
-		pfl.softLanding = severity >= 10.0f && !pfl.hardLanding;
-		if ( pfl.hardLanding || pfl.softLanding ) {
-			landChange = pfl.hardLanding ? -16 : -8;
-			landTime   = gameLocal.time;
-			StartSound( pfl.hardLanding ? "snd_land_hard" : "snd_land_soft", SND_CHANNEL_ANY, 0, false, NULL );
+		if ( landing.resetStride ) {
+			spawnArgs.Delete( "stride_cycle" );
 		}
-		const int damage = !noDamage && pfl.hardLanding ? static_cast<int>( severity ) / 4 : 0;
-		if ( damage > 0 ) {
-			pain_debounce_time = gameLocal.time + pain_delay + 1;
-			Damage( NULL, NULL, gravityNormal, "damage_fall", float( damage ), INVALID_JOINT );
+		if ( landing.damage > 0 ) {
+			pain_debounce_time = gameLocal.time + 200;
+			Damage( NULL, NULL, gravityNormal, "damage_fall", float( landing.damage ), INVALID_JOINT );
 		}
+		if ( landing.alertRadius ) {
+			const idVec3			feet	 = physicsObj.GetOrigin( );
+			const idVec3			position = landing.alertRadius == 32 ? feet - gravityNormal * 24.0f : feet;
+			const jkx::alertLevel_t level =
+				landing.cue == jkx::landingCue_t::FAR_FALL ? jkx::alertLevel_t::SUSPICIOUS : jkx::alertLevel_t::MINOR;
+			jkx::AddAlertEvent( *this, position, float( landing.alertRadius ), level, jkx::alertType_t::SOUND );
+		}
+		if ( landing.change && !( variant == jkx::gameVariant_t::JK3SP && IsHidden( ) ) ) {
+			pfl.hardLanding = landing.change <= -16;
+			pfl.softLanding = !pfl.hardLanding;
+			landChange		= landing.change;
+			landTime		= gameLocal.time;
+		}
+		jkx::PlayLandingCue( *this, physicsObj, variant, landing.cue, rank );
 		if ( cvarSystem->GetCVarBool( "developer" ) ) {
-			gameLocal.Printf( "JKX_LANDING tracked=%d drop=%.2f severity=%.2f damage=%d health=%d\n", tracked, drop,
-							  severity, damage, health );
+			gameLocal.Printf( "JKX_LANDING tracked=%d drop=%.2f severity=%.2f damage=%d health=%d cue=%d alert=%d\n",
+							  tracked, drop, landing.severity, landing.damage, health, int( landing.cue ),
+							  landing.alertRadius );
 		}
 		return;
 	}
@@ -13503,7 +13511,9 @@ void idPlayer::Move( void ) {
 		spawnArgs.Delete( "slowMoFall" );
 	}
 	const bool				   wasGrounded = campaign ? movement.grounded : physicsObj.HasGroundContacts( );
-	const bool				   wetBeforeMove = campaign && physicsObj.GetWaterLevel( ) != WATERLEVEL_NONE;
+	const waterLevel_t		   priorWater  = campaign ? physicsObj.GetWaterLevel( ) : WATERLEVEL_NONE;
+	const bool				   jumped =
+		campaign && ( spawnArgs.FindKey( "takeoff_until" ) || spawnArgs.FindKey( "jump_start_height" ) );
 	const bool zeroGravity = jkx::ZeroGravityFlight( movement.variant, physicsObj.GetGravity( ) == vec3_origin );
 	if ( campaign ) {
 		if ( zeroGravity ) {
@@ -13879,27 +13889,27 @@ void idPlayer::Move( void ) {
 
 	UpdateIntentDir( );
 
-	if ( campaign && !noclip && !spectating && health > 0 && !IsInVehicle( ) && !gameLocal.inCinematic &&
-		 !spawnArgs.GetBool( "script_player_locked" ) ) {
-		jkx::PlayerStride( *this, physicsObj, moveInput, !wasGrounded && physicsObj.HasWalkableSupport( ),
-						   alreadyRolling );
-	}
-
 	BobCycle( pushVelocity );
 
 // RAVEN BEGIN
 // abahr: don't crashland while no clipping.
 	if ( !noclip && ( !campaign || ( !wasGrounded && physicsObj.HasWalkableSupport( ) && !spectating && health > 0 &&
 									 !IsInVehicle( ) ) ) ) {
-		if ( campaign &&
-			 jkx::CrashLandEffect( GetGameTitle( ), wetBeforeMove, oldVelocity * -physicsObj.GetGravityNormal( ) ) ) {
+		if ( campaign && jkx::CrashLandEffect( GetGameTitle( ), priorWater != WATERLEVEL_NONE,
+											   oldVelocity * -physicsObj.GetGravityNormal( ) ) ) {
 			jkx::PlayCrashLandEffect( physicsObj );
 		}
-		CrashLand( oldOrigin, oldVelocity, landingRoll );
+		CrashLand( oldOrigin, oldVelocity, landingRoll, priorWater, jumped );
 	} else if ( campaign ) {
 		pfl.softLanding = false;
 		pfl.hardLanding = false;
 	}
+	if ( campaign && !noclip && !spectating && health > 0 && !IsInVehicle( ) && !gameLocal.inCinematic &&
+		 !spawnArgs.GetBool( "script_player_locked" ) ) {
+		jkx::PlayerStride( *this, physicsObj, moveInput, !wasGrounded && physicsObj.HasWalkableSupport( ),
+						   alreadyRolling );
+	}
+
 	if ( campaign &&
 		 ( noclip || physicsObj.HasWalkableSupport( ) || physicsObj.GetWaterLevel( ) == WATERLEVEL_HEAD ) ) {
 		spawnArgs.Delete( "shallow_step" );

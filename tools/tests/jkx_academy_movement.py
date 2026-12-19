@@ -9,6 +9,41 @@ from convert_yavin import PROFILE, ROOT, RUNTIME, native_run
 from jkx_characters import inventory
 
 
+def water_lane():
+    # The river below the starting rocks also has open surfaces. Those can
+    # play a frame-command splash without crossing a closed liquid volume.
+    # Use the existing elevated floor with three adjoining native clips.
+    setup = ["void waterLane() {"]
+    for name, start, end, depth in (("ankle", -4750, -4470, 4), ("knee", -4480, -4220, 14), ("deep", -4230, -3940, 100)):
+        setup += [
+            f'    sys.setSpawnArg("name", "probe_{name}");',
+            f'    sys.setSpawnArg("origin", "294 {start} 900");',
+            '    sys.setSpawnArg("mins", "-90 0 -12");',
+            f'    sys.setSpawnArg("maxs", "90 {end - start} {depth}");',
+            '    sys.setSpawnArg("solid", "1");',
+            f'    entity {name} = sys.spawn("func_static");',
+            f'    {name}.setContents(4);',  # CONTENTS_WATER
+        ]
+    return "\n".join(setup + ["}", ""])
+
+
+def check_water(segment):
+    transitions = re.findall(r"liquid: level (\d+) -> (\d+)", segment)
+    assert transitions == [("0", "1"), ("1", "3"), ("3", "0")], transitions
+    # Use the movement emitter to exclude unrelated actors in the live map.
+    starts = re.findall(r"StartSound\((\d+):\d+\): jk3/(movement/watr_\w+|steps/water_\w+):", segment)
+    emitters = [actor for actor, cue in starts if cue == "movement/watr_in"]
+    assert len(emitters) == 1, starts
+    cues = [cue.split("/")[1] for actor, cue in starts if actor == emitters[0]]
+    # A direct head-to-dry crossing plays both the surface exit and the
+    # campaign's normal-air head exit. No quick gasp is expected.
+    assert [cue for cue in cues if cue.startswith("watr_")] == ["watr_in", "watr_un", "watr_out", "watr_out"], cues
+    steps = [cue for cue in cues if cue.startswith("water_")]
+    assert re.fullmatch(r"(?:water_run ){2,}(?:water_walk ){2,}(?:water_wade_0 )+", "".join(s + " " for s in steps)), steps
+    assert not re.search(r"JKX_STEP .*cue=water_.*actor=player1\b", segment), "duplicate animated water contact"
+    print("water", transitions, cues)
+
+
 def run(q4, selected):
     label = "academy-movement"
     game = PROFILE / "jkx"
@@ -54,6 +89,12 @@ def run(q4, selected):
             commands.append(f'spawn func_static name probe_wall angle 0 origin "{origin} 980" '
                             f'mins "-{x} -{y} -300" maxs "{x} {y} 500" solid 1')
         commands.extend(["waitMsec 500", "testMission player1"])
+        if name == "pad":
+            # The airborne pad must take over a held rank-one jump before its 96-unit cap.
+            commands.extend(["testMission call rank1", "wait 3",
+                             'spawn func_static spawnclass rvJumpPad name probe_pad origin "294 -4843 984" '
+                             'angle 0 mins "-40 -40 -8" maxs "40 40 8" uniform "160 0 640" '
+                             'playerOnly 1 start_on 1', "wait 3", "testMission player1"])
         if name.startswith("rank"):
             commands.extend([f"testMission call {name}", "wait 3", "testMission player1"])
         if name == "low_wall":
@@ -86,6 +127,10 @@ def run(q4, selected):
             commands.extend(["saber single_1", "waitMsec 800"])
         if name == "no_roll":
             commands.extend(["testMission call allowRoll", "wait 3"])
+        if name == "pad":
+            commands.extend(["remove probe_pad", "echo AFTER_PAD", "openq4_testInput 600 jump",
+                             "waitMsec 420", "testMission player1", "openq4_testInput 0",
+                             "waitMsec 1200", "testMission player1"])
         if wall:
             commands.append("remove probe_wall")
         commands.append(f"echo DONE_{name}")
@@ -93,6 +138,7 @@ def run(q4, selected):
     for rank in range(4):
         case(f"rank{rank}", [(90, "jump")] * 18, "BOTH_JUMP1")
     case("no_roll", [(350, "run forward 127"), (150, "run forward 127 crouch")], "BOTH_CROUCH1WALK")
+    case("pad", [(420, "jump")], "BOTH_JUMP1")
     case("late", [(60, "jump"), (300, "jump left 127")], "BOTH_FLIP_L")
     case("run", [(350, "run forward 127"), (150, "run forward 127 crouch")], "BOTH_ROLL_F")
     case("duck", [(180, "crouch")], "BOTH_CROUCH1IDLE")
@@ -122,6 +168,16 @@ def run(q4, selected):
         commands.extend(["playerModel " + " ".join((model, *parts)), "wait 15"])
         case(model, [(60, "jump"), (255, "jump right 127")], "BOTH_FLIP_R")
     case("reload", [(185, "jump"), (110, ""), (110, "jump right 127")], "BOTH_FORCEWALLREBOUND_RIGHT", "right")
+    if selected and "water" in selected:
+        # Keep this optional and last. Map shutdown removes the temporary clips.
+        cases["water"] = None
+        setup += water_lane()
+        commands += [
+            "openq4_testInput 0", "testMission call prepareMove", "waitMsec 500",
+            "testMission call waterLane", "wait 4", "g_debugLiquid 1", "s_showStartSound 1",
+            "echo START_water", "testMission player1", "openq4_testInput 5900 run forward 127",
+            "waitMsec 6000", "openq4_testInput 0", "testMission player1", "echo DONE_water",
+        ]
     if selected and set(selected) != set(cases):
         raise ValueError(f"Unknown cases {set(selected) - set(cases)}")
     commands.append("quit")
@@ -148,6 +204,9 @@ def run(q4, selected):
         if not match:
             raise RuntimeError(f"Missing test output for {name}")
         segment = match[1]
+        if name == "water":
+            check_water(segment)
+            continue
         poses = re.findall(r"legsClip=(\w+) torsoClip=(\w+)", segment)
         samples = re.findall(r"testMissionJump: rank=(\d+) energy=(\d+) vz=([-\d.]+) walkable=(\d+)", segment)
         if name == "duck" and "legsClip=BOTH_CROUCH1IDLE" not in segment.partition("DUCK_CLEARANCE")[2].split("testMissionObjective:")[0]:
@@ -193,6 +252,14 @@ def run(q4, selected):
             if not before or not after or before[-1] != after[0] or after[0][1] != clip:
                 failed.append("restored_state")
         heights = [float(z) for z in re.findall(r"name=player1 health=.*?origin=\([^ ]+ [^ ]+ ([-.\d]+)\)", segment)]
+        if name == "pad":
+            launch, _, recovery = segment.partition("AFTER_PAD")
+            if (not heights or max(heights) - heights[0] < 160 or len(samples) < 3 or samples[1][0] != "1"
+                    or not re.search(r"JKX_LANDING .*severity=21\.00 damage=0 .*cue=2\b", launch)
+                    or "energy=100" not in launch or not re.search(r"energy=\d{1,2}\b", recovery)):
+                failed.append("pad_launch_recovery")
+            print("pad", "rise", round(max(heights) - heights[0], 1) if heights else None, "last", samples[-1:])
+            continue
         if name.startswith("rank") and heights and abs(max(heights) - heights[0] - cap) > 10:
             failed.append(name + "_height")
         if not samples or not heights or not poses:
