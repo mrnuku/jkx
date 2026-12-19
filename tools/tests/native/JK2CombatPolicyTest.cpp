@@ -444,6 +444,19 @@ static_assert( !jkx::CanBoardDriverSeat( 0, true, 1, 0, false ) );
 static_assert( !jkx::CanBoardDriverSeat( 0, true, 1, 1, true ) );
 
 #include "src/game/jkx/jk3sp/force/Policy.h"
+#include "src/game/jkx/movement/Movement.h"
+static_assert( jkx::HullHeight( false ) == 64 && jkx::ViewHeight( false ) == 60 );
+static_assert( jkx::HullHeight( true ) == 40 && jkx::ViewHeight( true ) == 36 );
+static_assert( jkx::PlayerHalfWidth( jkx::gameVariant_t::JK2MP, 17 ) == 15 );
+static_assert( jkx::PlayerHalfWidth( jkx::gameVariant_t::JK3MP, 17 ) == 15 );
+static_assert( jkx::PlayerHalfWidth( jkx::gameVariant_t::JK2SP, 17 ) == 16 );
+static_assert( jkx::PlayerHalfWidth( jkx::gameVariant_t::JK3SP, 17 ) == 16 );
+static_assert( jkx::PlayerHalfWidth( jkx::gameVariant_t::NONE, 17 ) == 17 );
+static_assert( jkx::DeadHeight( jkx::gameVariant_t::JK3MP, 20 ) == 16 );
+static_assert( jkx::DeadViewHeight( jkx::gameVariant_t::JK2MP, 10 ) == 8 );
+static_assert( jkx::DeadHeight( jkx::gameVariant_t::JK2SP, 20 ) == 20 );
+static_assert( jkx::DeadViewHeight( jkx::gameVariant_t::NONE, 10 ) == 10 );
+
 #include "src/game/jkx/jk2mp/Movement.h"
 using jkx::gameVariant_t;
 static_assert( jkx::GameVariant( jkx::GAME_JK2, false ) == gameVariant_t::JK2SP );
