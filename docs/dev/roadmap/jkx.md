@@ -313,6 +313,41 @@ Use stable IDs from the [responsibility register](../../../tools/jkx/sourcemap/)
 
 ### Implementation checkpoints
 
+#### P0–P2 dependency review after d9cdc5bf1
+
+Compare the same 58 responsibilities at `a42d6a718` and the refreshed register. The 177 outcomes include three inactive branches. MP entity occupancy in both titles was reclassified inactive and Academy MP random crew remains inactive. The table excludes those three from both denominators. No implementation credit is assigned for a dependency.
+
+| Phase | Before | Implemented | Partial | Missing | Applicable |
+|---|---:|---:|---:|---:|---:|
+| P0 lifecycle | 35 | 77 | 1 | 8 | 86 |
+| P1 identity | 6 | 22 | 9 | 5 | 36 |
+| P2 animation | 3 | 34 | 12 | 6 | 52 |
+| Total | 44 | 133 | 22 | 19 | 174 |
+
+JK2SP moved from 15 to 41 of 47, JK2MP from 7 to 20 of 25, JK3SP from 17 to 51 of 56 and JK3MP from 5 to 21 of 46. Two adjacent outcomes also closed, Outcast campaign style cycling and Academy campaign model replacement. Across the full register this moves 841 to 932 of 3,994 registered outcomes. This measures implementation, independently of live qualification and the formal milestone gate.
+
+<details>
+<summary>Reproduce the scope by stable responsibility ID</summary>
+
+Count each status key under each variant of the following IDs once. Use the partitioned register at `tools/jkx/sourcemap/` and the original `tools/jkx/sourcemap.json` at the baseline.
+
+- P0 · `systems.frame`, `systems.lifetime`, `systems.save`, `systems.timer-cleanup`, `systems.timer-expiry`, `systems.level-startup`, `systems.level-shutdown`, `systems.npc-client-storage`, `systems.save-eligibility`, `systems.travel`, `systems.campaign-start`, `systems.spawn-shield`, `npc.spawn-effects`, `npc.spawn-flags`, `npc.spawn-safety`, `mission.interpreter-lifetime`, `mission.task-save`, `mission.interrupt`, `presentation.client-reset`, `bots.reset`, `bots.library-lifetime`, `systems.entity-occupancy`, `mission.autosave`, `mission.spawn-loops`, `presentation.selector-restore`, `saber.style-persistence`, `modes.respawn`.
+- P1 · `player.humanoid-binding`, `player.pose-bounds`, `player.network-appearance`, `player.academy-appearance`, `presentation.remote-weapon-binding`, `presentation.network-model-reset`, `presentation.npc-client-lifetime`, `presentation.deferred-models`, `npc.model-overrides`, `npc.random-appearance`, `presentation.corpse-pose`, `player.jump-attack-hull`, `saber.blade-history`.
+- P2 · `player.animation-library`, `player.animation-loop`, `player.channel-holds`, `player.paired-holds`, `player.animation-events`, `player.animation-timescale`, `npc.animation-library`, `npc.animation-events`, `presentation.animation-cues`, `mission.animation-hold`, `mission.animation-query`, `mission.lower-animation`, `mission.animation`, `player.campaign-taunt`, `player.idle-variation`, `player.mp-taunt`, `force.lightning-pose`, `presentation.actor-face`.
+
+</details>
+
+**Dependencies for the 41 unfinished outcomes**
+
+- P0 · All nine are Academy MP. [Server NPC creation](../jkx-systems-source-inventory.md#academy-mp-actor-lifecycle-prerequisites) must retain a non-player client record, initialize effects, flags and safe spawn, and own timer expiry and cleanup. The campaign runner rejects MP before interpreter creation or interruption. A Siege relay cannot supply either task. [Class grants](../jkx-systems-source-inventory.md#academy-siege-class-grant-dependency) require parsed team and class definitions plus an admitted class selection.
+- P1 · [Astromech rigs and surface controls](../jkx-npc-source-inventory.md#astromech-appearance-prerequisites) gate three model overrides. [Outcast crew](../jkx-npc-source-inventory.md#outcast-random-crew-dependency) lacks both original and fallback body parts. The Academy MP NPC client and humanoid binding require a server identity. [Independent corpse copies and limb state](../jkx-presentation-source-inventory.md#replicated-corpse-and-limb-prerequisites) gate two remote weapons, two corpse poses and Academy reset. Both MP bounds need actual roll commands. Academy also needs carried and mounted states. Outcast model deferral lacks Raven's hunk allocator budget.
+- P2 · Academy MP requires an NPC animation library and event stream plus a server interpreter for upper, lower and query commands. [Command producers](../jkx-player-source-inventory.md#channel-producers-outside-the-posture-pass) gate both MP holds, including Academy air kicks. Paired poses need a Wampa captor in SP and an admitted attacker and victim pair in MP. Neither campaign has the [Matrix orbit clock](../jkx-player-source-inventory.md#matrix-camera-time-dependency).
+- P2 · NPC events and presentation cues share the five absent Outcast sound files and missing Academy specialist animation banks. Academy MP cues need NPC identities and material footprint metadata. [Facial playback](../jkx-presentation-source-inventory.md#gunner-facial-ownership) still needs modular head skins in Outcast SP and actor replicas in Academy MP. A compatible player or menu portrait cannot stand in for either.
+
+Release `5CBE2ABB0BE2` passed [both respawns](../jkx-modes-source-inventory.md#held-respawn-press), [both openings, Kyle's gesture and Jaden's speech](../jkx-presentation-source-inventory.md#gunner-facial-ownership). Retain two sampling caveats from earlier builds. The [16 ms landing pulse](../jkx-player-source-inventory.md#multiplayer-landing-ownership) sometimes missed a command or exceeded the 64-unit boundary. The first [dual throw observation](../jkx-presentation-source-inventory.md#batched-pose-and-contact-qualification) missed the return. The repeat recorded it on the observer after adding snapshot traces. Neither failure proves a divergent gameplay decision.
+
+Keep the known partial and missing results in the register. A missing gameplay prerequisite does not make the retail branch inactive. Retest each affected consumer when its producer is available.
+
 #### P0–P2 evidence through ce3e70317
 
 The four registers now credit 917 of the same 3,994 outcomes, up 76 since a42d6a718. JK2SP gained 25, JK2MP 11, JK3SP 30 and JK3MP 10. This increment includes both [campaign NPC default policies](../jkx-npc-source-inventory.md#script-flag-defaults-at-spawn) and [Jaden's equipment continuity](../jkx-player-source-inventory.md#equipment-during-model-replacement). The seven live observations confirmed existing equipment behavior.
