@@ -855,3 +855,7 @@ Both Raven releases (85f5846 and d71d53e) check GameAllowedToSaveHere for manual
 ### Receiver lifetime
 
 G_FreeEntity in Raven 85f5846 and d71d53e frees the actor's sequencer. Before reusing a slot JKX now cancels the receiver's suspended callbacks, including nested work, and wakes other receivers waiting on the removed mover. A self-INSERT yields at AFFECT until the child's return, following CSequencer::Affect. Existing cinematic cancellation and FLUSH share the single-removal guard. MP unregister behavior is unchanged. Release compiled. The two-title task fixture records insert order and cancellation across reload.
+
+### Carried deployables
+
+Both SV_Player_EndOfLevelSave variants preserve inventory counts. JKX already restores persistent keys via RestorePersistantInfo, but Q4's inventory export omitted the separately stored sentry count and Academy seeker count. SavePersistantInfo now exports those counters without transferring active actors. Release compiled. The campaign-selection fixture checks both counters, hilt names, blade masks and colors independently of later console defaults.

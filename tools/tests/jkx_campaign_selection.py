@@ -144,7 +144,10 @@ def main():
         commands.extend([f"openq4_testInput 100 {command}", "waitMsec 160", "openq4_testInput 0", "waitMsec 140"])
     # Only the fixture redirects the pending map after checking the retail failure.
     fixture = cfg.with_suffix(".script")
-    commands += ["testMission player1", "testMission call jk3::redirect configs/campaign_check.script",
+    commands += ["testMission player1", "saber single_2 single_3", "saberColor 1 green", "saberColor 2 purple",
+                 "saberBlade 2 1 0", "set g_saber single_1", "set g_saber2 none",
+                 "set g_saber_color yellow", "set g_saber2_color yellow",
+                 "testMission call jk3::redirect configs/campaign_check.script",
                  "wait 10", "openq4_testInput 120 attack", "waitMsec 12000", "openq4_testInput 0",
                  "testMission player1", "testMission call jk3::verify configs/campaign_check.script",
                  "wait 10", 'spawn post_exit name finale nextMap "+ingameMissionSelect" tier_storyinfo 6 storyhead t1_sour',
@@ -172,6 +175,8 @@ void redirect() {
     if ( player.getFloatKey( "obj_T2_RANCOR_OBJ2" ) != 3 || player.getFloatKey( "obj_alignment" ) != 1 ) { return; }
     player.setKey( "selection_pointer", "0" );
     player.setKey( "selection_map", "yavin1b" );
+    player.setKey( "sentry_count", "2" );
+    player.setKey( "seeker_count", "3" );
     sys.println( "SELECTION_REJECT_OK" );
 }
 void verify() {
@@ -179,6 +184,10 @@ void verify() {
     sys.println( "CHECK_MENU " + player.getKey( "selection_page" ) + " tier=" + player.getKey( "tier_storyinfo" ) + " heal=" + player.getKey( "force_heal_level" ) + " ammo=" + player.getKey( "ammo_powercell" ) );
     if ( player.getFloatKey( "selection_page" ) != 0 || player.getFloatKey( "tier_storyinfo" ) != 1 ) { return; }
     if ( player.getFloatKey( "force_heal_level" ) != 0 || player.getFloatKey( "ammo_powercell" ) != 300 ) { return; }
+    if ( player.getFloatKey( "sentry_count" ) != 2 || player.getFloatKey( "seeker_count" ) != 3 ) { return; }
+    if ( player.getKey( "sab_primary" ) != "single_2" || player.getKey( "sab_secondary" ) != "single_3" ||
+         player.getKey( "sab_color1_1" ) != "green" || player.getKey( "sab_color2_1" ) != "purple" ||
+         player.getFloatKey( "sab_mask1" ) != 1 || player.getKey( "sab_mask2" ) != "0" ) { return; }
     if ( player.getKey( "obj_T2_RANCOR_OBJ2" ) != "" || player.getFloatKey( "obj_LIGHTSIDE_OBJ" ) != 2 ||
          player.getFloatKey( "obj_alignment" ) != 1 || !player.getFloatKey( "obj_initialized" ) ) { return; }
     sys.println( "SELECTION_OBJECTIVES_OK" );

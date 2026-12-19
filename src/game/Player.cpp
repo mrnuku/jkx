@@ -4376,7 +4376,11 @@ void idPlayer::SavePersistantInfo( void ) {
 		playerInfo.SetInt( "ammo_tripmine", spawnArgs.GetInt( "ammo_tripmine" ) );
 		playerInfo.SetInt( "ammo_detpack", spawnArgs.GetInt( "ammo_detpack" ) );
 		playerInfo.SetInt( "battery_charge", spawnArgs.GetInt( "battery_charge", "2500" ) );
+		// SV_Player_EndOfLevelSave carries inventory counts. These deployables
+		// live outside Q4's inv_* dictionaries. Deployed actors stay in the old map.
+		playerInfo.SetInt( "sentry_count", spawnArgs.GetInt( "sentry_count" ) );
 		if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ) {
+			playerInfo.SetInt( "seeker_count", spawnArgs.GetInt( "seeker_count" ) );
 			jkxCampaign::Store( spawnArgs, playerInfo );
 		}
 	}
