@@ -6458,3 +6458,9 @@ The native spawn packet identifies the definition but omits runtime model overri
 ### Academy display event verification
 
 The 5FFD651BA177 Yavin1b run launched all eight blade frame effects from an actual primary socket, each with a sound effect request, 13–17 initial particles and one or two smoke runners. Staff victory also issued all 11 hand pulses and the sampled sound and voice checks passed. The declaration audit passed 114 roles and 55 meshes after all duelists were refreshed. These are command and binding observations. The muted run did not verify audible output. The first use loaded previously uncached declarations.
+
+### Academy lower channel contacts
+
+The first Yavin1b staff qualification failed. The torso and leg copies of BOTH_TUSKENLUNGE1 dispatched frames 6 and 10 twice each, although last_step_time suppressed the second sound. The retail humanoid file places offsets 5 and 9 in LOWEREVENTS. CG_PlayerAnimEvents selects the legs array independently from torso events. A moving actor playing just the upper pose must keep its own gait.
+
+ServiceAnims now assigns Academy actor steps to the active lower pose using the same channel filter as multiplayer players. Other campaign and native Q4 commands retain ordinary permission. The fixture still requires one command per authored offset and also requires two distinct successful step dispatches.
