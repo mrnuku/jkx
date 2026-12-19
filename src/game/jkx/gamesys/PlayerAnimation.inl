@@ -374,7 +374,11 @@ void idPlayer::UpdateAnimState( ) {
 	const char		 *handPose	   = networkPlayer ? networkPlayer->ForceHandPose( ) : NULL;
 	if ( handPose ) {
 		torso = handPose;
-		if ( !idStr::Cmp( handPose, "BOTH_KNOCKDOWN1" ) || !idStr::Cmp( handPose, "BOTH_GETUP1" ) ||
+		// Academy takes both channels while suspended. Ground contact returns
+		// the legs to locomotion without restarting the upper-body choke.
+		const bool suspended = !idStr::Cmp( handPose, "BOTH_CHOKE3" ) &&
+							   jkx::ChokeLegsMP( GetGameTitle( ) == jkx::GAME_JK3, physicsObj.HasWalkableSupport( ) );
+		if ( suspended || !idStr::Cmp( handPose, "BOTH_KNOCKDOWN1" ) || !idStr::Cmp( handPose, "BOTH_GETUP1" ) ||
 			 !idStr::Cmpn( handPose, "BOTH_FORCE_GETUP_", 17 ) ) {
 			legs = handPose;
 		}
@@ -427,7 +431,14 @@ void idPlayer::UpdateAnimState( ) {
 		const bool		   starting = animation != 0 && ( newShot || newJump || current->AnimNum( ) != animation );
 		if ( starting ) {
 			if ( clips[ index ] == handPose ) {
-				animator.PlayAnim( channel, animation, gameLocal.time, 100 );
+				// Lightning holds loop for the full input window. Grip and choke
+				// stop on their last frame as specified by the animation library.
+				const idAnim *pose = animator.GetAnim( animation );
+				if ( pose && pose->UsesAuthoredLoop( ) ) {
+					animator.CycleAnim( channel, animation, gameLocal.time, 100 );
+				} else {
+					animator.PlayAnim( channel, animation, gameLocal.time, 100 );
+				}
 			} else if ( torsoChannel && torso == legs && legsAccepted ) {
 				animator.SyncAnimChannels( ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS, gameLocal.time, 100 );
 				animator.CurrentAnim( channel )->AllowFrameCommands( false );
@@ -480,9 +491,11 @@ void idPlayer::UpdateAnimState( ) {
 						  lower->AnimFullName( ), lower->GetFrameNumber( gameLocal.time ) );
 	}
 	if ( handPose && gameLocal.isNewFrame && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
-		gameLocal.Printf( "JKX_HAND slot=%d pose=%s legs=%s\n", entityNumber,
-						  animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ),
-						  animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) );
+		const idAnimBlend *upper = animator.CurrentAnim( ANIMCHANNEL_TORSO );
+		gameLocal.Printf( "JKX_HAND slot=%d pose=%s legs=%s ground=%d weapon=%d cycles=%d frame=%d\n", entityNumber,
+						  upper->AnimFullName( ), animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ),
+						  int( physicsObj.HasWalkableSupport( ) ), currentWeapon, upper->GetCycleCount( ),
+						  upper->GetFrameNumber( gameLocal.time ) );
 	}
 	if ( airClip && gameLocal.isNewFrame && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 		gameLocal.Printf( "JKX_AIR slot=%d time=%d start=%d request=%s legs=%s torso=%s\n", entityNumber, gameLocal.time, jumpStart, airClip,

@@ -2,6 +2,25 @@
 #include "../jk2mp/Movement.h"
 
 namespace jkx {
+enum class forceHoldMP_t {
+	Grip,
+	Lightning,
+	TwoHandedLightning
+};
+
+// Outcast uses its grip pose for both holds. Academy PM_Weapon checks Grip
+// first, then reserves two-handed Lightning for unarmed rank-three casters.
+constexpr forceHoldMP_t ForceHoldMP( bool academy, bool grip, bool melee, int lightningRank ) {
+	if ( !academy || grip ) {
+		return forceHoldMP_t::Grip;
+	}
+	return melee && lightningRank > 2 ? forceHoldMP_t::TwoHandedLightning : forceHoldMP_t::Lightning;
+}
+
+constexpr bool ChokeLegsMP( bool academy, bool grounded ) {
+	return academy && !grounded;
+}
+
 // BG_InSpecialJump differs even for the common MP move set. A directional
 // Force flip (BOTH_FLIP_B) is not the acrobatic backflip (BOTH_FLIP_BACK1).
 constexpr bool SpecialJumpMP( jumpMove_t move, bool academy ) {
