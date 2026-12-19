@@ -496,6 +496,7 @@ void jkxMultiplayerPlayer::SaberClash( const idVec3 &point ) {
 }
 
 #include "../jk3mp/DuelTeam.inl"
+#include "../jk2mp/ForceRegen.h"
 #include "../jk3mp/ForceRegen.h"
 
 bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
@@ -1373,9 +1374,9 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 			gameLocal.Printf( "JKX_REGEN slot=%d time=%d interval=%d next=%d energy=%d gain=%d\n", entityNumber,
 							  gameLocal.time, interval, predicted.forceRegenTime, predicted.forcePower, gained );
 		}
-	} else if ( !blocked && predicted.forcePower < 100 && predicted.forceRegenTime < gameLocal.time ) {
-		predicted.forcePower	 = Min( 100, predicted.forcePower + ( boonUntil > gameLocal.time ? 6 : 1 ) );
-		predicted.forceRegenTime = gameLocal.time + base;
+	} else {
+		jkx::RegenerateForceJK2MP( gameLocal.time, base, blocked, boonUntil > gameLocal.time, predicted.forceRegenTime,
+								   predicted.forcePower );
 	}
 	if ( predicted.levitating && ( !predicted.jumping || predicted.jumpMove >= jkx::jumpMove_t::Backflip ) ) {
 		AdjustAngleForWallRun( physics, cmd, pressed );

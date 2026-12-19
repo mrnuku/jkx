@@ -1,4 +1,5 @@
 #pragma once
+#include "../mp/ForceRegen.h"
 #include "../weapon/SaberMoveData.h"
 
 namespace jkx {
@@ -25,9 +26,6 @@ constexpr int RegenerateForceJK3MP( int now, int interval, bool blocked, bool bo
 	}
 	const int due = 1 + ( now - deadline - 1 ) / interval;
 	deadline += due * interval;
-	const int amount = ( due < 100 ? due : 100 ) * ( boon ? 6 : 1 );
-	const int gained = amount < 100 - energy ? amount : 100 - energy;
-	energy += gained;
-	return gained;
+	return ForcePowerRegenerate( due, boon, energy );
 }
 }
