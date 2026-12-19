@@ -474,6 +474,26 @@ static_assert( !jkx::CanBoardDriverSeat( 0, true, 1, 1, true ) );
 
 #include "src/game/jkx/jk3sp/force/Policy.h"
 #include "src/game/jkx/movement/Movement.h"
+#include "src/game/jkx/movement/Contacts.h"
+
+constexpr bool CheckMovementContacts( ) {
+	jkx::movementContacts_t contacts = { };
+	if ( contacts.AddTouchEnt( 1022, 1022 ) ) {
+		return false;
+	}
+	for ( int i = 0; i < 32; ++i ) {
+		if ( !contacts.AddTouchEnt( i, 1022 ) || contacts.AddTouchEnt( 0, 1022 ) || contacts.touchEnts[ i ] != i ) {
+			return false;
+		}
+	}
+	if ( contacts.AddTouchEnt( 32, 1022 ) ) {
+		return false;
+	}
+	contacts.numTouch = 0;
+	return contacts.AddTouchEnt( 0, 1022 );
+}
+
+static_assert( CheckMovementContacts( ) );
 static_assert( jkx::HullHeight( false ) == 64 && jkx::ViewHeight( false ) == 60 );
 static_assert( jkx::HullHeight( true ) == 40 && jkx::ViewHeight( true ) == 36 );
 static_assert( jkx::PlayerHalfWidth( jkx::gameVariant_t::JK2MP, 17 ) == 15 );

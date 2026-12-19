@@ -2,6 +2,8 @@
 #ifndef __PHYSICS_PLAYER_H__
 #define __PHYSICS_PLAYER_H__
 
+#include "../jkx/movement/Contacts.h"
+
 /*
 ===================================================================================
 
@@ -187,6 +189,9 @@ private:
 	int						waterType;
 
 private:
+	// Scratch for one movement result, including both ground checks.
+	jkx::movementContacts_t moveContacts;
+	void ReportTouch( const trace_t &trace );
 	float					CmdScale( const usercmd_t &cmd, bool allowVertical = false ) const;
 	void					Accelerate( const idVec3 &wishdir, const float wishspeed, const float accel );
 	bool					SlideMove( bool gravity, bool stepUp, bool stepDown, bool push );

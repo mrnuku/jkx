@@ -2052,3 +2052,9 @@ The Academy MP rule covers admission and pose selection. Retain the [earlier del
 In 85f5846 PM_SetAnimFinal divides the admitted leg hold by 1.7 under Speed. The torso can keep its own full interval. PM_CheckJump compares the remaining leg timer with the original duration when testing a wall dismount. Academy MP applies its gait filter and keeps the original jump hold.
 
 Outcast's active Force deadline in the latest snapshot cannot establish that earlier decision. The server sends a nine-byte reliable event for accelerated starts with lifetime, start and move under the existing spawn envelope. A same-arena join receives only a still-active start. An earlier event can remain relevant during dismount. Prediction maintains its own guess and drops it before replay. No snapshot field or existing event number changes. Impaired arrival, mid-jump join and SP camera effects remain separate checks.
+
+### Solid touch admission
+
+In 85f5846 and d71d53e each PM_AddTouchEnt excludes the world, checks the 32-slot cap and ignores an entity already in the list. ClientImpacts checks duplicates again. OpenJK retains that rule. Trigger volumes run separately. Before this change both CheckGround calls and SlideMove could signal the same object during one evaluation.
+
+All four variants admit the first non-world solid contact by entity number per move. The native callback keeps its trace and velocity. Trigger queries, support checks, collision impulses and unrelated mode rules retain their own execution. Native room-scale walking starts a separate movement result. A fresh prediction replay rebuilds this scratch list without adding snapshot or save data. The fixture checks the world exclusion, stable order, a repeated first entity after unrelated touches, saturation and reuse on the next movement. This does not qualify separate NPC touch responses or the timing of impact damage.
