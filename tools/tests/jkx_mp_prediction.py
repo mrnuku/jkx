@@ -1711,6 +1711,7 @@ def academy_spawn(args):
     """Check authoritative FFA loadouts and receipt of local player commands for every slot."""
     if args.academy_models:
         check_academy_attack_bindings()
+    paired_swap = args.appearance_swap and not (args.academy_hilts or args.academy_teams or args.academy_melee)
     # Request and expected server correction, in retail MP power order.
     allocations = (
         ("7-1-032330000000001333", "1", "032330000000001333", 5),
@@ -1840,8 +1841,11 @@ def academy_spawn(args):
                 (game / "duel_pump.cfg").write_text('waitMsec 500\nexec duel_action.cfg\nvstr duelPump\n')
                 actions += 'set duelPump "exec duel_pump.cfg"\nvstr duelPump\n'
             if args.appearance_swap and i == 2:
+                # The body can change this life, but ClientSpawn must admit the staff first.
+                pending = "set saber1 dual_1\nset saber2 none\n" if paired_swap else ""
                 actions = actions.replace('waitMsec 500\nset in_movementProbe ""',
-                                          f'waitMsec 180\nset model {models[1][0]}\nwaitMsec 1000\nset in_movementProbe ""')
+                                          f'waitMsec 180\n{pending}set model {models[1][0]}\n'
+                                          'waitMsec 1000\nset in_movementProbe ""')
             if args.appearance_swap and i == 1:
                 actions += deferred_model_gate(game)
             if args.appearance_swap:
@@ -1852,6 +1856,8 @@ def academy_spawn(args):
                          ("tavion", "dual_2", 4, 5), ("SINGLE_9", "remove", 0, 3))
             first, second, color, other = (equipment[i-1] if args.academy_hilts or args.academy_dual_jump
                                            else ("Kyle", "none", 4, 4))
+            if paired_swap and i == 2:
+                first, second, color, other = equipment[0]
             appearance = models[i - 1][0] if args.academy_models and not (args.appearance_swap and i == 2) else "kyle"
             connect = ["+connect", "127.0.0.1:28990"]
             if args.academy_appearances:
@@ -1905,6 +1911,14 @@ def academy_spawn(args):
                         raise RuntimeError(f"Academy body on {peer} slot {slot}: {choices}, wanted {expected}")
                     if args.appearance_swap and slot == 1:
                         check_body_swap(data, peer, body)
+                        if paired_swap:
+                            pair = "primary=single_2 secondary=single_3 masks=1/1 colors=green/purple"
+                            hilts = re.findall(r"JKX_HILTS slot=1 ([^\r\n]+)", data)
+                            # Before userinfo arrives the spectator shell has Kyle's default hilt.
+                            shell = "primary=kyle secondary=none masks=1/0 colors=blue/blue"
+                            if (hilts not in ([pair], [shell, pair]) or
+                                    data.index("JKX_HILTS slot=1 " + pair) > data.index("JKX_PLAYER_SWAP slot=1 ")):
+                                raise RuntimeError(f"Lost admitted hilts across Academy body swap on {peer}: {hilts}")
                 print("Academy bodies and voices", peer, args.clients)
         # Dedicated servers have no views. A remote arena builds one lookup per map,
         # even if it is still waiting for the first replicated lights.
