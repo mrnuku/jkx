@@ -1370,7 +1370,7 @@ def main():
                 command += CONVERT + ["skeletal-skin", str(base), f"models/weapons2/{name}/{name}_w.glm",
                                       "*default", "-", stem, "contact-tag"]
                 keys.extend([f"def/{stem}.def", f"models/jk3/{stem}.md5mesh"])
-            sounds = [f"tusken_staff/{kind}{index}.mp3" for kind in ("stickhit", "swing") for index in range(1, 5)]
+            sounds = [f"tusken_staff/stickhit{index}.mp3" for index in range(1, 5)]
             sounds += ["tusken_rifle/fire_gun.wav", "tusken_rifle/hit_body.mp3", "tusken_rifle/hit_surface.mp3"]
             for sound in sounds:
                 stem = "academy_" + Path(sound).stem

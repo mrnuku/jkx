@@ -5237,3 +5237,7 @@ jkx_spawn_flags.py on 883E0C3E9550 spawned three identical Academy Reborn bodies
 Raven 85f5846 and d71d53e and both OpenJK campaign clients attach f_eye only to R2 models. AI_Droid.cpp R2D2_PartsMove turns the eye every 100–1000 ms. After pain admission, the R5 head can detach only below 30 health or on DEMP, with spawn flag 2 clear, the head visible and the droid outside the spinning state. Shock and smoke follow the surface change.
 
 No current campaign supplies the corresponding converted astromechs. Outcast R5 uses a distinct GLA and lacks skin files in the archives. Academy R5 uses R2's GLA and the default skin. r5d2_imp disables the imp surface. Native conversion needs those bindings, the eye and detachable head plus the title-specific r5d2head or chunks/r5d2head damage effects. Neither hiding a humanoid joint nor applying an always-on skin would reproduce those decisions.
+
+### Staff swing frame ownership
+
+Academy d71d53e CG_FireWeapon suppresses rifle fire for melee poses. The humanoid animevents file authors upper-channel staff swings on frames 7, 7 and 5 of BOTH_TUSKENATTACK1 through 3. BOTH_TUSKENLUNGE1 has only foot contacts on frames 6 and 10. The shared animation import resolves the four numbered MP3 samples. The campaign weapon no longer draws a random sound at attack admission. Academy multiplayer humanoids can bind these poses but have no corresponding Tusken weapon dispatch.

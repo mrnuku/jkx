@@ -1531,12 +1531,8 @@ static bool ReadAnimationSounds( assetSet_t &assets, const char *path, idList<an
 		if ( cue.voice && !lex.ReadToken( &name ) ) {
 			return false;
 		}
-		// Raven's PM_SetSaberMove starts a swing independently of later
-		// animevents. Keep the authored channels for pose catches, spins and
-		// swings. Only the Tusken staff still delegates these to weapon code.
-		if ( !cue.voice && name.Find( "sound/weapons/tusken_staff/swing" ) == 0 ) {
-			continue;
-		}
+		// PM_SetSaberMove has its own swing in addition to the authored cues.
+		// Tusken staff swings, in contrast, come solely from these upper frames.
 		cue.sample			= name;
 		const bool numbered = lex.CheckTokenString( "%" );
 		if ( numbered ) {

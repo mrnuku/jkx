@@ -198,9 +198,8 @@ bool jkxNPC::StartStaffAttack( const char *attackName, bool lunge ) {
 		SetAnimState( ANIMCHANNEL_LEGS, "StaffAnim", 0 );
 		PlayAnim( ANIMCHANNEL_LEGS, clip, 0 );
 	}
-	StartSoundShader(
-		declManager->FindSound( va( "sound/jk3/academy_swing%d.wav", 1 + gameLocal.random.RandomInt( 4 ) ) ),
-		SND_CHANNEL_WEAPON, 0, false, NULL );
+	// CG_FireWeapon suppresses rifle fire during these melee poses. Only
+	// ATTACK1..3 have a swing cue. TUSKENLUNGE1 has two foot contacts.
 	return true;
 }
 
