@@ -118,8 +118,7 @@ static void ForceThrow( idPlayer *player, bool pull ) {
 			gameRenderWorld->AddWindImpulse(
 				{ eye, forward, range, 1.1f, gameLocal.time, -1, pull ? WIND_PULL : WIND_PUSH } );
 		}
-		player->spawnArgs.SetInt( "forcePower", energy - JK2_FORCE_THROW_COST );
-		player->spawnArgs.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
+		SpendForcePower( player->spawnArgs, energy - JK2_FORCE_THROW_COST );
 		player->spawnArgs.SetInt( "force_throw_ready", gameLocal.time + JK2_FORCE_THROW_COOLDOWN );
 		jkxCampaign::RecordPower( *player, pull ? "pull" : "push" );
 		jkx::PlayForceCue( *player, pull ? "snd_pull" : "snd_push" );

@@ -123,8 +123,7 @@ static void ExtendForceJump( idPlayer &player, idPhysics_Player &physics, int ra
 					}
 				}
 				if ( gameLocal.time >= args.GetInt( "jump_drain_at" ) ) {
-					args.SetInt( "forcePower", Max( 0, energy - JK2_JUMP_ENERGY_COST ) );
-					args.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
+					SpendForcePower( args, Max( 0, energy - JK2_JUMP_ENERGY_COST ) );
 					args.SetInt( "jump_drain_at", gameLocal.time + JK2_JUMP_DRAIN_INTERVAL );
 				}
 			}
@@ -253,8 +252,7 @@ static void UpdateAcrobatics( idPlayer &player, idPhysics_Player &physics, const
 		args.SetBool( "slowMoFall", true );
 		args.Delete( "jump_extend" );
 		if ( charge ) {
-			args.SetInt( "forcePower", args.GetInt( "forcePower", "100" ) - 10 );
-			args.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
+			SpendForcePower( args, args.GetInt( "forcePower", "100" ) - 10 );
 			jkxCampaign::RecordPower( player, "jump" );
 			jkx::PlayForceCue( player, "snd_jump" );
 		}

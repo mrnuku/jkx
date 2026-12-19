@@ -10,8 +10,7 @@ static void LaunchJK3( idPlayer &player, idPhysics_Player &physics, const char *
 	args.SetBool( "slowMoFall", true );
 	args.Delete( "jump_extend" );
 	if ( cost ) {
-		args.SetInt( "forcePower", Max( 0, args.GetInt( "forcePower", "100" ) - cost ) );
-		args.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
+		SpendForcePower( args, Max( 0, args.GetInt( "forcePower", "100" ) - cost ) );
 		jkxCampaign::RecordPower( player, "jump" );
 		jkx::PlayForceCue( player, "snd_jump" );
 	}
@@ -83,8 +82,7 @@ static bool AdjustAngleForWallJump( idPlayer &player, idPhysics_Player &physics,
 		args.Delete( "wall_direction" );
 		physics.SetLinearVelocity( check * -200 + idVec3( 0, 0, 336 ) );
 		physics.SetKnockBack( 500, true );
-		args.SetInt( "forcePower", Max( 0, args.GetInt( "forcePower", "100" ) - 10 ) );
-		args.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
+		SpendForcePower( args, Max( 0, args.GetInt( "forcePower", "100" ) - 10 ) );
 		jkxCampaign::RecordPower( player, "jump" );
 		jkx::PlayForceCue( player, "snd_jump" );
 		return true;

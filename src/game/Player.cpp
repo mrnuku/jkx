@@ -156,8 +156,8 @@ static const char *const JK2_FORCE_ASSETS = "force_assets";
 #include "jkx/entity/SeveredLimb.h"
 #include "jkx/gamesys/ForceThrowLoose.inl"
 
-#include "jkx/sp/force/Throw.inl"
 #include "jkx/sp/force/Powers.inl"
+#include "jkx/sp/force/Throw.inl"
 #include "jkx/jk3sp/force/Powers.inl"
 
 static void ResetOpenQ4TestInput( void );
