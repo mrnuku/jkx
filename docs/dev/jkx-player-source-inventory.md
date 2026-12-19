@@ -1742,3 +1742,11 @@ The initial Kejim run timed out during the third case at 180 seconds. The isolat
 Outcast MP g_client.c ClientUserinfoChanged selects team_model. cg_players.c assigns team skins after selecting the family. The 28 icon-bearing families supply 27 default skins, Morgan/default_mp and 56 team variants. The native roster export now resolves the two additional skins for each family. SetupGameModelMP keeps each player's voice and validates the requested model on each peer. Team selection overrides the requested color. Alternate files without menu icons are outside this selectable roster audit.
 
 Release compiled. Queue native JK2 roster conversion, `--outcast-teams` with opposing userinfo colors on Imperial Labs, ordinary `--outcast-models` and Academy FFA2 team validation.
+
+### Skeletal loop span
+
+This corrects the suffix interpretation in the earlier explicit-clip entry. The four skeletal paths supply Ghoul2 with the entire range and select looping for every nonnegative loop value. The older non-skeletal lerp logic can use a suffix. Applying it to the skeletal sampler shortened a positive loop and skipped early frame commands. Keep the stable outcome ID and describe the actual skeletal span in the register.
+
+SP PM_SetAnimFinal (Outcast bg_panimate.cpp 2268 and 2516, Academy 4719) and the MP cg_players.c callers (Outcast 1306, Academy 2870) use 50 / frameLerp. NPC_stats.cpp and bg_panimate.c round the signed interval away from zero. The converter already reverses negative clips. Check decoded counts and rates for explicit and lazy clips, freeze the final pose at -1 and restart the entire looping interval at frame zero. A 30 fps source uses 34 ms, 60 uses 17 ms. The nominal PM_AnimLength query counts one more interval than the last-pose span.
+
+Release and q3-raven-text passed on the production sampler, including a positive loop with a lead-in, a complete second cycle, one-shot clamping, signed rates and malformed ranges. No positive loop was found in the staged player libraries. Live gait and network playback remain separate checks.

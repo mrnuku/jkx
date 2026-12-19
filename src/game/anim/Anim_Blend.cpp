@@ -54,6 +54,8 @@ idAnim::idAnim( const idDeclModelDef *modelDef, const idAnim *anim ) {
 	flags = anim->flags;
 	libraryPath		 = anim->libraryPath;
 	sourceLoopFrames = anim->sourceLoopFrames;
+	libraryFrames	 = anim->libraryFrames;
+	libraryRate		 = anim->libraryRate;
 	// RAVEN BEGIN
 	// bdube: copy speed info
 	rate = anim->rate;
@@ -130,6 +132,8 @@ void idAnim::SetAnim( const idDeclModelDef *modelDef, const char *sourcename, co
 	this->modelDef = modelDef;
 	libraryPath.Clear( );
 	sourceLoopFrames = -2;
+	libraryFrames	 = 0;
+	libraryRate		 = 0;
 
 	for( i = 0; i < numAnims; i++ ) {
 		anims[ i ]->DecreaseRefs();
@@ -164,22 +168,30 @@ void idAnim::SetAnim( const idDeclModelDef *modelDef, const char *sourcename, co
 	frameCommands.Clear();
 }
 
-void idAnim::SetLibraryAnim( const idDeclModelDef *definition, const char *clip, const char *path, int loopFrames ) {
+bool idAnim::SetLibraryAnim( const idDeclModelDef *definition, const char *clip, const char *path, int loopFrames,
+							 int count, int frameRate ) {
 	if ( numAnims != 0 ) {
 		if ( jkx::BindLibraryTiming( numAnims, anims[ 0 ]->Name( ), path, loopFrames ) ) {
 			idMD5Anim *cycle = animationLib->GetAnim( path );
 			if ( cycle != NULL && cycle == anims[ 0 ] ) {
+				if ( !jkx::MatchesLibraryClip( count, frameRate, cycle->NumFrames( ), cycle->FrameRate( ) ) ) {
+					gameLocal.Warning( "Animation library span or rate mismatch for '%s' (%s)", clip, path );
+					return false;
+				}
 				sourceLoopFrames = loopFrames;
 				cycle->SetSourceLoopFrames( loopFrames );
 			}
 		}
-		return;
+		return true;
 	}
 	modelDef		 = definition;
 	name			 = clip;
 	realname		 = clip;
 	libraryPath		 = path;
 	sourceLoopFrames = loopFrames;
+	libraryFrames	 = count;
+	libraryRate		 = frameRate;
+	return true;
 }
 
 bool idAnim::LoadLibraryAnim( ) {
@@ -188,6 +200,11 @@ bool idAnim::LoadLibraryAnim( ) {
 	}
 	idMD5Anim *clip = animationLib->GetAnim( libraryPath );
 	if ( clip == NULL ) {
+		return false;
+	}
+	if ( !jkx::MatchesLibraryClip( libraryFrames, libraryRate, clip->NumFrames( ), clip->FrameRate( ) ) ) {
+		gameLocal.Warning( "Animation library span or rate mismatch for '%s' (%s)", name.c_str( ),
+						   libraryPath.c_str( ) );
 		return false;
 	}
 	clip->CheckModelHierarchy( modelDef->ModelHandle( ) );
@@ -958,7 +975,7 @@ void idAnim::CallFrameCommands( idEntity *ent, int from, int to ) const {
 	while( frame != to ) {
 		frame++;
 		if ( frame >= numframes ) {
-			frame = jkx::CommandLoopStart( numframes, sourceLoopFrames, to );
+			frame = 0;
 		}
 
 		index = frameLookup[ frame ].firstCommand;
@@ -3221,7 +3238,7 @@ bool idDeclModelDef::LoadAnimationLibrary( ) {
 		const int count = clips.ParseInt( );
 		const int loop	= clips.ParseInt( );
 		const int rate	= clips.ParseInt( );
-		if ( first < 0 || count < 1 || loop < -1 || loop > count || rate == 0 ) {
+		if ( !jkx::ValidLibraryRange( first, count, loop, rate ) ) {
 			return false;
 		}
 		// Outcast resolves animation.cfg names to animation enums without case
@@ -3230,12 +3247,12 @@ bool idDeclModelDef::LoadAnimationLibrary( ) {
 		const int existing = GetSpecificAnim( name );
 		if ( existing != 0 ) {
 			idAnim *anim = anims[ existing - 1 ];
-			if ( !anim->IsLibraryAnim( ) ) {
-				anim->SetLibraryAnim( this, name, path, loop );
+			if ( !anim->IsLibraryAnim( ) && !anim->SetLibraryAnim( this, name, path, loop, count, rate ) ) {
+				return false;
 			}
 		} else {
 			idAnim *anim = new idAnim( );
-			anim->SetLibraryAnim( this, name, path, loop );
+			anim->SetLibraryAnim( this, name, path, loop, count, rate );
 			if ( name == "BOTH_FORCEGRIP_HOLD" || name == "BOTH_FORCELIGHTNING" ||
 				 name == "BOTH_FORCELIGHTNING_START" || name == "BOTH_FORCELIGHTNING_HOLD" ||
 				 name == "BOTH_FORCELIGHTNING_RELEASE" ) {

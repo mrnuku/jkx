@@ -340,6 +340,8 @@ private:
 	int							numAnims;
 	idStr						 libraryPath;
 	int							 sourceLoopFrames = -2;
+	int							 libraryFrames	  = 0;
+	int							 libraryRate	  = 0;
 	idStr						name;
 	idStr						realname;
 	idList<frameLookup_t>		frameLookup;
@@ -357,7 +359,8 @@ public:
 								~idAnim();
 
 	void						SetAnim( const idDeclModelDef *modelDef, const char *sourcename, const char *animname, int num, const idMD5Anim *md5anims[ ANIM_MaxSyncedAnims ] );
-	void SetLibraryAnim( const idDeclModelDef *modelDef, const char *clip, const char *path, int loopFrames );
+	bool SetLibraryAnim( const idDeclModelDef *modelDef, const char *clip, const char *path, int loopFrames, int count,
+						 int frameRate );
 	bool LoadLibraryAnim( );
 
 	bool IsLibraryAnim( ) const {

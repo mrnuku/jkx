@@ -92,10 +92,40 @@ void TestRavenClip( ) {
 			   jkx::BindLibraryTiming( 1, "run", "run", 4 ) && !jkx::BindLibraryTiming( 1, "run", "run", -2 ) &&
 			   !jkx::BindLibraryTiming( 1, "replacement", "idle", -1 ) && !jkx::BindLibraryTiming( 2, "run", "run", 0 ),
 		   "Explicit clips must retain library timing without changing replacements or synced blends" );
-	Check( jkx::CommandLoopStart( 12, 4, 8 ) == 8 && jkx::CommandLoopStart( 12, 4, 9 ) == 8 &&
-			   jkx::CommandLoopStart( 12, 4, 7 ) == 0 && jkx::CommandLoopStart( 12, 0, 3 ) == 0 &&
-			   jkx::CommandLoopStart( 12, -1, 3 ) == 0 && jkx::CommandLoopStart( 12, 12, 3 ) == 0,
-		   "A suffix wrap must skip lead-in commands and preserve direct seeks" );
+	Check( jkx::ValidLibraryRange( 10, 12, 4, -40 ) && !jkx::ValidLibraryRange( 10, 12, 13, 30 ) &&
+			   !jkx::ValidLibraryRange( 10, 12, -2, 30 ) && !jkx::ValidLibraryRange( 0, 0, 0, 30 ) &&
+			   !jkx::ValidLibraryRange( 2147483640, 12, 0, 30 ) && !jkx::ValidLibraryRange( 0, 12, 0, 1001 ) &&
+			   !jkx::ValidLibraryRange( 0, 2147484, 0, -1 ) && !jkx::ValidLibraryRange( 0, 12, 0, 0 ) &&
+			   jkx::MatchesLibraryClip( 12, -40, 12, 40 ) && !jkx::MatchesLibraryClip( 12, 40, 11, 40 ) &&
+			   !jkx::MatchesLibraryClip( 12, 40, 12, 20 ),
+		   "Animation declarations must match the converted span and absolute playback rate" );
+
+	struct sample_t {
+		int	  cycleCount;
+		int	  frame1;
+		int	  frame2;
+		float frontlerp;
+		float backlerp;
+	};
+
+	sample_t sample;
+	jkx::SampleLibraryAnim( 575, 12, 20, 4, -1, sample );
+	Check( sample.frame1 == 11 && sample.frame2 == 0 && sample.backlerp == 0.5f && sample.frontlerp == 0.5f,
+		   "Ghoul2 positive loops interpolate the complete span" );
+	jkx::SampleLibraryAnim( 1200, 12, 20, 4, -1, sample );
+	Check( sample.frame1 == 0 && sample.frame2 == 1 && sample.cycleCount == 0, "Positive loop skipped the start" );
+	jkx::SampleLibraryAnim( 650, 26, 40, 0, -1, sample );
+	Check( sample.frame1 == 0 && sample.frame2 == 1 && sample.backlerp == 0, "Gait cycle lost a frame" );
+	jkx::SampleLibraryAnim( 33, 12, 30, -1, 1, sample );
+	Check( sample.frame1 == 0 && sample.frame2 == 1, "Thirty FPS advanced before the 34 ms deadline" );
+	jkx::SampleLibraryAnim( 34, 12, 60, -1, 1, sample );
+	Check( sample.frame1 == 2 && sample.backlerp == 0, "Sixty FPS must sample at 17 ms intervals" );
+	jkx::SampleLibraryAnim( 374, 12, 30, -1, 1, sample );
+	Check( sample.frame1 == 11 && sample.frame2 == 11 && sample.frontlerp == 1, "One-shot lost the final pose" );
+	jkx::SampleLibraryAnim( 650, 26, 40, 0, 1, sample );
+	Check( sample.frame1 == 25 && sample.frame2 == 25, "Explicit single playback wrapped a cycle" );
+	jkx::SampleLibraryAnim( 50, 1, 20, 0, -1, sample );
+	Check( sample.frame1 == 0 && sample.frame2 == 0, "Single-frame pose advanced outside its span" );
 	const char			 config[] = "// animation ranges\r\n IDLE 2 +08 -1 20\r\nRUN 10 12 4 -40 // reverse\n";
 	const unsigned char *data	  = reinterpret_cast<const unsigned char *>( config );
 	ravenClip_t			 clip;
