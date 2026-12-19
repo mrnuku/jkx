@@ -298,6 +298,7 @@ public:
 
 	rvJumpPad ( void );
 
+	void OnPlayerLaunch( idPlayer &player ) const;
 	void				Spawn( void );
 	void				Think( void );
 

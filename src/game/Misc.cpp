@@ -1483,6 +1483,25 @@ rvJumpPad::rvJumpPad
 */
 rvJumpPad::rvJumpPad ( void ) {
 	lastEffectTime = -1;
+	// idForce_Field saves the volume and velocity, but not its enclosing
+	// entity. The constructor also runs on restore, when Spawn is skipped.
+	forceField.SetOwner( this );
+}
+
+void rvJumpPad::OnPlayerLaunch( idPlayer &player ) const {
+	if ( jkx::CampaignTitle( player.GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::TITLE_UNSET ||
+		 player.health <= 0 || player.noclip || player.spectating || player.IsInVehicle( ) ) {
+		return;
+	}
+	// Both SP trigger_push touch handlers replace the flight, including
+	// an existing Force jump. PMF_TRIGGER_PUSHED survives through impact.
+	idDict &args = player.spawnArgs;
+	args.SetBool( "trigger_pushed", true );
+	args.Delete( "jump_start_height" );
+	args.Delete( "jump_extend" );
+	const idPhysics &physics = *player.GetPhysics( );
+	args.SetFloat( "fall_departure", physics.GetOrigin( ) * -physics.GetGravityNormal( ) );
+	args.SetBool( "fall_tracking", true );
 }
 
 /*
@@ -1532,7 +1551,6 @@ rvJumpPad::Spawn
 */
 void rvJumpPad::Spawn( void ) {
 	forceField.SetApplyType( FORCEFIELD_APPLY_VELOCITY );
-	forceField.SetOwner( this );
 }
 
 /*

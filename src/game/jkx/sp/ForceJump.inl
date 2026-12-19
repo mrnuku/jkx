@@ -130,7 +130,7 @@ static void ExtendForceJump( idPlayer &player, idPhysics_Player &physics, int ra
 		args.Delete( "jump_extend" );
 		return;
 	}
-	if ( !args.GetBool( "jump_extend" ) ) {
+	if ( !args.GetBool( "jump_extend" ) || args.GetBool( "trigger_pushed" ) ) {
 		return;
 	}
 	// PM_ForceJumpingUp is stricter than PM_AirMove's coasting height cap.

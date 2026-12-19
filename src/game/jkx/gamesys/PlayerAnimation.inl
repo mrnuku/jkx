@@ -53,6 +53,18 @@ const char *idPlayer::BodyLegClip( ) const {
 		if ( gameLocal.time < spawnArgs.GetInt( "jump_pose_end" ) ) {
 			return spawnArgs.GetString( "jump_pose" );
 		}
+		if ( !gameLocal.isMultiplayer && physicsObj.GetGravity( ) == vec3_origin && !noclip && !spectating ) {
+			if ( physicsObj.IsCrouching( ) ) {
+				return "BOTH_CROUCH1";
+			}
+			// PM_SwimFloatAnim sees the command after PM_CheckJump consumed it.
+			const char *pose = usercmd.forwardmove || usercmd.rightmove || ( usercmd.upmove && usercmd.upmove < 10 )
+								   ? "BOTH_SWIMFORWARD"
+								   : "BOTH_SWIM_IDLE1";
+			if ( animator.GetAnim( pose ) ) {
+				return pose;
+			}
+		}
 		if ( spawnArgs.GetBool( "slowMoFall" ) && spawnArgs.GetString( "jump_pose" )[ 0 ] ) {
 			return "BOTH_FORCEINAIR1";
 		}
@@ -466,7 +478,10 @@ void idPlayer::UpdateAnimState( ) {
 		const idAnimBlend *current	 = animator.CurrentAnim( channel );
 		const bool		   newJump	 = airClip && clips[ index ] == airClip &&
 									   networkPlayer->RestartJump( current->GetStartTime( ), current->GetEndTime( ) );
-		const bool		   starting = animation != 0 && ( newShot || newJump || current->AnimNum( ) != animation );
+		const bool pushOff	= !torsoChannel && !networkPlayer && physicsObj.HasJumped( ) &&
+							  physicsObj.GetGravity( ) == vec3_origin && jumpPose &&
+							  current->GetStartTime( ) != gameLocal.time;
+		const bool starting = animation != 0 && ( newShot || newJump || pushOff || current->AnimNum( ) != animation );
 		if ( starting ) {
 			if ( mpIdle || spIdle ) {
 				const int blend = spIdle ? 100 : 0;
