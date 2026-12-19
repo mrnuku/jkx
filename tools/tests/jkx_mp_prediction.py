@@ -1579,6 +1579,30 @@ def check_ffa_starts(authority, clients):
     print("FFA2 spawn pool", len(starts), "selections", picks)
 
 
+def deferred_model_gate(game):
+    (game / "model_gate.cfg").write_text("waitMsec 100\nexec model_gate.cfg\n")
+    return "set cg_deferPlayers 1\nexec model_gate.cfg\n"
+
+
+def drain_deferred_model(jobs, server_log, scoreboard):
+    game = OUT / "client1/jkx"
+    peer = game / "logs/prediction.log"
+    wait(jobs[1], peer, "JKX_MODEL_DEFER slot=1 ", timeout=25, server=jobs[0])
+    if "JKX_PLAYER_SWAP slot=1 " in peer.read_text(errors="replace"):
+        raise RuntimeError("Cold appearance changed before the deferred load")
+    ready = game / "model_gate.ready"
+    ready.write_text("testScoreboard 3000\n" if scoreboard else "loaddeferred\n")
+    ready.replace(game / "model_gate.cfg")
+    wait(jobs[1], peer, "JKX_PLAYER_SWAP slot=1 ", timeout=25, server=jobs[0])
+    data = peer.read_text(errors="replace")
+    if (data.count("JKX_MODEL_LOAD slot=1\n") != 1
+            or data.index("JKX_MODEL_LOAD slot=1\n") > data.index("JKX_PLAYER_SWAP slot=1 ")):
+        raise RuntimeError("Deferred appearance did not load exactly once before the live swap")
+    for path in (server_log, OUT / "client2/jkx/logs/prediction.log"):
+        if "JKX_MODEL_DEFER slot=1 " in path.read_text(errors="replace"):
+            raise RuntimeError(f"Authority or local owner deferred an appearance on {path}")
+
+
 def check_body_swap(data, peer, model):
     swaps = re.findall(rf"JKX_PLAYER_SWAP slot=1 model={re.escape(model)} restored=(\d+) bound=(\d+) "
                        r"legs=(\S+) before=(-?\d+) after=(-?\d+)", data)
@@ -1763,6 +1787,8 @@ def academy_spawn(args):
             if args.appearance_swap and i == 2:
                 actions = actions.replace('waitMsec 500\nset in_movementProbe ""',
                                           f'waitMsec 180\nset model {models[1][0]}\nwaitMsec 320\nset in_movementProbe ""')
+            if args.appearance_swap and i == 1:
+                actions += deferred_model_gate(game)
             (game / "academy_spawn.cfg").write_text(actions)
             equipment = (("single_2", "single_3", 3, 5), ("dual_1", "single_1", 2, 1),
                          ("tavion", "dual_2", 4, 5), ("SINGLE_9", "remove", 0, 3))
@@ -1790,6 +1816,8 @@ def academy_spawn(args):
             clients.append(path)
             token = "JKX_MOVE client=0" if args.team_power and i == 1 else "ACADEMY_SPAWN_END"
             wait(client, path, token, timeout=420, server=server)
+        if args.appearance_swap:
+            drain_deferred_model(jobs, log, scoreboard=True)
         if args.academy_models:
             for peer in (log, *clients):
                 data = peer.read_text(errors="replace")
@@ -2612,6 +2640,8 @@ def run(args):
                     "set in_presentationViewProbeAttack 1\nwaitMsec 350\n"
                     "set in_presentationViewProbeAttack 0\nwaitMsec 1000\necho PREDICT_END\n")
             appearance = {"model": ("Tavion/default", "Morgan/default_mp")[i-1]} if args.outcast_models else {}
+            if args.appearance_swap and i == 1:
+                (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\n" + deferred_model_gate(game))
             if args.appearance_swap and i == 2:
                 appearance = {"model": "kyle"}
                 (game / "actions.cfg").write_text(
@@ -2869,6 +2899,8 @@ def run(args):
             raise RuntimeError("Missing or oversized player state")
         print("Largest player baseline in bits (used, available)", max(budgets))
         if args.outcast_models or args.outcast_teams:
+            if args.appearance_swap:
+                drain_deferred_model(jobs, log, scoreboard=False)
             if args.outcast_teams:
                 check_arena_vitals(log.read_text(errors="replace"), args.clients)
             first, second = ("red", "blue") if args.outcast_teams else ("default", "default_mp")

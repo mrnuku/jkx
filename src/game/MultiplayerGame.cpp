@@ -9,6 +9,7 @@
 #include "Game_local.h"
 #include "jkx/hud/ClassicHud.h"
 #include "jkx/mp/hud/ClassicHud.h"
+#include "jkx/mp/Player.h"
 #include "mp/Duel.h"
 #include "jkx/jk3mp/DuelDisconnect.inl"
 #include "mp/match/MatchControlLocalization.h"
@@ -25979,7 +25980,11 @@ idMultiplayerGame::DrawScoreBoard
 void idMultiplayerGame::DrawScoreBoard( idPlayer *player ) {
 	const bool classic = jkxClassicHud::MultiplayerActive( );
 	const bool review  = gameState && gameState->GetMPGameState( ) == GAMEREVIEW;
-	if ( player->scoreBoardOpen || ( classic && review ) ) {
+	const bool visible = player->scoreBoardOpen || ( classic && review );
+	if ( gameLocal.isClient && player->IsType( jkxMultiplayerPlayer::Type ) ) {
+		static_cast<jkxMultiplayerPlayer *>( player )->ScoreboardFrame( visible );
+	}
+	if ( visible ) {
 		if ( !playerState[ player->entityNumber ].scoreBoardUp ) {
 			scoreBoard->Activate( true, gameLocal.time );
 			playerState[ player->entityNumber ].scoreBoardUp = true;
