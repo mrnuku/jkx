@@ -59,35 +59,6 @@ static void InitSabers( idPlayer &actor ) {
 	}
 }
 
-// Raven Academy SP bg_pmove.cpp. Leaping transitions bypass the spin penalty.
-static bool LeapingSaberAnim( const char *legs ) {
-	static const char *const clips[] = { "BOTH_T7_BR_TL", "BOTH_T7__L_BR", "BOTH_T7__L__R",
-										 "BOTH_T7_BL_BR", "BOTH_T7_BL__R", "BOTH_T7_BL_TR" };
-	for ( const char *clip : clips ) {
-		if ( !idStr::Icmp( legs, clip ) ) {
-			return true;
-		}
-	}
-	return false;
-}
-
-// Raven Academy SP bg_pmove.cpp. Leaping transitions bypass the spin penalty.
-static bool SpinningTransitionJK3( const char *legs ) {
-	static const char *const clips[] = {
-		"BOTH_T6_BR_TL", "BOTH_T6__R_TL", "BOTH_T6__R__L", "BOTH_T6__R_BL", "BOTH_T6_TR_TL", "BOTH_T6_TR__L",
-		"BOTH_T6_TR_BL", "BOTH_T6_T__TL", "BOTH_T6_T__BL", "BOTH_T6_TL_BR", "BOTH_T6__L_BR", "BOTH_T6__L__R",
-		"BOTH_T6_TL__R", "BOTH_T6_TL_TR", "BOTH_T6__L_TR", "BOTH_T6__L_T_", "BOTH_T6_BL_T_", "BOTH_T6_BR__L",
-		"BOTH_T6_BR_BL", "BOTH_T6_BL_BR", "BOTH_T6_BL__R", "BOTH_T6_BL_TR", "BOTH_T7_BR__L", "BOTH_T7_BR_BL",
-		"BOTH_T7__R__L", "BOTH_T7__R_BL", "BOTH_T7_TR__L", "BOTH_T7_T___R", "BOTH_T7_TL_BR", "BOTH_T7_TL_TR",
-		"BOTH_T7_T__BR", "BOTH_T7__L_TR", "BOTH_V7_BL_S7" };
-	for ( const char *clip : clips ) {
-		if ( !idStr::Icmp( legs, clip ) ) {
-			return true;
-		}
-	}
-	return false;
-}
-
 int SaberStyleJK3( const idPlayer &actor ) {
 	const idDict &args = actor.spawnArgs;
 	if ( args.GetInt( "sab_mask2" ) ) {
