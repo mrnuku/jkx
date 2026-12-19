@@ -1,3 +1,5 @@
+#include "../jk3sp/weapon/SaberCombat.h"
+
 // Bounds-only movers can carry CONTENTS_BODY. Include those doors in the
 // architectural trace without letting a character hide the obstruction behind it.
 static void TraceRollPath( idPlayer &player, trace_t &trace, const idVec3 &origin, const idVec3 &end,
@@ -74,28 +76,31 @@ static bool RunningForRoll( const char *legs, bool academy ) {
 }
 
 static bool TryRoll( idPlayer &player, idPhysics_Player &physics, idAnimator &animator, const usercmd_t &input,
-					 const idAngles &angles, idDict &args, bool academy ) {
+					 const idAngles &angles, idDict &args, jkx::gameVariant_t variant, bool soulCal ) {
 	if ( input.forwardmove == 0 && input.rightmove == 0 ) {
 		return false;
 	}
-	jkx::saberMoveName_t move = jkx::LS_READY;
-	if ( player.weapon && player.weapon->IsType( jkxWeaponSaber::Type ) ) {
-		move = static_cast<jkxWeaponSaber *>( player.weapon )->HeldMoves( ).Current( );
-	}
-	const char *torso = animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimName( );
-	const char *legs  = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimName( );
-	if ( academy && move >= jkx::LS_JUMPATTACK_CART_LEFT && move <= jkx::LS_LEAP_ATTACK ) {
-		return false;
-	}
-	if ( !jkx::PlayerCanRoll( move, jkx::SaberInSpecialAttack( torso ), jkx::SpinningSaberAnim( legs ),
-							  jkx::JumpCameraAllowsFlip( player ) ) ) {
+	const bool				   academy = variant == jkx::gameVariant_t::JK3SP;
+	jkxWeaponSaber			  *saber   = player.weapon && player.weapon->IsType( jkxWeaponSaber::Type )
+											 ? static_cast<jkxWeaponSaber *>( player.weapon )
+											 : NULL;
+	const jkx::saberMoveName_t move	   = saber ? saber->HeldMoves( ).Current( ) : jkx::LS_READY;
+	const char				  *torso   = animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( );
+	const char				  *legs	   = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
+	if ( !jkx::PlayerCanRoll( move, jkx::SpecialAttackForVariant( torso, variant ),
+							  jkx::SpinningSaberMovement( legs, academy ), jkx::JumpCameraAllowsFlip( player ),
+							  academy && jkx::AcademyAttack( move ), soulCal ) ) {
 		return false;
 	}
 	const int direction = JK2MoveDirection( input );
-	const int length	= jkx::CampaignAnimHold( animator.AnimLength( animator.GetAnim( jk2RollClips[ direction ] ) ),
-												 jkx::GetTimeScaleMod( player ) );
+	const int clip		= animator.GetAnim( jk2RollClips[ direction ] );
+	const int length	= jkx::RollHold( animator.AnimLength( clip ), jkx::GetTimeScaleMod( player ) );
 	if ( length <= 0 || !CanRollTo( player, physics, angles, direction, academy ) ) {
 		return false;
+	}
+	// Both games clear the saber move only after accepting the roll.
+	if ( saber ) {
+		saber->StopSwing( );
 	}
 	args.SetInt( "roll_direction", direction );
 	args.SetInt( "roll_until", gameLocal.time + length );

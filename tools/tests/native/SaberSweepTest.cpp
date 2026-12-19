@@ -397,7 +397,14 @@ int main( ) {
 			return 1;
 		}
 	}
-	if ( !jkx::PlayerCanRoll( jkx::LS_READY, false, false, true ) ||
+	if ( jkx::RollHold( 0, 1.0f ) || jkx::RollHold( 750, 1.0f ) != 749 || jkx::RollHold( 750, 2.0f ) != 375 ||
+		 jkx::RollLanding( true, 500 ) || !jkx::RollLanding( true, 501 ) || jkx::RollLanding( false, 600 ) ||
+		 jkx::CanRollFromSoulCal( 250 ) || !jkx::CanRollFromSoulCal( 251 ) || !jkx::CanRollFromSoulCal( 699 ) ||
+		 jkx::CanRollFromSoulCal( 700 ) ||
+		 jkx::PlayerCanRoll( jkx::LS_KICK_R, false, false, true, jkx::AcademyAttack( jkx::LS_KICK_R ) ) ||
+		 !jkx::PlayerCanRoll( jkx::LS_STAFF_SOULCAL, true, false, true, true, true ) ||
+		 jkx::PlayerCanRoll( jkx::LS_STAFF_SOULCAL, true, false, false, true, true ) ||
+		 !jkx::PlayerCanRoll( jkx::LS_READY, false, false, true ) ||
 		 !jkx::PlayerCanRoll( jkx::LS_R_TL2BR, false, false, true ) ||
 		 jkx::PlayerCanRoll( jkx::LS_READY, true, false, true ) ||
 		 jkx::PlayerCanRoll( jkx::LS_READY, false, true, true ) ||
@@ -492,6 +499,26 @@ int main( ) {
 		} );
 	if ( strcmp( clip, "BOTH_GETUP1" ) || recoveryDraws ) {
 		return 48;
+	}
+	if ( jkx::RollGetupJK3( 2, 1, 0, 0 ) || jkx::RollGetupJK3( 3, 0, 0, 3 ) ||
+		 strcmp( jkx::RollGetupJK3( 2, 1, -1, 0 ), "BOTH_GETUP_BROLL_F" ) ||
+		 strcmp( jkx::RollGetupJK3( 4, 0, -1, 0 ), "BOTH_GETUP_BROLL_L" ) ||
+		 strcmp( jkx::RollGetupJK3( 3, 0, 1, 0 ), "BOTH_GETUP_FROLL_R" ) ||
+		 strcmp( jkx::RollGetupJK3( 5, -1, 0, 1 ), "BOTH_GETUP_FROLL_B" ) ||
+		 jkx::CmdForRollJK3( "BOTH_GETUP1", 1, 1, 800 ).active ||
+		 jkx::CmdForRollJK3( "BOTH_GETUP_FROLL_R", 250, 500, 1300 ).right ||
+		 jkx::CmdForRollJK3( "BOTH_GETUP_FROLL_L", 251, 100, 1300 ).right != -48 ||
+		 jkx::CmdForRollJK3( "BOTH_GETUP_BROLL_R", 1, 100, 1300 ).right != 48 ||
+		 jkx::CmdForRollJK3( "BOTH_GETUP_FROLL_B", 700, 1150, 1350 ).forward != -64 ||
+		 jkx::CmdForRollJK3( "BOTH_GETUP_FROLL_F", 700, 100, 1350 ).forward ||
+		 jkx::CmdForRollJK3( "BOTH_GETUP_BROLL_B", 500, 951, 1300 ).forward ||
+		 jkx::CmdForRollJK3( "BOTH_GETUP_BROLL_B", 500, 950, 1300 ).forward != -64 ||
+		 jkx::CmdForRollJK3( "BOTH_GETUP_BROLL_F", 600, 550, 1300 ).forward ||
+		 jkx::CmdForRollJK3( "BOTH_GETUP_BROLL_F", 600, 551, 1300 ).forward != 64 ||
+		 jkx::CmdForRollJK3( "BOTH_LK_DL_ST_T_SB_1_L", 3050, 0, 0 ).forward ||
+		 jkx::CmdForRollJK3( "BOTH_LK_DL_ST_T_SB_1_L", 3049, 0, 0 ).forward != -64 ||
+		 jkx::CmdForRollJK3( "BOTH_LK_DL_ST_T_SB_1_L", 550, 0, 0 ).forward ) {
+		return 71;
 	}
 	static_assert( jkx::ReleaseGetUpLeadJK3( true ) == 100 && jkx::ReleaseGetUpLeadJK3( false ) == 200 );
 	const int releaseFalls[] = { 2, 4, 5 };

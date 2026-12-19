@@ -258,6 +258,19 @@ static void SaberCommandJK3( const idCmdArgs &cmd, idPlayer *actor, bool cycle, 
 }
 }
 
+bool jkxWeaponSaber::CanRollFromSoulCal( idPlayer &player ) {
+	if ( !player.weapon || !player.weapon->IsType( jkxWeaponSaber::Type ) ) {
+		return false;
+	}
+	const jkxWeaponSaber &saber = *static_cast<jkxWeaponSaber *>( player.weapon );
+	const idAnimBlend	 &legs	= *player.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS );
+	return saber.saberMoves.Current( ) == jkx::LS_STAFF_SOULCAL && saber.actorAttack &&
+		   saber.actorAttack == legs.AnimNum( ) &&
+		   saber.actorAttack == player.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) &&
+		   !idStr::Icmp( legs.AnimFullName( ), "BOTH_A7_SOULCAL" ) &&
+		   jkx::CanRollFromSoulCal( legs.GetEndTime( ) - gameLocal.time );
+}
+
 // PM_CheckJumpForwardAttackMove reserves the command. G_CheckClampUcmd launches on the animation clock.
 void jkxWeaponSaber::AdjustAttackJK3( idPlayer &actor ) {
 	if ( actor.health <= 0 || gameLocal.inCinematic || gameLocal.GetCamera( ) ||
@@ -282,6 +295,12 @@ void jkxWeaponSaber::AdjustAttackJK3( idPlayer &actor ) {
 	}
 	if ( !saberMoves.Committed( ) || saberMoves.Phase( ) != jkxSaberMoveController::PHASE_SPECIAL ||
 		 actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) != actorAttack ) {
+		return;
+	}
+	// G_CheckClampUcmd forces a crouch near the end of the kata, leaving
+	// the direction to the player. A blocked roll still finishes the kata.
+	if ( CanRollFromSoulCal( actor ) ) {
+		cmd.upmove = -127;
 		return;
 	}
 	const int					elapsed	  = gameLocal.time - saberMoves.StartTime( );
