@@ -9,6 +9,7 @@
 #include "../jkx/movement/Posture.h"
 #include "../jkx/movement/JumpAttack.inl"
 #include "../jkx/mp/Player.h"
+#include "../jkx/movement/Impact.inl"
 
 CLASS_DECLARATION( idPhysics_Actor, idPhysics_Player )
 END_CLASS
@@ -339,6 +340,12 @@ bool idPhysics_Player::SlideMove( bool gravity, bool stepUp, bool stepDown, bool
 					other->GetPhysics()->GetLinearVelocity().ToString( 3 ), trace.c.normal.x, trace.c.normal.y,
 					trace.c.normal.z, trace.fraction );
 			}
+		}
+
+		if ( current.movementType == PM_NORMAL && !gameLocal.isClient && self && self->IsType( idPlayer::Type ) &&
+			 jkx::ClientImpact( *static_cast<idPlayer *>( self ), trace, current.velocity, walking, clipMask ) ) {
+			ReportTouch( trace );
+			continue;
 		}
 
 		time_left -= time_left * trace.fraction;
@@ -1426,6 +1433,11 @@ void idPhysics_Player::CheckGround( bool checkStuck ) {
 		}		
 	}
 
+	if ( current.movementType == PM_NORMAL && !gameLocal.isClient && self &&
+		 self->GetGameTitle( ) != jkx::TITLE_UNSET &&
+		 ( !gameLocal.isMultiplayer || self->GetGameTitle( ) == jkx::GAME_JK3 ) ) {
+		self->spawnArgs.SetInt( "lastOnGround", gameLocal.time );
+	}
 	ReportTouch( groundTrace );
 
 	if ( groundEntityPtr.GetEntity() ) {

@@ -515,6 +515,36 @@ static_assert( !jkx::WallRunBlockedJK3( 1, -1 ) && !jkx::WallRunBlockedJK3( 0, -
 static_assert( jkx::WallRunBlockedJK3( 0.99f, -0.999f ) );
 
 #include "src/game/jkx/movement/Contacts.h"
+#include "src/game/jkx/movement/Impact.h"
+
+static_assert( !jkx::ClientImpactAllowed( jkx::gameVariant_t::NONE, 500, 101 ) );
+static_assert( !jkx::ClientImpactAllowed( jkx::gameVariant_t::JK2MP, 500, 101 ) );
+static_assert( !jkx::ClientImpactAllowed( jkx::gameVariant_t::JK2SP, 500, 100 ) );
+static_assert( !jkx::ClientImpactAllowed( jkx::gameVariant_t::JK3MP, 99, 101 ) );
+static_assert( jkx::ClientImpactAllowed( jkx::gameVariant_t::JK3MP, 100, 101 ) );
+static_assert( jkx::EasyBreakBrush( jkx::gameVariant_t::JK2SP, false, false, 4, 20 ) );
+static_assert( !jkx::EasyBreakBrush( jkx::gameVariant_t::JK3SP, false, false, 4, 10 ) );
+static_assert( jkx::EasyBreakBrush( jkx::gameVariant_t::JK3SP, false, false, 8, 20 ) );
+static_assert( jkx::EasyBreakBrush( jkx::gameVariant_t::JK3MP, false, false, 0, 10 ) );
+static_assert( !jkx::EasyBreakBrush( jkx::gameVariant_t::JK3MP, false, false, 0, 11 ) );
+static_assert( jkx::ClientImpactMagnitude( jkx::gameVariant_t::JK3MP, 250, true ) == 500 );
+static_assert( jkx::ClientImpactMagnitude( jkx::gameVariant_t::JK3SP, 250, true ) == 100 );
+static_assert( jkx::SaberObjectImpact( jkx::gameVariant_t::JK3MP, 500, 1, false, 1 ) == 0 );
+static_assert( jkx::SaberObjectImpact( jkx::gameVariant_t::JK2MP, 400, 1, false, 0 ) == 0 );
+static_assert( jkx::SaberObjectImpact( jkx::gameVariant_t::JK2MP, 500, 1, false, 0 ) == 10 );
+static_assert( jkx::SaberObjectImpact( jkx::gameVariant_t::JK2MP, 400, 1, false, 1 ) == 8 );
+static_assert( jkx::SaberObjectImpact( jkx::gameVariant_t::JK2MP, 400, 1, true, 1 ) == 2 );
+static_assert( jkx::SaberObjectImpact( jkx::gameVariant_t::JK2MP, 500, 0.19f, false, 1 ) == 0 );
+static_assert( jkx::ImpactForce( jkx::gameVariant_t::JK2SP, 99, 1, false ) == 0 );
+static_assert( jkx::ImpactForce( jkx::gameVariant_t::JK2SP, 300, 0.19f, false ) == 0 );
+static_assert( jkx::ImpactForce( jkx::gameVariant_t::JK2SP, 300, 1, true ) == 2 );
+static_assert( jkx::ImpactForce( jkx::gameVariant_t::JK3SP, 300, 1, true ) < 2 );
+static_assert( jkx::ImpactInjury( jkx::gameVariant_t::JK3MP, 800, 4, false, true, 0, 0 ) == 0 );
+static_assert( jkx::ImpactInjury( jkx::gameVariant_t::JK2SP, 800, 4, false, true, 100, 101 ) == 0 );
+static_assert( jkx::ImpactInjury( jkx::gameVariant_t::JK3SP, 800, 8, false, true, 100, 101 ) == 9 );
+static_assert( jkx::ImpactInjury( jkx::gameVariant_t::JK3SP, 800, 8, false, false, 0, 0 ) == 8 );
+static_assert( jkx::ImpactInjury( jkx::gameVariant_t::JK2SP, 700, 0, true, false, 0, 0 ) == 4 );
+
 #include "src/game/jkx/sp/Commands.h"
 #include "src/game/jkx/sp/Lean.h"
 

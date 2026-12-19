@@ -3339,6 +3339,20 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				}
 				out.Text( "\"\n\"breakable\" \"1\"\n\"health\" \"" );
 				out.Integer( runner.breakableHealth );
+				// DoImpact checks the source brush flags independently of collision proxies.
+				if ( settings.entities && runner.sourceEntity >= 0 &&
+					 runner.sourceEntity < settings.entities->Count( ) ) {
+					float value = 0;
+					bool  found = false;
+					if ( settings.entities->Scalar( runner.sourceEntity, "spawnflags", value, found ) && found ) {
+						out.Text( "\"\n\"q3_spawnflags\" \"" );
+						out.Scalar( value );
+					}
+					if ( settings.entities->Scalar( runner.sourceEntity, "material", value, found ) && found ) {
+						out.Text( "\"\n\"q3_material\" \"" );
+						out.Scalar( value );
+					}
+				}
 				if ( runner.siegeBrush ) {
 					out.Text( "\"\n\"teamnodmg\" \"" );
 					out.Integer( runner.teamNoDamage );

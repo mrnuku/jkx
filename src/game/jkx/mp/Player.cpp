@@ -5,6 +5,7 @@
 #include "../gamesys/Footstep.h"
 #include "../gamesys/Idle.h"
 #include "../movement/Gait.h"
+#include "../movement/Impact.h"
 #include "../gamesys/ForceBindings.h"
 #include "../force/Lightning.h"
 #include "../weapon/WeaponSaber.h"
@@ -1472,6 +1473,36 @@ void jkxMultiplayerPlayer::AdjustAngleForWallRun( idPhysics_Player &physics, use
 	}
 }
 
+static void ThrownHiltImpact( jkxMultiplayerPlayer &owner, idAnimatedEntity &hilt, const jkx::saberFlight_t &flight,
+							  int touched ) {
+	if ( touched < 0 || touched >= ENTITYNUM_WORLD ) {
+		return;
+	}
+	idEntity *other = gameLocal.entities[ touched ];
+	if ( !other || other == &owner || !other->fl.takedamage || other->GetInstance( ) != owner.GetInstance( ) ) {
+		return;
+	}
+	idVec3		direction = flight.velocity;
+	const float speed	  = direction.Normalize( );
+	idVec3		toward	  = other->IsType( idActor::Type ) ? jkx::OutcastActorOrigin( *static_cast<idActor *>( other ) )
+														   : other->GetPhysics( )->GetOrigin( );
+	if ( toward == vec3_origin ) {
+		toward = direction;
+	} else {
+		toward -= flight.position;
+		toward.Normalize( );
+	}
+	const idVec3 top  = other->GetPhysics( )->GetAbsBounds( )[ 1 ];
+	const bool water  = ( gameLocal.Contents( &owner, top, NULL, mat3_identity, MASK_WATER, other ) & MASK_WATER ) != 0;
+	const int  damage = jkx::SaberObjectImpact( jkx::GameVariant( owner.GetGameTitle( ), gameLocal.isMultiplayer ),
+												speed, direction * toward, water, touched );
+	if ( damage ) {
+		// DoImpact attributes MOD_CRUSH to the object itself, independent
+		// of the thrower's attack wound, saber parry and blade damage.
+		other->Damage( &hilt, &hilt, direction, "damage_hilt_crush_mp", damage, INVALID_JOINT );
+	}
+}
+
 // JK2MP saberFirstThrown and saberBackToOwner. The owned hilt is snapshot state,
 // never a client-spawned projectile. Returning blades pass through scenery.
 void jkxMultiplayerPlayer::RunSaberThrow( const usercmd_t &cmd ) {
@@ -1557,9 +1588,21 @@ void jkxMultiplayerPlayer::RunSaberThrow( const usercmd_t &cmd ) {
 		}
 		const int mask = gameLocal.isClient && now < predictedTurnTime ? MASK_SOLID : MASK_SHOT_BOUNDINGBOX;
 		gameLocal.TraceBounds( this, trace, flight.position, end, hull, mask, this );
+		const bool objectContact = trace.fraction < 1 && GetGameTitle( ) == jkx::GAME_JK2;
+		if ( objectContact && ( gameLocal.isClient ? now > predictedTurnTime : now >= saberAttackWound ) ) {
+			// A slice or parry at the previous origin calls thrownSaberTouch
+			// first and clears trDelta. G_RunObject then has no move to trace.
+			CheckThrownSaberDamage( ENTITYNUM_NONE, distance );
+			if ( flight.returning ) {
+				return;
+			}
+		}
 		flight.position = trace.endpos;
 		if ( trace.fraction < 1 ) {
 			touched = trace.c.entityNum;
+			if ( objectContact && gameLocal.isServer && weapon->GetWorldModel( ) ) {
+				ThrownHiltImpact( *this, *weapon->GetWorldModel( ), flight, touched );
+			}
 			if ( gameLocal.isClient && touched >= 0 && touched < MAX_CLIENTS ) {
 				predictedTurnTime	  = now;
 				predictedTurnPosition = trace.endpos;
