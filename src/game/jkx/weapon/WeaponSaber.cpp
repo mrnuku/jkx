@@ -16,6 +16,7 @@
 #include "LooseSaber.h"
 #include "../mp/Player.h"
 #include "../jk2mp/SaberAttack.h"
+#include "../jk3mp/SaberAttack.h"
 
 static idCVar saberStyle( "saberStyle", "2", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
 						  "JK2 saber stance: 1 fast, 2 medium, 3 strong", 1, 3 );
@@ -1565,7 +1566,8 @@ void jkxWeaponSaber::ReadHeldMove( jkxWeaponSaber *saber, const idBitMsgDelta &m
 						  saber->owner->entityNumber, snapshotTime, Max( gameLocal.time, gameLocal.realClientTime ),
 						  index, start, end, saber->saberMoves.Current( ), saber->saberMoves.StartTime( ) );
 	}
-	if ( locked || !saber || !saber->owner || index > jkx::LS_REFLECT_LL || style == 0 ) {
+	if ( locked || !saber || !saber->owner || style == 0 ||
+		 !jkx::HeldMoveAllowedMP( index, style, gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) ) {
 		return;
 	}
 	if ( saber->remoteWindupStart >= 0 && start == saber->remoteWindupStart && style == saber->moveStyle &&
@@ -2698,12 +2700,38 @@ static idPlayer *TraceSaberOpponent( idPlayer &player, float distance ) {
 	return hit && hit->IsType( idPlayer::Type ) ? static_cast<idPlayer *>( hit ) : NULL;
 }
 
+bool jkxWeaponSaber::PrepareDualJumpJK3MP( const idPhysics_Player &physics ) {
+	if ( flight != FLIGHT_HELD || !handMountReady || wfl.disabled || IsHidden( ) || !IsReady( ) || wsfl.lowerWeapon ||
+		 ignitionPose || !owner->spawnArgs.GetBool( "saber_active", "1" ) || !owner->spawnArgs.GetInt( "sab_mask2" ) ||
+		 gameLocal.time < owner->spawnArgs.GetInt( "saberPainUntil" ) ||
+		 gameLocal.time < owner->spawnArgs.GetInt( "saber_stagger_until" ) ||
+		 !jkx::SaberOffenseSupported( OffenseRank( ) ) ||
+		 !owner->GetAnimator( )->GetAnim( jkx::saberMoveData[ jkx::LS_JUMPATTACK_DUAL ].anim ) ) {
+		return false;
+	}
+	if ( !physics.HasWalkableSupport( ) ) {
+		const idVec3 origin = physics.GetOrigin( );
+		trace_t		 ground;
+		// PM_GroundDistance includes the 40-unit boundary.
+		gameLocal.TraceBounds( owner, ground, origin, origin + physics.GetGravityNormal( ) * 4096.0f,
+							   physics.GetBounds( ), MASK_SOLID, owner );
+		if ( ground.fraction * 4096.0f > 40.0f ) {
+			return false;
+		}
+	}
+	jumpAttackFrame = gameLocal.framenum;
+	return true;
+}
+
 const char *jkxWeaponSaber::SelectSpecial( int style, idVec3 &velocity ) const {
 	velocity.Zero( );
 	if ( owner->IsType( jkxMultiplayerPlayer::Type ) ) {
 		jkxMultiplayerPlayer &player  = *static_cast<jkxMultiplayerPlayer *>( owner );
 		const usercmd_t		 &cmd	  = player.usercmd;
 		const idVec3		  forward = idAngles( 0, player.viewAngles.yaw, 0 ).ToForward( );
+		if ( style == 6 && jumpAttackFrame == gameLocal.framenum ) {
+			return jkx::saberMoveData[ jkx::LS_JUMPATTACK_DUAL ].anim;
+		}
 		if ( saberMoves.Current( ) == jkx::LS_READY && !cmd.rightmove ) {
 			if ( cmd.forwardmove < 0 ) {
 				const bool				   crouch = player.IsCrouching( ) || cmd.upmove < 0;
@@ -2853,6 +2881,9 @@ bool jkxWeaponSaber::StartSpecial( const char *clip, const idVec3 &velocity, int
 		return false;
 	}
 	swing.Cancel( );
+	if ( move == jkx::LS_JUMPATTACK_DUAL && owner->IsType( jkxMultiplayerPlayer::Type ) ) {
+		static_cast<jkxMultiplayerPlayer *>( owner )->DrainDualJumpJK3MP( );
+	}
 	if ( move >= jkx::LS_DUAL_SPIN_PROTECT && move <= jkx::LS_A3_SPECIAL ) {
 		const int power = owner->spawnArgs.GetInt( "forcePower", "100" );
 		owner->spawnArgs.SetInt( "forcePower", power - jkx::SABER_KATA_COST );
