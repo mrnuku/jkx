@@ -13461,7 +13461,11 @@ void idPlayer::Move( void ) {
 					  ( movement.Academy( ) &&
 						( !CanUseJK2Force( this ) || jkxSaberMoveController::IsPaired( this ) || pfl.objectiveFailed ||
 						  influenceActive == INFLUENCE_LEVEL2 || legsAnim.Disabled( ) ) ) );
-	if ( interrupted && spawnArgs.FindKey( "wall_direction" ) ) {
+	// Do not retain a wall attachment when a script or water takes movement.
+	if ( movement.Academy( ) && spawnArgs.FindKey( "wall_direction" ) &&
+		 ( interrupted || noclip || spectating || health <= 0 || IsInVehicle( ) || physicsObj.OnLadder( ) ||
+		   physicsObj.GetWaterLevel( ) == WATERLEVEL_HEAD || !spawnArgs.GetInt( "force_jump_level" ) ||
+		   jkx::RageRecoveryActive( *this ) || spawnArgs.GetBool( "script_player_locked" ) ) ) {
 		spawnArgs.Delete( "wall_direction" );
 		spawnArgs.Delete( "jump_pose" );
 		spawnArgs.Delete( "jump_pose_end" );

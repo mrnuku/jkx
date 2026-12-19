@@ -52,9 +52,15 @@ const int PMF_ALL_TIMES			= (PMF_TIME_WATERJUMP|PMF_TIME_LAND|PMF_TIME_KNOCKBACK
 
 int c_pmove = 0;
 
-static bool StuckToWallJK3MP( idEntity *actor ) {
-	return gameLocal.isMultiplayer && actor && actor->IsType( jkxMultiplayerPlayer::Type ) &&
-		   static_cast<jkxMultiplayerPlayer *>( actor )->StuckToWall( );
+static bool StuckToWallJK3( idEntity *actor ) {
+	if ( !actor || actor->GetGameTitle( ) != jkx::GAME_JK3 ) {
+		return false;
+	}
+	if ( gameLocal.isMultiplayer ) {
+		return actor->IsType( jkxMultiplayerPlayer::Type ) &&
+			   static_cast<jkxMultiplayerPlayer *>( actor )->StuckToWall( );
+	}
+	return actor->spawnArgs.FindKey( "wall_direction" ) != NULL;
 }
 
 static bool MultiplayerMovement( const idEntity *actor ) {
@@ -427,7 +433,7 @@ bool idPhysics_Player::SlideMove( bool gravity, bool stepUp, bool stepDown, bool
 		if ( !stepped ) {
 			ReportTouch( trace );
 		}
-		if ( !gravity && !stepUp && StuckToWallJK3MP( self ) ) {
+		if ( !gravity && !stepUp && StuckToWallJK3( self ) ) {
 			// PM_ClipVelocity does not project the attached actor along the
 			// wall. The trace and its touch still belong to native movement.
 			break;
@@ -842,7 +848,7 @@ void idPhysics_Player::AirMove( void ) {
 	const float air = MultiplayerMovement( self ) ? jkx::AccelerationMP( true ) : Pm_AirAccelerate( );
 	idPhysics_Player::Accelerate( wishdir, wishspeed, campaign ? jkx::airAccelerate : air );
 
-	if ( StuckToWallJK3MP( self ) ) {
+	if ( StuckToWallJK3( self ) ) {
 		// PM_AirMove keeps command acceleration but suspends gravity.
 		idPhysics_Player::SlideMove( false, false, false, false );
 		return;
