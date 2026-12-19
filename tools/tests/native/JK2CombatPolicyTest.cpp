@@ -273,6 +273,16 @@ static_assert( !jkx::BotIsAChickenWuss( 40, 2, true, true, 64 ) );
 static_assert( jkx::BotIsAChickenWuss( 100, 2, false, false, 256 ) );
 static_assert( !jkx::BotIsAChickenWuss( 100, 1, false, true, 512 ) );
 static_assert( jkx::BotWeaponCanLead( 3 ) == 0 );
+#include "src/game/jkx/mp/ClientSound.h"
+static_assert( jkx::ClientSound( jkx::gameVariant_t::JK2SP, true, true, 101, 101, 100 ) == jkx::clientSound_t::NONE );
+static_assert( jkx::ClientSound( jkx::gameVariant_t::JK3SP, true, true, 101, 101, 100 ) == jkx::clientSound_t::NONE );
+static_assert( jkx::ClientSound( jkx::gameVariant_t::JK2MP, true, true, 101, 101, 100 ) == jkx::clientSound_t::FRY );
+static_assert( jkx::ClientSound( jkx::gameVariant_t::JK3MP, true, true, 101, 101, 100 ) == jkx::clientSound_t::HACK );
+static_assert( jkx::ClientSound( jkx::gameVariant_t::JK3MP, true, false, 101, 101, 100 ) == jkx::clientSound_t::HEAL );
+static_assert( jkx::ClientSound( jkx::gameVariant_t::JK3MP, true, false, 100, 101, 100 ) ==
+			   jkx::clientSound_t::SUPPLY );
+static_assert( jkx::ClientSound( jkx::gameVariant_t::JK3MP, true, false, 99, 100, 100 ) == jkx::clientSound_t::FRY );
+static_assert( jkx::ClientSound( jkx::gameVariant_t::JK3MP, false, false, 99, 100, 100 ) == jkx::clientSound_t::NONE );
 #include "src/game/jkx/mp/PlayerDefinition.h"
 #include "src/game/jkx/mp/ForceLoadout.h"
 #include "src/game/jkx/mp/Armor.h"
@@ -405,6 +415,20 @@ static_assert( jkx::ObjectiveState( 3, jkx::OBJECTIVE_FAIL ) == 5 );
 static_assert( jkx::ObjectiveState( 5, jkx::OBJECTIVE_SUCCEED_SILENT ) == 3 );
 static_assert( jkx::ObjectiveState( 4, jkx::OBJECTIVE_SUCCEED_SILENT ) == 2 );
 static_assert( jkx::ObjectiveState( 5, jkx::OBJECTIVE_SHOW ) == 1 );
+
+#include "src/game/jkx/movement/Water.h"
+static_assert( jkx::WaterEvents( jkx::gameVariant_t::JK2SP, 0, 3, true, 60000, false ).head == jkx::waterCue_t::NONE );
+static_assert( jkx::WaterEvents( jkx::gameVariant_t::JK2SP, 3, 0, false, 40000, false ).head ==
+			   jkx::waterCue_t::LEAVE );
+static_assert( jkx::WaterEvents( jkx::gameVariant_t::JK3SP, 3, 0, false, 40001, true ).surface ==
+			   jkx::waterCue_t::LEAVE );
+static_assert( jkx::WaterEvents( jkx::gameVariant_t::JK3SP, 3, 0, false, 40001, true ).head == jkx::waterCue_t::CLEAR );
+static_assert( !jkx::WaterEvents( jkx::gameVariant_t::JK2MP, 0, 3, false, 40001, false ).impactSplash );
+static_assert( jkx::WaterEvents( jkx::gameVariant_t::JK2MP, 3, 2, false, 0, false ).head == jkx::waterCue_t::CLEAR );
+static_assert( !jkx::WaterEvents( jkx::gameVariant_t::JK3MP, 0, 1, false, 40000, false ).impactSplash );
+static_assert( jkx::WaterEvents( jkx::gameVariant_t::JK3MP, 0, 1, false, 40001, false ).impactSplash );
+static_assert( !jkx::WaterEvents( jkx::gameVariant_t::JK3MP, 1, 3, false, 40001, false ).impactSplash );
+static_assert( jkx::WaterCue( jkx::waterCue_t::UNDER, true )[ 0 ] == 'm' );
 
 #include "src/game/jkx/jk3sp/vehicle/Movement.h"
 
