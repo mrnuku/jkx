@@ -196,6 +196,9 @@ def launch(args, role, options, commands):
     if getattr(args, "outcast_teams", False):
         settings.update(si_gameType="Team DM", win_noActivate=1, com_showFPS=1, com_showLightCount=1,
                         r_useLightGrid=1, net_clientServerTimeout=240, net_serverClientTimeout=240)
+    if getattr(args, "appearance_swap", False) and (role == "server" or not args.academy_spawn):
+        # Record actual gait contacts on the replacement body alongside its clock.
+        settings["developer"] = 1
     if args.hud_arena:
         settings.update(developer=1, r_useLightGrid=1)
     if args.hud:
@@ -1654,6 +1657,13 @@ def check_body_swap(data, peer, model):
     if not swaps or any(int(count) < 1 or bound != "1" or before != after
                         for count, bound, _, before, after in swaps):
         raise RuntimeError(f"Lost pose or weapon on {peer} after changing to {model}: {swaps}")
+    # Keep running across cold model loads. A stop during a hitch deliberately
+    # discards the old gait and cannot exercise continuing-track recovery.
+    if peer.parent.parent.parent.name == "client2":
+        contacts = re.findall(r"JKX_STEP time=(\d+) clip=BOTH_RUN2 cue=\S+ water=\d+ played=1 actor=player2\b", data)
+        if not contacts or len(contacts) != len(set(contacts)):
+            raise RuntimeError(f"Missing or duplicate local gait contacts on {peer}: {contacts}")
+        print("Owner gait contacts", contacts)
     print("Live body switch", peer, swaps)
 
 
@@ -1831,9 +1841,12 @@ def academy_spawn(args):
                 actions += 'set duelPump "exec duel_pump.cfg"\nvstr duelPump\n'
             if args.appearance_swap and i == 2:
                 actions = actions.replace('waitMsec 500\nset in_movementProbe ""',
-                                          f'waitMsec 180\nset model {models[1][0]}\nwaitMsec 320\nset in_movementProbe ""')
+                                          f'waitMsec 180\nset model {models[1][0]}\nwaitMsec 1000\nset in_movementProbe ""')
             if args.appearance_swap and i == 1:
                 actions += deferred_model_gate(game)
+            if args.appearance_swap:
+                # Academy clients already use all 64 startup command slots.
+                actions = "set developer 1\n" + actions
             (game / "academy_spawn.cfg").write_text(actions)
             equipment = (("single_2", "single_3", 3, 5), ("dual_1", "single_1", 2, 1),
                          ("tavion", "dual_2", 4, 5), ("SINGLE_9", "remove", 0, 3))
@@ -2718,7 +2731,7 @@ def run(args):
                 appearance = {"model": "kyle"}
                 (game / "actions.cfg").write_text(
                     'waitMsec 2000\necho PREDICT_START\nwaitMsec 3500\nset in_movementProbe _forward\n'
-                    'waitMsec 180\nset model Morgan/default_mp\nwaitMsec 320\nset in_movementProbe ""\n'
+                    'waitMsec 180\nset model Morgan/default_mp\nwaitMsec 1000\nset in_movementProbe ""\n'
                     'waitMsec 1800\necho PREDICT_END\n')
             if args.outcast_teams:
                 # The team selection must override both the FFA body and the opposite requested color.

@@ -367,6 +367,7 @@ static void ClearBodyShot( idDict &args ) {
 void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &angles ) {
 	CancelEvents( &EV_FallingToDeath );
 	ClearBodyShot( spawnArgs );
+	stepMotion = NULL;
 	jumpPose = jkx::jumpPoseMP_t( );
 	predictedBolts.Clear( );
 	teamPowerReady = 0;
@@ -695,6 +696,7 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	}
 	predicted.Read( msg );
 	if ( life != predicted.life || health <= 0 || spectating || predicted.rejected.jump ) {
+		stepMotion = NULL;
 		jumpPose = jkx::jumpPoseMP_t( );
 	}
 	if ( life != predicted.life || health <= 0 || spectating || ( IsLocalClient( ) && predicted.rejected.attack ) ) {
@@ -1628,6 +1630,7 @@ void jkxMultiplayerPlayer::LaunchSaberAttack( jkx::saberMoveName_t move, const i
 }
 
 bool jkxMultiplayerPlayer::ClientStale( ) {
+	stepMotion = NULL;
 	// Only the player leaving the snapshot retires its world effects. The
 	// view weapon may become stale independently while its owner is visible.
 	if ( !IsLocalClient( ) ) {
@@ -1638,6 +1641,47 @@ bool jkxMultiplayerPlayer::ClientStale( ) {
 		}
 	}
 	return idPlayer::ClientStale( );
+}
+
+void jkxMultiplayerPlayer::RecoverFootstep( ) {
+	const idAnimBlend *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS );
+	const idAnimBlend *full = animator.CurrentAnim( ANIMCHANNEL_ALL );
+	const idAnim	  *clip = legs->Anim( );
+	if ( health <= 0 || spectating || IsHidden( ) || gameLocal.inCinematic || !clip || !clip->HasFrameCommands( ) ||
+		 !clip->UsesAuthoredLoop( ) || legs->GetFinalWeight( ) <= 0.0f ||
+		 ( full->AnimNum( ) && full->GetWeight( gameLocal.time ) >= 1.0f ) ) {
+		stepMotion = NULL;
+		return;
+	}
+	const idMD5Anim *motion = clip->MD5Anim( 0 );
+	const int		 frame	= legs->GetFrameNumber( gameLocal.time ) - 1;
+	// A correction can skip entire prediction ticks. ServiceAnims already
+	// checked previousTime..time. Recover only the missing leg contact on the
+	// same cycle, never an old torso sound, script callback or weapon event.
+	if ( motion && stepMotion == motion && stepStart == legs->GetStartTime( ) && stepTime < gameLocal.previousTime &&
+		 gameLocal.time - stepTime < clip->Length( ) && frame != stepFrame &&
+		 spawnArgs.GetInt( "last_step_time", "-1" ) != gameLocal.time ) {
+		const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
+		if ( !academy && jkx::MissedLoopStepJK2MP( stepFrame, frame ) &&
+			 clip->FindFrameForFrameCommand( FC_FOOTSTEP, NULL ) >= 0 ) {
+			ProcessEvent( &EV_Footstep );
+		} else {
+			const jkx::frameCommandOwner_t steps = { false, false, false, true };
+			const int					   end	 = frame > stepFrame ? frame : clip->NumFrames( );
+			for ( int key = stepFrame + 1; key < end; ++key ) {
+				if ( jkx::CrossedStepMP( academy, stepFrame, frame, key ) ) {
+					clip->CallFrameCommands( this, key - 1, key, steps );
+					if ( spawnArgs.GetInt( "last_step_time", "-1" ) == gameLocal.time ) {
+						break;
+					}
+				}
+			}
+		}
+	}
+	stepMotion = motion;
+	stepStart  = legs->GetStartTime( );
+	stepFrame  = frame;
+	stepTime   = gameLocal.time;
 }
 
 void jkxMultiplayerPlayer::ClientPredictionThink( ) {
@@ -1655,6 +1699,9 @@ void jkxMultiplayerPlayer::ClientPredictionThink( ) {
 		legsAnim.Enable( 2 );
 	}
 	idPlayer::ClientPredictionThink( );
+	if ( gameLocal.isNewFrame ) {
+		RecoverFootstep( );
+	}
 	// Bind on the replayed transition tick so the outgoing windup and
 	// incoming cut share the same animation blend clock.
 	if ( !gameLocal.isNewFrame && !IsLocalClient( ) && health > 0 && !spectating && weapon &&

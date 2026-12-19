@@ -2,6 +2,24 @@
 #include "../jk2mp/Movement.h"
 
 namespace jkx {
+// CG_PlayerAnimEvents only recovers a crossed key within three samples of
+// either observed frame. On loop wrap it checks the tail of the old cycle.
+// CG_RunLerpFrame instead checks each forward crossing without that limit.
+// Frame numbers here are zero-based. The current frame had native dispatch.
+constexpr bool CrossedStepMP( bool academy, int previous, int current, int key ) {
+	if ( key <= previous || key == current ) {
+		return false;
+	}
+	if ( current < previous ) {
+		return academy && previous - current > 1 && key - previous <= 3;
+	}
+	return key < current && ( !academy || key - previous <= 3 || current - key <= 3 );
+}
+
+constexpr bool MissedLoopStepJK2MP( int previous, int current ) {
+	return previous > current && current > 1;
+}
+
 enum class forceHoldMP_t {
 	Grip,
 	Lightning,

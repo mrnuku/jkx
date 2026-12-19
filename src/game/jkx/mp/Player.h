@@ -297,6 +297,12 @@ private:
 	void AdjustAngleForWallRun( idPhysics_Player &physics, usercmd_t &cmd, bool pressed );
 	void StartJumpMove( jkx::jumpMove_t move );
 	jkx::jumpPoseMP_t jumpPose;
+	// Client presentation only. Compatible model swaps retain the underlying track.
+	const idMD5Anim *stepMotion = NULL;
+	int				 stepStart	= 0;
+	int				 stepFrame	= 0;
+	int				 stepTime	= 0;
+	void RecoverFootstep( );
 	bool SaberBusy( ) const;
 	void UseMedPack( );
 	void UseSentry( );

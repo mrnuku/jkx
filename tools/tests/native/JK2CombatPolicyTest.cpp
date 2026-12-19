@@ -501,6 +501,18 @@ static_assert( jkx::ForceHoldMP( true, true, true, 3 ) == jkx::forceHoldMP_t::Gr
 static_assert( jkx::ForceHoldMP( true, false, false, 3 ) == jkx::forceHoldMP_t::Lightning );
 static_assert( jkx::ForceHoldMP( true, false, true, 2 ) == jkx::forceHoldMP_t::Lightning );
 static_assert( jkx::ForceHoldMP( true, false, true, 3 ) == jkx::forceHoldMP_t::TwoHandedLightning );
+// FFA2: a cold model switch retained BOTH_RUN2, but the client advanced
+// from sample 8 to 20 without simulating sample 9 (heavy right foot).
+static_assert( jkx::CrossedStepMP( true, 7, 19, 8 ) );
+static_assert( jkx::CrossedStepMP( true, 7, 19, 10 ) );
+static_assert( !jkx::CrossedStepMP( true, 7, 19, 11 ) );
+static_assert( jkx::CrossedStepMP( true, 7, 19, 16 ) );
+static_assert( !jkx::CrossedStepMP( true, 7, 19, 19 ) );
+static_assert( !jkx::CrossedStepMP( true, 7, 19, 20 ) );
+static_assert( jkx::CrossedStepMP( true, 19, 1, 20 ) );
+static_assert( jkx::CrossedStepMP( false, 7, 19, 11 ) );
+static_assert( !jkx::CrossedStepMP( false, 19, 1, 20 ) );
+static_assert( jkx::MissedLoopStepJK2MP( 19, 2 ) && !jkx::MissedLoopStepJK2MP( 19, 1 ) );
 static_assert( !jkx::ChokeLegsMP( false, false ) );
 static_assert( !jkx::ChokeLegsMP( false, true ) );
 static_assert( !jkx::ChokeLegsMP( true, true ) );
