@@ -313,6 +313,14 @@ Use stable IDs from the [responsibility register](../../../tools/jkx/sourcemap/)
 
 ### Implementation checkpoints
 
+#### P6–P8 scope at `fc8c2e9a7`
+
+The twelve player responsibilities outside the P0–P5 lists have 24 applicable outcomes. Four are implemented, eleven partial and nine missing. Outcast MP has no automatic actor gaze and is excluded. Count each variant once per rule. Keep dependencies credited to their original batch.
+
+- P6 covers `player.command-sequence`, `player.campaign-userinfo`, `player.look`, `player.item-gaze`, `player.network-animation` and `player.network-pose`. Compare local campaign ownership with server, predicted and remote actor updates.
+- P7 covers `player.mp-runwalk-fix`, `player.campaign-model-swap`, `player.get-up`, `player.drag-target`, `player.limb-ik` and `player.monster-capture`. Check the actual holder and victim producers before attributing an arm or camera constraint.
+- P8 checks the combined build across both campaigns and both multiplayer variants. Retain the prior model replacement and recovery evidence separately from fresh qualification.
+
 #### P3–P5 scope at `df899b0de`
 
 Count one status key per applicable variant and responsibility. The starting register contains 93 implemented, 70 partial and 39 missing outcomes in these 57 responsibilities. Seven inactive cases are excluded. Compare the same keys through each batch. Retest P1 bounds and P2 holds when movement commands unlock their dependent branches. Keep their credit in the original group.
