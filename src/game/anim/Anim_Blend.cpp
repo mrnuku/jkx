@@ -4424,6 +4424,61 @@ idRenderModel *idAnimator::SetModel( const char *modelname ) {
 	return modelDef->ModelHandle();
 }
 
+void idAnimator::CaptureModelPose( modelPose_t &pose ) const {
+	for ( int channel = 0; channel < ANIM_NumAnimChannels; ++channel ) {
+		for ( int layer = 0; layer < ANIM_MaxAnimsPerChannel; ++layer ) {
+			pose[ channel ][ layer ] = channels[ channel ][ layer ];
+		}
+	}
+}
+
+int idAnimator::RestoreModelPose( const modelPose_t &pose ) {
+	if ( !modelDef ) {
+		return 0;
+	}
+	int restored = 0;
+	for ( int channel = 0; channel < ANIM_NumAnimChannels; ++channel ) {
+		for ( int layer = 0; layer < ANIM_MaxAnimsPerChannel; ++layer ) {
+			const idAnimBlend &source = pose[ channel ][ layer ];
+			const idAnim	  *clip	  = source.Anim( );
+			if ( !clip || !clip->NumAnims( ) ) {
+				continue;
+			}
+			// Indices are local to the model. Even identical names can refer to
+			// different motion, so match every synchronized track before copying.
+			const int index = modelDef->GetSpecificAnim( clip->FullName( ) );
+			if ( index <= 0 || index > INT16_MAX ) {
+				continue;
+			}
+			const idAnim *target = modelDef->GetAnim( index );
+			if ( !target || target->NumAnims( ) != clip->NumAnims( ) ) {
+				continue;
+			}
+			int track = 0;
+			while ( track < clip->NumAnims( ) && clip->MD5Anim( track ) == target->MD5Anim( track ) ) {
+				++track;
+			}
+			if ( track != clip->NumAnims( ) ) {
+				continue;
+			}
+			// Preserve the clock, blend weights and suppressed frame commands.
+			// Replaying PlayAnim would restart attacks and footstep events.
+			idAnimBlend &blend = channels[ channel ][ layer ];
+			blend			   = source;
+			blend.modelDef	   = modelDef;
+			blend.animNum	   = static_cast<short>( index );
+			++restored;
+		}
+	}
+	if ( restored ) {
+		ForceUpdate( );
+		if ( entity ) {
+			entity->BecomeActive( TH_ANIMATE );
+		}
+	}
+	return restored;
+}
+
 /*
 =====================
 idAnimator::Size

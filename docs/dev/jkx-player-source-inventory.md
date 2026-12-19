@@ -1766,3 +1766,7 @@ CG_RegisterClientModelname checks the humanoid library before accepting player m
 ### Scripted channel deadlines
 
 Raven Q3_SetAnimHoldTime and NPC_SetAnim track torso and leg timing independently. The converter emits lower clip requests and timed upper, lower or combined holds. JKX preserves an indefinite deadline, releases each timed channel separately and checks Academy locked poses before ScriptedBegin clears the old action. Native policy, Q3 BSP and Raven text fixtures passed. Simultaneous movement and animation ownership needs further qualification. Mixed SP control is exercised by TITLE_CHANNELS_OK and TITLE_LOCK_OK.
+
+### Live multiplayer swap
+
+A userinfo model change previously discarded active animation blends in FreeData. The shared MP player now restores matching names and synchronized MD5 sources with their existing clocks, weights and frame command guards. Explicit resets, dead players and spectators cannot transfer a pose. Native joint compatibility remains mandatory. The staged roster check verified 84 Outcast meshes and 367 samples, 138 Academy meshes and 436 samples, including 15 extra skins and access to 900 modular combinations. This is asset validation. The two-peer appearance-swap fixture separately checks hand binding and playback continuity.
