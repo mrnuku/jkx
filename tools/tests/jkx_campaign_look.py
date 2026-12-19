@@ -13,6 +13,11 @@ SCRIPT = """void lookStart() {
     $player1.setViewAngles('0 90 0');
     $player1.setLinearVelocity('0 0 0');
 }
+void blockSight() {
+    // A solid func_static blocks movement only. Add CONTENTS_OPAQUE for sight.
+    entity wall = sys.getEntity("barrier");
+    wall.setContents(3);
+}
 void lookSample() {
     entity item;
     entity enemy;
@@ -51,7 +56,7 @@ def run(q4, title):
     sample = ["waitMsec 1500", "testMission call lookSample", "wait 4"]
     commands += sample
     commands += [f'spawn func_static name barrier solid 1 angle 0 origin "{x + 25} {y + 76} {z + 45}" '
-                 'mins "-12 -3 -42" maxs "12 3 42"']
+                 'mins "-12 -3 -42" maxs "12 3 42"', "wait 4", "testMission call blockSight"]
     commands += sample
     actor = "academy_reborn" if academy else "reborn"
     commands += ["testWeaponScope weapon_saber",

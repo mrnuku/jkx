@@ -2344,3 +2344,19 @@ ClientUserinfoChanged in 85f5846 and d71d53e resets an invalid handicap to 100. 
 Outcast w_saber.c and Academy w_saber.c evaluate blade samples before the subsequent animation update. Q4 owns the joint clock and uses command-time reconstruction on replay. [WriteInitialDeathPose](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::WriteInitialDeathPose") preserves the selected clip and start time for late joiners. A separate nine-byte reliable event leaves the existing snapshot unchanged. Outcast can seek its fallback once if the health snapshot arrived first. Academy's optional g_armBreakage needs cumulative limb damage and replication. Raven updates the death pose before checking dismemberment while the shared JKX sweep keeps the pre-damage hit joint. Both remain combat dependencies. No claim of identical bolt timing.
 
 P8 checks on the linked 6DD9A0E65423 build passed both native fixtures. Pit and Yavin1b began with 17 health, with zero and 17 armor respectively. Raising the cap left current health intact, invalid settings reset to 100, and loading restored 41 health with a 63 cap. The Academy character swap preserved current health.
+
+### P8 campaign qualification
+
+Windows LLVM 23.1.7 Release, staged from the P6–P7 working tree committed through e606a6790. SHA-256 of both the linked and staged game module was 6DD9A0E65423D5C5CA4A363BAB1EF6245C62048C5B09749BA57D5244C51CAE11. The checks used isolated profiles, muted 720p clients and the secondary display. This is branch evidence, independent of the approved dashboard baseline.
+
+| Fixture | Recorded result |
+|---|---|
+| jkx_campaign_look on Pit and Yavin1b | Key → supply after the wall hid the key → enemy → clear. Relative yaw changed from −17.85 to +21.22 to +48.35 degrees. A solid-only Q4 hull permits sight. |
+| jkx_campaign_lean on Pit and Yavin1b | Both switches fired five times at 256 ms intervals. Academy held each dodge, then cleared both animation channels after interruption and release. |
+| jkx_campaign_grab | Outcast ignored the command on Academy actors. Academy retained the first target on failed lookup, replaced it, restored the second reciprocal pair after save/load and released on removal. This checks living ownership, not articulated corpse motion. |
+| jkx_characters --equipment | Yavin1b switched Twi'lek → human → Zabrak during saber → Bryar → saber changes. Both models and equipment resolved again after each pending switch. |
+| jkx_player_gait --stairs | Kejim Post passed the 90° and 180° ascents with maximum applied corrections of 1.42 and 1.28 units. |
+| jkx_mp_prediction | Before the separate blend review, two-client Academy runs with deliberately opposite client settings produced only gait 1 with the fix and gait 2 without it on authority, owner and observer. Outcast admitted three engage taunts, Academy two staff taunts, with recovery on all peers. |
+| Retail MP arenas | Imperial Labs clients and server agreed on Tavion red and Morgan blue, voices and 73-joint rigs. Academy FFA2 loaded 16 rendered pickup types and passed spawn and jump checks. |
+
+The native converter refreshed 22 animation outputs. The footstep inventory verified independent Outcast MP bindings. No campaign geometry or light grids changed.
