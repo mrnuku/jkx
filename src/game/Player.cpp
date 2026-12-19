@@ -52,6 +52,7 @@
 #include "jkx/ai/Jedi.h"
 #include "jkx/ai/Stormtrooper.h"
 #include "jkx/ai/AlertEvents.h"
+#include "jkx/mp/ClientSound.inl"
 #include "jkx/ai/GroundDroid.h"
 #include "jkx/ai/ImperialProbe.h"
 #include "jkx/ai/GalakMech.h"
@@ -2434,7 +2435,8 @@ void idPlayer::Init( void ) {
 	airPublishClock.Reset();
 	airless = false;
 
-// openQ4 BEGIN
+	jkx::SetClientSound( *this, false, false );
+	// openQ4 BEGIN
 	previousWaterLevel = WATERLEVEL_NONE;
 	previousWaterType = 0;
 	nextLiquidSurfaceSoundTime = 0;
@@ -11614,6 +11616,8 @@ void idPlayer::SetLiquidBubbles( bool active, const char *liquid ) {
 	}
 }
 
+#include "jkx/movement/Water.inl"
+
 /*
 ==============
 idPlayer::UpdateLiquid
@@ -11624,6 +11628,7 @@ UpdateAir, which owns the air reservoir shared with vacuum areas.
 */
 void idPlayer::UpdateLiquid( void ) {
 	if ( noclip || spectating ) {
+		jkx::SetClientSound( *this, false, false );
 		if ( previousWaterLevel == WATERLEVEL_HEAD ) {
 			SetLiquidBubbles( false, LiquidTypeSuffix( previousWaterType ) );
 		}
@@ -11664,7 +11669,15 @@ void idPlayer::UpdateLiquid( void ) {
 	splashOrigin.z += ( bounds[1].z - bounds[0].z ) * 0.5f;
 
 	static const int LIQUID_SURFACE_SOUND_DEBOUNCE_MSEC = 600;
-	if ( previousWaterLevel == WATERLEVEL_NONE && waterLevel != WATERLEVEL_NONE ) {
+	const bool		 retail								= GetGameTitle( ) != jkx::TITLE_UNSET;
+	if ( retail ) {
+		if ( previousWaterLevel != waterLevel ) {
+			const bool lowAir =
+				float( airTics ) * pm_waterAirTics.GetInteger( ) < 2.0f * USERCMD_HZ * pm_airTics.GetInteger( );
+			jkx::PlayerWaterEvents( *this, previousWaterLevel, waterLevel, waterType, viewAngles.yaw,
+									physicsObj.OnLadder( ), lowAir );
+		}
+	} else if ( previousWaterLevel == WATERLEVEL_NONE && waterLevel != WATERLEVEL_NONE ) {
 		if ( gameLocal.time >= nextLiquidSurfaceSoundTime ) {
 			PlayLiquidSound( va( "snd_enter_%s", enteredLiquid ), SND_CHANNEL_BODY );
 			nextLiquidSurfaceSoundTime = gameLocal.time + LIQUID_SURFACE_SOUND_DEBOUNCE_MSEC;
@@ -11679,10 +11692,14 @@ void idPlayer::UpdateLiquid( void ) {
 	}
 
 	if ( previousWaterLevel != WATERLEVEL_HEAD && waterLevel == WATERLEVEL_HEAD ) {
-		PlayLiquidSound( va( "snd_under_%s", enteredLiquid ), SND_CHANNEL_BODY );
+		if ( !retail ) {
+			PlayLiquidSound( va( "snd_under_%s", enteredLiquid ), SND_CHANNEL_BODY );
+		}
 		SetLiquidBubbles( true, enteredLiquid );
 	} else if ( previousWaterLevel == WATERLEVEL_HEAD && waterLevel != WATERLEVEL_HEAD ) {
-		PlayLiquidSound( va( "snd_clear_%s", leftLiquid ), SND_CHANNEL_BODY );
+		if ( !retail ) {
+			PlayLiquidSound( va( "snd_clear_%s", leftLiquid ), SND_CHANNEL_BODY );
+		}
 		SetLiquidBubbles( false, leftLiquid );
 	}
 
@@ -11694,6 +11711,8 @@ void idPlayer::UpdateLiquid( void ) {
 
 	previousWaterLevel = waterLevel;
 	previousWaterType = waterType;
+	jkx::SetClientSound( *this, true,
+						 waterLevel != WATERLEVEL_NONE && ( waterType & ( CONTENTS_LAVA | CONTENTS_SLIME ) ) );
 
 	// lava and slime burn at any depth, scaled by how much of the player is submerged, exactly as
 	// Quake 3's "30 * waterlevel" and "10 * waterlevel" do

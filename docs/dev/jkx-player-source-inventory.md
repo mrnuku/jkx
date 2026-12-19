@@ -2246,3 +2246,7 @@ Both campaign titles select standing stances using the equipped ankle bindings. 
 Academy SP TorsoAgainstWindTest at bg_panimate.cpp 4498 through 4527 needs an outdoor gust over 1000, facing dot over 0.65, an eligible actor and an exception for t2_wedge. OpenJK retains those gates. Jaden has BOTH_WIND starting at 20973. Missing world weather sources, CS_WORLD_FX zones and the R_IsOutside cache block the pose and its related acceleration branch. Vegetation wind and AddWindImpulse have no gameplay exposure query.
 
 The character inventory fixture passed against the installed game. It now checks 30 Outcast and 60 Academy slope bindings per respective library and verifies their animation files. This is binding evidence only.
+
+### Depth transitions and hazard loops
+
+Depth transitions are evaluated once, with separate surface and head cues. Campaign ladders suppress feedback and Academy MP also tests the entry speed for a splash. The MP server selects one loop per player, preferring Academy interactions to hazard damage. PM_WaterEvents can emit both clearance and exit on a single depth change. Native bubbles and air supply remain separate. The authority broadcasts changes on the ambient channel and clears it on spectator entry, noclip or reset. Late joins during an active loop remain unverified. Academy Siege does not yet publish the hack, healing or supply deadlines. Decision fixtures cover the priority order independently of those producers.
