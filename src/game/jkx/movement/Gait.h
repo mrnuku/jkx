@@ -66,8 +66,16 @@ inline const char *SaberGaitJK3( int style, bool running, bool backward ) {
 	return style == 6 ? "BOTH_WALK_DUAL" : style == 7 ? "BOTH_WALK_STAFF" : "BOTH_WALK2";
 }
 
-// PM_Footsteps. Keep OpenJK's g_fixRunWalkAnims default: a stored
-// saber style does not select staff or dual locomotion for a blaster.
+// Raven PM_Footsteps follows stored blade state even after switching
+// to a gun. OpenJK's fix gates all four directions on WP_SABER, with
+// its separate WP_MELEE forward-walk exception retained in legacy mode.
+constexpr bool UseSaberGaitJK3MP( bool fixed, bool saber, bool melee, bool running, bool backward ) {
+	if ( !running && !backward && melee ) {
+		return false;
+	}
+	return saber || !fixed;
+}
+
 inline const char *WeaponGait( gameVariant_t variant, bool lit, int style, bool running, bool backward,
 							   bool npc = false, bool speed = false, bool second = true ) {
 	if ( lit && ( variant == gameVariant_t::JK3SP || variant == gameVariant_t::JK3MP ) ) {

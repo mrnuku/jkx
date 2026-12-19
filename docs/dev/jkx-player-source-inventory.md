@@ -2300,3 +2300,11 @@ Release build at `de385948f`, LLVM 23.1.7. SHA-256 `3A37B0B715CF29D37EEBFC71EAB7
 - All 27 Pit cases and 34 standard Academy cases passed. High and early Pit shelves put the right foot over support and the left over the drop. Both reached LEGS_S1_RUP5, then BOTH_STAND1 after stepping onto flat support. Academy sampled 31.4, 95.0, 189.2 and 378.8 units of rise at ranks zero through three. All six Jaden bodies completed their right flip. A reload preserved the active rebound deadline and energy.
 - Both campaigns produced five switch activations 256 ms apart. The rocket officer reached Z1122 in a run with 97 airborne samples above Z920. Its five height decisions include descent, so the fixture measures lift during combat rather than demanding a high endpoint. The officer reduced health from 500 to 264 and the grounded trooper from 500 to 260.
 - The two MP roll fixtures returned 1020 ms on server, owner and observer. The Outcast contact produced a kick and the Academy contact an ordinary jump. Academy front wall and left rebound matched across authority and owner. Outcast right and Academy left wall runs and dismounts matched through 1031 and 857 replayed samples respectively. The dedicated hazard selector has native decision coverage only. No live Siege dispenser, weather reaction, projectile crush or soft-terrain mark is claimed.
+
+### Academy MP run and walk selection
+
+`player.mp-runwalk-fix.mp.1` · Raven d71d53e lets a stored saber style influence gun locomotion in PM_Footsteps. OpenJK 14cea1563 separates forward melee walking and 1e8a7998c adds the synchronized correction. The switch is absent in both SP variants and Outcast MP.
+
+[BodyLegClip](../../src/game/jkx/gamesys/PlayerAnimation.inl "idPlayer::BodyLegClip") uses [UseSaberGaitJK3MP](../../src/game/jkx/movement/Gait.h "UseSaberGaitJK3MP") for Academy MP only. Native network cvars deliver g_fixRunWalkAnims at join and on edits. The default retains the previous equipped-saber check. Legacy mode also admits a gun with stored active blade state. The shared stride, touchdown and saber gait consumers keep their existing direction and clip availability checks. No snapshot or save fields change.
+
+Release compilation passed. Four directional fixed and legacy cases and an FFA2 owner and observer check are queued for P8.
