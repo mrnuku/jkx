@@ -4071,7 +4071,7 @@ void idPlayer::SpawnToPoint( const idVec3 &spawn_origin, const idAngles &spawn_a
 // RAVEN END
 	} else {
 		spec_origin = spawn_origin;
-		spec_origin[ 2 ] += pm_normalheight.GetFloat();
+		spec_origin[ 2 ] += MovementHullHeight( false );
 		spec_origin[ 2 ] += SPECTATE_RAISE;
 		SetOrigin( spec_origin );
 	}
@@ -9436,11 +9436,11 @@ void idPlayer::SpectateFreeFly( bool force ) {
 		spectator = entityNumber;
 		if ( player && player != this && !player->spectating && !player->IsInTeleport() ) {
 			newOrig = player->GetPhysics()->GetOrigin();
-			if ( player->physicsObj.IsCrouching() ) {
-				newOrig[ 2 ] += pm_crouchviewheight.GetFloat();
-			} else {
-				newOrig[ 2 ] += pm_normalviewheight.GetFloat();
-			}
+			// Raven's spectator view adds the eye height to the player origin.
+			// Q4's free camera has no eye offset, so include it before tracing the lift.
+			const bool	crouched = player->physicsObj.IsCrouching( );
+			const float eye		 = MovementViewHeight( crouched );
+			newOrig[ 2 ] += eye;
 			newOrig[ 2 ] += SPECTATE_RAISE;
 			idBounds b = idBounds( vec3_origin ).Expand( pm_spectatebbox.GetFloat() * 0.5f );
 			idVec3 start = player->GetPhysics()->GetOrigin();
@@ -9451,6 +9451,10 @@ void idPlayer::SpectateFreeFly( bool force ) {
 // ddynerman: multiple clip worlds
 			gameLocal.TraceBounds( player, t, start, newOrig, b, MASK_PLAYERSOLID, player );
 // RAVEN END
+			if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+				gameLocal.Printf( "JKX_FREEFLY slot=%d target=%d crouched=%d eye=%.0f fraction=%.3f\n", entityNumber,
+								  player->entityNumber, int( crouched ), eye, t.fraction );
+			}
 			newOrig.Lerp( start, newOrig, t.fraction );
 			SetOrigin( newOrig );
 			idAngles angle = player->viewAngles;
@@ -9460,7 +9464,7 @@ void idPlayer::SpectateFreeFly( bool force ) {
 			if( !SelectSpawnPoint( spawn_origin, spawn_angles ) ) {
 				return;
 			}
-			spawn_origin[ 2 ] += pm_normalviewheight.GetFloat();
+			spawn_origin[ 2 ] += MovementViewHeight( false );
 			spawn_origin[ 2 ] += SPECTATE_RAISE;
 			SetOrigin( spawn_origin );
 			SetViewAngles( spawn_angles );
