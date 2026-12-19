@@ -7787,6 +7787,9 @@ void idGameLocal::UnregisterEntity( idEntity *ent ) {
 	}
 
 	if ( ( ent->entityNumber != ENTITYNUM_NONE || ent == entities[ ENTITYNUM_NONE ] ) && ( entities[ ent->entityNumber ] == ent ) ) {
+		if ( GameState( ) == GAMESTATE_ACTIVE && CampaignTitle( ) != jkx::TITLE_UNSET ) {
+			idThread::FreeActorCallbacks( ent );
+		}
 		ent->spawnNode.Remove();
 		entities[ ent->entityNumber ] = NULL;
 		spawnIds[ ent->entityNumber ] = -1;

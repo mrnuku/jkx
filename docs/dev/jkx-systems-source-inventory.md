@@ -851,3 +851,7 @@ Release compiled. Queue `jkx_task_restore.py` on Pit and Yavin1b. Verify an inde
 ### Manual save gates
 
 Both Raven releases (85f5846 and d71d53e) check GameAllowedToSaveHere for manual saves in server/sv_savegame.cpp. SG_WriteSavegame bypasses this check for autosaves. The live EV_Player_GuiltDeath event now supplies the countdown state before session delivery. The session removes this query flag from travel and save data. Only ST_AUTO bypasses the camera and countdown gates. Real objective failure still occurs at the delayed death. Source and Release compilation reviewed. The Pit ally-guilt fixture checks the manual rejection and autosave continuation.
+
+### Receiver lifetime
+
+G_FreeEntity in Raven 85f5846 and d71d53e frees the actor's sequencer. Before reusing a slot JKX now cancels the receiver's suspended callbacks, including nested work, and wakes other receivers waiting on the removed mover. A self-INSERT yields at AFFECT until the child's return, following CSequencer::Affect. Existing cinematic cancellation and FLUSH share the single-removal guard. MP unregister behavior is unchanged. Release compiled. The two-title task fixture records insert order and cancellation across reload.
