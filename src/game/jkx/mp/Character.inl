@@ -37,17 +37,22 @@ static bool PlayerAppearanceJK3MP( const idDict &info, const char *teamSkin, idS
 	const int	slash	   = request.Find( '/' );
 	const idStr family	   = slash < 0 ? request : request.Left( slash );
 	idStr		part	   = slash < 0 ? "default" : request.c_str( ) + slash + 1;
+	if ( part == "menu" ) {
+		return false;
+	}
 	const char *partsModel = choices->GetString( family + "/parts" );
 	if ( *partsModel ) {
-		if ( part == "default" ) {
-			part = "model_default_model_default_model_default";
-		} else if ( part.Icmpn( "head_", 5 ) || part.Find( "|torso_" ) < 0 || part.Find( "|lower_" ) < 0 ||
-					strspn( part, "abcdefghijklmnopqrstuvwxyz0123456789_|" ) != size_t( part.Length( ) ) ||
-					part.Find( '|', part.Find( '|' ) + 1 ) != part.Last( '|' ) ) {
-			return false;
+		if ( !part.Icmpn( "head_", 5 ) && part.Find( "|torso_" ) >= 0 && part.Find( "|lower_" ) >= 0 &&
+			 strspn( part, "abcdefghijklmnopqrstuvwxyz0123456789_|" ) == size_t( part.Length( ) ) &&
+			 part.Find( '|', part.Find( '|' ) + 1 ) == part.Last( '|' ) ) {
+			part.Replace( "|", "_" );
+			skin = declManager->FindSkin( "jk3/" + family + "/" + part, false );
 		}
-		part.Replace( "|", "_" );
-		skin = declManager->FindSkin( "jk3/" + family + "/" + part, false );
+		// CG_RegisterClientModelname retries the same model's default skin.
+		// All six retail Jedi siege skins are byte-identical to their defaults.
+		if ( !skin ) {
+			skin = declManager->FindSkin( "jk3/" + family + "/model_default_model_default_model_default", false );
+		}
 		if ( !skin ) {
 			return false;
 		}
@@ -55,6 +60,9 @@ static bool PlayerAppearanceJK3MP( const idDict &info, const char *teamSkin, idS
 		tint = PlayerTintJK3MP( info, teamSkin );
 	} else {
 		const char *model = choices->GetString( family + "/" + part );
+		if ( !*model ) {
+			model = choices->GetString( family + "/default" );
+		}
 		if ( !*model ) {
 			return false;
 		}
@@ -76,7 +84,7 @@ static idStr PlayerBodyMP( const char *request, const char *&skin ) {
 			skin = "red";
 		} else if ( !idStr::Icmp( suffix, "/blue" ) ) {
 			skin = "blue";
-		} else if ( idStr::Icmp( suffix, "/default" ) ) {
+		} else if ( ( !academy && idStr::Icmp( suffix, "/default" ) ) || !idStr::Icmp( suffix, "/menu" ) ) {
 			return jkxBot::PlayerDefinition( fallback );
 		}
 		model.CapLength( slash );
@@ -100,6 +108,41 @@ static idStr PlayerBodyMP( const char *request, const char *&skin ) {
 	}
 	skin = NULL;
 	return jkxBot::PlayerDefinition( fallback );
+}
+
+static const idDeclModelDef *PlayerRigMP( const idDeclModelDef &current, const char *name, bool academy ) {
+	const idDeclModelDef *next =
+		static_cast<const idDeclModelDef *>( declManager->FindType( DECL_MODELDEF, name, false ) );
+	if ( !next || !next->ModelHandle( ) || current.NumJoints( ) != next->NumJoints( ) ||
+		 jkx::IncompatibleJoint( current, *next ) >= 0 ) {
+		return NULL;
+	}
+	// CG_RegisterClientModelname needs both hands and the lumbar footstep
+	// reference. Outcast's exported rig has a left hand but no second hilt tag.
+	const char *bones[] = { "model_root",
+							"upper_lumbar",
+							"cranium",
+							"Motion",
+							"lower_lumbar",
+							"rhang_tag_bone",
+							academy ? "lhang_tag_bone" : "lhand" };
+	for ( const char *bone : bones ) {
+		if ( !next->FindJoint( bone ) ) {
+			gameLocal.Warning( "Multiplayer model %s lacks %s", name, bone );
+			return NULL;
+		}
+	}
+	// Check the converted player's actual clips. GetAnim(name) can consume
+	// a random draw when several aliases share a name.
+	const char *clips[] = { "BOTH_STAND1", "BOTH_STAND2",	"BOTH_RUN1",
+							"BOTH_WALK1",  "BOTH_A1_T__B_", academy ? "death" : "BOTH_DEATH1" };
+	for ( const char *clip : clips ) {
+		if ( !next->GetAnim( next->GetSpecificAnim( clip ) ) ) {
+			gameLocal.Warning( "Multiplayer model %s lacks %s", name, clip );
+			return NULL;
+		}
+	}
+	return next;
 }
 
 void jkxMultiplayerPlayer::SetupGameModelMP( ) {
@@ -151,26 +194,30 @@ void jkxMultiplayerPlayer::SetupGameModelMP( ) {
 		}
 		voiceName = "voice_" + body;
 	}
-	const bool	  changeModel = idStr::Icmp( current->GetName( ), name ) != 0;
 	const idDict *voice		  = gameLocal.FindEntityDefDict( voiceName, false );
 	idVec3		  currentTint;
 	GetColor( currentTint );
-	if ( !changeModel && voice && !idStr::Icmp( voice->GetString( "snd_death" ), spawnArgs.GetString( "snd_death" ) ) &&
+	if ( !idStr::Icmp( current->GetName( ), name ) && voice &&
+		 !idStr::Icmp( voice->GetString( "snd_death" ), spawnArgs.GetString( "snd_death" ) ) &&
 		 ( !parts || ( GetSkin( ) == parts && currentTint == tint ) ) ) {
 		return;
 	}
-	const idDeclModelDef *next =
-		static_cast<const idDeclModelDef *>( declManager->FindType( DECL_MODELDEF, name, false ) );
-	if ( !voice || !next || !next->ModelHandle( ) || current->NumJoints( ) != next->NumJoints( ) ) {
-		gameLocal.Warning( "Incomplete multiplayer model %s", name.c_str( ) );
-		return;
+	const idDeclModelDef *next = PlayerRigMP( *current, name, academy );
+	if ( !voice || !next ) {
+		// Retry once, preserving team identity. Never tear down a working
+		// animator if the fallback assets themselves are unavailable.
+		gameLocal.Warning( "Unsupported multiplayer model %s, retrying Kyle", name.c_str( ) );
+		name  = idStr( academy ? "mp3bot_kyle_" : "mpbot_kyle_" ) + ( teamSkin ? teamSkin : "default" ) + "_model";
+		voice = gameLocal.FindEntityDefDict( academy ? "voice_player_bot_jk3_Kyle_Katarn" : "voice_player_bot_Kyle",
+											 false );
+		next  = PlayerRigMP( *current, name, academy );
+		if ( !voice || !next ) {
+			return;
+		}
+		parts = NULL;
+		tint.Set( 1, 1, 1 );
 	}
-	const int joint = jkx::IncompatibleJoint( *current, *next );
-	if ( joint >= 0 ) {
-		gameLocal.Warning( "Incompatible multiplayer model %s at joint %d", name.c_str( ), joint );
-		return;
-	}
-	if ( changeModel ) {
+	if ( idStr::Icmp( current->GetName( ), name ) ) {
 		spawnArgs.Set( "model", name );
 		SetModel( name );
 	}

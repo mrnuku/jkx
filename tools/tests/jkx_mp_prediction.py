@@ -1638,6 +1638,11 @@ def academy_spawn(args):
                       ("lando/default", "lando", "human_lando"),
                       ("imperial/officer", "imperial", "human_imperial"),
                       ("jedi_hm/head_a1|torso_a1|lower_a1", "jedi_hm", "human_jedi_hm"))
+        if args.academy_fallback:
+            models = (("jedi_tf/head_missing|torso_a1|lower_a1", "jedi_tf", "human_jedi_tf"),
+                      ("lando/menu", "kyle", "Kyle_Katarn"),
+                      ("imperial/missing", "imperial", "Imperial_Officer"),
+                      ("jedi_hm/siege", "jedi_hm", "human_jedi_hm"))
         for i in range(1, args.clients + 1):
             role = f"client{i}"
             game = OUT / role / "jkx"
@@ -1696,12 +1701,14 @@ def academy_spawn(args):
                         skin = ("red", "blue")[slot % 2]
                     elif args.academy_skins and slot < 2:
                         skin = ("blue", "red")[slot]
-                    elif args.academy_appearances:
+                    elif args.academy_appearances and not args.academy_fallback:
                         skin = request.split("/")[1]
                     body = f"mp3bot_{model}_{skin}_model"
-                    if args.academy_appearances and "|" in request:
+                    if args.academy_appearances and model.startswith("jedi_"):
                         body = f"{model}_model"
                         expected_skin = f"jk3/{request.replace('|', '_')}"
+                        if args.academy_fallback:
+                            expected_skin = f"jk3/{model}/model_default_model_default_model_default"
                         tint = ("16 24 160" if slot == 0 else "255 255 255")
                         if args.academy_teams:
                             tint = ("255 0 0", "0 0 255")[slot % 2]
@@ -3910,6 +3917,8 @@ if __name__ == "__main__":
     parser.add_argument("--academy-skins", action="store_true", help="Request red and blue Academy roster skins")
     parser.add_argument("--academy-appearances", action="store_true",
                         help="Check modular Jedi, tint, non-roster bodies and alternate skins on FFA2")
+    parser.add_argument("--academy-fallback", action="store_true",
+                        help="Check rejected menu skins, absent parts and Jedi siege defaults on FFA2")
     parser.add_argument("--academy-models", action="store_true")
     parser.add_argument("--academy-hilts", action="store_true")
     scenario.add_argument("--academy-stores", action="store_true")
@@ -3945,6 +3954,8 @@ if __name__ == "__main__":
     if args.academy_melee and (args.academy_spawn != "ffa2" or args.academy_combat or args.academy_teams
                                or args.academy_hilts or args.academy_restrictions):
         parser.error("--academy-melee requires ordinary FFA2 starts")
+    if args.academy_fallback:
+        args.academy_appearances = True
     if args.academy_appearances and args.academy_skins:
         parser.error("Choose either --academy-appearances or --academy-skins")
     if args.academy_skins or args.academy_appearances:

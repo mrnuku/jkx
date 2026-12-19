@@ -113,8 +113,22 @@ def main():
     stems.extend(extra)
     files.add(team_models)
     bank = generated(f"jkx/models/{title}/{player}.q3anims").read_bytes()
+    def joints(path):
+        return re.findall(r'^"([^"]+)" (-?\d+) \(', path.read_text(), re.M)
+
+    reference = joints(generated(f"jkx/models/{title}/{player}.md5mesh"))
+    required = {"model_root", "cranium", "upper_lumbar", "lower_lumbar", "Motion", "rhang_tag_bone",
+                "lhang_tag_bone" if academy else "lhand"}
+    if not required.issubset({name for name, _ in reference}):
+        raise ValueError(f"{title} player lacks required humanoid joints")
+    if academy:
+        for family in parts:
+            if joints(runtime / f"jkx/models/jk3/{family}.md5mesh") != reference:
+                raise ValueError(f"Incompatible modular player rig for {family}")
     for stem in stems:
         mesh = Path(f"jkx/models/{title}/{stem}.md5mesh")
+        if joints(generated(mesh)) != reference:
+            raise ValueError(f"Incompatible player rig for {stem}")
         binding = mesh.with_suffix(".q3anims")
         if generated(binding).read_bytes() != bank:
             raise ValueError(f"{stem} requires different player animation bindings")
