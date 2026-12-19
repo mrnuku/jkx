@@ -46,7 +46,7 @@ static void JetEffect( jkxStormtrooper &actor, const char *tag, bool debug ) {
 
 // Raven AI_RocketTrooper.cpp. Jet ownership is independent of AI path ownership.
 bool jkxStormtrooper::FlyStartJK3( int duration ) {
-	if ( gameLocal.time < spawnArgs.GetInt( "jetRecharge" ) || move.moveType == MOVETYPE_FLY ) {
+	if ( !jkx::TimerDone( spawnArgs, "jetRecharge", gameLocal.time ) || move.moveType == MOVETYPE_FLY ) {
 		return false;
 	}
 	const idVec3 origin = physicsObj.GetOrigin( );
@@ -97,7 +97,7 @@ void jkxStormtrooper::AdjustFlySpeed( idVec3 &velocity ) {
 	}
 	const idVec3 delta = enemy.lastKnownPosition - physicsObj.GetOrigin( );
 	if ( idStr::Icmp( spawnArgs.GetString( "npc_class" ), "rockettrooper" ) ) {
-		if ( gameLocal.time >= spawnArgs.GetInt( "heightChange" ) ) {
+		if ( jkx::TimerDone( spawnArgs, "heightChange", gameLocal.time ) ) {
 			const int height = int( enemy.ent->GetPhysics( )->GetBounds( )[ 1 ].z );
 			spawnArgs.SetInt( "hoverOffset", DecisionDelay( height / 2, height + 8 ) );
 			spawnArgs.SetInt( "heightChange", gameLocal.time + DecisionDelay( 1000, 3000 ) );
@@ -132,7 +132,7 @@ void jkxStormtrooper::AdjustFlySpeed( idVec3 &velocity ) {
 							  enemy.lastKnownPosition.z, height );
 		}
 	}
-	if ( gameLocal.time >= spawnArgs.GetInt( "heightChange" ) ) {
+	if ( jkx::TimerDone( spawnArgs, "heightChange", gameLocal.time ) ) {
 		spawnArgs.SetInt( "heightChange", gameLocal.time + DecisionDelay( 1000, 3000 ) );
 		const float halfHeight = enemy.ent->GetPhysics( )->GetBounds( )[ 1 ].z * 0.5f;
 		const float diff =
@@ -192,7 +192,7 @@ void jkxStormtrooper::AdjustFlySpeed( idVec3 &velocity ) {
 		if ( advance && distance < 256 + gameLocal.random.RandomFloat( ) * 2840 ) {
 			velocity += forward * speed;
 		} else if ( distance < gameLocal.random.RandomFloat( ) * 128 ) {
-			const bool backing	= gameLocal.time < spawnArgs.GetInt( "backoffTime" );
+			const bool backing	= !jkx::TimerDone( spawnArgs, "backoffTime", gameLocal.time );
 			const int  previous = spawnArgs.GetInt( "jetBackoffDelay" );
 			const int  roll = health > 50 && !backing && !previous ? DecisionDelay( 0, 10 + 20 * ( 2 - skill ) ) : 0;
 			delay			= jkx::RocketBackoffDelay( health, backing, previous, roll );

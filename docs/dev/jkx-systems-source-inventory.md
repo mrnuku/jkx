@@ -869,3 +869,9 @@ Both versions of CG_WriteTheEvilCGHackStuff preserve Force and inventory selecti
 On Pit and Yavin1b, staged F0F00F178F80 restored the correct player stamp after an intervening change. Each restored receiver completed its surviving nested join, inserted callbacks in return order, the delayed event, voice wait and active 59-unit ROFF once. No cancelled child resumed. Removing a receiver released its independent observer. Dynamic receivers require sys.getEntity lookup after spawn. This checks scheduling, not audible playback.
 
 Luke intercepted most shots in the first save-gate run. The dedicated guilt fixture now delivers confirmed player hits through normal damage dispatch. The separate ally-turn fixture retains real E-11 fire. The first confirmed-hit run rejected all four forbidden saves and restored the automatic one. The exit probe itself was still pending at save and repeated on load. The fixture now yields before saving. A clean rerun remains due.
+
+### Named actor deadlines
+
+Raven 85f5846 and d71d53e G_Timer.cpp and OpenJK retain a live timer on its final millisecond. Both campaigns now apply that rule to trooper posture, blocked fire, chatter, droid attack and infantry aim. NPC_AimAdjust starts a missing timer without improving aim. Academy applies the same test to Boba's attack and jetpack decisions, rocket flight, troop spacing and Howler gait. Pain clears the old Howler stance when choosing pursuit or retreat. These changes leave native fire delays, flight time and physics clocks independent.
+
+The Release build passed. An earlier Yavin1b run reached three, two, one and zero living Howlers. That observation covers encounter progress only. Exact equality and missing names are deterministic policy checks.

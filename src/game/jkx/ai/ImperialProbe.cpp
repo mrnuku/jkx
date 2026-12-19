@@ -1,4 +1,5 @@
 #include "../../Game_local.h"
+#include "../gamesys/Timer.h"
 #include "../../Projectile.h"
 #include "ImperialProbe.h"
 #include "ProbeFlight.h"
@@ -167,8 +168,10 @@ bool jkxImperialProbe::UsesProbeBehavior( ) const {
 }
 
 void jkxImperialProbe::Chatter( bool engaged ) {
-	if ( combat.fl.noChatter || gameLocal.time < spawnArgs.GetInt( "probe_chatter_at" ) ||
-		 ( engaged && gameLocal.time < spawnArgs.GetInt( "angerNoise" ) ) ) {
+	// Raven's patrolNoise runs in both states. In combat, wait for the
+	// acquisition cry to finish before drawing the next chatter sample.
+	if ( combat.fl.noChatter || !jkx::TimerDone( spawnArgs, "probe_chatter_at", gameLocal.time ) ||
+		 ( engaged && !jkx::TimerDone( spawnArgs, "angerNoise", gameLocal.time ) ) ) {
 		return;
 	}
 	StartSound( va( "snd_probe_talk%d", 1 + gameLocal.random.RandomInt( 3 ) ), SND_CHANNEL_VOICE, 0, false, NULL );
@@ -318,7 +321,8 @@ void jkxImperialProbe::ThinkNPC( ) {
 		const int  skill   = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
 		if ( jk2::ProbeMayShoot( visible, chase ) ) {
 			TurnToward( target->GetPhysics( )->GetOrigin( ) );
-			if ( !spawnArgs.GetBool( "no_ranged_fire" ) && gameLocal.time >= spawnArgs.GetInt( "attackDelay" ) ) {
+			if ( !spawnArgs.GetBool( "no_ranged_fire" ) &&
+				 jkx::TimerDone( spawnArgs, "attackDelay", gameLocal.time ) ) {
 				const int minimum = jk2::ProbeDelayMinimum( skill );
 				const int maximum = jk2::ProbeDelayMaximum( skill );
 				spawnArgs.SetInt( "attackDelay",
