@@ -12904,7 +12904,7 @@ void idPlayer::HandleObjectiveInput() {
 idPlayer::EvaluateControls
 ==============
 */
-void idPlayer::EvaluateControls( void ) {
+void idPlayer::EvaluateControls( int campaignLimit ) {
 	// check for respawning
 	if ( pfl.dead || pfl.objectiveFailed ) {
 // RITUAL BEGIN
@@ -12962,7 +12962,7 @@ void idPlayer::EvaluateControls( void ) {
 		UpdateJK2ForceBinding( );
 		UpdateJK2ForceHeal( );
 	}
-	AdjustSpeed();
+	AdjustSpeed( campaignLimit );
 
 	// update the viewangles
 	UpdateViewAngles();
@@ -13018,7 +13018,7 @@ float idPlayer::OpenQ4_SwimSpeed( void ) {
 }
 // openQ4 END
 
-void idPlayer::AdjustSpeed( void ) {
+void idPlayer::AdjustSpeed( int campaignLimit ) {
 	float speed;
 
 	if ( spectating ) {
@@ -13040,17 +13040,9 @@ void idPlayer::AdjustSpeed( void ) {
 	const jkx::gameTitle_t campaign	   = jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer );
 	if ( campaign != jkx::TITLE_UNSET && !spectating && !noclip && !physicsObj.OnLadder( ) && !IsInVehicle( ) ) {
 		const bool running	= ( usercmd.buttons & BUTTON_RUN ) != 0;
-		const bool backward = usercmd.forwardmove < 0;
-		const bool grounded = physicsObj.HasWalkableSupport( );
-		int		   limit	= jkx::ClientAlterSpeed( 0, false, false, false, backward, running, grounded );
-		if ( weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
-			limit = static_cast<jkxWeaponSaber *>( weapon )->MovementSpeed(
-				animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ), ( usercmd.buttons & BUTTON_ATTACK ) != 0,
-				backward, running, grounded, recovering );
-			recovering = false;
-		}
-		crouchSpeed = limit * 0.5f;
-		speed		= jkx::CampaignMoveSpeed( limit, running );
+		recovering			= false;
+		crouchSpeed			= campaignLimit * 0.5f;
+		speed				= jkx::CampaignMoveSpeed( campaignLimit, running );
 	}
 
 	if ( IsType( jkxMultiplayerPlayer::GetClassType( ) ) ) {
@@ -14385,6 +14377,16 @@ void idPlayer::Think( void ) {
 		} else if ( GetGameTitle( ) == jkx::GAME_JK2 && spawnArgs.FindKey( "taunting" ) ) {
 			UpdateTauntJK2( );
 		}
+	}
+	// Both ClientThink_real paths compute the speed limit before G_CheckClampUcmd.
+	// An attack can then force forward motion even when the player was backing up.
+	int campaignLimit = 0;
+	if ( jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::TITLE_UNSET && !spectating && !noclip &&
+		 !physicsObj.OnLadder( ) && !IsInVehicle( ) ) {
+		campaignLimit =
+			jkxWeaponSaber::MovementSpeed( *this, physicsObj.HasWalkableSupport( ), jkx::RageRecoveryActive( *this ) );
+	}
+	if ( IsJK2ForceWorld( ) && !control.Locked( ) ) {
 		jkxWeaponSaber::AdjustSaberAttackStates( *this );
 	}
 	if ( gameLocal.isMultiplayer ) {
@@ -14653,11 +14655,11 @@ void idPlayer::Think( void ) {
 
 	ApplyRemoteMouseInput( );
 	ApplySecurityCameraInput( );
-	EvaluateControls();
+	EvaluateControls( campaignLimit );
 
 
-// RAVEN BEGIN
-// abahr
+	// RAVEN BEGIN
+	// abahr
 	if( !noclip && !spectating ) {
 		UpdateGravity();
 	}

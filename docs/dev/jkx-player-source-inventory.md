@@ -2164,3 +2164,7 @@ Academy PMF_STUCK_TO_WALL suppresses both gravity and projection in AirMove and 
 ### Saber movement clip sets
 
 The four movement paths share 50 Outcast spins. The Academy branches recognize 39 more clips. Six leaping transitions count as spins but only the campaign speed decision exempts them. PM_SpinningSaberAnim and BG_SpinningSaberAnim were compared by clip identity in 85f5846 and d71d53e. The verified Academy and campaign sets agree with OpenJK. Keep the movement classifier independent of the contact sweep and preserve the restrictions previously distributed across f10838cc7 and 753a9b495.
+
+### Campaign saber speed
+
+Both SP titles sample attack, live leg spin and backward input before forced saber commands. Academy truncates Rage recovery before its equipped hilt modifiers. MP keeps its independent predicted speed path. The two ClientThink_real callers calculate ClientAlterSpeed before G_CheckClampUcmd. JKX passes the limit from Think through EvaluateControls to AdjustSpeed. Weapon changes no longer hide a spin. SaberSweepTest covers unarmed spinning, backward Soulcal and recovery truncation. Source and fixture scope only.

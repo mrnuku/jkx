@@ -51,7 +51,8 @@ constexpr float airAccelerate	 = 4.0f;
 
 // Raven g_active.cpp ClientAlterSpeed. Player speed is integral before the next modifier.
 inline int ClientAlterSpeed( int style, bool saberAttack, bool spinning, bool saberInput, bool backward, bool running,
-							 bool grounded, bool leaping = false, float saberMoveSpeed = 1.0f ) {
+							 bool grounded, bool leaping = false, float saberMoveSpeed = 1.0f,
+							 bool recovering = false ) {
 	int speed = 250;
 	const bool medium = style == 2 || style == 6 || style == 7;
 	if ( saberAttack && backward ) {
@@ -70,6 +71,7 @@ inline int ClientAlterSpeed( int style, bool saberAttack, bool spinning, bool sa
 	if ( backward && running && grounded ) {
 		speed = static_cast<int>( speed * 0.75f );
 	}
-	return speed;
+	// Academy applies recovery to integer ps.speed before either hilt.
+	return recovering ? static_cast<int>( speed * 0.75f ) : speed;
 }
 } // namespace jkx

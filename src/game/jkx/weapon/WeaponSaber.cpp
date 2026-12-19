@@ -624,22 +624,26 @@ void jkxWeaponSaber::CleanupWeapon( ) {
 	StopSwing( );
 }
 
-int jkxWeaponSaber::MovementSpeed( const char *legs, bool attack, bool backward, bool running, bool grounded,
-								   bool recovering ) const {
-	const bool				   academy = jkx::AcademySaber( owner );
-	const jkx::saberMoveName_t move = saberMoves.Current( );
-	const bool strike	= ( move >= jkx::LS_A_TL2BR && move <= jkx::LS_A_FLIP_SLASH ) ||
-						  ( academy && move >= jkx::LS_JUMPATTACK_CART_LEFT && move <= jkx::LS_HILT_BASH );
+int jkxWeaponSaber::MovementSpeed( idPlayer &actor, bool grounded, bool recovering ) {
+	const jkxWeaponSaber	  *saber	= actor.weapon && actor.weapon->IsType( jkxWeaponSaber::Type )
+											  ? static_cast<jkxWeaponSaber *>( actor.weapon )
+											  : NULL;
+	const bool				   academy	= jkx::AcademySaber( &actor );
+	const bool				   backward = actor.usercmd.forwardmove < 0;
+	const bool				   running	= ( actor.usercmd.buttons & BUTTON_RUN ) != 0;
+	const bool				   attack	= saber && ( actor.usercmd.buttons & BUTTON_ATTACK );
+	const jkx::saberMoveName_t move		= saber ? saber->saberMoves.Current( ) : jkx::LS_READY;
+	const bool				   strike =
+		( move >= jkx::LS_A_TL2BR && move <= jkx::LS_A_FLIP_SLASH ) || ( academy && jkx::AcademyAttack( move ) );
+	// Raven checks the live spin even when the current weapon has already changed.
+	const char *legs	 = actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
 	const bool spinning = jkx::SpinningSaberMovement( legs, academy );
-	const bool leaping	= academy && jkx::LeapingSaberAnim( legs );
-	int speed = jkx::ClientAlterSpeed( MoveStyle( ), strike, spinning, attack, backward, running, grounded, leaping,
-									   g_saberMoveSpeed.GetFloat( ) );
-	if ( academy ) {
-		if ( recovering ) {
-			speed = static_cast<int>( speed * 0.75f );
-		}
+	const bool	leaping	 = academy && jkx::LeapingSaberAnim( legs );
+	int speed = jkx::ClientAlterSpeed( saber ? saber->MoveStyle( ) : 0, strike, spinning, attack, backward, running,
+									   grounded, leaping, g_saberMoveSpeed.GetFloat( ), recovering );
+	if ( academy && saber ) {
 		for ( int slot = 1; slot <= 2; ++slot ) {
-			const idDict *def = jkx::EquippedSaber( owner, slot );
+			const idDict *def = jkx::EquippedSaber( &actor, slot );
 			if ( def ) {
 				speed = static_cast<int>( speed * def->GetFloat( "moveSpeedScale", "1" ) );
 			}
