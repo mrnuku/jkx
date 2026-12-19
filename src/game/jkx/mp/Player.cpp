@@ -1383,14 +1383,17 @@ void jkxMultiplayerPlayer::CheckGroundJump( idPhysics_Player &physics, const idV
 	const bool	 back	= move == jumpMove_t::Backflip || move == jumpMove_t::WallFlipBack;
 	const idVec3 toward	 = back ? yaw[ 0 ] : cmd.rightmove > 0 ? -yaw[ 1 ] : yaw[ 1 ];
 	int			 contact = ENTITYNUM_NONE;
+	const bool	 run	 = move == jumpMove_t::WallRunLeft || move == jumpMove_t::WallRunRight;
 	if ( move != jumpMove_t::Backflip ) {
-		const trace_t trace = WallTrace( *this, origin, toward * 16, MASK_PLAYERSOLID );
-		if ( trace.fraction >= 1 || ( trace.c.entityNum >= MAX_CLIENTS && trace.c.normal * -toward <= 0.7f ) ) {
+		// Academy's initial probe ignores playerclip and bodies. Sustaining
+		// a run still uses MASK_PLAYERSOLID in both games.
+		const trace_t trace = WallTrace( *this, origin, toward * 16, academy ? MASK_SOLID : MASK_PLAYERSOLID );
+		if ( trace.fraction >= 1 || !jkx::WallJumpContactMP( academy, run, trace.c.entityNum < MAX_CLIENTS,
+															 trace.c.normal * -toward, trace.c.normal.z ) ) {
 			return;
 		}
 		contact = trace.c.entityNum;
 	}
-	const bool	run		 = move == jumpMove_t::WallRunLeft || move == jumpMove_t::WallRunRight;
 	idVec3		velocity = run ? physics.GetLinearVelocity( ) : -toward * 150;
 	const float push	 = move == jumpMove_t::Backflip ? jkx::normalJumpVelocity : 590.0f / ( run ? 2.0f : 2.25f );
 	velocity.z			 = push + 128;

@@ -1718,14 +1718,15 @@ bool idPhysics_Player::CheckJump( void ) {
 	// which on flat ground cannot happen, the first is still in the air - gets a boost,
 	// the way Quake 2 stairs and ledges launched a player.  The jump itself already adds
 	// to any upward speed, as Quake 2's did, so ramps keep their lift.
-	if ( gameLocal.IsClassicRuleset() ) {
+	if ( gameLocal.IsClassicRuleset( ) && !MultiplayerMovement( self ) ) {
 		if ( current.classicJumpTime > 0 ) {
 			addVelocity += CLASSIC_DOUBLE_JUMP_BOOST * -gravityNormal;
 		}
 		current.classicJumpTime = CLASSIC_DOUBLE_JUMP_WINDOW;
 	}
-	if ( self && !gameLocal.isMultiplayer && self->GetGameTitle( ) != jkx::TITLE_UNSET ) {
-		// PM_CheckJump sets the launch speed instead of adding the ramp velocity.
+	if ( self && self->GetGameTitle( ) != jkx::TITLE_UNSET ) {
+		// All four PM_CheckJump paths set launch speed rather than adding
+		// the ramp velocity. Ground contact still supplies the lateral motion.
 		current.velocity -= gravityNormal * ( current.velocity * gravityNormal );
 	}
 	current.velocity += addVelocity;
