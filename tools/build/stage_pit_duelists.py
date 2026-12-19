@@ -93,7 +93,9 @@ def publish(root, actor):
     files = {definition, binding, Path("def", f"jk2_sight_{actor}.def"), models / (actor + ".md5mesh")}
     if actor == "galak_mech":
         files.remove(definition)  # The actor definition ships in jkx.pk4.
-    files.update(limb_assets(source, actor))
+    else:
+        # Only the anatomical humanoid export produces limb caps and a saber trace mesh.
+        files.update(limb_assets(source, actor))
     files.update(models / f"{actor}_{clip}.md5anim" for clip in ("idle", "walk", "run", "pain", "death"))
     library = Path((source / binding).read_text().strip().strip('"'))
     if library.parent.parent != models / "anims" or library.name != "clips":
