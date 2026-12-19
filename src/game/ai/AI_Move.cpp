@@ -2349,6 +2349,14 @@ bool idAI::GetMovePos( idVec3 &seekPos, idReachability** seekReach ) {
 		}
 		if ( hasPath ) {
 			seekPos = path.moveGoal;
+			// A short walk can stop on the near side of a seam. On sloped ground that point
+			// can belong to a third area, sending a follower back through the previous link.
+			const idReachability *reach = path.reachability;
+			if ( move.moveCommand == MOVE_TO_ENTITY && leader && move.goalEntity == leader && !aifl.scripted && reach &&
+				 reach->travelType == TFL_WALK && seekPos == reach->start && FollowDistance( ) > 0.0f &&
+				 ( reach->end - reach->start ).LengthSqr( ) <= Square( physicsObj.GetMaxStepHeight( ) ) ) {
+				seekPos = reach->end;
+			}
 			// openQ4 MP-26: a walk off a ledge starts at the ledge's edge; once
 			// there, head for the landing point so the monster steps off rather
 			// than standing at the edge it was steered to

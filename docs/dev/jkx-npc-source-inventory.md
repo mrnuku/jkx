@@ -4085,6 +4085,10 @@ Additional variants reviewed against `2909bd671`
 
 [Follow the active route to a goal](#scope-npc-follow-route)
 
+**Short walk links, 2026-12-19.** Q4 chooses the route. When it ends a steering request at the start of a walk link no longer than one step, [GetMovePos](../../src/game/ai/AI_Move.cpp "idAI::GetMovePos") now directs an unscripted companion following its leader to the link exit. A sloping seam can put the entry point in a third area. Script orders, longer links and ledge traversal retain their existing rules.
+
+Vulkan regression on the staged Release module `ed72421c6ecc`. On Yavin1b, keep Jaden stationary at (1010.78, -2588.69, 184.18) with Rosh following from the rocks near (1202, -2752, 202). Before the change the route alternated between areas 8139 and 8158 every 64 ms for 12 seconds instead of entering 8148. Replaying the same save reached 127.3 units of separation by the first one-second sample and held inside the 128-unit radius. On Kejim Post, `kejim_npc_runtime.py --escort` passed approach, wait, reassignment and ravine safety. Jan resumed following for 194.3 units.
+
 - **JK2SP** · partial · `npc.follow-route.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::StartFallbackMove`. Blocked direct movement can fall back to a native route goal. Retail macro navigation, blocker recovery and movement flags remain incompletely matched.
 - **JK3MP** · missing. NPC_move requests NAV_MoveToGoal, handles ladder and obstruction commands, and uses goal hull checks including FlyingCreature. Converted bot trails (419d842d5) drive a different player movement path. JKX rejects MP in jkxCinematicSpawner::Event_Activate before combat_spawn (6521766f1), with no separate server NPC dispatch.
 
