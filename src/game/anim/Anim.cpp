@@ -3,6 +3,7 @@
 #pragma hdrstop
 
 #include "../Game_local.h"
+#include "Anim_Library.h"
 
 #include <condition_variable>
 #include <deque>
@@ -579,6 +580,11 @@ idMD5Anim::Length
 ====================
 */
 int idMD5Anim::Length( void ) const {
+	if ( sourceLoopFrames >= -1 && numFrames > 0 && frameRate > 0 ) {
+		// PM_SetAnimFinal holds through the last pose. A cycling clip
+		// also interpolates from that pose to the first one.
+		return ( numFrames - 1 ) * jkx::LibraryFrameMsec( frameRate );
+	}
 	return animLength;
 }
 
@@ -1539,19 +1545,11 @@ void idMD5Anim::ConvertTimeToFrame( int time, int cyclecount, frameBlend_t &fram
 		return;
 	}
 
-	if ( cyclecount < 0 && sourceLoopFrames >= 0 ) {
-		const int	  loopCount = sourceLoopFrames == 0 ? numFrames : Min( sourceLoopFrames, numFrames );
-		const int	  loopStart = numFrames - loopCount;
-		const int64_t ticks		= int64_t( time ) * frameRate;
-		const int64_t sample	= ticks / 1000;
-		frame.frame1	 = sample < numFrames ? int( sample ) : loopStart + int( ( sample - numFrames ) % loopCount );
-		frame.frame2	 = frame.frame1 + 1 < numFrames ? frame.frame1 + 1 : loopStart;
-		frame.cycleCount = 0;
-		frame.backlerp	 = ( ticks % 1000 ) * 0.001f;
-		frame.frontlerp	 = 1.0f - frame.backlerp;
+	if ( sourceLoopFrames >= -1 && ( cyclecount < 0 || cyclecount == 1 ) ) {
+		jkx::SampleLibraryAnim( time, numFrames, frameRate, sourceLoopFrames, cyclecount, frame );
 		return;
 	}
-	
+
 	frameTime			= static_cast<int64_t>( time ) * static_cast<int64_t>( frameRate );
 	frameNum			= frameTime / 1000;
 	const int64_t cycles = frameNum / ( numFrames - 1 );

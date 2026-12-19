@@ -7,9 +7,40 @@ inline bool BindLibraryTiming( int numAnims, const char *path, const char *libra
 	return loopFrames >= -1 && numAnims == 1 && idStr::Cmp( path, libraryPath ) == 0;
 }
 
-// Keep frame commands in the same suffix as ConvertTimeToFrame. A seek
-// back into the introduction must still be able to reach its target.
-constexpr int CommandLoopStart( int numFrames, int loopFrames, int target ) {
-	return loopFrames > 0 && loopFrames < numFrames && target >= numFrames - loopFrames ? numFrames - loopFrames : 0;
+// G_ParseAnimationFile and BG_ParseAnimationFile round the signed frame
+// interval away from zero. The converter already reversed negative clips.
+constexpr int LibraryFrameMsec( int fps ) {
+	return ( 1000 + fps - 1 ) / fps;
+}
+
+inline bool ValidLibraryRange( int first, int count, int loop, int rate ) {
+	return first >= 0 && count > 0 && count <= idMath::INT_MAX - first && loop >= -1 && loop <= count &&
+		   rate >= -1000 && rate <= 1000 && rate != 0 &&
+		   count <= idMath::INT_MAX / LibraryFrameMsec( rate < 0 ? -rate : rate );
+}
+
+constexpr bool MatchesLibraryClip( int count, int rate, int frames, int fps ) {
+	return count == frames && ( rate == fps || rate == -fps );
+}
+
+// Ghoul2 receives the entire [first, first + count) span. A positive
+// loopFrames selects the same override flag as zero, not a shorter range.
+template<class Frame>
+inline void SampleLibraryAnim( int time, int count, int fps, int loopFrames, int cycles, Frame &frame ) {
+	const int frameMsec = LibraryFrameMsec( fps );
+	const int elapsed	= time < 0 ? 0 : time;
+	const int sample	= elapsed / frameMsec;
+	frame.cycleCount	= 0;
+	if ( count <= 1 || ( cycles == 1 && sample >= count - 1 ) || ( loopFrames == -1 && sample >= count - 1 ) ) {
+		frame.frame1	= count > 0 ? count - 1 : 0;
+		frame.frame2	= frame.frame1;
+		frame.frontlerp = 1.0f;
+		frame.backlerp	= 0.0f;
+		return;
+	}
+	frame.frame1	= sample % count;
+	frame.frame2	= ( frame.frame1 + 1 ) % count;
+	frame.backlerp	= float( elapsed % frameMsec ) / frameMsec;
+	frame.frontlerp = 1.0f - frame.backlerp;
 }
 } // namespace jkx
