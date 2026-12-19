@@ -17,7 +17,7 @@ def refresh(retail: Path, q4: Path) -> None:
     names.extend(path.stem for path in sorted((runtime / "def").glob("*.def"))
                  if not path.stem.startswith("jk3_") and
                  '"spawnclass" "jkxJedi"' in path.read_text(encoding="utf-8", errors="replace"))
-    names.extend(stem for stem in ("jk2mp_models", "jk2mp_team_models")
+    names.extend(stem for stem in ("jk2mp_models", "jk2mp_team_models", "cinematic2_actors")
                  if (runtime / f"def/{stem}.def").is_file())
     commands = [arg for name in names for arg in ("+jkxQ3Convert", "refresh-walk-ik", name, str(retail))]
     bank = Path("sound/jk2_animation.sndshd")
@@ -48,7 +48,11 @@ def refresh(retail: Path, q4: Path) -> None:
             expected = "model kyle_mp_model"
         elif name == "shuttle_guards":
             expected = "anim BOTH_WALKBACK2 "
-        if name not in ("saber_directions", "saber_styles", "default_imperial") and not name.startswith("jk2mp_"):
+        elif name == "cinematic2_actors":
+            expected = "frame 7 footstep"
+            if text.count(expected) != 4 or text.count("frame 21 footstep") != 4:
+                raise RuntimeError(f"Missing Outcast cinematic step commands in {relative}")
+        if name not in ("saber_directions", "saber_styles", "default_imperial", "cinematic2_actors") and not name.startswith("jk2mp_"):
             if "anim BOTH_WALKBACK2 " not in text or "footstep" not in text or "sound_lower jk2/anim/" not in text:
                 raise RuntimeError(f"Missing Outcast footstep bindings in {relative}")
         if expected not in text:

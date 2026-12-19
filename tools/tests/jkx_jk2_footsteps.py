@@ -114,6 +114,17 @@ def verify(game: Path) -> None:
                 commands(stem, f"death{number}", steps[f"DEATH{number}"])
         print(stem, sum(map(len, steps.values())), "authored step commands")
 
+    cinematic = directory / "cinematic2_actors.def"
+    if cinematic.is_file():
+        text = cinematic.read_text()
+        assert text.count(" footstep\n") == 8
+        for actor in ("kyle", "imperial"):
+            model = text.split(f"model cinematic2_{actor}_model\n", 1)[1].split("\nentityDef ", 1)[0]
+            for clip in ("BOTH_WALK1", "walk"):
+                path = f"models/jk2/cinematic2_{actor}_{clip.lower()}.md5anim"
+                assert (game / path).is_file()
+                assert f"anim {clip} {path}\n{{\nframe 7 footstep\nframe 21 footstep\n}}" in model, (actor, clip)
+
     # CG_InWalkingAnim and CG_RunLerpFrame have their own thresholds. Short
     # strafing clips cannot cross the second threshold. Flips clear SP cues.
     for clip, frames in {
