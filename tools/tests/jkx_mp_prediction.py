@@ -1633,6 +1633,11 @@ def academy_spawn(args):
         if args.academy_models and (args.academy_teams or args.academy_skins):
             # Request the opposite of the assigned team. FFA should keep the request.
             models = (("alora/blue", "alora", "Alora"), ("TAVION_NEW/RED", "tavion_new", "Tavion"), *models[2:])
+        if args.academy_appearances:
+            models = (("jedi_tf/head_a2|torso_a1|lower_a1", "jedi_tf", "human_jedi_tf"),
+                      ("lando/default", "lando", "human_lando"),
+                      ("imperial/officer", "imperial", "human_imperial"),
+                      ("jedi_hm/head_a1|torso_a1|lower_a1", "jedi_hm", "human_jedi_hm"))
         for i in range(1, args.clients + 1):
             role = f"client{i}"
             game = OUT / role / "jkx"
@@ -1666,6 +1671,9 @@ def academy_spawn(args):
             equipment = (("single_2", "single_3", 3, 5), ("dual_1", "single_1", 2, 1),
                          ("tavion", "dual_2", 4, 5), ("SINGLE_9", "remove", 0, 3))
             first, second, color, other = equipment[i-1] if args.academy_hilts else ("Kyle", "none", 4, 4)
+            if args.academy_appearances:
+                # The fourth player's almost black tint must become white in FFA.
+                settings.update(char_color_red=16, char_color_green=24, char_color_blue=4 if i == 4 else 160)
             client, path = launch(args, role, dict(settings, net_port=28990+i, saber1=first, saber2=second,
                                   color1=color, color2=other, ui_name=role, ui_spectate="Play",
                                   model=models[i - 1][0] if args.academy_models else "kyle",
@@ -1681,14 +1689,26 @@ def academy_spawn(args):
         if args.academy_models:
             for peer in (log, *clients):
                 data = peer.read_text(errors="replace")
-                for slot, (_, model, voice) in enumerate(models[:args.clients]):
+                for slot, (request, model, voice) in enumerate(models[:args.clients]):
                     choices = re.findall(rf"JKX_PLAYER_BODY slot={slot} model=(\S+) voice=(\S+) joints=(\d+)", data)
                     skin = "default"
                     if args.academy_teams:
                         skin = ("red", "blue")[slot % 2]
                     elif args.academy_skins and slot < 2:
                         skin = ("blue", "red")[slot]
-                    expected = (f"mp3bot_{model}_{skin}_model", f"jk3mp/voice/{voice}/death", "54")
+                    elif args.academy_appearances:
+                        skin = request.split("/")[1]
+                    body = f"mp3bot_{model}_{skin}_model"
+                    if args.academy_appearances and "|" in request:
+                        body = f"{model}_model"
+                        expected_skin = f"jk3/{request.replace('|', '_')}"
+                        tint = ("16 24 160" if slot == 0 else "255 255 255")
+                        if args.academy_teams:
+                            tint = ("255 0 0", "0 0 255")[slot % 2]
+                        parts = re.findall(rf"JKX_PLAYER_PARTS slot={slot} skin=(\S+) tint=(\d+ \d+ \d+)", data)
+                        if not parts or parts[-1] != (expected_skin, tint):
+                            raise RuntimeError(f"Academy parts on {peer} slot {slot}: {parts}, wanted {expected_skin} {tint}")
+                    expected = (body, f"jk3mp/voice/{voice}/death", "54")
                     if not choices or choices[-1] != expected:
                         raise RuntimeError(f"Academy body on {peer} slot {slot}: {choices}, wanted {expected}")
                 print("Academy bodies and voices", peer, args.clients)
@@ -3888,6 +3908,8 @@ if __name__ == "__main__":
     parser.add_argument("--punch-contact", action="store_true")
     parser.add_argument("--academy-melee", action="store_true")
     parser.add_argument("--academy-skins", action="store_true", help="Request red and blue Academy roster skins")
+    parser.add_argument("--academy-appearances", action="store_true",
+                        help="Check modular Jedi, tint, non-roster bodies and alternate skins on FFA2")
     parser.add_argument("--academy-models", action="store_true")
     parser.add_argument("--academy-hilts", action="store_true")
     scenario.add_argument("--academy-stores", action="store_true")
@@ -3923,7 +3945,9 @@ if __name__ == "__main__":
     if args.academy_melee and (args.academy_spawn != "ffa2" or args.academy_combat or args.academy_teams
                                or args.academy_hilts or args.academy_restrictions):
         parser.error("--academy-melee requires ordinary FFA2 starts")
-    if args.academy_skins:
+    if args.academy_appearances and args.academy_skins:
+        parser.error("Choose either --academy-appearances or --academy-skins")
+    if args.academy_skins or args.academy_appearances:
         args.academy_models = True
     if args.academy_models and args.academy_spawn != "ffa2":
         parser.error("--academy-models requires --academy-spawn ffa2")

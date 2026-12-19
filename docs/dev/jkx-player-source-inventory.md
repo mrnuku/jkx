@@ -1754,3 +1754,7 @@ Release and q3-raven-text passed on the production sampler, including a positive
 ### Independent channel recovery
 
 PM_SetAnim applies RESTART to an accepted attack. The JKX player now remembers a shot only after the requested channel accepts its clip. A rejected legs request cannot replace independent torso playback. MP replay leaves presentation alone and waits for an actual shot timestamp. Reviewed UpdateAnimState across the four variants, including earlier changes a2e185c90 and 39664b0c2. The native policy fixture covers future, repeated and wrong-weapon shots. Full scripted hold and runtime checks remain separate.
+
+### Academy multiplayer skins
+
+The Academy multiplayer icon and skin lookup extends the bot roster with 15 static skin entries and six configurable Jedi families. The native converter exports separate human voices and reuses the converted modular models. ClientUserinfoChanged rejects RGB sums below 100 and BG_ValidateSkinForTeam assigns the team tint while retaining the selected body parts. JKX applies those decisions at model setup. JK2 team model selection stays separate. Release compiled. Staging and live peer checks remain pending.
