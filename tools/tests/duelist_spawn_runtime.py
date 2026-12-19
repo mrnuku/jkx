@@ -126,7 +126,8 @@ def schedule_loose_hilt(game, label):
 def check_kejim_routes(root, q4, profile, run, combat, follow_clearance):
     # Luke starts at the ramp to AAS area 7954. The leader waits beyond the turn in area 7513.
     label = "jedi-combat-route" if combat else "jedi-follow-route"
-    commands = ["developer 1", "devmap jk2/kejim_post", "waitMsec 1600", "god", "notarget", "ai_debugMove 1"]
+    # Wait for the opening to release the player before assigning an enemy.
+    commands = ["developer 1", "devmap jk2/kejim_post", "waitMsec 6500", "god", "notarget", "ai_debugMove 1"]
     for side, origin, bounds in [
         ("west", "-2802 1953 1536", "8 70 168"), ("east", "-2698 1953 1536", "8 70 168"),
         ("north", "-2750 2005 1536", "70 8 168"), ("south", "-2750 1901 1536", "70 8 168"),
@@ -138,8 +139,11 @@ def check_kejim_routes(root, q4, profile, run, combat, follow_clearance):
                         f'origin "{origin}" mins "{-x} {-y} -48" maxs "{x} {y} {z}"')
     commands.append("script \"$player1.setOrigin('-2560 2672 1652');\"")
     if combat:
-        commands.extend(['spawn reborn name hunter origin "-2750 1953 1540" angle 75 locked_enemy 1',
-                         "waitMsec 400", "ai_debugActions hunter", "notarget",
+        # Settle Kyle first. The grounded-pair trace fires only on landing,
+        # so start above floor snap range but inside the barriers.
+        commands.extend(["wait 32", "testMission player1",
+                         'spawn reborn name hunter origin "-2750 1953 1568" angle 75 locked_enemy 1',
+                         "ai_debugActions hunter", "notarget",
                          'script "$hunter.setEnemy($player1);"', "waitMsec 6000", "testMission hunter"])
     else:
         commands.extend(['spawn luke name follower origin "-2750 1953 1540" leader ""', "waitMsec 400",
