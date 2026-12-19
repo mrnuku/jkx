@@ -11,8 +11,31 @@ FAMILIES = {"tf": (8, 7, 5), "hm": (5, 8, 5), "hf": (3, 7, 5),
             "kdm": (3, 7, 5), "rm": (3, 7, 5), "zf": (3, 7, 5)}
 
 
+def check_walk_rig(rig, definition, actor):
+    parents = {name: rig[int(index)][0] if int(index) >= 0 else None for name, index in rig}
+    keys = dict(re.findall(r'^"ik_(\w+)" "([^"]+)"', definition, re.M))
+    assert keys["numLegs"] == "2" and keys["hip1"] != keys["hip2"], actor
+    for leg in ("1", "2"):
+        parent = keys["waist"]
+        for joint in ("hip", "knee", "ankle", "foot"):
+            child = keys[joint + leg]
+            if joint == "foot" and child == parent:
+                # The Academy humanoid terminates at the talus.
+                continue
+            ancestor = parents[child]
+            while ancestor and ancestor != parent:
+                ancestor = parents[ancestor]
+            assert ancestor == parent, (actor, child, parent)
+            parent = child
+
+
 def inventory():
     game = RUNTIME / "jkx"
+    kyle = game / "def/kyle_presentation.def"
+    if kyle.is_file():
+        with (game / "models/jk2/kyle_gameplay.md5mesh").open() as source:
+            rig = re.findall(r'^"(\w+)" (-?\d+) \(', source.read(12000), re.M)
+        check_walk_rig(rig, kyle.read_text(), "kyle")
     shaders = (game / "sound/jk3_steps.sndshd").read_text()
     for cue in ("stone_step", "stone_run", "water_walk", "water_run", "water_wade_0"):
         assert f"jk3/steps/{cue}\n" in shaders
@@ -28,6 +51,19 @@ def inventory():
             joints = rig
         assert rig == joints and len(joints) == 54, name
         definition = (game / f"def/jk3_character_{name}.def").read_text()
+        check_walk_rig(rig, definition, name)
+        assert {"origin", "Motion", "pelvis", "lower_lumbar", "thoracic", "cervical", "cranium",
+                "face", "jaw", "rhang_tag_bone", "lhang_tag_bone"} <= dict(rig).keys(), name
+        for prefix, filename in (("", None), ("cin_", None), ("cin_yavin1b_", "jk3_yavin1b_cast.def"),
+                                 ("cin_academy1_", "jk3_academy1_cast.def")):
+            if filename and not (game / "def" / filename).is_file():
+                continue
+            text = (game / "def" / filename).read_text() if filename else definition
+            role = prefix + name + "_model"
+            body = re.search(rf"^model {role}\s*\{{(.*?)(?=^(?:model|entityDef) |\Z)", text, re.S | re.M)
+            assert body and f"mesh models/jk3/{name}.md5mesh" in body[1], role
+            assert {"ik_pose", "idle", "walk", "run", "death", "FACE_TALK1", "FACE_TALK2",
+                    "FACE_TALK3", "FACE_TALK4"} <= set(re.findall(r"^anim (\w+) ", body[1], re.M)), role
         # Raven's zero-based AEV_FOOTSTEP offsets become one-based Q4 frame commands.
         for gait, expected in {"WALK1": [7, 21], "WALK2": [6, 19], "RUN2": [9, 21],
                                "RUN_DUAL": [9, 21], "RUN_STAFF": [4, 11]}.items():
@@ -164,6 +200,7 @@ def main():
     finally:
         cfg.unlink()
     assert "CHARACTERS_DONE" in log and "ERROR:" not in log
+    assert "Ignoring incompatible walk IK" not in log and "Incompatible Academy player bindings" not in log
     for model, parts in cases:
         assert f"effective=jk3 model={model}_model" in log, model
         assert f"jk3/{model}/" + "_".join(parts) in log

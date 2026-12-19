@@ -125,7 +125,7 @@ void InitPlayerFromCvars( idEntity &actor ) {
 			selection.Read( saved );
 		}
 	}
-	if ( !selection.Resolve( ) ) {
+	if ( !selection.Resolve( actor.spawnArgs.GetString( "cinematic_model_prefix", "cin_" ) ) ) {
 		gameLocal.Warning( "Cannot resolve Academy character %s", selection.SkinName( ).c_str( ) );
 		return;
 	}
@@ -221,7 +221,33 @@ idStr characterSelection_t::SkinName( ) const {
 	return "jk3/" + model + "/" + head + "_" + torso + "_" + legs;
 }
 
-bool characterSelection_t::Resolve( ) {
+static bool HasPlayerBindings( const idDeclModelDef &model ) {
+	// Academy identifies shared bolts from the GLA, independently of skin
+	// names. Verify the converted channels before replacing a live rig.
+	const char *const required[] = { "pelvis", "thoracic", "cervical", "cranium", "rhang_tag_bone", "lhang_tag_bone" };
+	for ( const char *joint : required ) {
+		if ( !model.FindJoint( joint ) ) {
+			return false;
+		}
+	}
+	const jointInfo_t *legs	 = model.FindJoint( "origin" );
+	const jointInfo_t *torso = model.FindJoint( "lower_lumbar" );
+	const jointInfo_t *jaw	 = model.FindJoint( "jaw" );
+	if ( !legs || legs->channel != ANIMCHANNEL_LEGS || !torso || torso->channel != ANIMCHANNEL_TORSO || !jaw ||
+		 jaw->channel != ANIMCHANNEL_HEAD ) {
+		return false;
+	}
+	const char *const clips[] = { "ik_pose",	"walk",		  "run",		"death",
+								  "FACE_TALK1", "FACE_TALK2", "FACE_TALK3", "FACE_TALK4" };
+	for ( const char *clip : clips ) {
+		if ( !model.GetSpecificAnim( clip ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+bool characterSelection_t::Resolve( const char *cinematicPrefix ) {
 	if ( !ValidPart( model ) || !ValidPart( head ) || !ValidPart( torso ) || !ValidPart( legs ) ) {
 		return false;
 	}
@@ -231,13 +257,19 @@ bool characterSelection_t::Resolve( ) {
 	}
 	voice = profile->GetString( "voice" );
 	sex	  = profile->GetString( "sex" );
+	const idDeclModelDef *body = NULL;
 	for ( int i = 0; i < 2; ++i ) {
-		const idStr			  role = ( i ? "cin_" : "" ) + model + "_model";
+		const idStr			  role = ( i ? cinematicPrefix : "" ) + model + "_model";
 		const idDeclModelDef *def =
 			static_cast<const idDeclModelDef *>( declManager->FindType( DECL_MODELDEF, role, false ) );
 		if ( !def || !def->ModelHandle( ) || def->ModelHandle( )->IsDefaultModel( ) || !def->GetAnim( "idle" ) ) {
 			return false;
 		}
+		if ( !HasPlayerBindings( *def ) || ( body && body->ModelHandle( ) != def->ModelHandle( ) ) ) {
+			gameLocal.Warning( "Incompatible Academy player bindings on %s", role.c_str( ) );
+			return false;
+		}
+		body = def;
 	}
 	return !voice.IsEmpty( ) && !sex.IsEmpty( );
 }

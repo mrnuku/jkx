@@ -1778,3 +1778,7 @@ The PM_CheckDuck get-up order distinguishes torso height from eye recovery. Stan
 #### Same-frame lock release
 
 The first mixed-title run reached TITLE_LOCK_OK but missed TITLE_CHANNELS_OK. A queued idle state left the released locked clip visible to the next SET in the same frame. Academy now clears only the released locked blend before checking replacement. Ordinary poses and still-owned channels remain intact. Rerun pending.
+
+### Campaign rig compatibility
+
+Outcast G_StandardHumanoid uses a model list and Academy checks its animation library with exceptions. JKX validates the actual foot chains before using converted walk IK. Jaden checks hand anchors, body and facial channels, clips and the matching cinematic mesh before replacement. Q4's continuous foot placement is distinct from Raven's stationary slope pose. Character checks passed on F0F00F178F80 for six families, 113 roles, 55 meshes and 1,446 compatible animations. The mixed-title rerun reached TITLE_LOCK_OK and TITLE_CHANNELS_OK, restored both actors and entered Pit and Pit2 with 0 and 100 armor.

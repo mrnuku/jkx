@@ -8,6 +8,7 @@
 
 #include "Game_local.h"
 #include "jkx/ai/ActorShock.h"
+#include "jkx/gamesys/Character.h"
 #include "jkx/sp/script/ActorPolicy.h"
 #include "Target.h"
 #include "jkx/force/Powers.h"
@@ -602,7 +603,10 @@ void idActor::Spawn( void ) {
 		if ( animator.ModelHandle( ) && animator.GetAnim( IK_ANIM ) ) {
 			const idDict *bindings =
 				gameLocal.FindEntityDefDict( va( "walk_ik/%s", animator.ModelHandle( )->Name( ) ), false );
-			if ( bindings ) {
+			if ( bindings && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET &&
+				 !jkx::CompatibleWalkIK( *animator.ModelDef( ), *bindings ) ) {
+				gameLocal.Warning( "Ignoring incompatible walk IK on %s", animator.ModelHandle( )->Name( ) );
+			} else if ( bindings ) {
 				for ( const idKeyValue *kv = bindings->MatchPrefix( "ik_" ); kv;
 					  kv				   = bindings->MatchPrefix( "ik_", kv ) ) {
 					spawnArgs.Set( kv->GetKey( ), kv->GetValue( ) );
