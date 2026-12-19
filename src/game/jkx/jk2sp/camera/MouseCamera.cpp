@@ -2,6 +2,7 @@
 #include "MouseCamera.h"
 #include "../../ai/MouseDroid.h"
 #include "../../ai/GroundDroid.h"
+#include "../../ai/Jedi.h"
 
 
 CLASS_DECLARATION( idCamera, jkxMouseCamera )
@@ -67,14 +68,24 @@ void jkxMouseCamera::Initialize( idEntity *target, const idAngles &playerAngles,
 }
 
 void jkxMouseCamera::UpdateCommand( const usercmd_t &command ) {
+	idEntity *target = viewEntity.GetEntity( );
+	if ( !target ) {
+		return;
+	}
+	const bool locked =
+		target->IsType( jkxJedi::Type ) && static_cast<jkxJedi *>( target )->UpdateControlledTaunt( command );
 	for ( int axis = 0; axis < 2; ++axis ) {
 		const float angle = SHORT2ANGLE( command.angles[ axis ] );
-		mouseAngles[ axis ] += idMath::AngleNormalize180( angle - commandAngles[ axis ] );
+		if ( !locked ) {
+			mouseAngles[ axis ] += idMath::AngleNormalize180( angle - commandAngles[ axis ] );
+		}
 		commandAngles[ axis ] = angle;
+	}
+	if ( locked ) {
+		return;
 	}
 	mouseAngles.pitch = idMath::ClampFloat( -75.0f, 75.0f, mouseAngles.pitch );
 	mouseAngles.yaw	  = idMath::AngleNormalize180( mouseAngles.yaw );
-	idEntity *target  = viewEntity.GetEntity( );
 	if ( spawnArgs.FindKey( "controlledTime" ) ) {
 		static_cast<jkxNPC *>( target )->ControlCommand( mouseAngles, command );
 		return;

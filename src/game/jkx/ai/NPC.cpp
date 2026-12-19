@@ -649,6 +649,9 @@ void jkxNPC::BeginControl( ) {
 }
 
 void jkxNPC::EndControl( ) {
+	if ( IsType( jkxJedi::Type ) ) {
+		static_cast<jkxJedi *>( this )->ClearControlledTaunt( );
+	}
 	spawnArgs.Delete( "playerControlled" );
 	spawnArgs.Delete( "controlledAim" );
 	physicsObj.SetDelta( vec3_origin );
@@ -669,7 +672,8 @@ void jkxNPC::ControlCommand( const idAngles &angles, const usercmd_t &cmd ) {
 	physicsObj.SetDelta( delta * speed * MS2SEC( gameLocal.msec ) );
 	const char *clip = direction.LengthSqr( ) == 0 ? "idle" : ( cmd.buttons & BUTTON_RUN ? "run" : "walk" );
 	const int	anim = animator.GetAnim( clip );
-	if ( anim && animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( ) != anim ) {
+	const bool	held = spawnArgs.FindKey( "controlledTaunt" ) && GetGameTitle( ) == jkx::GAME_JK2;
+	if ( !held && anim && animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( ) != anim ) {
 		animator.CycleAnim( ANIMCHANNEL_LEGS, anim, gameLocal.time, 100 );
 	}
 	if ( IsType( jkxJedi::Type ) ) {
