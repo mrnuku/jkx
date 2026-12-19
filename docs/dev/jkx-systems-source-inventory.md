@@ -909,3 +909,7 @@ The imported Academy duelist profile passes its infantry and armor information i
 The 10214394E655 build and staged modules matched. The two-client Imperial Labs team check saw four grants across both players. Academy FFA2 saw both players receive the same ordinary grant. All six observations reported 125 health, cap 100, armor 25 and 1000 ms to the first decay. Baselines peaked at 3084 and 3171 bits respectively within 4096.
 
 The campaign spawner now reads timing before admission and the map writer emits its independent actor fields. UpdateModelSetup passes the new immediate-binding default into SetupGameModelMP. The score overlay and loaddeferred can request a delayed replacement. Jedi pain scales only its own channels. Game-local registration, map loading, save, damage, presentation clock and spawn selection kept the same bodies across these changes. The resolver's changed dependency lists for these bodies concern template instantiations such as Max and idList.
+
+### Named campaign arrival qualification
+
+The earlier named arrival gap now has a live Outcast check. On module 172021737700, tools/tests/jkx_named_arrival.py used an isolated append-only point entity and a real Pit2 exit into Pit. The uppercase target matched the lowercase named start. Both the start and Kyle appeared at x=344, 32 units from the default. The fixture removed its temporary entity and arrival autosave. Neither installed arena changed. No Academy map with an authored named exit was exercised.
