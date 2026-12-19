@@ -124,7 +124,14 @@ def check_animation_sounds(body, role, bank):
                for _, part, shader in events if not shader.startswith("weapons/saber/")]
     trooper = role == "y1b_trooper_model"
     reborn = role == "duelist_reborn_new_model"
-    assert generic.count("upper") == 16 + int(reborn), (role, generic.count("upper"))
+    for i, frame in enumerate((7, 7, 5), 1):
+        clip = f"BOTH_TUSKENATTACK{i}"
+        assert bindings.count(clip) == 1 and cues[clip] == [
+            (frame, "upper", "weapons/tusken_staff/swing")], (role, clip)
+    lunge = re.findall(r'^anim BOTH_TUSKENLUNGE1 "[^"]+"\n\{\n([^}]+)\}', body, re.M)
+    assert len(lunge) == 1 and lunge[0].splitlines()[:2] == ["frame 6 leftfoot", "frame 10 rightfoot"], role
+    assert "BOTH_TUSKENLUNGE1" not in cues and "sound_" not in lunge[0], role
+    assert generic.count("upper") == 19 + int(reborn), (role, generic.count("upper"))
     assert generic.count("lower") == 63 + (12 if trooper else 0), (role, generic.count("lower"))
     impact = "chars/stormtrooper/bodyfall_trooper" if trooper else "player/bodyfall_human"
     assert cues["death"] == cues["BOTH_DEATH1"] == [(14, "lower", impact)], role
@@ -217,9 +224,12 @@ def inventory():
             assert sample in shaders and (game / sample).stat().st_size > 44, sample
     bank = (game / "sound/jk3_anim.sndshd").read_text()
     shaders = re.findall(r"^jk3/anim/(\S+)$", bank, re.M)
-    assert len(shaders) == len(set(shaders)) == 29
+    assert len(shaders) == len(set(shaders)) == 30
     samples = re.findall(r"^sound/jk3/(\S+\.wav)$", bank, re.M)
-    assert len(samples) == len(set(samples)) == 46
+    assert len(samples) == len(set(samples)) == 50
+    staff = re.search(r"^jk3/anim/weapons/tusken_staff/swing\n\{([^}]+)\}", bank, re.M)
+    assert staff and re.findall(r"^sound/jk3/(\S+)$", staff[1], re.M) == [
+        f"anim_weapons_tusken_staff_swing{i}.wav" for i in range(1, 5)]
     for first in (1, 4, 7):
         group = re.search(rf"^jk3/anim/weapons/saber/saberhup_{first}_{first + 2}\n\{{([^}}]+)\}}", bank, re.M)
         assert group and re.findall(r"^sound/jk3/(\S+)$", group[1], re.M) == [
@@ -304,7 +314,7 @@ def inventory():
                 check_steps(body, role)
                 assert '"terrain_foot_placement" "1"' in text and '"ik_numLegs" "2"' in text, role
             if role in {"rosh_penin_model", "academy_reborn_model", "y1b_trooper_model", "duelist_reborn_new_model",
-                        "duelist_tusken_model", "duelist_tuskensniper_model"} or path.name == "jk3_intro.def":
+                        "duelist_tusken_model", "duelist_tuskensniper_model", "duelist_noghri_model"} or path.name == "jk3_intro.def":
                 check_animation_sounds(body, role, shaders)
             roles.add(role)
             meshes.add(mesh_path)

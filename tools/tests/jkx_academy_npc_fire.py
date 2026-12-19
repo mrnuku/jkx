@@ -58,7 +58,9 @@ def run(q4):
                 'spawn rosh_penin_noforce name staff_user team 0 npc_class tusken origin "400 -4643 905" angle 0 weapon_none 0 force_fire 0 ignore_enemies 1 passive 1 neverDormant 1',
                 'spawn rosh_penin_noforce name staff_target team 1 ignore_enemies 1 health 500 origin "363 -4660 905" angle 180 passive 1 neverDormant 1',
                 'spawn rosh_penin_noforce name side_target team 1 ignore_enemies 1 health 500 origin "400 -4686 905" angle 90 passive 1 neverDormant 1',
-                "waitMsec 700", "testMission call strikeStaff", "waitMsec 1650", "testMission call strikeStick", "waitMsec 1600", "testMission call strikeStick", "waitMsec 1600"]
+                "waitMsec 700", "g_showFrameCmds 1", "echo BEGIN_LUNGE", "testMission call strikeStaff", "waitMsec 1650",
+                "echo BEGIN_STICK", "testMission call strikeStick", "waitMsec 1600",
+                "echo REPEAT_STICK", "testMission call strikeStick", "waitMsec 1600", "echo END_STICK", "g_showFrameCmds 0"]
     for i in range(1, 5):
         commands += [f'spawn rosh_penin_noforce name victim{i} team 1 health 1000 ignore_enemies 1 origin "{294 + i * 120} -4843 905" angle 180 passive 1 neverDormant 1']
     commands += ["give weaponnum 13", "give ammo", "testWeaponScope weapon_concussion_rifle", "waitMsec 1600",
@@ -84,6 +86,16 @@ def run(q4):
         unit.unlink(missing_ok=True)
     segment = log.partition("BEGIN_SPECIALIST")[2]
     shots = re.findall(r"WEAPON_SHOT actor=" + ACTOR + r" weapon=npc_weapon_(\w+) alt=(\d).*?attack=(\w+)", segment)
+    # idAnim strips numeric suffixes from framecmd aliases. A torso and
+    # legs playing the same swing independently must still sound only once.
+    lunge, _, sticks = segment.partition("BEGIN_LUNGE")[2].partition("BEGIN_STICK")
+    first, _, repeat = sticks.partition("END_STICK")[0].partition("REPEAT_STICK")
+    assert re.findall(r"framecmd: anim=BOTH_TUSKENLUNGE frame=(\d+) cmd=(\w+)", lunge) == [
+        ("6", "leftfoot"), ("10", "rightfoot")], lunge
+    for sample in (first, repeat):
+        swings = re.findall(r"framecmd: anim=BOTH_TUSKENATTACK frame=(\d+) cmd=(\w+)", sample)
+        attack = re.search(r"STAFF_TRACE weapon=noghri_stick move=([123]) ", sample)
+        assert attack and swings == [("5" if attack[1] == "3" else "7", "sound_upper")], swings
     print(shots)
     print(re.findall(r"STAFF_DAMAGE .*", segment))
     print(re.findall(r"PENETRATION .*", segment))

@@ -1720,6 +1720,13 @@ def check_academy_attack_bindings():
         paths = re.findall(rf'^anim {name} "([^"]+)"', definition, re.M)
         if len(paths) != 1 or not (game / paths[0]).is_file():
             raise RuntimeError(f"Academy player attack binding {name}: {paths}")
+    # MP bodies inherit these on the Academy humanoid. This verifies the
+    # animation library, independently of weapon availability in a match.
+    for i, frame in enumerate((7, 7, 5), 1):
+        clip = f"BOTH_TUSKENATTACK{i}"
+        pattern = rf'^anim {clip} "[^"]+"\n\{{\nframe {frame} sound_upper jk3/anim/weapons/tusken_staff/swing\n\s*\}}'
+        if len(re.findall(pattern, definition, re.M)) != 1:
+            raise RuntimeError(f"Missing Academy staff cue for {clip}")
     bodies = (game / "def/jk3mp_models.def").read_text()
     bodies += (game / "def/jk3mp_team_models.def").read_text()
     models = re.findall(r"^model (mp3bot_\S+)\s*\{([^}]*)\}", bodies, re.M)
