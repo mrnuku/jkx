@@ -1,4 +1,5 @@
 #include "Face.h"
+#include "../vehicle/Emplaced.h"
 
 namespace jkx {
 static int FaceDeadline( idRandom &random, int minimum, int maximum ) {
@@ -94,6 +95,10 @@ void idActor::UpdateHeadAnimation( bool dead ) {
 	if ( variant == jkx::gameVariant_t::NONE || variant == jkx::gameVariant_t::JK2MP || gameLocal.world == NULL ||
 		 IsHidden( ) || head.GetEntity( ) || ( gameLocal.isClient && !gameLocal.isNewFrame ) ||
 		 ( gameLocal.isMultiplayer && gameLocal.isServer && gameLocal.localClientNum < 0 ) ) {
+		return;
+	}
+	const rvVehicle *seat = vehicleController.GetVehicle( );
+	if ( seat && jkx::FaceLockedToWeapon( gameLocal.isMultiplayer, health, seat->IsType( jkxEmplaced::Type ) ) ) {
 		return;
 	}
 	const idDeclModelDef *model = animator.ModelDef( );

@@ -6516,3 +6516,9 @@ Campaign actors now bind expressions from their own converted animation sets. Th
 The Outcast refresh verified 22 staged outputs. The actor fixture checks the 20 secondary roles alongside Kyle, validates the head masks and hierarchy, and checks original footstep commands independently. Academy's character fixture requires all nine distinct poses on compatible actors, including cinematic substitutions. This checks asset bindings separately from visible speech or eyelid motion.
 
 The first Academy assertion failed on portrait_kyle. Portraits creates a single whole-body talk clip for the menu animator in Campaign.cpp, independent of idActor. The corrected inventory checks that contract for all four portraits and the nine expressions on compatible actor bodies. The refreshed inventory passed with 114 humanoid roles, 55 meshes, 1,448 compatible animations and 100 specialist and view clips.
+
+### Gunner facial ownership
+
+Both campaign CG_Player implementations leave a living emplaced gunner on the weapon-controlled pose. Ordinary Academy vehicle riders still run the face controller. Multiplayer skips the seat exception. The two EF_LOCKED_TO_WEAPON tests require positive health and a current owner. The native driver relationship to jkxEmplaced supplies the lock. AddDriver clears all channels before cycling BOTH_GUNSIT1, so a new face request would replace a part of that seated pose. The policy fixture distinguishes a living gunner, a dead gunner, an ordinary rider and a multiplayer driver.
+
+Academy CG_PlayerHeadExtension is disabled in the original source. Both samples of each imported FACE clip hold the same pose. The head controller can use a fixed frame while audio changes its selection. Separate ICARUS facial requests and retained captors have their own prerequisites. No Wampa, Sand Creature or Rancor capture is inferred from a generic grab pose.

@@ -509,6 +509,10 @@ static_assert( jkx::SpecialKnockdownJK3( 549, true, false ) && !jkx::SpecialKnoc
 static_assert( jkx::SpecialKnockdownJK3( 299, false, true ) && !jkx::SpecialKnockdownJK3( 300, false, true ) );
 
 #include "src/game/jkx/gamesys/Face.h"
+static_assert( jkx::FaceLockedToWeapon( false, 1, true ) );
+static_assert( !jkx::FaceLockedToWeapon( false, 0, true ) );
+static_assert( !jkx::FaceLockedToWeapon( false, 100, false ) );
+static_assert( !jkx::FaceLockedToWeapon( true, 100, true ) );
 static_assert( jkx::FaceTalkLevel( 0.019f ) == 0 && jkx::FaceTalkLevel( 0.02f ) == 1 );
 static_assert( jkx::FaceTalkLevel( 0.25f ) == 2 && jkx::FaceTalkLevel( 0.5f ) == 3 &&
 			   jkx::FaceTalkLevel( 0.75f ) == 4 );
