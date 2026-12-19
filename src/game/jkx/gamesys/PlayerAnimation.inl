@@ -142,7 +142,7 @@ const char *idPlayer::UpdateUsePose( ) {
 	return NULL;
 }
 
-const char *idPlayer::UpdateForcePose( ) {
+const char *idPlayer::UpdateForcePose( bool handsFree ) {
 	if ( !CanUseJK2Force( this ) || gameLocal.time < spawnArgs.GetInt( "roll_until" ) ) {
 		spawnArgs.Delete( "force_pose" );
 		spawnArgs.Delete( "force_pose_active" );
@@ -181,17 +181,11 @@ const char *idPlayer::UpdateForcePose( ) {
 		loop = true;
 		holdRank = spawnArgs.GetInt( "force_grip_level" );
 	} else if ( gameLocal.time < spawnArgs.GetInt( "force_lightning_until" ) ) {
-		clip = spawnArgs.GetInt( "force_lightning_level" ) == 1 ? "BOTH_FORCELIGHTNING" : "BOTH_FORCELIGHTNING_START";
-		const idAnimBlend *pose = animator.CurrentAnim( ANIMCHANNEL_TORSO );
-		if ( spawnArgs.GetInt( "force_lightning_level" ) > 1 &&
-			 ( idStr::Cmp( spawnArgs.GetString( "force_pose_active" ), "BOTH_FORCELIGHTNING_HOLD" ) == 0 ||
-			   ( pose->AnimNum( ) == animator.GetAnim( clip ) && pose->IsDone( gameLocal.time ) ) ) ) {
-			clip = "BOTH_FORCELIGHTNING_HOLD";
-			loop = true;
-			holdRank = spawnArgs.GetInt( "force_lightning_level" );
-		}
-	} else if ( !idStr::Cmp( active, "BOTH_FORCEGRIP_HOLD" ) || !idStr::Cmp( active, "BOTH_FORCELIGHTNING_HOLD" ) ||
-				!idStr::Cmp( active, "BOTH_FORCELIGHTNING_START" ) || !idStr::Cmp( active, "BOTH_FORCELIGHTNING" ) ) {
+		holdRank			  = spawnArgs.GetInt( "force_lightning_level" );
+		const bool activation = !jkx::LightningReleaseSP( active );
+		clip = jkx::ForceLightningAnim( *torsoPose, jkx::AcademyForce( *this ), holdRank, handsFree, activation, loop );
+	} else if ( !idStr::Cmp( active, "BOTH_FORCEGRIP_HOLD" ) || jkx::LightningReleaseSP( active ) ||
+				!idStr::Cmp( active, "BOTH_FORCELIGHTNING" ) ) {
 		// WP_ForcePowerStop checks the actual torso before playing a release.
 		// A displaced gesture must not cancel pain or a newly requested action.
 		const bool pending =
@@ -203,7 +197,7 @@ const char *idPlayer::UpdateForcePose( ) {
 				return NULL;
 			}
 			const bool grip = !idStr::Cmp( active, "BOTH_FORCEGRIP_HOLD" );
-			StartJK2ForceGesture( *this, grip ? "BOTH_FORCEGRIP_RELEASE" : "BOTH_FORCELIGHTNING_RELEASE", 0 );
+			StartJK2ForceGesture( *this, grip ? "BOTH_FORCEGRIP_RELEASE" : jkx::LightningReleaseSP( active ), 0 );
 			clip = spawnArgs.GetString( "force_pose" );
 		}
 	}
@@ -286,7 +280,9 @@ void idPlayer::UpdateAnimState( ) {
 	jkx::RecoverPlayerGripPose( *this, legsAnim, torsoAnim );
 	const jkx::animationHold_t script =
 		networkPlayer ? jkx::animationHold_t{ } : jkx::ReadAnimationHold( spawnArgs ).Pending( gameLocal.time );
-	const char *forcePose	 = script.upper ? NULL : UpdateForcePose( );
+	const bool handsFree =
+		jkx::ForceLightningCheck2Handed( armed, melee, saber, spawnArgs.GetBool( "saber_active", "1" ) );
+	const char *forcePose	 = script.upper ? NULL : UpdateForcePose( handsFree );
 	const bool	healFullBody = forcePose && ( !idStr::Cmpn( forcePose, "BOTH_FORCEHEAL_", 15 ) ||
 											  spawnArgs.GetInt( "force_stand_until" ) > gameLocal.time );
 	const bool	forceFullBody =
