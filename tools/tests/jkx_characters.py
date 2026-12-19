@@ -71,7 +71,8 @@ def check_animation_sounds(body, role, bank):
     assert cues["BOTH_MELEE1"] == [(3, "upper", "weapons/melee/swing")], role
     assert cues["BOTH_KYLE_PA_2"] == [(1, "upper", "movers/objects/objecthit"),
                                       (50, "upper", "weapons/force/pull"),
-                                      (86, "upper", "weapons/force/push")], role
+                                      (86, "upper", "weapons/force/push"),
+                                      (33, "lower", "weapons/melee/punch")], role
     cinema = {clip: events for clip, events in cues.items() if clip.startswith("BOTH_CIN_")}
     if "models/jk3/cin_both_cin_5.md5anim" in body:
         assert sum(map(len, cinema.values())) == 17, role
