@@ -483,6 +483,11 @@ void idPlayer::UpdateAnimState( ) {
 						  animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ),
 						  animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) );
 	}
+	if ( networkPlayer && !melee && playedShot && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		gameLocal.Printf( "JKX_BODY_SHOT slot=%d time=%d weapon=%d torso=%s legs=%s\n", entityNumber, shotTime,
+						  currentWeapon, animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ),
+						  animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) );
+	}
 	if ( playedShot ) {
 		spawnArgs.SetInt( "body_pose_shot", shotTime );
 	}

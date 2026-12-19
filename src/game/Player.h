@@ -775,6 +775,7 @@ public:
 	void					StopRadioChatter ( void );
 
 	void					WeaponFireFeedback( const idDict *weaponDef );
+	void StartBodyShot( );
 
  	float					DefaultFov( void ) const;
  	float					CalcFov( bool honorZoom );
