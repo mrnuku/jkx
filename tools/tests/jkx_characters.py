@@ -462,6 +462,7 @@ void begin() {
     entity kyle = sys.getEntity( "voice_kyle" );
     entity jaden = sys.getEntity( "player1" );
     if ( !jaden.playBodyAnim( "BOTH_A3_SPECIAL" ) ) { return; }
+    jaden.startSoundShader( "sound/jk3/yavin1b_cue_38", 1 );
     sys.wait( 2.6 );
     if ( !jaden.playBodyAnim( "BOTH_A7_SOULCAL" ) ) { return; }
     sys.wait( 4.2 );
@@ -484,6 +485,9 @@ void begin() {
 
 def check_voice_frames(log):
     assert "VOICE_FRAMES_STARTED" in log and "VOICE_FRAMES_DONE" in log and "ERROR:" not in log
+    speech = re.findall(r"^JKX_FACE player1 ([1-4]) [\d.]+ BOTH_A3_SPECIAL BOTH_A3_SPECIAL \| ([^|]+) \|", log, re.M)
+    assert len({jaw for _, jaw in speech if jaw != "-"}) >= 2, speech
+    print("Jaden speech during BOTH_A3_SPECIAL", len(speech), "samples")
     pulses = re.findall(r"JKX_PUSH_BLUR actor=player1 time=(\d+)", log)
     assert len(set(pulses)) == len(pulses) == 11, pulses
     clashes = re.findall(r"JKX_BLADE_CLASH actor=player1 time=(\d+) bolted=(\d) particles=(\d+) runners=(\d+) sound=(\d)", log)

@@ -4446,8 +4446,8 @@ Additional variants reviewed against `2909bd671`
 
 [Select speech and blink facial poses](#scope-presentation-actor-face)
 
-- **JK2SP, JK3SP** · partial · `presentation.actor-face.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::UpdateFace`. AI Think selects FACE_TALK levels from voice amplitude or death on compatible campaign heads. Blink coverage and head-extension skins remain separate.
-- **JK3MP** · missing. The JK3MP roster binding in SetupGameModelMP (571fe5c9d) supplies skin and body joints. CheckBlink requires a blink animation on ANIMCHANNEL_EYELIDS and the Academy campaign face updater declines MP. No MP speech/expression state drives that rig.
+- **JK2SP, JK3SP** · `presentation.actor-face.sp.owner1` · AI Think and the player blink tick now share [actor facial playback](#actor-facial-playback). The legacy skin extension is independent of the skeletal path.
+- **JK3MP** · `presentation.actor-face.mp.player` · The original roster binding in 571fe5c9d supplied skin and body joints only. 573eed001 and 74b4fc1b0 add native head channels and speech and expression decisions on player bodies. Replicated NPC identity remains missing.
 
 ### Implementation presentation-actor-icons
 
@@ -6506,3 +6506,5 @@ In both SP implementations and Academy MP, CG_G2PlayerHeadAnims samples the acto
 [UpdateHeadAnimation](../../src/game/jkx/gamesys/Face.inl "idActor::UpdateHeadAnimation") shares speech, blinking and death between compatible players and NPCs. [HeadExpression](../../src/game/jkx/gamesys/Face.inl "HeadExpression") handles Academy campaign speech pauses and the title-specific alert and frown decisions. Q4 provides normalized voice history. A separate actor-local random stream keeps cosmetic draws out of combat. Model replacement releases the previous face clip, preserving independent torso and leg clocks. Client replays, dedicated servers and Outcast MP skip the new player playback.
 
 The converted inventory passed Kyle, six Jaden families, 138 Academy MP bodies and 43 bot declarations. This establishes rig compatibility. Non-player MP clients still need a replicated NPC owner. Separate legacy head skins, unavailable expression clips on secondary models and visual eyelid placement remain unverified.
+
+On D4562B9DFFC7, the Yavin1b voice fixture resolved cue 38 to the female Jaden sample. It recorded 13 nonzero mouth samples at levels 1, 2 and 3. The jaw transform changed while both legs and torso retained BOTH_A3_SPECIAL. The same run retained all eleven staff bursts, eight blade-bound events and frame-specific Kyle and Jaden sounds.
