@@ -9,6 +9,20 @@ from convert_kejim_campaign import native_run
 ROOT = Path(__file__).resolve().parents[2]
 
 
+LEGACY_CHANNELS = (b"channel torso ( *lower_lumbar *Motion )\n"
+                   b"channel legs ( *origin -*lower_lumbar -*Motion )\n")
+FACE_CHANNELS = (b"channel torso ( *lower_lumbar *Motion -*face )\n"
+                 b"channel legs ( *origin -*lower_lumbar -*Motion -*face )\n"
+                 b"channel head ( *face )\n")
+
+
+def face_refresh(previous: bytes, generated: bytes, count: int) -> bool:
+    """Only permit the native JK3MP face-channel migration, preserving every other byte."""
+    if count <= 0 or previous.count(LEGACY_CHANNELS) != count or generated.count(FACE_CHANNELS) != count:
+        return False
+    return previous.split(LEGACY_CHANNELS) == generated.split(FACE_CHANNELS)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
@@ -164,11 +178,15 @@ def main():
             for image in re.findall(r'"(textures/[^"]+)"', declaration):
                 if Path(image).suffix and ".." not in Path(image).parts:
                     files.add(Path("jkx") / image)
+    face_models = {models: meshes, team_models: 2 * meshes, players: len(extra)} if academy else {}
     for relative in files:
         src = generated(relative)
         dst = runtime / relative
+        if relative in face_models and src.read_bytes().count(FACE_CHANNELS) != face_models[relative]:
+            raise ValueError(f"Missing Academy head channels in {src}")
         if src != dst and dst.exists() and src.read_bytes() != dst.read_bytes():
-            raise FileExistsError(dst)
+            if relative not in face_models or not face_refresh(dst.read_bytes(), src.read_bytes(), face_models[relative]):
+                raise FileExistsError(dst)
     for relative in sorted(files, key=lambda path: (path in (models, output), str(path))):
         src = generated(relative)
         dst = runtime / relative

@@ -941,6 +941,16 @@ bool Portraits( bool plan ) {
 static bool HumanoidSteps( assetSet_t &assets, const idDict &frames, const idDict &library, idStr &output,
 						   int modelStart, const char *eventModel );
 
+static bool BindSpeechPoses( idStr &out, const idDict &library ) {
+	const char *faces[] = { "FACE_TALK1", "FACE_TALK2", "FACE_TALK3", "FACE_TALK4", "FACE_DEAD" };
+	for ( const char *face : faces ) {
+		if ( !BindClip( out, face, library.GetString( face ) ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &out, const idStrList *extras = NULL,
 			const idDict *gaits = NULL, bool infantry = false, bool armored = false,
 			const char *armoredAttack = "BOTH_ATTACK1", const char *eventModel = "" ) {
@@ -968,18 +978,14 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 			return false;
 		}
 		out += "channel torso ( *lower_lumbar )\nchannel legs ( *origin -*lower_lumbar )\n";
-	} else if ( cinematic || companion || family ) {
+	} else if ( cinematic || companion || family || role == "jaden" ) {
 		idStr model;
 		if ( !ReadGenerated( mesh, model ) || model.Find( "\n\"face\" " ) < 0 || model.Find( "\n\"jaw\" " ) < 0 ) {
 			return false;
 		}
-		out += "channel torso ( *lower_lumbar *Motion -*face )\nchannel legs ( *origin -*lower_lumbar -*Motion -*face "
-			   ")\nchannel head ( *face )\n";
-		const char *faces[] = { "FACE_TALK1", "FACE_TALK2", "FACE_TALK3", "FACE_TALK4", "FACE_DEAD" };
-		for ( const char *face : faces ) {
-			if ( !BindClip( out, face, library.GetString( face ) ) ) {
-				return false;
-			}
+		out += playerChannels;
+		if ( role != "jaden" && !BindSpeechPoses( out, library ) ) {
+			return false;
 		}
 	} else {
 		out += "channel torso ( *lower_lumbar *Motion )\nchannel legs ( *origin -*lower_lumbar -*Motion )\n";
@@ -1288,6 +1294,18 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 	}
 	if ( !HumanoidSteps( assets, frames, library, out, modelStart, eventModel ) ) {
 		return false;
+	}
+	if ( family || role == "jaden" ) {
+		// Append to the existing bank so existing gait indices do not move.
+		if ( !family && !BindSpeechPoses( out, library ) ) {
+			return false;
+		}
+		const char *expressions[] = { "FACE_ALERT", "FACE_FROWN", "FACE_SMILE", "FACE_TALK0" };
+		for ( const char *pose : expressions ) {
+			if ( !BindClip( out, pose, library.GetString( pose ) ) ) {
+				return false;
+			}
+		}
 	}
 	out += "}\n";
 	if ( family ) {
