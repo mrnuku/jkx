@@ -28,6 +28,26 @@ constexpr float DeadViewHeight( gameVariant_t variant, float standard ) {
 	return MultiplayerBounds( variant ) ? 24.0f - 16.0f : standard;
 }
 
+// PM_CheckDuck tests get-ups before knockdowns. A standing get-up has
+// already passed a clearance test, but keeps the low view until it ends.
+enum class playerPosture_t {
+	Free,
+	Down,
+	Rising
+};
+
+constexpr bool PostureCrouches( playerPosture_t posture, bool requested ) {
+	return posture == playerPosture_t::Down || ( posture == playerPosture_t::Free && requested );
+}
+
+constexpr bool PostureLowersEyes( playerPosture_t posture, bool crouched ) {
+	return crouched || posture != playerPosture_t::Free;
+}
+
+constexpr bool SpecialKnockdownJK3( int remaining, bool superBreak, bool thrown ) {
+	return ( superBreak && remaining < 550 ) || ( thrown && remaining < 300 );
+}
+
 struct movementState_t {
 	gameVariant_t variant;
 	bool		  grounded;

@@ -1770,3 +1770,7 @@ Raven Q3_SetAnimHoldTime and NPC_SetAnim track torso and leg timing independentl
 ### Live multiplayer swap
 
 A userinfo model change previously discarded active animation blends in FreeData. The shared MP player now restores matching names and synchronized MD5 sources with their existing clocks, weights and frame command guards. Explicit resets, dead players and spectators cannot transfer a pose. Native joint compatibility remains mandatory. The staged roster check verified 84 Outcast meshes and 367 samples, 138 Academy meshes and 436 samples, including 15 extra skins and access to 900 modular combinations. This is asset validation. The two-peer appearance-swap fixture separately checks hand binding and playback continuity.
+
+### Forced posture
+
+The PM_CheckDuck get-up order distinguishes torso height from eye recovery. Standing get-ups test clearance with low eyes. Falls and rolls use a reduced anchored box without a voluntary airborne tuck. Both MP variants read their existing predicted knockdown state without inventing vertical commands. Academy's locked release and rolling get-up windows stay separate. Base box measurements from c4642a62d remain applicable. Release compiled. MP roll selection and transient dual-jump clearance remain separate checks.
