@@ -6454,3 +6454,7 @@ In 85f5846 and d71d53e, g_client.c copies the outgoing body before ClientSpawn, 
 A JKX player can re-enter SpawnToPoint via spectating, model changes and FreezeTag thaw. A life counter change by itself cannot authorize a corpse. The MP player definitions have no ragdoll. The 3000 ms window in Killed depends on StartRagdoll success, and the 2000 ms corpse removal clock is independent. A client cannot infer the former body's pose from the next skin.
 
 The native spawn packet identifies the definition but omits runtime model overrides. idAnimatedEntity has no model snapshot. idStaticEntity sends physics, bind, color, GUI and visibility, and idMoveable sends physics. A separate authoritative animated body needs its own model, skin, tint, origin, facing, death pose, weapon, limb state and expiry. Compare the owned snapshot precedent in 8222b613e. Retain the current hand binding and visibility checks on existing players. The independent corpse, limb-loss and NPC model paths remain missing.
+
+### Academy display event verification
+
+The 5FFD651BA177 Yavin1b run launched all eight blade frame effects from an actual primary socket, each with a sound effect request, 13–17 initial particles and one or two smoke runners. Staff victory also issued all 11 hand pulses and the sampled sound and voice checks passed. The declaration audit passed 114 roles and 55 meshes after all duelists were refreshed. These are command and binding observations. The muted run did not verify audible output. The first use loaded previously uncached declarations.
