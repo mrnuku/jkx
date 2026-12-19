@@ -951,6 +951,11 @@ stateResult_t jkxStormtrooper::State_Trooper( const stateParms_t &parms ) {
 			return SRESULT_WAIT;
 		}
 		if ( jkx::TimerDone( spawnArgs, "flee", gameLocal.time ) ) {
+			// Only Academy's NPC_StartFlee checks this before BSET_FLEE.
+			// Do not cancel a running escape or a scripted BS_FLEE order.
+			if ( AcademyBehavior( ) && spawnArgs.GetBool( "no_flee" ) ) {
+				return SRESULT_WAIT;
+			}
 			if ( ActivateBehaviorSlot( "fleescript" ) ) {
 				return SRESULT_WAIT;
 			}

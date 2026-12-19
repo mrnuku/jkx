@@ -1,5 +1,6 @@
 #include "src/idlib/precompiled.h"
 #include "src/game/anim/Anim_Library.h"
+#include "src/game/jkx/jk3sp/ai/Spawn.h"
 #include "src/tools/q3converter/Q3Skeletal.h"
 #include "src/tools/q3converter/Q3Arena.h"
 
@@ -17,6 +18,42 @@ void Check( bool condition, const char *message ) {
 	if ( !condition ) {
 		fprintf( stderr, "%s\n", message );
 		exit( 1 );
+	}
+}
+
+void TestClassSetDontFlee( ) {
+	idDict args;
+	args.Set( "npc_class", "StormTrooper" );
+	jkx::ClassSetDontFleeJK3( args, false );
+	Check( !args.FindKey( "no_flee" ), "Ordinary infantry acquired a flee restriction" );
+	args.Set( "npc_class", "Seeker" );
+	jkx::ClassSetDontFleeJK3( args, true );
+	Check( !args.FindKey( "no_flee" ), "Player seeker reached the final class dispatch" );
+	jkx::ClassSetDontFleeJK3( args, false );
+	Check( args.GetBool( "no_flee" ), "Enemy seeker missed class defaults" );
+	args.SetBool( "no_flee", false );
+	jkx::ClassSetDontFleeJK3( args, false );
+	Check( !args.GetBool( "no_flee" ), "Cleared flee restriction was reapplied" );
+	const char *const classes[] = { "REBORN", "assassin_droid", "Jan", "shadowtrooper", "BOBAFETT" };
+	for ( const char *npcClass : classes ) {
+		args.Clear( );
+		args.Set( "npc_class", npcClass );
+		jkx::ClassSetDontFleeJK3( args, false );
+		Check( args.GetBool( "no_flee" ), npcClass );
+	}
+	const char *const roles[] = { "boss_character", "subboss_character", "rosh_dark", "heal_rosh" };
+	for ( const char *role : roles ) {
+		args.Clear( );
+		args.SetBool( role, true );
+		jkx::ClassSetDontFleeJK3( args, false );
+		Check( args.GetBool( "no_flee" ), role );
+	}
+	const char *const types[] = { "Rax", "cultist_destroyer", "rosh_dark", "DKothos", "VKothos" };
+	for ( const char *type : types ) {
+		args.Clear( );
+		args.Set( "npc_type", type );
+		jkx::ClassSetDontFleeJK3( args, false );
+		Check( args.GetBool( "no_flee" ), type );
 	}
 }
 
@@ -232,10 +269,13 @@ void TestRavenClip( ) {
 int main( ) {
 	Mem_Init( );
 	idStr::InitMemory( );
+	idDict::Init( );
+	TestClassSetDontFlee( );
 	TestArena( );
 	TestRavenSkin( );
 	TestRavenClip( );
 	TestRavenDoorSoundSets( );
+	idDict::Shutdown( );
 	idStr::ShutdownMemory( );
 	Mem_Shutdown( );
 	return 0;

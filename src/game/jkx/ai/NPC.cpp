@@ -4,6 +4,7 @@
 #include "NPC.h"
 #include "../gamesys/Timer.h"
 #include "../jk3sp/ai/Howler.h"
+#include "../jk3sp/ai/Spawn.h"
 #include "Stormtrooper.h"
 #include "GroundDroid.h"
 #include "ImperialProbe.h"
@@ -221,6 +222,9 @@ void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const 
 }
 
 void jkxNPC::Spawn( ) {
+	if ( AcademyBehavior( ) ) {
+		jkx::ClassSetDontFleeJK3( spawnArgs, team == TEAM_MARINE );
+	}
 	if ( AcademyBehavior( ) && !spawnArgs.FindKey( "pilot" ) ) {
 		const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
 		if ( weapon == jkx::weapon_t::WP_BLASTER || weapon == jkx::weapon_t::WP_BLASTER_PISTOL ||
