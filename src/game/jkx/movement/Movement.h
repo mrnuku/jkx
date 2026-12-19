@@ -18,6 +18,24 @@ constexpr int SolidProbeOffset( int probe, int axis ) {
 	return probe / ( axis == 0 ? 9 : axis == 1 ? 3 : 1 ) % 3 - 1;
 }
 
+// ClientThink_real adds a physical barrier for bots only. Academy's
+// BOTCLIP is a navigation hint, its MONSTERCLIP is the physical barrier.
+enum class botClip_t {
+	None,
+	Bot,
+	Monster
+};
+
+constexpr botClip_t BotClip( gameVariant_t variant, bool bot, bool passBodies ) {
+	if ( !bot || passBodies ) {
+		return botClip_t::None;
+	}
+	if ( variant == gameVariant_t::JK2MP ) {
+		return botClip_t::Bot;
+	}
+	return variant == gameVariant_t::JK3MP ? botClip_t::Monster : botClip_t::None;
+}
+
 constexpr float PlayerHalfWidth( gameVariant_t variant, float standard ) {
 	return variant == gameVariant_t::NONE ? standard : MultiplayerBounds( variant ) ? 15.0f : 16.0f;
 }

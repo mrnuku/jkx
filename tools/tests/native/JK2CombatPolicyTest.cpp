@@ -477,6 +477,16 @@ static_assert( !jkx::CanBoardDriverSeat( 0, true, 1, 1, true ) );
 #include "src/game/jkx/movement/Contacts.h"
 #include "src/game/jkx/sp/Commands.h"
 
+static_assert( jkx::BotClip( jkx::gameVariant_t::JK2MP, true, false ) == jkx::botClip_t::Bot );
+static_assert( jkx::BotClip( jkx::gameVariant_t::JK3MP, true, false ) == jkx::botClip_t::Monster );
+static_assert( jkx::BotClip( jkx::gameVariant_t::JK2MP, false, false ) == jkx::botClip_t::None );
+static_assert( jkx::BotClip( jkx::gameVariant_t::JK3MP, false, false ) == jkx::botClip_t::None );
+static_assert( jkx::BotClip( jkx::gameVariant_t::JK2MP, true, true ) == jkx::botClip_t::None );
+static_assert( jkx::BotClip( jkx::gameVariant_t::JK3MP, true, true ) == jkx::botClip_t::None );
+static_assert( jkx::BotClip( jkx::gameVariant_t::JK2SP, true, false ) == jkx::botClip_t::None );
+static_assert( jkx::BotClip( jkx::gameVariant_t::JK3SP, true, false ) == jkx::botClip_t::None );
+static_assert( jkx::BotClip( jkx::gameVariant_t::NONE, true, false ) == jkx::botClip_t::None );
+
 constexpr bool CheckCampaignControl( ) {
 	const jkx::gameVariant_t campaigns[] = { jkx::gameVariant_t::JK2SP, jkx::gameVariant_t::JK3SP };
 	for ( jkx::gameVariant_t variant : campaigns ) {

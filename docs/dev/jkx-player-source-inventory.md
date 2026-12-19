@@ -2076,3 +2076,7 @@ Outcast clears translation and positive up while charging. Academy permits movem
 ### Campaign disruptor movement
 
 Both SP titles unzoom before input locks on jump or standing translation without use. Crouch and use can retain a scope. Only a fresh alternate edge while stationary or crouched starts zoom. Leaving scope releases a charged shot. Raven ClientThink_real, PM_AdjustAttackStates and PM_DoChargedWeapons agree in both SP releases and OpenJK. This replaces the maintained jump case's expectation of a suppressed right flip. The updated case samples scope state before jumping and after both input changes. MP still owns cancellation through ScopeZoom.
+
+### Multiplayer bot barriers
+
+Both MP players retain Q4 trace ownership and pass-entity exclusions. The server bot slot and replicated roster identity select BOTCLIP for Outcast and MONSTERCLIP for Academy. Players passing through bodies skip both additions. Raven 85f5846 g_active.c 1291–1299 and d71d53e 2822–2830 agree on the dead and spectator bypass. OpenJK's SV_PMTrace wraps the noncapsule trace. Academy corpses lose monsterclip to avoid obstructing bots. Conversion already preserves filtered bits 8 and 2, checked by Q3BspTest. FFA Raven and FFA2 lack isolated barriers of each type, so live bot travel cannot prove the differential.
