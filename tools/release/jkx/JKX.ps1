@@ -84,6 +84,27 @@ function Invoke-Phase($name, [string[]]$lines) {
         throw "The light grid did not finish baking. See $log"
     }
 }
+function Publish-MovementMedia {
+    $log = [IO.File]::ReadAllText("$game/logs/jk2-movement.log")
+    $entries = [regex]::Matches($log, 'jkxQ3Convert: campaign output ([\w./-]+)')
+    if (!$log.Contains('jkxQ3Convert: movement media complete') -or !$entries.Count) {
+        throw 'Movement media conversion failed. See jk2-movement.log.'
+    }
+    foreach ($entry in $entries) {
+        $key = $entry.Groups[1].Value
+        if ($key -notmatch '^(?:(?:effects|sound|textures)/jk2/movement/[\w-]+\.\w+|materials/jk2_movement\.mtr|sound/jk2_movement\.sndshd)$') {
+            throw "Unexpected movement media output: $key"
+        }
+        Require-Output "q3campaign/$key"
+        if (Test-Path -LiteralPath "$game/$key") { throw "Movement media already exists: $key" }
+    }
+    foreach ($entry in $entries) {
+        $key = $entry.Groups[1].Value
+        $target = Join-Path $game $key
+        [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target)) | Out-Null
+        Move-Item -LiteralPath "$game/q3campaign/$key" -Destination $target
+    }
+}
 function Format-Command($words) {
     $tokens = foreach ($word in $words) {
         $value = ([string]$word).Replace('@retail@',$retail).Replace('@bsp@',[string]$bsp).Replace('\','/')
@@ -158,6 +179,7 @@ if ($Setup) {
         if ($incomplete.Count) {
             $lines = foreach ($cmd in $phase.commands) { Format-Command $cmd }
             Invoke-Phase $phase.name @($lines)
+            if ($phase.name -eq 'jk2-movement') { Publish-MovementMedia }
         }
         foreach ($path in $phase.outputs) { Require-Output $path }
     }

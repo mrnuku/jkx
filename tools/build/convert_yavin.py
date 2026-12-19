@@ -10,7 +10,8 @@ import sys
 import zipfile
 from pathlib import Path
 
-from convert_kejim_campaign import bake_scene_grid, native_run, require_file
+from convert_kejim_campaign import (bake_scene_grid, collect_campaign_batch, export_movement_media,
+                                    native_run, require_file)
 from shared_images import dependencies as shared_images
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -1220,27 +1221,49 @@ def campaign_assets(base, run, task, *options):
 
 
 def native_campaign_batch(run, label, command, completion):
-    """Promote only a completed native batch to the existing converter profile."""
+    return collect_campaign_batch(PROFILE / "jkx", run, label, command, completion)
+
+
+def publish_movement(base, run, title, *, refresh=False):
+    """Keep a single conversion receipt across campaign maps and MP arenas."""
+    receipt = ROOT / ".tmp/jkx" / f"{title}-movement.json"
+    installed = RUNTIME / "jkx"
     game = PROFILE / "jkx"
-    batch = game / "q3campaign"
-    if batch.resolve() != batch or (batch.exists() and any(p.is_file() or p.is_symlink() for p in batch.rglob("*"))):
-        raise FileExistsError(batch)
-    log = run(label, command)
-    keys = re.findall(r"jkxQ3Convert: campaign output ([\w./-]+)", log)
-    if completion not in log or not keys:
-        raise ValueError(f"Incomplete native campaign export {label}")
-    if len(set(k.casefold() for k in keys)) != len(keys):
-        raise ValueError("Duplicate campaign assets")
-    for key in keys:
-        if not (batch / key).resolve().is_relative_to(batch) or (game / key).resolve() != game / key:
-            raise ValueError(key)
-        require_file(batch / key)
-        if (game / key).exists():
-            raise FileExistsError(game / key)
-    for key in keys:
-        (game / key).parent.mkdir(parents=True, exist_ok=True)
-        (batch / key).rename(game / key)
-    return keys
+    if receipt.resolve() != receipt:
+        raise ValueError(receipt)
+    previous = json.loads(receipt.read_text(encoding="utf-8")) if receipt.exists() else {}
+    if previous:
+        for key, digest in previous.items():
+            dest = installed / key
+            if (not dest.is_relative_to(installed) or dest.resolve() != dest
+                    or sha256(dest.read_bytes()).hexdigest() != digest):
+                raise FileExistsError(dest)
+        if not refresh:
+            return
+
+    keys = export_movement_media(game, run, base, title)
+    backups = {}
+    try:
+        for key in keys:
+            dest = installed / key
+            if dest.resolve() != dest:
+                raise FileExistsError(dest)
+            if dest.exists():
+                data = dest.read_bytes()
+                if sha256(data).hexdigest() != previous.get(key):
+                    raise FileExistsError(dest)
+                backups[dest] = data
+        try:
+            promote_scene(game, installed, keys, previous, receipt)
+        except BaseException:
+            for dest, data in backups.items():
+                if not dest.exists():
+                    dest.write_bytes(data)
+            raise
+    finally:
+        # Only the just-completed native batch can occupy these scratch paths.
+        for key in keys:
+            (game / key).unlink(missing_ok=True)
 
 
 def publish_score(base, run):
@@ -1283,8 +1306,9 @@ def publish_campaign(base, run, task, filename):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
-    parser.add_argument("--academy", type=Path, required=True, help="GameData/base")
-    parser.add_argument("step", choices=("water", "duelist-profiles", "sight-grid", "vegetation", "score", "selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "refresh-cast", "refresh-script", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
+    parser.add_argument("--academy", "--retail-base", type=Path, required=True, help="GameData/base")
+    parser.add_argument("--title", choices=("jk2", "jk3"), default="jk3", help="Title for movement-media")
+    parser.add_argument("step", choices=("movement-media", "water", "duelist-profiles", "sight-grid", "vegetation", "score", "selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "refresh-cast", "refresh-script", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
@@ -1292,7 +1316,9 @@ def main():
     if args.map == "academy1" and args.step not in ("refresh-script", "scene", "compile", "grid", "ceremony-cast", "inventory", "publish"):
         parser.error("unsupported academy1 operation")
     base = args.academy.resolve(strict=True)
-    members = source_members(base)
+    if args.title != "jk3" and args.step != "movement-media":
+        parser.error("--title jk2 applies only to movement-media")
+    members = source_members(base) if args.step != "movement-media" else {}
     maps = PROFILE / "jkx/maps/jk3"
     if not PROFILE.is_dir():
         raise FileNotFoundError(PROFILE)
@@ -1308,6 +1334,9 @@ def main():
             raise RuntimeError(f"Check {label} diagnostics")
         return log
 
+    if args.step == "movement-media":
+        publish_movement(base, run, args.title, refresh=True)
+        return
     if args.step == "water":
         refresh_water(args.map, base, run)
         return
@@ -1513,6 +1542,7 @@ def main():
             write_map_script(maps / "yavin1.script", link_opening_script(base, run, maps, report))
         return
     if args.step == "publish":
+        publish_movement(base, run, "jk3")
         if args.map != "yavin1":
             publish_followup(PROFILE / "jkx", stem=args.map)
         else:

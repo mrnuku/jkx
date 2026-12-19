@@ -233,6 +233,7 @@ def asset_bundle_inputs(retail: Path, q4: Path, runtime: Path, engine_hash: str)
         "engineArchives": archive_inputs(runtime / "baseoq4", ".pk4"),
         "stagedEntityDefs": staged_defs,
         "phases": PHASES,
+        "movementMedia": 1,
         "batonIdle": "sound/weapons/baton/idle.wav",
         "droidCrackle": "sound/effects/energy_crackle.wav",
         "noRetailArgument": sorted(NO_RETAIL_ARGUMENT),
@@ -581,7 +582,36 @@ def export_jedi_sounds(run, game: Path, retail: Path | None) -> list[Path]:
     return samples
 
 
+def collect_campaign_batch(game, run, label, command, completion):
+    """Promote only a completed native batch to the existing converter profile."""
+    batch = game / "q3campaign"
+    if batch.resolve() != batch or (batch.exists() and any(p.is_file() or p.is_symlink() for p in batch.rglob("*"))):
+        raise FileExistsError(batch)
+    log = run(label, command)
+    keys = re.findall(r"jkxQ3Convert: campaign output ([\w./-]+)", log)
+    if completion not in log or not keys:
+        raise ValueError(f"Incomplete native campaign export {label}")
+    if len(set(k.casefold() for k in keys)) != len(keys):
+        raise ValueError("Duplicate campaign assets")
+    for key in keys:
+        if not (batch / key).resolve().is_relative_to(batch) or (game / key).resolve() != game / key:
+            raise ValueError(key)
+        require_file(batch / key)
+        if (game / key).exists():
+            raise FileExistsError(game / key)
+    for key in keys:
+        (game / key).parent.mkdir(parents=True, exist_ok=True)
+        (batch / key).rename(game / key)
+    return keys
+
+
+def export_movement_media(game, run, retail, title):
+    command = ["+jkxQ3Convert", "--title", title, "movement-media", str(retail)]
+    return collect_campaign_batch(game, run, f"{title}-movement", command, "jkxQ3Convert: movement media complete")
+
+
 def export_assets(run, game: Path, retail: Path) -> None:
+    export_movement_media(game, run, retail, "jk2")
     run("baton-idle", ["+jkxQ3Convert", "sound", str(retail), "sound/weapons/baton/idle.wav", "baton_idle"])
     require_file(game / "sound/jk2/baton_idle.wav")
     run("droid-crackle", ["+jkxQ3Convert", "sound", str(retail), "sound/effects/energy_crackle.wav", "energy_crackle"])

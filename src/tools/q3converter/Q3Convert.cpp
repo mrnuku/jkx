@@ -27024,6 +27024,15 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		}
 		return;
 	}
+	if ( args.Argc( ) == 3 && !idStr::Cmp( args.Argv( 1 ), "movement-media" ) ) {
+		assetSet_t assets;
+		if ( !OpenSources( args.Argv( 2 ), assets ) || !ExportMovementMedia( assets, outputNamespace.academy ) ) {
+			common->Warning( "jkxQ3Convert: incomplete movement media" );
+		} else {
+			common->Printf( "jkxQ3Convert: movement media complete\n" );
+		}
+		return;
+	}
 	if ( outputNamespace.academy && args.Argc( ) >= 4 && !idStr::Cmp( args.Argv( 1 ), "campaign-assets" ) ) {
 		assetSet_t assets;
 		if ( !OpenSources( args.Argv( 2 ), assets ) || !ExportAcademyCampaign( assets, args ) ) {

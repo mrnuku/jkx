@@ -14,6 +14,7 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/build"))
+import convert_yavin as yavin
 import package_jkx_windows as package
 import windows_runtime
 from stage_jkx_runtime import stage
@@ -43,6 +44,38 @@ class ModuleInterfaceTests(unittest.TestCase):
 
 
 class ReleaseMapTests(unittest.TestCase):
+    def test_movement_media_ownership(self):
+        phases = [phase for phase in package.recipe()["phases"] if phase["name"] == "jk2-movement"]
+        self.assertEqual(len(phases), 1)
+        self.assertEqual(phases[0]["commands"],
+                         [["jkxQ3Convert", "--title", "jk2", "movement-media", "@retail@"]])
+        (ROOT / ".tmp").mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=ROOT / ".tmp") as tmp:
+            root = Path(tmp).resolve()
+            profile = root / ".tmp/jkx/isolated"
+            installed = root / ".install"
+            key = "sound/jk3_movement.sndshd"
+            target = installed / "jkx" / key
+            calls = []
+
+            def run(label, command):
+                calls.append(label)
+                self.assertEqual(command[1:4], ["--title", "jk3", "movement-media"])
+                audio = profile / "jkx/q3campaign" / key
+                audio.parent.mkdir(parents=True, exist_ok=True)
+                audio.write_bytes(b"fixture")
+                return f"jkxQ3Convert: campaign output {key}\njkxQ3Convert: movement media complete"
+
+            with patch.multiple(yavin, ROOT=root, RUNTIME=installed, PROFILE=profile):
+                yavin.publish_movement(root, run, "jk3")
+                yavin.publish_movement(root, run, "jk3")
+                self.assertEqual(calls, ["jk3-movement"])
+                target.write_bytes(b"editor")
+                with self.assertRaises(FileExistsError):
+                    yavin.publish_movement(root, run, "jk3", refresh=True)
+                self.assertEqual(target.read_bytes(), b"editor")
+                self.assertEqual(calls, ["jk3-movement"])
+
     def test_both_windows_modules_are_staged_checked_and_packaged(self):
         (ROOT / ".tmp").mkdir(exist_ok=True)
         with tempfile.TemporaryDirectory(dir=ROOT / ".tmp") as tmp:

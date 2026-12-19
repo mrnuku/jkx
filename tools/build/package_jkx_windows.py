@@ -33,6 +33,8 @@ def recipe():
     def convert(command, *args):
         return ["jkxQ3Convert", command, *args]
 
+    phase("jk2-movement", [convert("--title", "jk2", "movement-media", retail)],
+          ["materials/jk2_movement.mtr", "sound/jk2_movement.sndshd"])
     phase("sound", [convert("sound", retail, path, cue) for cue, path in {
         **campaign.JEDI_SOUND_CUES, "baton_idle": "sound/weapons/baton/idle.wav",
         "energy_crackle": "sound/effects/energy_crackle.wav",
