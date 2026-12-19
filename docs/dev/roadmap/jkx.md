@@ -313,6 +313,14 @@ Use stable IDs from the [responsibility register](../../../tools/jkx/sourcemap/)
 
 ### Implementation checkpoints
 
+#### P0–P2 evidence through 060f48261
+
+Relative to 560819aa8, 58 additional outcomes have implementation evidence across JK2SP (+19), JK2MP (+9), JK3SP (+22) and JK3MP (+8). Two more moved from missing to partial. These totals include source reconciliation. Fresh runtime checks remain distinct from the full baseline gate.
+
+- P0 passed [named Pit arrival](../jkx-systems-source-inventory.md#named-campaign-arrival-qualification), dynamic parameter recall, [detached task reload](../jkx-mission-source-inventory.md#receiver-and-worker-lifetimes) in both campaigns and bot slot reuse. Academy Siege grants still need an authoritative class selection.
+- P1 passed six Jaden family changes including a mid-stride change, MP remote appearance deferral and humanoid library associations. Academy MP NPC presentation still needs a replicated NPC owner. Horde replicas carry their own class policy and lack the Academy model, saber and surface state.
+- P2 passed independent Luke and Academy Reborn playback rates, split campaign channels through reload, and [MP casting poses](../jkx-force-source-inventory.md#academy-multiplayer-lightning-holds). A live mid-grab reload remains unobserved. Neither campaign has the retail Matrix camera owner that suppresses Speed compensation. MP roll and grapple poses depend on command and partner state respectively.
+
 #### P0–P2 evidence through fd751f5ad
 
 Compared with 560819aa8, 43 variant outcomes moved to implemented. Outcast gained 14 SP and 7 MP outcomes. Academy gained 17 SP and 5 MP outcomes. These counts include source reconciliation of existing behavior. They do not measure newly written functions or live test coverage.
