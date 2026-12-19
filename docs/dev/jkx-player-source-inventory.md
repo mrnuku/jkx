@@ -1824,3 +1824,11 @@ The follow-up admits sided commands on the final sample of a single imported ani
 Both multiplayer titles drive the torso from the accepted shot cue, including the separate detpack release. Academy melee continues to use its authoritative punch deadline. Replayed commands cannot create another body request. Respawn, spectator and veto paths clear the pending shot. No packet fields changed.
 
 The initial rocket check failed before the client connected. The server rejected Outcast BOTH_RUNBACK1 frame 10 of 10. This requires a separate animation library correction before shot qualification.
+
+### Identity and posture qualification
+
+Both SP versions of PM_SetBounds copy the live actor hull and fall back to default dimensions without a client. Q4 keeps the clip on the player. SetClipModel establishes the translated defaults, CheckDuck applies forced posture, and standing requires clearance. See [forced posture](#forced-posture) and the two Yavin1b clearance windows above. MP roll generation remains a separate dependency.
+
+The four-client FFA2 appearance, team and rejected-request runs passed. They exercised both team assignments, alternate and modular rigs, voice and skin fallback. Live replacement retained six blends and a hand bind. The replicated non-player character remains outside this player result.
+
+The updated declaration audit passed for 113 Academy roles and 55 meshes, including all 185 authored humanoid foot contacts plus four walk/run alias commands on the tested bodies. Outcast passed 14 campaign model checks and both MP roster parent checks. Outcast MP BOTH_RUNBACK1 uses a real tenth sample at 450 ms and wraps at 500 ms. The same verified library binding that admits the closing one-shot contact now admits this full-length loop and its unsided step. Unbound native loop frames remain reserved.

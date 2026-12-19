@@ -8,7 +8,7 @@ inline bool BindLibraryTiming( int numAnims, const char *path, const char *libra
 }
 
 // Model declarations are parsed before the .q3anims index. A candidate
-// must still bind the exact one-shot clip before the model can be used.
+// must still bind the exact library clip before the model can be used.
 inline bool TerminalFootstepCandidate( const char *path, int numAnims, int count ) {
 	return numAnims == 1 && count > 1 &&
 		   ( !idStr::Icmpn( path, "models/jk3/anims/", 17 ) || !idStr::Icmpn( path, "models/jk2/anims/", 17 ) ||
@@ -16,7 +16,9 @@ inline bool TerminalFootstepCandidate( const char *path, int numAnims, int count
 }
 
 constexpr bool ValidTerminalCommands( int commands, int loopFrames ) {
-	return commands == 0 || loopFrames == -1;
+	// SampleLibraryAnim plays the entire span for both frozen and looping
+	// Raven clips. Only native MD5 (-2) reserves a duplicate loop frame.
+	return commands == 0 || loopFrames >= -1;
 }
 
 // G_ParseAnimationFile and BG_ParseAnimationFile round the signed frame
