@@ -489,6 +489,11 @@ static_assert( !jkx::CanBoardDriverSeat( 0, true, 1, 1, true ) );
 #include "src/game/jkx/movement/Movement.h"
 #include "src/game/jkx/movement/Wall.h"
 static_assert( jkx::WallRunSpeed( -1 ) == 100 && jkx::WallRunSpeed( 0 ) == 175 && jkx::WallRunSpeed( 1 ) == 250 );
+static_assert( jkx::WallJumpContactMP( false, true, true, 0, -0.1f ) );
+static_assert( !jkx::WallJumpContactMP( true, true, false, 0.7f, 0 ) );
+static_assert( jkx::WallJumpContactMP( true, true, false, 0.8f, 0.4f ) );
+static_assert( !jkx::WallJumpContactMP( true, true, false, 0.8f, 0.41f ) );
+static_assert( jkx::WallJumpContactMP( true, false, false, 0.8f, 0.41f ) );
 static_assert( jkx::WallRunSurfaceJK3( 0 ) && jkx::WallRunSurfaceJK3( 0.4f ) );
 static_assert( !jkx::WallRunSurfaceJK3( -0.01f ) && !jkx::WallRunSurfaceJK3( 0.401f ) );
 static_assert( !jkx::WallRunBlockedJK3( 1, -1 ) && !jkx::WallRunBlockedJK3( 0, -0.998f ) );

@@ -9,6 +9,12 @@ constexpr bool WallRunSurfaceJK3( float normalZ ) {
 	return normalZ >= 0.0f && normalZ <= 0.4f;
 }
 
+// Grounded PM_CheckJump accepts a client contact regardless of approach
+// angle. Academy also checks the wall slope before committing a run, not a flip.
+constexpr bool WallJumpContactMP( bool academy, bool run, bool client, float alignment, float normalZ ) {
+	return ( client || alignment > 0.7f ) && ( !academy || !run || WallRunSurfaceJK3( normalZ ) );
+}
+
 constexpr bool WallRunBlockedJK3( float fraction, float dot ) {
 	// Only a head-on obstruction stops the run. Let glancing turns continue.
 	return fraction < 1.0f && dot <= -0.999f;
