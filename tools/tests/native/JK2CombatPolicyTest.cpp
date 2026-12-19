@@ -319,6 +319,12 @@ static_assert( jkx::ClientSound( jkx::gameVariant_t::JK3MP, true, false, 100, 10
 			   jkx::clientSound_t::SUPPLY );
 static_assert( jkx::ClientSound( jkx::gameVariant_t::JK3MP, true, false, 99, 100, 100 ) == jkx::clientSound_t::FRY );
 static_assert( jkx::ClientSound( jkx::gameVariant_t::JK3MP, false, false, 99, 100, 100 ) == jkx::clientSound_t::NONE );
+static_assert( jkx::ClientSoundChange( jkx::clientSound_t::NONE, jkx::clientSound_t::FRY, true ).start );
+static_assert( !jkx::ClientSoundChange( jkx::clientSound_t::FRY, jkx::clientSound_t::FRY, true ).start );
+static_assert( !jkx::ClientSoundChange( jkx::clientSound_t::FRY, jkx::clientSound_t::NONE, false ).stop );
+static_assert( jkx::ClientSoundChange( jkx::clientSound_t::FRY, jkx::clientSound_t::NONE, true ).stop );
+static_assert( jkx::ClientSoundChange( jkx::clientSound_t::FRY, jkx::clientSound_t::HACK, true ).stop );
+static_assert( jkx::ClientSoundChange( jkx::clientSound_t::FRY, jkx::clientSound_t::HACK, true ).start );
 #include "src/game/jkx/mp/PlayerDefinition.h"
 #include "src/game/jkx/mp/ForceLoadout.h"
 #include "src/game/jkx/mp/Armor.h"
