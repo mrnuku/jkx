@@ -44,6 +44,11 @@ static bool PlayerGaitActive( const usercmd_t &cmd, const idVec3 &velocity ) {
 	return gameLocal.isMultiplayer && velocity.ToVec2( ).LengthSqr( ) >= 25.0f;
 }
 
+// Native synced cvars carry OpenJK's CS_LEGACY_FIXES choice to both
+// predicted and remote players, including changes during a match.
+static idCVar g_fixRunWalkAnims( "g_fixRunWalkAnims", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL | CVAR_NETWORKSYNC,
+								"Academy MP: restrict saber run and walk animations to the saber" );
+
 const char *idPlayer::BodyLegClip( ) const {
 	const bool moving  = PlayerGaitActive( usercmd, physicsObj.GetLinearVelocity( ) );
 	const bool running = ( usercmd.buttons & BUTTON_RUN ) != 0;
@@ -104,16 +109,21 @@ const char *idPlayer::BodyLegClip( ) const {
 	if ( !moving ) {
 		return "BOTH_STAND1";
 	}
-	const bool activeSaber =
-		currentWeapon >= 0 && weaponEnabled && !hiddenWeapon &&
-		idStr::Cmp( spawnArgs.GetString( va( "def_weapon%d", currentWeapon ) ), "weapon_saber" ) == 0 &&
-		spawnArgs.GetBool( "saber_active", "1" );
 	const jkx::gameVariant_t	variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
 	const jkxMultiplayerPlayer *mp =
 		IsType( jkxMultiplayerPlayer::Type ) ? static_cast<const jkxMultiplayerPlayer *>( this ) : NULL;
 	const int	style	 = mp ? mp->SaberStyle( ) : spawnArgs.GetInt( "sab_style", "2" );
 	const bool	second	 = ( spawnArgs.GetInt( "sab_mask1" ) & 2 ) || spawnArgs.GetInt( "sab_mask2" );
 	const bool	backward = usercmd.forwardmove < 0;
+	bool activeSaber = currentWeapon >= 0 && weaponEnabled && !hiddenWeapon && spawnArgs.GetBool( "saber_active", "1" );
+	if ( activeSaber ) {
+		const char *equipped = spawnArgs.GetString( va( "def_weapon%d", currentWeapon ) );
+		const bool saber = !idStr::Cmp( equipped, "weapon_saber" );
+		activeSaber = variant == jkx::gameVariant_t::JK3MP
+						  ? jkx::UseSaberGaitJK3MP( g_fixRunWalkAnims.GetBool( ), saber, !idStr::Cmp( equipped, "weapon_melee" ),
+													running, backward )
+						  : saber;
+	}
 	const char *gait	 = jkx::WeaponGait( variant, activeSaber, style, running, backward, false,
 											mp && mp->ForceSpeedActive( gameLocal.time ), second );
 	if ( animator.GetAnim( gait ) ) {

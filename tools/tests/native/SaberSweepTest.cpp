@@ -277,6 +277,16 @@ int main( ) {
 			return 1;
 		}
 	}
+	for ( int i = 0; i < 4; ++i ) {
+		const bool running	= ( i & 1 ) != 0;
+		const bool backward = ( i & 2 ) != 0;
+		if ( jkx::UseSaberGaitJK3MP( true, false, false, running, backward ) ||
+			 !jkx::UseSaberGaitJK3MP( true, true, false, running, backward ) ||
+			 !jkx::UseSaberGaitJK3MP( false, false, false, running, backward ) ||
+			 jkx::UseSaberGaitJK3MP( false, false, true, running, backward ) != ( running || backward ) ) {
+			return 1;
+		}
+	}
 	if ( strcmp( jkx::SwimGaitMP( jkx::gameVariant_t::JK2MP, 90.0f ), "BOTH_SWIM1" ) ||
 		 strcmp( jkx::SwimGaitMP( jkx::gameVariant_t::JK3MP, 60.0f ), "BOTH_SWIM_IDLE1" ) ||
 		 strcmp( jkx::SwimGaitMP( jkx::gameVariant_t::JK3MP, 60.1f ), "BOTH_SWIMFORWARD" ) ||
