@@ -52,6 +52,8 @@ private:
 	bool BobaPoint( bool sniper, bool respawn );
 	void BobaTacticsSelect( float distance, int count );
 	void BobaFireFlameThrower( );
+	bool JetPackPoseJK3( );
+	stateResult_t State_JetPack( const stateParms_t &parms );
 	bool FlyStartJK3( int duration );
 	void FlyStopJK3( );
 	bool CheckSurrender( ) override;

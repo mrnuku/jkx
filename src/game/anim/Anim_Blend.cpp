@@ -4263,6 +4263,7 @@ unarchives object from save game file
 =====================
 */
 void idAnimator::Restore( idRestoreGame *savefile ) {
+	legOverlay = 0;
 	int i;
 	int j;
 	int num;
@@ -4372,6 +4373,7 @@ idAnimator::FreeData
 =====================
 */
 void idAnimator::FreeData( void ) {
+	legOverlay = 0;
 	int	i, j;
 
 	if ( entity ) {
@@ -4739,6 +4741,16 @@ void idAnimator::SetFrame( int channelNum, int animNum, const frameBlend_t & fra
 		entity->BecomeActive( TH_ANIMATE );
 	}
 	ForceUpdate();
+}
+
+void idAnimator::SetLegOverlay( int animNum, jointHandle_t root, int currentTime ) {
+	if ( legOverlay == animNum && ( !animNum || legOverlayRoot == root ) ) {
+		return;
+	}
+	legOverlay		= animNum;
+	legOverlayRoot	= root;
+	legOverlayStart = currentTime;
+	ForceUpdate( );
 }
 
 /*
@@ -5972,6 +5984,34 @@ bool idAnimator::CreateFrame( int currentTime, bool force ) {
 
 			if ( debugInfo && !AFPoseJoints.Num() && !blendWeight ) {
 				gameLocal.Printf( "%d: %s using default pose in model '%s'\n", gameLocal.time, channelNames[ i ], modelDef->GetModelName() );
+			}
+		}
+	}
+
+	// Sample only the supplied leg subtree. The origin and model root can be
+	// assigned to the legs too, but still belong to locomotion.
+	if ( legOverlay && legOverlayRoot > 0 && legOverlayRoot < numJoints ) {
+		const idAnim	*overlay = modelDef->GetAnim( legOverlay );
+		const idMD5Anim *clip	 = overlay ? overlay->MD5Anim( 0 ) : NULL;
+		const int		 count	 = modelDef->NumJointsOnChannel( ANIMCHANNEL_LEGS );
+		if ( clip && clip->NumJoints( ) == numJoints && count ) {
+			const int	*indices = modelDef->GetChannelJoints( ANIMCHANNEL_LEGS );
+			const int	*parents = modelDef->JointParents( );
+			idJointQuat *pose	 = ( idJointQuat * )_alloca16( numJoints * sizeof( idJointQuat ) );
+			frameBlend_t frame;
+			const float	 rate = rateMultiplier * playbackRateScale * overlay->GetPlaybackRate( );
+			clip->ConvertTimeToFrame( static_cast<int>( ( currentTime - legOverlayStart ) * rate ), -1, frame );
+			clip->GetInterpolatedFrame( frame, pose, indices, count );
+			for ( int k = 0; k < count; ++k ) {
+				const int joint	   = indices[ k ];
+				int		  ancestor = joint;
+				while ( ancestor > legOverlayRoot ) {
+					ancestor = parents[ ancestor ];
+				}
+				if ( ancestor == legOverlayRoot ) {
+					jointFrame[ joint ] = pose[ joint ];
+					hasAnim				= true;
+				}
 			}
 		}
 	}

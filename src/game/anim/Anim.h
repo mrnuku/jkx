@@ -696,6 +696,7 @@ class idAnimator{
 	const idDeclModelDef		*ModelDef( void ) const;
 
 	void						ForceUpdate( void );
+	void SetLegOverlay( int animNum, jointHandle_t root, int currentTime );
 	void						ClearForceUpdate( void );
 	bool						CreateFrame( int animtime, bool force );
 	bool						CreatePresentationFrame( int animtime, idJointMat **jointsPtr );
@@ -819,6 +820,10 @@ private:
 	idEntity *					entity;
 
 	idAnimBlend					channels[ ANIM_NumAnimChannels ][ ANIM_MaxAnimsPerChannel ];
+	// Draw-only lower-body overlay, independent of channel events and motion.
+	int							legOverlay		= 0;
+	jointHandle_t				legOverlayRoot	= INVALID_JOINT;
+	int							legOverlayStart = 0;
 	idList<jointMod_t *>		jointMods;
 	idList<jointModPrev_t>		jointModPrevs;	// not serialized
 	idMat3						lastPresentationJointModMat;	// diagnostics: value the presentation frame used

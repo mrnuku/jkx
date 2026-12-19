@@ -9,6 +9,7 @@
 #include "Game_local.h"
 #include "jkx/ai/ActorShock.h"
 #include "jkx/gamesys/Character.h"
+#include "jkx/gamesys/Idle.h"
 #include "jkx/sp/script/ActorPolicy.h"
 #include "Target.h"
 #include "jkx/force/Powers.h"
@@ -1011,6 +1012,7 @@ unarchives object from save game file
 ================
 */
 void idActor::Restore( idRestoreGame *savefile ) {
+	turnSampleTime = -1;
 	int i, num;
 	idActor *ent;
 
@@ -2503,7 +2505,60 @@ static bool UsesGroundGait( const idAnimBlend *blend ) {
 	return false;
 }
 
+static idCVar cg_turnAnims( "cg_turnAnims", "0", CVAR_GAME | CVAR_BOOL,
+							"Play standing turn animations in JKX campaigns" );
+
+void idActor::UpdateTurnPose( ) {
+	if ( !cg_turnAnims.GetBool( ) || gameLocal.isMultiplayer || GetGameTitle( ) == jkx::TITLE_UNSET || health <= 0 ||
+		 af.IsActive( ) || gameLocal.inCinematic || gameLocal.GetCamera( ) || GetBindMaster( ) ||
+		 vehicleController.GetVehicle( ) ) {
+		if ( turnSampleTime >= 0 ) {
+			turnSampleTime = -1;
+			animator.SetLegOverlay( 0, INVALID_JOINT, gameLocal.time );
+		}
+		return;
+	}
+	if ( turnSampleTime == gameLocal.time ) {
+		return;
+	}
+
+	const float yaw =
+		IsType( idPlayer::Type ) ? static_cast<idPlayer *>( this )->viewAngles.yaw : viewAxis[ 0 ].ToYaw( );
+	const bool turning = turnSampleTime >= 0 && turnSampleTime < gameLocal.time && yaw != turnSampleYaw;
+	turnSampleTime	   = gameLocal.time;
+	turnSampleYaw	   = yaw;
+
+	int			  turn = 0;
+	jointHandle_t hips = INVALID_JOINT;
+	if ( turning && GetPhysics( )->GetLinearVelocity( ) == vec3_origin ) {
+		const idAnimBlend *legs = animator.CurrentAnim( ANIMCHANNEL_ALL );
+		if ( !legs->AnimNum( ) ) {
+			legs = animator.CurrentAnim( ANIMCHANNEL_LEGS );
+		}
+		if ( legs->AnimNum( ) ) {
+			const char *pose = legs->AnimFullName( );
+			if ( !idStr::Icmp( pose, "idle" ) ) {
+				const idAnim *stand = animator.GetAnim( animator.GetAnim( "BOTH_STAND1" ) );
+				if ( stand && legs->Anim( ) && stand->MD5Anim( 0 ) == legs->Anim( )->MD5Anim( 0 ) ) {
+					pose = "BOTH_STAND1";
+				}
+			}
+			const char *clip = jkx::TurnAnimForLegsAnim( pose, GetGameTitle( ) == jkx::GAME_JK3 );
+			if ( clip ) {
+				hips = animator.GetJointHandle( "pelvis" );
+				if ( hips != INVALID_JOINT ) {
+					turn = animator.GetAnim( clip );
+				}
+			}
+		}
+	}
+	// Raven's CG_PlayerAnimation leaves the real leg timer alone. A local
+	// foot shuffle must never strand a script waiting for that animation.
+	animator.SetLegOverlay( turn, hips, gameLocal.time );
+}
+
 bool idActor::UpdateAnimationControllers( void ) {
+	UpdateTurnPose( );
 
 	const bool terrain = spawnArgs.GetBool( "terrain_foot_placement" );
 	bool	   placed  = false;
