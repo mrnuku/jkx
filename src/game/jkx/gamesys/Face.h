@@ -1,6 +1,12 @@
 #pragma once
 
 namespace jkx {
+// Both SP CG_Player branches skip head animation while a living gunner
+// is locked to the weapon. Academy riders still animate their faces.
+constexpr bool FaceLockedToWeapon( bool multiplayer, int health, bool emplaced ) {
+	return !multiplayer && health > 0 && emplaced;
+}
+
 // Native voice history is normalized. Keep the existing four mouth levels.
 constexpr int FaceTalkLevel( float peak ) {
 	return peak < 0.02f ? 0 : peak >= 0.75f ? 4 : 1 + int( peak * 4.0f );
