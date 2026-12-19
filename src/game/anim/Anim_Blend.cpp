@@ -425,11 +425,11 @@ const char *idAnim::AddFrameCommand( const idDeclModelDef *modelDef, const idLis
 		fc.parmList->RemoveIndex( 0 );
 	}
 // RAVEN END
-	else if ( token == "sound" ) {
+	else if ( token == "sound" || token == "sound_upper" || token == "sound_lower" ) {
+		fc.type = token == "sound_upper" ? FC_SOUND_UPPER : token == "sound_lower" ? FC_SOUND_LOWER : FC_SOUND;
 		if( !src.ReadTokenOnLine( &token ) ) {
 			return "Unexpected end of line";
 		}
-		fc.type = FC_SOUND;
 		if ( !token.Cmpn( "snd_", 4 ) ) {
 			fc.string = new idStr( token );
 		} else {
@@ -892,6 +892,8 @@ struct frameCommandInfo_t frameCommandInfo[FC_COUNT] = {
 	{ "disableBlinking",		false	},
 	{ "enableAutoBlink",		false	},
 	{ "disableAutoBlink",		false	},
+	{ "sound_upper", true },
+	{ "sound_lower", true },
 };
 // RAVEN END
 
@@ -949,6 +951,8 @@ run.  Everything else changes game state the server owns.
 */
 static bool FrameCommandIsPresentation( int type ) {
 	switch ( type ) {
+		case FC_SOUND_UPPER:
+		case FC_SOUND_LOWER:
 		case FC_SOUND:
 		case FC_SOUND_VOICE:
 		case FC_SOUND_VOICE2:
@@ -970,7 +974,7 @@ static bool FrameCommandIsPresentation( int type ) {
 	}
 }
 
-void idAnim::CallFrameCommands( idEntity *ent, int from, int to ) const {
+void idAnim::CallFrameCommands( idEntity *ent, int from, int to, jkx::frameCommandOwner_t owner ) const {
 	int index;
 	int end;
 	int frame;
@@ -991,6 +995,9 @@ void idAnim::CallFrameCommands( idEntity *ent, int from, int to ) const {
 		end = index + frameLookup[ frame ].num;
 		while( index < end ) {
 			const frameCommand_t &command = frameCommands[ index++ ];
+			if ( !owner.Accepts( command.type == FC_SOUND_UPPER, command.type == FC_SOUND_LOWER ) ) {
+				continue;
+			}
 
 // RAVEN BEGIN
 // bdube: frame command debugging			
@@ -1058,6 +1065,12 @@ void idAnim::CallFrameCommands( idEntity *ent, int from, int to ) const {
 					break;
 				}
 // bdube: support indirection and simplify
+				case FC_SOUND_UPPER:
+				case FC_SOUND_LOWER:
+					// These fixed AEV_SOUND and AEV_SOUNDCHAN cues use CHAN_AUTO
+					// and probability zero (always). The shader selects the sample.
+					CallFrameCommandSound( command, ent, SND_CHANNEL_ANY );
+					break;
 				case FC_SOUND:
 				case FC_SOUND_VOICE:
 				case FC_SOUND_VOICE2:
@@ -2083,14 +2096,15 @@ int idAnimBlend::GetFrameNumber( int currentTime ) const {
 idAnimBlend::CallFrameCommands
 =====================
 */
-void idAnimBlend::CallFrameCommands( idEntity *ent, int fromtime, int totime ) const {
+void idAnimBlend::CallFrameCommands( idEntity *ent, int fromtime, int totime, jkx::frameCommandOwner_t owner ) const {
 	const idMD5Anim	*md5anim;
 	frameBlend_t	frame1;
 	frameBlend_t	frame2;
 	int				fromFrameTime;
 	int				toFrameTime;
 
-	if ( !allowFrameCommands || !ent || useFrameBlend || ( ( endtime > 0 ) && ( fromtime > endtime ) ) ) {
+	if ( ( !owner.ordinary && !owner.upper && !owner.lower ) || !ent || useFrameBlend ||
+		 ( ( endtime > 0 ) && ( fromtime > endtime ) ) ) {
 		return;
 	}
 
@@ -2117,9 +2131,9 @@ void idAnimBlend::CallFrameCommands( idEntity *ent, int fromtime, int totime ) c
 
 	if ( fromFrameTime <= 0 ) {
 		// make sure first frame is called
-		anim->CallFrameCommands( ent, -1, frame2.frame1 );
+		anim->CallFrameCommands( ent, -1, frame2.frame1, owner );
 	} else {
-		anim->CallFrameCommands( ent, frame1.frame1, frame2.frame1 );
+		anim->CallFrameCommands( ent, frame1.frame1, frame2.frame1, owner );
 	}
 }
 
@@ -5677,9 +5691,17 @@ void idAnimator::ServiceAnims( int fromtime, int totime ) {
 
 	if ( modelDef->ModelHandle() ) {
 		blend = channels[ 0 ];
+		const bool leading = totime > fromtime && ( !gameLocal.isClient || gameLocal.isNewFrame );
+		// BlendAnim keeps an authored full-body death at its terminal pose.
+		// Do not resume underlying part sounds just because its timer elapsed.
+		const bool fullBody = blend->AnimNum( ) && blend->GetWeight( totime ) >= 1.0f;
 		for( i = 0; i < ANIM_NumAnimChannels; i++ ) {
+			const bool upper = i == ANIMCHANNEL_ALL || ( !fullBody && i == ANIMCHANNEL_TORSO );
+			const bool lower = i == ANIMCHANNEL_ALL || ( !fullBody && i == ANIMCHANNEL_LEGS );
 			for( j = 0; j < ANIM_MaxAnimsPerChannel; j++, blend++ ) {
-				blend->CallFrameCommands( entity, fromtime, totime );
+				const jkx::frameCommandOwner_t owner =
+					jkx::FrameCommandOwner( blend->allowFrameCommands, leading && j == 0, upper, lower );
+				blend->CallFrameCommands( entity, fromtime, totime, owner );
 			}
 		}
 	}

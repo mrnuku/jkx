@@ -116,6 +116,20 @@ void TestRavenClip( ) {
 	};
 
 	sample_t sample;
+	// Either the torso or the legs can be the source of a full-body sync.
+	// The disabled copy must only contribute its own part's sound.
+	for ( bool fromLegs : { false, true } ) {
+		const jkx::frameCommandOwner_t upper = jkx::FrameCommandOwner( !fromLegs, true, true, false );
+		const jkx::frameCommandOwner_t lower = jkx::FrameCommandOwner( fromLegs, true, false, true );
+		Check( upper.Accepts( true, false ) && !upper.Accepts( false, true ) && lower.Accepts( false, true ) &&
+				   !lower.Accepts( true, false ) && upper.Accepts( false, false ) != lower.Accepts( false, false ),
+			   "Synchronized body commands lost a part cue or duplicated a normal event" );
+	}
+	const jkx::frameCommandOwner_t fullBody = jkx::FrameCommandOwner( true, true, true, true );
+	const jkx::frameCommandOwner_t replay	= jkx::FrameCommandOwner( true, false, true, true );
+	Check( fullBody.Accepts( true, false ) && fullBody.Accepts( false, true ) && !replay.Accepts( true, false ) &&
+			   !replay.Accepts( false, true ) && replay.Accepts( false, false ),
+		   "Full-body cues must skip prediction replay and outgoing blends without filtering native commands" );
 	Check( jkx::TerminalFootstepCandidate( "models/jk3/anims/human/miss.md5anim", 1, 14 ) &&
 			   !jkx::TerminalFootstepCandidate( "models/characters/miss.md5anim", 1, 14 ) &&
 			   !jkx::TerminalFootstepCandidate( "models/jk3/anims/human/miss.md5anim", 2, 14 ) &&

@@ -28,6 +28,10 @@ ID_INLINE int FRAME2MS( int framenum ) {
 }
 
 class idRenderModel;
+
+namespace jkx {
+struct frameCommandOwner_t;
+}
 class idAnimator;
 class idAnimBlend;
 class function_t;
@@ -151,6 +155,8 @@ typedef enum {
 	FC_DISABLE_BLINKING,
 	FC_ENABLE_AUTOBLINK,
 	FC_DISABLE_AUTOBLINK,
+	FC_SOUND_UPPER,
+	FC_SOUND_LOWER,
 
 	FC_COUNT
 
@@ -390,7 +396,7 @@ public:
 // bdube: frame command function that takes a list of frames
 	const char					*AddFrameCommand( const class idDeclModelDef *modelDef, const idList<int>& frames, idLexer &src, const idDict *def );
 // RAVEN END
-	void						CallFrameCommands( idEntity *ent, int from, int to ) const;
+	void CallFrameCommands( idEntity *ent, int from, int to, jkx::frameCommandOwner_t owner ) const;
 	bool						HasFrameCommands( void ) const;
 
 								// returns first frame (zero based) that command occurs.  returns -1 if not found.
@@ -549,9 +555,9 @@ private:
 	friend class				idAnimator;
 
 	void						Reset( const idDeclModelDef *_modelDef );
-	void						CallFrameCommands( idEntity *ent, int fromtime, int totime ) const;
-// RAVEN BEGIN
-// twhitaker & jscott: create new SetFrame that allows interpolation between arbitrary frames
+	void CallFrameCommands( idEntity *ent, int fromtime, int totime, jkx::frameCommandOwner_t owner ) const;
+	// RAVEN BEGIN
+	// twhitaker & jscott: create new SetFrame that allows interpolation between arbitrary frames
 	void						SetFrame( const idDeclModelDef *modelDef, int animnum, const frameBlend_t & frameBlend );
 // jshepard: added rate parameter so we can speed up/slow down animations.
 	void						CycleAnim( const idDeclModelDef *modelDef, int animnum, int currenttime, int blendtime, float rate );

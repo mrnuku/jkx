@@ -55,6 +55,34 @@ def check_steps(body, role):
         (2, left), (8, right), (12, left), (18, right), (24, left)], role
 
 
+def check_animation_sounds(body, role, bank):
+    cues = {}
+    for clip, commands in re.findall(r'^anim (\w+) "[^"]+"\n\{\n([^}]+)\}', body, re.M):
+        events = [(int(frame), part, shader) for frame, part, shader in re.findall(
+            r"^frame (\d+) sound_(upper|lower) jk3/anim/(\S+)$", commands, re.M)]
+        if events:
+            assert clip not in cues, (role, clip)
+            assert all(shader in bank for _, _, shader in events), (role, clip, events)
+            cues[clip] = events
+    generic = [part for clip, events in cues.items() if not clip.startswith("BOTH_CIN_")
+               for _, part, _ in events]
+    assert generic.count("upper") == 16 and generic.count("lower") == 62 + 1, (role, len(generic))
+    assert cues["death"] == cues["BOTH_DEATH1"] == [(14, "lower", "player/bodyfall_human")], role
+    assert cues["BOTH_MELEE1"] == [(3, "upper", "weapons/melee/swing")], role
+    assert cues["BOTH_KYLE_PA_2"] == [(1, "upper", "movers/objects/objecthit"),
+                                      (50, "upper", "weapons/force/pull"),
+                                      (86, "upper", "weapons/force/push")], role
+    cinema = {clip: events for clip, events in cues.items() if clip.startswith("BOTH_CIN_")}
+    if "models/jk3/cin_both_cin_5.md5anim" in body:
+        assert sum(map(len, cinema.values())) == 17, role
+        assert cinema["BOTH_CIN_5"][0] == (47, "lower", "player/footsteps/stone_step1"), role
+        assert cinema["BOTH_CIN_5"][-1] == (309, "lower", "weapons/force/jump"), role
+        assert cinema["BOTH_CIN_10"] == [(635, "lower", "effects/cloth3")], role
+        assert cinema["BOTH_CIN_11"][-1] == (616, "lower", "effects/cloth3"), role
+    else:
+        assert not cinema, (role, cinema)
+
+
 def inventory():
     game = RUNTIME / "jkx"
     kyle = game / "def/kyle_presentation.def"
@@ -69,6 +97,14 @@ def inventory():
         for variant in range(1, 5):
             sample = f"sound/jk3/step_{cue}{variant}.wav"
             assert sample in shaders and (game / sample).stat().st_size > 44, sample
+    bank = (game / "sound/jk3_anim.sndshd").read_text()
+    shaders = re.findall(r"^jk3/anim/(\S+)$", bank, re.M)
+    assert len(shaders) == len(set(shaders)) == 17
+    samples = re.findall(r"^sound/jk3/(\S+\.wav)$", bank, re.M)
+    assert len(samples) == len(set(samples)) == 25
+    assert sum(sample.startswith("step_stone_step") for sample in samples) == 4
+    for sample in samples:
+        assert (game / "sound/jk3" / sample).stat().st_size > 44, sample
     joints = None
     for family, counts in FAMILIES.items():
         name = f"jedi_{family}"
@@ -92,6 +128,7 @@ def inventory():
             assert {"ik_pose", "idle", "walk", "run", "death", "FACE_TALK1", "FACE_TALK2",
                     "FACE_TALK3", "FACE_TALK4"} <= set(re.findall(r"^anim (\w+) ", body[1], re.M)), role
             check_steps(body[1], role)
+            check_animation_sounds(body[1], role, shaders)
         for role in (name, f"cin_{name}"):
             assert f"model {role}_model\n" in definition
         for clip in re.findall(r'anim \S+ "([^"]+)"', definition):
@@ -143,6 +180,8 @@ def inventory():
             if role in {"rosh_penin_model", "academy_reborn_model"}:
                 check_steps(body, role)
                 assert '"terrain_foot_placement" "1"' in text and '"ik_numLegs" "2"' in text, role
+            if role in {"rosh_penin_model", "academy_reborn_model"} or path.name == "jk3_intro.def":
+                check_animation_sounds(body, role, shaders)
             roles.add(role)
             meshes.add(mesh_path)
             clips.update(re.findall(r'anim \S+ "([^"]+)"', body))

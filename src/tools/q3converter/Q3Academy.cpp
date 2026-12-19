@@ -1289,6 +1289,131 @@ bool SkinJob( assetSet_t &assets, const idList<assetReference_t> &sources, const
 	return false;
 }
 
+struct animationSound_t {
+	idStr clip;
+	idStr sample;
+	idStr shader;
+	int	  offset;
+	int	  first;
+	int	  last;
+	bool  upper;
+};
+
+static bool ReadAnimationSounds( assetSet_t &assets, const char *path, idList<animationSound_t> &sounds ) {
+	idList<byte> events;
+	if ( !Source( assets, path, events ) ) {
+		return false;
+	}
+	const char *cursor = reinterpret_cast<const char *>( events.Ptr( ) );
+	idStr		line;
+	bool		upper = false;
+	while ( NextLine( cursor, line ) ) {
+		idLexer lex( line.c_str( ), line.Length( ), path, lexerFlags );
+		idToken clip;
+		if ( !lex.ReadToken( &clip ) ) {
+			continue;
+		}
+		if ( clip == "UPPEREVENTS" || clip == "LOWEREVENTS" ) {
+			upper = clip == "UPPEREVENTS";
+			continue;
+		}
+		const bool channel = lex.CheckTokenString( "AEV_SOUNDCHAN" );
+		if ( !channel && !lex.CheckTokenString( "AEV_SOUND" ) ) {
+			continue;
+		}
+		animationSound_t cue;
+		cue.upper  = upper;
+		cue.clip   = clip;
+		cue.offset = lex.ParseInt( );
+		idToken bus;
+		idToken name;
+		if ( ( channel && !lex.ReadToken( &bus ) ) || !lex.ReadToken( &name ) ) {
+			return false;
+		}
+		// Academy resolves * sounds from the actor's current voice. Saber cues and
+		// Tusken swings already have owners in the saber controller and StartStaffAttack.
+		if ( name == "*" || name.Find( "sound/weapons/saber/" ) == 0 ||
+			 name.Find( "sound/weapons/tusken_staff/swing" ) == 0 ) {
+			continue;
+		}
+		cue.sample			= name;
+		const bool numbered = lex.CheckTokenString( "%" );
+		if ( numbered ) {
+			idToken suffix;
+			if ( !lex.ReadToken( &suffix ) || ( suffix != "d.wav" && suffix != "d.mp3" ) ) {
+				return false;
+			}
+			cue.sample += "%" + idStr( suffix );
+		}
+		cue.first			  = lex.ParseInt( );
+		cue.last			  = lex.ParseInt( );
+		const int probability = lex.ParseInt( );
+		if ( lex.HadError( ) || ( channel && bus != "CHAN_AUTO" ) || probability != 0 ||
+			 cue.sample.Find( "sound/" ) != 0 || cue.sample.Find( ".." ) >= 0 || cue.sample.Find( "\\" ) >= 0 ||
+			 ( numbered ? cue.first < 1 || cue.last < cue.first || cue.last > 8 : cue.first != 0 || cue.last != 0 ) ) {
+			common->Warning( "jkxQ3Convert: unsupported sound in %s: %s", path, line.c_str( ) );
+			return false;
+		}
+		cue.shader = cue.sample;
+		cue.shader.StripFileExtension( );
+		cue.shader.Replace( "%d", "" );
+		cue.shader = "jk3/anim/" + cue.shader.Mid( 6, cue.shader.Length( ) - 6 );
+		sounds.Append( cue );
+	}
+	return true;
+}
+
+static bool BindAnimationSounds( assetSet_t &assets, const idDict &frames, const idStr &output, int modelStart,
+								 idDict &commands ) {
+	idList<animationSound_t> sounds;
+	if ( !ReadAnimationSounds( assets, "models/players/_humanoid/animevents.cfg", sounds ) ) {
+		return false;
+	}
+	const int	 generic = sounds.Num( );
+	idList<byte> configuration;
+	// BOTH_CIN_* names repeat across different GLA libraries. Bind opening cues
+	// only when the model actually uses the matching Yavin animation.
+	if ( output.Find( "\"models/jk3/cin_both_cin_", false, modelStart ) >= 0 &&
+		 ( !ReadAnimationSounds( assets, "models/players/_humanoid_yavin1/animevents.cfg", sounds ) ||
+		   !Source( assets, "models/players/_humanoid_yavin1/animation.cfg", configuration ) ) ) {
+		return false;
+	}
+	idDict cinema;
+	for ( int i = 0; i < sounds.Num( ); ++i ) {
+		const animationSound_t &cue		= sounds[ i ];
+		int						samples = frames.GetInt( cue.clip );
+		if ( i >= generic ) {
+			if ( output.Find( va( "\nanim %s \"models/jk3/cin_%s.md5anim\"", cue.clip.c_str( ), cue.clip.c_str( ) ),
+							  false, modelStart ) < 0 ) {
+				continue;
+			}
+			if ( !cinema.FindKey( cue.clip ) ) {
+				ravenClip_t clip;
+				if ( !ReadRavenClip( configuration.Ptr( ), configuration.Num( ) - 1, cue.clip, idMath::INT_MAX,
+									 clip ) ) {
+					common->Warning( "jkxQ3Convert: missing Yavin animation %s", cue.clip.c_str( ) );
+					return false;
+				}
+				cinema.SetInt( cue.clip, clip.frameRate < 0 ? -clip.count : clip.count );
+			}
+			samples = cinema.GetInt( cue.clip );
+		}
+		if ( cue.offset < 0 || cue.offset >= idMath::Abs( samples ) ) {
+			common->Warning( "jkxQ3Convert: invalid %s sound frame %d (%d samples)", cue.clip.c_str( ), cue.offset,
+							 samples );
+			return false;
+		}
+		const int frame = samples < 0 ? -samples - cue.offset : cue.offset + 1;
+		commands.Set( cue.clip, idStr( commands.GetString( cue.clip ) ) + va( "frame %d %s %s\n", frame,
+																			  cue.upper ? "sound_upper" : "sound_lower",
+																			  cue.shader.c_str( ) ) );
+	}
+	if ( commands.FindKey( "BOTH_DEATH1" ) ) {
+		commands.Set( "death", commands.GetString( "BOTH_DEATH1" ) );
+	}
+	return true;
+}
+
 // Academy's CG_PlayerFootsteps uses the authored side and impact strength, including
 // on acrobatics. The same model can expose BOTH_WALK1 and a root-motion walk alias.
 static bool HumanoidSteps( assetSet_t &assets, const idDict &frames, const idDict &library, idStr &output,
@@ -1345,6 +1470,9 @@ static bool HumanoidSteps( assetSet_t &assets, const idDict &frames, const idDic
 	}
 	steps.Set( "walk", steps.GetString( "BOTH_WALK1" ) );
 	steps.Set( "run", steps.GetString( "BOTH_RUN1" ) );
+	if ( !BindAnimationSounds( assets, frames, output, modelStart, steps ) ) {
+		return false;
+	}
 	for ( int i = 0; i < steps.GetNumKeyVals( ); ++i ) {
 		const idKeyValue *entry = steps.GetKeyVal( i );
 		const idStr		 &clip	  = entry->GetKey( );
@@ -1370,6 +1498,58 @@ static bool HumanoidSteps( assetSet_t &assets, const idDict &frames, const idDic
 	return true;
 }
 
+static bool AnimationSounds( assetSet_t &assets, idStr &jobs ) {
+	idList<animationSound_t> sounds;
+	if ( !ReadAnimationSounds( assets, "models/players/_humanoid/animevents.cfg", sounds ) ||
+		 !ReadAnimationSounds( assets, "models/players/_humanoid_yavin1/animevents.cfg", sounds ) ) {
+		return false;
+	}
+	idStr  shaders;
+	idDict banks;
+	for ( int i = 0; i < sounds.Num( ); ++i ) {
+		const animationSound_t &cue	  = sounds[ i ];
+		const idStr				range = va( "%d %d", cue.first, cue.last );
+		if ( banks.FindKey( cue.shader ) ) {
+			if ( range != banks.GetString( cue.shader ) ) {
+				common->Warning( "jkxQ3Convert: conflicting sample ranges for %s", cue.shader.c_str( ) );
+				return false;
+			}
+			continue;
+		}
+		banks.Set( cue.shader, range );
+		shaders += cue.shader + "\n{\nminDistance 40\nmaxDistance 600\n";
+		for ( int n = cue.first; n <= cue.last; ++n ) {
+			idStr source = cue.sample;
+			source.Replace( "%d", va( "%d", n ) );
+			assetReference_t entry;
+			if ( !assets.Find( source, entry ) ) {
+				source.SetFileExtension( source.Right( 4 ) == ".wav" ? ".mp3" : ".wav" );
+				if ( !assets.Find( source, entry ) ) {
+					common->Warning( "jkxQ3Convert: missing %s sample %d for %s", cue.sample.c_str( ), n,
+									 cue.clip.c_str( ) );
+					return false;
+				}
+			}
+			idStr stem;
+			if ( source.Find( "sound/player/footsteps/stone_step" ) == 0 ) {
+				source.ExtractFileBase( stem );
+				stem = "step_" + stem;
+			} else {
+				stem = "anim_" + source.Mid( 6, source.Length( ) - 6 );
+				stem.StripFileExtension( );
+				stem.Replace( "/", "_" );
+				if ( !idGameDirPolicy::IsPortableSegment( stem ) ) {
+					return false;
+				}
+				jobs += "sound " + source + " " + stem + "\n";
+			}
+			shaders += "sound/jk3/" + stem + ".wav\n";
+		}
+		shaders += "}\n";
+	}
+	return WriteText( "sound/jk3_anim.sndshd", shaders );
+}
+
 static bool FootstepSounds( assetSet_t &assets ) {
 	idStr		jobs;
 	idStr		shaders;
@@ -1390,7 +1570,8 @@ static bool FootstepSounds( assetSet_t &assets ) {
 		}
 		shaders += "}\n";
 	}
-	return WriteText( "sound/jk3_steps.sndshd", shaders ) && WriteText( "jobs/voice.txt", jobs );
+	return AnimationSounds( assets, jobs ) && WriteText( "sound/jk3_steps.sndshd", shaders ) &&
+		   WriteText( "jobs/voice.txt", jobs );
 }
 
 static bool Character( assetSet_t &assets, const idStr &model ) {

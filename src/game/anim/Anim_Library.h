@@ -1,6 +1,23 @@
 #pragma once
 
 namespace jkx {
+// CG_PlayerAnimEvents checks each current body part separately. Q4 disables
+// ordinary commands on a synchronized copy, but that copy can still own the
+// only upper or lower cue. Outgoing blends and prediction replay own neither.
+struct frameCommandOwner_t {
+	bool ordinary;
+	bool upper;
+	bool lower;
+
+	constexpr bool Accepts( bool upperSound, bool lowerSound ) const {
+		return upperSound ? upper : lowerSound ? lower : ordinary;
+	}
+};
+
+constexpr frameCommandOwner_t FrameCommandOwner( bool ordinary, bool current, bool torso, bool legs ) {
+	return { ordinary, current && torso, current && legs };
+}
+
 // A model can add frame commands to a library clip without replacing
 // its timing. Raven freezes -1 clips and loops clips marked zero.
 inline bool BindLibraryTiming( int numAnims, const char *path, const char *libraryPath, int loopFrames ) {
