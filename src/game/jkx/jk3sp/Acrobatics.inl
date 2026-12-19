@@ -1,11 +1,10 @@
 // Included inside jkx by the shared campaign jump owner. Raven Academy bg_pmove.cpp.
-static void LaunchJK3( idPlayer &player, idPhysics_Player &physics, const char *clip, const idVec3 &velocity,
+static bool LaunchJK3( idPlayer &player, idPhysics_Player &physics, const char *clip, const idVec3 &velocity,
 					   int cost ) {
-	if ( !player.GetAnimator( )->GetAnim( clip ) ) {
-		return;
+	if ( !player.GetAnimator( )->GetAnim( clip ) || !SetJumpPose( player, clip ) ) {
+		return false;
 	}
 	idDict &args = player.spawnArgs;
-	SetJumpPose( player, clip );
 	physics.SetLinearVelocity( velocity );
 	args.SetBool( "slowMoFall", true );
 	args.Delete( "jump_extend" );
@@ -14,13 +13,14 @@ static void LaunchJK3( idPlayer &player, idPhysics_Player &physics, const char *
 		jkxCampaign::RecordPower( player, "jump" );
 		jkx::PlayForceCue( player, "snd_jump" );
 	}
+	return true;
 }
 
 static void AdjustAngleForWallRunUp( idPlayer &player, idPhysics_Player &physics, const idBounds &hull,
 									 const idVec3 &from, const idVec3 &forward, int remaining, bool pressed ) {
 	const trace_t wall = JumpTrace( player, hull, from, forward * 128, MASK_PLAYERSOLID );
-	const int	  length =
-		player.GetAnimator( )->AnimLength( player.GetAnimator( )->GetAnim( "BOTH_FORCEWALLRUNFLIP_START" ) );
+	const idAnimator &animator = *player.GetAnimator( );
+	const int		  length   = NominalAnimLength( animator, animator.GetAnim( "BOTH_FORCEWALLRUNFLIP_START" ) );
 	if ( pressed && remaining < length - 250 && wall.fraction < 0.125f ) {
 		idVec3 push = physics.GetLinearVelocity( );
 		push.x *= 0.5f;
@@ -71,10 +71,9 @@ static bool AdjustAngleForWallJump( idPlayer &player, idPhysics_Player &physics,
 			return false;
 		}
 		const idStr clip = idStr( "BOTH_FORCEWALLREBOUND_" ) + names[ direction ];
-		if ( !player.GetAnimator( )->GetAnim( clip ) ) {
+		if ( !player.GetAnimator( )->GetAnim( clip ) || !SetJumpPose( player, clip ) ) {
 			return false;
 		}
-		SetJumpPose( player, clip );
 		args.SetInt( "wall_direction", direction );
 		args.Delete( "jump_extend" );
 		args.SetBool( "jump_legs_only", false );
@@ -126,9 +125,10 @@ static bool CheckJumpJK3( idPlayer &player, idPhysics_Player &physics, const use
 	if ( takeoff && pressed && args.GetInt( "force_speed_until" ) > gameLocal.time &&
 		 CanLongLeapJK3( rank, energy, gameLocal.time - args.GetInt( "force_speed_started", "-1000" ),
 						 input.forwardmove, input.rightmove ) ) {
-		LaunchJK3( player, physics, "BOTH_FORCELONGLEAP_START", forward * 475 + idVec3( 0, 0, 320 ), 20 );
-		args.Delete( "force_speed_until" );
-		args.Delete( "force_speed_started" );
+		if ( LaunchJK3( player, physics, "BOTH_FORCELONGLEAP_START", forward * 475 + idVec3( 0, 0, 320 ), 20 ) ) {
+			args.Delete( "force_speed_until" );
+			args.Delete( "force_speed_started" );
+		}
 		return true;
 	}
 	const idBounds &hull = probe;

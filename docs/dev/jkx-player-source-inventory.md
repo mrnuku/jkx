@@ -1782,3 +1782,7 @@ The first mixed-title run reached TITLE_LOCK_OK but missed TITLE_CHANNELS_OK. A 
 ### Campaign rig compatibility
 
 Outcast G_StandardHumanoid uses a model list and Academy checks its animation library with exceptions. JKX validates the actual foot chains before using converted walk IK. Jaden checks hand anchors, body and facial channels, clips and the matching cinematic mesh before replacement. Q4's continuous foot placement is distinct from Raven's stationary slope pose. Character checks passed on F0F00F178F80 for six families, 113 roles, 55 meshes and 1,446 compatible animations. The mixed-title rerun reached TITLE_LOCK_OK and TITLE_CHANNELS_OK, restored both actors and entered Pit and Pit2 with 0 and 100 armor.
+
+### Nominal animation duration
+
+PM_AnimLength and BG_AnimLength count every frame interval in both retail releases. OpenJK also checks invalid indices. Use the current model's validated clip and the nominal duration for the side wall-run dismount window, Academy vertical run and MP HOLD timers. A 37-frame wall run at 20 Hz has a nominal length of 1,850 ms and reaches the last pose at 1,800 ms. Native frame events remain bound to the active clip. SP rejects a missing pose before consuming resources. Academy MP random selection among available death clips remains separate. Release compiled.

@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../../Weapon.h"
 #include "../../ai/AI.h"
+#include "../gamesys/Animation.h"
 #include "../gamesys/ForceBindings.h"
 #include "../force/Lightning.h"
 #include "../weapon/WeaponSaber.h"
@@ -850,19 +851,34 @@ bool jkxMultiplayerPlayer::HoldCharge( int start ) {
 	return true;
 }
 
+// PM_CheckJump requests HOLD, not HOLDLESS. Its legs timer includes
+// the last pose interval, even once the rendered clip has stopped.
+static int JumpMoveLengthMP( const idAnimator &animator, jkx::jumpMove_t move ) {
+	const idDeclModelDef *model = animator.ModelDef( );
+	const char			 *clip	= jkx::JumpClip( move );
+	if ( !clip || !model ) {
+		return 0;
+	}
+	return jkx::NominalAnimLength( animator, model->GetSpecificAnim( clip ) );
+}
+
 void jkxMultiplayerPlayer::StartJumpMove( jkx::jumpMove_t move ) {
 	predicted.jumpMove	   = move;
 	predicted.jumpMoveTime = gameLocal.time;
 	predicted.jumpLegsOnly = ( weapon && ( !weapon->IsReady( ) || weapon->GetNextAttackTime( ) > gameLocal.time ) ) ||
 							 predicted.handUntil > gameLocal.time;
+	if ( gameLocal.isNewFrame && d_predictionLog.GetBool( ) && jkx::JumpClip( move ) ) {
+		gameLocal.Printf( "JKX_AIR_HOLD slot=%d request=%s msec=%d\n", entityNumber, jkx::JumpClip( move ),
+						  JumpMoveLengthMP( *GetAnimator( ), move ) );
+	}
 }
 
 bool jkxMultiplayerPlayer::DoSlowFall( ) {
 	if ( predicted.jumpMove != jkx::jumpMove_t::WallRunLeft && predicted.jumpMove != jkx::jumpMove_t::WallRunRight ) {
 		return false;
 	}
-	const int anim = GetAnimator( )->GetAnim( jkx::JumpClip( predicted.jumpMove ) );
-	return anim && predicted.jumpMoveTime + GetAnimator( )->AnimLength( anim ) > gameLocal.time + 500;
+	const int duration = JumpMoveLengthMP( *GetAnimator( ), predicted.jumpMove );
+	return duration > 0 && duration - ( gameLocal.time - predicted.jumpMoveTime ) > 500;
 }
 
 const char *jkxMultiplayerPlayer::JumpPose( int &start, bool &legsOnly, int &blend ) {
@@ -870,8 +886,8 @@ const char *jkxMultiplayerPlayer::JumpPose( int &start, bool &legsOnly, int &ble
 	if ( !clip || health <= 0 || spectating ) {
 		return NULL;
 	}
-	const int anim = GetAnimator( )->GetAnim( clip );
-	if ( !anim || gameLocal.time >= predicted.jumpMoveTime + GetAnimator( )->AnimLength( anim ) ) {
+	const int duration = JumpMoveLengthMP( *GetAnimator( ), predicted.jumpMove );
+	if ( duration <= 0 || gameLocal.time - predicted.jumpMoveTime >= duration ) {
 		return NULL;
 	}
 	blend	 = predicted.jumpMove >= jkx::jumpMove_t::Backflip ? 0 : 150;
@@ -973,8 +989,11 @@ void jkxMultiplayerPlayer::AdjustAngleForWallRun( idPhysics_Player &physics, use
 		return;
 	}
 	const int	 elapsed   = gameLocal.time - predicted.jumpMoveTime;
-	const int	 anim	   = GetAnimator( )->GetAnim( jkx::JumpClip( predicted.jumpMove ) );
-	const int	 remaining = GetAnimator( )->AnimLength( anim ) - elapsed;
+	const int	 duration  = JumpMoveLengthMP( *GetAnimator( ), predicted.jumpMove );
+	if ( duration <= 0 ) {
+		return;
+	}
+	const int	 remaining = duration - elapsed;
 	const idVec3 side	   = idAngles( 0, viewAngles.yaw, 0 ).ToMat3( )[ 1 ] * ( right ? -1.0f : 1.0f );
 	const idVec3 velocity  = physics.GetLinearVelocity( );
 	if ( pressed && jkx::CanDismount( elapsed, remaining ) &&
