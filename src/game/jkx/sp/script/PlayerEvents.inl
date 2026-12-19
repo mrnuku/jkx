@@ -48,7 +48,7 @@ bool idPlayer::PlayScriptAnimation( const char *clip, bool torso, bool legs ) {
 	if ( pose->AnimNum( ) != animation ) {
 		return false;
 	}
-	SetBodyPlaybackRate( animator, channel, animation, jkx::GetTimeScaleMod( *this ) );
+	jkx::SetBodyPlaybackRate( animator, channel, animation, jkx::GetTimeScaleMod( *this ) );
 	// The initial timer spans one pass. An explicit -1 may then keep the
 	// authored loop running or keep a one-shot at its final pose.
 	const int duration = pose->GetEndTime( ) - gameLocal.time;

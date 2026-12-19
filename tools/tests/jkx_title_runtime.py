@@ -50,6 +50,34 @@ scriptEvent float jkxTrySolid();
 scriptEvent float jkxRetrySolid();
 scriptEvent float jkxCameraVector( float pan, vector destination, float seconds );
 namespace jk3 {
+void checkNPCSpeed( entity actor, float rate ) {
+    // All reads occur on one simulation tick. Use an explicit hold as the clock
+    // reference, since sys.getTime() reads realClientTime instead of game time.
+    entity player = sys.getEntity( "player1" );
+    string rank = player.getKey( "force_speed_level" );
+    string until = player.getKey( "force_speed_until" );
+    string actorUntil = actor.getKey( "force_speed_until" );
+    actor.setKey( "force_speed_until", "0" );
+    if ( !actor.playBodyAnim( "BOTH_STAND1" ) ) { return; }
+    float normalEnd = actor.getFloatKey( "anim_hold_until" );
+    if ( !actor.jkxSetActor( "SET_ANIM_HOLDTIME_BOTH", 5000 ) ) { return; }
+    float now = actor.getFloatKey( "anim_hold_until" ) - 5000;
+    player.setKey( "force_speed_level", "2" );
+    player.setKey( "force_speed_until", "600000" );
+    actor.setKey( "force_speed_until", "600000" );
+    float accepted = actor.playBodyAnim( "BOTH_STAND1" );
+    float upper = actor.getFloatKey( "anim_hold_until" );
+    float lower = actor.getFloatKey( "anim_hold_legs_until" );
+    float legs = actor.jkxPlayLowerAnim( "BOTH_STAND1" );
+    player.setKey( "force_speed_level", rank );
+    player.setKey( "force_speed_until", until );
+    actor.setKey( "force_speed_until", actorUntil );
+    if ( !accepted || !legs || upper != lower || upper <= now || normalEnd <= now ) { return; }
+    if ( upper != actor.getFloatKey( "anim_hold_until" ) || lower != actor.getFloatKey( "anim_hold_legs_until" ) ) { return; }
+    float delta = normalEnd - now - (upper - now) * rate;
+    if ( delta < -1 || delta > 1 || !actor.jkxSetActor( "SET_ANIM_HOLDTIME_BOTH", 0 ) ) { return; }
+    sys.println( "TITLE_NPC_SPEED " + actor.getName() );
+}
 void prepare() {
     entity visitor = sys.getEntity( "visitor" );
     entity resident = sys.getEntity( "resident" );
@@ -60,6 +88,8 @@ void prepare() {
     if ( !resident.playBodyAnim( "BOTH_PLAYER_PA_3_FLY" ) ) { return; }
     if ( !resident.jkxSetActor( "SET_ANIM_HOLDTIME_BOTH", 0 ) ) { return; }
     sys.println( "TITLE_LOCK_OK" );
+    checkNPCSpeed( visitor, 1 );
+    checkNPCSpeed( resident, 2 );
     if ( !visitor.playBodyAnim( "BOTH_STAND1" ) || !resident.playBodyAnim( "BOTH_STAND1" ) ) { return; }
     if ( !visitor.jkxSetActor( "SET_ANIM_HOLDTIME_BOTH", -1 ) ) { return; }
     if ( !visitor.jkxSetActor( "SET_ANIM_HOLDTIME_LOWER", 80 ) ) { return; }
@@ -388,7 +418,8 @@ def main():
             pit_fixture.unlink(missing_ok=True)
         cfg.unlink(missing_ok=True)
     print(PROFILE / f"jkx/logs/{label}.log")
-    for marker in ["TITLE_LOCK_OK", "TITLE_ANIM_QUERY_OK", "TITLE_CHANNELS_OK", "TITLE_SOLID_OK", "TITLE_ALIGNMENT_OK", "TITLE_OBJECTIVES_OK", "TITLE_CAMERA_OK", "TITLE_CHECK_DONE", "TITLE_SIGNAL_OK", "TITLE_SETUP_OK", "TITLE_CALLBACK visitor", "TITLE_CALLBACK resident",
+    for marker in ["TITLE_NPC_SPEED visitor", "TITLE_NPC_SPEED resident",
+                   "TITLE_LOCK_OK", "TITLE_ANIM_QUERY_OK", "TITLE_CHANNELS_OK", "TITLE_SOLID_OK", "TITLE_ALIGNMENT_OK", "TITLE_OBJECTIVES_OK", "TITLE_CAMERA_OK", "TITLE_CHECK_DONE", "TITLE_SIGNAL_OK", "TITLE_SETUP_OK", "TITLE_CALLBACK visitor", "TITLE_CALLBACK resident",
                    "name=visitor mission=jk3 effective=jk2", "name=resident mission=jk3 effective=jk3",
                    "name=player1 mission=jk3 effective=jk3 model=jedi_tf_model"]:
         if marker not in log:
