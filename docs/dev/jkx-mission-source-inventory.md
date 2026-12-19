@@ -2813,3 +2813,7 @@ Both campaigns now use the same upper and lower timers for players and NPCs. A r
 On 5C4821EFBD88 the mixed test preserved poses, navigation, independent waits and callbacks through reload, then failed the damage assertion. Both actors stayed in BOTH_STAND1 after its deadline. They were already in reach of the second goal, so no move ended to restart their tactics. The corrected ordinary animation completion returns control independently of travel. Cinematic orders retain ownership. E0277BEA924D passed the unchanged damage check with the resident going from 50 to -102 HP. The same process retained Jaden's separate WALK1 and RUN1 through reload and exercised Kyle's separate releases on Pit. Pit and Pit2 started with 0 and 100 armor.
 
 The direct receiver test passed on Pit and Yavin1b after correcting a mixed entity and scalar expression in the fixture. The removed runner's observer woke, its callbacks stayed cancelled, and the activator's child and parent each completed once after restore.
+
+### Receiver return chain
+
+Raven Sequencer.cpp Run (85f5846 and d71d53e8) recalls the active task and links the current sequence as the return point. OpenJK retains that chain. RunTargetScript now uses the receiver's SP return chain for direct callbacks. Removing the runner cannot orphan a player-owned sequence. The save fixture exercises repeat activation and two runners using one activator. This does not yet restart an authored timed WAIT on recall or model all detached parallel task groups.
