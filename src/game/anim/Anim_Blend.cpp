@@ -348,6 +348,11 @@ ID_INLINE bool idAnim::GetBounds( idBounds &bounds, int animNum, int currentTime
 	return true;
 }
 
+bool idAnim::ValidTerminalCommands( ) const {
+	const int count = frameLookup.Num( );
+	return !count || jkx::ValidTerminalCommands( frameLookup[ count - 1 ].num, sourceLoopFrames );
+}
+
 /*
 =====================
 idAnim::AddFrameCommand
@@ -766,13 +771,16 @@ const char *idAnim::AddFrameCommand( const idDeclModelDef *modelDef, const idLis
 // RAVEN BEGIN
 // bdube: support multiple frames
 	for ( int ii = 0; ii < frames.Num(); ii ++ ) {
-		int framenum = frames[ii];	
+		int framenum = frames[ii];
 
-// mekberg: error out of frame command is out of range.
-//			-1 because we don't want commands on the loop frame.
-//			If the anim doesn't loop they won't get handled.
-		if ( ( framenum < 1 ) || ( framenum > anims[ 0 ]->NumFrames() -1 ) ) {
-			gameLocal.Error("Frame command out of range: %d on  anim '%s'. Max %d.", framenum, anims[ 0 ]->Name(), anims[ 0 ]->NumFrames() -1 );
+		// Native MD5 reserves its closing loop frame. Raven one-shots have
+		// a real final contact, validated after the model binds its library.
+		const int  count   = anims[ 0 ]->NumFrames( );
+		const bool contact = framenum == count && ( fc.type == FC_LEFTFOOT || fc.type == FC_RIGHTFOOT ) &&
+							 jkx::TerminalFootstepCandidate( anims[ 0 ]->Name( ), numAnims, count );
+		if ( framenum < 1 || ( framenum >= count && !contact ) ) {
+			gameLocal.Error( "Frame command out of range: %d on anim '%s'. Max %d.", framenum, anims[ 0 ]->Name( ),
+							 count - 1 );
 		}
 
 		// Duplicate the frame info
@@ -3620,6 +3628,13 @@ bool idDeclModelDef::Parse( const char *text, const int textLength, bool noCachi
 		src.Warning( "Invalid animation library for '%s'", modelHandle->Name( ) );
 		MakeDefault( );
 		return false;
+	}
+	for ( int index = 0; index < anims.Num( ); ++index ) {
+		if ( !anims[ index ]->ValidTerminalCommands( ) ) {
+			src.Warning( "Final foot contact requires a bound one-shot animation: '%s'", anims[ index ]->FullName( ) );
+			MakeDefault( );
+			return false;
+		}
 	}
 	anims.SetGranularity( 1 );
 	anims.SetNum( anims.Num( ) );

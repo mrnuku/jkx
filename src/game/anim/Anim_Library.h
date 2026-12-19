@@ -7,6 +7,18 @@ inline bool BindLibraryTiming( int numAnims, const char *path, const char *libra
 	return loopFrames >= -1 && numAnims == 1 && idStr::Cmp( path, libraryPath ) == 0;
 }
 
+// Model declarations are parsed before the .q3anims index. A candidate
+// must still bind the exact one-shot clip before the model can be used.
+inline bool TerminalFootstepCandidate( const char *path, int numAnims, int count ) {
+	return numAnims == 1 && count > 1 &&
+		   ( !idStr::Icmpn( path, "models/jk3/anims/", 17 ) || !idStr::Icmpn( path, "models/jk2/anims/", 17 ) ||
+			 !idStr::Icmpn( path, "models/jkx/anims/", 17 ) );
+}
+
+constexpr bool ValidTerminalCommands( int commands, int loopFrames ) {
+	return commands == 0 || loopFrames == -1;
+}
+
 // G_ParseAnimationFile and BG_ParseAnimationFile round the signed frame
 // interval away from zero. The converter already reversed negative clips.
 constexpr int LibraryFrameMsec( int fps ) {

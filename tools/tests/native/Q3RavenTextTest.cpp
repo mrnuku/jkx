@@ -116,6 +116,21 @@ void TestRavenClip( ) {
 	};
 
 	sample_t sample;
+	Check( jkx::TerminalFootstepCandidate( "models/jk3/anims/human/miss.md5anim", 1, 14 ) &&
+			   !jkx::TerminalFootstepCandidate( "models/characters/miss.md5anim", 1, 14 ) &&
+			   !jkx::TerminalFootstepCandidate( "models/jk3/anims/human/miss.md5anim", 2, 14 ) &&
+			   !jkx::TerminalFootstepCandidate( "models/jk3/anims/human/hold.md5anim", 1, 1 ) &&
+			   jkx::ValidTerminalCommands( 1, -1 ) && !jkx::ValidTerminalCommands( 1, -2 ) &&
+			   !jkx::ValidTerminalCommands( 1, 0 ) && !jkx::ValidTerminalCommands( 1, 4 ) &&
+			   jkx::ValidTerminalCommands( 0, -2 ),
+		   "Only a bound one-shot clip may carry a final foot contact" );
+	// BOTH_KYLE_MISS has a left foot contact on its fourteenth and final sample.
+	jkx::SampleLibraryAnim( 640, 14, 20, -1, 1, sample );
+	Check( sample.frame1 == 12, "Terminal foot contact began early" );
+	jkx::SampleLibraryAnim( 656, 14, 20, -1, 1, sample );
+	Check( sample.frame1 == 13, "Frame interval crossing the last sample lost its foot contact" );
+	jkx::SampleLibraryAnim( 704, 14, 20, -1, 1, sample );
+	Check( sample.frame1 == 13, "Held terminal sample wrapped to the first frame" );
 	jkx::SampleLibraryAnim( 575, 12, 20, 4, -1, sample );
 	Check( sample.frame1 == 11 && sample.frame2 == 0 && sample.backlerp == 0.5f && sample.frontlerp == 0.5f,
 		   "Ghoul2 positive loops interpolate the complete span" );

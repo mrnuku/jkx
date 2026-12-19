@@ -362,6 +362,7 @@ public:
 	bool SetLibraryAnim( const idDeclModelDef *modelDef, const char *clip, const char *path, int loopFrames, int count,
 						 int frameRate );
 	bool LoadLibraryAnim( );
+	bool ValidTerminalCommands( ) const;
 
 	bool IsLibraryAnim( ) const {
 		return !libraryPath.IsEmpty( );

@@ -1338,13 +1338,6 @@ static bool HumanoidSteps( assetSet_t &assets, const idDict &frames, const idDic
 			return false;
 		}
 		const int eventFrame = samples < 0 ? count - frame : frame + 1;
-		if ( eventFrame == count ) {
-			// idAnim::AddFrameCommand reserves the closing MD5 sample. A final
-			// nonlooping contact must not be replayed as a takeoff at frame one.
-			common->DPrintf( "jkxQ3Convert: unsupported terminal footstep in %s %s frame %d\n", path, clip.c_str( ),
-							 frame );
-			continue;
-		}
 		steps.Set( clip, idStr( steps.GetString( clip ) ) + va( "frame %d %s\n", eventFrame, command ) );
 	}
 	if ( !steps.FindKey( "BOTH_WALK1" ) || !steps.FindKey( "BOTH_RUN1" ) ) {
