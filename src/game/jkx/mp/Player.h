@@ -1,5 +1,6 @@
 #pragma once
 #include "BoltPrediction.h"
+#include "Animation.h"
 #include "DeathPose.h"
 #include "../jk3mp/PowerDuel.h"
 #include "ForcePowers.h"
@@ -287,6 +288,7 @@ private:
 	void CheckGroundJump( idPhysics_Player &physics, const idVec3 &origin );
 	void AdjustAngleForWallRun( idPhysics_Player &physics, usercmd_t &cmd, bool pressed );
 	void StartJumpMove( jkx::jumpMove_t move );
+	jkx::jumpPoseMP_t jumpPose;
 	bool SaberBusy( ) const;
 	void UseMedPack( );
 	void UseSentry( );

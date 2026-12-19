@@ -367,6 +367,7 @@ static void ClearBodyShot( idDict &args ) {
 void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &angles ) {
 	CancelEvents( &EV_FallingToDeath );
 	ClearBodyShot( spawnArgs );
+	jumpPose = jkx::jumpPoseMP_t( );
 	predictedBolts.Clear( );
 	teamPowerReady = 0;
 	if ( shockDeadline ) {
@@ -684,6 +685,9 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		jkx::ReadSabersJK3MP( *this, msg );
 	}
 	predicted.Read( msg );
+	if ( life != predicted.life || health <= 0 || spectating || predicted.rejected.jump ) {
+		jumpPose = jkx::jumpPoseMP_t( );
+	}
 	if ( life != predicted.life || health <= 0 || spectating || ( IsLocalClient( ) && predicted.rejected.attack ) ) {
 		ClearBodyShot( spawnArgs );
 	}
@@ -966,18 +970,40 @@ bool jkxMultiplayerPlayer::DoSlowFall( ) {
 }
 
 const char *jkxMultiplayerPlayer::JumpPose( int &start, bool &legsOnly, int &blend ) {
-	const char *clip = jkx::JumpClip( predicted.jumpMove );
-	if ( !clip || health <= 0 || spectating ) {
+	if ( health <= 0 || spectating || noclip || predicted.rejected.jump || jkx::KnockedDown( predicted.hand ) ||
+		 legsAnim.Disabled( ) ) {
+		jumpPose = jkx::jumpPoseMP_t( );
 		return NULL;
 	}
-	const int duration = JumpMoveLengthMP( *GetAnimator( ), predicted.jumpMove );
-	if ( duration <= 0 || gameLocal.time - predicted.jumpMoveTime >= duration ) {
-		return NULL;
+	const idPhysics_Player &physics = *static_cast<idPhysics_Player *>( GetPlayerPhysics( ) );
+	if ( physics.HasWalkableSupport( ) ) {
+		// Only retain a pose which actually owned the legs before touchdown.
+		if ( !jumpPose.Land( gameLocal.time, GetGameTitle( ) == jkx::GAME_JK3 ) ||
+			 idStr::Icmp( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ),
+						  jkx::JumpClip( jumpPose.move ) ) ) {
+			jumpPose = jkx::jumpPoseMP_t( );
+			return NULL;
+		}
+	} else {
+		bool clearBelow = false;
+		// PM_GroundTraceMissed does not treat an ordinary stair descent as
+		// free fall. Only the wall-run landing timer consumes this probe here.
+		if ( ( jumpPose.landed || !jumpPose.inAirAnim ) && ( predicted.jumpMove == jkx::jumpMove_t::WallRunLeft ||
+															 predicted.jumpMove == jkx::jumpMove_t::WallRunRight ) ) {
+			trace_t floor;
+			physics.ClipTranslation( floor, physics.GetGravityNormal( ) * 64.0f, NULL );
+			clearBelow = floor.fraction >= 1.0f;
+		}
+		const int duration = JumpMoveLengthMP( *GetAnimator( ), predicted.jumpMove );
+		jumpPose.Airborne( predicted.jumpMove, predicted.jumpMoveTime, duration, predicted.jumpLegsOnly, clearBelow );
+		if ( !jumpPose.Active( gameLocal.time ) ) {
+			return NULL;
+		}
 	}
-	blend	 = predicted.jumpMove >= jkx::jumpMove_t::Backflip ? 0 : 150;
-	start	 = predicted.jumpMoveTime;
-	legsOnly = predicted.jumpLegsOnly;
-	return clip;
+	blend	 = jumpPose.move >= jkx::jumpMove_t::Backflip ? 0 : 150;
+	start	 = jumpPose.start;
+	legsOnly = jumpPose.legsOnly;
+	return jkx::JumpClip( jumpPose.move );
 }
 
 // Q4 measures the hull from the feet. Raven traces from the waist to 24 units above it.
