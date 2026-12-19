@@ -425,16 +425,19 @@ struct saberPulse_t {
 	float energy;
 };
 
+extern idCVar saberLightRadius;
+
 inline void PresentSaberLight( qhandle_t &handle, const idVec3 &base, const idVec3 &tip, float extension,
 							   const idVec3 &tint, const saberPulse_t &pulse, int viewID = 0 ) {
-	const float		  amount = idMath::ClampFloat( 0.0f, 1.0f, extension );
-	const idMaterial *shader = declManager->FindMaterial( "lights/saber", false );
-	if ( g_perfTest_weaponNoFX.GetBool( ) || amount <= 0.0f || ( tip - base ).LengthSqr( ) < 0.0001f ||
-		 shader == NULL || shader->TestMaterialFlag( MF_DEFAULTED ) ) {
+	const float		  fullRadius = saberLightRadius.GetFloat( );
+	const float		  amount	 = idMath::ClampFloat( 0.0f, 1.0f, extension );
+	const idMaterial *shader	 = declManager->FindMaterial( "lights/saber", false );
+	if ( fullRadius <= 0.0f || g_perfTest_weaponNoFX.GetBool( ) || amount <= 0.0f ||
+		 ( tip - base ).LengthSqr( ) < 0.0001f || shader == NULL || shader->TestMaterialFlag( MF_DEFAULTED ) ) {
 		ClearSaberLight( handle );
 		return;
 	}
-	const float	  radius = 32.0f + 368.0f * amount;
+	const float	  radius = fullRadius * ( 0.08f + 0.92f * amount );
 	const idVec3  rgb	 = tint * ( 0.65f * amount * ( 1.0f + 0.04f * pulse.energy ) );
 	renderLight_t light	 = { };
 	light.origin		 = ( base + tip ) * 0.5f;

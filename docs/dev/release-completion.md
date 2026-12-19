@@ -12555,6 +12555,9 @@ The blade has a soft-edged bright core, a luminous tapered swing trail and a
 wide halo that brightens during swings. The saber tip can cast a short
 horizontal flare when it points toward the camera. Use saberHaloSize and
 saberStreakSize to resize each effect. A size of 0 turns that effect off.
+Use `saberLightRadius` to adjust how far a saber lights its surroundings.
+The default is 200 units at full extension. Set it to 400 for the previous
+reach or 0 to disable the light while keeping the blade and halo visible.
 The blade extends and retracts smoothly and follows the hilt during swings.
 Attacking with the saber switched off lights it and starts the swing.
 Standing cuts now move Kyle's whole body. A steep aim uses an overhead cut.

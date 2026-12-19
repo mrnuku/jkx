@@ -16,6 +16,9 @@ static saberPulse_t SaberPulse( int entityNumber, float extension ) {
 			 0.36f * core + 0.24f * glow };
 }
 
+idCVar saberLightRadius( "saberLightRadius", "200", CVAR_GAME | CVAR_ARCHIVE | CVAR_FLOAT,
+						 "saber light radius at full extension in world units, 0 disables lighting", 0.0f, 1024.0f );
+
 } // namespace jkx
 
 static idCVar saberHaloSize( "saberHaloSize", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_FLOAT,
