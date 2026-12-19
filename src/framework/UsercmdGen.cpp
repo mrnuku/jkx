@@ -632,7 +632,11 @@ idCVar idUsercmdGenLocal::in_presentationViewProbeAttack( "in_presentationViewPr
 idCVar idUsercmdGenLocal::in_forceProbe( "in_forceProbe", "0", CVAR_SYSTEM | CVAR_CHEAT | CVAR_INTEGER,
 										 "development probe: hold Grip (1) or Lightning (2) through JKX user commands",
 										 0, 2 );
-idCVar idUsercmdGenLocal::in_movementProbe( "in_movementProbe", "", CVAR_SYSTEM | CVAR_CHEAT, "development probe: hold the named movement buttons (_forward, _back, _moveLeft, _moveRight, _moveUp, _moveDown, and the Classic ruleset's _hook, separated by spaces) the way held keys would, so swimming, wading and the grappling hook can be qualified without input; requires cheats" );
+idCVar idUsercmdGenLocal::in_movementProbe(
+	"in_movementProbe", "", CVAR_SYSTEM | CVAR_CHEAT,
+	"development probe: hold the named movement buttons (_forward, _back, _moveLeft, _moveRight, _moveUp, _moveDown, "
+	"_use, and the Classic ruleset's _hook, separated by spaces) the way held keys would, so swimming, wading and the "
+	"grappling hook can be qualified without input; requires cheats" );
 
 static idUsercmdGenLocal localUsercmdGen;
 idUsercmdGen	*usercmdGen = &localUsercmdGen;
@@ -1520,7 +1524,7 @@ void idUsercmdGenLocal::CmdButtons( void ) {
 		if ( ButtonState( UB_SABER_BLOCK ) ) {
 			cmd.flags |= UCF_SABER_BLOCK;
 		}
-		if ( ButtonState( UB_USE ) ) {
+		if ( ButtonState( UB_USE ) || ( MovementProbe( ) & ( 1 << UB_USE ) ) ) {
 			cmd.buttons |= BUTTON_USE;
 		}
 		if ( ButtonState( UB_FORCE ) ) {
@@ -2068,12 +2072,13 @@ idUsercmdGenLocal::MovementProbe
 in_movementProbe: a development stand-in for held movement keys, so swimming,
 wading and climbing out of liquids can be qualified without synthesising
 device input. The value names buttons by their binding names; each one counts
-in KeyMove exactly as a held key does, so the command reaches prediction and
+in KeyMove or CmdButtons exactly as a held key does, so the command reaches prediction and
 the server through the ordinary path. Returns a mask of usercmdButton_t bits.
 ===================
 */
 int idUsercmdGenLocal::MovementProbe( void ) {
-	static const usercmdButton_t movementButtons[] = { UB_FORWARD, UB_BACK, UB_MOVELEFT, UB_MOVERIGHT, UB_UP, UB_DOWN, UB_HOOK };
+	static const usercmdButton_t movementButtons[] = { UB_FORWARD, UB_BACK, UB_MOVELEFT, UB_MOVERIGHT,
+													   UB_UP,	   UB_DOWN, UB_USE,		 UB_HOOK };
 	const char *probe = in_movementProbe.GetString();
 	if ( probe == NULL || probe[0] == '\0' ) {
 		return 0;
@@ -2100,7 +2105,9 @@ int idUsercmdGenLocal::MovementProbe( void ) {
 				}
 			}
 			if ( !known && report ) {
-				common->Warning( "in_movementProbe: '%s' is not one of _forward, _back, _moveLeft, _moveRight, _moveUp, _moveDown, _hook", token.c_str() );
+				common->Warning( "in_movementProbe: '%s' is not one of _forward, _back, _moveLeft, _moveRight, "
+								 "_moveUp, _moveDown, _use, _hook",
+								 token.c_str( ) );
 			}
 			token.Clear();
 		}

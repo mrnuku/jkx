@@ -374,9 +374,10 @@ void idPlayer::UpdateAnimState( ) {
 		}
 	}
 	const char *usePose = forcePose != NULL ? forcePose : firing || rolling || script.upper ? NULL : UpdateUsePose( );
+	const bool	leaning = !networkPlayer && gameLocal.time < spawnArgs.GetInt( "leanDodgeUntil" );
 	const char *spIdle	= NULL;
 	if ( !networkPlayer ) {
-		const bool busy = !script.Done( ) || firing || legTransition || usePose || gameLocal.inCinematic ||
+		const bool busy = leaning || !script.Done( ) || firing || legTransition || usePose || gameLocal.inCinematic ||
 						  gameLocal.GetCamera( ) || privateCameraView || IsInVehicle( ) || spectating ||
 						  legsAnim.Disabled( ) || torsoAnim.Disabled( ) ||
 						  gameLocal.time < spawnArgs.GetInt( "sonicPainUntil" ) ||
@@ -420,7 +421,9 @@ void idPlayer::UpdateAnimState( ) {
 	for ( int index = 0; index < 2; ++index ) {
 		const int  channel		= channels[ index ];
 		const bool torsoChannel = channel == ANIMCHANNEL_TORSO;
-		if ( torsoChannel ? script.upper : script.lower ) {
+		if ( ( torsoChannel ? script.upper : script.lower ) ||
+			 ( leaning && ( torsoChannel || !usercmd.upmove ) &&
+			   !idStr::Icmpn( animator.CurrentAnim( channel )->AnimFullName( ), "BOTH_DODGE_", 11 ) ) ) {
 			continue;
 		}
 		if ( torsoChannel && networkPlayer && !landingReady && !airClip && !handPose && !firing && !usePose &&
@@ -572,8 +575,9 @@ void idPlayer::UpdateAnimState( ) {
 	if ( playedShot ) {
 		spawnArgs.SetInt( "body_pose_shot", shotTime );
 	}
-	spawnArgs.Set( "body_legs", script.lower ? animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) : legs );
-	spawnArgs.Set( "body_torso", script.upper	   ? animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( )
-								 : usePose != NULL ? usePose
-												   : torso );
+	spawnArgs.Set( "body_legs",
+				   script.lower || leaning ? animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) : legs );
+	spawnArgs.Set( "body_torso", script.upper || leaning ? animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( )
+								 : usePose != NULL		 ? usePose
+														 : torso );
 }

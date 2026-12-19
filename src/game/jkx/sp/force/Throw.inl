@@ -52,7 +52,8 @@ static void StartJK2ForceGesture( idPlayer &player, const char *clip, int weapon
 }
 
 static void ForceThrow( idPlayer *player, bool pull ) {
-	if ( !CanUseJK2Force( player ) || gameLocal.time < player->spawnArgs.GetInt( "force_throw_ready" ) ) {
+	if ( !CanUseJK2Force( player ) || player->spawnArgs.GetInt( "leanofs" ) ||
+		 gameLocal.time < player->spawnArgs.GetInt( "force_throw_ready" ) ) {
 		return;
 	}
 	const char *powerLevelKey = pull ? "force_pull_level" : "force_push_level";

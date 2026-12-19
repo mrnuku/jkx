@@ -290,6 +290,9 @@ public:
 	void UpdateMindTrickVisibility( renderEntity_t *weaponRender );
 
 private:
+	int useDelay = 0;
+	void TryUse( const usercmd_t &cmd );
+
 	// Remote appearance is client presentation, never part of a replay or snapshot.
 	bool			deferredModel		  = false;
 	bool			queuedModel			  = false;

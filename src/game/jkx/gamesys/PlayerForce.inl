@@ -295,8 +295,8 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 			return;
 		}
 	} else {
-		if ( !pressed || energy < jk2::GRIP_MIN_ENERGY || jkxSaberMoveController::IsPaired( this ) ||
-			 jkx::ForcePoseLockedJK3( *this ) ) {
+		if ( !pressed || spawnArgs.GetInt( "leanofs" ) || energy < jk2::GRIP_MIN_ENERGY ||
+			 jkxSaberMoveController::IsPaired( this ) || jkx::ForcePoseLockedJK3( *this ) ) {
 			return;
 		}
 		gameLocal.TracePoint( this, trace, eye, eye + forward * JK2_FORCE_GRIP_RANGE, MASK_SHOT_BOUNDINGBOX, this );
@@ -502,7 +502,8 @@ void idPlayer::UpdateJK2ForceLightning( ) {
 		return;
 	}
 	int lightningEndTime = spawnArgs.GetInt( "force_lightning_until" );
-	if ( pressed && energy >= JK2_LIGHTNING_START_ENERGY && gameLocal.time >= lightningEndTime &&
+	if ( pressed && !spawnArgs.GetInt( "leanofs" ) && energy >= JK2_LIGHTNING_START_ENERGY &&
+		 gameLocal.time >= lightningEndTime &&
 		 !( jkx::AcademyForce( *this ) && jkxSaberMoveController::IsPaired( this ) ) &&
 		 !jkx::ForcePoseLockedJK3( *this ) ) {
 		jkx::StopForceDefenses( *this );

@@ -2806,6 +2806,13 @@ def run(args):
                                      "set in_movementProbe _forward,_moveDown", "waitMsec 160",
                                      'set in_movementProbe ""', "waitMsec 1800"])
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
+            if args.use_repeat:
+                # A miss still consumes the strict 100 ms server deadline.
+                # Release between two bursts to detect latched use requests.
+                (game / "actions.cfg").write_text(
+                    "waitMsec 2000\necho PREDICT_START\nwaitMsec 600\n"
+                    'set in_movementProbe _use\nwaitMsec 496\nset in_movementProbe ""\nwaitMsec 400\n'
+                    'set in_movementProbe _use\nwaitMsec 288\nset in_movementProbe ""\nwaitMsec 600\necho PREDICT_END\n')
             if args.landing:
                 # A shallow hop and a clear descent without directional flips,
                 # using the stock pistol to observe an independent torso.
@@ -4017,6 +4024,18 @@ def run(args):
                 if trace in (log, path) and int(poses[-1][0]) < start + duration - 64:
                     raise RuntimeError(f"Roll did not survive input release on {trace}: {poses[-1]}")
             return
+        if args.use_repeat:
+            pattern = r"JKX_USE slot=0 time=(\d+) target=\d+ valid=[01]"
+            if re.search(pattern, path.read_text(errors="replace")):
+                raise RuntimeError("Observed a client-side use trace")
+            times = [int(t) for t in re.findall(pattern, log.read_text(errors="replace"))]
+            # At 16 ms ticks, 6 commands are too early. The seventh may try again.
+            intervals = [b - a for a, b in zip(times, times[1:])]
+            if (len(times) != 8 or intervals[:4] != [112] * 4 or intervals[4] < 400
+                    or intervals[5:] != [112] * 2):
+                raise RuntimeError(f"Incorrect server use cadence or release: {times}")
+            print("Two held use commands, authority-only attempts", times)
+            return
         if args.landing:
             for trace in (log, path):
                 caps = re.findall(r"JKX_MOVE client=0 .*?replay=0 up=127 .*?moveCap=([\d.]+)", trace.read_text(errors="replace"))
@@ -4776,6 +4795,7 @@ if __name__ == "__main__":
     scenario.add_argument("--acrobatics", choices=("back", "front", "left", "right", "runleft", "runright",
                                                   "reboundleft", "reboundright"))
     scenario.add_argument("--roll", action="store_true", help="Check predicted running roll and remote playback in Pit")
+    scenario.add_argument("--use-repeat", action="store_true", help="Check repeated use and release on a Pit server")
     scenario.add_argument("--landing", action="store_true", help="Check shallow and ordinary landing channels in Pit")
     scenario.add_argument("--flips", action="store_true")
     scenario.add_argument("--expiry", type=int, choices=(1, 2, 3))
@@ -4926,6 +4946,8 @@ if __name__ == "__main__":
         args.academy_contact = True
     if args.roll and (args.hud or args.latency or args.jitter or args.drop or args.academy_spawn):
         parser.error("--roll requires an unimpaired Pit arena without HUD capture")
+    if args.use_repeat and (args.clients != 1 or args.hud or args.latency or args.jitter or args.drop or args.academy_spawn):
+        parser.error("--use-repeat requires one unimpaired local client in the Pit contact arena")
     if args.landing and (args.clients != 1 or args.hud or args.latency or args.jitter or args.drop):
         parser.error("--landing requires a single unimpaired local client without HUD capture")
     if args.idle_variation:
@@ -4940,8 +4962,8 @@ if __name__ == "__main__":
     if args.academy_contact and args.lightning and args.academy_spawn:
         parser.error("Academy Lightning needs the dedicated contact arena without --academy-spawn")
     if args.academy_contact and not (args.scope or args.respawn or args.reconnect or args.contact or args.idle_blade or args.trick or args.bacta or args.binoculars
-                                     or args.kick or args.cartwheel or args.recovery or args.grip or args.gesture or args.idle_variation or args.dual_throw or args.lightning or args.acrobatics or args.landing or args.roll):
-        parser.error("--academy-contact requires --scope, --respawn, --reconnect, --contact, --kick, --cartwheel, --idle-blade, --trick, --bacta, --recovery, --grip, --gesture, --idle-variation, --dual-throw, --lightning, --acrobatics, --landing, --roll or --binoculars")
+                                     or args.kick or args.cartwheel or args.recovery or args.grip or args.gesture or args.idle_variation or args.dual_throw or args.lightning or args.acrobatics or args.landing or args.use_repeat or args.roll):
+        parser.error("--academy-contact requires --scope, --respawn, --reconnect, --contact, --kick, --cartwheel, --idle-blade, --trick, --bacta, --recovery, --grip, --gesture, --idle-variation, --dual-throw, --lightning, --acrobatics, --landing, --use-repeat, --roll or --binoculars")
     if (args.academy_teams or args.academy_combat) and not args.academy_spawn:
         parser.error("--academy-teams and --academy-combat require --academy-spawn")
     if args.listen_defer:
