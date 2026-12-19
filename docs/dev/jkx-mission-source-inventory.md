@@ -2851,3 +2851,9 @@ At 72cb19a7b, 5717e727b and 23a03b78d the checkpoint relay bypassed the ordinary
 Outcast 85f5846 used auto* and OpenJK uses auto. Academy d71d53e also guarded the initial client autosave for ten seconds. OpenJK removed that guard. The Q4 level-start save has its own lifecycle, independent of the explicit target request reviewed here. Arbitrary relay flags and extra delay remain unsupported by the Outcast converter.
 
 On 4BA209B9535E, a literal console wait of two could expire before the next game tick. Pit replayed the pending callback after loading. The relay now posts a native event for the second simulation frame. On 9D3EFB57A9A8 the instrumented Use callback ran once and its unique value returned on load in Pit slot zero and Yavin1b slot one. Yavin1b also created its own slot zero checkpoint. The fixture reserves separate time for the native write job and restored script tick. It refuses to overwrite existing slots. This qualifies the explicit target request, independent of automatic level-start policy.
+
+### Suspended student lifetime
+
+The root loop linked by 2a5082198 and 2d667aee6 checks both actor validity and health before dispatching its next task. The first run of jkx_spawn_loops.py removed the killed cinematic body immediately because it had no removeDelay. The fixture now sets that actor's normal corpse lifetime to 15 seconds, longer than the first 2.5–6 second wait.
+
+On 474FF51E42E3 all three test students suspended at the same authored Yavin1 wait. Removal retired thread 17 immediately. Thread 16 remained asleep with its owner present at zero health, then exited before issuing the next animation. Only the living control, thread 18, advanced to the next wait after TALK1. This covers the linked spawn root. It does not impose positive-health checks on unrelated nested script loops.
