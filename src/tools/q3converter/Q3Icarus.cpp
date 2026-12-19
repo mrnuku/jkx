@@ -2458,6 +2458,24 @@ static bool FormatCondition( const icarusView_t &script, const icarusInstruction
 		}
 		return true;
 	}
+	// Both Q3_GetString tables expose SET_ANIM_BOTH only. Q3_Evaluate
+	// accepts a string on either side of the equality comparison.
+	const int get = args[ 0 ].type == ID_GET ? 0 : 2;
+	if ( args[ get ].type == ID_GET && args[ get + 2 ].Text( ) &&
+		 AsciiEqual( args[ get + 2 ].Text( ), "set_anim_both" ) ) {
+		const icarusMember_t &type		 = args[ get + 1 ];
+		const icarusMember_t &comparison = args[ get ? 1 : 3 ];
+		const icarusMember_t &literal	 = args[ get ? 0 : 4 ];
+		if ( args[ get ].length != 4 || ReadU32( args[ get ].data ) != EncodedIdentifier( ID_GET ) ||
+			 type.type != TK_FLOAT || type.length != 4 || ReadU32( type.data ) != EncodedIdentifier( TK_STRING ) ||
+			 ( comparison.type != TK_EQUALS && comparison.type != TK_NOT ) || comparison.length != 4 ||
+			 ReadU32( comparison.data ) != 0 || literal.type != TK_STRING || !ScriptText( literal.Text( ) ) ) {
+			return false;
+		}
+		idStr::snPrintf( line, sizeof( line ), "\tif ( owner.jkxMatchAnimBoth( \"%s\" ) == %d ) {\n", literal.Text( ),
+						 comparison.type == TK_EQUALS ? 1 : 0 );
+		return true;
+	}
 	if ( args[ 2 ].Text( ) != NULL && AsciiEqual( args[ 2 ].Text( ), "set_music_state" ) ) {
 		const char *policy = MusicStatePolicy( args[ 4 ].Text( ) );
 		if ( args[ 0 ].type != ID_GET || args[ 0 ].length != 4 ||
@@ -3527,6 +3545,8 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "scriptEvent float jkxTestFloatVar( string name, float comparison, float value );\n#endif\n"
 					   "#ifndef JKX_NATIVE_LOCATION_EVENT\n#define JKX_NATIVE_LOCATION_EVENT\n"
 					   "scriptEvent string jkxGetLocation();\n#endif\n"
+					   "#ifndef JKX_NATIVE_MATCH_ANIM_EVENT\n#define JKX_NATIVE_MATCH_ANIM_EVENT\n"
+					   "scriptEvent float jkxMatchAnimBoth( string clip );\n#endif\n"
 					   "#ifndef JKX_NATIVE_TRIGGER_INACTIVE\n#define JKX_NATIVE_TRIGGER_INACTIVE\n"
 					   "scriptEvent float jkxSetTriggerInactive( float inactive );\n#endif\n"
 					   "#ifndef JKX_NATIVE_ACTOR_SET_EVENT\n#define JKX_NATIVE_ACTOR_SET_EVENT\n"
