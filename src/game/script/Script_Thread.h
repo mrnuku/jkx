@@ -113,6 +113,12 @@ private:
 	bool icarusTask			= false;
 	int interruptedThread  = 0;
 	int interruptingThread = 0;
+
+	// An owner with no sequence flag marks a DO worker. It shares the
+	// receiver's lifetime even when its starting sequence has returned.
+	bool IsIcarusTask( ) const {
+		return icarusTask || actorOwner != 0;
+	}
 	void						Event_GetEntity( const char *name );
 	void						Event_Spawn( const char *classname );
 	void						Event_CopySpawnArgs( idEntity *ent );

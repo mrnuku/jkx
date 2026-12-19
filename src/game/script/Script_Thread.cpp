@@ -396,10 +396,8 @@ idThread::idThread( idInterpreter *source, const function_t *func, int args ) {
 	const idThread *parent = source->GetThread( );
 	cinematicScope		   = parent != NULL ? parent->GetCinematicScope( ) : 0;
 	interpreter.ThreadCall( source, func, args );
-	icarusTask = parent && parent->icarusTask;
-	// Raven's AFFECT FLUSH replaces the receiver's sequence, including its
-	// pending tasks. A child can outlive the thread that started it.
-	actorOwner = icarusTask ? parent->actorOwner : 0;
+	actorOwner = parent ? parent->actorOwner : 0;
+	icarusTask = parent && !actorOwner && parent->icarusTask;
 	if ( g_debugScript.GetBool() ) {
 		gameLocal.Printf( "%d: create thread (%d) '%s'\n", gameLocal.time, threadNum, threadName.c_str() );
 	}
@@ -418,8 +416,8 @@ idThread::idThread( idInterpreter *source, idEntity *self, const function_t *fun
 	cinematicScope		   = parent != NULL ? parent->GetCinematicScope( ) : 0;
 	SetThreadName( self->name );
 	interpreter.ThreadCall( source, func, args );
-	icarusTask = parent && parent->icarusTask;
-	actorOwner = icarusTask ? parent->actorOwner : 0;
+	actorOwner = parent ? parent->actorOwner : 0;
+	icarusTask = parent && !actorOwner && parent->icarusTask;
 	if ( g_debugScript.GetBool() ) {
 		gameLocal.Printf( "%d: create thread (%d) '%s'\n", gameLocal.time, threadNum, threadName.c_str() );
 	}
@@ -447,13 +445,13 @@ idThread::~idThread() {
 			// Raven's RecallTask returns the WAIT block, not its timestamp. A random
 			// interval lives on that block until completion. Reuse the sampled duration
 			// across every recall, leaving voice and animation deadlines absolute.
-			if ( interrupted->icarusTask && interrupted->waitingUntil > interrupted->lastExecuteTime &&
+			if ( interrupted->IsIcarusTask( ) && interrupted->waitingUntil > interrupted->lastExecuteTime &&
 				 interrupted->interpreter.IsAtSysEvent( EV_Thread_IcarusWait ) ) {
 				const int duration			 = interrupted->waitingUntil - interrupted->lastExecuteTime;
 				interrupted->lastExecuteTime = gameLocal.time;
 				interrupted->waitingUntil	 = gameLocal.time + duration;
 			}
-			if ( interrupted->icarusTask && interrupted->interpreter.IsMultiFrameEvent( EV_WaitForParm ) ) {
+			if ( interrupted->IsIcarusTask( ) && interrupted->interpreter.IsMultiFrameEvent( EV_WaitForParm ) ) {
 				// Recall reissues the wait block, even if the old duration elapsed
 				// while an INSERT held the receiver.
 				interrupted->lastExecuteTime = gameLocal.time;
@@ -865,8 +863,19 @@ void idThread::SetActorOwner( int spawnId, bool insert ) {
 	}
 	for ( int i = threadList.Num( ) - 1; i >= 0; --i ) {
 		idThread *thread = threadList[ i ];
-		if ( thread != this && thread->actorOwner == spawnId && !thread->interpreter.threadDying &&
-			 thread->interruptingThread == 0 ) {
+		if ( thread != this && thread->actorOwner == spawnId && thread->icarusTask &&
+			 !thread->interpreter.threadDying && thread->interruptingThread == 0 ) {
+			// CheckDo returns to the receiver as soon as the task commands
+			// have been issued. A detached completion must not steal recall
+			// from a later WAIT. Follow only explicit same-actor joins.
+			for ( int depth = 0; depth < threadList.Num( ); ++depth ) {
+				idThread *child = thread->waitingForThread;
+				if ( !child || child->actorOwner != spawnId || child->icarusTask || child->interpreter.threadDying ||
+					 child->interruptingThread != 0 ) {
+					break;
+				}
+				thread = child;
+			}
 			// Raven's CSequencer::Affect gives INSERT a return sequence. Suspend only
 			// the current receiver callback so nested inserts unwind in reverse order.
 			interruptedThread		   = thread->threadNum;
@@ -897,7 +906,7 @@ void idThread::FreeActorCallbacks( idEntity *receiver ) {
 	const int spawnId = gameLocal.GetSpawnId( receiver );
 	for ( int i = 0; i < threadList.Num( ); ++i ) {
 		idThread *thread = threadList[ i ];
-		if ( !thread->icarusTask ) {
+		if ( !thread->IsIcarusTask( ) ) {
 			continue;
 		}
 		if ( thread->actorOwner == spawnId ) {
@@ -918,7 +927,7 @@ idThread::Execute
 bool idThread::Execute( void ) {
 	gameLocal.NotePresentationGameplay( "idThread::Execute" );
 	if ( interruptingThread != 0 ||
-		 ( icarusTask && gameLocal.world && gameLocal.world->spawnArgs.GetBool( "stop_icarus" ) ) ) {
+		 ( IsIcarusTask( ) && gameLocal.world && gameLocal.world->spawnArgs.GetBool( "stop_icarus" ) ) ) {
 		return false;
 	}
 	idThread	*oldThread;

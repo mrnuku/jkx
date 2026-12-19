@@ -2835,3 +2835,11 @@ The opening now uses the native linker for script-only refresh, with a single ma
 Both SP CTaskManager::Wait implementations resample a GET while retaining a sampled RANDOM duration. The converter emits a receiver event instead of evaluating a scalar once. The existing interpreter event and saved execution timestamp keep the owner and original deadline basis. Recall restarts the clock. Invalid parameters terminate the translated path. No new save field or MP dispatch. Detached task groups still need independent comparison.
 
 The first Pit save exposed 28 live bytes against a recorded maximum of 20. Both Push paths now account for retained event arguments before saving. Restore validation is unchanged. DLL 73EBB807594B passed jkx_task_restore on Pit and Yavin1b, including saved INSERT, resumed parameter change from 2200 to 500 ms, one completion, nested joins, removal and independent media deadlines. Kejim Post was relinked without altering its map.
+
+### Receiver and worker lifetimes
+
+Raven CheckDo issues commands on a sequencer and keeps task completion handles. Only a blocking wait prevents progress. Kejim Post has five translated worker launches and Kejim Base has four. One Post sequence starts HEADTILTLSTART, waits two seconds and then starts HEADTILTLSTOP. No detached DO occurs in the staged Academy scripts.
+
+Q4 program startup and compilation own the code. Init and GetThread assign and resolve handles. JKX associates each receiver and its workers with a spawn ID. INSERT suspends the receiver or the deepest explicitly joined same-actor worker. An unjoined worker may complete while the receiver is interrupted. FLUSH, actor deletion and stop_icarus still recognize descendants. Restart deletes threads before clearing map definitions. Old saves whose live children carry the previous sequence flag retain that interpretation until the child finishes. No field was added.
+
+Both staged SP campaigns passed the nested receiver save and reload fixture. For each title the cancelled worker stayed cancelled, the independent observer completed, the surviving leaf completed before branch and root, then the interrupted chain returned in inner, middle, outer order. The delayed completion fired once.
