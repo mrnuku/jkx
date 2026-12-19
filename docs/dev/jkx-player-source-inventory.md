@@ -2254,3 +2254,7 @@ Depth transitions are evaluated once, with separate surface and head cues. Campa
 ### Stride contacts and dry Academy landings
 
 PM_Footsteps advances an eight-bit contact cycle separately from Q4 view bob. SP treats input stops, ladders, knee height and quiet alerts separately. MP water sounds use the crossing during movement, dry contacts remain animation events. PM_CrashLandEffect runs before the fall decision. At 300 units per second in either vertical direction, dry Academy contacts request an effect for dirt, sand, gravel, mud or snow. Native conversion keeps the step category on the collision material. Existing cooked generic contacts cannot distinguish mixed categories. Sand Creature vibration detection needs a separate ground-only listener. The fixtures check cycle crossing, vertical threshold, surface classification and water exclusion.
+
+### Dedicated server hazard changes
+
+idEntity::StartSoundShader sends EVENT_STARTSOUNDSHADER before checking local playback. The authority records the broadcast even on a silent dedicated server so an unchanged hazard cannot restart every frame and leaving sends a stop. ClientSoundChange rejects replay, holds an unchanged cue and orders stop before replacement. The six assertions cover both MP variants through this shared selector. Joining during a loop remains dependent on native event delivery.

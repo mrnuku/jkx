@@ -30,6 +30,18 @@ constexpr clientSound_t ClientSound( gameVariant_t variant, bool hazard, bool ha
 																							: clientSound_t::NONE;
 }
 
+struct clientSoundChange_t {
+	bool stop;
+	bool start;
+};
+
+constexpr clientSoundChange_t ClientSoundChange( clientSound_t previous, clientSound_t next, bool newFrame ) {
+	if ( !newFrame || previous == next ) {
+		return { false, false };
+	}
+	return { previous != clientSound_t::NONE, next != clientSound_t::NONE };
+}
+
 constexpr const char *ClientSoundName( clientSound_t cue ) {
 	switch ( cue ) {
 		case clientSound_t::HACK:
