@@ -537,6 +537,11 @@ static bool IsInsertedAlarmNavigation( const icarusView_t &script, const scriptB
 static bool FormatFloatVariable( const icarusView_t &script, const icarusInstruction_t &instruction,
 								 char ( &line )[ 384 ], bool							taskBody );
 
+static bool AnimationHoldField( const char *field ) {
+	return field && ( AsciiEqual( field, "set_anim_holdtime_both" ) || AsciiEqual( field, "set_anim_holdtime_upper" ) ||
+					  AsciiEqual( field, "set_anim_holdtime_lower" ) );
+}
+
 static bool IsInsertedPresentation( const icarusView_t &script, const scriptBlock_t &block,
 									const scriptBlock_t *blocks = NULL, int count = 0 ) {
 	bool presentation = false;
@@ -577,11 +582,12 @@ static bool IsInsertedPresentation( const icarusView_t &script, const scriptBloc
 				if ( !script.ReadMember( instruction, 0, field ) || field.Text( ) == NULL ) {
 					return false;
 				}
-				if ( script.AcademySource( ) && AsciiEqual( field.Text( ), "set_anim_holdtime_both" ) ) {
+				if ( script.AcademySource( ) && AnimationHoldField( field.Text( ) ) ) {
 					// The body animation formatter validates and consumes the paired hold.
 					break;
 				}
 				if ( AsciiEqual( field.Text( ), "set_viewtarget" ) || AsciiEqual( field.Text( ), "set_anim_upper" ) ||
+					 AsciiEqual( field.Text( ), "set_anim_lower" ) ||
 					 ( script.AcademySource( ) && AsciiEqual( field.Text( ), "set_anim_both" ) ) ) {
 					presentation = true;
 					break;
@@ -1203,6 +1209,41 @@ static bool FormatTriggerInactive( const icarusView_t &script, const icarusInstr
 	return false;
 }
 
+static bool AnimationHoldDuration( const icarusMember_t &operand, int &milliseconds ) {
+	float value;
+	if ( operand.type == TK_FLOAT ) {
+		const uint32_t bits = ReadU32( operand.data );
+		memcpy( &value, &bits, sizeof( value ) );
+	} else if ( operand.Text( ) ) {
+		const char *text = operand.Text( );
+		char	   *end;
+		value = strtof( text, &end );
+		if ( end == text || *end != '\0' ) {
+			return false;
+		}
+	} else {
+		return false;
+	}
+	if ( !( value >= 0 && value <= 600000 ) && value != -1 ) {
+		return false;
+	}
+	milliseconds = int( value );
+	return true;
+}
+
+static const char *AnimationHoldWait( const char *field, bool taskBody ) {
+	if ( !taskBody ) {
+		return "";
+	}
+	if ( AsciiEqual( field, "set_anim_holdtime_lower" ) ) {
+		return "\twhile ( !!owner && owner.getFloatKey( \"anim_hold_legs_until\" ) ) { sys.waitFrame(); }\n";
+	}
+	if ( AsciiEqual( field, "set_anim_holdtime_upper" ) ) {
+		return "\twhile ( !!owner && owner.getFloatKey( \"anim_hold_until\" ) ) { sys.waitFrame(); }\n";
+	}
+	return "\twhile ( !!owner && !owner.scriptedDone() ) { sys.waitFrame(); }\n";
+}
+
 static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
 							char ( &line )[ 384 ], bool taskBody ) {
 	if ( field == NULL || instruction.memberCount != 2 ) {
@@ -1225,13 +1266,15 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 		  AsciiEqual( field, "set_force_protect_level" ) || AsciiEqual( field, "set_force_rage_level" ) ||
 		  AsciiEqual( field, "set_force_sight_level" ) );
 	const bool saberReset	= AsciiEqual( field, "set_saber_throw" );
-	if ( AsciiEqual( field, "set_anim_holdtime_both" ) ||
-		 ( script.AcademySource( ) && AsciiEqual( field, "set_anim_holdtime_lower" ) ) ) {
-		double seconds;
-		if ( !WaitSeconds( script, instruction, 1, seconds ) || seconds != 0.0 ) {
+	if ( AnimationHoldField( field ) ) {
+		int duration;
+		if ( !AnimationHoldDuration( operand, duration ) ||
+			 ( duration == -1 && !AsciiEqual( field, "set_anim_holdtime_lower" ) ) ) {
 			return false;
 		}
-		value = 0.0f;
+		idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxSetActor( \"%s\", %d ) ) { return%s; }\n%s", field,
+						 duration, taskBody ? " 0" : "", AnimationHoldWait( field, taskBody && duration > 0 ) );
+		return true;
 	} else if ( AsciiEqual( field, "set_lockyaw" ) ) {
 		const char *yaw = operand.Text( );
 		if ( yaw == NULL ) {
@@ -1745,13 +1788,21 @@ static bool IsIndefiniteAnimationHold( const icarusView_t &script, const icarusI
 			 ( duration.type == TK_FLOAT && ReadU32( duration.data ) == 0xbf800000u ) );
 }
 
-static const char *BodyClip( const icarusView_t &script, const icarusInstruction_t &instruction, bool upperOnly ) {
+static const char *BodyClip( const icarusView_t &script, const icarusInstruction_t &instruction, const char *&play ) {
 	icarusMember_t field;
 	icarusMember_t clip;
 	if ( instruction.opcode != ID_SET || instruction.flags != 0 || instruction.memberCount != 2 ||
 		 !script.ReadMember( instruction, 0, field ) || field.Text( ) == NULL ||
-		 !AsciiEqual( field.Text( ), upperOnly ? "set_anim_upper" : "set_anim_both" ) ||
 		 !script.ReadMember( instruction, 1, clip ) || !ScriptText( clip.Text( ) ) || clip.Text( )[ 0 ] == '\0' ) {
+		return NULL;
+	}
+	if ( AsciiEqual( field.Text( ), "set_anim_upper" ) ) {
+		play = "jkxPlayUpperAnim";
+	} else if ( AsciiEqual( field.Text( ), "set_anim_lower" ) ) {
+		play = "jkxPlayLowerAnim";
+	} else if ( AsciiEqual( field.Text( ), "set_anim_both" ) ) {
+		play = "playBodyAnim";
+	} else {
 		return NULL;
 	}
 	return clip.Text( );
@@ -1759,24 +1810,31 @@ static const char *BodyClip( const icarusView_t &script, const icarusInstruction
 
 static bool FormatTimedBodyAnimation( const icarusView_t &script, const icarusInstruction_t &instruction, int end,
 									  int &offset, char ( &line )[ 384 ], bool taskBody ) {
-	const char		   *clip = BodyClip( script, instruction, false );
+	const char		   *play = NULL;
+	const char		   *clip = BodyClip( script, instruction, play );
 	icarusInstruction_t hold;
 	icarusMember_t		field;
-	double				seconds;
+	icarusMember_t		duration;
+	int					milliseconds;
 	if ( clip == NULL || offset >= end || !script.ReadInstruction( offset, hold ) || hold.nextOffset > end ||
 		 hold.opcode != ID_SET || hold.flags != 0 || hold.memberCount != 2 || !script.ReadMember( hold, 0, field ) ||
-		 field.Text( ) == NULL || !AsciiEqual( field.Text( ), "set_anim_holdtime_both" ) ||
-		 !WaitSeconds( script, hold, 1, seconds ) ) {
+		 !AnimationHoldField( field.Text( ) ) || !script.ReadMember( hold, 1, duration ) ||
+		 !AnimationHoldDuration( duration, milliseconds ) ) {
 		return false;
 	}
-	const int milliseconds = int( seconds * 1000.0 + 0.5 );
-	if ( milliseconds <= 0 ) {
+	if ( milliseconds == 0 ) {
 		return false;
 	}
-	idStr::snPrintf( line, sizeof( line ),
-					 "\tif ( !owner.playBodyAnim( \"%s\" ) || !owner.jkxSetActor( \"SET_ANIM_HOLDTIME_BOTH\", %d ) ) "
-					 "{ return%s; }\n",
-					 clip, milliseconds, taskBody ? " 0" : "" );
+	if ( milliseconds == -1 && !AsciiEqual( field.Text( ), "set_anim_holdtime_lower" ) ) {
+		const char *event = AsciiEqual( field.Text( ), "set_anim_holdtime_upper" ) ? "jkxHoldUpperAnim" : "jkxHoldAnim";
+		idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.%s( \"%s\" ) || !owner.%s() ) { return%s; }\n", play,
+						 clip, event, taskBody ? " 0" : "" );
+	} else {
+		idStr::snPrintf( line, sizeof( line ),
+						 "\tif ( !owner.%s( \"%s\" ) || !owner.jkxSetActor( \"%s\", %d ) ) { return%s; }\n%s", play,
+						 clip, field.Text( ), milliseconds, taskBody ? " 0" : "",
+						 AnimationHoldWait( field.Text( ), taskBody && milliseconds > 0 ) );
+	}
 	offset = hold.nextOffset;
 	return true;
 }
@@ -1789,17 +1847,18 @@ static bool FormatAnimation( const icarusView_t &script, const icarusInstruction
 						 upperHold ? "jkxHoldUpperAnim" : "jkxHoldAnim", taskBody ? " 0" : "" );
 		return true;
 	}
-	const char *upperClip = BodyClip( script, instruction, true );
-	const char *clip	  = upperClip != NULL ? upperClip : BodyClip( script, instruction, false );
+	const char *play = NULL;
+	const char *clip = BodyClip( script, instruction, play );
 	if ( clip == NULL ) {
 		return false;
 	}
 	// Academy SET starts a channel task. Only a task barrier waits for its completion.
-	const char *wait = script.AcademySource( ) && !taskBody
-						   ? ""
-						   : "\twhile ( !!owner && !owner.scriptedDone() ) { sys.waitFrame(); }\n";
-	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.%s( \"%s\" ) ) { return%s; }\n%s",
-					 upperClip != NULL ? "jkxPlayUpperAnim" : "playBodyAnim", clip, taskBody ? " 0" : "", wait );
+	const char *channel = !strcmp( play, "jkxPlayLowerAnim" )	? "set_anim_holdtime_lower"
+						  : !strcmp( play, "jkxPlayUpperAnim" ) ? "set_anim_holdtime_upper"
+																: "set_anim_holdtime_both";
+	const char *wait	= AnimationHoldWait( channel, !script.AcademySource( ) || taskBody );
+	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.%s( \"%s\" ) ) { return%s; }\n%s", play, clip,
+					 taskBody ? " 0" : "", wait );
 	return true;
 }
 
@@ -2600,7 +2659,9 @@ static const char *SingleBodyAnimationTask( const icarusView_t &script, const sc
 	if ( !script.ReadInstruction( task.begin, animation ) || animation.nextOffset != task.end ) {
 		return NULL;
 	}
-	return BodyClip( script, animation, false );
+	const char *play = NULL;
+	const char *clip = BodyClip( script, animation, play );
+	return clip && !strcmp( play, "playBodyAnim" ) ? clip : NULL;
 }
 
 static const char *ReadNavGoal( const icarusView_t &script, const icarusInstruction_t &instruction ) {
@@ -3492,6 +3553,7 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "#ifndef JKX_NATIVE_ANIM_EVENT\n#define JKX_NATIVE_ANIM_EVENT\n"
 					   "scriptEvent float playBodyAnim( string clip );\n"
 					   "scriptEvent float jkxPlayUpperAnim( string clip );\n"
+					   "scriptEvent float jkxPlayLowerAnim( string clip );\n"
 					   "scriptEvent float jkxHoldAnim();\n"
 					   "scriptEvent float jkxHoldUpperAnim();\n"
 					   "scriptEvent float scriptedDone();\n"

@@ -1762,3 +1762,7 @@ The Academy multiplayer icon and skin lookup extends the bot roster with 15 stat
 ### Multiplayer rig validation
 
 CG_RegisterClientModelname checks the humanoid library before accepting player media. JKX verifies joint order, seven required anchors and six named bindings using GetSpecificAnim to avoid consuming a random selection. The left-hand attachment differs between the two exports. Both titles keep the current animator intact until a body passes validation. Academy retries the family default skin, including the six identical siege skins. A rejected body retries team-appropriate Kyle once. Release compiled. Peer checks remain pending.
+
+### Scripted channel deadlines
+
+Raven Q3_SetAnimHoldTime and NPC_SetAnim track torso and leg timing independently. The converter emits lower clip requests and timed upper, lower or combined holds. JKX preserves an indefinite deadline, releases each timed channel separately and checks Academy locked poses before ScriptedBegin clears the old action. Native policy, Q3 BSP and Raven text fixtures passed. Simultaneous movement and animation ownership needs further qualification. Mixed SP control is exercised by TITLE_CHANNELS_OK and TITLE_LOCK_OK.

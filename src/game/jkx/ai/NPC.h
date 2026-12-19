@@ -18,6 +18,7 @@ bool InKnockdown( const idAnimBlend &legs, int now );
 
 class jkxNPC : public idAI {
 public:
+	bool UpdateAnimationHold( );
 	void FinishPilotSidearm( );
 	int PlayNumberedVoice( const char *key, int variant, bool interrupt = false );
 	void Charm( idPlayer &caster, int duration );
@@ -227,10 +228,13 @@ private:
 	void Event_SetNamedLeader( const char *target );
 	void Event_PlayBodyAnim( const char *clip );
 	void Event_PlayUpperAnim( const char *clip );
+	void Event_PlayLowerAnim( const char *clip );
+	bool PlayLowerAnimation( const char *clip );
 	bool PlayAnimation( const char *clip, bool upperOnly );
 	void Event_HoldAnim( );
 	void Event_HoldUpperAnim( );
 	bool HoldAnimation( bool upperOnly );
+	bool SetAnimHoldTime( bool torso, bool legs, int duration );
 	void Event_StartNavGoal( const char *goalName );
 	void Event_NavGoalStatus( const char *goalName );
 };

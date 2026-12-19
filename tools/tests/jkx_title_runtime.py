@@ -11,6 +11,7 @@ sys.path.insert(0, str(ROOT / "tools/build"))
 from convert_yavin import PROFILE, RUNTIME, native_run
 
 CALLBACK = """scriptEvent float jkxStartNavGoal( string goal );
+scriptEvent float jkxPlayLowerAnim( string clip );
 scriptEvent float jkxNavGoalStatus( string goal );
 scriptEvent float jkxMakeNonSolid();
 scriptEvent float jkxSetInvisible( float invisible );
@@ -23,6 +24,26 @@ void prepare() {
     entity resident = sys.getEntity( "resident" );
     visitor.jkxSetActor( "SET_IGNOREENEMIES", 1 );
     resident.jkxSetActor( "SET_IGNOREENEMIES", 1 );
+    if ( !resident.playBodyAnim( "BOTH_PLAYER_PA_1" ) ) { return; }
+    if ( resident.playBodyAnim( "BOTH_STAND1" ) ) { return; }
+    if ( !resident.playBodyAnim( "BOTH_PLAYER_PA_3_FLY" ) ) { return; }
+    if ( !resident.jkxSetActor( "SET_ANIM_HOLDTIME_BOTH", 0 ) ) { return; }
+    sys.println( "TITLE_LOCK_OK" );
+    if ( !visitor.playBodyAnim( "BOTH_STAND1" ) || !resident.playBodyAnim( "BOTH_STAND1" ) ) { return; }
+    if ( !visitor.jkxSetActor( "SET_ANIM_HOLDTIME_BOTH", -1 ) ) { return; }
+    if ( !visitor.jkxSetActor( "SET_ANIM_HOLDTIME_LOWER", 80 ) ) { return; }
+    if ( !resident.jkxSetActor( "SET_ANIM_HOLDTIME_BOTH", -1 ) ) { return; }
+    if ( !resident.jkxPlayLowerAnim( "BOTH_STAND1TO2" ) ) { return; }
+    if ( resident.getFloatKey( "anim_hold_until" ) != -1 || resident.getFloatKey( "anim_hold_legs_until" ) <= 0 ) { return; }
+    if ( !resident.jkxSetActor( "SET_ANIM_HOLDTIME_LOWER", -1 ) ) { return; }
+    if ( !resident.jkxSetActor( "SET_ANIM_HOLDTIME_UPPER", 80 ) ) { return; }
+    sys.wait( 0.25 );
+    if ( visitor.getFloatKey( "anim_hold_until" ) != -1 || visitor.getFloatKey( "anim_hold_legs_until" ) ) { return; }
+    if ( resident.getFloatKey( "anim_hold_legs_until" ) != -1 || resident.getFloatKey( "anim_hold_until" ) ) { return; }
+    if ( !visitor.jkxSetActor( "SET_ANIM_HOLDTIME_UPPER", 0 ) ) { return; }
+    if ( !resident.jkxSetActor( "SET_ANIM_HOLDTIME_LOWER", 0 ) ) { return; }
+    if ( visitor.getFloatKey( "anim_hold_until" ) || resident.getFloatKey( "anim_hold_legs_until" ) ) { return; }
+    sys.println( "TITLE_CHANNELS_OK" );
 }
 void prepareDeath() {
     entity player = sys.getEntity( "player1" );
@@ -245,7 +266,7 @@ def main():
         'spawn luke name visitor navgoal_radius 64 navgoal_name visitor source_script_targetname visitor title jk2 origin "224 -4656 470" angle 0',
         'spawn academy_reborn name resident navgoal_radius 64 navgoal_name resident source_script_targetname resident origin "368 -4656 470" angle 180',
         "testMission call jk3::prepare configs/academy_check.script",
-        "wait 12", "testMission visitor", "testMission resident",
+        "waitMsec 450", "testMission visitor", "testMission resident",
     ]
     if args.switch:
         commands += ["saveGame academy_titles", "wait 20", "loadGame academy_titles", "wait 60",
@@ -278,7 +299,7 @@ def main():
         fixture.unlink(missing_ok=True)
         cfg.unlink(missing_ok=True)
     print(PROFILE / f"jkx/logs/{label}.log")
-    for marker in ["TITLE_SOLID_OK", "TITLE_ALIGNMENT_OK", "TITLE_OBJECTIVES_OK", "TITLE_CAMERA_OK", "TITLE_CHECK_DONE", "TITLE_SIGNAL_OK", "TITLE_SETUP_OK", "TITLE_CALLBACK visitor", "TITLE_CALLBACK resident",
+    for marker in ["TITLE_LOCK_OK", "TITLE_CHANNELS_OK", "TITLE_SOLID_OK", "TITLE_ALIGNMENT_OK", "TITLE_OBJECTIVES_OK", "TITLE_CAMERA_OK", "TITLE_CHECK_DONE", "TITLE_SIGNAL_OK", "TITLE_SETUP_OK", "TITLE_CALLBACK visitor", "TITLE_CALLBACK resident",
                    "name=visitor mission=jk3 effective=jk2", "name=resident mission=jk3 effective=jk3",
                    "name=player1 mission=jk3 effective=jk3 model=jedi_tf_model"]:
         if marker not in log:

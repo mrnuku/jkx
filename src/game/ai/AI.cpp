@@ -5949,6 +5949,8 @@ bool idAI::ScriptedBegin ( bool endWithIdle, bool allowDormant ) {
 	spawnArgs.Delete( "navgoal_landing_retry" );
 	spawnArgs.Delete( "navgoal_riding_until" );
 	spawnArgs.Delete( "anim_hold_until" );
+	spawnArgs.Delete( "anim_hold_legs_until" );
+	spawnArgs.Delete( "anim_hold_upper" );
 	// Wakeup if not awake already
 	WakeUp ( );
 		
@@ -5982,6 +5984,9 @@ idAI::ScriptedEnd
 */
 void idAI::ScriptedEnd ( void ) {
 
+	spawnArgs.Delete( "anim_hold_until" );
+	spawnArgs.Delete( "anim_hold_legs_until" );
+	spawnArgs.Delete( "anim_hold_upper" );
 	spawnArgs.Delete( "navgoal_combat" );
 	spawnArgs.Delete( "navgoal_riding_goal" );
 	spawnArgs.Delete( "navgoal_platform" );

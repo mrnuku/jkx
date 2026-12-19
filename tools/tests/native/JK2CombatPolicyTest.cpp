@@ -303,6 +303,19 @@ static_assert( jkx::RemovalCandidateJK3( 0, 3, true, false ) == 3 );
 #include "src/game/jkx/jk3mp/ForceRegen.h"
 #include "src/game/jkx/vehicle/Boarding.h"
 #include "src/game/jkx/sp/script/ActorPolicy.h"
+#include "src/game/jkx/sp/script/AnimationHold.h"
+
+constexpr jkx::animationHold_t holdBoth	 = jkx::animationHold_t{ 0, 0 }.Set( 100, -1, true, true );
+constexpr jkx::animationHold_t holdLower = holdBoth.Set( 200, 125, false, true );
+static_assert( holdLower.Pending( 324 ).lower == 325 );
+static_assert( holdLower.Pending( 325 ).lower == 0 && holdLower.Pending( 325 ).upper == -1 );
+static_assert( holdLower.Set( 300, 0, true, false ).Pending( 300 ).lower == 325 );
+static_assert( holdLower.Set( 300, 0, true, false ).Pending( 325 ).Done( ) );
+static_assert( holdLower.Set( 300, 0, true, true ).Done( ) );
+static_assert( !jkx::CanReplaceLockedAnimation( true, true, true, false ) );
+static_assert( jkx::CanReplaceLockedAnimation( true, true, true, true ) );
+static_assert( jkx::CanReplaceLockedAnimation( true, false, true, false ) );
+static_assert( jkx::CanReplaceLockedAnimation( false, true, true, false ) );
 #include "src/game/jkx/sp/script/FramePolicy.h"
 
 static_assert( jkx::SolidClipMask( 5, 2, false, 0, false ) == 7 );
