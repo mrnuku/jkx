@@ -40,7 +40,9 @@ def run(q4):
         commands.extend(["waitMsec 600", "testMission player1"])
         if name == "zoom":
             functions.append('void reportJumpScope() { sys.println("JUMP_SCOPE=" + $player1.getIntKey("disruptor_zoom")); }')
-            commands.append("testMission call reportJumpScope")
+            # The script thread starts on the next game tick. Sample before
+            # the input injector can dispatch the jump in that same tick.
+            commands.extend(["testMission call reportJumpScope", "waitMsec 50"])
         for duration, controls in inputs:
             commands.extend([f"openq4_testInput {duration + 30} {controls}", f"waitMsec {duration}", "testMission player1"])
             if name == "zoom":
