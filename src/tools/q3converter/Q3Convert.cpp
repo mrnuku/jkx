@@ -16433,6 +16433,8 @@ static void ExportJK2CinematicHandProps( const char *base ) {
 	common->Warning( "jkxQ3Convert: cinematic hand prop export failed; incomplete owned outputs removed" );
 }
 
+static bool BindJK2CinematicWalks( const char *base, idStr &definitions );
+
 static void ExportJK2Cinematic2Actors( const char *base ) {
 	static const char *const kyle[]	 = { "STAND5", "TALKCOMM1", "TALKCOMM1START", "TALKCOMM1STOP", "WALK1", NULL };
 	static const char *const galak[] = { "STAND5",		 "BUTTON1", "STAND1", "TALKGESTURE11START", "TALKGESTURE11STOP",
@@ -16494,7 +16496,8 @@ static void ExportJK2Cinematic2Actors( const char *base ) {
 						 stem.c_str( ), stem.c_str( ) );
 		definitions += declaration;
 	}
-	if ( success && PublishGeneratedFile( output, definitions.c_str( ), definitions.Length( ) ) ) {
+	if ( success && BindJK2CinematicWalks( base, definitions ) &&
+		 PublishGeneratedFile( output, definitions.c_str( ), definitions.Length( ) ) ) {
 		common->Printf( "jkxQ3Convert: exported JK2 cinematic2 Kyle, Galak and Imperial actors\n" );
 		return;
 	}
@@ -16753,6 +16756,40 @@ static bool ReadJK2AnimationSounds( const char *base, const char *actor, const c
 		 !steps.FindKey( "BOTH_RUN1" ) ) {
 		common->Warning( "jkxQ3Convert: incomplete animation sounds in '%s'", metadataPath.c_str( ) );
 		return false;
+	}
+	return true;
+}
+
+// The cinematic actors have a small, explicit clip set, not the gameplay
+// library. Both the held pose and the rate-adjusted navigation alias use
+// BOTH_WALK1's original contacts. Leave the distinct Galak poses untouched.
+static bool BindJK2CinematicWalks( const char *base, idStr &definitions ) {
+	const char *const actors[]	= { "kyle", "imperial" };
+	const char *const aliases[] = { "BOTH_WALK1", "walk" };
+	for ( const char *actor : actors ) {
+		idDict cues;
+		if ( !ReadJK2AnimationSounds( base, actor, "boot", cues ) ) {
+			return false;
+		}
+		const idStr block = idStr( "{\n" ) + cues.GetString( "BOTH_WALK1" ) + "}\n";
+		for ( const char *alias : aliases ) {
+			idStr stem = alias;
+			stem.ToLower( );
+			const idStr declaration =
+				va( "\nanim %s models/jk2/cinematic2_%s_%s.md5anim\n", alias, actor, stem.c_str( ) );
+			const int pos = definitions.Find( declaration );
+			if ( pos < 0 || definitions.Find( declaration, true, pos + 1 ) >= 0 ) {
+				return false;
+			}
+			const int end = pos + declaration.Length( );
+			if ( definitions[ end ] == '{' ) {
+				if ( definitions.Mid( end, block.Length( ) ) != block ) {
+					return false;
+				}
+			} else {
+				definitions.Insert( block, end );
+			}
+		}
 	}
 	return true;
 }
@@ -26306,6 +26343,13 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		if ( fileSystem->ReadFile( output, &raw ) > 0 ) {
 			idStr definition( static_cast<const char *>( raw ) );
 			fileSystem->FreeFile( raw );
+			if ( stem == "cinematic2_actors" ) {
+				if ( !BindJK2CinematicWalks( args.Argv( 3 ), definition ) ||
+					 !PublishGeneratedFile( output, definition, definition.Length( ) ) ) {
+					common->Warning( "jkxQ3Convert: cannot refresh cinematic2 walk commands" );
+				}
+				return;
+			}
 			if ( stem == "jk2mp_models" || stem == "jk2mp_team_models" ) {
 				definition.Replace( "inherit kyle_saber_style_model\n", "inherit kyle_mp_model\n" );
 				PublishGeneratedFile( output, definition, definition.Length( ) );

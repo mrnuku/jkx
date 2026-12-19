@@ -5213,3 +5213,7 @@ The native converter now resolves numbered samples, channel, frame direction and
 The first refresh duplicated a stormtrooper gait on mixed CRLF and LF input. Replacing whole generated lines also keeps Jan's sync_cycle on walk and run only. Two consecutive refreshes matched all 489 staged declaration hashes. Both passed 14 binding checks, including independent multiplayer step thresholds. The conversion produced 27 shaders and 49 samples.
 
 Kejim's live follow-target run let Jan clear a living target with 1618 ms remaining on her check and resume fire on reacquisition. The muted run checks behavior with the regenerated media loaded. It does not establish sample audibility.
+
+### Outcast cinematic walk contacts
+
+Kejim Base requests BOTH_WALK1 on cinematic_officer4 and cinematic2_kyle. The small cinematic clip sets bypass gameplay model binding. [BindJK2CinematicWalks](../../src/tools/q3converter/Q3Convert.cpp "BindJK2CinematicWalks") projects Outcast offsets 6 and 20 onto the held clip and the rate-adjusted walk alias in both export and refresh. Galak's separate pose set stays unchanged. Check the eight native commands with jkx_jk2_footsteps.py. This covers declaration generation, with live Kejim Base playback still dependent on map sealing.
