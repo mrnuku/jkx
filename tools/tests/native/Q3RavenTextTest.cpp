@@ -130,6 +130,10 @@ void TestRavenClip( ) {
 	Check( fullBody.Accepts( true, false ) && fullBody.Accepts( false, true ) && !replay.Accepts( true, false ) &&
 			   !replay.Accepts( false, true ) && replay.Accepts( false, false ),
 		   "Full-body cues must skip prediction replay and outgoing blends without filtering native commands" );
+	Check(
+		jkx::OutcastFrameSoundEnabled( true, false, false ) && !jkx::OutcastFrameSoundEnabled( false, false, false ) &&
+			!jkx::OutcastFrameSoundEnabled( true, true, false ) && !jkx::OutcastFrameSoundEnabled( true, false, true ),
+		"Outcast campaign model sounds leaked to another title, mode or first-person body" );
 	const idStr pain		= "snd_jk3frame_0_pain75";
 	const idStr death		= "snd_jk3frame_30_death";
 	const idStr nativeSound = "snd_pain";

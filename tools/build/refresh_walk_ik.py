@@ -20,11 +20,23 @@ def refresh(retail: Path, q4: Path) -> None:
     names.extend(stem for stem in ("jk2mp_models", "jk2mp_team_models")
                  if (runtime / f"def/{stem}.def").is_file())
     commands = [arg for name in names for arg in ("+jkxQ3Convert", "refresh-walk-ik", name, str(retail))]
+    bank = Path("sound/jk2_animation.sndshd")
+    need_bank = not (runtime / bank).is_file()
+    if need_bank:
+        if (game / bank).exists() or (game / "sound/jk2/anim").exists():
+            raise FileExistsError("Pending Outcast animation sound export")
+        commands[:0] = ["+jkxQ3Convert", "jk2-anim-sounds", str(retail)]
     label = "foot-placement-refresh"
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     exe = "openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64"
     native_run(stage / exe, stage, q4, profile, ROOT / ".tmp/jkx/runtime-cache", label, commands, 240)
     outputs = set()
+    if need_bank:
+        samples = set((game / "sound/jk2/anim").rglob("*.wav"))
+        if not (game / bank).is_file() or not samples:
+            raise RuntimeError("Missing native Outcast animation sounds")
+        outputs.update(samples)
+        outputs.add(game / bank)
     for name in names:
         relative = Path("def") / f"{name}.def"
         source = game / relative
@@ -37,7 +49,7 @@ def refresh(retail: Path, q4: Path) -> None:
         elif name == "shuttle_guards":
             expected = "anim BOTH_WALKBACK2 "
         if name not in ("saber_directions", "saber_styles", "default_imperial") and not name.startswith("jk2mp_"):
-            if "anim BOTH_WALKBACK2 " not in text or "footstep" not in text:
+            if "anim BOTH_WALKBACK2 " not in text or "footstep" not in text or "sound_lower jk2/anim/" not in text:
                 raise RuntimeError(f"Missing Outcast footstep bindings in {relative}")
         if expected not in text:
             raise RuntimeError(f"Missing {expected} in {relative}")

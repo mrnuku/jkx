@@ -6348,3 +6348,5 @@ Fresh player, duelist and Yavin1b cast conversion passed the character inventory
 ### Remote actor visibility
 
 Raven CG_ResetPlayerEntity restores a player returning to view. Academy resets the saber trail times and suppresses a spurious ignition. Outcast refreshes the weapon. In JKX, game snapshot loss calls ClientStale and skips subsequent client prediction. Native Hide clears the weapon world model but cannot see the independent blade and offhand effects added by b7a44998d. The MP player now retires those effects, flight and held sounds, and the Lightning light before native cleanup. The saber retains its equipment, extension and flight. The deterministic check covers duplicate notifications, primary and secondary blades and render handle zero. Teleport interpolation, limb restoration, NPC replicas and corpse transfer remain separate checks.
+
+The reconnect run on 871DE19330BA returned with health 100, Speed cleared and the standing and crouched views at 60 and 36. Academy contact produced seven distinct held frames, visible arcs and 23 pulses on both clients. These checks cover restored play. Individual offscreen hilt removal remains fixture evidence.

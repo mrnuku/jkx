@@ -1071,6 +1071,19 @@ void idAnim::CallFrameCommands( idEntity *ent, int from, int to, jkx::frameComma
 // bdube: support indirection and simplify
 				case FC_SOUND_UPPER:
 				case FC_SOUND_LOWER: {
+					const char *shader = command.string || !command.soundShader ? "" : command.soundShader->GetName( );
+					if ( !idStr::Icmpn( shader, "jk2/anim/", 9 ) ) {
+						const renderView_t *view = ent == gameLocal.GetLocalPlayer( ) ? ent->GetRenderView( ) : NULL;
+						if ( !jkx::OutcastFrameSoundEnabled( ent->GetGameTitle( ) == jkx::GAME_JK2,
+															 gameLocal.isMultiplayer,
+															 view && view->viewID == ent->entityNumber + 1 ) ) {
+							break;
+						}
+						if ( !idStr::Icmpn( shader, "jk2/anim/30/", 12 ) &&
+							 !jkx::AnimationVoiceAdmitted( 30, gameLocal.random.RandomInt( 100 ) ) ) {
+							break;
+						}
+					}
 					const int chance = jkx::AnimationVoiceChance( command.string );
 					if ( chance >= 0 ) {
 						jkx::PlayAnimationVoice( *ent, *command.string, chance );

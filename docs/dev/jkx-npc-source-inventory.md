@@ -3879,7 +3879,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2SP** · partial · `npc.animation-events.sp.owner2` · `src/tools/q3converter/Q3Convert.cpp:ReadJK2FootstepFrames`. AppendJK2WalkRunFootsteps reads stormtrooper clank and officer boot cues from animsounds.cfg and emits frame commands. It does not import the full actor sound event table.
+- **JK2SP** · partial · `npc.animation-events.sp.owner2` · `src/tools/q3converter/Q3Convert.cpp:ReadJK2AnimationSounds`. See [Outcast model sounds](#outcast-model-sounds) for the frame cue inventory and missing dependencies.
 - **JK3MP** · missing. CG_TriggerAnimSounds feeds CG_PlayerAnimEvents separately for legs and torso before interpolation. No replicated NPC drives that client event stream. JKX rejects MP in jkxCinematicSpawner::Event_Activate before combat_spawn (6521766f1), with no separate server NPC dispatch.
 
 ### Implementation npc-assassin-repel
@@ -5203,3 +5203,13 @@ Both SP NPC_spawn.cpp paths delay triggered SHY spawners for one second inside 1
 Native map export now retains source flags, delay, wait and the failure alias. Prior cinematic exports lack NOTSOLID metadata and retain their activation order until re-export. None of the 230 staged campaign spawners exercises SHY or SAFE. Branch claims use source and boundary fixtures. The multiplayer NPC creation dependency remains separate.
 
 Live on Pit with DLL B2149E9C0865, the occupied actor retried after Kyle left, SHY waited for distance and a turned view, and an Academy SAFE spawner declined the first use until explicitly retriggered. Yavin1b completed the Howler group and Kejim Jan retained 1044 ms on her enemy check before reacquisition. All four native suites passed.
+
+### Outcast model sounds
+
+Raven 85f5846 CG_ParseAnimationSndFile and CG_PlayerAnimSounds load fixed per-model sounds. They are separate from the weapon-channel swing in bg_pmove.cpp. The earlier e55252e87 conversion only carried step timings. Nine gameplay banks contain 518 non-footstep commands. Retail lacks two stormtrooper hand-loss bodyfall alternatives for one event and the shadowtrooper death set for four events. No substitute actor is used.
+
+The native converter now resolves numbered samples, channel, frame direction and probability. Re-export merges commands with existing blocks so footsteps and sync settings survive. The MP roster can inherit the same clips without taking SP sounds. Kyle's local first-person body skips these keyframe sounds while the independent movement and weapon owners remain active.
+
+The first refresh duplicated a stormtrooper gait on mixed CRLF and LF input. Replacing whole generated lines also keeps Jan's sync_cycle on walk and run only. Two consecutive refreshes matched all 489 staged declaration hashes. Both passed 14 binding checks, including independent multiplayer step thresholds. The conversion produced 27 shaders and 49 samples.
+
+Kejim's live follow-target run let Jan clear a living target with 1618 ms remaining on her check and resume fire on reacquisition. The muted run checks behavior with the regenerated media loaded. It does not establish sample audibility.
