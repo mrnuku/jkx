@@ -169,6 +169,9 @@ def launch(args, role, options, commands):
     if getattr(args, "academy_pickup", False) and role != "compile":
         settings.update(si_gameType="Team DM", si_warmup=0, win_noActivate=1,
                         com_showFPS=1, com_showLightCount=1, forcepowers="7-1-032330000000001333")
+    if getattr(args, "outcast_teams", False):
+        settings.update(si_gameType="Team DM", win_noActivate=1, com_showFPS=1, com_showLightCount=1,
+                        r_useLightGrid=1, net_clientServerTimeout=240, net_serverClientTimeout=240)
     if args.hud_arena:
         settings.update(developer=1, r_useLightGrid=1)
     if args.hud:
@@ -1929,7 +1932,9 @@ def run(args):
         walls = "front" if args.charge_guard or args.sentry == "blocked" else args.acrobatics
         three_spawns = args.fanout or args.reconnect
         arena_name = MAP + ("_sentry_" + ("clear" if args.sentry == "reject" else args.sentry) if args.sentry else "_optics" if args.binoculars == "pickup" else "_bacta" if args.bacta else "_fanout" if three_spawns else "_rear" if rear else "_front" if walls == "front" else "_walls" if walls else "")
-        if args.academy_stores:
+        if args.outcast_teams:
+            arena_name = "jk2/ffa_raven"
+        elif args.academy_stores:
             arena_name = "jk3/pit_mp_stores"
         elif args.academy_pickup:
             arena_name = "jk3/pit_mp_pickup"
@@ -1977,7 +1982,7 @@ def run(args):
                              g_gameReviewPause=8 if args.lock == "disconnect" else 30, si_warmup=int(bool(args.lock) or args.hud == "duel"), bot_minPlayers=0), ["+spawnServer", arena_name])
         jobs.append(server)
         position_server_console(server, args.x)
-        wait(server, log, "Server spawned on port 28990", timeout=420 if args.hud else 60)
+        wait(server, log, "Server spawned on port 28990", timeout=420 if args.hud or args.outcast_teams else 60)
         for i in range(1, args.clients + 1):
             role = f"client{i}"
             game = OUT / role / "jkx"
@@ -2463,6 +2468,11 @@ def run(args):
                     "set in_presentationViewProbeAttack 1\nwaitMsec 350\n"
                     "set in_presentationViewProbeAttack 0\nwaitMsec 1000\necho PREDICT_END\n")
             appearance = {"model": ("Tavion/default", "Morgan/default_mp")[i-1]} if args.outcast_models else {}
+            if args.outcast_teams:
+                # The team selection must override both the FFA body and the opposite requested color.
+                appearance = dict(model="kyle", team_model=("Tavion/blue", "Morgan/red")[i-1],
+                                  ui_team=("Marine", "Strogg")[i-1])
+                (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\nwaitMsec 2500\necho PREDICT_END\n")
             proc, path = launch(args, role, dict(appearance, net_port=28990+i, ui_name=role, ui_spectate="Play",
                                 d_saberBattleLog=int(args.guard == "mutual" or args.shock_respawn),
                                 net_forceLatency=args.latency, net_forceJitter=args.jitter,
@@ -2470,7 +2480,7 @@ def run(args):
                                 g_autoExecAfterMapLoad="actions.cfg", g_autoExecAfterMapLoadDelayMs=500),
                                 ["+connect", "127.0.0.1:28990"])
             jobs.append(proc)
-            wait(proc, path, "PREDICT_START", timeout=420 if args.hud else 60, server=server)
+            wait(proc, path, "PREDICT_START", timeout=420 if args.hud or args.outcast_teams else 60, server=server)
             if args.bacta and i == 1:
                 # The spectator also has 100 HP. Require the pickup life to lose spawn overhealth.
                 wait(server, log, re.compile(
@@ -2691,9 +2701,10 @@ def run(args):
         if not budgets or any(bits <= 0 or bits > cap for bits, cap in budgets):
             raise RuntimeError("Missing or oversized player state")
         print("Largest player baseline in bits (used, available)", max(budgets))
-        if args.outcast_models:
-            expected = (("mpbot_tavion_default_model", "jk2mp/voice/Tavion/death", "73"),
-                        ("mpbot_morgan_default_mp_model", "jk2mp/voice/Morgan/death", "73"))
+        if args.outcast_models or args.outcast_teams:
+            first, second = ("red", "blue") if args.outcast_teams else ("default", "default_mp")
+            expected = ((f"mpbot_tavion_{first}_model", "jk2mp/voice/Tavion/death", "73"),
+                        (f"mpbot_morgan_{second}_model", "jk2mp/voice/Morgan/death", "73"))
             for peer in (log, OUT / "client1/jkx/logs/prediction.log", OUT / "client2/jkx/logs/prediction.log"):
                 data = peer.read_text(errors="replace")
                 for slot, body in enumerate(expected):
@@ -2701,6 +2712,8 @@ def run(args):
                     if not choices or choices[-1] != body:
                         raise RuntimeError(f"Outcast body on {peer} slot {slot}: {choices}, wanted {body}")
                 print("Outcast bodies and voices", peer, expected)
+            if args.outcast_teams:
+                return
         if args.getup:
             authority = log.read_text(errors="replace")
             defender = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
@@ -3866,6 +3879,7 @@ if __name__ == "__main__":
     scenario.add_argument("--shock-respawn", action="store_true")
     scenario.add_argument("--respawn", action="store_true")
     scenario.add_argument("--outcast-models", action="store_true", help="Check Outcast model and voice on both peers")
+    scenario.add_argument("--outcast-teams", action="store_true", help="Check team_model and team skins on Imperial Labs")
     scenario.add_argument("--reconnect", action="store_true")
     parser.add_argument("--last-alt", action="store_true", help="Request guided fire with one remaining rocket")
     parser.add_argument("--academy-restrictions", choices=("selective", "saber"))
@@ -3965,7 +3979,9 @@ if __name__ == "__main__":
         parser.error("--lunge checks unobstructed single-client movement")
     if args.sentry or args.bacta or args.aerial in ("cut", "flip") or args.rear or args.guard or args.crossing or args.getup or args.kick or args.rocket or args.disarm or args.escape or args.reciprocal or args.grip or args.lightning or args.recovery or args.trick or args.lock or args.contact or args.idle_blade or args.push or args.pull or args.throw_guard:
         args.clients = 2
-    if args.bolt_hit or args.outcast_models:
+    if args.outcast_teams and (args.compile or args.hud or args.hud_arena):
+        parser.error("--outcast-teams uses the staged Imperial Labs map")
+    if args.bolt_hit or args.outcast_models or args.outcast_teams:
         args.clients = 2
     if args.charge_guard:
         if args.clients != 1:

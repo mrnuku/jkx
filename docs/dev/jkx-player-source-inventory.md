@@ -1736,3 +1736,9 @@ Both SP PM_GetTimeScaleMod implementations compensate active Speed. In JKX the p
 | JK3SP Yavin1b | jkx_gait_cycles | Six cases passed. Walk 1,200 ms, rank-two Speed walk 600 ms. Single and dual runs 656 ms, staff 704 ms, backwards 496 ms. |
 
 The initial Kejim run timed out during the third case at 180 seconds. The isolated gait fixture now allows 420 seconds with shadows off. The first Speed assertion sampled a still-held command because it assumed a 16 ms simulation step. Both campaigns actually advanced by 8 ms per fixed tick at rank two. The rerun checks these timestamps, gait continuity and the stop on input expiry. It injects the active power state and does not qualify mid-stride activation or energy costs.
+
+### Outcast team models
+
+Outcast MP g_client.c ClientUserinfoChanged selects team_model. cg_players.c assigns team skins after selecting the family. The 28 icon-bearing families supply 27 default skins, Morgan/default_mp and 56 team variants. The native roster export now resolves the two additional skins for each family. SetupGameModelMP keeps each player's voice and validates the requested model on each peer. Team selection overrides the requested color. Alternate files without menu icons are outside this selectable roster audit.
+
+Release compiled. Queue native JK2 roster conversion, `--outcast-teams` with opposing userinfo colors on Imperial Labs, ordinary `--outcast-models` and Academy FFA2 team validation.

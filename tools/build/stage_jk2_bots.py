@@ -68,15 +68,17 @@ def main():
         raise ValueError("Invalid voice inventory")
     print(f"Verified {len(waves)} distinct voice samples")
     files = {models, output, voices, sounds, *(Path("jkx") / wave for wave in waves)}
-    if academy:
-        team_models = Path("jkx/def/jk3mp_team_models.def")
-        teams = generated(team_models).read_text(encoding="ascii")
-        expected = {stem.removesuffix("_default") + "_" + side for stem in stems for side in ("red", "blue")}
-        variants = re.findall(r"^model (mp3bot_\w+)_model\n\{\ninherit jaden_model\nmesh models/jk3/\1\.md5mesh$", teams, re.M)
-        if len(variants) != 2 * meshes or set(variants) != expected:
-            raise ValueError(f"Incomplete Academy team bindings: {expected.symmetric_difference(variants)}")
-        stems.extend(variants)
-        files.add(team_models)
+    team_models = Path(f"jkx/def/{title}mp_team_models.def")
+    teams = generated(team_models).read_text(encoding="ascii")
+    expected = {stem.removesuffix("_default_mp").removesuffix("_default") + "_" + side
+                for stem in stems for side in ("red", "blue")}
+    parent = "jaden_model" if academy else "kyle_saber_style_model"
+    variants = re.findall(rf"^model ({stem_prefix}\w+)_model\n\{{\ninherit {parent}\nmesh models/{title}/\1\.md5mesh$",
+                          teams, re.M)
+    if len(variants) != 2 * meshes or set(variants) != expected:
+        raise ValueError(f"Incomplete {game_name} team bindings: {expected.symmetric_difference(variants)}")
+    stems.extend(variants)
+    files.add(team_models)
     bank = generated(f"jkx/models/{title}/{player}.q3anims").read_bytes()
     for stem in stems:
         mesh = Path(f"jkx/models/{title}/{stem}.md5mesh")
