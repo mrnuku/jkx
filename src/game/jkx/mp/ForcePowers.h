@@ -1,6 +1,12 @@
 #pragma once
 
 namespace jkx {
+// Raven DoGripAction drops the facing test at rank three. Only Outcast
+// also lets the caster keep a victim after cover breaks line of sight.
+constexpr bool KeepGrip( bool academy, int rank, float distance, float dot, bool clear ) {
+	return distance <= 256 && ( rank == 3 ? !academy || clear : dot > 0.9f && clear );
+}
+
 // Raven reduced Academy's top-rank award from 50 to 25 for balance.
 // Both simulations pay the full rank cost even for a single missing point.
 // Only the server applies the returned health gain.
