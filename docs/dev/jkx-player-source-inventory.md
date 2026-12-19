@@ -1699,3 +1699,11 @@ Release compiled. Combat policy checks cover title/mode and dimensions. Recheck 
 ### Roster model selection
 
 Outcast MP at 85f5846 selects `team_model` for team play in ClientUserinfoChanged. Both MP titles now resolve human userinfo through their converted roster and check indexed joints before replacing the body and voice. This supersedes the earlier Academy-only human model path. Outcast keeps authored keys such as Morgan/default_mp. Academy applies team skins. Outcast team colors and arbitrary non-roster skins remain open. The batched checks cover `--outcast-models` and `--academy-skins` separately.
+
+### Explicit clip timing
+
+All four Raven clients distinguish frozen clips from loops at -1 (SP bg_panimate.cpp, MP cg_players.c). JKX 665d81382 and f1746a6c0 brought library playback and explicit declarations together but skipped the frozen case for an exact match. Keep the explicit commands, apply the library timing and leave replacement files and synchronized blends alone. On a suffix wrap walk the same frames as ConvertTimeToFrame. The staged libraries have no positive suffix example, so only synthetic command boundaries can qualify that case.
+
+| Blocks | Build | Fixture | Runtime |
+|---|---|---|---|
+| player.animation-loop.sp.1, sp.2 and mp.1, player.stride SP and MP audio | Release passed | q3-raven-text pending | SP gait and MP observer pending |
