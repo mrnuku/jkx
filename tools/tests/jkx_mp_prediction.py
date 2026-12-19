@@ -3073,7 +3073,12 @@ def run(args):
             if args.appearance_swap:
                 drain_deferred_model(jobs, log, scoreboard=False)
             if args.outcast_teams:
-                check_arena_vitals(log.read_text(errors="replace"), args.clients)
+                authority = log.read_text(errors="replace")
+                check_arena_vitals(authority, args.clients)
+                for slot in range(args.clients):
+                    styles = re.findall(rf"JKX_STYLE_SPAWN slot={slot} life=\d+ style=(\d+) queue=(\d+)", authority)
+                    if not styles or any(entry != ("1", "0") for entry in styles):
+                        raise RuntimeError(f"Expected fresh Outcast fast stance on slot {slot}: {styles}")
             first, second = ("red", "blue") if args.outcast_teams else ("default", "default_mp")
             expected = ((f"mpbot_tavion_{first}_model", "jk2mp/voice/Tavion/death", "73"),
                         (f"mpbot_morgan_{second}_model", "jk2mp/voice/Morgan/death", "73"))
