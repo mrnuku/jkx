@@ -1936,3 +1936,7 @@ On the .install Release module 14E29DC041A0, jkx_characters.py --equipment obser
 ### Matrix camera time dependency
 
 Both campaign CG_MatrixEffect implementations own a timed orbit. G_StartMatrixEffect requires normal time at admission. The overlapping case is Speed starting during a shot, including on an independently accelerated NPC. JKX has no active orbit clock. The weapon wheel, trails and ordinary cinematic flag do not establish that condition. Keep player.animation-timescale partial until presentation.slow-death and presentation.matrix-trail supply the camera lifecycle for GetTimeScaleMod. Recheck active and expired cases separately from the verified long leap.
+
+### Standing occupancy
+
+Both pinned MP PM_CheckDuck implementations test the complete requested box at the current origin. A sweep of the crouch box can overlook overlap at the feet. OpenJK codemp b319c52f later introduced a tiled PM_CanStand test. JKX follows the original stationary test through native Contents, including the selected lower bound after a dual jump. Only the existing airborne SP untuck lowers the origin. Stock and grounded SP retain their sweeps. Static policy assertions separate both MP variants, both SP variants and unset sessions. This does not manufacture MP roll, mount or paired throw state.

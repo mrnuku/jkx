@@ -36,6 +36,12 @@ enum class playerPosture_t {
 	Rising
 };
 
+// Both retail PM_CheckDuck paths test the entire standing volume at rest.
+// In SP the same volume check protects an airborne untuck at its lowered origin.
+constexpr bool CheckStandingHull( gameVariant_t variant, bool tuckFeet ) {
+	return MultiplayerBounds( variant ) || tuckFeet;
+}
+
 constexpr bool PostureCrouches( playerPosture_t posture, bool requested ) {
 	return posture == playerPosture_t::Down || ( posture == playerPosture_t::Free && requested );
 }
