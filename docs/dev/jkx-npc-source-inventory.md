@@ -5231,3 +5231,9 @@ Both SP releases start with SCF_CHASE_ENEMIES and SCF_LOOK_FOR_ENEMIES (85f5846 
 [Spawn](../../src/game/jkx/ai/NPC.cpp "jkxNPC::Spawn") applies [ClassSetDontFleeJK3](../../src/game/jkx/jk3sp/ai/Spawn.h "ClassSetDontFleeJK3") only to Academy SP. Explicit no_flee wins. Event_SetActor and idEntity save/restore preserve later overrides. The Academy-specific guard in State_Trooper precedes a new disarmed fleescript request, leaving running and forced orders alone. Alert and saber responses have separate consumers. JK3MP lacks the NPC spawn path, JK2MP lacks this NPC lifecycle. The Q3 Raven text fixture checks class, team, role and override combinations.
 
 jkx_spawn_flags.py on 883E0C3E9550 spawned three identical Academy Reborn bodies in Yavin1b. The Academy actor received no_flee=1, the Outcast guest had no default, and the explicit zero remained zero. SET_DONT_FLEE cleared the resident and enabled the guest. The resulting 0,1,0 survived a real save/load. Script lookup uses sys.getEntity for entities created after map initialization.
+
+### Astromech appearance prerequisites
+
+Raven 85f5846 and d71d53e and both OpenJK campaign clients attach f_eye only to R2 models. AI_Droid.cpp R2D2_PartsMove turns the eye every 100–1000 ms. After pain admission, the R5 head can detach only below 30 health or on DEMP, with spawn flag 2 clear, the head visible and the droid outside the spinning state. Shock and smoke follow the surface change.
+
+No current campaign supplies the corresponding converted astromechs. Outcast R5 uses a distinct GLA and lacks skin files in the archives. Academy R5 uses R2's GLA and the default skin. r5d2_imp disables the imp surface. Native conversion needs those bindings, the eye and detachable head plus the title-specific r5d2head or chunks/r5d2head damage effects. Neither hiding a humanoid joint nor applying an always-on skin would reproduce those decisions.

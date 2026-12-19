@@ -2006,3 +2006,15 @@ SP uses the existing serialized actor clock, current channels and third-person v
 Compare d71d53e and OpenJK codemp G_SetTauntAnim, CG_LoadClientInfo and EV_TAUNT. In Duel and Power Duel the native import resolves each of five three-slot voice groups independently, using that body and then the gender-specific directory. The server selects a numbered slot on an accepted request and broadcasts one sound. A missing slot follows the retry order for that command before the unnumbered taunt. Bow and meditation are silent. Model changes select the current voice path. Outcast and ordinary Academy FFA retain their existing plain cue.
 
 The SP client loads basic and combat sounds for Jaden. Both retail Jaden banks contain unnumbered taunt.mp3. The request for numbered speech can retry number one, without a plain cue fallback. Do not copy the Duel choice into campaign playback.
+
+### Channel producers outside the posture pass
+
+Academy MP bg_pmove.c checks for an actual BOTH_A7_KICK_F_AIR, B_AIR, R_AIR or L_AIR leg animation at landing. It replaces both channels only if the torso matches. The landing clip has its own duration, independent of TIMER_LAND. The Jaden library has all four 750 ms air clips and the 700, 500, 550 and 550 ms landings.
+
+The resolver found LS_KICK_F_AIR only at its declaration. Move data from 25cef6c66 does not activate the move. HeldMoveAllowedMP admits the early saber range and dual jump. WeaponMelee.inl in 39664b0c2 alternates punches. ForceKickFlip from d4b749db9 belongs to CheckGroundJump and cannot produce these clips. An actual request needs staff alternate selection, clearance and flip tests in bg_saber.c and contact timing in w_saber.c with at least 100 ms elapsed and 250 ms remaining. Keep those under saber.kick-selection and saber.kick-contact. MP rolling likewise depends on the movement command owner. The active posture selector cannot infer either from downward velocity.
+
+### Outcast gesture and idle qualification
+
+Staged 5FFD651BA177 on Pit2 accepted BOTH_GESTURE1 at 3472 ms. Repeating the request retained both deadlines at 9972 ms, and Kyle returned to BOTH_STAND2 by 10016 ms. Victory left the saber stance. The native importer verified one victory sample without changing the existing step bank. Two refreshes retained 490 identical declaration hashes.
+
+On Pit the initial pistol assertion sampled at +4496 simulation milliseconds after 5850 real milliseconds, before the +5008 ms start. The fixture samples later and retains its original start and duration assertions. The repeat started both saber and Bryar variations at +5008 ms. Crouch broke the first pose without shortening the cooldown. The pistol variation ran from 28272 to 35722 and had returned to separate ready tracks by 38208. Academy MP voice staging verified 368 numbered cues across 38 voices, 657 distinct samples, 138 meshes and all 43 bot declarations. This establishes asset coverage separately from live Duel playback.

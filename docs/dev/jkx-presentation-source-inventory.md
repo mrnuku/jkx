@@ -6446,3 +6446,11 @@ Academy upper-body events at BOTH_SHOWOFF_DUAL frames 7, 9, 11 and 13 and BOTH_V
 Native conversion reads the two tails, steam particles, delayed smoke child and three hit-wall samples. Each BSE sample has its own start. The generated line follows instantaneous velocity, whereas the retail tail uses prior endpoints. One event can start 11–18 initial particles, 4–10 delayed smoke particles and one sound. Simultaneous gestures under heavy effect load remain unmeasured.
 
 The 5FFD651BA177 Release build passed the four native fixtures. The native environment export resolved the offset, sphere, counts, child delays and material definitions. This establishes conversion separately from actor playback.
+
+### Replicated corpse and limb prerequisites
+
+In 85f5846 and d71d53e, g_client.c copies the outgoing body before ClientSpawn, with intermission, nodrop and disintegration exclusions. Academy also handles noCorpse, falls and ships. Both keep eight bodies. Outcast begins sinking at 45 s. Academy sends EV_BODYFADE at 30 s. CG_BodyQueueCopy retains an independent skeletal pose. Academy includes tint, ragdoll and a BOTH_DEAD1 fallback.
+
+A JKX player can re-enter SpawnToPoint via spectating, model changes and FreezeTag thaw. A life counter change by itself cannot authorize a corpse. The MP player definitions have no ragdoll. The 3000 ms window in Killed depends on StartRagdoll success, and the 2000 ms corpse removal clock is independent. A client cannot infer the former body's pose from the next skin.
+
+The native spawn packet identifies the definition but omits runtime model overrides. idAnimatedEntity has no model snapshot. idStaticEntity sends physics, bind, color, GUI and visibility, and idMoveable sends physics. A separate authoritative animated body needs its own model, skin, tint, origin, facing, death pose, weapon, limb state and expiry. Compare the owned snapshot precedent in 8222b613e. Retain the current hand binding and visibility checks on existing players. The independent corpse, limb-loss and NPC model paths remain missing.

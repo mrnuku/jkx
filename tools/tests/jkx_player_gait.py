@@ -82,8 +82,10 @@ def idle_commands(academy):
         "waitMsec 5000", "echo IDLE_COOLDOWN", "testMission player1",
         "pm_thirdPerson 0", "testWeaponScope weapon_bryar", "waitMsec 5600",
         "echo IDLE_PISTOL", "testMission player1", "pm_thirdPerson 1",
-        "waitMsec 5850", "echo IDLE_PISTOL_PLAYING", "testMission player1",
-        "waitMsec 7750", "echo IDLE_RECOVERED", "testMission player1", "echo IDLE_DONE"]
+        # waitMsec uses wall time. Sample near the middle of this 7450 ms
+        # one-shot and keep the assertion on the actual simulation deadline.
+        "waitMsec 8100", "echo IDLE_PISTOL_PLAYING", "testMission player1",
+        "waitMsec 7450", "echo IDLE_RECOVERED", "testMission player1", "echo IDLE_DONE"]
 
 
 def check_idle(log, academy):
