@@ -1303,8 +1303,10 @@ void placeThrowPlatform(vector offset) {
     step.setOrigin(top);
     step.setContents(1);
 }
-void mixedThrowPosition() { placeThrowPlatform('-84 8 -33'); }
-void grazingThrowPosition() { placeThrowPlatform('-94 -36 -25'); }
+// From the settled Kyle stance the first sweep crosses SG above the
+// left arm, then the torso. Offset the second sweep to graze only SG.
+void mixedThrowPosition() { placeThrowPlatform('-84 0 -23'); }
+void grazingThrowPosition() { placeThrowPlatform('-94 -41 -25'); }
 void leaveThrowPosition() {
     $player1.setOrigin('800 -1220 -31.75');
     $throw_step.remove();
