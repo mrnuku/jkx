@@ -3,6 +3,7 @@
 #include "../../ai/AI_Manager.h"
 #include "NPC.h"
 #include "../sp/script/ActorPolicy.h"
+#include "../sp/script/AnimationHold.h"
 #include "../vehicle/Mount.h"
 #include "../jk3sp/vehicle/Movement.h"
 #include "../sp/ai/Companion.h"
@@ -991,6 +992,7 @@ void jkxNPC::FollowLeaderUpdateEnemy( ) {
 static const idEventDef AI_HoldAnim( "jkxHoldAnim", NULL, 'd' );
 static const idEventDef AI_HoldUpperAnim( "jkxHoldUpperAnim", NULL, 'd' );
 static const idEventDef AI_PlayUpperAnim( "jkxPlayUpperAnim", "s", 'd' );
+static const idEventDef AI_PlayLowerAnim( "jkxPlayLowerAnim", "s", 'd' );
 static const idEventDef AI_PlayBodyAnim( "playBodyAnim", "s", 'd' );
 static const idEventDef AI_LookTarget( "jkxLookTarget", "s", 'd' );
 static const idEventDef AI_SetNamedEnemy( "setNamedEnemy", "s", 'd' );
@@ -1020,6 +1022,7 @@ EVENT( AI_WatchTarget, jkxNPC::Event_WatchTarget )
 EVENT( AI_SetNamedLeader, jkxNPC::Event_SetNamedLeader )
 EVENT( AI_PlayBodyAnim, jkxNPC::Event_PlayBodyAnim )
 EVENT( AI_PlayUpperAnim, jkxNPC::Event_PlayUpperAnim )
+EVENT( AI_PlayLowerAnim, jkxNPC::Event_PlayLowerAnim )
 EVENT( AI_HoldAnim, jkxNPC::Event_HoldAnim )
 EVENT( AI_HoldUpperAnim, jkxNPC::Event_HoldUpperAnim )
 EVENT( AI_NavGoalStatus, jkxNPC::Event_NavGoalStatus )
@@ -2354,17 +2357,16 @@ bool jkxNPC::HoldAnimation( bool upperOnly ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ||
 		 model == NULL || aifl.dead || torsoJoints <= 0 ||
 		 torsoJoints + legJoints + headJoints != animator.NumJoints( ) || animation == NULL ||
-		 animation->AnimNum( ) <= 0 || animation->NumFrames( ) <= 0 || ( upperOnly && legJoints <= 0 ) ||
-		 ( !upperOnly && !ScriptedBegin( false ) ) ) {
+		 animation->AnimNum( ) <= 0 || animation->NumFrames( ) <= 0 || ( upperOnly && legJoints <= 0 ) ) {
 		gameLocal.Warning( "JKX_ANIMATION_HOLD_UNAVAILABLE on '%s'", GetName( ) );
 		return false;
 	}
 
-	// A hold issued while the clip is playing extends its final pose, without seeking ahead.
-	if ( aifl.scripted && !animation->IsDone( gameLocal.time ) ) {
-		spawnArgs.SetInt( "anim_hold_until", -1 );
-		spawnArgs.SetBool( "anim_hold_upper", upperOnly );
-		return true;
+	if ( aifl.scripted && torsoAnim.GetStateThread( ).CurrentStateIs( "Torso_ScriptedAnim" ) ) {
+		return SetAnimHoldTime( true, !upperOnly, -1 );
+	}
+	if ( !upperOnly && !ScriptedBegin( false ) ) {
+		return false;
 	}
 	const int		   animNum	 = animation->AnimNum( );
 	const int		   lastFrame = animation->NumFrames( ) - 1;
@@ -2375,15 +2377,126 @@ bool jkxNPC::HoldAnimation( bool upperOnly ) {
 		animator.SetFrame( ANIMCHANNEL_TORSO, animNum, frame );
 		return true;
 	}
-	animator.SetFrame( ANIMCHANNEL_TORSO, animNum, frame );
+	// A hold issued while the clip is playing extends its final pose, without seeking ahead.
+	if ( animation->IsDone( gameLocal.time ) ) {
+		animator.SetFrame( ANIMCHANNEL_TORSO, animNum, frame );
+	}
 	SetAnimState( ANIMCHANNEL_LEGS, "Wait_Frame" );
 	SetAnimState( ANIMCHANNEL_TORSO, "Torso_ScriptedAnim" );
 	DisableAnimState( ANIMCHANNEL_LEGS );
-	if ( legJoints > 0 ) {
-		animator.SetFrame( ANIMCHANNEL_LEGS, animNum, frame );
-	}
 	SetState( "Wait_ScriptedDone" );
 	PostState( "State_ScriptedStop" );
+	return SetAnimHoldTime( true, true, -1 );
+}
+
+static jkx::animationHold_t ReadAnimationHold( const idDict &args ) {
+	const int upper = args.GetInt( "anim_hold_until" );
+	const int lower = args.FindKey( "anim_hold_legs_until" ) ? args.GetInt( "anim_hold_legs_until" )
+					  : args.GetBool( "anim_hold_upper" )	 ? 0
+															 : upper;
+	return { upper, lower };
+}
+
+static void WriteAnimationHold( idDict &args, jkx::animationHold_t hold ) {
+	args.SetInt( "anim_hold_until", hold.upper );
+	args.SetInt( "anim_hold_legs_until", hold.lower );
+	args.SetBool( "anim_hold_upper", hold.upper && !hold.lower );
+}
+
+bool jkxNPC::SetAnimHoldTime( bool torso, bool legs, int duration ) {
+	if ( aifl.dead || !animator.ModelDef( ) ) {
+		return false;
+	}
+	const bool active = aifl.scripted && torsoAnim.GetStateThread( ).CurrentStateIs( "Torso_ScriptedAnim" );
+	if ( !active && !duration ) {
+		if ( legs && !torso ) {
+			SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 4 );
+		}
+		return true;
+	}
+	const bool hasLegs = animator.ModelDef( )->NumJointsOnChannel( ANIMCHANNEL_LEGS ) > 0;
+	if ( !torso && !hasLegs ) {
+		return false;
+	}
+	if ( !active ) {
+		// A hold cannot take over an unrelated NAVGOAL or another scripted action.
+		if ( aifl.scripted || !ScriptedBegin( false ) ) {
+			return false;
+		}
+		SetAnimState( ANIMCHANNEL_TORSO, "Torso_ScriptedAnim" );
+		SetState( "Wait_ScriptedDone" );
+		PostState( "State_ScriptedStop" );
+	}
+	jkx::animationHold_t hold = ReadAnimationHold( spawnArgs );
+	if ( active && hold.Done( ) ) {
+		// Setting one timer leaves the other part of the running clip untouched.
+		hold.upper = animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( );
+		if ( hasLegs && legsAnim.Disabled( ) && !spawnArgs.GetBool( "anim_hold_upper" ) ) {
+			hold.lower = animator.CurrentAnim( ANIMCHANNEL_LEGS )->GetEndTime( );
+		}
+	}
+	hold = hold.Set( gameLocal.time, duration, torso, legs && hasLegs ).Pending( gameLocal.time );
+	if ( hold.Done( ) ) {
+		ScriptedStop( );
+		ScriptedEnd( );
+		SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 4 );
+		SetAnimState( ANIMCHANNEL_TORSO, "Torso_Idle", 4 );
+		SetState( "State_Combat" );
+		ForceTacticalUpdate( );
+		return true;
+	}
+	WriteAnimationHold( spawnArgs, hold );
+	if ( legs && hasLegs ) {
+		if ( hold.lower ) {
+			legsAnim.Disable( );
+		} else {
+			SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 4 );
+		}
+	}
+	if ( torso && !hold.upper ) {
+		torsoAnim.CycleAnim( GetAnim( ANIMCHANNEL_TORSO, GetIdleAnimName( ) ) );
+	}
+	return true;
+}
+
+bool jkxNPC::UpdateAnimationHold( ) {
+	const jkx::animationHold_t hold	   = ReadAnimationHold( spawnArgs );
+	const jkx::animationHold_t pending = hold.Pending( gameLocal.time );
+	if ( !aifl.scripted || pending.Done( ) ) {
+		spawnArgs.Delete( "anim_hold_until" );
+		spawnArgs.Delete( "anim_hold_legs_until" );
+		spawnArgs.Delete( "anim_hold_upper" );
+		if ( aifl.scripted ) {
+			if ( hold.upper ) {
+				torsoAnim.CycleAnim( GetAnim( ANIMCHANNEL_TORSO, GetIdleAnimName( ) ) );
+			}
+			if ( hold.lower ) {
+				SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 4 );
+			}
+		}
+		return false;
+	}
+	if ( pending.upper != hold.upper || pending.lower != hold.lower ) {
+		WriteAnimationHold( spawnArgs, pending );
+		if ( !pending.upper ) {
+			torsoAnim.CycleAnim( GetAnim( ANIMCHANNEL_TORSO, GetIdleAnimName( ) ) );
+		} else {
+			SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 4 );
+		}
+	}
+	// Upper and lower may be unrelated clips with different final frames.
+	const int channels[] = { ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS };
+	for ( int channel : channels ) {
+		if ( !( channel == ANIMCHANNEL_TORSO ? pending.upper : pending.lower ) ) {
+			continue;
+		}
+		const idAnimBlend *animation = animator.CurrentAnim( channel );
+		if ( animation->AnimNum( ) && animation->NumFrames( ) && animation->IsDone( gameLocal.time ) ) {
+			const int		   last	 = animation->NumFrames( ) - 1;
+			const frameBlend_t frame = { 0, last, last, 1.0f, 0.0f };
+			animator.SetFrame( channel, animation->AnimNum( ), frame );
+		}
+	}
 	return true;
 }
 
@@ -2393,6 +2506,56 @@ void jkxNPC::Event_PlayBodyAnim( const char *clip ) {
 
 void jkxNPC::Event_PlayUpperAnim( const char *clip ) {
 	idThread::ReturnInt( PlayAnimation( clip, true ) );
+}
+
+// Academy PM_LockedAnim. These are the actors' paired poses, scepter
+// sequences and Wampa captures. Entry attempts such as BOTH_KYLE_GRAB
+// can still miss and are intentionally interruptible.
+static bool LockedAnimationJK3( const char *clip ) {
+	static const char *const locked[] = {
+		"BOTH_KYLE_PA_1",		  "BOTH_KYLE_PA_2",		"BOTH_KYLE_PA_3",		"BOTH_PLAYER_PA_1",
+		"BOTH_PLAYER_PA_2",		  "BOTH_PLAYER_PA_3",	"BOTH_PLAYER_PA_3_FLY", "BOTH_TAVION_SCEPTERGROUND",
+		"BOTH_TAVION_SWORDPOWER", "BOTH_SCEPTER_START", "BOTH_SCEPTER_HOLD",	"BOTH_SCEPTER_STOP",
+		"BOTH_GRABBED",			  "BOTH_RELEASED",		"BOTH_HANG_IDLE",		"BOTH_HANG_ATTACK",
+		"BOTH_HANG_PAIN" };
+	for ( const char *name : locked ) {
+		if ( !idStr::Icmp( name, clip ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static bool ScriptMayReplaceJK3( bool alive, const idAnimBlend &current, int deadline, const char *clip ) {
+	const bool timed =
+		deadline ? jkx::AnimationHoldActive( gameLocal.time, deadline ) : !current.IsDone( gameLocal.time );
+	return jkx::CanReplaceLockedAnimation( alive, timed, LockedAnimationJK3( current.AnimFullName( ) ),
+										   LockedAnimationJK3( clip ) );
+}
+
+void jkxNPC::Event_PlayLowerAnim( const char *clip ) {
+	idThread::ReturnInt( PlayLowerAnimation( clip ) );
+}
+
+bool jkxNPC::PlayLowerAnimation( const char *clip ) {
+	if ( gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET || aifl.dead || !animator.ModelDef( ) ||
+		 !animator.ModelDef( )->NumJointsOnChannel( ANIMCHANNEL_LEGS ) ) {
+		return false;
+	}
+	const int animation = GetAnim( ANIMCHANNEL_LEGS, clip );
+	if ( !animation || !animator.GetAnim( animation ) || animator.AnimLength( animation ) <= 0 ) {
+		gameLocal.Warning( "JKX_ANIMATION_UNAVAILABLE on '%s' (legs '%s')", GetName( ), clip );
+		return false;
+	}
+	if ( AcademyBehavior( ) && !ScriptMayReplaceJK3( health > 0, *animator.CurrentAnim( ANIMCHANNEL_LEGS ),
+													 ReadAnimationHold( spawnArgs ).lower, clip ) ) {
+		return false;
+	}
+	if ( !SetAnimHoldTime( false, true, animator.AnimLength( animation ) ) ) {
+		return false;
+	}
+	animator.PlayAnim( ANIMCHANNEL_LEGS, animation, gameLocal.time, 0 );
+	return true;
 }
 
 bool jkxNPC::PlayAnimation( const char *clip, bool upperOnly ) {
@@ -2411,7 +2574,24 @@ bool jkxNPC::PlayAnimation( const char *clip, bool upperOnly ) {
 		gameLocal.Warning( "JKX_ANIMATION_CHANNEL_INVALID on '%s' (clip '%s')", GetName( ), clip );
 		return false;
 	}
+	const jkx::animationHold_t hold = ReadAnimationHold( spawnArgs ).Pending( gameLocal.time );
+	if ( AcademyBehavior( ) ) {
+		// Check before ScriptedBegin can release a paired actor or clear its timers.
+		const bool torso =
+			ScriptMayReplaceJK3( health > 0, *animator.CurrentAnim( ANIMCHANNEL_TORSO ), hold.upper, clip );
+		if ( !torso ) {
+			return !upperOnly && !jkxSaberMoveController::IsPaired( this ) && PlayLowerAnimation( clip );
+		}
+		if ( !upperOnly && legJoints ) {
+			upperOnly = !ScriptMayReplaceJK3( health > 0, *animator.CurrentAnim( ANIMCHANNEL_LEGS ), hold.lower, clip );
+		}
+	}
 	ScriptedAnim( clip, 0, false, false, upperOnly );
+	if ( aifl.scripted && upperOnly ) {
+		// ScriptedBegin clears the previous action. An independent lower timer
+		// keeps its original deadline across an upper-channel replacement.
+		WriteAnimationHold( spawnArgs, { animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( ), hold.lower } );
+	}
 	return aifl.scripted;
 }
 
@@ -2956,33 +3136,16 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 			combat.earRange = value;
 			spawnArgs.SetFloat( "earRange", value );
 		}
-	} else if ( idStr::Icmp( field, "SET_ANIM_HOLDTIME_LOWER" ) == 0 ) {
-		if ( value != 0.0f ) {
+	} else if ( !idStr::Icmp( field, "SET_ANIM_HOLDTIME_LOWER" ) || !idStr::Icmp( field, "SET_ANIM_HOLDTIME_UPPER" ) ||
+				!idStr::Icmp( field, "SET_ANIM_HOLDTIME_BOTH" ) ) {
+		const bool torso = idStr::Icmp( field, "SET_ANIM_HOLDTIME_LOWER" ) != 0;
+		const bool legs	 = idStr::Icmp( field, "SET_ANIM_HOLDTIME_UPPER" ) != 0;
+		if ( !( value >= 0.0f && value <= 600000.0f ) && value != -1.0f ) {
 			idThread::ReturnInt( 0 );
 			return;
 		}
-		// Release the legs to locomotion without cancelling an upper-body task or navigation.
-		SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 4 );
-	} else if ( idStr::Icmp( field, "SET_ANIM_HOLDTIME_BOTH" ) == 0 ) {
-		if ( value == 0.0f ) {
-			const stateCall_t *torsoState = torsoAnim.GetStateThread( ).GetState( );
-			if ( aifl.scripted && torsoState != NULL &&
-				 idStr::Cmp( torsoState->state->name, "Torso_ScriptedAnim" ) == 0 ) {
-				// A frozen frame has no end time, but ICARUS can release it with a zero timer.
-				ScriptedStop( );
-				ScriptedEnd( );
-				spawnArgs.Delete( "anim_hold_until" );
-				SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 4 );
-				SetAnimState( ANIMCHANNEL_TORSO, "Torso_Idle", 4 );
-				SetState( "State_Combat" );
-				ForceTacticalUpdate( );
-			}
-		} else if ( !aifl.scripted || !( value >= 1.0f && value <= 600000.0f ) ) {
-			idThread::ReturnInt( 0 );
-			return;
-		} else {
-			spawnArgs.SetInt( "anim_hold_until", gameLocal.time + int( value ) );
-		}
+		idThread::ReturnInt( SetAnimHoldTime( torso, legs, int( value ) ) );
+		return;
 	} else {
 		if ( value != 0.0f && value != 1.0f ) {
 			idThread::ReturnInt( 0 );

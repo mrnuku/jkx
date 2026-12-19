@@ -6446,10 +6446,18 @@ static void TestIcarusUpperHold( ) {
 	Check( play != NULL && upperHold != NULL && play < upperHold && strstr( script, "owner.jkxHoldAnim()" ) == NULL,
 		   "ICARUS upper hold did not retain independent channel and order" );
 	PutFloat( bytes + offset - 4, 120.0f );
-	testFile_t unsupported;
-	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "upper_hold", &unsupported, translation ) &&
-			   translation.offset == hold && translation.opcode == 26,
-		   "ICARUS accepted an unsupported timed upper hold" );
+	for ( int academy = 0; academy < 2; ++academy ) {
+		testFile_t timed;
+		Check( view.Open( bytes, offset, bspSettings_t( ), academy != 0 ) &&
+				   WriteIcarusScript( view, "upper_hold", &timed, translation ) && translation.instructions == 2,
+			   "ICARUS timed upper hold did not translate" );
+		timed.bytes.Append( 0 );
+		const char *text = reinterpret_cast<const char *>( timed.bytes.Ptr( ) );
+		Check( strstr( text, "owner.jkxPlayUpperAnim( \"BOTH_COCKPIT_TALKR1START\" ) || !owner.jkxSetActor( "
+							 "\"SET_ANIM_HOLDTIME_UPPER\", 120 )" ) &&
+				   !strstr( text, "while ( !!owner" ),
+			   "ICARUS timed upper hold must start before waiting for the actor" );
+	}
 }
 
 static int AddCameraFixtureText( unsigned char *bytes, int offset, const char *text ) {
@@ -6914,7 +6922,7 @@ static void TestIcarusKill( ) {
 }
 
 static void TestIcarusClearAnimationHold( ) {
-	unsigned char bytes[ 128 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	unsigned char bytes[ 256 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
 	offset					   = AddCameraFixtureText( bytes, offset, "SET_ANIM_HOLDTIME_BOTH" );
 	const int operand		   = offset;
@@ -6933,6 +6941,23 @@ static void TestIcarusClearAnimationHold( ) {
 	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "clear_hold", &rejected, result ) &&
 			   result.offset == 8 && result.opcode == 26,
 		   "ICARUS animation hold reset accepted a negative duration" );
+	for ( int academy = 0; academy < 2; ++academy ) {
+		offset = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
+		offset = AddCameraFixtureText( bytes, offset, "SET_ANIM_LOWER" );
+		offset = AddCameraFixtureText( bytes, offset, "BOTH_WALK1" );
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+		offset = AddCameraFixtureText( bytes, offset, "SET_ANIM_HOLDTIME_LOWER" );
+		offset = AddCameraFixtureText( bytes, offset, "350" );
+		testFile_t lower;
+		Check( view.Open( bytes, offset, bspSettings_t( ), academy != 0 ) &&
+				   WriteIcarusScript( view, "lower_hold", &lower, result ),
+			   "ICARUS lower hold failed to translate" );
+		lower.bytes.Append( 0 );
+		Check( strstr( reinterpret_cast<const char *>( lower.bytes.Ptr( ) ),
+					   "owner.jkxPlayLowerAnim( \"BOTH_WALK1\" ) || !owner.jkxSetActor( \"SET_ANIM_HOLDTIME_LOWER\", "
+					   "350 )" ) != NULL,
+			   "ICARUS lower hold changed channel or duration" );
+	}
 }
 
 static void TestIcarusCombatPointCondition( ) {

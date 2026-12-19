@@ -1054,28 +1054,16 @@ idAI::State_Torso_ScriptedAnim
 ================
 */
 stateResult_t idAI::State_Torso_ScriptedAnim ( const stateParms_t& parms ) {
-	const int holdUntil = spawnArgs.GetInt( "anim_hold_until" );
-	if ( holdUntil == -1 || holdUntil > gameLocal.time ) {
-		const idAnimBlend *animation = animator.CurrentAnim( ANIMCHANNEL_TORSO );
-		if ( animation != NULL && animation->AnimNum( ) > 0 && animation->NumFrames( ) > 0 &&
-			 animation->IsDone( gameLocal.time ) ) {
-			const int		   animNum = animation->AnimNum( );
-			const int		   last	   = animation->NumFrames( ) - 1;
-			const frameBlend_t frame   = { 0, last, last, 1.0f, 0.0f };
-			animator.SetFrame( ANIMCHANNEL_TORSO, animNum, frame );
-			if ( ( holdUntil != -1 || !spawnArgs.GetBool( "anim_hold_upper" ) ) &&
-				 animator.ModelDef( )->NumJointsOnChannel( ANIMCHANNEL_LEGS ) > 0 ) {
-				animator.SetFrame( ANIMCHANNEL_LEGS, animNum, frame );
-			}
+	if ( IsType( jkxNPC::Type ) &&
+		 ( spawnArgs.GetInt( "anim_hold_until" ) || spawnArgs.GetInt( "anim_hold_legs_until" ) ) ) {
+		if ( static_cast<jkxNPC *>( this )->UpdateAnimationHold( ) ) {
+			return SRESULT_WAIT;
 		}
+	} else if ( !AnimDone( ANIMCHANNEL_TORSO, parms.blendFrames ) ) {
 		return SRESULT_WAIT;
 	}
-	if ( holdUntil != 0 || AnimDone( ANIMCHANNEL_TORSO, parms.blendFrames ) ) {
-		spawnArgs.Delete( "anim_hold_until" );
-		aifl.scripted = false;
-		return SRESULT_DONE;
-	}
-	return SRESULT_WAIT;
+	aifl.scripted = false;
+	return SRESULT_DONE;
 }
 
 // Historical 379d78966 lets an active humanoid defend itself during an
@@ -1758,6 +1746,18 @@ stateResult_t idAI::State_Legs_Idle ( const stateParms_t& parms ) {
 			move.fl.allowAnimMove = false;
 			idleAnim = GetIdleAnimName ( );
 			const bool jk2		  = gameLocal.world != NULL && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET;
+			const int  holdUntil  = spawnArgs.GetInt( "anim_hold_until" );
+			if ( jk2 && ( holdUntil == -1 || holdUntil > gameLocal.time ) && spawnArgs.GetBool( "anim_hold_upper" ) ) {
+				// Event_IdleAnim normally synchronizes to a busy torso. ICARUS
+				// released just the legs, so let them idle independently.
+				if ( move.fl.crouching && HasAnim( ANIMCHANNEL_LEGS, "crouch_idle" ) ) {
+					idleAnim = "crouch_idle";
+				}
+				legsAnim.BecomeIdle( );
+				legsAnim.animBlendFrames = parms.blendFrames;
+				legsAnim.CycleAnim( GetAnim( ANIMCHANNEL_LEGS, idleAnim ) );
+				return SRESULT_STAGE( STAGE_WAIT );
+			}
 			if ( move.fl.crouching && HasAnim( ANIMCHANNEL_LEGS, "crouch_idle" ) ) {
 				if ( jk2 ) {
 					PlayCycle( ANIMCHANNEL_LEGS, "crouch_idle", parms.blendFrames );
