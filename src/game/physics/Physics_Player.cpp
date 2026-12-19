@@ -1131,9 +1131,30 @@ void idPhysics_Player::CorrectAllSolid( trace_t &trace, int contents ) {
 		gameLocal.Printf( "%i:allsolid\n", c_pmove );
 	}
 
-	// Raven SP left this search unfinished. MP tests the 27 neighboring offsets and
-	// rechecks support at the original position. The trace below provides contact only.
-	// FIXME: jitter around to find a free spot ?
+	if ( self && self->GetGameTitle( ) != jkx::TITLE_UNSET ) {
+		const jkx::gameVariant_t variant = jkx::GameVariant( self->GetGameTitle( ), gameLocal.isMultiplayer );
+		const idMat3			&axis	 = clipModel->GetAxis( );
+		for ( int i = 0; i < jkx::SolidProbeCount( variant ); ++i ) {
+			idVec3 point = current.origin;
+			for ( int j = 0; j < 3; ++j ) {
+				point[ j ] += jkx::SolidProbeOffset( i, j );
+			}
+			if ( !( gameLocal.Contents( self, point, clipModel, axis, clipMask, self ) & clipMask ) ) {
+				gameLocal.Translation( self, trace, current.origin, current.origin + gravityNormal * CONTACT_EPSILON,
+									   clipModel, axis, clipMask, self );
+				if ( trace.fraction < 1.0f ) {
+					return;
+				}
+				break;
+			}
+		}
+		// Raven left the campaign jitter search unfinished. An embedded
+		// body has no support, even if the contact manifold contains a floor.
+		ClearContacts( );
+		trace.fraction = 1.0f;
+		groundMaterial = NULL;
+		return;
+	}
 
 	if ( trace.fraction >= 1.0f ) {
 		memset( &trace, 0, sizeof( trace ) );
@@ -1194,8 +1215,17 @@ void idPhysics_Player::CheckGround( bool checkStuck ) {
 		groundTrace.fraction = 1.0f;
 	}
 
-	// MrE: check stuck; multiplayer checks only while it has ground contacts
-	if ( checkStuck && ( !gameLocal.isMultiplayer || contacts.Num() ) ) {
+	// Native traces have no allsolid bit. Check the hull at both ends of
+	// the short support sweep so an unobstructed exit remains possible.
+	if ( self && self->GetGameTitle( ) != jkx::TITLE_UNSET ) {
+		contents =
+			gameLocal.Contents( self, current.origin, clipModel, clipModel->GetAxis( ), clipMask, self ) & clipMask;
+		if ( contents && ( gameLocal.Contents( self, current.origin + gravityNormal * CONTACT_EPSILON, clipModel,
+											   clipModel->GetAxis( ), clipMask, self ) &
+						   contents ) ) {
+			CorrectAllSolid( groundTrace, contents );
+		}
+	} else if ( checkStuck && ( !gameLocal.isMultiplayer || contacts.Num( ) ) ) {
 		contents = gameLocal.Contents( self, current.origin, clipModel, clipModel->GetAxis(), -1, self );
 		if ( contents & MASK_SOLID ) {
 			// do something corrective if stuck in solid

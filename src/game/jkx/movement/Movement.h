@@ -8,6 +8,16 @@ constexpr bool MultiplayerBounds( gameVariant_t variant ) {
 	return variant == gameVariant_t::JK2MP || variant == gameVariant_t::JK3MP;
 }
 
+// PM_CorrectAllSolid deliberately retries support at the original position.
+// The first open neighbor only authorizes the retry. It is not a new origin.
+constexpr int SolidProbeCount( gameVariant_t variant ) {
+	return MultiplayerBounds( variant ) ? 27 : 0;
+}
+
+constexpr int SolidProbeOffset( int probe, int axis ) {
+	return probe / ( axis == 0 ? 9 : axis == 1 ? 3 : 1 ) % 3 - 1;
+}
+
 constexpr float PlayerHalfWidth( gameVariant_t variant, float standard ) {
 	return variant == gameVariant_t::NONE ? standard : MultiplayerBounds( variant ) ? 15.0f : 16.0f;
 }
