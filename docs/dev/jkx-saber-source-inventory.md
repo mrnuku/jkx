@@ -4777,3 +4777,7 @@ Raven 85f5846 wp_saber.cpp 489 and w_saber.c 2312 and d71d53e wp_saber.cpp 872 a
 InvalidateHeldPose unlinks only affected held guards, marking those frames and times invalid. The primary replay clock resets on a primary change or teleport. ReadReplayBlade waits for the admitted primary socket. A simple recolor leaves history alone. Thrown samples have no held frame and use a separate time. These resets preserve wounds, active moves and lock state. Simultaneous damage attribution belongs to the contact resolver.
 
 The native fixture exercises indices 0, 7, 8 and 15, one-hilt changes, flight and recolor. No live teleport result is inferred.
+
+### Blade-history regression evidence
+
+At 04A77A30999D Yavin1b retained its world weapon across both body changes. In FFA2 the server, switching owner and observer retained the six active blends and clock on the model swap. The dual jump spent 25 energy and launched twice with matching 374.96 apex heights on the authority and player. Together with a135a7825 and the native index fixture this covers held-history reset ownership. None of the live samples measured independent delayed teleport contact or simultaneous damage.
