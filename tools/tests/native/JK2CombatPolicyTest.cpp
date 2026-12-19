@@ -781,6 +781,24 @@ struct IdleDraws {
 	}
 };
 
+static_assert( jkx::ShySpawn( 2048, false ) && !jkx::ShySpawn( 2048, true ) && !jkx::ShySpawn( 0, false ) );
+static_assert( jkx::ShySpawnInView( -80, 64 ) && !jkx::ShySpawnInView( 81, 0 ) && !jkx::ShySpawnInView( 0, -65 ) );
+static_assert( jkx::ShySpawnTooClose( 128 * 128 ) && !jkx::ShySpawnTooClose( 128 * 128 + 1 ) );
+static_assert( !jkx::SafeSpawn( jkx::gameVariant_t::JK2SP, 4096 ) &&
+			   jkx::SafeSpawn( jkx::gameVariant_t::JK3SP, 4096 ) &&
+			   !jkx::SafeSpawn( jkx::gameVariant_t::JK3MP, 4096 ) );
+static_assert( !jkx::BlocksSafeSpawn( 64 * 64, true, 1 ) && jkx::BlocksSafeSpawn( 64 * 64 - 1, true, 1 ) &&
+			   !jkx::BlocksSafeSpawn( 0, true, 0 ) && jkx::BlocksSafeSpawn( 0, true, -1 ) &&
+			   jkx::BlocksSafeSpawn( 0, false, 0 ) );
+static_assert( jkx::CheckSpawnBody( jkx::gameVariant_t::JK2SP, 0, true ) &&
+			   !jkx::CheckSpawnBody( jkx::gameVariant_t::JK3SP, 0, true ) &&
+			   !jkx::CheckSpawnBody( jkx::gameVariant_t::JK2SP, 64, false ) &&
+			   !jkx::CheckSpawnBody( jkx::gameVariant_t::JK3SP, 64, false ) );
+static_assert( jkx::SpawnDelayTime( jkx::gameVariant_t::JK2SP, 1.0625f ) == 1000 &&
+			   jkx::SpawnDelayTime( jkx::gameVariant_t::JK3SP, 1.0625f ) == 1063 );
+static_assert( jkx::SpawnRetryTime( 0 ) == 500 && jkx::SpawnRetryTime( -1 ) == -1 &&
+			   jkx::SpawnRetryTime( 0.125f ) == 125 );
+
 static bool CheckCampaignStarts( ) {
 	jkx::campaignStarts_t starts;
 	IdleDraws			  draws = { { 0, 1, 0 }, { 2, 2, 2 }, 0, true };

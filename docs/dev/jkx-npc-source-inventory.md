@@ -5195,3 +5195,11 @@ Both SP NPC_SetFX_SpawnStates implementations assign the configured gravity to t
 JK2SP 85f5846 and JK3SP d71d53e G_LoadAnimFileSet select a skeleton configuration. Academy also substitutes the active character and binds a level bank. OpenJK retains both paths. JKX resolves these at conversion through ExportSkeletal and ExportNpcAnimationLibrary. The native declaration loads the resulting per-model library. Failed GLM/GLA import blocks publication before the retail broken-model guesses could apply.
 
 All 113 Outcast and 207 Academy staged .q3anims links resolved, including walkers, ground and flying droids, Howler and Tauntaun. These are binding counts. Model fallback, per-actor sound overrides and live clip playback remain separate checks. No Academy MP NPC spawn path consumes these campaign bindings.
+
+### Deferred campaign actor spawns
+
+Both SP NPC_spawn.cpp paths delay triggered SHY spawners for one second inside 128 units or in the 80 by 64 view with a clear trace. Academy adds a four-candidate 64-unit SAFE test before selecting the actor. A declined ordinary use has no polling loop. The native event holds the chosen variant across occupied-body retries, defaulting to 500 ms. A negative wait invokes target3 instead. Delay uses integral Outcast seconds or rounded-up Academy milliseconds.
+
+Native map export now retains source flags, delay, wait and the failure alias. Prior cinematic exports lack NOTSOLID metadata and retain their activation order until re-export. None of the 230 staged campaign spawners exercises SHY or SAFE. Branch claims use source and boundary fixtures. The multiplayer NPC creation dependency remains separate.
+
+Live on Pit with DLL B2149E9C0865, the occupied actor retried after Kyle left, SHY waited for distance and a turned view, and an Academy SAFE spawner declined the first use until explicitly retriggered. Yavin1b completed the Howler group and Kejim Jan retained 1044 ms on her enemy check before reacquisition. All four native suites passed.

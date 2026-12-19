@@ -206,6 +206,9 @@ struct mapScriptRunner_t {
 	char				 actorThirdNavParameter[ 64 ];
 	char				  actorFifthNavParameter[ 64 ];
 	bool				 actorUseOnPain;
+	int					  actorSpawnFlags;
+	float				  actorDelay;
+	float				  actorWait;
 	bool				 actorSpawnCombat;
 	bool				 actorSpawnRemovalAlias;
 	char				  actorRemoveTarget[ 128 ];

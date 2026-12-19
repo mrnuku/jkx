@@ -3737,13 +3737,14 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		mapScriptRunner_t runner = { };
 		runner.sourceEntity		 = index;
-		if ( classname && classname->length >= 4 && !idStr::Icmpn( entities.StringData( *classname ), "NPC_", 4 ) &&
-			 ( !RunnerText( entities, index, "target3", runner.actorRemoveTarget,
-							sizeof( runner.actorRemoveTarget ) ) ||
-			   !RunnerText( entities, index, "awakescript", runner.actorAwakeScript,
-							sizeof( runner.actorAwakeScript ) ) ||
-			   !RunnerText( entities, index, "lostenemyscript", runner.actorLostEnemyScript,
-							sizeof( runner.actorLostEnemyScript ) ) ) ) {
+		const bool npcSource =
+			classname && classname->length >= 4 && !idStr::Icmpn( entities.StringData( *classname ), "NPC_", 4 );
+		if ( npcSource && ( !RunnerText( entities, index, "target3", runner.actorRemoveTarget,
+										 sizeof( runner.actorRemoveTarget ) ) ||
+							!RunnerText( entities, index, "awakescript", runner.actorAwakeScript,
+										 sizeof( runner.actorAwakeScript ) ) ||
+							!RunnerText( entities, index, "lostenemyscript", runner.actorLostEnemyScript,
+										 sizeof( runner.actorLostEnemyScript ) ) ) ) {
 			return false;
 		}
 		float count				 = emplaced ? 999 : ( floorStation ? 0 : ( counter ? 2 : 1 ) );
@@ -3763,7 +3764,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 count > ( emplaced || floorStation ? 1000000 : 65536 ) || flags < 0 || flags > 65535 ||
 			 count != float( int( count ) ) || flags != float( int( flags ) ) || runner.delay < 0 ||
 			 runner.delay > ( electricalBeam ? 60000 : ( fuelPulse != NULL ? fuelPulse->delay : 600 ) ) ||
-			 runner.wait < ( relay || trigger || door ? -600 : 0 ) || runner.wait > ( ceilingTurret ? 60000 : 600 ) ) {
+			 runner.wait < ( relay || trigger || door || npcSource ? -600 : 0 ) ||
+			 runner.wait > ( ceilingTurret ? 60000 : 600 ) ) {
 			common->Warning( "jkxQ3Convert: deferred %s entity %d with invalid source fields",
 							 relay ? "relay" : "runner", index );
 			if ( relay ) {
@@ -3772,6 +3774,16 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				++deferred;
 			}
 			continue;
+		}
+		if ( npcSource ) {
+			// The actor spawner owns these values. They are independent of
+			// the NPC archetype and of any script-runner timing.
+			runner.actorSpawnFlags = int( flags );
+			runner.actorDelay	   = runner.delay;
+			runner.actorWait	   = runner.wait;
+			runner.wait			   = 0;
+			runner.delay		   = 0;
+			flags				   = float( runner.actorSpawnFlags & ~2048 );
 		}
 		if ( location ) {
 			char	   modelName[ 32 ];
@@ -10904,16 +10916,22 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			continue;
 		}
 		if ( cast || howler || trooper || rosh ) {
-			float flags;
-			if ( !entities.Scalar( i, "spawnflags", flags, found ) ) {
+			float flags = 0;
+			if ( !entities.Scalar( i, "spawnflags", flags, found ) || flags < 0 || flags > 65535 ||
+				 flags != float( int( flags ) ) ) {
 				return false;
 			}
 			const int  bits		 = found ? int( flags ) : 0;
 			const bool cinematic = cast && ( bits & 32 );
-			if ( !cinematic && !howler && !trooper && !cultist && !( rosh && bits == 2 ) ) {
+			if ( !cinematic && !howler && !trooper && !cultist && !( rosh && ( bits & ~( 2048 | 4096 ) ) == 2 ) ) {
 				continue;
 			}
-			if ( !RunnerText( entities, i, "NPC_targetname", runner.scriptTargetName,
+			runner.actorSpawnFlags = bits;
+			if ( !entities.Scalar( i, "delay", runner.actorDelay, found ) ||
+				 !entities.Scalar( i, "wait", runner.actorWait, found ) || runner.actorDelay < 0 ||
+				 runner.actorDelay > 600 || runner.actorWait < -600 || runner.actorWait > 600 ||
+				 !RunnerText( entities, i, "target3", runner.actorRemoveTarget, sizeof( runner.actorRemoveTarget ) ) ||
+				 !RunnerText( entities, i, "NPC_targetname", runner.scriptTargetName,
 							  sizeof( runner.scriptTargetName ) ) ||
 				 !entities.Scalar( i, "angle", runner.actorYaw, found ) ||
 				 !RunnerText( entities, i, "NPC_target", runner.relayTarget, sizeof( runner.relayTarget ) ) ) {
