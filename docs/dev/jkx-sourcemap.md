@@ -386,22 +386,22 @@ Each active target counts once per participating variant. The same-mode column c
 
 The local `.tmp/sourcemap/sharing.json` queue groups exact clangd ranges and lists each mapping, target number and applicable variants. A common address alone cannot establish shared behavior. Only resolved, non-provisional ranges enter the counts below.
 
-Of 268 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 187 share every mapped decision, 43 mix common and narrower decisions, and 38 have no confirmed four-way decision.
+Of 267 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 187 share every mapped decision, 43 mix common and narrower decisions, and 37 have no confirmed four-way decision.
 
-Of 601 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 527, some decisions in 47 and no confirmed decision in 27. These figures include decisions also used in multiplayer.
+Of 596 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 521, some decisions in 48 and no confirmed decision in 27. These figures include decisions also used in multiplayer.
 
-Of 371 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 329, some decisions in 18 and no confirmed decision in 24. These figures include decisions also used in single-player.
+Of 367 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 325, some decisions in 19 and no confirmed decision in 23. These figures include decisions also used in single-player.
 
 | Mapped variants per distinct range | Ranges | With pending reviews |
 |---|---:|---:|
-| Common | 268 | 0 |
-| SP | 601 | 0 |
-| MP | 371 | 0 |
+| Common | 267 | 0 |
+| SP | 596 | 0 |
+| MP | 367 | 0 |
 | JK2 | 3 | 0 |
 | JK3 | 25 | 0 |
 | JK2SP | 126 | 0 |
 | JK2MP | 20 | 0 |
-| JK3SP | 208 | 0 |
+| JK3SP | 207 | 0 |
 | JK3MP | 92 | 0 |
 | Other | 52 | 0 |
 
@@ -412,7 +412,7 @@ Of 371 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simu
 
 10,075 indexed symbols · 114,061 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-1587 unchanged | 1456 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+1494 unchanged | 1549 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 
