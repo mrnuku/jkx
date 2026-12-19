@@ -330,6 +330,10 @@ static_assert( !jkx::ScriptSurvives( 0, -4, true, false ) );
 static_assert( !jkx::ScriptSurvives( 10, -1, false, false ) );
 static_assert( !jkx::ScriptSurvives( 10, -1, true, true ) );
 #include "src/game/jkx/sp/script/ObjectiveState.h"
+static_assert( jkx::CarrySessionObjective( jkx::GAME_JK2, false ) );
+static_assert( jkx::CarrySessionObjective( jkx::GAME_JK3, true ) );
+static_assert( !jkx::CarrySessionObjective( jkx::GAME_JK3, false ) );
+static_assert( !jkx::CarrySessionObjective( jkx::TITLE_UNSET, true ) );
 static_assert( !jkx::PendingObjective( 0 ) );
 static_assert( jkx::PendingObjective( jkx::OBJECTIVE_VISIBLE ) );
 static_assert( !jkx::PendingObjective( jkx::OBJECTIVE_COMPLETE ) );
