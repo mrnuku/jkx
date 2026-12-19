@@ -946,6 +946,26 @@ def check_lightning_victim(authority, peers, caster, victim):
     return [int(t) for t, _, _ in hits], int(hits[-1][2])
 
 
+def check_grip_posture(data, role):
+    # Hold duck throughout. A free PM_FLOAT victim stands despite that input,
+    # then crouches again as soon as the caster releases control.
+    rows = [tuple(map(int, row)) for row in re.findall(
+        r"JKX_POSTURE slot=0 life=(\d+) frame=(\d+) up=(-?\d+) lifted=(\d) top=(\d+) eye=(\d+)", data)]
+    floating = [row for row in rows if row[3]]
+    if not floating:
+        raise RuntimeError(f"No Grip posture on {role}: {rows[-2:]}")
+    life, start = floating[0][:2]
+    end = floating[-1][1]
+    crouched = [frame for actor, frame, up, lifted, top, eye in rows
+                if actor == life and up < 0 and not lifted and (top, eye) == (40, 36)]
+    if not any(frame < start for frame in crouched) or not any(frame > end for frame in crouched):
+        raise RuntimeError(f"Missing held crouch around Grip on {role} life {life} frames {start}-{end}")
+    for row in floating:
+        if row[0] != life or row[2] >= 0 or row[4:] != (64, 60):
+            raise RuntimeError(f"Incorrect lifted hull or released crouch input on {role}: {row}")
+    print(role, "Grip crouch, stand, crouch", life, start, end)
+
+
 def check_choke_channels(data, academy):
     # PM_Weapon grants Academy the lower channel only while suspended.
     rows = re.findall(r"JKX_HAND slot=0 pose=BOTH_CHOKE3 legs=(\S+) ground=(\d)", data)
@@ -2502,6 +2522,10 @@ def run(args):
             if args.grip:
                 # Let Academy spawn overhealth decay before measuring damage.
                 commands = ["waitMsec 18000" if args.academy_contact else "waitMsec 2000", "echo PREDICT_START"]
+                if args.grip == 2:
+                    # Both players crouch so the horizontal acquisition trace hits.
+                    # Keep the victim's command held across the entire lift.
+                    commands.extend(["set in_movementProbe _moveDown", "waitMsec 800"])
                 if i == 2:
                     hold = 1750 if args.grip == 1 else 6000
                     commands.extend(["set in_forceProbe 1", f"waitMsec {hold}", "set in_forceProbe 0", "waitMsec 3500"])
@@ -3378,6 +3402,9 @@ def run(args):
             if args.grip > 1:
                 for data in (authority, owner, target):
                     check_choke_channels(data, args.academy_contact)
+            if args.grip == 2:
+                check_grip_posture(authority, "server")
+                check_grip_posture(target, "victim")
             expected = 100 - len(ticks) * 2 - (int(squeeze[0][1]) if squeeze else 0)
             for data in (authority, target):
                 rows = re.findall(r"JKX_MOVE client=0 .*?replay=0 .*? z=([\d.]+) .*?hp=(\d+)", data)

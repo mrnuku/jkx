@@ -1987,6 +1987,12 @@ void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &ori
 							  gameLocal.framenum, GetCurrentWeapon( ), weapon->AmmoAvailable( ),
 							  weapon->GetNextAttackTime( ), NetworkChargeStart( weapon ) );
 		}
+		if ( gameLocal.isNewFrame && ( predicted.lifted || usercmd.upmove < 0 ) ) {
+			// GetViewHeight is the posture target, before Q4 smooths the camera.
+			gameLocal.Printf( "JKX_POSTURE slot=%d life=%d frame=%d up=%d lifted=%d top=%.0f eye=%.0f\n", entityNumber,
+							  predicted.life, gameLocal.framenum, usercmd.upmove, predicted.lifted,
+							  physics.GetBounds( )[ 1 ].z, GetViewHeight( ) );
+		}
 		gameLocal.Printf( "JKX_MOVE client=%d life=%d frame=%d replay=%d up=%d z=%.2f jump=%d force=%d energy=%d "
 						  "speed=%d x=%.1f y=%.1f yaw=%.1f hp=%d\n",
 						  entityNumber, predicted.life, gameLocal.framenum, !gameLocal.isNewFrame, usercmd.upmove,

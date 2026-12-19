@@ -1962,3 +1962,9 @@ JK2CombatPolicyTest covers stale, equal, early and finished admissions, both wal
 The pinned Q3_Interface implementations (85f5846 and d71d53e) request upper before lower. PM_SetAnimFinal samples the previous legs in both titles and in OpenJK. Academy's long-leap exception belongs to that outgoing pose. The script binding now samples before PlayAnim, as in the NPC paths. Outcast keeps its existing rate.
 
 On staged 925945C47436, jkx_title_runtime --switch logged TITLE_PLAYER_LEAP_CLOCK. On one simulation tick the rank-two entry into BOTH_FORCELONGLEAP_START took half its unscaled duration on both channels. The replacement lower stand used its normal length and left the upper deadline intact. Both mixed-title NPC clocks passed independently.
+
+### Floating player hull
+
+JK2MP 85f5846 bg_pmove.c 4222/4409/4425 and Academy d71d53e 9891/10123/10369/10693 retain PM_CheckDuck after PM_FLOAT suppresses upmove. OpenJK keeps this order. BeginMove uses Q4 spectator locomotion with CONTENTS_BODY during Grip. MovePlayer now checks posture before that branch. Actual spectators have no body. A blocked standing box stays down, while unobstructed victims can stand despite a held crouch input. The existing standing trace, posture restrictions and camera smoothing remain authoritative.
+
+The native decision fixture separates both multiplayer variants from SP, absent bodies and ordinary movement. The rank-two network fixture checks the hull and view target before, during and after a lift.

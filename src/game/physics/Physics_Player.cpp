@@ -1298,7 +1298,7 @@ void idPhysics_Player::CheckDuck( void ) {
 	jkx::playerPosture_t posture = jkx::playerPosture_t::Free;
 	if ( gameLocal.world && gameLocal.gameTitle != jkx::TITLE_UNSET && self && self->IsType( idPlayer::Type ) ) {
 		idPlayer &actor = *static_cast<idPlayer *>( self );
-		if ( current.movementType == PM_NORMAL ) {
+		if ( current.movementType == PM_NORMAL || current.movementType == PM_SPECTATOR ) {
 			posture = jkx::PlayerPosture( actor );
 			if ( actor.GetGameTitle( ) == jkx::GAME_JK3 &&
 				 jkx::CheckDualForwardJumpDuck( actor, *clipModel, current.origin, gravityNormal, clipMask, minZ ) ) {
@@ -1764,6 +1764,10 @@ void idPhysics_Player::MovePlayer( int msec ) {
 	viewRight = gravityNormal.Cross( viewForward );
 	viewRight.Normalize();
 
+	if ( jkx::CheckFloatingHull( gameLocal.GameVariant( ), current.movementType == PM_SPECTATOR,
+								 ( clipModel->GetContents( ) & CONTENTS_BODY ) != 0 ) ) {
+		idPhysics_Player::CheckDuck( );
+	}
 	// fly in spectator mode
 // RAVEN BEGIN
 // nmckenzie: Allowing ways to force spectator movement.
