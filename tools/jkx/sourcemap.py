@@ -377,7 +377,12 @@ def evaluate(register, index, records, audit=None, *, discovery_rows=None):
         details.extend([f"#### {key}", "", " · ".join(f"{k} — {v}" for k, v in parent["outcomes"].items()), ""])
         for v in ROOTS:
             row = parent["variants"][v]
-            results = reconciliation(row, index, f"{key}/{v}")
+            stored = register.get("_inactiveReviews", {}).get((key, v))
+            results = reconciliation(dict(row, reconciliation=stored) if stored else row, index, f"{key}/{v}")
+            if stored:
+                for axis, entry in row["reconciliation"].items():
+                    if entry == "pending":
+                        results[axis] = "pending"
             reviews[v][key] = results
             reference(row["reference"])
             prefix = f"- [{v.upper()}]({row['reference']}) · " + ", ".join(

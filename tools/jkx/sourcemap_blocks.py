@@ -319,8 +319,12 @@ def effective(register, report):
     from copy import deepcopy
     copy = deepcopy(register)
     rows = {r["id"]: r for r in copy["responsibilities"]}
+    inactive_reviews = {}
     for impact in report["affected"]:
         row = rows[impact["id"]]["variants"][impact["variant"]]
+        if "inactive" in row.get("status", {}).values():
+            # Validate the stored evidence, even when the report masks a stale axis.
+            inactive_reviews.setdefault((impact["id"], impact["variant"]), dict(row["reconciliation"]))
         for axis in impact["axes"]:
             row["reconciliation"][axis] = "pending"
     invalidate_sharing(copy, report["affected"])
@@ -329,6 +333,7 @@ def effective(register, report):
             if "current" in result:
                 target["descriptor"] = result["current"]
     copy["_blocks"] = report
+    copy["_inactiveReviews"] = inactive_reviews
     return copy
 
 
