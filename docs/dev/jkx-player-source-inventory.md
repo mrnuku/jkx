@@ -1750,3 +1750,7 @@ This corrects the suffix interpretation in the earlier explicit-clip entry. The 
 SP PM_SetAnimFinal (Outcast bg_panimate.cpp 2268 and 2516, Academy 4719) and the MP cg_players.c callers (Outcast 1306, Academy 2870) use 50 / frameLerp. NPC_stats.cpp and bg_panimate.c round the signed interval away from zero. The converter already reverses negative clips. Check decoded counts and rates for explicit and lazy clips, freeze the final pose at -1 and restart the entire looping interval at frame zero. A 30 fps source uses 34 ms, 60 uses 17 ms. The nominal PM_AnimLength query counts one more interval than the last-pose span.
 
 Release and q3-raven-text passed on the production sampler, including a positive loop with a lead-in, a complete second cycle, one-shot clamping, signed rates and malformed ranges. No positive loop was found in the staged player libraries. Live gait and network playback remain separate checks.
+
+### Independent channel recovery
+
+PM_SetAnim applies RESTART to an accepted attack. The JKX player now remembers a shot only after the requested channel accepts its clip. A rejected legs request cannot replace independent torso playback. MP replay leaves presentation alone and waits for an actual shot timestamp. Reviewed UpdateAnimState across the four variants, including earlier changes a2e185c90 and 39664b0c2. The native policy fixture covers future, repeated and wrong-weapon shots. Full scripted hold and runtime checks remain separate.

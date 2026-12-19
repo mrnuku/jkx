@@ -493,6 +493,14 @@ static_assert( jkx::ResumeForceHold( 2, false, false ) );
 static_assert( !jkx::ResumeForceHold( 3, true, false ) );
 static_assert( !jkx::ResumeForceHold( 3, false, true ) );
 static_assert( !jkx::ResumeForceHold( 1, false, false ) );
+static_assert( !jkx::BodyShotStarted( 399, 400, 1, 1 ) );
+static_assert( !jkx::BodyShotStarted( 400, -1, 1, 1 ) );
+static_assert( !jkx::BodyShotStarted( 400, 400, 2, 1 ) );
+static_assert( jkx::BodyShotStarted( 400, 400, 1, 1 ) );
+static_assert( jkx::RestartBodyShot( true, true, 400, 200 ) );
+static_assert( !jkx::RestartBodyShot( true, true, 400, 400 ) );
+static_assert( !jkx::RestartBodyShot( true, false, 400, 200 ) );
+static_assert( !jkx::RestartBodyShot( false, true, 400, 200 ) );
 #include "../../../src/game/jkx/jk3sp/weapon/Selection.h"
 #include "../../../src/game/jkx/jk3sp/weapon/Combat.h"
 #include "src/game/jkx/jk3mp/Deployment.h"

@@ -283,6 +283,11 @@ void idPlayer::UpdateAnimState( ) {
 		idActor::UpdateAnimState( );
 		return;
 	}
+	// ClientPrediction replays commands against the snapshot, but the live
+	// animator still holds the leading frame. Do not rewind its one-shots.
+	if ( networkPlayer && gameLocal.isClient && !gameLocal.isNewFrame ) {
+		return;
+	}
 	if ( health <= 0 ) {
 		if ( !spawnArgs.GetBool( "body_dead" ) ) {
 			animator.ClearAllAnims( gameLocal.time, 0 );
@@ -312,7 +317,8 @@ void idPlayer::UpdateAnimState( ) {
 	}
 	const int  shotTime		  = spawnArgs.GetInt( "body_shot_time", "-1" );
 	const int  shotAge		  = gameLocal.time - shotTime;
-	const bool sameWeaponShot = shotTime >= 0 && spawnArgs.GetInt( "body_shot_weapon", "-1" ) == currentWeapon;
+	const bool sameWeaponShot =
+		jkx::BodyShotStarted( gameLocal.time, shotTime, currentWeapon, spawnArgs.GetInt( "body_shot_weapon", "-1" ) );
 	const bool firing =
 		armed && !saber && sameWeaponShot && shotAge < animator.AnimLength( animator.GetAnim( fireClip ) );
 	jkx::RecoverPlayerGripPose( *this, legsAnim, torsoAnim );
@@ -402,6 +408,9 @@ void idPlayer::UpdateAnimState( ) {
 	const bool		  thermalReady = idStr::Cmp( torso, "BOTH_THERMAL_READY" ) == 0;
 	const int		  channels[]   = { ANIMCHANNEL_LEGS, ANIMCHANNEL_TORSO };
 	const char *const clips[]	   = { legs, torso };
+	const int		  previousShot = spawnArgs.GetInt( "body_pose_shot", "-1000" );
+	bool			  legsAccepted = false;
+	bool			  playedShot   = false;
 	for ( int index = 0; index < 2; ++index ) {
 		const int  channel		= channels[ index ];
 		const bool torsoChannel = channel == ANIMCHANNEL_TORSO;
@@ -432,15 +441,15 @@ void idPlayer::UpdateAnimState( ) {
 			continue;
 		}
 		const int  animation = animator.GetAnim( clips[ index ] );
-		const bool newShot =
-			( torsoChannel || meleeBoth ) && firing && shotTime != spawnArgs.GetInt( "body_pose_shot", "-1000" );
+		const bool newShot	 = jkx::RestartBodyShot( firing, clips[ index ] == fireClip, shotTime, previousShot );
 		if ( animation != 0 && ( newShot || animator.CurrentAnim( channel )->AnimNum( ) != animation ) ) {
 			if ( clips[ index ] == handPose ) {
 				animator.PlayAnim( channel, animation, gameLocal.time, 100 );
-			} else if ( torsoChannel && torso == legs ) {
+			} else if ( torsoChannel && torso == legs && legsAccepted ) {
 				animator.SyncAnimChannels( ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS, gameLocal.time, 100 );
 				animator.CurrentAnim( channel )->AllowFrameCommands( false );
-			} else if ( ( !torsoChannel && legTransition ) || ( torsoChannel && ( firing || thermalReady ) ) ) {
+			} else if ( ( legTransition && ( !torsoChannel || torso == legs ) ) ||
+						( torsoChannel && ( firing || thermalReady ) ) ) {
 				if ( airClip && clips[ index ] == airClip ) {
 					animator.PlayAnim( channel, animation, gameLocal.time, jumpBlend );
 					animator.CurrentAnim( channel )->SetStartTime( jumpStart );
@@ -450,6 +459,9 @@ void idPlayer::UpdateAnimState( ) {
 			} else {
 				animator.CycleAnim( channel, animation, gameLocal.time, 100 );
 			}
+			if ( newShot && animator.CurrentAnim( channel )->AnimNum( ) == animation ) {
+				playedShot = true;
+			}
 		} else if ( torsoChannel && thermalReady && animation != 0 ) {
 			const idAnimBlend *pose = animator.CurrentAnim( channel );
 			if ( pose->GetEndTime( ) >= 0 && pose->IsDone( gameLocal.time ) ) {
@@ -457,6 +469,11 @@ void idPlayer::UpdateAnimState( ) {
 				const frameBlend_t held		 = { 0, lastFrame, lastFrame, 1.0f, 0.0f };
 				animator.SetFrame( channel, animation, held );
 			}
+		}
+		// Raven checks the two timers independently. Syncing an unchanged,
+		// protected lower channel here would replace the torso with its hold.
+		if ( !torsoChannel ) {
+			legsAccepted = animation != 0 && animator.CurrentAnim( channel )->AnimNum( ) == animation;
 		}
 		// PM_GetTimeScaleMod compensates Speed during slow simulation.
 		// Keep the current stride when Speed starts or ends. Do not retime
@@ -489,13 +506,14 @@ void idPlayer::UpdateAnimState( ) {
 		gameLocal.Printf( "JKX_AIR slot=%d time=%d start=%d request=%s legs=%s torso=%s\n", entityNumber, gameLocal.time, jumpStart, airClip,
 						  animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ), animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
 	}
-	if ( networkPlayer && melee && firing && shotTime != spawnArgs.GetInt( "body_pose_shot", "-1000" ) &&
-		 cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+	if ( networkPlayer && melee && playedShot && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 		gameLocal.Printf( "JKX_PUNCH_POSE slot=%d time=%d torso=%s legs=%s\n", entityNumber, shotTime,
 						  animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ),
 						  animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) );
 	}
-	spawnArgs.SetInt( "body_pose_shot", shotTime );
+	if ( playedShot ) {
+		spawnArgs.SetInt( "body_pose_shot", shotTime );
+	}
 	spawnArgs.Set( "body_legs", legs );
 	spawnArgs.Set( "body_torso", usePose != NULL ? usePose : torso );
 }
