@@ -7224,10 +7224,10 @@ static void TestIcarusSourceParmWait( ) {
 		   "literal FLOAT parameter WAIT failed to translate" );
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	Check( strstr( script, "owner.jkxGetWaitParm( 16 )" ) != NULL &&
-			   strstr( script, "if ( jkxWait8 < 0 ) { return; }" ) != NULL &&
-			   strstr( script, "sys.wait( jkxWait8 );" ) != NULL,
-		   "parameter WAIT lost slot bounds, failure handling or native delay" );
+	Check( strstr( script, "scriptEvent float jkxWaitForParm( float slot );" ) != NULL &&
+			   strstr( script, "if ( !owner.jkxWaitForParm( 16 ) ) { return; }" ) != NULL &&
+			   strstr( script, "sys.wait( jkxWait" ) == NULL,
+		   "parameter WAIT needs the live slot, failure handling and native polling" );
 	bytes[ name + 9 ] = '7';
 	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "wait_parm", NULL, result ) && result.offset == 8,
 		   "out-of-range WAIT parameter slot was accepted" );
@@ -7552,7 +7552,7 @@ static void TestIcarusActorPatrol( ) {
 	const char *yield  = loop != NULL ? strstr( loop, "sys.waitFrame();" ) : NULL;
 	const char *guard  = yield != NULL ? strstr( yield, "if ( !owner || owner.getHealth() <= 0 )" ) : NULL;
 	Check( guard != NULL && strstr( guard, "jkxStartNavGoal(" ) != NULL &&
-			   strstr( guard, "jkxGetWaitParm( 3 )" ) != NULL,
+			   strstr( guard, "jkxWaitForParm( 3 )" ) != NULL,
 		   "actor patrol lost cooperative yield, owner lifetime, navigation, or authored delay" );
 	const int extra = AddIcarusLoopFixtureBlock( bytes, offset, 31, 0 );
 	Check( view.Open( bytes, extra ) && !WriteIcarusActorPatrolScript( view, "patrol", NULL, result ),
@@ -7594,7 +7594,7 @@ static void TestIcarusThreePointPatrol( ) {
 	output.bytes.Append( 0 );
 	const char *native = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	const char *loop   = strstr( native, "while ( !!owner && owner.getHealth() > 0 )" );
-	Check( loop != NULL && strstr( loop, "source_parm3" ) != NULL && strstr( loop, "jkxGetWaitParm( 4 )" ) != NULL,
+	Check( loop != NULL && strstr( loop, "source_parm3" ) != NULL && strstr( loop, "jkxWaitForParm( 4 )" ) != NULL,
 		   "Gonk patrol lost its third authored leg or delay" );
 }
 

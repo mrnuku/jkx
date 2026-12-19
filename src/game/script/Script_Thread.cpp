@@ -329,6 +329,18 @@ void idThread::EndMultiFrameEvent( idEntity *ent, const idEventDef *event ) {
 	currentThread->interpreter.EndMultiFrameEvent( ent, event );
 }
 
+void idThread::WaitForParm( idEntity *owner, float milliseconds ) {
+	// CTaskManager::Wait caches RANDOM, but reevaluates GET on every update.
+	// Keep the event and its receiver on the interpreter stack until the
+	// strict deadline passes. A bad parameter returns failure to the caller.
+	BeginMultiFrameEvent( owner, &EV_WaitForParm );
+	if ( milliseconds < 0 || gameLocal.time - currentThread->lastExecuteTime > milliseconds ) {
+		EndMultiFrameEvent( owner, &EV_WaitForParm );
+		currentThread->lastExecuteTime = gameLocal.time;
+		ReturnFloat( milliseconds < 0 ? 0 : 1 );
+	}
+}
+
 /*
 ================
 idThread::idThread
@@ -440,6 +452,11 @@ idThread::~idThread() {
 				const int duration			 = interrupted->waitingUntil - interrupted->lastExecuteTime;
 				interrupted->lastExecuteTime = gameLocal.time;
 				interrupted->waitingUntil	 = gameLocal.time + duration;
+			}
+			if ( interrupted->icarusTask && interrupted->interpreter.IsMultiFrameEvent( EV_WaitForParm ) ) {
+				// Recall reissues the wait block, even if the old duration elapsed
+				// while an INSERT held the receiver.
+				interrupted->lastExecuteTime = gameLocal.time;
 			}
 			interrupted->DelayedStart( Max( 0, interrupted->waitingUntil - gameLocal.time ) );
 		}
@@ -914,7 +931,11 @@ bool idThread::Execute( void ) {
 	oldThread = currentThread;
 	currentThread = this;
 
-	lastExecuteTime = gameLocal.time;
+	// A repeated WAIT(GET) instruction is still the same script execution.
+	// Its existing saved timestamp and event identify the entire wait.
+	if ( !interpreter.IsMultiFrameEvent( EV_WaitForParm ) ) {
+		lastExecuteTime = gameLocal.time;
+	}
 	ClearWaitFor();
 	done = interpreter.Execute();
 	if ( done ) {

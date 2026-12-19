@@ -79,6 +79,26 @@ void restoreRepeat(entity receiver) {
         sys.println("RESTORE_REPEAT first_done");
     }
 }
+void restoreParm(entity actor) {
+    sys.println("RESTORE_PARM start");
+    if (!actor.jkxWaitForParm(16)) { return; }
+    float elapsed = sys.getTime() - actor.getFloatKey("parm_recalled");
+    if (elapsed < 0.5 || elapsed > 0.65) { return; }
+    sys.println("RESTORE_PARM done");
+}
+void restoreParmInsert(entity actor) {
+    sys.println("RESTORE_PARM insert");
+    sys.wait(1.5);
+    actor.setKey("source_parm16", "2200");
+    actor.setKey("parm_recalled", "" + sys.getTime());
+    sys.println("RESTORE_PARM return");
+}
+void restoreParmChange(entity actor) {
+    while (!actor.getFloatKey("parm_recalled")) { sys.waitFrame(); }
+    sys.wait(0.25);
+    actor.setKey("source_parm16", "500");
+    sys.println("RESTORE_PARM change");
+}
 void restoreOuter(entity actor) {
     sys.println("RESTORE_TASK outer_wait");
     sys.jkxWait(0.9);
@@ -145,6 +165,7 @@ void restoreVoice(entity actor) {
 }
 void beginRestoreTasks() {
     $player1.setKey("task_stamp", "@STAMP@");
+    $player1.jkxAffect("parm", "restoreParm", "fixture:parm");
     $player1.jkxAffect("keeper", "restoreRoot", "fixture:keep");
     $player1.jkxAffect("replaced", "restoreRoot", "fixture:cancel");
     $player1.jkxAffect("stack", "restoreOuter", "fixture:stack");
@@ -154,6 +175,7 @@ void beginRestoreTasks() {
     sys.waitFrame();
     $player1.jkxAffect("observer", "restoreObserver", "fixture:observer");
     $player1.jkxInsertAffect("stack", "restoreMiddle", "fixture:insert");
+    $player1.jkxInsertAffect("parm", "restoreParmInsert", "fixture:parm_insert");
 }
 void markAfterSave() {
     $player1.setKey("task_stamp", "changed");
@@ -192,6 +214,7 @@ void verifyRestoreTasks() {
     entity cancelled = sys.getEntity("task_cancel");
     kept.setKey("resume_leaf", "1");
     cancelled.setKey("resume_leaf", "1");
+    thread restoreParmChange(sys.getEntity("task_parm"));
     entity repeated = sys.getEntity("task_repeat");
     while (!repeated.getFloatKey("second_done")) { sys.waitFrame(); }
     sys.wait(0.2);
@@ -209,6 +232,9 @@ def run(q4, title):
     source = SCRIPT.replace("@STAMP@", uuid.uuid4().hex)
     commands = ["developer 1", "timescale 1", "com_skipLoadingContinue 1", "com_loadingContinueAutoAdvance 1",
                 "com_showFPS 1", "com_showLightCount 1"]
+    if title == "jk2" or "jkxWaitForParm(" not in (RUNTIME / "jkx/maps/jk3/yavin1b.script").read_text(
+            encoding="utf-8", errors="replace"):
+        source = "scriptEvent float jkxWaitForParm(float slot);\n" + source
     if title == "jk2":
         commands += ["devmap jk2/pit", "waitMsec 1000", "remove tavion"]
         source = "scriptEvent void jkxWait(float seconds);\n" + source
@@ -230,6 +256,7 @@ def run(q4, title):
         "spawn script_runner name task_direct function restoreDirect",
         "spawn script_runner name task_activator function restoreDirect run_on_activator 1",
         "spawn script_runner name task_interrupter function restoreActivatorInsert run_on_activator 1",
+        "spawn script_runner name task_parm source_script_targetname parm source_parm16 900",
         "spawn script_runner name task_repeat function restoreRepeat count 3",
         "spawn script_runner name task_delay function restoreDelayed delay 3 count 1", "wait 6",
         f"testMission call beginRestoreTasks configs/{script.name}", "trigger task_delay", "trigger task_gone",
@@ -257,6 +284,12 @@ def run(q4, title):
     events = re.findall(r"^RESTORE_TASK (\w+)", log, re.M)
     print(title, events)
     before, _, after = log.partition("RESTORE_TASK restored")
+    # The in-flight GET is saved behind INSERT. Its new duration must be
+    # reread even after recall, without resetting the timestamp on every poll.
+    parm = re.findall(r"^RESTORE_PARM (\w+)", after, re.M)
+    if (re.findall(r"^RESTORE_PARM (\w+)", before, re.M) != ["start", "insert"] or
+            parm != ["return", "change", "done"]):
+        raise RuntimeError(f"{title} incorrect parameter wait after restore: {parm}")
     # A runner may interrupt its own sequence or another runner's activator.
     # The second script outlasts the first deadline in both cases. Both player
     # callbacks must survive removal of their runners and resume in LIFO order.

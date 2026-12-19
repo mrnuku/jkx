@@ -2829,3 +2829,9 @@ Both Pit and Yavin1b passed the repeated recall fixture on 10214394E655, includi
 ### Script-only regeneration
 
 The opening now uses the native linker for script-only refresh, with a single main and checked spawn callbacks. The original actor loop commands are shared with initial conversion. Refresh regenerated 14 Yavin1 callbacks plus four linked student scripts, 32 Yavin1b callbacks and 24 Academy1 callbacks. The Kejim Post and Base script-only refreshes also passed their source and ownership checks. Geometry, grids and AAS were left in place.
+
+### Receiver parameter waits
+
+Both SP CTaskManager::Wait implementations resample a GET while retaining a sampled RANDOM duration. The converter emits a receiver event instead of evaluating a scalar once. The existing interpreter event and saved execution timestamp keep the owner and original deadline basis. Recall restarts the clock. Invalid parameters terminate the translated path. No new save field or MP dispatch. Detached task groups still need independent comparison.
+
+The first Pit save exposed 28 live bytes against a recorded maximum of 20. Both Push paths now account for retained event arguments before saving. Restore validation is unchanged. DLL 73EBB807594B passed jkx_task_restore on Pit and Yavin1b, including saved INSERT, resumed parameter change from 2200 to 500 ms, one completion, nested joins, removal and independent media deadlines. Kejim Post was relinked without altering its map.

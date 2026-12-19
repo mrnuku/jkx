@@ -65,6 +65,7 @@ const idEventDef		EV_Kill( "jkxKill", "ss" );
 const idEventDef		EV_FloatVar( "jkxFloatVar", "sdf", 'd' );
 const idEventDef		EV_GetFloatVar( "jkxGetFloatVar", "s", 'f' );
 const idEventDef		EV_GetWaitParm( "jkxGetWaitParm", "d", 'f' );
+const idEventDef		EV_WaitForParm( "jkxWaitForParm", "d", 'f' );
 const idEventDef		EV_TestFloatVar( "jkxTestFloatVar", "sdf", 'd' );
 const idEventDef		AI_SetActor( "jkxSetActor", "sf", 'd' );
 static const idEventDef EV_LoopSound( "jkxLoopSound", "s", 'd' );
@@ -196,6 +197,7 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_FloatVar, idEntity::Event_FloatVar )
 	EVENT( EV_GetFloatVar, idEntity::Event_GetFloatVar )
 	EVENT( EV_GetWaitParm, idEntity::Event_GetWaitParm )
+	EVENT( EV_WaitForParm, idEntity::Event_WaitForParm )
 	EVENT( EV_TestFloatVar, idEntity::Event_TestFloatVar )
 	EVENT( EV_Affect, idEntity::Event_Affect )
 	EVENT( EV_InsertAffect, idEntity::Event_InsertAffect )
