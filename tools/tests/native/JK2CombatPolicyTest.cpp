@@ -494,6 +494,28 @@ constexpr bool CheckMovementContacts( ) {
 }
 
 static_assert( CheckMovementContacts( ) );
+static_assert( jkx::SolidProbeCount( jkx::gameVariant_t::JK2SP ) == 0 );
+static_assert( jkx::SolidProbeCount( jkx::gameVariant_t::JK3SP ) == 0 );
+static_assert( jkx::SolidProbeCount( jkx::gameVariant_t::JK2MP ) == 27 );
+static_assert( jkx::SolidProbeCount( jkx::gameVariant_t::JK3MP ) == 27 );
+
+constexpr bool CheckProbeOrder( ) {
+	int index = 0;
+	for ( int x = -1; x <= 1; ++x ) {
+		for ( int y = -1; y <= 1; ++y ) {
+			for ( int z = -1; z <= 1; ++z ) {
+				if ( jkx::SolidProbeOffset( index, 0 ) != x || jkx::SolidProbeOffset( index, 1 ) != y ||
+					 jkx::SolidProbeOffset( index, 2 ) != z ) {
+					return false;
+				}
+				++index;
+			}
+		}
+	}
+	return index == 27;
+}
+
+static_assert( CheckProbeOrder( ) );
 static_assert( jkx::HullHeight( false ) == 64 && jkx::ViewHeight( false ) == 60 );
 static_assert( jkx::HullHeight( true ) == 40 && jkx::ViewHeight( true ) == 36 );
 static_assert( jkx::PlayerHalfWidth( jkx::gameVariant_t::JK2MP, 17 ) == 15 );
