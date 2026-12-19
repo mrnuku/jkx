@@ -868,3 +868,7 @@ Academy StandardBotAI (codemp/game/ai_main.c) checks for energy strictly above f
 Both StandardBotAI implementations forget a disconnected revenge target (Outcast ai_main.c 5768, Academy 6199). In JKX 0a4ae8e64 the personality cleanup ran when a bot joined. The native disconnect path from 22159d559 cleared only the Q4 grudge. Calling Reset from the validated disconnect callback also covers a human taking another human's slot. The rule clears matching hate counters and preserves other relationships. Pending chat already contains substituted names. Tactical target handles carry a spawn ID.
 
 OnSpawn clears tactical and route state for a fresh life. The Q4 manager owns slot setup, character release and map-specific navigation and command cleanup (ccc001f65). BotAILoadMap's reset is distinct from ordinary death. The matching and unrelated slot fixture checks are independent of any chosen combat style.
+
+### Reconnecting human slot
+
+On the isolated Outcast loopback, JKX_BOT_FORGET reported slot 2 before the human rejoined. The rejoined player returned to 100 health, no active Speed and 100 energy. A separate native fixture checked that unrelated rivalries survived.
