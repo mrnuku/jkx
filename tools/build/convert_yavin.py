@@ -1051,7 +1051,9 @@ def publish_character_voice(base, run, speaker="rosh"):
                 raise ValueError(f"Changed voice asset {key}")
         # ICARUS numbers samples in traversal order. Rebuild the alternate
         # declarations from both current scripts even when every old file exists.
-        if speaker != "jaden_fmle":
+        # A previous step bank may cover fewer surfaces. Regenerate the
+        # declaration and convert only new samples from the native job list.
+        if speaker not in ("jaden_fmle", "footsteps"):
             return
     keys = (campaign_assets(base, run, "footsteps") if speaker == "footsteps"
             else campaign_assets(base, run, "voice", speaker))

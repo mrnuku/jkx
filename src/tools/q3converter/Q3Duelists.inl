@@ -407,7 +407,7 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 			bindingsBySpeed.Set( bindingKey, binding );
 			if ( !plan ) {
 				idStr bindings;
-				if ( !Actor( binding, mesh, bindings, NULL, &gaits, infantry, armored ) ) {
+				if ( !Actor( assets, binding, mesh, bindings, NULL, &gaits, infantry, armored ) ) {
 					return false;
 				}
 				if ( base ) {

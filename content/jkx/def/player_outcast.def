@@ -34,6 +34,8 @@ entityDef item_binoculars {
 }
 
 entityDef player_outcast_mp {
+	"model" "kyle_mp_model"
+	"snd_footstep_metal" "footstep_clank"
 	"mtr_binoculars" "jk2/optics/binoculars"
 	"snd_binoculars_start" "jkx/jk2/items/binoculars_start"
 	"snd_binoculars_end" "jkx/jk2/items/binoculars_end"

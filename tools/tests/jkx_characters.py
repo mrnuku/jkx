@@ -29,6 +29,30 @@ def check_walk_rig(rig, definition, actor):
             parent = child
 
 
+def check_steps(body, role):
+    cues = {}
+    for name, commands in re.findall(r'^anim (\w+) "[^"]+"\n\{\n([^}]+)\}', body, re.M):
+        steps = [(int(frame), side) for frame, side in re.findall(
+            r"^frame (\d+) (leftfoot|rightfoot|event heavy(?:Left|Right)Foot)$", commands, re.M)]
+        if steps:
+            assert name not in cues, (role, name)
+            cues[name] = steps
+    # 74 authored clips plus the walk/run aliases. Q4 reserves five non-looping
+    # terminal samples, so they cannot be emitted as ordinary frame commands.
+    assert len(cues) == 76 and sum(map(len, cues.values())) == 180 + 4, role
+    left, right = "leftfoot", "rightfoot"
+    heavy_left, heavy_right = "event heavyLeftFoot", "event heavyRightFoot"
+    assert cues["walk"] == cues["BOTH_WALK1"] == [(7, right), (21, left)], role
+    assert cues["BOTH_WALK2"] == [(6, right), (19, left)], role
+    for name in ("run", "BOTH_RUN1", "BOTH_RUN2", "BOTH_RUN_DUAL"):
+        assert cues[name] == [(9, heavy_right), (21, heavy_left)], (role, name)
+    assert cues["BOTH_RUN_STAFF"] == [(4, heavy_right), (11, heavy_left)], role
+    assert cues["BOTH_WALL_RUN_LEFT"] == [(11, left), (18, right), (27, left)], role
+    assert cues["BOTH_WALL_RUN_RIGHT"] == [(10, right), (18, left), (26, right)], role
+    assert cues["BOTH_FORCEWALLRUNFLIP_START"] == [
+        (2, left), (8, right), (12, left), (18, right), (24, left)], role
+
+
 def inventory():
     game = RUNTIME / "jkx"
     kyle = game / "def/kyle_presentation.def"
@@ -37,7 +61,8 @@ def inventory():
             rig = re.findall(r'^"(\w+)" (-?\d+) \(', source.read(12000), re.M)
         check_walk_rig(rig, kyle.read_text(), "kyle")
     shaders = (game / "sound/jk3_steps.sndshd").read_text()
-    for cue in ("stone_step", "stone_run", "water_walk", "water_run", "water_wade_0"):
+    for cue in ("stone_step", "stone_run", "metal_step", "metal_run", "wood_walk", "wood_run",
+                "rug_step", "rug_run", "water_walk", "water_run", "water_wade_0"):
         assert f"jk3/steps/{cue}\n" in shaders
         for variant in range(1, 5):
             sample = f"sound/jk3/step_{cue}{variant}.wav"
@@ -64,11 +89,7 @@ def inventory():
             assert body and f"mesh models/jk3/{name}.md5mesh" in body[1], role
             assert {"ik_pose", "idle", "walk", "run", "death", "FACE_TALK1", "FACE_TALK2",
                     "FACE_TALK3", "FACE_TALK4"} <= set(re.findall(r"^anim (\w+) ", body[1], re.M)), role
-        # Raven's zero-based AEV_FOOTSTEP offsets become one-based Q4 frame commands.
-        for gait, expected in {"WALK1": [7, 21], "WALK2": [6, 19], "RUN2": [9, 21],
-                               "RUN_DUAL": [9, 21], "RUN_STAFF": [4, 11]}.items():
-            commands = re.search(rf'anim BOTH_{gait} "[^"]+"\s*\{{([^}}]+)\}}', definition)
-            assert commands and list(map(int, re.findall(r"frame (\d+) footstep", commands[1]))) == expected, name
+            check_steps(body[1], role)
         for role in (name, f"cin_{name}"):
             assert f"model {role}_model\n" in definition
         for clip in re.findall(r'anim \S+ "([^"]+)"', definition):
@@ -93,7 +114,7 @@ def inventory():
     for path in (game / "def").glob("jk3_*.def"):
         text = path.read_text()
         for role, mesh_path, body in re.findall(
-                r"^model (\w+)\n\{\nmesh (models/jk3/\S+\.md5mesh)\n(.*?)^\}", text, re.M | re.S):
+                r"^model (\w+)\n\{\nmesh (models/jk3/\S+\.md5mesh)\n((?:[^{}]|\{[^{}]*\})*)^\}", text, re.M):
             if role in {"cin_datapad_model", "cin_hilt_model", "cin_scepter_model", "academy_pistol_model"}:
                 continue
             mesh_file = game / mesh_path
@@ -118,6 +139,7 @@ def inventory():
             if role.startswith("cin_"):
                 assert "channel head ( *face )" in body and "anim FACE_TALK1 " in body, role
             if role in {"rosh_penin_model", "academy_reborn_model"}:
+                check_steps(body, role)
                 assert '"terrain_foot_placement" "1"' in text and '"ik_numLegs" "2"' in text, role
             roles.add(role)
             meshes.add(mesh_path)

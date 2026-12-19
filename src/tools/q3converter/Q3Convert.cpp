@@ -16180,15 +16180,12 @@ static bool EnsureKyleGameplayRig( const char *base ) {
 }
 
 // Explicit aliases carry frame events. Point them at the same authored frames on the gameplay hierarchy.
-static bool ReadKyleGameplayClips( const char *base, idDict &clips ) {
-	if ( !EnsureKyleGameplayRig( base ) ) {
-		return false;
-	}
+static bool ReadJK2GameplayClips( const char *stem, idDict &clips, idDict *counts = NULL ) {
+	const idStr source = va( "models/jk2/%s.q3anims", stem );
 	idLexer binding( LEXFL_NOFATALERRORS );
 	idLexer library( LEXFL_NOSTRINGCONCAT | LEXFL_NOFATALERRORS );
 	idToken token;
-	if ( !binding.LoadFile( "models/jk2/kyle_gameplay.q3anims" ) || !binding.ReadToken( &token ) ||
-		 !library.LoadFile( token ) ) {
+	if ( !binding.LoadFile( source ) || !binding.ReadToken( &token ) || !library.LoadFile( token ) ) {
 		return false;
 	}
 	while ( library.ReadToken( &token ) ) {
@@ -16199,10 +16196,18 @@ static bool ReadKyleGameplayClips( const char *base, idDict &clips ) {
 				return false;
 			}
 			clips.Set( clip, path );
+			if ( counts ) {
+				library.ParseInt( ); // First source frame.
+				counts->SetInt( clip, library.ParseInt( ) );
+			}
 		}
 		library.SkipRestOfLine( );
 	}
 	return !library.HadError( ) && clips.GetNumKeyVals( ) > 0;
+}
+
+static bool ReadKyleGameplayClips( const char *base, idDict &clips, idDict *counts = NULL ) {
+	return EnsureKyleGameplayRig( base ) && ReadJK2GameplayClips( "kyle_gameplay", clips, counts );
 }
 
 static const char *const jk2FaceClips[] = { "FACE_TALK1", "FACE_TALK2", "FACE_TALK3", "FACE_TALK4", "FACE_DEAD" };
@@ -16545,8 +16550,7 @@ static void ExportJK2Cinematic3Actors( const char *base ) {
 
 // Raven JK2 cgame/cg_players.cpp loads LOWERSOUNDS relative to the
 // actor's source model. The SDK frame commands are numbered from one.
-static bool ReadJK2FootstepFrames( const char *base, const char *actor, const char *cue, const char *const *sourceClips,
-								   int clipCount, idList<int> *frames ) {
+static bool ReadJK2FootstepFrames( const char *base, const char *actor, const char *cue, idDict &steps ) {
 	const idStr			  metadataPath = va( "models/players/%s/animsounds.cfg", actor );
 	const idStr			  samplePrefix = va( "sound/player/footsteps/%s", cue );
 	assetSet_t			  assets;
@@ -16561,14 +16565,11 @@ static bool ReadJK2FootstepFrames( const char *base, const char *actor, const ch
 		common->Warning( "jkxQ3Convert: cannot read retail movement cues for '%s'", actor );
 		return false;
 	}
-	idList<ravenClip_t> clips;
-	clips.SetNum( clipCount );
-	for ( int i = 0; i < clipCount; ++i ) {
-		if ( !ReadRavenClip( configuration.Ptr( ), configuration.Num( ), sourceClips[ i ], idMath::INT_MAX,
-							 clips[ i ] ) ) {
-			common->Warning( "jkxQ3Convert: invalid source movement clip '%s' for '%s'", sourceClips[ i ], actor );
-			return false;
-		}
+	idList<ravenNamedClip_t> clips;
+	idStr					 invalid;
+	if ( !ReadRavenAnimationTable( configuration.Ptr( ), configuration.Num( ), idMath::INT_MAX, clips, invalid ) ) {
+		common->Warning( "jkxQ3Convert: invalid movement clip '%s' for '%s'", invalid.c_str( ), actor );
+		return false;
 	}
 	metadata.Append( 0 );
 	idLexer lexer;
@@ -16598,14 +16599,6 @@ static bool ReadJK2FootstepFrames( const char *base, const char *actor, const ch
 			closed = true;
 			break;
 		}
-		int index = 0;
-		while ( index < clipCount && token.Icmp( sourceClips[ index ] ) != 0 ) {
-			++index;
-		}
-		if ( index == clipCount ) {
-			lexer.SkipRestOfLine( );
-			continue;
-		}
 		idToken offset;
 		idToken sample;
 		if ( !lexer.ReadTokenOnLine( &offset ) || !lexer.ReadTokenOnLine( &sample ) ) {
@@ -16633,57 +16626,143 @@ static bool ReadJK2FootstepFrames( const char *base, const char *actor, const ch
 		lexer.SkipRestOfLine( );
 		char	  *end	 = NULL;
 		const long frame = strtol( offset.c_str( ), &end, 10 );
-		// Retail zero probability means unconditional. The converted
-		// movement clips use the same four-variant family for each actor.
-		if ( end == offset.c_str( ) || *end != '\0' || frame < 0 || frame >= clips[ index ].count || first != "1" ||
-			 last != "4" || ( probability != "0" && probability != "100" ) || frames[ index ].Num( ) >= 32 ) {
-			common->Warning( "jkxQ3Convert: unsupported retail footstep for '%s' clip '%s'", actor,
-							 sourceClips[ index ] );
+		int		   index = 0;
+		while ( index < clips.Num( ) && clips[ index ].name.Icmp( token ) != 0 ) {
+			++index;
+		}
+		// In Raven's animsounds.cfg a zero probability means unconditional playback.
+		if ( index == clips.Num( ) || end == offset.c_str( ) || *end != '\0' || frame < 0 ||
+			 frame >= clips[ index ].clip.count || first != "1" || last != "4" ||
+			 ( probability != "0" && probability != "100" ) ) {
+			common->Warning( "jkxQ3Convert: unsupported retail footstep for '%s' clip '%s'", actor, token.c_str( ) );
 			return false;
 		}
-		const int nativeFrame = clips[ index ].frameRate < 0 ? clips[ index ].count - int( frame ) : int( frame ) + 1;
-		if ( frames[ index ].FindIndex( nativeFrame ) >= 0 ) {
-			common->Warning( "jkxQ3Convert: duplicate retail footstep for '%s' clip '%s'", actor,
-							 sourceClips[ index ] );
+		const ravenClip_t &clip		   = clips[ index ].clip;
+		const int		   nativeFrame = clip.frameRate < 0 ? clip.count - int( frame ) : int( frame ) + 1;
+		const idStr		   command	   = va( "frame %d footstep\n", nativeFrame );
+		token.ToUpper( );
+		idStr commands = steps.GetString( token );
+		if ( commands.Find( command ) >= 0 || commands.Length( ) >= 1024 ) {
+			common->Warning( "jkxQ3Convert: duplicate or excessive footsteps for '%s' clip '%s'", actor,
+							 token.c_str( ) );
 			return false;
 		}
-		frames[ index ].Append( nativeFrame );
+		commands += command;
+		steps.Set( token, commands );
 	}
 	if ( !closed || lexer.HadError( ) ) {
 		common->Warning( "jkxQ3Convert: unclosed or invalid LOWERSOUNDS in '%s'", metadataPath.c_str( ) );
 		return false;
 	}
-	for ( int i = 0; i < clipCount; ++i ) {
-		if ( frames[ i ].Num( ) == 0 ) {
-			common->Warning( "jkxQ3Convert: missing retail footsteps for '%s' clip '%s'", actor, sourceClips[ i ] );
-			return false;
-		}
-	}
-	return true;
-}
-
-static void AppendJK2FootstepAnimation( idStr &definition, const char *alias, const char *path,
-										const idList<int> &frames, bool syncCycle = false ) {
-	definition += va( "anim %s %s\n{\n", alias, path );
-	if ( syncCycle ) {
-		definition += "sync_cycle\n";
-	}
-	for ( int eventIndex = 0; eventIndex < frames.Num( ); ++eventIndex ) {
-		definition += va( "frame %d footstep\n", frames[ eventIndex ] );
-	}
-	definition += "}\n";
-}
-
-static bool AppendJK2WalkRunFootsteps( const char *base, const char *actor, const char *cue, const char *walk,
-									   const char *run, idStr &definition, bool syncCycle = false ) {
-	const char *const sourceClips[] = { "BOTH_WALK1", "BOTH_RUN1" };
-	idList<int>		  frames[ 2 ];
-	if ( !ReadJK2FootstepFrames( base, actor, cue, sourceClips, 2, frames ) ) {
+	if ( !steps.FindKey( "BOTH_WALK1" ) || !steps.FindKey( "BOTH_RUN1" ) ) {
+		common->Warning( "jkxQ3Convert: missing retail locomotion cues for '%s'", actor );
 		return false;
 	}
-	AppendJK2FootstepAnimation( definition, "walk", va( "models/jk2/%s.md5anim", walk ), frames[ 0 ], syncCycle );
-	AppendJK2FootstepAnimation( definition, "run", va( "models/jk2/%s.md5anim", run ), frames[ 1 ], syncCycle );
 	return true;
+}
+
+static void AppendJK2FootstepAnimation( idStr &definition, const char *alias, const char *path, const char *commands ) {
+	definition += va( "anim %s %s\n", alias, path );
+	if ( commands[ 0 ] ) {
+		definition += "{\n";
+		definition += commands;
+		definition += "}\n";
+	}
+}
+
+// Native AI can request a root-motion alias or the original animation name.
+// Bind both names without replacing the authored movement of either clip.
+static bool AppendJK2FootstepClips( idStr &definition, const idDict &paths, const idDict &steps ) {
+	for ( int i = 0; i < steps.GetNumKeyVals( ); ++i ) {
+		const idKeyValue *entry = steps.GetKeyVal( i );
+		const char		 *path	= paths.GetString( entry->GetKey( ) );
+		if ( !path[ 0 ] ) {
+			common->Warning( "jkxQ3Convert: no animation for footstep clip '%s'", entry->GetKey( ).c_str( ) );
+			return false;
+		}
+		AppendJK2FootstepAnimation( definition, entry->GetKey( ), va( "\"%s\"", path ), entry->GetValue( ) );
+	}
+	return true;
+}
+
+// The same pass handles newly generated and staged declarations. Only the first
+// (gameplay) model owns these footsteps. Leave the IK and equipment decls alone.
+static bool BindJK2ActorFootsteps( const char *base, const char *actor, const char *stem, idStr &definition,
+								   bool duelist = false ) {
+	const bool armored = !idStr::Icmp( actor, "stormtrooper" ) || !idStr::Icmp( actor, "shadowtrooper" );
+	idDict	   steps;
+	idDict	   paths;
+	if ( !ReadJK2FootstepFrames( base, actor, armored ? "clank" : "boot", steps ) ||
+		 !ReadJK2GameplayClips( stem, paths ) ) {
+		return false;
+	}
+	idLexer model( LEXFL_ALLOWPATHNAMES | LEXFL_NOFATALERRORS );
+	idToken token;
+	if ( !model.LoadMemory( definition, definition.Length( ), stem ) || !model.ExpectTokenString( "model" ) ||
+		 !model.ReadToken( &token ) || !model.ExpectTokenString( "{" ) ) {
+		return false;
+	}
+	idStr	  updated;
+	int		  cursor = 0;
+	idStrList existing;
+	while ( model.ReadToken( &token ) ) {
+		if ( token == "}" ) {
+			const int end = model.GetFileOffset( ) - 1;
+			updated.Append( definition.c_str( ) + cursor, end - cursor );
+			for ( int i = 0; i < existing.Num( ); ++i ) {
+				steps.Delete( existing[ i ] );
+			}
+			if ( model.HadError( ) || !AppendJK2FootstepClips( updated, paths, steps ) ) {
+				return false;
+			}
+			updated += definition.c_str( ) + end;
+			definition = updated;
+			return true;
+		}
+		if ( token == "{" ) {
+			if ( !model.SkipBracedSection( false ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( token != "anim" ) {
+			continue;
+		}
+		idToken alias;
+		idToken path;
+		if ( !model.ReadToken( &alias ) || !model.ReadToken( &path ) ) {
+			return false;
+		}
+		idStr source = alias;
+		if ( alias == "walk" ) {
+			source = duelist ? "BOTH_WALK2" : "BOTH_WALK1";
+		} else if ( alias == "run" ) {
+			source = duelist ? "BOTH_RUN2" : "BOTH_RUN1";
+		} else if ( !alias.Icmpn( "death", 5 ) ) {
+			source = idStr( "BOTH_" ) + alias;
+		} else {
+			existing.Append( alias );
+		}
+		const char *commands = steps.GetString( source );
+		if ( !commands[ 0 ] ) {
+			continue;
+		}
+		const int end = model.GetFileOffset( );
+		// Earlier conversions already bound walk/run aliases. Do not duplicate
+		// commands or replace other authored channel flags during an IK refresh.
+		if ( model.CheckTokenString( "{" ) ) {
+			if ( !model.SkipBracedSection( false ) ) {
+				return false;
+			}
+			continue;
+		}
+		updated.Append( definition.c_str( ) + cursor, end - cursor );
+		updated += !idStr::Icmp( actor, "jan" ) ? "\n{\nsync_cycle\n" : "\n{\n";
+		updated += commands;
+		updated += "}";
+		cursor = end;
+	}
+	return false;
 }
 
 static void ExportJK2NpcFootsteps( const char *base ) {
@@ -16766,7 +16845,8 @@ static void ExportJK2JanGameplay( const char *base ) {
 		definition += va( "anim %s models/jk2/%s.md5anim\n", aliases[ i ], stem.c_str( ) );
 	}
 	definition += "}\n";
-	if ( success && PublishWalkIKDefinition( descriptor, definition ) ) {
+	if ( success && BindJK2ActorFootsteps( base, "jan", "jan", definition ) &&
+		 PublishWalkIKDefinition( descriptor, definition ) ) {
 		common->Printf( "jkxQ3Convert: exported JK2 gameplay Jan and authored death clips\n" );
 		return;
 	}
@@ -16797,9 +16877,8 @@ static void ExportJK2JanCrouch( const char *base ) {
 		}
 		definition += va( "anim %s models/jk2/%s.md5anim\n", aliases[ i ], stem.c_str( ) );
 	}
-	const bool footsteps = AppendJK2WalkRunFootsteps( base, "jan", "boot", "jan_walk", "jan_run", definition, true );
 	definition += "}\n";
-	if ( footsteps && owned.Num( ) == 3 && PublishGeneratedFile( output, definition.c_str( ), definition.Length( ) ) ) {
+	if ( owned.Num( ) == 3 && PublishGeneratedFile( output, definition.c_str( ), definition.Length( ) ) ) {
 		common->Printf( "jkxQ3Convert: exported three JK2 Jan crouch clips\n" );
 		return;
 	}
@@ -16828,9 +16907,8 @@ static void ExportJK2JanLift( const char *base ) {
 							"anim crouch_walk models/jk2/jan_crouch_walk.md5anim\n"
 							"anim crouch_walk_backwards models/jk2/jan_crouch_walk_backwards.md5anim\n"
 							"anim BOTH_HEADNOD models/jk2/jan_both_headnod.md5anim\n";
-	const bool footsteps = AppendJK2WalkRunFootsteps( base, "jan", "boot", "jan_walk", "jan_run", definition, true );
 	definition += "}\n";
-	if ( footsteps && owned.Num( ) == 1 && PublishGeneratedFile( output, definition.c_str( ), definition.Length( ) ) ) {
+	if ( owned.Num( ) == 1 && PublishGeneratedFile( output, definition.c_str( ), definition.Length( ) ) ) {
 		if ( DeclManager_RegisterFile( output, DECL_ENTITYDEF ) ) {
 			common->Printf( "jkxQ3Convert: exported the JK2 Jan lift head nod\n" );
 			return;
@@ -17047,9 +17125,8 @@ static bool ExportJK2StormtrooperClips( const char *base, const char *mesh, cons
 		}
 		definitions += va( "anim %s models/jk2/%s.md5anim\n", alias.c_str( ), clipStem.c_str( ) );
 	}
-	const idStr walk = idStr( stem ) + "_walk";
-	const idStr run	 = idStr( stem ) + "_run";
-	return AppendJK2WalkRunFootsteps( base, "stormtrooper", "clank", walk.c_str( ), run.c_str( ), definitions );
+	definitions += va( "anim walk models/jk2/%s_walk.md5anim\nanim run models/jk2/%s_run.md5anim\n", stem, stem );
+	return true;
 }
 
 static void ExportJK2AnatomicalStormtrooper( const char *base ) {
@@ -17070,7 +17147,8 @@ static void ExportJK2AnatomicalStormtrooper( const char *base ) {
 					true );
 	if ( owned.Num( ) > 0 && ExportJK2StormtrooperClips( base, mesh, skeleton, stem, true, owned, definitions ) ) {
 		definitions += "}\n";
-		if ( PublishWalkIKDefinition( output, definitions ) ) {
+		if ( BindJK2ActorFootsteps( base, "stormtrooper", stem, definitions ) &&
+			 PublishWalkIKDefinition( output, definitions ) ) {
 			common->Printf( "jkxQ3Convert: exported unbound anatomical stormtrooper model and all guard clips\n" );
 			return;
 		}
@@ -17339,7 +17417,8 @@ static void ExportJK2ShuttleGuards( const char *base, bool definitionOnly ) {
 					   rifle.joint.c_str( ), double( rifle.offset.x ), double( rifle.offset.y ),
 					   double( rifle.offset.z ), double( rifle.angles.pitch ), double( rifle.angles.yaw ),
 					   double( rifle.angles.roll ), double( muzzle.x ), double( muzzle.y ), double( muzzle.z ) );
-	if ( success && ( definitionOnly || ExportJK2ShuttleGuardVoices( base, owned ) ) &&
+	if ( success && BindJK2ActorFootsteps( base, "stormtrooper", stem, definitions ) &&
+		 ( definitionOnly || ExportJK2ShuttleGuardVoices( base, owned ) ) &&
 		 PublishWalkIKDefinition( output, definitions ) ) {
 		common->Printf( "jkxQ3Convert: exported JK2 shuttle guard skeletal assets and voice cues\n" );
 		return;
@@ -18200,8 +18279,8 @@ static void ExportJK2BaseSecurity( const char *base ) {
 			definitions += "{\nframe 2 ai_attack weapon rhand\n}\n";
 		}
 	}
-	success = success && AppendJK2WalkRunFootsteps( base, "imperial", "boot", "base_security_officer_walk",
-													"base_security_officer_run", definitions );
+	definitions += "anim walk models/jk2/base_security_officer_walk.md5anim\n"
+				   "anim run models/jk2/base_security_officer_run.md5anim\n";
 	const char *const sourceModels[] = { "models/map_objects/kejim/sec_panel.md3", "models/items/key.md3" };
 	const char *const modelStems[]	 = { "base_security_panel", "base_security_key" };
 	for ( int i = 0; i < 2 && success; ++i ) {
@@ -18257,7 +18336,8 @@ static void ExportJK2BaseSecurity( const char *base ) {
 						   "\"inv_name\" \"#str_%d\"\n}\n",
 						   key, 981107 + key );
 	}
-	if ( success && PublishWalkIKDefinition( output, definitions ) ) {
+	if ( success && BindJK2ActorFootsteps( base, "imperial", officerStem, definitions ) &&
+		 PublishWalkIKDefinition( output, definitions ) ) {
 		common->Printf( "jkxQ3Convert: exported JK2 Base security officer, panel and key bundle\n" );
 		return;
 	}
@@ -23292,6 +23372,7 @@ static void ExportJK2Duelist( const char *base, const char *actor, bool definiti
 					  stem.c_str( ), stem.c_str( ), npc.GetInt( "health" ), luke ? 0 : 1, npc.GetInt( "yawSpeed" ),
 					  tavion ? 5 : ( desann ? 4 : 0 ), tavion ? 1 : 0, luke ? "0.25 1 0.25" : "1 0.25 0.20", actor );
 	definition += va( "\"npc_rank\" \"%s\"\n", rank );
+	definition += shadowtrooper ? "\"snd_footstep\" \"footstep_clank\"\n" : "\"snd_footstep\" \"footstep_boot\"\n";
 	// NPC_ParseParms initializes evasion to three and ignores out-of-range entries.
 	const int evasion = npc.GetInt( "evasion", "3" );
 	definition += va( "\"evasion\" \"%d\"\n", evasion >= 1 && evasion <= 5 ? evasion : 3 );
@@ -23403,7 +23484,8 @@ static void ExportJK2Duelist( const char *base, const char *actor, bool definiti
 					  "\"force_grip_level\" \"2\"\n\"force_lightning_level\" \"1\"\n}\n";
 	}
 	const idStr output = idStr( "def/" ) + stem + ".def";
-	if ( success && PublishWalkIKDefinition( output, definition ) ) {
+	if ( success && BindJK2ActorFootsteps( base, npc.GetString( "playerModel" ), stem, definition, true ) &&
+		 PublishWalkIKDefinition( output, definition ) ) {
 		common->Printf( "jkxQ3Convert: exported %s and the retail attack library\n", actor );
 		return;
 	}
@@ -23627,6 +23709,75 @@ static void ExportJK2PlayerSaber( const char *base ) {
 	common->Warning( "jkxQ3Convert: player saber export failed; incomplete owned outputs removed" );
 }
 
+// Outcast MP cg_players.c uses leg animation thresholds instead of SP's
+// actor animsounds.cfg. Names in the Raven enum ranges may have no frames
+// in the shipped animation table. Only bind thresholds the clip can cross.
+static bool AppendJK2MultiplayerFootsteps( idStr &definition, const idDict &paths, const idDict &counts ) {
+	static const char *const forward[] = { "BOTH_WALK1",
+										   "BOTH_WALK2",
+										   "BOTH_WALK3",
+										   "BOTH_WALK4",
+										   "BOTH_WALK5",
+										   "BOTH_WALK6",
+										   "BOTH_WALK7",
+										   "BOTH_WALKTORUN1",
+										   "BOTH_RUN1",
+										   "BOTH_RUN1START",
+										   "BOTH_RUN1STOP",
+										   "BOTH_RUN2",
+										   "BOTH_RUNINJURED1",
+										   "BOTH_STRAFE_LEFT1",
+										   "BOTH_STRAFE_RIGHT1",
+										   "BOTH_RUNSTRAFE_LEFT1",
+										   "BOTH_RUNSTRAFE_RIGHT1",
+										   "BOTH_TURN_LEFT1",
+										   "BOTH_TURN_RIGHT1",
+										   "BOTH_TURNSTAND2",
+										   "BOTH_TURNSTAND3",
+										   "BOTH_TURNSTAND4",
+										   "BOTH_TURNSTAND5",
+										   "BOTH_RUNAWAY1",
+										   "BOTH_WALKBACK1",
+										   "LEGS_WALKBACK1" };
+	static const char *const back[]	   = { "BOTH_WALKBACK2", "BOTH_RUNBACK1", "BOTH_RUNBACK2",
+										   "LEGS_WALKBACK2", "LEGS_RUNBACK1", "LEGS_RUNBACK2" };
+	static const char *const wall[]	   = { "BOTH_WALL_RUN_LEFT", "BOTH_WALL_RUN_RIGHT" };
+	static const char *const flips[]   = { "BOTH_WALL_FLIP_LEFT", "BOTH_WALL_FLIP_RIGHT", "BOTH_WALL_FLIP_BACK1" };
+	idDict					 steps;
+	for ( const char *clip : forward ) {
+		const int count = counts.GetInt( clip );
+		if ( count > 3 ) {
+			steps.Set( clip, count > 18 ? "frame 4 footstep\nframe 19 footstep\n" : "frame 4 footstep\n" );
+		}
+	}
+	for ( const char *clip : back ) {
+		const int count = counts.GetInt( clip );
+		if ( count > 3 ) {
+			steps.Set( clip, count > 9 ? "frame 4 footstep\nframe 10 footstep\n" : "frame 4 footstep\n" );
+		}
+	}
+	for ( const char *clip : wall ) {
+		const int offsets[] = { 2, 8, 12, 16 };
+		idStr	  commands;
+		for ( int offset : offsets ) {
+			if ( counts.GetInt( clip ) > offset ) {
+				commands += va( "frame %d footstep\n", offset + 1 );
+			}
+		}
+		steps.Set( clip, commands );
+	}
+	// The MP client emits wall-run steps, but no steps on Kyle's SP flips.
+	for ( const char *clip : flips ) {
+		steps.Set( clip, "" );
+	}
+	definition += "model kyle_mp_model\n{\ninherit kyle_saber_style_model\n";
+	if ( !AppendJK2FootstepClips( definition, paths, steps ) ) {
+		return false;
+	}
+	definition += "}\n";
+	return true;
+}
+
 static void ExportJK2SaberStyles( const char *base, bool refresh = false ) {
 	const idStr descriptor = "def/saber_styles.def";
 	if ( fileSystem->ReadFile( "def/saber_directions.def", NULL ) <= 0 ) {
@@ -23643,7 +23794,8 @@ static void ExportJK2SaberStyles( const char *base, bool refresh = false ) {
 								  "BOTH_A3_TR_BL", "BOTH_A3_T__B_", "BOTH_A3__L__R", "BOTH_A3__R__L" };
 	idStr			  definition = "model kyle_saber_style_model\n{\ninherit kyle_saber_directional_model\n";
 	idDict			  paths;
-	if ( !ReadKyleGameplayClips( base, paths ) ) {
+	idDict			  counts;
+	if ( !ReadKyleGameplayClips( base, paths, &counts ) ) {
 		return;
 	}
 	for ( const char *clip : clips ) {
@@ -23660,7 +23812,8 @@ static void ExportJK2SaberStyles( const char *base, bool refresh = false ) {
 				  "entityDef damage_saber_2\n{\n\"inherit\" \"damage_saber_1\"\n\"damage\" \"60\"\n}\n"
 				  "entityDef damage_saber_3\n{\n\"inherit\" \"damage_saber_1\"\n\"damage\" \"100\"\n}\n"
 				  "entityDef damage_saber_contact\n{\n\"inherit\" \"damage_saber_1\"\n\"saberNoKill\" \"1\"\n}\n";
-	if ( PublishGeneratedFile( descriptor, definition, definition.Length( ) ) ) {
+	if ( AppendJK2MultiplayerFootsteps( definition, paths, counts ) &&
+		 PublishGeneratedFile( descriptor, definition, definition.Length( ) ) ) {
 		common->Printf( "jkxQ3Convert: exported fourteen authored JK2 medium and strong directional saber clips\n" );
 		return;
 	}
@@ -23686,10 +23839,8 @@ static void ExportJK2KylePresentation( const char *base, bool refresh = false ) 
 		common->Warning( "jkxQ3Convert: export jk2-npc-footsteps before jk2-kyle-presentation" );
 		return;
 	}
-	const char *const stepClips[]	= { "BOTH_WALK1", "BOTH_RUN1", "BOTH_RUN2", "BOTH_WALKBACK1", "BOTH_RUNBACK1" };
-	const int		  stepClipCount = sizeof( stepClips ) / sizeof( stepClips[ 0 ] );
-	idList<int>		  stepFrames[ stepClipCount ];
-	if ( !ReadJK2FootstepFrames( base, "kyle", "boot", stepClips, stepClipCount, stepFrames ) ) {
+	idDict steps;
+	if ( !ReadJK2FootstepFrames( base, "kyle", "boot", steps ) ) {
 		return;
 	}
 	skeletalAttachment_t hand = { "*r_hand", idStr( ), vec3_origin, ang_zero };
@@ -23773,24 +23924,20 @@ static void ExportJK2KylePresentation( const char *base, bool refresh = false ) 
 						   "channel torso ( *lower_lumbar *Motion )\nchannel legs ( *origin -*lower_lumbar -*Motion )\n"
 						   "anim idle \"%s\"\n",
 						   nativeMesh, paths.GetString( "BOTH_STAND1" ) );
-	AppendJK2FootstepAnimation( definition, stepClips[ 0 ], va( "\"%s\"", paths.GetString( "BOTH_WALK1" ) ),
-								stepFrames[ 0 ] );
+	AppendJK2FootstepAnimation( definition, "BOTH_WALK1", va( "\"%s\"", paths.GetString( "BOTH_WALK1" ) ),
+								steps.GetString( "BOTH_WALK1" ) );
+	steps.Delete( "BOTH_WALK1" );
 	for ( const char *clip : clips ) {
 		const char *file = paths.GetString( clip );
 		if ( !file[ 0 ] ) {
 			common->Warning( "jkxQ3Convert: missing Kyle gameplay clip %s", clip );
 			return;
 		}
-		const idStr path	 = va( "\"%s\"", file );
-		int			stepClip = 1;
-		while ( stepClip < stepClipCount && idStr::Cmp( clip, stepClips[ stepClip ] ) != 0 ) {
-			++stepClip;
-		}
-		if ( stepClip < stepClipCount ) {
-			AppendJK2FootstepAnimation( definition, clip, path, stepFrames[ stepClip ] );
-		} else {
-			definition += va( "anim %s %s\n", clip, path.c_str( ) );
-		}
+		AppendJK2FootstepAnimation( definition, clip, va( "\"%s\"", file ), steps.GetString( clip ) );
+		steps.Delete( clip );
+	}
+	if ( !AppendJK2FootstepClips( definition, paths, steps ) ) {
+		return;
 	}
 	char handBinding[ 512 ];
 	idStr::snPrintf( handBinding, sizeof( handBinding ),
@@ -25685,7 +25832,7 @@ static bool ExportBotBody( const char *base, const idDict &entry, idStr &definit
 		models.Append( stem );
 		definitions += va( "model %s_model\n{\ninherit %s\nmesh %s\nchannel torso ( *lower_lumbar "
 						   "*Motion )\nchannel legs ( *origin -*lower_lumbar -*Motion )\n}\n",
-						   stem.c_str( ), academy ? "jaden_model" : "kyle_saber_style_model", mesh.c_str( ) );
+						   stem.c_str( ), academy ? "jaden_model" : "kyle_mp_model", mesh.c_str( ) );
 	}
 	// Team skins share the original player definition and voice profile.
 	if ( teamSkin ) {
@@ -25939,6 +26086,10 @@ static bool ExportBotRoster( const char *base ) {
 	return true;
 }
 
+static const char *const jk2Duelists[] = { "luke",			"tavion",		   "desann",	   "reborn",
+										   "rebornacrobat", "rebornforceuser", "rebornfencer", "rebornboss",
+										   "shadowtrooper", "shadowtrooper2" };
+
 static void ConvertWithNamespace( const idCmdArgs &args ) {
 	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 1 ), outputNamespace.academy ? "jk3-bots" : "jk2-bots" ) ) {
 		if ( !ExportBotRoster( args.Argv( 2 ) ) ) {
@@ -25963,13 +26114,39 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 			ExportJK2DirectionalSaber( args.Argv( 3 ), true );
 			return;
 		}
+		for ( const char *actor : jk2Duelists ) {
+			if ( stem == actor ) {
+				ExportJK2Duelist( args.Argv( 3 ), actor, true, false );
+				return;
+			}
+		}
 		const idStr output = "def/" + stem + ".def";
 		void	   *raw	   = NULL;
 		if ( fileSystem->ReadFile( output, &raw ) > 0 ) {
 			idStr definition( static_cast<const char *>( raw ) );
 			fileSystem->FreeFile( raw );
-			if ( definition.Find( "anim ik_pose " ) < 0 ) {
+			if ( stem == "jk2mp_models" || stem == "jk2mp_team_models" ) {
+				definition.Replace( "inherit kyle_saber_style_model\n", "inherit kyle_mp_model\n" );
+				PublishGeneratedFile( output, definition, definition.Length( ) );
+				return;
+			}
+			const bool jan		  = stem == "jan_gameplay_media";
+			const bool officer	  = stem == "base_security";
+			const bool anatomical = stem == "stormtrooper_af_model";
+			const bool guards	  = stem == "shuttle_guards";
+			const bool footsteps  = jan || officer || anatomical || guards;
+			if ( footsteps ) {
+				const char *actor = jan ? "jan" : officer ? "imperial" : "stormtrooper";
+				const char *mesh  = officer ? "base_security_officer" : anatomical ? "stormtrooper_af" : actor;
+				if ( !BindJK2ActorFootsteps( args.Argv( 3 ), actor, mesh, definition ) ) {
+					common->Warning( "jkxQ3Convert: could not refresh footsteps for %s", stem.c_str( ) );
+					return;
+				}
+			}
+			if ( !guards && definition.Find( "anim ik_pose " ) < 0 ) {
 				PublishWalkIKDefinition( output, definition );
+			} else if ( footsteps ) {
+				PublishGeneratedFile( output, definition, definition.Length( ) );
 			}
 		}
 		return;
@@ -26065,10 +26242,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 	}
 	if ( args.Argc( ) == 3 || ( args.Argc( ) == 4 && ( idStr::Icmp( args.Argv( 3 ), "--definition-only" ) == 0 ||
 													   idStr::Icmp( args.Argv( 3 ), "--mesh-only" ) == 0 ) ) ) {
-		const char *actors[] = { "luke",		  "tavion",			 "desann",		 "reborn",
-								 "rebornacrobat", "rebornforceuser", "rebornfencer", "rebornboss",
-								 "shadowtrooper", "shadowtrooper2" };
-		for ( const char *actor : actors ) {
+		for ( const char *actor : jk2Duelists ) {
 			if ( idStr::Icmp( args.Argv( 1 ), va( "jk2-%s", actor ) ) == 0 ) {
 				ExportJK2Duelist( args.Argv( 2 ), actor,
 								  args.Argc( ) == 4 && !idStr::Icmp( args.Argv( 3 ), "--definition-only" ),
