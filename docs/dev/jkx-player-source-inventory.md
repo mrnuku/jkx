@@ -1818,3 +1818,9 @@ On FFA2 with E8E8500C4949, the server and client accepted move 122 at 22864 ms, 
 Outcast campaign profiles now bind animsounds.cfg cues to their own clips and aliases. Outcast MP uses its independent gait thresholds and Kyle model parent. Academy humanoids use the animation library's signed frame counts and sided contacts instead of the former walk/run subset. The first conversion change covers 180 of 185 authored steps plus walk/run aliases. Five contacts on closing samples need a native one-shot check. The Howler sound table supplies 24 cues. Generic SOUNDCHAN and effect events remain separate from this result.
 
 The follow-up admits sided commands on the final sample of a single imported animation only after the bound library confirms a one-shot. Native loop frames and unbound clips remain ineligible. Release 4214B2FE3309 passed the native one-shot timing checks at 640, 656 and 704 ms, including no wrap after the final contact. The declaration audit now reads past nested animation command braces.
+
+### Multiplayer torso release
+
+Both multiplayer titles drive the torso from the accepted shot cue, including the separate detpack release. Academy melee continues to use its authoritative punch deadline. Replayed commands cannot create another body request. Respawn, spectator and veto paths clear the pending shot. No packet fields changed.
+
+The initial rocket check failed before the client connected. The server rejected Outcast BOTH_RUNBACK1 frame 10 of 10. This requires a separate animation library correction before shot qualification.

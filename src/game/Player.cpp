@@ -6269,6 +6269,28 @@ void idPlayer::UpdateConditions( void ) {
  	pfl.dead	= ( health <= 0 );
 }
 
+void idPlayer::StartBodyShot( ) {
+	if ( !spawnArgs.GetBool( "player_body" ) ) {
+		return;
+	}
+	if ( gameLocal.isMultiplayer ) {
+		// PM_Weapon starts the attack on release. Use the same accepted cue as
+		// the view weapon, never a replayed command or a held charge button.
+		if ( !IsType( jkxMultiplayerPlayer::Type ) || !gameLocal.isNewFrame || spectating || health <= 0 ) {
+			return;
+		}
+		// Academy punches already carry a server deadline in ReceivePunch.
+		// Stamping their receipt here would restart a corrected punch.
+		if ( jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_MELEE ) {
+			return;
+		}
+	} else if ( !IsJK2ForceWorld( ) ) {
+		return;
+	}
+	spawnArgs.SetInt( "body_shot_time", gameLocal.time );
+	spawnArgs.SetInt( "body_shot_weapon", currentWeapon );
+}
+
 /*
 ==================
 idPlayer::WeaponFireFeedback
@@ -6284,10 +6306,7 @@ void idPlayer::WeaponFireFeedback( const idDict *weaponDef ) {
 
 	// play the fire animation
 	pfl.weaponFired = true;
-	if ( IsJK2ForceWorld( ) && spawnArgs.GetBool( "player_body" ) ) {
-		spawnArgs.SetInt( "body_shot_time", gameLocal.time );
-		spawnArgs.SetInt( "body_shot_weapon", currentWeapon );
-	}
+	StartBodyShot( );
 
 	// Bias the intent direction more heavily due to firing
 	BiasIntentDir( viewAxis[0]*100.0f, 1.0f );

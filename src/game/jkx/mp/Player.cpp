@@ -356,8 +356,17 @@ void jkxMultiplayerPlayer::Spawn( ) {
 	}
 }
 
+// The accepted shot drives a short attack and then a longer ready pose.
+// Neither belongs to the next life, even if it starts on the same weapon.
+static void ClearBodyShot( idDict &args ) {
+	args.Delete( "body_shot_time" );
+	args.Delete( "body_shot_weapon" );
+	args.Delete( "body_pose_shot" );
+}
+
 void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &angles ) {
 	CancelEvents( &EV_FallingToDeath );
+	ClearBodyShot( spawnArgs );
 	predictedBolts.Clear( );
 	teamPowerReady = 0;
 	if ( shockDeadline ) {
@@ -675,6 +684,9 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		jkx::ReadSabersJK3MP( *this, msg );
 	}
 	predicted.Read( msg );
+	if ( life != predicted.life || health <= 0 || spectating || ( IsLocalClient( ) && predicted.rejected.attack ) ) {
+		ClearBodyShot( spawnArgs );
+	}
 	if ( d_predictionLog.GetBool( ) && life != predicted.life &&
 		 gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
 		idStr levels;

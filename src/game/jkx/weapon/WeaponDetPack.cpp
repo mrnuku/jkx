@@ -27,6 +27,8 @@ void jkxWeaponDetPack::PresentRemoteShot( bool altFire ) {
 	weaponPresentation.Fired( *owner, spawnArgs, true, owner->GetEyePosition( ), owner->viewAngles.ToMat3( ),
 							  pm_thirdPerson.GetBool( ) ? 0 : owner->entityNumber + 1 );
 	if ( gameLocal.isMultiplayer ) {
+		// Detonation has no projectile release to run WeaponFireFeedback.
+		owner->StartBodyShot( );
 		PlayShot( true );
 	} else {
 		PlayAnim( ANIMCHANNEL_ALL, "altfire", 0 );

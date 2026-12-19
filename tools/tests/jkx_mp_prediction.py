@@ -37,6 +37,20 @@ def store_pickups():
     return {name: models[name] for name in STORES}
 
 
+def check_body_shots(data, player, weapons, scoped=False):
+    # A weapon view-model cue does not establish a third-person torso attack.
+    # Check the animator after admission and reject restarts on replay.
+    events = re.findall(rf"JKX_BODY_SHOT slot={player} time=(\d+) weapon=(\d+) torso=(\S+) legs=(\S+)", data)
+    attacks = {0: "BOTH_ATTACK2", 9: "BOTH_THERMAL_THROW"}
+    if scoped:
+        attacks[3] = "BOTH_ATTACK4"
+    expected = [(weapon, attacks.get(weapon, "BOTH_ATTACK3")) for weapon in weapons]
+    actual = [(int(weapon), torso) for _, weapon, torso, _ in events]
+    if actual != expected or len({time for time, *_ in events}) != len(events) or any(
+            torso == legs for _, _, torso, legs in events):
+        raise RuntimeError(f"Incorrect multiplayer body attacks on slot {player}: {events}, expected {expected}")
+
+
 def check_stores(log, path):
     server = log.read_text(errors="replace")
     rows = re.findall(r"JKX_RESERVE slot=0 item=(\w+) before=(\d+) after=(\d+) owned=(\d)", server)
@@ -61,6 +75,7 @@ def check_stores(log, path):
         release = re.findall(r"JKX_SHOT slot=0 frame=\d+ weapon=6 alt=1 cost=6 remaining=(\d+)", data)
         if drains != ["184", "181", "178"] or release != ["172"]:
             raise RuntimeError(f"DEMP2 charge mismatch in {record} {drains} {release}")
+        check_body_shots(data, 0, [3, 6, 6, 8, 8, 10, 9, 9])
         print(record.parents[2].name, shots, drains, release)
 
 
@@ -314,6 +329,7 @@ def check_deployment(log, path, observer):
         print(trace.parents[2].name, shots, "launches", len(launches), "remote", remote, "cues", feedback)
         if shots != ([] if trace == observer else weapons) or feedback != cues:
             raise RuntimeError(f"Incorrect ammo or presentation on {trace}")
+        check_body_shots(data, slot, [9, 9, 11, 11, 10, 10])
         if trace == log:
             if [s for s, _ in launches] != [s for s, _, _ in weapons] or len(set(k for _, k in launches)) != 5:
                 raise RuntimeError("Incorrect server projectile identities")
@@ -350,6 +366,8 @@ def check_rocket(server, held, released, observer, duration):
             raise RuntimeError(f"Rocket guidance {result}, held {elapsed} ms")
     if len(re.findall(pose, observer)) != 1 or "JKX_ROCKET_RELEASE " in held + released + observer:
         raise RuntimeError(f"Incorrect remote presentation or guidance {re.findall(pose, observer)}")
+    for data in (server, held + released, observer):
+        check_body_shots(data, 1, [8])
     aim = r"JKX_ROCKET_AIM slot=1 hit=0 eligible=1 start=\(([^)]+)\)"
     starts = set(re.findall(aim, server))
     if len(starts) != 1 or set(re.findall(aim, held)) != starts:
@@ -405,6 +423,7 @@ def check_arsenal(log, path):
         # Bryar owns its firing animation outside jkxWeapon::FireShot's pose trace.
         if poses != [(frame, s, a, "0") for frame, s, a, _, _ in shots if s != "0"]:
             raise RuntimeError(f"Incorrect firing poses {poses}")
+        check_body_shots(data, 0, [slot for slot, *_ in ARSENAL])
 
 
 def check_input_rejection(authority, local):
@@ -3601,6 +3620,7 @@ def run(args):
                 if len(shots) != 1 or shots[0][1:] != ("1", "6") or len(drains) != 2 or not all(
                         "JKX_DRAIN slot=0 weapon=3" in part for part in drains):
                     raise RuntimeError(f"Expected charged shot and movement cancellation on {trace}")
+                check_body_shots(data, 0, [3], scoped=True)
             return
         if args.rocket:
             local = path.read_text(errors="replace")
