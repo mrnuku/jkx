@@ -1,16 +1,26 @@
 const char *jkx::SelectedForcePower( const idPlayer &player ) {
-	// Explicit console edits take precedence over a restored campaign selection.
-	if ( !gameLocal.isMultiplayer && !selectedForcePower.IsModified( ) ) {
-		return player.spawnArgs.GetString( "force_selection", selectedForcePower.GetString( ) );
+	if ( gameLocal.CampaignTitle( ) == TITLE_UNSET ) {
+		return selectedForcePower.GetString( );
 	}
-	return selectedForcePower.GetString( );
+
+	// Explicit console edits take precedence over a restored campaign selection.
+	const char *selection = selectedForcePower.IsModified( )
+								? selectedForcePower.GetString( )
+								: player.spawnArgs.GetString( "force_selection", selectedForcePower.GetString( ) );
+	if ( CampaignBinding( player, selection ) >= 0 ) {
+		return selection;
+	}
+
+	// Raven's CG_GameStateReceived starts on index FP_HEAL (zero) in showPowers.
+	// Academy puts Absorb there. Never rewrite a different title's archived binding.
+	return AcademyForce( player ) ? "absorb" : "heal";
 }
 
 void jkx::StoreCampaignSelectors( idPlayer &player ) {
 	// Raven's CG_WriteTheEvilCGHackStuff saves FPSL and IVSL, not the HUD timers.
 	// Use the saved player dictionary, not the loadout copied to the next level.
 	if ( selectedForcePower.IsModified( ) || !player.spawnArgs.FindKey( "force_selection" ) ) {
-		player.spawnArgs.Set( "force_selection", selectedForcePower.GetString( ) );
+		player.spawnArgs.Set( "force_selection", SelectedForcePower( player ) );
 	}
 	player.spawnArgs.SetInt( "inventory_selection", player.classicSelector.item );
 }

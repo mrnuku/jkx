@@ -6360,3 +6360,11 @@ The Academy actor voice plan includes Kyle and boss Kyle from 3ad671f9e. Its wea
 The generic humanoid bank has 312 SOUNDCHAN records. Of these, 78 fixed samples and 45 actor-relative voices were already handled. BOTH_VICTORY_STAFF and BOTH_VICTORY_STRONG use a fixed CHAN_WEAPON impact at offsets 31 and 14. They now dispatch on upper frames 32 and 15 through the weapon emitter, with no contact or damage implied. The assignments retain prior frame-command ordinals.
 
 OpenJK NPC_stats.cpp distinguishes 145 saberhup and 30 spin events from fixed samples, unlike the d71d53e source copy. Nine catch events and three Tusken swings already have gameplay owners. The conversion check does not establish exact swing timing, automatic taunt selection or blade effect placement.
+
+### Cross-title client reset
+
+CG_GameStateReceived sets the selection to FP_HEAL, index zero in the local showPowers array in both SP releases and OpenJK. That index means Heal in Outcast and Absorb in Academy. JKX preserves explicit valid bindings and saved campaign selections from 49945b075. It now resolves an invalid power for display and save against the receiving actor without changing userinfo. Campaign startup and teardown own map media. idPlayer::Init clears the selector clocks, inventory cursor and current weapon before granting the new loadout.
+
+On 474FF51E42E3 the first transition fixture cycled before its script granted items. Waiting for the grant before issuing input reproduced an active Pull selection, inventory item 4, both HUD clocks and two indefinite holds. Invalid input resolved to Absorb on Yavin1b. Pit arrived with the saber, both clocks and holds zero and Heal selected while the console retained Sight. Pit2 kept a valid Push binding. Both selector save/load cases passed independently.
+
+The first impact inventory missed duelist_reborn_new_model because character-bindings imports shared gait clips only. Running duelist-profiles after refreshing the six families and campaign casts brought all 114 roles, 55 meshes and 1448 compatible clips through the character fixture.
