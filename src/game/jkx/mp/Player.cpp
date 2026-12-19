@@ -417,6 +417,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	predicted.sentryDeployed  = deployedSentry.GetEntity( ) != NULL;
 	spawnArgs.SetBool( "binoculars_active", false );
 	localSequence			  = 0;
+	nextGestureRequest		  = 0;
 	dangerTime				  = 0;
 	wasHidden				  = false;
 	saberLaunchTime			  = -1;
@@ -900,6 +901,9 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 				static_cast<jkxWeaponBryar *>( weapon )->ReconcileCharge( chargeStart, processedCommandTime );
 			}
 		}
+	}
+	if ( life != predicted.life ) {
+		nextGestureRequest = 0;
 	}
 	if ( life != predicted.life || localSequence < predicted.impulseSequence ) {
 		localSequence = predicted.impulseSequence;
@@ -1563,6 +1567,14 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 		cmd.forwardmove = 0;
 		cmd.rightmove	= 0;
 		cmd.upmove		= 0;
+	}
+	// A held key belongs to the local player. Do not retry on prediction
+	// replay or issue requests for a followed player or a server bot.
+	if ( entityNumber == gameLocal.localClientNum && GetGameTitle( ) == jkx::GAME_JK2 &&
+		 jkx::HeldGestureJK2MP( ( cmd.flags & UCF_GESTURE ) != 0, gameLocal.isNewFrame, gameLocal.time,
+								predicted.handUntil, nextGestureRequest ) ) {
+		nextGestureRequest = gameLocal.time + RELIABLE_FLOOD_EMOTE_DELAY;
+		RequestTaunt( jkx::TAUNT_TAUNT );
 	}
 	UpdateTaunt( cmd );
 	RunHeldPowers( cmd );
@@ -2547,6 +2559,9 @@ void jkxMultiplayerPlayer::RequestTaunt( jkx::taunt_t taunt ) {
 }
 
 bool jkxMultiplayerPlayer::FullBodyTaunt( const char *clip ) {
+	if ( clip && !idStr::Cmp( clip, "BOTH_MEDITATE_END" ) ) {
+		return true;
+	}
 	const idPhysics_Player &physics = *static_cast<idPhysics_Player *>( GetPlayerPhysics( ) );
 	return clip && GetGameTitle( ) == jkx::GAME_JK3 && jkx::TauntNumberMP( predicted.hand ) >= 0 &&
 		   idStr::Cmp( clip, "BOTH_ENGAGETAUNT" ) && physics.HasWalkableSupport( ) &&
@@ -2554,24 +2569,37 @@ bool jkxMultiplayerPlayer::FullBodyTaunt( const char *clip ) {
 }
 
 void jkxMultiplayerPlayer::UpdateTaunt( usercmd_t &cmd ) {
-	if ( jkx::TauntNumberMP( predicted.hand ) < 0 || predicted.handUntil <= gameLocal.time ) {
+	const int  now	   = gameLocal.time;
+	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
+	if ( !academy || predicted.handUntil <= now ) {
 		return;
 	}
-	if ( FullBodyTaunt( ForceHandPose( ) ) ) {
-		// Raven PmoveSingle allows attacks, powers and jump/duck to interrupt.
-		// Forward or sideways movement alone must not slide the pose.
-		if ( cmd.upmove || ( cmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM | BUTTON_FORCE | BUTTON_FORCE_GRIP |
-											 BUTTON_FORCE_LIGHTNING ) ) ) {
-			predicted.hand		= jkx::handExtend_t::None;
-			predicted.handUntil = 0;
+	const int interrupt = BUTTON_ATTACK | BUTTON_ZOOM | BUTTON_FORCE | BUTTON_FORCE_GRIP | BUTTON_FORCE_LIGHTNING;
+	if ( !jkx::MeditationExitMP( academy, predicted.hand, predicted.handUntil, now ) ) {
+		if ( jkx::TauntNumberMP( predicted.hand ) < 0 || !FullBodyTaunt( ForceHandPose( ) ) ) {
 			return;
 		}
-		if ( predicted.hand == jkx::handExtend_t::Meditate ) {
-			predicted.handUntil = gameLocal.time + 100;
+		// Raven PmoveSingle allows attacks, powers and jump/duck to interrupt.
+		// Forward or sideways movement alone must not slide the pose.
+		if ( cmd.upmove || ( cmd.buttons & interrupt ) ) {
+			const int duration = predicted.hand == jkx::handExtend_t::Meditate
+									 ? jkx::NominalAnimLength( animator, animator.GetAnim( "BOTH_MEDITATE_END" ) )
+									 : 0;
+			jkx::InterruptTauntMP( predicted.hand, predicted.handUntil, now, duration );
+			if ( !predicted.handUntil ) {
+				return;
+			}
+		} else if ( predicted.hand == jkx::handExtend_t::Meditate ) {
+			predicted.handUntil = now + 100;
 		}
-		cmd.forwardmove = 0;
-		cmd.rightmove	= 0;
 	}
+	// BOTH_MEDITATE_END cannot itself be interrupted. Keep the native
+	// scoreboard, chat and other interface inputs independent of the hold.
+	cmd.forwardmove = 0;
+	cmd.rightmove	= 0;
+	cmd.upmove		= 0;
+	cmd.buttons &= ~interrupt;
+	usercmd.buttons &= ~interrupt;
 }
 
 int jkxMultiplayerPlayer::GestureTime( ) const {
@@ -2596,6 +2624,9 @@ const char *jkxMultiplayerPlayer::ForceHandPose( ) const {
 	}
 	if ( predicted.handUntil < now || ( predicted.handUntil == now && !jkx::KnockedDown( predicted.hand ) ) ) {
 		return NULL;
+	}
+	if ( jkx::MeditationExitMP( GetGameTitle( ) == jkx::GAME_JK3, predicted.hand, predicted.handUntil, now ) ) {
+		return "BOTH_MEDITATE_END";
 	}
 	const int taunt = jkx::TauntNumberMP( predicted.hand );
 	if ( taunt >= 0 ) {

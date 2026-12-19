@@ -632,6 +632,12 @@ static_assert( jkx::AdmitTauntMP( true, jkx::TAUNT_MEDITATE, true, false, false 
 static_assert( !jkx::AdmitTauntMP( true, jkx::TAUNT_GLOAT, true, false, true ) );
 static_assert( jkx::AdmitTauntMP( true, jkx::TAUNT_FLOURISH, true, false, false ) );
 
+static_assert( jkx::HeldGestureJK2MP( true, true, 1000, 1000, 500 ) );
+static_assert( !jkx::HeldGestureJK2MP( true, true, 999, 1000, 500 ) );
+static_assert( !jkx::HeldGestureJK2MP( true, true, 999, 500, 1000 ) );
+static_assert( !jkx::HeldGestureJK2MP( false, true, 1000, 1000, 500 ) );
+static_assert( !jkx::HeldGestureJK2MP( true, false, 1000, 1000, 500 ) );
+
 constexpr bool TauntSnapshotMP( ) {
 	for ( int i = jkx::TAUNT_TAUNT; i <= jkx::TAUNT_GLOAT; ++i ) {
 		const int				hand	 = int( jkx::TauntHandMP( static_cast<jkx::taunt_t>( i ) ) );
@@ -645,6 +651,27 @@ constexpr bool TauntSnapshotMP( ) {
 	return true;
 }
 
+constexpr bool MeditationExitFixtureMP( ) {
+	jkx::handExtend_t hand	= jkx::handExtend_t::Meditate;
+	int				  until = 1100;
+	// Eleven frames at 20 Hz. Both channels remain held until the final interval ends.
+	jkx::InterruptTauntMP( hand, until, 1000, 550 );
+	if ( hand != jkx::handExtend_t::None || until != 1550 || !jkx::MeditationExitMP( true, hand, until, 1549 ) ||
+		 jkx::MeditationExitMP( true, hand, until, 1550 ) || jkx::MeditationExitMP( false, hand, until, 1000 ) ||
+		 jkx::MeditationExitMP( true, jkx::handExtend_t::Knockdown, until, 1000 ) ) {
+		return false;
+	}
+	hand = jkx::handExtend_t::Bow;
+	jkx::InterruptTauntMP( hand, until, 1000, 550 );
+	if ( until || hand != jkx::handExtend_t::None ) {
+		return false;
+	}
+	hand = jkx::handExtend_t::Meditate;
+	jkx::InterruptTauntMP( hand, until, 1000, 0 );
+	return !jkx::MeditationExitMP( true, hand, until, 1000 ) && until == 0;
+}
+
+static_assert( MeditationExitFixtureMP( ) );
 static_assert( TauntSnapshotMP( ) );
 static_assert( jkx::TauntNumberMP( jkx::handExtend_t::ForceGetup ) == -1 );
 static_assert( jkx::TauntNumberMP( jkx::handExtend_t::CounterPush ) == -1 );

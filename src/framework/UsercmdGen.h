@@ -116,6 +116,8 @@ const int IMPULSE_100			= 100;			// buy menu impulse range
 const int IMPULSE_127			= 127;			// buy menu impulse range
 
 // usercmd_t->flags
+// Held local controls. WriteUserCmdDelta omits flags; MP uses the native emote request.
+const int UCF_GESTURE			= BIT( 2 );
 const int UCF_SABER_BLOCK		= BIT( 1 );
 const int UCF_IMPULSE_SEQUENCE	= 0x0001;		// toggled every time an impulse command is sent
 
