@@ -227,6 +227,12 @@ static_assert( jkx::LevitationBalance( 0 ) == 0 && jkx::LevitationBalance( 9 ) =
 static_assert( jkx::LevitationBalance( 10 ) == 0 && jkx::LevitationBalance( 11 ) == 1 );
 static_assert( jkx::LevitationBalance( 50, 20 ) == 30 && jkx::LevitationBalance( 50, 0 ) == 40 );
 #include "../../../src/game/jkx/sp/MovementSpeed.h"
+#include "../../../src/game/jkx/jk3sp/Grab.h"
+
+static_assert( jkx::BodyDragAction( 12.0f ) == jkx::DRAG_HOLD );
+static_assert( jkx::BodyDragAction( 12.01f ) == jkx::DRAG_PULL );
+static_assert( jkx::BodyDragAction( 64.0f ) == jkx::DRAG_PULL );
+static_assert( jkx::BodyDragAction( 64.01f ) == jkx::DRAG_RELEASE );
 #include "../../../src/game/jkx/movement/Gait.h"
 #include "../../../src/game/jkx/movement/Movement.h"
 #include "../../../src/game/jkx/sp/Roll.h"
@@ -407,6 +413,8 @@ int main( ) {
 	if ( jkx::ClientAlterSpeed( 7, jkx::AcademyAttack( jkx::LS_STAFF_SOULCAL ), false, true, true, true, true, false,
 								1.0f, true ) != 84 ||
 		 jkx::ClientAlterSpeed( 0, false, false, false, true, true, true, false, 1.0f, true ) != 140 ||
+		 jkx::ClientAlterSpeed( 3, true, true, true, false, true, true, false, 0.5f, false, true ) != 75 ||
+		 jkx::ClientAlterSpeed( 3, true, true, true, true, true, true, false, 0.5f, true, true ) != 42 ||
 		 jkx::ClientAlterSpeed( 0, false, true, false, false, true, true ) != 125 ||
 		 jkx::ClientAlterSpeed( 6, true, false, true, true, true, true ) != 112 ||
 		 jkx::ClientAlterSpeed( 7, false, false, true, false, true, true ) != 212 ||
@@ -586,6 +594,18 @@ int main( ) {
 		} );
 	if ( strcmp( clip, "BOTH_GETUP1" ) || recoveryDraws ) {
 		return 48;
+	}
+	if ( jkx::KnockdownInputJK3( "BOTH_KNOCKDOWN2", 2, 0, 0 ) != jkx::knockdownInput_t::Locked ||
+		 jkx::KnockdownInputJK3( "BOTH_RELEASED", 4, 4, 800 ) != jkx::knockdownInput_t::Locked ||
+		 jkx::KnockdownInputJK3( "BOTH_PLAYER_PA_3_FLY", 2, 2, 300 ) != jkx::knockdownInput_t::Free ||
+		 jkx::KnockdownInputJK3( "BOTH_PLAYER_PA_3_FLY", 2, 2, 299 ) != jkx::knockdownInput_t::Locked ||
+		 jkx::KnockdownInputJK3( "BOTH_LK_DL_ST_T_SB_1_L", 5, 5, 550 ) != jkx::knockdownInput_t::Free ||
+		 jkx::KnockdownInputJK3( "BOTH_LK_DL_ST_T_SB_1_L", 5, 5, 549 ) != jkx::knockdownInput_t::Locked ||
+		 jkx::KnockdownInputJK3( "BOTH_GETUP_CROUCH_B1", 0, 0, 1 ) != jkx::knockdownInput_t::Locked ||
+		 jkx::KnockdownInputJK3( "BOTH_GETUP1", 0, 0, 0 ) != jkx::knockdownInput_t::Free ||
+		 jkx::KnockdownInputJK3( "BOTH_FORCE_GETUP_F1", 0, 0, 700 ) != jkx::knockdownInput_t::TurnOnly ||
+		 jkx::KnockdownInputJK3( "BOTH_GETUP_BROLL_L", 0, 0, 1 ) != jkx::knockdownInput_t::TurnOnly ) {
+		return 148;
 	}
 	if ( jkx::RollGetupJK3( 2, 1, 0, 0 ) || jkx::RollGetupJK3( 3, 0, 0, 3 ) ||
 		 strcmp( jkx::RollGetupJK3( 2, 1, -1, 0 ), "BOTH_GETUP_BROLL_F" ) ||

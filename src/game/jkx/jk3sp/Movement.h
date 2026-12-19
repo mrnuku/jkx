@@ -5,6 +5,31 @@
 
 // Academy SP PM_CheckJump, PM_SaberAttackForMovement and G_TryingCartwheel.
 namespace jkx {
+enum class knockdownInput_t {
+	Free,
+	TurnOnly,
+	Locked
+};
+
+// PM_InKnockDown and PM_AdjustAnglesForKnockdown. A Force getup includes
+// lateral rolls even at levitation rank zero. It restores turning, not attacks.
+inline knockdownInput_t KnockdownInputJK3( const char *clip, int fall, int special, int remaining ) {
+	if ( fall ) {
+		if ( ( special == 2 && remaining >= 300 ) || ( special == 5 && remaining >= 550 ) ) {
+			return knockdownInput_t::Free;
+		}
+		return knockdownInput_t::Locked;
+	}
+	if ( remaining <= 0 ) {
+		return knockdownInput_t::Free;
+	}
+	if ( strstr( clip, "BOTH_FORCE_GETUP_" ) == clip || strstr( clip, "BOTH_GETUP_BROLL_" ) == clip ||
+		 strstr( clip, "BOTH_GETUP_FROLL_" ) == clip ) {
+		return knockdownInput_t::TurnOnly;
+	}
+	return strstr( clip, "BOTH_GETUP" ) == clip ? knockdownInput_t::Locked : knockdownInput_t::Free;
+}
+
 // PM_CheckRollGetup tests lateral intent first for eligibility, then
 // gives the forward axis precedence even on a diagonal at rank zero.
 constexpr const char *RollGetupJK3( int fall, int forward, int right, int levitation ) {
