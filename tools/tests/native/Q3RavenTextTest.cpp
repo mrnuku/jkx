@@ -121,9 +121,14 @@ void TestRavenClip( ) {
 			   !jkx::TerminalFootstepCandidate( "models/jk3/anims/human/miss.md5anim", 2, 14 ) &&
 			   !jkx::TerminalFootstepCandidate( "models/jk3/anims/human/hold.md5anim", 1, 1 ) &&
 			   jkx::ValidTerminalCommands( 1, -1 ) && !jkx::ValidTerminalCommands( 1, -2 ) &&
-			   !jkx::ValidTerminalCommands( 1, 0 ) && !jkx::ValidTerminalCommands( 1, 4 ) &&
+			   jkx::ValidTerminalCommands( 1, 0 ) && jkx::ValidTerminalCommands( 1, 4 ) &&
 			   jkx::ValidTerminalCommands( 0, -2 ),
-		   "Only a bound one-shot clip may carry a final foot contact" );
+		   "Only a bound Raven clip may carry a final foot contact" );
+	// Outcast MP BOTH_RUNBACK1 crosses the second step on sample 10 of 10.
+	jkx::SampleLibraryAnim( 450, 10, 20, 0, -1, sample );
+	Check( sample.frame1 == 9 && sample.frame2 == 0, "Backward running lost its final contact" );
+	jkx::SampleLibraryAnim( 500, 10, 20, 0, -1, sample );
+	Check( sample.frame1 == 0, "Backward running repeated its final contact" );
 	// BOTH_KYLE_MISS has a left foot contact on its fourteenth and final sample.
 	jkx::SampleLibraryAnim( 640, 14, 20, -1, 1, sample );
 	Check( sample.frame1 == 12, "Terminal foot contact began early" );
