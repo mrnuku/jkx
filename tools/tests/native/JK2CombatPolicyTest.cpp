@@ -296,6 +296,7 @@ static_assert( jkx::RemovalCandidateJK3( -1, 0, false, false ) == 0 );
 static_assert( jkx::RemovalCandidateJK3( 0, 1, false, false ) == 0 );
 static_assert( jkx::RemovalCandidateJK3( 0, 2, true, true ) == 0 );
 static_assert( jkx::RemovalCandidateJK3( 0, 3, true, false ) == 3 );
+#include "src/game/jkx/jk2mp/ForceRegen.h"
 #include "src/game/jkx/jk3mp/ForceRegen.h"
 #include "src/game/jkx/vehicle/Boarding.h"
 #include "src/game/jkx/sp/script/ActorPolicy.h"
@@ -2457,6 +2458,25 @@ constexpr bool AcademyWoundRecovery( ) {
 static_assert( AcademyWoundRecovery( ) );
 
 namespace {
+constexpr bool OutcastRegenDeadlines( ) {
+	int energy	 = 95;
+	int deadline = 100;
+	if ( jkx::RegenerateForceJK2MP( 100, 200, false, false, deadline, energy ) ||
+		 jkx::RegenerateForceJK2MP( 500, 200, true, false, deadline, energy ) || deadline != 100 || energy != 95 ) {
+		return false;
+	}
+	if ( jkx::RegenerateForceJK2MP( 1000, 200, false, false, deadline, energy ) != 1 || deadline != 1200 ||
+		 energy != 96 ) {
+		return false;
+	}
+	if ( jkx::RegenerateForceJK2MP( 1201, 200, false, true, deadline, energy ) != 4 || energy != 100 ) {
+		return false;
+	}
+	return !jkx::RegenerateForceJK2MP( 1500, 200, false, true, deadline, energy ) && deadline == 1401;
+}
+
+static_assert( OutcastRegenDeadlines( ) );
+
 constexpr bool AcademyRegenDeadlines( ) {
 	int energy	 = 50;
 	int deadline = 0;

@@ -857,3 +857,11 @@ Raven WP_ForcePowerDrain is a balance operation in both SP trees. JKX also delay
 | Blocks | Variants | Compilation | Fixture | Live check |
 |---|---|---|---|---|
 | force.reserve.sp.1, force.heal.sp.1 and force.lifecycle.sp.2 | Both SP, Academy toggles only | Release linked | Heal amount pending | Cast, recovery and jump spending pending |
+
+## Multiplayer recovery
+
+Raven WP_ForcePowersUpdate and WP_ForcePowerRegenerate in both w_force.c files use a normal grant of one and a Force Boon grant of six. [ForcePowerRegenerate](../../src/game/jkx/mp/ForceRegen.h "ForcePowerRegenerate") caps the integrated grant at 100 energy. In [Outcast](../../src/game/jkx/jk2mp/ForceRegen.h "RegenerateForceJK2MP") only a strictly overdue, eligible command below capacity restarts the deadline from now. [Academy](../../src/game/jkx/jk3mp/ForceRegen.h "RegenerateForceJK3MP") advances even at capacity, catches up from its previous deadline and resets it while blocked. Compare cfa021dbd and 985cfba13. The existing BeginMove checks still own blocking, Boon expiry, special moves and lone-duelist scaling.
+
+| Blocks | Variants | Compilation | Fixture | Live check |
+|---|---|---|---|---|
+| force.reserve.mp.1 and force.reserve.mp.3 | Both MP | Release linked | JK2CombatPolicyTest exact deadline, blocked, delayed and capped grants pending | Recovery and Power Duel command replay pending |
