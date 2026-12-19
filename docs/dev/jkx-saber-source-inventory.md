@@ -4781,3 +4781,7 @@ The native fixture exercises indices 0, 7, 8 and 15, one-hilt changes, flight an
 ### Blade-history regression evidence
 
 At 04A77A30999D Yavin1b retained its world weapon across both body changes. In FFA2 the server, switching owner and observer retained the six active blends and clock on the model swap. The dual jump spent 25 energy and launched twice with matching 374.96 apex heights on the authority and player. Together with a135a7825 and the native index fixture this covers held-history reset ownership. None of the live samples measured independent delayed teleport contact or simultaneous damage.
+
+### Galak contact fixture alignment
+
+The old mixed and grazing launches missed the antenna on 5EFBEBBFD651. A prior pre-conversion log showed the same failure. The first mixed ray ended at local X −3.09 outside the antenna span from −11.00 to −4.82. The posed joint trace reproduced the arm and torso intersections. Only the two fixture platform offsets changed. On the repeat the mixed sweep hit the antenna before armor at 6160 and 6224 ms, reducing health from 926 to 925. Grazing hit only the antenna at 6160 and reduced health from 969 to 968. Both retained the down shield. Rear throw, stance, shield damage and recharge assertions passed unchanged.
