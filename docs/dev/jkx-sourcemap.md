@@ -211,10 +211,10 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 
 | Variant | Budget | Implemented | Partial | Missing | Blocked | Inactive | Open | Recorded | Verified | Failed | Stale |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| JK2SP | 933 | 364.33 | 372.17 | 182.5 | 0 | 14 | 0 | 56.5 | 0 | 0 | 0 |
-| JK2MP | 643 | 167.83 | 299.5 | 166 | 0 | 9.67 | 0 | 60.83 | 0 | 0 | 0 |
-| JK3SP | 1166 | 328.11 | 485.56 | 335.33 | 1 | 16 | 0 | 46.43 | 0 | 0 | 0 |
-| JK3MP | 1180 | 135 | 401.67 | 618.67 | 1 | 23.67 | 0 | 44.17 | 0 | 0 | 0 |
+| JK2SP | 933 | 364.33 | 372.17 | 182.5 | 0 | 14 | 0 | 60.5 | 0 | 0 | 0 |
+| JK2MP | 643 | 167.83 | 299.5 | 166 | 0 | 9.67 | 0 | 62.83 | 0 | 0 | 0 |
+| JK3SP | 1166 | 328.11 | 485.56 | 335.33 | 1 | 16 | 0 | 52.43 | 0 | 0 | 0 |
+| JK3MP | 1180 | 135 | 401.67 | 618.67 | 1 | 23.67 | 0 | 48.17 | 0 | 0 | 0 |
 
 ## Outcast SP outcome audit
 
@@ -222,7 +222,7 @@ These are unweighted counts of individual JK2SP outcomes. Open means the compari
 
 | Subsystem | Implemented | Partial | Missing | Blocked | Inactive | Open | Recorded | Verified |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Player | 55 | 3 | 0 | 0 | 1 | 0 | 5 | 0 |
+| Player | 55 | 3 | 0 | 0 | 1 | 0 | 9 | 0 |
 | Combat | 6 | 12 | 4 | 0 | 0 | 0 | 0 | 0 |
 | World | 29 | 45 | 50 | 0 | 0 | 0 | 2 | 0 |
 | Presentation | 20 | 111 | 40 | 0 | 3 | 0 | 2 | 0 |
@@ -236,7 +236,7 @@ These are unweighted counts of individual JK2SP outcomes. Open means the compari
 | Network | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Modes | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Vehicle | 1 | 3 | 1 | 0 | 0 | 0 | 0 | 0 |
-| Total | 376 | 375 | 185 | 0 | 14 | 0 | 55 | 0 |
+| Total | 376 | 375 | 185 | 0 | 14 | 0 | 59 | 0 |
 
 ## Outcast MP outcome audit
 
@@ -244,7 +244,7 @@ These are unweighted counts of individual JK2MP outcomes. Open means the compari
 
 | Subsystem | Implemented | Partial | Missing | Blocked | Inactive | Open | Recorded | Verified |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Player | 49 | 4 | 0 | 0 | 3 | 0 | 7 | 0 |
+| Player | 49 | 4 | 0 | 0 | 3 | 0 | 8 | 0 |
 | Combat | 1 | 16 | 2 | 0 | 1 | 0 | 0 | 0 |
 | World | 5 | 8 | 59 | 0 | 0 | 0 | 0 | 0 |
 | Presentation | 13 | 132 | 49 | 0 | 3 | 0 | 2 | 0 |
@@ -259,7 +259,7 @@ These are unweighted counts of individual JK2MP outcomes. Open means the compari
 | Modes | 3 | 20 | 19 | 0 | 0 | 0 | 1 | 0 |
 | Bots | 11 | 20 | 9 | 0 | 0 | 0 | 2 | 0 |
 | Vehicle | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 |
-| Total | 173 | 303 | 167 | 0 | 10 | 0 | 55 | 0 |
+| Total | 173 | 303 | 167 | 0 | 10 | 0 | 56 | 0 |
 
 ## Academy SP outcome audit
 
@@ -267,7 +267,7 @@ These are unweighted counts of individual JK3SP outcomes. Open means the compari
 
 | Subsystem | Implemented | Partial | Missing | Blocked | Inactive | Open | Recorded | Verified |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Player | 71 | 4 | 1 | 1 | 3 | 0 | 13 | 0 |
+| Player | 71 | 4 | 1 | 1 | 3 | 0 | 19 | 0 |
 | Combat | 3 | 18 | 4 | 0 | 0 | 0 | 0 | 0 |
 | World | 11 | 28 | 100 | 0 | 2 | 0 | 4 | 0 |
 | Presentation | 19 | 120 | 53 | 0 | 1 | 0 | 2 | 0 |
@@ -281,7 +281,7 @@ These are unweighted counts of individual JK3SP outcomes. Open means the compari
 | Network | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Modes | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Vehicle | 7 | 14 | 11 | 0 | 0 | 0 | 1 | 0 |
-| Total | 353 | 492 | 339 | 1 | 16 | 0 | 53 | 0 |
+| Total | 353 | 492 | 339 | 1 | 16 | 0 | 59 | 0 |
 
 ## Academy MP outcome audit
 
@@ -289,7 +289,7 @@ These are unweighted counts of individual JK3MP outcomes. Open means the compari
 
 | Subsystem | Implemented | Partial | Missing | Blocked | Inactive | Open | Recorded | Verified |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Player | 52 | 9 | 3 | 1 | 5 | 0 | 4 | 0 |
+| Player | 52 | 9 | 3 | 1 | 5 | 0 | 6 | 0 |
 | Combat | 2 | 16 | 5 | 0 | 0 | 0 | 1 | 0 |
 | World | 7 | 19 | 82 | 0 | 1 | 0 | 3 | 0 |
 | Presentation | 10 | 143 | 79 | 0 | 1 | 0 | 1 | 0 |
@@ -304,7 +304,7 @@ These are unweighted counts of individual JK3MP outcomes. Open means the compari
 | Modes | 9 | 32 | 24 | 0 | 0 | 0 | 5 | 0 |
 | Bots | 8 | 25 | 10 | 0 | 0 | 0 | 4 | 0 |
 | Vehicle | 0 | 0 | 30 | 0 | 0 | 0 | 0 | 0 |
-| Total | 140 | 406 | 619 | 1 | 24 | 0 | 30 | 0 |
+| Total | 140 | 406 | 619 | 1 | 24 | 0 | 32 | 0 |
 
 ## Decision ownership
 
