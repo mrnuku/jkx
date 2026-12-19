@@ -85,6 +85,7 @@ public:
 	void Spawn( );
 	void SetupGameModelMP( bool forceReload, bool loadNow = false );
 	static void LoadDeferredPlayers( );
+	static void LoadDeferredAfterAddBot( const char *name );
 	static void SetSaberSession( int slot, const idEntity *previous );
 	void ScoreboardFrame( bool visible );
 	int				  duelLosses = 0;
@@ -349,7 +350,8 @@ private:
 		EVENT_SABER_CLASH = idPlayer::EVENT_MAXEVENTS,
 		EVENT_SENTRY_EXPLOSION,
 		EVENT_DUEL_TEAM,
-		EVENT_DEATH_POSE
+		EVENT_DEATH_POSE,
+		EVENT_LOAD_DEFERRED
 	};
 
 	jkx::deathPose_t deathPose;

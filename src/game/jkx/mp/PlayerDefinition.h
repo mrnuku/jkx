@@ -29,6 +29,12 @@ constexpr bool MayDeferModelMP( bool remote, bool forced, bool siege, bool teamC
 	return remote && !forced && !siege && teamCompatible;
 }
 
+// Both Svcmd_AddBot_f implementations require a named request, enabled
+// bots and an active local host. The first second belongs to level setup.
+constexpr bool DeferredBotLoadMP( bool listen, bool enabled, const char *name, int elapsed ) {
+	return listen && enabled && name && name[ 0 ] && elapsed > 1000;
+}
+
 constexpr int DeferredPlayerFramesMP( int frames, bool visible ) {
 	return visible ? ( frames < 11 ? frames + 1 : 11 ) : 0;
 }
