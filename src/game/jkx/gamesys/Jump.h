@@ -1,6 +1,13 @@
 #pragma once
 
 namespace jkx {
+// Both SP WP_ForcePowerAvailable implementations always allow levitation.
+// WP_ForcePowerDrain uses the ten-point default for a zero override.
+constexpr int LevitationBalance( int energy, int overrideCost = 0 ) {
+	const int debit = overrideCost ? overrideCost : 10;
+	return energy > debit ? energy - debit : 0;
+}
+
 // Both retail PM_JumpForDir and ForceJump both prioritize forward/back over strafe.
 inline const char *DirectionalJumpClip( int forward, int right, bool charged, bool flip ) {
 	if ( forward > 0 ) {

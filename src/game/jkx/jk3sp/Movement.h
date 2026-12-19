@@ -68,6 +68,66 @@ inline const char *SaberGaitJK3( int style, bool running, bool backward ) {
 	return style == 6 ? "BOTH_WALK_DUAL" : style == 7 ? "BOTH_WALK_STAFF" : "BOTH_WALK2";
 }
 
+// PM_CheckJump rejects ground kicks, hilt strikes and the straight rolling
+// recoveries even before deciding whether the player can use levitation.
+inline bool GroundKickJK3( const char *clip ) {
+	static const char *const kicks[] = { "BOTH_A7_KICK_F",	   "BOTH_A7_KICK_B",	 "BOTH_A7_KICK_R",
+										 "BOTH_A7_KICK_L",	   "BOTH_A7_KICK_S",	 "BOTH_A7_KICK_BF",
+										 "BOTH_A7_KICK_RL",	   "BOTH_A7_HILT",		 "BOTH_GETUP_BROLL_B",
+										 "BOTH_GETUP_BROLL_F", "BOTH_GETUP_FROLL_B", "BOTH_GETUP_FROLL_F" };
+	for ( const char *kick : kicks ) {
+		if ( !strcmp( clip, kick ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// Academy additions to PM_InSpecialJump. Directional mid-ascent flips
+// (BOTH_FLIP_B, etc.) deliberately leave held-jump control to the player.
+inline bool SpecialJumpJK3( const char *clip ) {
+	static const char *const jumps[] = { "BOTH_BUTTERFLY_FL1",
+										 "BOTH_BUTTERFLY_FR1",
+										 "BOTH_JUMPATTACK6",
+										 "BOTH_JUMPATTACK7",
+										 "BOTH_FORCELONGLEAP_START",
+										 "BOTH_FORCELONGLEAP_ATTACK",
+										 "BOTH_FORCEWALLRUNFLIP_START",
+										 "BOTH_FORCEWALLRUNFLIP_END",
+										 "BOTH_FORCEWALLRUNFLIP_ALT",
+										 "BOTH_FLIP_ATTACK7",
+										 "BOTH_FLIP_HOLD7",
+										 "BOTH_FLIP_LAND",
+										 "BOTH_A7_SOULCAL",
+										 "BOTH_ALORA_FLIP_B",
+										 "BOTH_FORCEWALLREBOUND_FORWARD",
+										 "BOTH_FORCEWALLREBOUND_BACK",
+										 "BOTH_FORCEWALLREBOUND_LEFT",
+										 "BOTH_FORCEWALLREBOUND_RIGHT",
+										 "BOTH_FORCEWALLHOLD_FORWARD",
+										 "BOTH_FORCEWALLHOLD_BACK",
+										 "BOTH_FORCEWALLHOLD_LEFT",
+										 "BOTH_FORCEWALLHOLD_RIGHT",
+										 "BOTH_FORCEWALLRELEASE_FORWARD",
+										 "BOTH_FORCEWALLRELEASE_BACK",
+										 "BOTH_FORCEWALLRELEASE_LEFT",
+										 "BOTH_FORCEWALLRELEASE_RIGHT" };
+	for ( const char *jump : jumps ) {
+		if ( !strcmp( clip, jump ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+inline bool ReboundPoseJK3( const char *clip, int remaining, bool commonSpecial ) {
+	// The backflip exception lets a player rebound from the wall behind them.
+	return remaining <= 100 || ( !commonSpecial && !SpecialJumpJK3( clip ) ) || !strcmp( clip, "BOTH_FLIP_BACK1" ) ||
+		   !strcmp( clip, "BOTH_FLIP_BACK2" ) || !strcmp( clip, "BOTH_FLIP_BACK3" ) ||
+		   !strcmp( clip, "BOTH_ALORA_FLIP_B" ) || !strcmp( clip, "BOTH_FORCEWALLREBOUND_FORWARD" ) ||
+		   !strcmp( clip, "BOTH_FORCEWALLREBOUND_BACK" ) || !strcmp( clip, "BOTH_FORCEWALLREBOUND_LEFT" ) ||
+		   !strcmp( clip, "BOTH_FORCEWALLREBOUND_RIGHT" );
+}
 
 inline bool CanReboundJK3( int rank, int power, int airTime, float ascent, float verticalSpeed ) {
 	// forceJumpHeightMax[3] - G_ForceWallJumpStrength() / 2

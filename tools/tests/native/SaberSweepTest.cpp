@@ -221,6 +221,11 @@ static bool CheckLockFinishers( ) {
 }
 
 #include "../../../src/game/jkx/jk3sp/Movement.h"
+#include "../../../src/game/jkx/gamesys/Jump.h"
+
+static_assert( jkx::LevitationBalance( 0 ) == 0 && jkx::LevitationBalance( 9 ) == 0 );
+static_assert( jkx::LevitationBalance( 10 ) == 0 && jkx::LevitationBalance( 11 ) == 1 );
+static_assert( jkx::LevitationBalance( 50, 20 ) == 30 && jkx::LevitationBalance( 50, 0 ) == 40 );
 #include "../../../src/game/jkx/sp/MovementSpeed.h"
 #include "../../../src/game/jkx/movement/Movement.h"
 #include "../../../src/game/jkx/sp/Roll.h"
@@ -399,6 +404,19 @@ int main( ) {
 		 jkx::RollPathClear( true, false, false, true ) || !jkx::RollPathClear( true, false, true, false ) ||
 		 !jkx::RollPathClear( true, true, false, false ) ) {
 		return 1;
+	}
+	if ( !jkx::GroundKickJK3( "BOTH_A7_KICK_BF" ) || !jkx::GroundKickJK3( "BOTH_A7_HILT" ) ||
+		 jkx::GroundKickJK3( "BOTH_A7_KICK_F_AIR" ) || !jkx::GroundKickJK3( "BOTH_GETUP_BROLL_B" ) ||
+		 jkx::GroundKickJK3( "BOTH_GETUP_BROLL_L" ) || jkx::SpecialJumpJK3( "BOTH_FLIP_B" ) ||
+		 !jkx::SpecialJumpJK3( "BOTH_BUTTERFLY_FL1" ) || !jkx::SpecialJumpJK3( "BOTH_JUMPATTACK6" ) ||
+		 !jkx::SpecialJumpJK3( "BOTH_FORCEWALLHOLD_LEFT" ) ||
+		 jkx::ReboundPoseJK3( "BOTH_FORCEWALLRELEASE_BACK", 101, false ) ||
+		 !jkx::ReboundPoseJK3( "BOTH_FORCEWALLRELEASE_BACK", 100, false ) ||
+		 !jkx::ReboundPoseJK3( "BOTH_FORCEWALLREBOUND_BACK", 400, false ) ||
+		 !jkx::ReboundPoseJK3( "BOTH_ALORA_FLIP_B", 400, false ) ||
+		 !jkx::ReboundPoseJK3( "BOTH_FLIP_BACK3", 400, true ) ||
+		 jkx::ReboundPoseJK3( "BOTH_ARIAL_RIGHT", 101, true ) ) {
+		return 93;
 	}
 	if ( !jkx::CanReboundJK3( 3, 11, 251, 249, -1199 ) || jkx::CanReboundJK3( 3, 10, 251, 0, 0 ) ||
 		 jkx::CanReboundJK3( 3, 11, 250, 0, 0 ) || jkx::CanReboundJK3( 3, 11, 251, 250, 0 ) ||

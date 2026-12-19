@@ -1348,7 +1348,7 @@ void jkxMultiplayerPlayer::CheckGroundJump( idPhysics_Player &physics, const idV
 	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
 	// Only Outcast checks the forward wall on the initial ground jump.
 	// Academy requires another press in the air with a walkable floor below.
-	if ( academy && cmd.forwardmove > 0 && !cmd.rightmove ) {
+	if ( EventIsPosted( &EV_FallingToDeath ) || ( academy && cmd.forwardmove > 0 && !cmd.rightmove ) ) {
 		return;
 	}
 	if ( !weapon || ( !weapon->IsType( jkxWeaponSaber::Type ) && !( academy && GetCurrentWeapon( ) == 12 ) ) ||
@@ -1683,6 +1683,12 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 		gait.frame		 = gameLocal.framenum;
 		gait.life		 = predicted.life;
 		const char *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
+		// Preserve the current legs and saber decision on command replay.
+		const jkx::gameVariant_t variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
+		const jkx::flipPoseMP_t	 pose	 = jkx::FlipPoseMP( legs, variant == jkx::gameVariant_t::JK3MP );
+		gait.directFlip					 = pose.direct;
+		gait.allowRebound				 = pose.allowRebound;
+		gait.jumpBlocked				 = pose.special || jkx::SpecialAttackForVariant( legs, variant );
 		gait.forwardAir	 = !idStr::Icmp( legs, "BOTH_JUMP1" ) || !idStr::Icmp( legs, "BOTH_INAIR1" );
 		gait.running	 = !idStr::Icmp( legs, "BOTH_RUN1" ) || !idStr::Icmp( legs, "BOTH_RUN2" ) ||
 						   !idStr::Icmp( legs, "BOTH_RUNBACK1" ) || !idStr::Icmp( legs, "BOTH_RUNBACK2" );
@@ -1708,6 +1714,9 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 			gait.paired							= moves.Paired( ) || moves.LockWeaponUntil( ) > gameLocal.time;
 			if ( moves.StartTime( ) <= gameLocal.time && gameLocal.time < moves.EndTime( ) ) {
 				const jkx::saberMoveName_t move = moves.Current( );
+				gait.jumpBlocked =
+					gait.jumpBlocked || ( academy ? jkx::SaberInSpecialJK3MP( move )
+												  : move >= jkx::LS_A_BACKSTAB && move <= jkx::LS_A_FLIP_SLASH );
 				gait.starting					= move >= jkx::LS_S_TL2BR && move <= jkx::LS_S_T2B;
 				gait.busy						= gait.busy || SaberAttackMP( move, academy );
 				if ( move == jkx::LS_STAFF_SOULCAL ) {
@@ -1981,12 +1990,15 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 	if ( !predicted.jumping || physics.OnLadder( ) || physics.GetWaterLevel( ) >= WATERLEVEL_WAIST ) {
 		return;
 	}
+	const rollGait_t &gait	   = rollGaits[ gameLocal.framenum % 256 ];
+	const bool		  sampled  = gait.frame == gameLocal.framenum && gait.life == predicted.life;
+	const bool		  allowed  = !( sampled && gait.jumpBlocked ) && !EventIsPosted( &EV_FallingToDeath );
 	const float	 height	  = physics.GetOrigin( ) * up - predicted.jumpStart;
 	const idVec3 velocity = physics.GetLinearVelocity( );
 	const float	 speed	  = velocity * up;
 	const bool	 rising	  = predicted.levitating;
-	const float	 next =
-		jkx::ForceJumpVelocity( rank, height, speed, cmd.upmove >= 10, predicted.forcePower, predicted.levitating );
+	const float next = jkx::ForceJumpVelocity( rank, height, speed, allowed && cmd.upmove >= 10, predicted.forcePower,
+											   predicted.levitating );
 	if ( !rising && predicted.levitating ) {
 		idVec3 forward;
 		idVec3 right;
@@ -1994,8 +2006,12 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 		const float forwardSpeed = velocity * forward;
 		const float rightSpeed	 = velocity * right;
 		const bool	lateral		 = idMath::Fabs( rightSpeed ) > idMath::Fabs( forwardSpeed ) * 1.5f;
-		StartJumpMove( jkx::JumpForDirection( rank, cmd.forwardmove, cmd.rightmove, lateral,
-											  lateral ? rightSpeed : forwardSpeed ) );
+		const jkx::jumpMove_t nextMove =
+			jkx::JumpForDirection( rank, cmd.forwardmove, cmd.rightmove, lateral, lateral ? rightSpeed : forwardSpeed,
+								   sampled && gait.directFlip );
+		if ( nextMove != jkx::jumpMove_t::None ) {
+			StartJumpMove( nextMove );
+		}
 	}
 	if ( next != speed ) {
 		physics.SetLinearVelocity( velocity + up * ( next - speed ) );
@@ -2684,6 +2700,7 @@ bool jkxMultiplayerPlayer::TryRoll( const idPhysics_Player &physics, const userc
 		weapon && weapon->IsType( jkxWeaponSaber::Type ) ? static_cast<jkxWeaponSaber *>( weapon ) : NULL;
 	const rollGait_t &gait = rollGaits[ gameLocal.framenum % 256 ];
 	if ( gait.frame != gameLocal.framenum || gait.life != predicted.life || gait.rolling || gait.paired ||
+		 EventIsPosted( &EV_FallingToDeath ) ||
 		 !jkx::RollAllowedMP( academy, entityNumber, saber != NULL, GetCurrentWeapon( ) == 12, gait.busy, gait.starting,
 							  gait.soulCal ) ) {
 		return false;

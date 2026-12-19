@@ -95,10 +95,27 @@ static void SelectRisingPose( idPlayer &player, int rank, const idVec3 &velocity
 	}
 }
 
+static bool JumpBlockedSP( idPlayer &actor, bool academy ) {
+	if ( PlayerPosture( actor ) != playerPosture_t::Free ) {
+		return true;
+	}
+	const idAnimBlend &legs = *actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS );
+	const char		  *clip = legs.AnimFullName( );
+	if ( legs.GetEndTime( ) > gameLocal.time &&
+		 ( !idStr::Icmp( clip, "BOTH_ROLL_F" ) || !idStr::Icmp( clip, "BOTH_ROLL_B" ) ||
+		   !idStr::Icmp( clip, "BOTH_ROLL_R" ) || !idStr::Icmp( clip, "BOTH_ROLL_L" ) ) ) {
+		return true;
+	}
+	return academy && GroundKickJK3( clip );
+}
+
 static void ExtendForceJump( idPlayer &player, idPhysics_Player &physics, int rank, int energy, bool eligible,
 							 const idAngles &angles ) {
 	idDict &args = player.spawnArgs;
 	if ( !rank || !args.FindKey( "jump_start_height" ) ) {
+		if ( args.FindKey( "jump_extend" ) ) {
+			args.Delete( "jump_extend" );
+		}
 		return;
 	}
 	const idVec3 up		  = -physics.GetGravityNormal( );
@@ -116,7 +133,10 @@ static void ExtendForceJump( idPlayer &player, idPhysics_Player &physics, int ra
 	if ( !args.GetBool( "jump_extend" ) ) {
 		return;
 	}
-	if ( eligible && player.usercmd.upmove >= 10 && !physics.HasWalkableSupport( ) && ascent > 0 &&
+	// PM_ForceJumpingUp is stricter than PM_AirMove's coasting height cap.
+	const char *legs	= player.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
+	const bool	special = InSpecialJump( legs ) || ( player.GetGameTitle( ) == GAME_JK3 && SpecialJumpJK3( legs ) );
+	if ( eligible && !special && player.usercmd.upmove >= 10 && !physics.HasWalkableSupport( ) && ascent > 0 &&
 		 physics.GetWaterLevel( ) < WATERLEVEL_HEAD && !args.GetBool( "lock_player_weapons" ) &&
 		 !args.GetBool( "slowMoFall" ) && physics.GetGravity( ).LengthSqr( ) > 0 ) {
 		if ( ( height <= JK2_JUMP_HEIGHTS[ 0 ] || energy > 0 ) && height < cap ) {
@@ -176,7 +196,7 @@ static void UpdateAcrobatics( idPlayer &player, idPhysics_Player &physics, const
 	const char *pose	 = args.GetString( "jump_pose" );
 	const bool	runRight = !idStr::Cmp( pose, "BOTH_WALL_RUN_RIGHT" );
 	const bool	wallRun	 = runRight || !idStr::Cmp( pose, "BOTH_WALL_RUN_LEFT" );
-	if ( !wallRun && ( !pressed || args.GetInt( "forcePower", "100" ) < 10 ) ) {
+	if ( !wallRun && !pressed ) {
 		return;
 	}
 	const idMat3 yaw	   = idAngles( 0, angles.yaw, 0 ).ToMat3( );
@@ -194,7 +214,7 @@ static void UpdateAcrobatics( idPlayer &player, idPhysics_Player &physics, const
 		const int remaining = args.GetInt( "jump_pose_end" ) - gameLocal.time;
 		const idAnimator &animator	= *player.GetAnimator( );
 		const int		  length	= NominalAnimLength( animator, animator.GetAnim( pose ) );
-		if ( pressed && remaining > 400 && remaining < length - 400 && args.GetInt( "forcePower", "100" ) >= 10 &&
+		if ( pressed && remaining > 400 && remaining < length - 400 &&
 			 JumpTrace( player, hull, from, side * 16, CONTENTS_SOLID | CONTENTS_BODY ).fraction < 1 ) {
 			velocity = idVec3( velocity.x * 0.5f, velocity.y * 0.5f, velocity.z ) - side * 150;
 			next	 = rightSide ? "BOTH_WALL_RUN_RIGHT_FLIP" : "BOTH_WALL_RUN_LEFT_FLIP";
@@ -268,7 +288,7 @@ static void UpdateAcrobatics( idPlayer &player, idPhysics_Player &physics, const
 		args.SetBool( "slowMoFall", true );
 		args.Delete( "jump_extend" );
 		if ( charge ) {
-			SpendForcePower( args, args.GetInt( "forcePower", "100" ) - 10 );
+			SpendForcePower( args, LevitationBalance( args.GetInt( "forcePower", "100" ) ) );
 			jkxCampaign::RecordPower( player, "jump" );
 			jkx::PlayForceCue( player, "snd_jump" );
 		}

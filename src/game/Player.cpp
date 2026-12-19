@@ -13455,11 +13455,14 @@ void idPlayer::Move( void ) {
 					  ( movement.Academy( ) && ( !CanUseJK2Force( this ) || jkxSaberMoveController::IsPaired( this ) ||
 												 pfl.objectiveFailed || influenceActive == INFLUENCE_LEVEL2 ) ) );
 	const bool interrupted = movementLocked || ( movement.Academy( ) && legsAnim.Disabled( ) );
+	const bool jumpBlocked =
+		campaign && !noclip && !spectating && health > 0 && jkx::JumpBlockedSP( *this, movement.Academy( ) );
 	// Do not retain a wall attachment when a script or water takes movement.
 	if ( movement.Academy( ) && spawnArgs.FindKey( "wall_direction" ) &&
-		 ( interrupted || noclip || spectating || health <= 0 || IsInVehicle( ) || physicsObj.OnLadder( ) ||
-		   physicsObj.GetWaterLevel( ) == WATERLEVEL_HEAD || !spawnArgs.GetInt( "force_jump_level" ) ||
-		   jkx::RageRecoveryActive( *this ) || spawnArgs.GetBool( "script_player_locked" ) ) ) {
+		 ( interrupted || jumpBlocked || noclip || spectating || health <= 0 || IsInVehicle( ) ||
+		   physicsObj.OnLadder( ) || physicsObj.GetWaterLevel( ) == WATERLEVEL_HEAD ||
+		   !spawnArgs.GetInt( "force_jump_level" ) || jkx::RageRecoveryActive( *this ) ||
+		   spawnArgs.GetBool( "script_player_locked" ) ) ) {
 		spawnArgs.Delete( "wall_direction" );
 		spawnArgs.Delete( "jump_pose" );
 		spawnArgs.Delete( "jump_pose_end" );
@@ -13492,12 +13495,12 @@ void idPlayer::Move( void ) {
 	int	  forceJumpEnergy = 0;
 	if ( campaign ) {
 		forceJumpEnergy				 = RegenerateForce( *this );
-		forceJumpRank =
-			jkx::RageRecoveryActive( *this ) ? 0 : idMath::ClampInt( 0, 3, spawnArgs.GetInt( "force_jump_level" ) );
+		// Academy tests Rage recovery at the acrobatics branch, not in PM_ForceJumpingUp.
+		forceJumpRank				 = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "force_jump_level" ) );
 		const float gravityMagnitude = physicsObj.GetGravity( ).Length( );
 		jumpHeight = gravityMagnitude > 0.0f ? Square( JK2_JUMP_VELOCITY ) / ( 2.0f * gravityMagnitude ) : 0.0f;
 		jkx::ExtendForceJump( *this, physicsObj, forceJumpRank, forceJumpEnergy,
-							  !interrupted && CanUseJK2Force( this ) && !pfl.objectiveFailed &&
+							  !interrupted && !jumpBlocked && CanUseJK2Force( this ) && !pfl.objectiveFailed &&
 								  influenceActive != INFLUENCE_LEVEL2,
 							  viewAngles );
 	}
@@ -13611,11 +13614,15 @@ void idPlayer::Move( void ) {
 	if ( campaign && health > 0 && !noclip && !spectating && gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ) {
 		physicsObj.SetLinearVelocity( spawnArgs.GetVector( "force_grip_velocity" ) );
 	}
-	const bool acrobaticsAllowed = campaign && !interrupted && CanUseJK2Force( this ) && !pfl.objectiveFailed &&
-								   influenceActive != INFLUENCE_LEVEL2 &&
+	if ( jumpBlocked && moveInput.upmove > 0 ) {
+		moveInput.upmove = 0;
+	}
+	const bool acrobaticsAllowed = campaign && !interrupted && !jumpBlocked && CanUseJK2Force( this ) &&
+								   !pfl.objectiveFailed && influenceActive != INFLUENCE_LEVEL2 &&
 								   !spawnArgs.GetBool( "script_player_locked" ) &&
 								   gameLocal.time >= spawnArgs.GetInt( "roll_until" ) && !legsAnim.Disabled( );
-	const bool jumpPressed		 = campaign && usercmd.upmove >= 10 && !spawnArgs.GetBool( "jump_button_held" );
+	const bool jumpPressed =
+		campaign && !jumpBlocked && usercmd.upmove >= 10 && !spawnArgs.GetBool( "jump_button_held" );
 	if ( campaign && gameLocal.isNewFrame ) {
 		spawnArgs.SetBool( "jump_button_held", usercmd.upmove >= 10 );
 		if ( wasGrounded && !jumpPressed && moveInput.upmove >= 10 ) {

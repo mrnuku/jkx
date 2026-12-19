@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../jk3sp/weapon/Combat.h"
 #include "../gamesys/Animation.h"
+#include "../gamesys/Jump.h"
 #include "../ai/AlertEvents.h"
 #include "../ai/Jedi.h"
 #include "../OutcastRandom.h"
@@ -18,6 +19,7 @@
 #include "../sp/script/ScriptAnimation.h"
 #include "../sp/LookEnemy.h"
 #include "LooseSaber.h"
+#include "../mp/Animation.h"
 #include "../mp/Player.h"
 #include "../mp/SaberVisibility.h"
 #include "../jk2mp/SaberAttack.h"
@@ -3129,8 +3131,17 @@ bool jkxWeaponSaber::StartSpecial( const char *clip, const idVec3 &velocity, int
 	}
 	if ( ( move == jkx::LS_BUTTERFLY_LEFT || move == jkx::LS_BUTTERFLY_RIGHT ) &&
 		 jkx::GameVariant( owner->GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP ) {
-		// G_CheckClampUcmd owns takeoff and its sound on the animation clock.
 		owner->GetPhysics( )->SetLinearVelocity( velocity );
+		if ( jumpAttackFrame == gameLocal.framenum ) {
+			// Only the grounded PM_CheckJump path drains levitation and plays a
+			// launch cue before the later G_CheckClampUcmd jump window.
+			idDict &args = owner->spawnArgs;
+			args.SetInt( "forcePower", jkx::LevitationBalance( args.GetInt( "forcePower", "100" ) ) );
+			args.SetBool( "slowMoFall", true );
+			const idPhysics &physics = *owner->GetPhysics( );
+			args.SetFloat( "jump_start_height", physics.GetOrigin( ) * -physics.GetGravityNormal( ) );
+			jkx::PlayForceCue( *owner, "snd_jump" );
+		}
 	} else if ( velocity.LengthSqr( ) > 0.0f ) {
 		const bool network = owner->IsType( jkxMultiplayerPlayer::Type );
 		if ( network ) {
@@ -3166,11 +3177,13 @@ bool jkxWeaponSaber::StartSpecial( const char *clip, const idVec3 &velocity, int
 
 bool jkxWeaponSaber::StartMove( jkx::saberMoveName_t move, jkxSaberMoveController::event_t event ) {
 	const usercmd_t &cmd		= owner->usercmd;
-	const bool		 stationary = cmd.forwardmove == 0 && cmd.rightmove == 0 && cmd.upmove == 0 &&
-								  owner->GetPhysics( )->HasGroundContacts( ) && !owner->IsCrouching( ) &&
-								  gameLocal.time >= owner->spawnArgs.GetInt( "roll_until" ) &&
-								  gameLocal.time >= owner->spawnArgs.GetInt( "takeoff_until" ) &&
-								  gameLocal.time >= owner->spawnArgs.GetInt( "landing_until" );
+	const bool		 stationary =
+		cmd.forwardmove == 0 && cmd.rightmove == 0 && cmd.upmove == 0 && owner->GetPhysics( )->HasGroundContacts( ) &&
+		!owner->IsCrouching( ) && gameLocal.time >= owner->spawnArgs.GetInt( "roll_until" ) &&
+		gameLocal.time >= owner->spawnArgs.GetInt( "takeoff_until" ) &&
+		gameLocal.time >= owner->spawnArgs.GetInt( "landing_until" ) &&
+		( jkx::GameVariant( owner->GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::gameVariant_t::JK3MP ||
+		  jkx::StationarySaberLegsJK3MP( owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) ) );
 	const bool beginAttack = gameLocal.isClient && owner->IsLocalClient( ) &&
 							 ( event == jkxSaberMoveController::JUMP_ATTACK ||
 							   ( event == jkxSaberMoveController::ADVANCE && saberMoves.Current( ) == jkx::LS_READY ) );
@@ -3249,7 +3262,9 @@ stateResult_t jkxWeaponSaber::AdvanceSaberAttack( ) {
 										  jkxSaberMoveController::UsesAcademyReturns( *owner ) ) &&
 				 moveStyle >= 2 && owner->usercmd.upmove > 0 &&
 				 ( owner->IsType( jkxMultiplayerPlayer::Type ) || owner->usercmd.forwardmove >= 0 ) &&
-				 !jkx::SpinningSaberAnim( animator->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) ) ) {
+				 !jkx::SpinningSaberAnim( animator->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) ) &&
+				 ( jkx::GameVariant( owner->GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::gameVariant_t::JK2MP ||
+				   !jkx::FlipPoseMP( animator->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ), false ).flipping ) ) {
 				idVec3		velocity;
 				const char *special = SelectSpecial( moveStyle, velocity );
 				if ( special != NULL && StartSpecial( special, velocity, rank ) ) {

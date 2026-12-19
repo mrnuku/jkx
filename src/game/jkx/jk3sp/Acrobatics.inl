@@ -9,7 +9,7 @@ static bool LaunchJK3( idPlayer &player, idPhysics_Player &physics, const char *
 	args.SetBool( "slowMoFall", true );
 	args.Delete( "jump_extend" );
 	if ( cost ) {
-		SpendForcePower( args, Max( 0, args.GetInt( "forcePower", "100" ) - cost ) );
+		SpendForcePower( args, LevitationBalance( args.GetInt( "forcePower", "100" ), cost ) );
 		jkxCampaign::RecordPower( player, "jump" );
 		jkx::PlayForceCue( player, "snd_jump" );
 	}
@@ -82,7 +82,7 @@ static bool AdjustAngleForWallJump( idPlayer &player, idPhysics_Player &physics,
 		args.Delete( "wall_direction" );
 		physics.SetLinearVelocity( check * -200 + idVec3( 0, 0, 336 ) );
 		physics.SetKnockBack( 500, true );
-		SpendForcePower( args, Max( 0, args.GetInt( "forcePower", "100" ) - 10 ) );
+		SpendForcePower( args, LevitationBalance( args.GetInt( "forcePower", "100" ) ) );
 		jkxCampaign::RecordPower( player, "jump" );
 		jkx::PlayForceCue( player, "snd_jump" );
 		return true;
@@ -138,7 +138,7 @@ static bool CheckJumpJK3( idPlayer &player, idPhysics_Player &physics, const use
 		return true;
 	}
 	if ( !JumpCameraAllowsFlip( player ) || args.GetBool( "lock_player_weapons" ) ||
-		 physics.GetWaterLevel( ) >= WATERLEVEL_WAIST ) {
+		 physics.GetWaterLevel( ) >= WATERLEVEL_WAIST || args.GetInt( "force_rage_recovery" ) >= gameLocal.time ) {
 		return true;
 	}
 	if ( takeoff && input.rightmove ) {
@@ -148,7 +148,7 @@ static bool CheckJumpJK3( idPlayer &player, idPhysics_Player &physics, const use
 		return TryingCartwheelJK3( rank, input.rightmove, saberAttack, true, input.upmove, false, 0 ) ||
 			   jkxWeaponSaber::RestrictsMovement( player, input.forwardmove ? "no_wall_runs" : "no_wall_flips" );
 	}
-	if ( takeoff && pressed && input.forwardmove > 0 && rank > 1 && energy >= 10 && incoming.LengthSqr( ) > 40000 ) {
+	if ( takeoff && pressed && input.forwardmove > 0 && rank > 1 && incoming.LengthSqr( ) > 40000 ) {
 		const bool run = rank >= 3;
 		if ( jkxWeaponSaber::RestrictsMovement( player, run ? "no_wall_runs" : "no_wall_flips" ) ) {
 			return true;
@@ -172,13 +172,14 @@ static bool CheckJumpJK3( idPlayer &player, idPhysics_Player &physics, const use
 		}
 		return true;
 	}
+	const idAnimBlend &legs = *player.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS );
+	const char		  *clip = legs.AnimFullName( );
 	if ( !takeoff && pressed && ( input.forwardmove || input.rightmove ) &&
 		 !jkxWeaponSaber::RestrictsMovement( player, "no_wall_grab" ) &&
 		 CanReboundJK3( rank, energy, gameLocal.time - state.lastGround,
 						args.FindKey( "jump_start_height" ) ? from.z - args.GetFloat( "jump_start_height" ) : 0.0f,
 						incoming.z ) &&
-		 ( remaining <= 100 || !InSpecialJump( pose ) || pose.Find( "BOTH_FLIP_BACK" ) == 0 ||
-		   pose.Find( "BOTH_FORCEWALLREBOUND_" ) == 0 ) ) {
+		 ReboundPoseJK3( clip, legs.GetEndTime( ) - gameLocal.time, InSpecialJump( clip ) ) ) {
 		const int direction = input.rightmove ? ( input.rightmove > 0 ? JK2_MOVE_RIGHT : JK2_MOVE_LEFT )
 											  : ( input.forwardmove > 0 ? JK2_MOVE_FORWARD : JK2_MOVE_BACKWARD );
 		if ( AdjustAngleForWallJump( player, physics, probe, from, angles, direction, false, remaining ) ) {

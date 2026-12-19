@@ -355,6 +355,9 @@ private:
 		int	 life	  = 0;
 		int	 frame	  = -1;
 		bool				forwardAir = false;
+		bool				directFlip	 = false;
+		bool				jumpBlocked	 = false;
+		bool				allowRebound = false;
 		bool running  = false;
 		bool rolling  = false;
 		bool busy	  = false;

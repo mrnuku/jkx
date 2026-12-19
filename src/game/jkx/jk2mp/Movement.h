@@ -134,11 +134,14 @@ inline bool CanDismount( int elapsed, int remaining ) {
 	return elapsed > 400 && remaining > 400;
 }
 
-inline jumpMove_t JumpForDirection( int rank, int forward, int right, bool lateral, float speed ) {
-	if ( forward ) {
+inline jumpMove_t JumpForDirection( int rank, int forward, int right, bool lateral, float speed,
+									bool directFlip = false ) {
+	// Already flipping? Skip the directional replay but still allow the
+	// higher-rank velocity choice in PM_CheckJump.
+	if ( !directFlip && forward ) {
 		return forward > 0 ? jumpMove_t::FlipForward : jumpMove_t::FlipBack;
 	}
-	if ( right ) {
+	if ( !directFlip && right ) {
 		return right > 0 ? jumpMove_t::FlipRight : jumpMove_t::FlipLeft;
 	}
 	if ( rank > 1 ) {
