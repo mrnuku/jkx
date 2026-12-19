@@ -935,3 +935,5 @@ Academy PM_Weapon checks WP_MELEE and activeForcePass above rank two. The shared
 ### Campaign Lightning channels
 
 Academy's ForceLightningAnim and ForceLightningCheck2Handed in game/wp_saber.cpp choose a hold immediately unless the chosen start is still active. Rank three accepts WP_NONE, melee or an extinguished saber. Outcast retains its explicit start. Both leave the legs available for movement. Player and Jedi now choose through the same decision and match release to the torso that still owns the cast. Superseding pain and script poses must survive. The bindings at 2524a366b and aafb2c142 previously selected the one-handed start on both titles. Damage, cost and emitter placement remain independent decisions.
+
+The staged 871DE19330BA Pit and Yavin1b tests observed one-handed Outcast and two-handed Academy rank-three holds and matching releases. Neither took the legs. Both damaged the forward target from 500 to 480, left the rear target at 500 and regenerated from 90 to 94. This is pose evidence. The extra Academy two-hand damage and drain are outside this result.
