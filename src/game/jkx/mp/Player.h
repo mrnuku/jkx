@@ -81,7 +81,7 @@ public:
 	CLASS_PROTOTYPE( jkxMultiplayerPlayer );
 	~jkxMultiplayerPlayer( ) override;
 	void Spawn( );
-	void SetupGameModelJK3MP( );
+	void SetupGameModelMP( );
 	int				  duelLosses = 0;
 	jkxBoltPrediction predictedBolts;
 	void Present( ) override;

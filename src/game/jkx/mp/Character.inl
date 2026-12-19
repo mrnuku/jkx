@@ -1,10 +1,11 @@
 // Academy ClientUserinfoChanged and SetupGameGhoul2Model. Network userinfo
 // names a retail model, never a declaration or file supplied by the client.
-#include "../mp/ai/Bot.h"
+#include "../gamesys/Character.h"
+#include "ai/Bot.h"
 
-static idCVar modelJK3MP( "model", "kyle", CVAR_GAME | CVAR_ARCHIVE | CVAR_USERINFO, "Academy multiplayer model" );
+static idCVar modelMP( "model", "kyle", CVAR_GAME | CVAR_ARCHIVE | CVAR_USERINFO, "Academy multiplayer model" );
 
-static idStr PlayerBodyJK3MP( const char *request, const char *&skin ) {
+static idStr PlayerBodyMP( const char *request, const char *&skin ) {
 	idStr	  model = request;
 	const int slash = model.Find( '/' );
 	if ( slash >= 0 ) {
@@ -32,7 +33,7 @@ static idStr PlayerBodyJK3MP( const char *request, const char *&skin ) {
 	return jkxBot::PlayerDefinition( "Kyle Katarn" );
 }
 
-void jkxMultiplayerPlayer::SetupGameModelJK3MP( ) {
+void jkxMultiplayerPlayer::SetupGameModelMP( ) {
 	if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP ) {
 		return;
 	}
@@ -47,7 +48,7 @@ void jkxMultiplayerPlayer::SetupGameModelJK3MP( ) {
 		return;
 	}
 	const char *skin = NULL;
-	const idStr body = rosterBot ? idStr( identity ) : PlayerBodyJK3MP( info->GetString( "model", "kyle" ), skin );
+	const idStr body = rosterBot ? idStr( identity ) : PlayerBodyMP( info->GetString( "model", "kyle" ), skin );
 	// BG_ValidateSkinForTeam overrides a requested default or opposite skin.
 	if ( gameLocal.gameType == GAME_TDM || gameLocal.gameType == GAME_CTF ) {
 		if ( team == TEAM_MARINE ) {
@@ -77,12 +78,10 @@ void jkxMultiplayerPlayer::SetupGameModelJK3MP( ) {
 		gameLocal.Warning( "Incomplete Academy model %s", name.c_str( ) );
 		return;
 	}
-	for ( int joint = 0; joint < current->NumJoints( ); ++joint ) {
-		if ( current->JointParents( )[ joint ] != next->JointParents( )[ joint ] ||
-			 idStr::Icmp( current->GetJointName( joint ), next->GetJointName( joint ) ) ) {
-			gameLocal.Warning( "Incompatible Academy model %s at joint %d", name.c_str( ), joint );
-			return;
-		}
+	const int joint = jkx::IncompatibleJoint( *current, *next );
+	if ( joint >= 0 ) {
+		gameLocal.Warning( "Incompatible Academy model %s at joint %d", name.c_str( ), joint );
+		return;
 	}
 	spawnArgs.Set( "model", name );
 	SetModel( name );

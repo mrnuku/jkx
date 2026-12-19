@@ -3,6 +3,7 @@
 #pragma hdrstop
 #include "../../Game_local.h"
 #include "Character.h"
+#include "../gamesys/Character.h"
 #include "MovementReset.h"
 
 namespace {
@@ -146,12 +147,10 @@ static void ChangePlayerModel( idPlayer &player, characterSelection_t &selection
 			gameLocal.Warning( "Cannot replace this character rig now" );
 			return;
 		}
-		for ( int i = 0; i < old->NumJoints( ); ++i ) {
-			if ( idStr::Icmp( old->GetJointName( i ), def->GetJointName( i ) ) ||
-				 old->JointParents( )[ i ] != def->JointParents( )[ i ] ) {
-				gameLocal.Warning( "Incompatible joint %d for %s", i, name.c_str( ) );
-				return;
-			}
+		const int joint = jkx::IncompatibleJoint( *old, *def );
+		if ( joint >= 0 ) {
+			gameLocal.Warning( "Incompatible joint %d for %s", joint, name.c_str( ) );
+			return;
 		}
 	}
 	selection.Apply( player );

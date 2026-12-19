@@ -165,7 +165,7 @@ The resolver traced [AutoJoinTeam](../../src/game/MultiplayerGame.cpp "idMultipl
 
 ## Client rig discovery
 
-Outcast SP checks a model whitelist and Academy checks the animation library. Review binding separately from appearance, particularly Academy Hoth2 and Hoth3 torso_g1 and lower_e1 substitutions. [Academy MP model setup](../../src/game/jkx/jk3mp/Character.inl "jkxMultiplayerPlayer::SetupGameModelJK3MP") selects a converted roster by variant. Verify Outcast network appearance and Academy bone channel timing independently. Weapon slot removal and saber model setup support the blade attachment review. Re-reading each named Academy SP hilt is a distinct lifecycle operation. All findings here are source review only.
+Outcast SP checks a model whitelist and Academy checks the animation library. Review binding separately from appearance, particularly Academy Hoth2 and Hoth3 torso_g1 and lower_e1 substitutions. [Academy MP model setup](../../src/game/jkx/mp/Character.inl "jkxMultiplayerPlayer::SetupGameModelMP") selects a converted roster by variant. Verify Outcast network appearance and Academy bone channel timing independently. Weapon slot removal and saber model setup support the blade attachment review. Re-reading each named Academy SP hilt is a distinct lifecycle operation. All findings here are source review only.
 
 ## Consolidated discovery scope
 
