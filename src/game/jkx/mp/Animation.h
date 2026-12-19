@@ -1,6 +1,7 @@
 #pragma once
 #include <string.h>
 #include "../jk2mp/Movement.h"
+#include "../movement/Stride.h"
 
 namespace jkx {
 // Raven's PM_CheckJump, BG_FlippingAnim and BG_InSpecialJump use
@@ -200,10 +201,8 @@ constexpr bool SplashMP( int &cycle, int msec, bool ground, bool moving, float s
 		}
 		return false;
 	}
-	const float bobmove = crouch ? 0.5f : run ? 0.4f : 0.2f;
-	const int	old		= cycle;
-	cycle				= static_cast<int>( old + bobmove * msec ) & 255;
-	return feetOrWaist && ( ( ( old + 64 ) ^ ( cycle + 64 ) ) & 128 ) != 0;
+	const bool crossed = AdvanceStride( cycle, GroundStride( crouch, run, false ), msec );
+	return feetOrWaist && crossed;
 }
 
 enum class forceHoldMP_t {

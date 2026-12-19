@@ -43,25 +43,24 @@ static void RemoveExpired( ) {
 	}
 }
 
-void PlayerFootstepAlert( idPlayer &player ) {
-	if ( !gameLocal.world || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
-		return;
-	}
-	const idPhysics_Player &physics = *static_cast<idPhysics_Player *>( player.GetPlayerPhysics( ) );
-	const idVec3			feet	= physics.GetOrigin( );
-	const idVec3			origin	= feet - physics.GetGravityNormal( ) * 24.0f;
-	if ( physics.OnLadder( ) ) {
+void PlayerFootstepAlert( idPlayer &player, footfall_t contact, int water ) {
+	const idPhysics &physics = *player.GetPlayerPhysics( );
+	const idVec3	&feet	 = physics.GetOrigin( );
+	const idVec3	 origin	 = feet - physics.GetGravityNormal( ) * 24.0f;
+	if ( contact == footfall_t::LADDER ) {
 		AddAlertEvent( player, origin, 128, alertLevel_t::MINOR, alertType_t::SOUND, true );
-	} else if ( physics.GetWaterLevel( ) == WATERLEVEL_FEET ) {
-		AddAlertEvent( player, origin, 384, alertLevel_t::SUSPICIOUS, alertType_t::SOUND );
-		AddAlertEvent( player, origin, 512, alertLevel_t::MINOR, alertType_t::SIGHT );
-	} else if ( physics.GetWaterLevel( ) == WATERLEVEL_WAIST ) {
-		AddAlertEvent( player, origin, 256, alertLevel_t::MINOR, alertType_t::SOUND );
-		AddAlertEvent( player, origin, 512, alertLevel_t::SUSPICIOUS, alertType_t::SIGHT );
-	} else if ( physics.GetWaterLevel( ) == WATERLEVEL_NONE && physics.HasGroundContacts( ) &&
-				!physics.IsCrouching( ) && ( player.usercmd.buttons & BUTTON_RUN ) &&
-				( player.usercmd.forwardmove || player.usercmd.rightmove ) ) {
+	} else if ( contact == footfall_t::RUN ) {
 		AddAlertEvent( player, feet, 256, alertLevel_t::MINOR, alertType_t::SOUND, true );
+	} else if ( contact == footfall_t::SPLASH || contact == footfall_t::WADE ) {
+		// Water height selects the sound, but the AI alert pair follows
+		// the sampled depth. A knee-high wade may still be waterlevel 1.
+		if ( water == WATERLEVEL_FEET ) {
+			AddAlertEvent( player, origin, 384, alertLevel_t::SUSPICIOUS, alertType_t::SOUND );
+			AddAlertEvent( player, origin, 512, alertLevel_t::MINOR, alertType_t::SIGHT );
+		} else {
+			AddAlertEvent( player, origin, 256, alertLevel_t::MINOR, alertType_t::SOUND );
+			AddAlertEvent( player, origin, 512, alertLevel_t::SUSPICIOUS, alertType_t::SIGHT );
+		}
 	}
 }
 

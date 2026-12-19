@@ -28,6 +28,7 @@
 #include "jkx/mp/TeamForce.h"
 #include "jkx/gamesys/ForceBindings.h"
 #include "jkx/force/Powers.h"
+#include "jkx/gamesys/Footstep.h"
 #include "jkx/hud/ClassicHud.h"
 #include "jkx/mp/hud/HudState.h"
 #include "jkx/mp/hud/ClassicHud.h"
@@ -2333,7 +2334,9 @@ void idPlayer::Init( void ) {
 	rvHitMarker::Clear();
 
 	lastDmgTime				= 0;
-	
+	if ( jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::TITLE_UNSET ) {
+		spawnArgs.Delete( "stride_cycle" );
+	}
 	bobCycle				= 0;
 	bobFrac					= 0.0f;
 	landChange				= 0;
@@ -11099,9 +11102,6 @@ void idPlayer::BobCycle( const idVec3 &pushVelocity ) {
 		// check for footstep / splash sounds
 		old = bobCycle;
 		bobCycle = (int)( old + bobmove * gameLocal.GetMSec() ) & 255;
-		if ( UsesJediMovementBounds( ) && ( ( ( old + 64 ) ^ ( bobCycle + 64 ) ) & 128 ) ) {
-			jkx::PlayerFootstepAlert( *this );
-		}
 		bobFoot = ( bobCycle & 128 ) >> 7;
 		bobfracsin = idMath::Fabs( idMath::Sin( ( bobCycle & 127 ) / 127.0 * idMath::PI ) );
 	}
@@ -13467,6 +13467,7 @@ idPlayer::Move
 */
 #include "jkx/sp/Door.h"
 #include "jkx/sp/Roll.inl"
+#include "jkx/sp/Stride.inl"
 
 void idPlayer::Move( void ) {
 	idVec3 oldOrigin;
@@ -13502,6 +13503,7 @@ void idPlayer::Move( void ) {
 		spawnArgs.Delete( "slowMoFall" );
 	}
 	const bool				   wasGrounded = campaign ? movement.grounded : physicsObj.HasGroundContacts( );
+	const bool				   wetBeforeMove = campaign && physicsObj.GetWaterLevel( ) != WATERLEVEL_NONE;
 	const bool zeroGravity = jkx::ZeroGravityFlight( movement.variant, physicsObj.GetGravity( ) == vec3_origin );
 	if ( campaign ) {
 		if ( zeroGravity ) {
@@ -13598,6 +13600,7 @@ void idPlayer::Move( void ) {
 
 	physicsObj.SetDebugLevel( g_debugMove.GetBool() );
 	usercmd_t  moveInput   = usercmd;
+	const bool alreadyRolling = campaign && gameLocal.time < spawnArgs.GetInt( "roll_until" );
 	const bool wallRun = networkPlayer && networkPlayer->DoSlowFall( );
 	if ( networkPlayer ) {
 		networkPlayer->BeginMove( physicsObj, moveInput );
@@ -13876,12 +13879,22 @@ void idPlayer::Move( void ) {
 
 	UpdateIntentDir( );
 
+	if ( campaign && !noclip && !spectating && health > 0 && !IsInVehicle( ) && !gameLocal.inCinematic &&
+		 !spawnArgs.GetBool( "script_player_locked" ) ) {
+		jkx::PlayerStride( *this, physicsObj, moveInput, !wasGrounded && physicsObj.HasWalkableSupport( ),
+						   alreadyRolling );
+	}
+
 	BobCycle( pushVelocity );
 
 // RAVEN BEGIN
 // abahr: don't crashland while no clipping.
 	if ( !noclip && ( !campaign || ( !wasGrounded && physicsObj.HasWalkableSupport( ) && !spectating && health > 0 &&
 									 !IsInVehicle( ) ) ) ) {
+		if ( campaign &&
+			 jkx::CrashLandEffect( GetGameTitle( ), wetBeforeMove, oldVelocity * -physicsObj.GetGravityNormal( ) ) ) {
+			jkx::PlayCrashLandEffect( physicsObj );
+		}
 		CrashLand( oldOrigin, oldVelocity, landingRoll );
 	} else if ( campaign ) {
 		pfl.softLanding = false;

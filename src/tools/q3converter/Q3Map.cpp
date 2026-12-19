@@ -366,9 +366,10 @@ static bool WriteCampaignBrushes( const bspView_t &bsp, const bspModel_t &model,
 			out.Text( " ) ( ( 0.015625 0 0 ) ( 0 0.015625 0 ) ) \"" );
 			if ( owner != NULL && !owner->hologram && !hull.policy.occludes &&
 				 !( hull.shader.contents & raven::CONTENTS_SOLID ) && FilterMask( hull.policy ) != 0 ) {
-				const int profile = settings.surfaceSource != NULL
-										? NativeSurfaceKey( NativeRavenSurface( face.shader.surfaceFlags ) )
-										: 0;
+				const int profile =
+					settings.surfaceSource != NULL
+						? NativeSurfaceKey( NativeRavenSurface( face.shader.surfaceFlags ), settings.academyScene )
+						: 0;
 				Material( out, settings, FilterMask( hull.policy ), profile );
 			} else {
 				out.Text( material );
@@ -600,8 +601,9 @@ static bool WritePatchCollision( const bspView_t &bsp, const bspModel_t &model, 
 		}
 		report.references += controls;
 		out.Text( "{\npatchDef2\n{\n\"" );
-		const int profile =
-			settings.surfaceSource != NULL ? NativeSurfaceKey( NativeRavenSurface( shader.surfaceFlags ) ) : 0;
+		const int profile = settings.surfaceSource != NULL
+								? NativeSurfaceKey( NativeRavenSurface( shader.surfaceFlags ), settings.academyScene )
+								: 0;
 		if ( draw != NULL ) {
 			out.Text( draw );
 			( *settings.nativeSurfaces )[ model.firstSurface + index ] = true;
@@ -1794,7 +1796,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( " ) ( ( 0.015625 0 0 ) ( 0 0.015625 0 ) ) \"" );
 			const int profile =
 				settings.surfaceSource != NULL
-					? NativeSurfaceKey( NativeRavenSurface( hull.sides[ sideIndex ].shader.surfaceFlags ) )
+					? NativeSurfaceKey( NativeRavenSurface( hull.sides[ sideIndex ].shader.surfaceFlags ),
+										settings.academyScene )
 					: 0;
 			if ( portalCap >= 0 ) {
 				out.Text( sideIndex == portalCap ? "textures/editor/visportal" : "textures/common/nodraw" );
@@ -4232,7 +4235,7 @@ bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapRe
 		return false;
 	}
 	report.peakMemoryBytes = 4096;
-	bool profiles[ int( SURFACE_TYPE_COUNT ) * SURFACE_FLAG_COUNT ] = { false };
+	bool profiles[ SURFACE_PROFILE_COUNT ]							= { false };
 	profiles[ 0 ]													= true;
 	if ( settings.surfaceSource != NULL ) {
 		for ( int i = 0; i < settings.surfaceSource->RecordCount( LUMP_SHADERS ); ++i ) {
@@ -4244,7 +4247,7 @@ bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapRe
 				report.error = MAP_BAD_INPUT;
 				return false;
 			}
-			profiles[ NativeSurfaceKey( NativeRavenSurface( shader.surfaceFlags ) ) ] = true;
+			profiles[ NativeSurfaceKey( NativeRavenSurface( shader.surfaceFlags ), settings.academyScene ) ] = true;
 		}
 	}
 	mapWriter_t out( file, settings, report );
@@ -4303,7 +4306,7 @@ bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapRe
 		out.Text( settings.materialPrefix );
 		out.Text( "/fog\n{\nfogLight\nnoShadows\nlightFalloffImage _noFalloff\n{\nmap _white\ncolored\n}\n}\n" );
 	}
-	for ( int profile = 0; profile < int( SURFACE_TYPE_COUNT ) * SURFACE_FLAG_COUNT; ++profile ) {
+	for ( int profile = 0; profile < SURFACE_PROFILE_COUNT; ++profile ) {
 		if ( !profiles[ profile ] ) {
 			continue;
 		}
@@ -4316,6 +4319,11 @@ bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapRe
 			out.Text( CollisionEditorImage( kind ) );
 			out.Text( "\nnoShadows\n" );
 			const nativeSurfaceProfile_t surface = NativeSurfaceFromKey( profile );
+			if ( surface.step != STEP_NATIVE ) {
+				out.Text( "description \"" );
+				out.Text( SurfaceStepDescription( surface.step ) );
+				out.Text( "\"\n" );
+			}
 			const char					*type	 = NativeSurfaceName( surface.type );
 			if ( type[ 0 ] != '\0' ) {
 				out.Text( type );

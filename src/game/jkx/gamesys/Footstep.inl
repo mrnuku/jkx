@@ -94,12 +94,17 @@ static const char *FootstepForSurfaceJK3( idActor &actor, bool right, bool heavy
 		return NULL;
 	}
 	// Academy MP traces the floor even in liquid. PM_Footsteps
-	// issues the separate splash from bobCycle. Only the campaign
-	// substitutes a water cue for the animated foot contact.
+	// issues the separate splash from bobCycle. Retain the native
+	// water contact for NPCs and shallow open surfaces without a volume.
 	if ( !gameLocal.isMultiplayer ) {
 		if ( actor.IsType( idPlayer::Type ) ) {
 			water = static_cast<idPhysics_Player *>( static_cast<idPlayer &>( actor ).GetPlayerPhysics( ) )
 						->GetWaterLevel( );
+			if ( water != WATERLEVEL_NONE ) {
+				// CG_PlayerFootsteps still samples the floor. PM_Footsteps owns
+				// the water cue separately, once per stride crossing.
+				return GroundStepJK3( trace.c.material, heavy );
+			}
 		} else if ( physics.IsInWater( ) ) {
 			water = WATERLEVEL_FEET;
 		}
@@ -123,7 +128,7 @@ static const char *FootstepForSurfaceJK3( idActor &actor, bool right, bool heavy
 			return heavy ? "water_run" : "water_walk";
 		}
 	}
-	return GroundStepJK3( trace.c.material ? trace.c.material->GetSurfaceType( ) : SURFTYPE_NONE, heavy );
+	return GroundStepJK3( trace.c.material, heavy );
 }
 
 static bool PlayerFootsteps( idActor &actor, const idEventDef *command ) {
@@ -148,9 +153,15 @@ static bool PlayerFootsteps( idActor &actor, const idEventDef *command ) {
 	} else if ( variant == gameVariant_t::JK2MP ) {
 		cue = FootstepForSurfaceJK2MP( actor, clip );
 	} else {
+		// CG_PlayerAnimSounds suppresses keyframed contacts for first-person
+		// Kyle, who hears EV_FOOTSTEP and EV_FOOTSTEP_METAL instead.
+		if ( FirstPersonKyle( actor ) ) {
+			return true;
+		}
 		// Outcast SP animsounds.cfg can queue boots or clanks during wall
 		// maneuvers and death poses, independent of walkable ground.
-		if ( actor.GetPhysics( )->HasGroundContacts( ) ) {
+		if ( actor.GetPhysics( )->HasGroundContacts( ) &&
+			 !( actor.IsType( idPlayer::Type ) && actor.GetPhysics( )->IsInWater( ) ) ) {
 			actor.spawnArgs.SetInt( "last_step_time", gameLocal.time );
 			return false;
 		}

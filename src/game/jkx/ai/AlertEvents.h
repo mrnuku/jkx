@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AlertSenses.h"
+#include "../movement/Stride.h"
 
 namespace jkx {
 
@@ -21,7 +22,7 @@ void AddAlertEvent( idEntity &owner, const idVec3 &position, float radius, alert
 const alertEvent_t *CheckAlertEvents( idActor &actor, int ignoreAlert = -1, alertLevel_t minimum = alertLevel_t::MINOR,
 									  bool requireOwner = false, alertSense_t sense = alertSense_t::BOTH );
 void ThrownSaberAlert( idActor &owner, const idVec3 &position, float bladeLength );
-void PlayerFootstepAlert( idPlayer &player );
+void PlayerFootstepAlert( idPlayer &player, footfall_t contact, int water );
 void RecordSightTurn( idActor &actor, const idAngles &before, const idAngles &after );
 float SightTurn( const idActor &actor );
 void ClearAlertEvents( );
