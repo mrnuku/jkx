@@ -863,3 +863,9 @@ Both SV_Player_EndOfLevelSave variants preserve inventory counts. JKX already re
 ### Saved campaign selection
 
 Both versions of CG_WriteTheEvilCGHackStuff preserve Force and inventory selection. JKX stores those selections in the player's save dictionary and excludes transient HUD timers and multiplayer userinfo. With staged E6362F5A5E64 the two-title selector test restored pull after changing the default to speed. A later manual edit selected speed. Academy also restored item 4 and cycled to 3. The campaign-selection fixture retained both saber names, colors, the disabled offhand blade, two sentries and three seekers across travel.
+
+### Saved task continuation
+
+On Pit and Yavin1b, staged F0F00F178F80 restored the correct player stamp after an intervening change. Each restored receiver completed its surviving nested join, inserted callbacks in return order, the delayed event, voice wait and active 59-unit ROFF once. No cancelled child resumed. Removing a receiver released its independent observer. Dynamic receivers require sys.getEntity lookup after spawn. This checks scheduling, not audible playback.
+
+Luke intercepted most shots in the first save-gate run. The dedicated guilt fixture now delivers confirmed player hits through normal damage dispatch. The separate ally-turn fixture retains real E-11 fire. The first confirmed-hit run rejected all four forbidden saves and restored the automatic one. The exit probe itself was still pending at save and repeated on load. The fixture now yields before saving. A clean rerun remains due.

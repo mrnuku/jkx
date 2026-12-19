@@ -62,11 +62,39 @@ void restoreOrphan(entity actor) {
     sys.println("RESTORE_TASK stale_root");
 }
 void restoreObserver(entity actor) {
-    float child = $task_gone.getFloatKey("leaf_thread");
+    entity receiver = sys.getEntity("task_gone");
+    if (!receiver) { sys.println("RESTORE_TASK no_receiver"); return; }
+    float child = receiver.getFloatKey("leaf_thread");
     if (!child) { sys.println("RESTORE_TASK no_child"); return; }
     sys.println("RESTORE_TASK observer_wait");
     sys.waitForThread(child);
     sys.println("RESTORE_TASK observer_done");
+}
+void restoreMotion(entity actor) {
+    vector base = actor.getOrigin();
+    float frame = 0;
+    while (frame < 60) {
+        actor.setKey("roff_0_" + frame + "_pos", "0 0 " + frame);
+        frame++;
+    }
+    float token = actor.jkxStartRoff(0);
+    if (token <= 0) { return; }
+    sys.println("RESTORE_MEDIA roff_start");
+    while (actor.jkxRoffStatus(token) > 0) { sys.waitFrame(); }
+    vector delta = actor.getOrigin() - base;
+    if (actor.jkxRoffStatus(token) == 0 && delta_z > 58.99 && delta_z < 59.01) {
+        sys.println("RESTORE_MEDIA roff_done");
+    }
+}
+void restoreVoice(entity actor) {
+    float duration = actor.startSoundShader("@VOICE@", 1);
+    if (duration < 1) { return; }
+    float deadline = sys.getTime() + duration;
+    sys.println("RESTORE_MEDIA voice_start");
+    sys.wait(duration);
+    if (sys.getTime() >= deadline && sys.getTime() < deadline + 0.1) {
+        sys.println("RESTORE_MEDIA voice_done");
+    }
 }
 void beginRestoreTasks() {
     $player1.setKey("task_stamp", "@STAMP@");
@@ -74,6 +102,8 @@ void beginRestoreTasks() {
     $player1.jkxAffect("replaced", "restoreRoot", "fixture:cancel");
     $player1.jkxAffect("stack", "restoreOuter", "fixture:stack");
     $player1.jkxAffect("orphan", "restoreOrphan", "fixture:orphan");
+    $player1.jkxAffect("motion", "restoreMotion", "fixture:roff");
+    $player1.jkxAffect("voice", "restoreVoice", "fixture:voice");
     sys.waitFrame();
     $player1.jkxAffect("observer", "restoreObserver", "fixture:observer");
     $player1.jkxInsertAffect("stack", "restoreMiddle", "fixture:insert");
@@ -85,11 +115,20 @@ void markAfterSave() {
 void verifyRestoreTasks() {
     if ($player1.getKey("task_stamp") != "@STAMP@") { return; }
     sys.println("RESTORE_TASK restored");
+    entity motion = sys.getEntity("task_motion");
+    vector offset = motion.getOrigin() - motion.getVectorKey("roff_base_origin");
+    if (motion.getFloatKey("roff_active") && offset_z > 0 && offset_z < 59) {
+        sys.println("RESTORE_MEDIA moving");
+    }
     $player1.jkxAffect("replaced", "restoreReplacement", "fixture:replace");
-    $task_gone.remove();
+    entity removed = sys.getEntity("task_gone");
+    removed.remove();
     sys.wait(0.1);
-    $task_keep.setKey("resume_leaf", "1");
-    $task_cancel.setKey("resume_leaf", "1");
+    if (sys.getEntity("task_gone")) { sys.println("RESTORE_TASK stale_receiver"); }
+    entity kept = sys.getEntity("task_keep");
+    entity cancelled = sys.getEntity("task_cancel");
+    kept.setKey("resume_leaf", "1");
+    cancelled.setKey("resume_leaf", "1");
 }
 """
 
@@ -101,19 +140,24 @@ def run(q4, title):
     script = config / (label + ".script")
     cfg = config / (label + ".cfg")
     source = SCRIPT.replace("@STAMP@", uuid.uuid4().hex)
-    commands = ["developer 1", "com_skipLoadingContinue 1", "com_loadingContinueAutoAdvance 1",
+    commands = ["developer 1", "timescale 1", "com_skipLoadingContinue 1", "com_loadingContinueAutoAdvance 1",
                 "com_showFPS 1", "com_showLightCount 1"]
     if title == "jk2":
         commands += ["devmap jk2/pit", "waitMsec 1000", "remove tavion"]
+        source = "scriptEvent float jkxStartRoff(float clip);\nscriptEvent float jkxRoffStatus(float token);\n" + source
         source = "scriptEvent void jkxInsertAffect(string target, string callback, string source);\n" + source
         source = "scriptEvent void jkxAffect(string target, string callback, string source);\n" + source
     else:
         commands += ["devmap jk3/yavin1b", "waitMsec 10000"]
+    source = source.replace("@VOICE@", "sound/jk2/kejim_post_cue_2" if title == "jk2" else "sound/jk3/yavin1_cue_22")
     commands += [
         "god", "notarget", "spawn script_runner name task_keep source_script_targetname keeper",
         "spawn script_runner name task_cancel source_script_targetname replaced",
         "spawn script_runner name task_stack source_script_targetname stack",
         "spawn script_runner name task_observer source_script_targetname observer",
+        "spawn script_runner name task_voice source_script_targetname voice",
+        'spawn func_mover name task_motion source_script_targetname motion solid 0 mins "-1 -1 -1" maxs "1 1 1" '
+        'roff_mover 1 roff_0_frames 60 roff_0_interval 50',
         "spawn script_runner name task_gone source_script_targetname orphan function restoreDelayed delay 2 count 1",
         "spawn script_runner name task_delay function restoreDelayed delay 3 count 1", "wait 6",
         f"testMission call beginRestoreTasks configs/{script.name}", "trigger task_delay", "trigger task_gone",
@@ -138,6 +182,11 @@ def run(q4, title):
         script.unlink()
     events = re.findall(r"^RESTORE_TASK (\w+)", log, re.M)
     print(title, events)
+    before, _, after = log.partition("RESTORE_TASK restored")
+    media = re.findall(r"^RESTORE_MEDIA (\w+)", after, re.M)
+    if (sorted(re.findall(r"^RESTORE_MEDIA (\w+)", before, re.M)) != ["roff_start", "voice_start"] or
+            media[:1] != ["moving"] or sorted(media[1:]) != ["roff_done", "voice_done"]):
+        raise RuntimeError(f"{title} missing or repeated ROFF/voice callback after restore: {media}")
     # Independent receivers may run in either order. The waiter must be released on removal,
     # before the inserted callback completes and well before the vanished leaf's old deadline.
     waiting = ["leaf_wait_task_cancel", "leaf_wait_task_keep", "outer_wait", "middle_insert",

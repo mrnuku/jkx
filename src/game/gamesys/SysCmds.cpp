@@ -2897,6 +2897,17 @@ static void Cmd_TestMission_f( const idCmdArgs &args ) {
 	if ( gameLocal.IsMultiplayer() || player == NULL || !gameLocal.CheatsOk( false ) ) {
 		return;
 	}
+	// Deliver a confirmed direct player hit. Mission tests need repeatable hit
+	// times even when a live defender could intercept a projectile in flight.
+	if ( args.Argc( ) == 4 && !idStr::Icmp( args.Argv( 1 ), "hit" ) ) {
+		idEntity *target = gameLocal.FindEntity( args.Argv( 2 ) );
+		if ( target && target->IsType( idAI::Type ) && gameLocal.FindEntityDefDict( args.Argv( 3 ), false ) ) {
+			idVec3 direction = target->GetPhysics( )->GetOrigin( ) - player->GetPhysics( )->GetOrigin( );
+			direction.Normalize( );
+			target->Damage( player, player, direction, args.Argv( 3 ), 1.0f, INVALID_JOINT );
+		}
+		return;
+	}
 	// Exercise the normal skip path only when the requested authored route is active.
 	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 1 ), "skipIf" ) ) {
 		const idEntity *runner = gameLocal.cinematicSkipRunner.GetEntity( );
