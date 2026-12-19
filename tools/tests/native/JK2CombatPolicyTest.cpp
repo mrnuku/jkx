@@ -458,6 +458,7 @@ static_assert( jkx::EffectiveTitle( jkx::TITLE_UNSET, jkx::GAME_JK3 ) == jkx::TI
 #include "../../../src/game/jkx/ai/GalakShield.h"
 #include "../../../src/game/jkx/ai/ProbeFlight.h"
 #include "../../../src/game/jkx/ai/JediTactics.h"
+#include "../../../src/game/jkx/gamesys/Timer.h"
 #include "../../../src/game/jkx/jk3sp/ai/JediTactics.h"
 #include "../../../src/game/jkx/ai/AlertSenses.h"
 #include "../../../src/game/jkx/ai/StormtrooperTactics.h"
@@ -1922,7 +1923,38 @@ static_assert( jkx::NeutralSaberAttack( 32768 ) == jkx::LS_A_BR2TL );
 static_assert( jkx::NeutralSaberAttack( -1 ) == jkx::LS_A_TR2BL );
 static_assert( jkx::NeutralSaberAttack( 65536 ) == jkx::LS_A_TL2BR );
 
+namespace {
+struct timerFixture_t {
+	bool present;
+	int	 deadline;
+
+	bool GetInt( const char *, const char *, int &value ) const {
+		value = deadline;
+		return present;
+	}
+
+	void Delete( const char * ) {
+		present = false;
+	}
+};
+}
+
 int main( ) {
+	timerFixture_t timer = { false, 0 };
+	if ( !jkx::TimerDone( timer, "attacking", 0 ) || jkx::TimerDone2( timer, "attacking", 1, true ) ) {
+		return 1;
+	}
+	timer.present = true;
+	if ( jkx::TimerDone( timer, "attacking", 0 ) || jkx::TimerDone2( timer, "attacking", 0, true ) || !timer.present ) {
+		return 1;
+	}
+	timer.deadline = 500;
+	if ( jkx::TimerDone( timer, "attacking", 499 ) || jkx::TimerDone( timer, "attacking", 500 ) ||
+		 !jkx::TimerDone( timer, "attacking", 501 ) || !jkx::TimerDone2( timer, "attacking", 501, false ) ||
+		 !timer.present || !jkx::TimerDone2( timer, "attacking", 501, true ) || timer.present ||
+		 jkx::TimerDone2( timer, "attacking", 502, true ) ) {
+		return 1;
+	}
 	if ( !jkx::JediHasOffhandJK3( 6, 8, true, true ) || jkx::JediHasOffhandJK3( 7, 1, true, true ) ||
 		 jkx::JediHasOffhandJK3( 6, 8, false, true ) || jkx::JediHasOffhandJK3( 6, 8, true, false ) ||
 		 jkx::JediHasOffhandJK3( 2, 8, true, true ) ) {

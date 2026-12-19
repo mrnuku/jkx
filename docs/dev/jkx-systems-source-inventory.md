@@ -815,3 +815,9 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 - **JK2SP** · Count campaign uses by Force power · partial · `src/game/jkx/weapon/WeaponSaber.cpp:SpendSaberThrowForce` · `systems.force-use-stats.sp.review1`. SpendSaberThrowForce increments forceUsed_saber_throw at launch. RecordPower rejects an Outcast campaign so ordinary powers lack the corresponding counter. [Prior evidence](#reverse-systems-force-use-stats)
 - **JK3SP** · Count campaign uses by Force power · partial · `src/game/jkx/jk3sp/script/Campaign.cpp:jkxCampaign::RecordPower` · `systems.force-use-stats.sp.review2`. RecordPower (2f656ea6c) counts local Academy casts from PlayerForce, Throw, Powers and ForceJump for the victory report. Saber throw counts separately and the per-site calls do not establish all activation paths. [Prior evidence](#reverse-systems-force-use-stats)
+
+### Actor deadlines
+
+P0, systems.timer-expiry and systems.timer-cleanup. G_Timer in both SP releases and Academy MP distinguishes a missing timer (Done succeeds, Done2 fails) from a deadline strictly before now. Done2 can delete an expired timer. Outcast MP has no corresponding named pool. The Q4 simulation tick, event pump and slot generation remain the owners of frame dispatch and entity identity in all four variants.
+
+The first live consumer of [TimerDone2](../../src/game/jkx/gamesys/Timer.h "TimerDone2") is Academy SP Howler. It previously allowed a replacement attack at equality. Retire the timer after the damage check and cancel the old attack on pain. Other actors and MP NPC dispatch remain separate. Release compiled. Combat policy checks cover absence, equality, expiry and removal. Yavin1b patrol and companion encounters are queued for live qualification.
