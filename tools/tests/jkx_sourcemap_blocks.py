@@ -12,6 +12,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "jkx"))
 import sourcemap_blocks as blocks
 
 
+class StorageTests(unittest.TestCase):
+    def test_compact_records_preserve_evidence(self):
+        desc = {"file": "a.cpp", "range": [5, 12], "context": [], "fingerprint": 'quoted "value"'}
+        link = {"jkx": [{"descriptor": desc, "sharing": "pending"}],
+                "history": [{"notes": "first\nreview", "previous": [desc]}, {"notes": "second"}]}
+        register = {"responsibilities": [{"id": name, "blockMap": [link]} for name in ("a.b", "a.c")]}
+        encoded = blocks.render_links(json.dumps(register, indent=2), register)
+        self.assertEqual(json.loads(encoded), register)
+        self.assertEqual(blocks.render_links(encoded, register), encoded)
+        self.assertEqual(encoded.count('"previous":[{"file":"a.cpp"'), 2)
+        self.assertEqual(encoded.count('"descriptor": {"file":"a.cpp"'), 2)
+
+
 class ReviewTests(unittest.TestCase):
     def setUp(self):
         self.data = json.loads(Path(blocks.__file__).with_name("sourcemap.json").read_text(encoding="utf8"))

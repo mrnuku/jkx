@@ -131,6 +131,27 @@ def seed(sm, register, index):
         spec["descriptor"] = hits[0]
 
 
+def render_block_value(value, depth=0, field=None):
+    """Keep mappings readable and each machine record on its own line."""
+    if not value or field == "descriptor" or not isinstance(value, (dict, list)):
+        return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+    indent = "  " * depth
+    child = indent + "  "
+    if isinstance(value, dict):
+        start, end = "{", "}"
+        lines = (json.dumps(key, ensure_ascii=False) + ": " + render_block_value(item, depth + 1, key)
+                 for key, item in value.items())
+    else:
+        start, end = "[", "]"
+        # A review snapshots the previous descriptors and transitive impacts.
+        # Keep the entire record so append-only history survives reconciliation.
+        if field == "history":
+            lines = (json.dumps(item, ensure_ascii=False, separators=(",", ":")) for item in value)
+        else:
+            lines = (render_block_value(item, depth + 1) for item in value)
+    return start + "\n" + child + (",\n" + child).join(lines) + "\n" + indent + end
+
+
 def render_links(text, register):
     decoder = json.JSONDecoder()
     offset = 0
@@ -139,7 +160,7 @@ def render_links(text, register):
         if "blockMap" in row:
             start = text.index('"blockMap": ', offset) + len('"blockMap": ')
             _, end = decoder.raw_decode(text, start)
-            value = json.dumps(row["blockMap"], indent=2, ensure_ascii=False).replace("\n", "\n      ")
+            value = render_block_value(row["blockMap"], 3)
             pieces.extend((text[offset:start], value))
             offset = end
     text = "".join(pieces) + text[offset:]
