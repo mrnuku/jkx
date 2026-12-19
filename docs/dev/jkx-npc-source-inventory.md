@@ -5189,3 +5189,9 @@ P0, npc.specialist-howler.sp.1 and npc.howler-pain.sp.review1. Academy AI_Howler
 ### Arrival gravity
 
 Both SP NPC_SetFX_SpawnStates implementations assign the configured gravity to the arriving actor. Outcast's adjacent species effect examples are commented out. idAI::Spawn constructs the physics gravity vector using gravityDir and g_gravity before binding the physics object. This matches the initial downward acceleration for ordinary campaign actors. Subsequent flight or scripted overrides and the absent Academy MP NPC spawn path are separate.
+
+### Skeleton library coverage
+
+JK2SP 85f5846 and JK3SP d71d53e G_LoadAnimFileSet select a skeleton configuration. Academy also substitutes the active character and binds a level bank. OpenJK retains both paths. JKX resolves these at conversion through ExportSkeletal and ExportNpcAnimationLibrary. The native declaration loads the resulting per-model library. Failed GLM/GLA import blocks publication before the retail broken-model guesses could apply.
+
+All 113 Outcast and 207 Academy staged .q3anims links resolved, including walkers, ground and flying droids, Howler and Tauntaun. These are binding counts. Model fallback, per-actor sound overrides and live clip playback remain separate checks. No Academy MP NPC spawn path consumes these campaign bindings.
