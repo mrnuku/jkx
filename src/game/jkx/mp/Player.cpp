@@ -2447,10 +2447,9 @@ void jkxMultiplayerPlayer::CrashLandStep( const idPhysics_Player &physics, float
 	if ( !academy && ( flags & SURF_NOSTEPS ) ) {
 		return;
 	}
-	const surfTypes_t surface = material && !( flags & SURF_NOSTEPS ) ? material->GetSurfaceType( ) : SURFTYPE_NONE;
-	const char		 *cue =
+	const char *cue =
 		academy ? va( "jk3/steps/%s", jkx::GroundStepJK3( ( flags & SURF_NOSTEPS ) ? NULL : material, false ) )
-				: jkx::BootStepJK2MP( spawnArgs, surface );
+				: jkx::BootStepJK2MP( spawnArgs, material );
 	const bool played = StartSoundShader( declManager->FindSound( cue, false ), SND_CHANNEL_BODY, 0, true, NULL );
 	if ( d_predictionLog.GetBool( ) ) {
 		gameLocal.Printf( "JKX_LAND_STEP slot=%d tick=%d delta=%.3f water=%d cue=%s played=%d\n", entityNumber,

@@ -27,7 +27,7 @@ def water_lane():
     return "\n".join(setup + ["}", ""])
 
 
-def check_water(segment):
+def check_water(segment, muted):
     transitions = re.findall(r"liquid: level (\d+) -> (\d+)", segment)
     assert transitions == [("0", "1"), ("1", "3"), ("3", "0")], transitions
     # Use the movement emitter to exclude unrelated actors in the live map.
@@ -39,6 +39,10 @@ def check_water(segment):
     # campaign's normal-air head exit. No quick gasp is expected.
     assert [cue for cue in cues if cue.startswith("watr_")] == ["watr_in", "watr_un", "watr_out", "watr_out"], cues
     steps = [cue for cue in cues if cue.startswith("water_")]
+    if muted:
+        assert not steps and not re.search(r"JKX_STEP .*actor=player1\b", segment), cues
+        print("quiet_water", transitions, cues)
+        return
     assert re.fullmatch(r"(?:water_run ){2,}(?:water_walk ){2,}(?:water_wade_0 )+", "".join(s + " " for s in steps)), steps
     assert not re.search(r"JKX_STEP .*cue=water_.*actor=player1\b", segment), "duplicate animated water contact"
     print("water", transitions, cues)
@@ -168,16 +172,24 @@ def run(q4, selected):
         commands.extend(["playerModel " + " ".join((model, *parts)), "wait 15"])
         case(model, [(60, "jump"), (255, "jump right 127")], "BOTH_FLIP_R")
     case("reload", [(185, "jump"), (110, ""), (110, "jump right 127")], "BOTH_FORCEWALLREBOUND_RIGHT", "right")
-    if selected and "water" in selected:
-        # Keep this optional and last. Map shutdown removes the temporary clips.
-        cases["water"] = None
+    if selected and {"water", "quiet_water"}.intersection(selected):
+        # Keep the optional lanes last. Both passes use the same clip entities.
         setup += water_lane()
-        commands += [
-            "openq4_testInput 0", "testMission call prepareMove", "waitMsec 500",
-            "testMission call waterLane", "wait 4", "g_debugLiquid 1", "s_showStartSound 1",
-            "echo START_water", "testMission player1", "openq4_testInput 5900 run forward 127",
-            "waitMsec 6000", "openq4_testInput 0", "testMission player1", "echo DONE_water",
-        ]
+        spawn_lane = True
+        for name, level in (("quiet_water", 0), ("water", 3)):
+            if name not in selected:
+                continue
+            cases[name] = None
+            commands += ["openq4_testInput 0", "testMission call prepareMove", "waitMsec 500"]
+            if spawn_lane:
+                commands += ["testMission call waterLane", "wait 4", "g_debugLiquid 1", "s_showStartSound 1"]
+                spawn_lane = False
+            commands += [
+                f"cg_footsteps {level}",
+                f"echo START_{name}", "testMission player1", "openq4_testInput 5900 run forward 127",
+                "waitMsec 6000", "openq4_testInput 0", "testMission player1", f"echo DONE_{name}",
+            ]
+        commands.append("cg_footsteps 3")
     if selected and set(selected) != set(cases):
         raise ValueError(f"Unknown cases {set(selected) - set(cases)}")
     commands.append("quit")
@@ -204,8 +216,8 @@ def run(q4, selected):
         if not match:
             raise RuntimeError(f"Missing test output for {name}")
         segment = match[1]
-        if name == "water":
-            check_water(segment)
+        if name in ("water", "quiet_water"):
+            check_water(segment, name == "quiet_water")
             continue
         poses = re.findall(r"legsClip=(\w+) torsoClip=(\w+)", segment)
         samples = re.findall(r"testMissionJump: rank=(\d+) energy=(\d+) vz=([-\d.]+) walkable=(\d+)", segment)

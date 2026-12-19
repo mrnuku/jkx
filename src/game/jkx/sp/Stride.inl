@@ -46,10 +46,10 @@ static void PlayerStride( idPlayer &player, const idPhysics_Player &physics, con
 	}
 	const bool		  climbing = stride.contact == footfall_t::LADDER && !physics.HasWalkableSupport( );
 	const idMaterial *surface  = !climbing && physics.GetNumContacts( ) ? physics.GetContact( 0 ).material : NULL;
-	const bool		  metal	   = climbing || ( surface && surface->GetSurfaceType( ) == SURFTYPE_METAL );
+	const bool		  metal	   = climbing || MetalSteps( surface );
 	const bool		  noSteps  = surface && ( surface->GetSurfaceFlags( ) & SURF_NOSTEPS );
 	const char		 *cue	   = StrideCueSP( stride.contact, FirstPersonKyle( player ), metal, noSteps );
-	if ( cue ) {
+	if ( cue && cg_footsteps.GetInteger( ) ) {
 		const char			*title	= variant == gameVariant_t::JK2SP ? "jk2" : "jk3";
 		const idSoundShader *shader = declManager->FindSound( va( "%s/steps/%s", title, cue ), false );
 		if ( shader ) {

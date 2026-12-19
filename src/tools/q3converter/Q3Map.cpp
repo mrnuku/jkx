@@ -4318,10 +4318,15 @@ bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapRe
 			out.Text( "\n{\nqer_editorimage " );
 			out.Text( CollisionEditorImage( kind ) );
 			out.Text( "\nnoShadows\n" );
-			const nativeSurfaceProfile_t surface = NativeSurfaceFromKey( profile );
-			if ( surface.step != STEP_NATIVE ) {
+			const nativeSurfaceProfile_t surface = NativeSurfaceFromKey( profile, settings.academyScene );
+			const char					*metal	 = MetalStepDescription( surface );
+			if ( surface.step != STEP_NATIVE || *metal ) {
 				out.Text( "description \"" );
 				out.Text( SurfaceStepDescription( surface.step ) );
+				if ( surface.step != STEP_NATIVE && *metal ) {
+					out.Text( " " );
+				}
+				out.Text( metal );
 				out.Text( "\"\n" );
 			}
 			const char					*type	 = NativeSurfaceName( surface.type );
