@@ -2972,7 +2972,10 @@ def run(args):
                                 g_autoExecAfterMapLoad="actions.cfg", g_autoExecAfterMapLoadDelayMs=500),
                                 ["+connect", "127.0.0.1:28990"])
             jobs.append(proc)
-            wait(proc, path, "PREDICT_START", timeout=420 if args.hud or args.outcast_teams else 60, server=server)
+            # Academy Grip waits 18 simulation seconds after each cold map load
+            # for overhealth decay. Keep startup latency out of the cast checks.
+            cold_start = args.hud or args.outcast_teams or (args.academy_contact and args.grip)
+            wait(proc, path, "PREDICT_START", timeout=420 if cold_start else 60, server=server)
             if args.bacta and i == 1:
                 # The spectator also has 100 HP. Require the pickup life to lose spawn overhealth.
                 wait(server, log, re.compile(
