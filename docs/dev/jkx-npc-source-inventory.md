@@ -5185,3 +5185,7 @@ These findings trace the remaining open outcomes to active callers or missing de
 ### Howler timer ownership
 
 P0, npc.specialist-howler.sp.1 and npc.howler-pain.sp.review1. Academy AI_Howler.cpp checks existence before starting an attack and retires it after damage. [Actor deadlines](jkx-systems-source-inventory.md#actor-deadlines) records the exact boundary and pending checks. The change leaves the random attack draw and jump thresholds intact.
+
+### Arrival gravity
+
+Both SP NPC_SetFX_SpawnStates implementations assign the configured gravity to the arriving actor. Outcast's adjacent species effect examples are commented out. idAI::Spawn constructs the physics gravity vector using gravityDir and g_gravity before binding the physics object. This matches the initial downward acceleration for ordinary campaign actors. Subsequent flight or scripted overrides and the absent Academy MP NPC spawn path are separate.
