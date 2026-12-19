@@ -150,6 +150,10 @@ endif
 if version_iteration != ''
   version_metadata_command += ['--iteration', version_iteration]
 endif
+jkx_windows = get_option('build_jkx_mod') and host_system == 'windows'
+if jkx_windows
+  version_metadata_command += ['--jkx-branding']
+endif
 version_metadata_result = run_command(
   version_metadata_command + [
     '--header-out', generated_version_header_path,
@@ -176,7 +180,7 @@ generated_version_header = custom_target(
     '--header-out', '@OUTPUT0@',
     '--build-id-header-out', '@OUTPUT1@',
   ],
-  depend_files: files('tools/build/openq4_version.py'),
+  depend_files: files('tools/build/openq4_version.py', 'tools/build/jkx_version.py'),
   build_always_stale: true,
   build_by_default: true,
   install: false,
@@ -2735,22 +2739,29 @@ endif
 
 resource_compiler = find_program('rc', 'windres', required: false)
 application_icon = 'assets/icons/quake4.ico'
-icon_resource_args = []
-if get_option('build_jkx_mod') and host_system == 'windows'
+if jkx_windows
   application_icon = 'assets/icons/jkx.ico'
-  icon_resource_args = ['-DJKX_APPLICATION_ICON']
 endif
 openq4_version_resources = []
+dedicated_version_resources = []
 if host_system == 'windows' and resource_compiler.found()
   windows_mod = import('windows')
+  version_dependencies = files('src/sys/AutoVersion.h', 'src/framework/licensee.h', application_icon)
   openq4_version_resources = windows_mod.compile_resources(
     'src/sys/win32/rc/openQ4Version.rc',
-    args: icon_resource_args,
     include_directories: [root_include_dir],
     depends: [generated_version_header],
-    depend_files: files('src/sys/AutoVersion.h', 'src/framework/licensee.h', application_icon),
+    depend_files: version_dependencies,
   )
-  openq4_engine_sources += openq4_version_resources
+  dedicated_version_resources = openq4_version_resources
+  if jkx_windows
+    dedicated_version_resources = windows_mod.compile_resources(
+      'src/sys/win32/rc/jkxDedicated.rc',
+      include_directories: [root_include_dir],
+      depends: [generated_version_header],
+      depend_files: version_dependencies + files('src/sys/win32/rc/openQ4Version.rc'),
+    )
+  endif
 endif
 
 is_msvc = cc.get_id() == 'msvc' and cpp.get_id() == 'msvc'
@@ -3606,7 +3617,6 @@ if build_engine
     if build_games
       openq4_dedicated_sources += [savegame_compat_header]
     endif
-    openq4_dedicated_sources += openq4_version_resources
   endif
   if host_system == 'linux'
     dedicated_shares_client_sources = false
@@ -3897,6 +3907,7 @@ if build_engine
     windows_client = executable(
       engine_client_binary_name,
       openq4_engine_sources,
+      openq4_version_resources,
       include_directories: engine_include_dirs,
       dependencies: client_deps,
       link_with: client_link_with,
@@ -4038,6 +4049,7 @@ if build_engine
     windows_server = executable(
       engine_ded_binary_name,
       openq4_dedicated_sources,
+      dedicated_version_resources,
       include_directories: engine_include_dirs,
       dependencies: dedicated_deps,
       link_with: dedicated_link_with,

@@ -7,14 +7,18 @@
 #define IDI_ICON1 4001
 #define IDB_BITMAP_LOGO 4000
 
-#ifdef JKX_APPLICATION_ICON
+#ifdef JKX_VERSION_STRING
 IDI_ICON1 ICON "..\\..\\..\\..\\assets\\icons\\jkx.ico"
 #else
 IDI_ICON1 ICON "..\\..\\..\\..\\assets\\icons\\quake4.ico"
 #endif
 IDB_BITMAP_LOGO BITMAP "..\\..\\..\\..\\assets\\splash\\quake4_rt_bitmap_4001.bmp"
 
+#ifdef JKX_VERSION_STRING
+#define VER_FILEVERSION JKX_VERSION_FIELDS
+#else
 #define VER_FILEVERSION VERSION_MAJOR_RELEASE,VERSION_MINOR_RELEASE,VERSION_INTERNAL_BUILD,VERSION_BUILD_NUMBER
+#endif
 #define VER_FILEVERSION_STR VERSION_PRODUCT_STRING
 
 VS_VERSION_INFO VERSIONINFO
@@ -35,14 +39,30 @@ BEGIN
 		BLOCK "040904b0"
 		BEGIN
 			VALUE "CompanyName", PROJECT_COMPANY
+#ifdef JKX_VERSION_STRING
+#ifdef JKX_DEDICATED_RESOURCE
+			VALUE "FileDescription", "JKX Dedicated Server"
+			VALUE "InternalName", "jkx-ded"
+			VALUE "OriginalFilename", "jkx-ded.exe"
+#else
+			VALUE "FileDescription", "JKX"
+			VALUE "InternalName", "jkx"
+			VALUE "OriginalFilename", "jkx.exe"
+#endif
+			VALUE "FileVersion", JKX_VERSION_STRING
+			VALUE "ProductName", "JKX"
+			VALUE "ProductVersion", JKX_VERSION_STRING
+			VALUE "Comments", "Powered by openQ4 " PROJECT_VERSION " by " PROJECT_AUTHOR "\r\n" PROJECT_REPO
+#else
 			VALUE "FileDescription", GAME_NAME " Engine"
 			VALUE "FileVersion", VERSION_PRODUCT_STRING
 			VALUE "InternalName", GAME_NAME
 			VALUE "OriginalFilename", GAME_NAME ".exe"
 			VALUE "ProductName", GAME_NAME
 			VALUE "ProductVersion", VERSION_PRODUCT_STRING
-			VALUE "LegalCopyright", "Copyright (C) 2026 " PROJECT_COMPANY
 			VALUE "Comments", "Author: " PROJECT_AUTHOR "\r\nWebsite: " PROJECT_WEBSITE "\r\nRepo: " PROJECT_REPO
+#endif
+			VALUE "LegalCopyright", "Copyright (C) 2026 " PROJECT_COMPANY
 		END
 	END
 	BLOCK "VarFileInfo"

@@ -41,6 +41,7 @@ If you have questions concerning this license or the applicable additional terms
 #include <string>
 
 #include "win_local.h"
+#include "../ApplicationTitle.h"
 #include "../sys_console_theme.h"
 #include "../sys_splash_frame.h"
 #include "rc/AFEditor_resource.h"
@@ -576,7 +577,7 @@ static void SplashDrawLabel(HWND hWnd, HDC hdc) {
 		drawX + (SYS_SPLASH_LABEL_RIGHT * width) / SYS_SPLASH_FRAME_REF_WIDTH,
 		drawY + (SYS_SPLASH_LABEL_BOTTOM * height) / SYS_SPLASH_FRAME_REF_HEIGHT
 	};
-	DrawTextA(hdc, ENGINE_VERSION, -1, &label, DT_RIGHT | DT_BOTTOM | DT_SINGLELINE | DT_NOPREFIX);
+	DrawTextA( hdc, SYS_SPLASH_LABEL, -1, &label, DT_RIGHT | DT_BOTTOM | DT_SINGLELINE | DT_NOPREFIX );
 	SetTextColor(hdc, oldColor);
 	SetBkMode(hdc, oldMode);
 	if (oldFont) {
@@ -727,20 +728,8 @@ void Sys_ShowSplash(void) {
 		splashY = 0;
 	}
 
-	s_wcd.hWndSplash = CreateWindowEx(
-		WS_EX_TOOLWINDOW,
-		WIN32_SPLASH_CLASS,
-		GAME_NAME,
-		WS_POPUP,
-		splashX,
-		splashY,
-		bitmapInfo.bmWidth,
-		bitmapInfo.bmHeight,
-		NULL,
-		NULL,
-		win32.hInstance,
-		NULL
-	);
+	s_wcd.hWndSplash = CreateWindowEx( WS_EX_TOOLWINDOW, WIN32_SPLASH_CLASS, SYS_APP_NAME, WS_POPUP, splashX, splashY,
+									   bitmapInfo.bmWidth, bitmapInfo.bmHeight, NULL, NULL, win32.hInstance, NULL );
 
 	if (!s_wcd.hWndSplash) {
 		return;
@@ -1256,16 +1245,9 @@ void Sys_CreateConsole(void) {
 		s_wcd.hbmLogo = LoadBitmap(win32.hInstance, MAKEINTRESOURCE(IDB_BITMAP_LOGO));
 	}
 
-	s_wcd.hWnd = CreateWindowEx(0,
-		DEDCLASS,
-		GAME_NAME " Console",
-		DEDSTYLE,
-		(swidth - s_wcd.windowWidth) / 2, (sheight - s_wcd.windowHeight) / 2,
-		s_wcd.windowWidth, s_wcd.windowHeight,
-		NULL,
-		NULL,
-		win32.hInstance,
-		NULL);
+	s_wcd.hWnd = CreateWindowEx( 0, DEDCLASS, SYS_APP_NAME " Console", DEDSTYLE, ( swidth - s_wcd.windowWidth ) / 2,
+								 ( sheight - s_wcd.windowHeight ) / 2, s_wcd.windowWidth, s_wcd.windowHeight, NULL,
+								 NULL, win32.hInstance, NULL );
 
 	if (s_wcd.hWnd == NULL) {
 		return;

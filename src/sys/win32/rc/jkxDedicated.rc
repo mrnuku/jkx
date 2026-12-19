@@ -1,0 +1,2 @@
+#define JKX_DEDICATED_RESOURCE
+#include "openQ4Version.rc"
