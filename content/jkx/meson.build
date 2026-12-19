@@ -194,6 +194,7 @@ alias_target('jkx-mod', direct_run)
 
 if not meson.is_cross_build()
   test('jkx-version', py, args: files('../../tools/tests/jkx_version_test.py'), suite: 'jkx')
+  test('jkx-windows-stage', py, args: files('../../tools/tests/jkx_windows_stage.py'), suite: 'jkx')
   test('jkx-incremental-staging', py, args: files('../../tools/tests/stage_runtime.py'), suite: 'jkx')
   test(
     'jkx-native-module',
