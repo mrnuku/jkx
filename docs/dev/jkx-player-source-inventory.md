@@ -1956,3 +1956,9 @@ The compiled Academy Pit wall fixture passed the left wall run and flip with the
 Outcast 85f5846 PM_SetAnim forces RESTART for special jumps. Academy d71d53e BG_SetAnim removes that exception, as does OpenJK Academy. A later Outcast special request can restart an unfinished same-name clip. Replaying the same start cannot. Both PM_AdjustAngleForWallRun paths request both channels when contact fails. A deliberate dismount retains the independent weapon or hand request. Active shots still arbitrate above the movement request in UpdateAnimState.
 
 JK2CombatPolicyTest covers stale, equal, early and finished admissions, both wall stops and intentional dismounts. No prediction fields changed. Speed admission timing remains a separate comparison.
+
+### Scripted leap clock
+
+The pinned Q3_Interface implementations (85f5846 and d71d53e) request upper before lower. PM_SetAnimFinal samples the previous legs in both titles and in OpenJK. Academy's long-leap exception belongs to that outgoing pose. The script binding now samples before PlayAnim, as in the NPC paths. Outcast keeps its existing rate.
+
+On staged 925945C47436, jkx_title_runtime --switch logged TITLE_PLAYER_LEAP_CLOCK. On one simulation tick the rank-two entry into BOTH_FORCELONGLEAP_START took half its unscaled duration on both channels. The replacement lower stand used its normal length and left the upper deadline intact. Both mixed-title NPC clocks passed independently.

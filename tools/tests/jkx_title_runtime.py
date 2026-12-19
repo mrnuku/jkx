@@ -55,6 +55,34 @@ scriptEvent float jkxTrySolid();
 scriptEvent float jkxRetrySolid();
 scriptEvent float jkxCameraVector( float pan, vector destination, float seconds );
 namespace jk3 {
+void checkPlayerSpeed() {
+    // All requests share a tick. Compare to the same unscaled clips without
+    // assuming their imported lengths or reading the unscaled client clock.
+    entity player = sys.getEntity( "player1" );
+    string rank = player.getKey( "force_speed_level" );
+    string until = player.getKey( "force_speed_until" );
+    player.setKey( "force_speed_until", "0" );
+    if ( !player.playBodyAnim( "BOTH_FORCELONGLEAP_START" ) ) { return; }
+    float normalLeap = player.getFloatKey( "anim_hold_until" );
+    if ( !player.playBodyAnim( "BOTH_STAND1" ) ) { return; }
+    float normalStand = player.getFloatKey( "anim_hold_legs_until" );
+    if ( !player.jkxSetActor( "SET_ANIM_HOLDTIME_BOTH", 5000 ) ) { return; }
+    float now = player.getFloatKey( "anim_hold_until" ) - 5000;
+    player.setKey( "force_speed_level", "2" );
+    player.setKey( "force_speed_until", "600000" );
+    float entered = player.playBodyAnim( "BOTH_FORCELONGLEAP_START" );
+    float upper = player.getFloatKey( "anim_hold_until" );
+    float lower = player.getFloatKey( "anim_hold_legs_until" );
+    float left = player.jkxPlayLowerAnim( "BOTH_STAND1" );
+    float stand = player.getFloatKey( "anim_hold_legs_until" );
+    player.setKey( "force_speed_level", rank );
+    player.setKey( "force_speed_until", until );
+    if ( !entered || !left || upper != lower || upper <= now || normalStand <= now ) { return; }
+    if ( upper != player.getFloatKey( "anim_hold_until" ) || stand != normalStand ) { return; }
+    float delta = normalLeap - now - (upper - now) * 2;
+    if ( delta < -1 || delta > 1 || !player.jkxSetActor( "SET_ANIM_HOLDTIME_BOTH", 0 ) ) { return; }
+    sys.println( "TITLE_PLAYER_LEAP_CLOCK" );
+}
 void checkNPCSpeed( entity actor, float rate ) {
     // All reads occur on one simulation tick. Use an explicit hold as the clock
     // reference, since sys.getTime() reads realClientTime instead of game time.
@@ -95,6 +123,7 @@ void prepare() {
     sys.println( "TITLE_LOCK_OK" );
     checkNPCSpeed( visitor, 1 );
     checkNPCSpeed( resident, 2 );
+    checkPlayerSpeed();
     if ( !visitor.playBodyAnim( "BOTH_STAND1" ) || !resident.playBodyAnim( "BOTH_STAND1" ) ) { return; }
     if ( !visitor.jkxSetActor( "SET_ANIM_HOLDTIME_BOTH", -1 ) ) { return; }
     if ( !visitor.jkxSetActor( "SET_ANIM_HOLDTIME_LOWER", 80 ) ) { return; }
@@ -428,7 +457,7 @@ def main():
             pit_fixture.unlink(missing_ok=True)
         cfg.unlink(missing_ok=True)
     print(PROFILE / f"jkx/logs/{label}.log")
-    for marker in ["TITLE_NPC_SPEED visitor", "TITLE_NPC_SPEED resident",
+    for marker in ["TITLE_NPC_SPEED visitor", "TITLE_NPC_SPEED resident", "TITLE_PLAYER_LEAP_CLOCK",
                    "TITLE_LOCK_OK", "TITLE_ANIM_QUERY_OK", "TITLE_CHANNELS_OK", "TITLE_SOLID_OK", "TITLE_ALIGNMENT_OK", "TITLE_OBJECTIVES_OK", "TITLE_CAMERA_OK", "TITLE_CHECK_DONE", "TITLE_SIGNAL_OK", "TITLE_SETUP_OK", "TITLE_CALLBACK visitor", "TITLE_CALLBACK resident",
                    "name=visitor mission=jk3 effective=jk2", "name=resident mission=jk3 effective=jk3",
                    "name=player1 mission=jk3 effective=jk3 model=jedi_tf_model"]:
