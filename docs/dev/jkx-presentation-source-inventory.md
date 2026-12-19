@@ -6470,3 +6470,7 @@ ServiceAnims now assigns Academy actor steps to the active lower pose using the 
 Both PM_Footsteps implementations update bobCycle before testing the 64 and 192 crossings. Air movement suspends the counter and a stop below five units per second clears it. The shared server decision chooses footstep_splash for Outcast and jk3/steps/water_run for Academy. Client prediction does not issue another splash. Academy's animated foot contact still queries the floor in multiplayer. Only campaign actors substitute shallow water and wading sounds for that contact.
 
 The four samples in each bank exist in the runtime. No currently staged multiplayer arena has an authored liquid volume. Check wet crossings and byte wrap with the deterministic fixture and keep live water playback unverified.
+
+### Multiplayer landing order
+
+In both MP releases PM_GroundTrace calls PM_CrashLand on arrival from the air before PM_Footsteps. JKX captures the prior support, water level and vertical velocity in BeginMove. The server uses native contact and travel in EndMove to recover the impact delta. After crouch and water scaling, values below one leave the cycle alone. Other arrivals reset it. Values through seven can request a boot contact unless the surface suppresses damage. Landing and animated contacts share the material selector. Native Q4 fall damage stays separate. The three prior-frame values are scratch for one movement call, outside snapshots.

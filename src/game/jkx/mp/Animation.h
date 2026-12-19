@@ -20,6 +20,24 @@ constexpr bool MissedLoopStepJK2MP( int previous, int current ) {
 	return previous > current && current > 1;
 }
 
+// PM_CrashLand runs before PM_Footsteps. A hard fall or a bounce pad
+// still resets the cadence, even though neither requests a boot sample.
+constexpr bool LandingStepMP( int &cycle, float delta, bool crouch, bool feet, bool waist, bool noDamage ) {
+	if ( crouch ) {
+		delta *= 2.0f;
+	}
+	if ( waist ) {
+		delta *= 0.25f;
+	} else if ( feet ) {
+		delta *= 0.5f;
+	}
+	if ( delta < 1.0f ) {
+		return false;
+	}
+	cycle = 0;
+	return !noDamage && delta <= 7.0f;
+}
+
 // Both MP versions pause PM_Footsteps in air and while coasting.
 // Animation frames own dry contacts. A bob crossing only requests
 // EV_FOOTSPLASH or EV_SWIM, which use the same bank within each title.

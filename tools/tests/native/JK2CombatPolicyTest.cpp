@@ -528,6 +528,28 @@ static_assert( jkx::CrossedStepMP( false, 7, 19, 11 ) );
 static_assert( !jkx::CrossedStepMP( false, 19, 1, 20 ) );
 static_assert( jkx::MissedLoopStepJK2MP( 19, 2 ) && !jkx::MissedLoopStepJK2MP( 19, 1 ) );
 
+constexpr bool CheckLandingStepMP( ) {
+	int cycle = 62;
+	if ( jkx::LandingStepMP( cycle, 0.99f, false, false, false, false ) || cycle != 62 ||
+		 jkx::LandingStepMP( cycle, 1.5f, false, true, false, false ) || cycle != 62 ||
+		 !jkx::LandingStepMP( cycle, 2.0f, true, false, true, false ) || cycle != 0 ) {
+		return false;
+	}
+	// At 62 a run tick would have splashed. Landing resets the cycle first.
+	if ( jkx::SplashMP( cycle, 16, true, true, 200, false, true, true ) || cycle != 6 ||
+		 !jkx::LandingStepMP( cycle, 7.0f, false, false, false, false ) || cycle != 0 ) {
+		return false;
+	}
+	cycle = 91;
+	if ( jkx::LandingStepMP( cycle, 3.51f, true, false, false, false ) || cycle != 0 ) {
+		return false;
+	}
+	cycle = 19;
+	return !jkx::LandingStepMP( cycle, 1.0f, false, false, false, true ) && cycle == 0;
+}
+
+static_assert( CheckLandingStepMP( ) );
+
 constexpr bool CheckSplashCycleMP( ) {
 	int cycle = 58;
 	return !jkx::SplashMP( cycle, 16, false, true, 200, false, true, true ) && cycle == 58 &&
