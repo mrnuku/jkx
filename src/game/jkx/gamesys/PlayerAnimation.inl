@@ -1,4 +1,5 @@
 #include "PlayerAnimation.h"
+#include "../sp/script/ScriptAnimation.h"
 
 // Raven JK2 bg_panimate.cpp and cg_players.cpp, OpenJK 260c59c2907187af555a676fe0cc798893bf7757.
 enum jk2MoveDirection_t {
@@ -107,7 +108,8 @@ static void SetBodyPlaybackRate( idAnimator &animator, int channel, int animatio
 // Raven g_trigger.cpp and g_utils.cpp start this torso clip on a valid use.
 void idPlayer::StartUsePose( ) {
 	if ( !IsJK2ForceWorld( ) || !spawnArgs.GetBool( "player_body" ) || health <= 0 || gameLocal.inCinematic ||
-		 gameLocal.GetCamera( ) != NULL || privateCameraView != NULL || IsInVehicle( ) || torsoAnim.Disabled( ) ) {
+		 gameLocal.GetCamera( ) != NULL || privateCameraView != NULL || IsInVehicle( ) || torsoAnim.Disabled( ) ||
+		 jkx::AnimationHoldActive( gameLocal.time, spawnArgs.GetInt( "anim_hold_until" ) ) ) {
 		return;
 	}
 
@@ -292,7 +294,9 @@ void idPlayer::UpdateAnimState( ) {
 						shotAge < animator.AnimLength( animator.GetAnim( fireClip ) ) &&
 						( !scaledShotEnd || previousShot != shotTime || gameLocal.time < scaledShotEnd );
 	jkx::RecoverPlayerGripPose( *this, legsAnim, torsoAnim );
-	const char *forcePose	 = UpdateForcePose( );
+	const jkx::animationHold_t script =
+		networkPlayer ? jkx::animationHold_t{ } : jkx::ReadAnimationHold( spawnArgs ).Pending( gameLocal.time );
+	const char *forcePose	 = script.upper ? NULL : UpdateForcePose( );
 	const bool	healFullBody = forcePose && ( !idStr::Cmpn( forcePose, "BOTH_FORCEHEAL_", 15 ) ||
 											  spawnArgs.GetInt( "force_stand_until" ) > gameLocal.time );
 	const bool	forceFullBody =
@@ -366,7 +370,7 @@ void idPlayer::UpdateAnimState( ) {
 			}
 		}
 	}
-	const char		 *usePose	   = forcePose != NULL ? forcePose : firing || rolling ? NULL : UpdateUsePose( );
+	const char *usePose = forcePose != NULL ? forcePose : firing || rolling || script.upper ? NULL : UpdateUsePose( );
 	const char		 *handPose	   = networkPlayer ? networkPlayer->ForceHandPose( ) : NULL;
 	if ( handPose ) {
 		torso = handPose;
@@ -386,6 +390,9 @@ void idPlayer::UpdateAnimState( ) {
 	for ( int index = 0; index < 2; ++index ) {
 		const int  channel		= channels[ index ];
 		const bool torsoChannel = channel == ANIMCHANNEL_TORSO;
+		if ( torsoChannel ? script.upper : script.lower ) {
+			continue;
+		}
 		if ( !torsoChannel ) {
 			const int end = spawnArgs.GetInt( "saberThrowLegEnd" );
 			if ( end ) {
@@ -494,6 +501,8 @@ void idPlayer::UpdateAnimState( ) {
 	if ( playedShot ) {
 		spawnArgs.SetInt( "body_pose_shot", shotTime );
 	}
-	spawnArgs.Set( "body_legs", legs );
-	spawnArgs.Set( "body_torso", usePose != NULL ? usePose : torso );
+	spawnArgs.Set( "body_legs", script.lower ? animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) : legs );
+	spawnArgs.Set( "body_torso", script.upper	   ? animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( )
+								 : usePose != NULL ? usePose
+												   : torso );
 }

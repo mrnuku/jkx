@@ -4,6 +4,12 @@
 
 #include "../weapon/WeaponPresentation.h"
 
+extern const idEventDef AI_HoldAnim;
+extern const idEventDef AI_HoldUpperAnim;
+extern const idEventDef AI_PlayUpperAnim;
+extern const idEventDef AI_PlayLowerAnim;
+extern const idEventDef AI_PlayBodyAnim;
+
 namespace jk2 {
 struct squad_t;
 bool ActorSightPose( idActor &actor, idVec3 &eyes, idVec3 *forward, bool centerOnHull );
@@ -19,6 +25,8 @@ bool InKnockdown( const idAnimBlend &legs, int now );
 class jkxNPC : public idAI {
 public:
 	bool UpdateAnimationHold( );
+	bool BeginNavGoal( bool endWithIdle );
+	bool MovingWithUpperAnim( ) const;
 	void FinishPilotSidearm( );
 	int PlayNumberedVoice( const char *key, int variant, bool interrupt = false );
 	void Charm( idPlayer &caster, int duration );

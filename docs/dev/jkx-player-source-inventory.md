@@ -1838,3 +1838,7 @@ The updated declaration audit passed for 113 Academy roles and 55 meshes, includ
 Both games preserve a still-playing protected jump when movement clears the airborne request on touchdown. After the 64-unit clearance probe, a wall run can be shortened once to 130 ms. Only Academy protects wall stops. Life changes, knockdown and rejection drop the presentation state without extending the snapshot. A second accepted jump can restart the same clip after expiry. Release fixtures cover both sides of the deadline and dismount and stop exceptions.
 
 After the library correction the two-client rocket test passed with one release at 1648 ms and both damage checks at 14 HP on 961C13DE0C19.
+
+### Scripted channel release
+
+See [independent animation owners](jkx-mission-source-inventory.md#independent-animation-owners) for player and NPC hold, release, save and combat results. This check covers active SP actors. Unavailable multiplayer actions remain distinct.

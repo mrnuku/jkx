@@ -1056,8 +1056,15 @@ idAI::State_Torso_ScriptedAnim
 stateResult_t idAI::State_Torso_ScriptedAnim ( const stateParms_t& parms ) {
 	if ( IsType( jkxNPC::Type ) &&
 		 ( spawnArgs.GetInt( "anim_hold_until" ) || spawnArgs.GetInt( "anim_hold_legs_until" ) ) ) {
-		if ( static_cast<jkxNPC *>( this )->UpdateAnimationHold( ) ) {
+		jkxNPC	  *receiver = static_cast<jkxNPC *>( this );
+		const bool moving	= receiver->MovingWithUpperAnim( );
+		if ( receiver->UpdateAnimationHold( ) ) {
 			return SRESULT_WAIT;
+		}
+		if ( moving ) {
+			// The torso timer has expired, but TID_MOVE_NAV may still be pending.
+			PostAnimState( ANIMCHANNEL_TORSO, "Torso_Idle", 4 );
+			return SRESULT_DONE;
 		}
 	} else if ( !AnimDone( ANIMCHANNEL_TORSO, parms.blendFrames ) ) {
 		return SRESULT_WAIT;
@@ -1074,7 +1081,7 @@ bool idAI::AllowNavGoalCombat( ) const {
 		   !gameLocal.isMultiplayer && gameLocal.world != NULL && gameLocal.gameTitle != jkx::TITLE_UNSET &&
 		   !cinematic && !gameLocal.inCinematic && !spawnArgs.GetBool( "inactive" ) &&
 		   !spawnArgs.GetBool( "passive" ) && !spawnArgs.GetBool( "no_ranged_fire" ) &&
-		   !spawnArgs.GetBool( "weapon_none" ) && !combat.fl.ignoreEnemies &&
+		   !spawnArgs.GetBool( "weapon_none" ) && !spawnArgs.GetBool( "anim_hold_upper" ) && !combat.fl.ignoreEnemies &&
 		   idStr::Icmp( behavior, "bs_cinematic" ) != 0 && idStr::Icmp( behavior, "bs_wait" ) != 0;
 }
 
@@ -1197,6 +1204,12 @@ idAI::State_ScriptedStop
 ================
 */
 stateResult_t idAI::State_ScriptedStop ( const stateParms_t& parms ) {
+	if ( IsType( jkxNPC::Type ) && static_cast<jkxNPC *>( this )->MovingWithUpperAnim( ) &&
+		 torsoAnim.GetStateThread( ).CurrentStateIs( "Torso_ScriptedAnim" ) ) {
+		// Arrival already completed the NAVGOAL. Keep the independent upper
+		// task alive until its own timer or an explicit release.
+		return SRESULT_WAIT;
+	}
 	ScriptedEnd ( );
 
 	// If ending in an idle animation move the legs back to idle and 

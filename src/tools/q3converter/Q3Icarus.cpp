@@ -1241,7 +1241,8 @@ static const char *AnimationHoldWait( const char *field, bool taskBody ) {
 	if ( AsciiEqual( field, "set_anim_holdtime_upper" ) ) {
 		return "\twhile ( !!owner && owner.getFloatKey( \"anim_hold_until\" ) ) { sys.waitFrame(); }\n";
 	}
-	return "\twhile ( !!owner && !owner.scriptedDone() ) { sys.waitFrame(); }\n";
+	return "\twhile ( !!owner && ( owner.getFloatKey( \"anim_hold_until\" ) || owner.getFloatKey( "
+		   "\"anim_hold_legs_until\" ) ) ) { sys.waitFrame(); }\n";
 }
 
 static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
@@ -3579,7 +3580,8 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "scriptEvent float scriptedDone();\n"
 					   "void jkxIcarusPlayAndHold( entity actor, string clip ) {\n"
 					   "\tif ( !actor || !actor.playBodyAnim( clip ) ) { return; }\n"
-					   "\twhile ( !!actor && !actor.scriptedDone() ) { sys.waitFrame(); }\n"
+					   "\twhile ( !!actor && ( actor.getFloatKey( \"anim_hold_until\" ) || actor.getFloatKey( "
+					   "\"anim_hold_legs_until\" ) ) ) { sys.waitFrame(); }\n"
 					   "\tif ( !!actor ) { actor.jkxHoldAnim(); }\n"
 					   "}\n#endif\n"
 					   "#ifndef JKX_NATIVE_LOOK_TARGET_EVENT\n#define JKX_NATIVE_LOOK_TARGET_EVENT\n"

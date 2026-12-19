@@ -1,8 +1,133 @@
 #include "../../jk3sp/script/ForceRanks.h"
+#include "ScriptAnimation.h"
+
+void idPlayer::Event_PlayBodyAnim( const char *clip ) {
+	idThread::ReturnInt( PlayScriptAnimation( clip, true, true ) );
+}
+
+void idPlayer::Event_PlayUpperAnim( const char *clip ) {
+	idThread::ReturnInt( PlayScriptAnimation( clip, true, false ) );
+}
+
+void idPlayer::Event_PlayLowerAnim( const char *clip ) {
+	idThread::ReturnInt( PlayScriptAnimation( clip, false, true ) );
+}
+
+void idPlayer::Event_HoldAnim( ) {
+	idThread::ReturnInt( SetScriptAnimHold( true, true, -1 ) );
+}
+
+void idPlayer::Event_HoldUpperAnim( ) {
+	idThread::ReturnInt( SetScriptAnimHold( true, false, -1 ) );
+}
+
+bool idPlayer::PlayScriptAnimation( const char *clip, bool torso, bool legs ) {
+	if ( !IsJK2ForceWorld( ) || health <= 0 || !spawnArgs.GetBool( "player_body" ) || !animator.ModelDef( ) ||
+		 jkxSaberMoveController::IsPaired( this ) ) {
+		return false;
+	}
+	const int animation = animator.GetAnim( clip );
+	if ( !animation || !animator.GetAnim( animation ) || animator.AnimLength( animation ) <= 0 ) {
+		gameLocal.Warning( "JKX_ANIMATION_UNAVAILABLE on '%s' (clip '%s')", GetName( ), clip );
+		return false;
+	}
+	// Raven Q3_SetAnimUpper/Lower request RESTART, HOLD and OVERRIDE even on
+	// the player. A protected Academy channel does not veto the other part.
+	const jkx::animationHold_t hold = jkx::ReadAnimationHold( spawnArgs ).Pending( gameLocal.time );
+	if ( GetGameTitle( ) == jkx::GAME_JK3 ) {
+		torso = torso && jkx::ScriptMayReplaceJK3( true, *animator.CurrentAnim( ANIMCHANNEL_TORSO ), hold.upper, clip );
+		legs  = legs && jkx::ScriptMayReplaceJK3( true, *animator.CurrentAnim( ANIMCHANNEL_LEGS ), hold.lower, clip );
+	}
+	if ( ( !torso && !legs ) || ( torso && !animator.ModelDef( )->NumJointsOnChannel( ANIMCHANNEL_TORSO ) ) ||
+		 ( legs && !animator.ModelDef( )->NumJointsOnChannel( ANIMCHANNEL_LEGS ) ) ) {
+		return false;
+	}
+	const int channel = legs ? ANIMCHANNEL_LEGS : ANIMCHANNEL_TORSO;
+	animator.PlayAnim( channel, animation, gameLocal.time, 0 );
+	idAnimBlend *pose = animator.CurrentAnim( channel );
+	if ( pose->AnimNum( ) != animation ) {
+		return false;
+	}
+	SetBodyPlaybackRate( animator, channel, animation, jkx::GetTimeScaleMod( *this ) );
+	// The initial timer spans one pass. An explicit -1 may then keep the
+	// authored loop running or keep a one-shot at its final pose.
+	const int duration = pose->GetEndTime( ) - gameLocal.time;
+	if ( pose->Anim( )->UsesAuthoredLoop( ) ) {
+		pose->SetCycleCount( -1 );
+	}
+	if ( torso && legs ) {
+		animator.SyncAnimChannels( ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS, gameLocal.time, 0 );
+		animator.CurrentAnim( ANIMCHANNEL_TORSO )->AllowFrameCommands( false );
+	}
+	return SetScriptAnimHold( torso, legs, duration );
+}
+
+bool idPlayer::SetScriptAnimHold( bool torso, bool legs, int duration ) {
+	if ( !IsJK2ForceWorld( ) || health <= 0 || !spawnArgs.GetBool( "player_body" ) || !animator.ModelDef( ) ||
+		 jkxSaberMoveController::IsPaired( this ) ) {
+		return false;
+	}
+	const int channels[] = { ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS };
+	for ( int channel : channels ) {
+		if ( channel == ANIMCHANNEL_TORSO ? !torso : !legs ) {
+			continue;
+		}
+		const char *key = channel == ANIMCHANNEL_TORSO ? "anim_hold_torso_clip" : "anim_hold_legs_clip";
+		if ( duration ) {
+			spawnArgs.Set( key, animator.CurrentAnim( channel )->AnimFullName( ) );
+		} else {
+			spawnArgs.Delete( key );
+			if ( GetGameTitle( ) == jkx::GAME_JK3 ) {
+				jkx::ReleaseScriptLock( animator, channel );
+			}
+		}
+	}
+	jkx::WriteAnimationHold( spawnArgs,
+							 jkx::ReadAnimationHold( spawnArgs ).Set( gameLocal.time, duration, torso, legs ) );
+	return true;
+}
+
+void idPlayer::UpdateScriptAnimation( ) {
+	const jkx::animationHold_t hold	   = jkx::ReadAnimationHold( spawnArgs );
+	jkx::animationHold_t	   pending = hold.Pending( gameLocal.time );
+	const bool interrupted = health <= 0 || !animator.ModelDef( ) || jkxSaberMoveController::IsPaired( this );
+	const int  channels[]  = { ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS };
+	for ( int channel : channels ) {
+		const bool	torso	 = channel == ANIMCHANNEL_TORSO;
+		const char *key		 = torso ? "anim_hold_torso_clip" : "anim_hold_legs_clip";
+		int		   &deadline = torso ? pending.upper : pending.lower;
+		// Death, paired combat or another full-body owner may have replaced
+		// the clip. Cancel the displaced wait without clearing its successor.
+		if ( interrupted ||
+			 idStr::Icmp( spawnArgs.GetString( key ), animator.CurrentAnim( channel )->AnimFullName( ) ) ) {
+			deadline = 0;
+		} else if ( ( torso ? hold.upper : hold.lower ) && !deadline && GetGameTitle( ) == jkx::GAME_JK3 ) {
+			jkx::ReleaseScriptLock( animator, channel );
+		}
+		if ( !deadline ) {
+			spawnArgs.Delete( key );
+		}
+	}
+	if ( pending.Done( ) ) {
+		spawnArgs.Delete( "anim_hold_until" );
+		spawnArgs.Delete( "anim_hold_legs_until" );
+		spawnArgs.Delete( "anim_hold_upper" );
+	} else if ( pending.upper != hold.upper || pending.lower != hold.lower ) {
+		jkx::WriteAnimationHold( spawnArgs, pending );
+	}
+}
 
 void idPlayer::Event_SetActor( const char *field, float value ) {
 	if ( !IsJK2ForceWorld( ) ) {
 		Event_SetActorUnsupported( field, value );
+		return;
+	}
+	if ( !idStr::Icmp( field, "SET_ANIM_HOLDTIME_LOWER" ) || !idStr::Icmp( field, "SET_ANIM_HOLDTIME_UPPER" ) ||
+		 !idStr::Icmp( field, "SET_ANIM_HOLDTIME_BOTH" ) ) {
+		const bool torso = idStr::Icmp( field, "SET_ANIM_HOLDTIME_LOWER" ) != 0;
+		const bool legs	 = idStr::Icmp( field, "SET_ANIM_HOLDTIME_UPPER" ) != 0;
+		const bool valid = ( value >= 0.0f && value <= 600000.0f ) || value == -1.0f;
+		idThread::ReturnInt( valid && SetScriptAnimHold( torso, legs, int( value ) ) );
 		return;
 	}
 	if ( value == 0.0f || value == 1.0f ) {

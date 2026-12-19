@@ -1720,6 +1720,14 @@ private:
 	qhandle_t jk2ForceLightningHandle;
 	void StopJK2ForceGrip( );
 	void Event_SetActor( const char *field, float value );
+	void Event_PlayBodyAnim( const char *clip );
+	void Event_PlayUpperAnim( const char *clip );
+	void Event_PlayLowerAnim( const char *clip );
+	void Event_HoldAnim( );
+	void Event_HoldUpperAnim( );
+	bool PlayScriptAnimation( const char *clip, bool torso, bool legs );
+	bool SetScriptAnimHold( bool torso, bool legs, int duration );
+	void UpdateScriptAnimation( );
 	void Event_GetArmor( );
 	void Event_SetViewEntity( const char *target );
 

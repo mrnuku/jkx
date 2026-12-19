@@ -8223,6 +8223,20 @@ static void TestIcarusTimedBodyHold( ) {
 						   "\"SET_ANIM_HOLDTIME_BOTH\", 6000 )" ) != NULL &&
 			   strstr( script, "while ( !!owner" ) == NULL,
 		   "ICARUS timed body animation must set its duration without blocking subsequent commands" );
+	// Without the paired hold, Outcast waits on both animation timers. Academy
+	// starts the same clip asynchronously until a task barrier requests a join.
+	for ( int academy = 0; academy <= 1; ++academy ) {
+		testFile_t single;
+		Check( view.Open( bytes, hold, bspSettings_t( ), academy != 0 ) &&
+				   WriteIcarusScript( view, "body_wait", &single, result ) && result.instructions == 1,
+			   "ICARUS standalone body animation did not translate" );
+		single.bytes.Append( 0 );
+		const char *text = reinterpret_cast<const char *>( single.bytes.Ptr( ) );
+		const char *join = strstr( text, "while ( !!owner && ( owner.getFloatKey( \"anim_hold_until\" ) || "
+										 "owner.getFloatKey( \"anim_hold_legs_until\" ) ) )" );
+		Check( ( join != NULL ) == ( academy == 0 ) && strstr( text, "!owner.scriptedDone()" ) == NULL,
+			   "ICARUS animation wait inherited movement ownership or blocked asynchronous SET" );
+	}
 	PutFloat( bytes + offset - 4, 600001.0f );
 	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "timed_body", NULL, result ) &&
 			   result.offset == hold,
