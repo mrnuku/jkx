@@ -2077,6 +2077,10 @@ def run(args):
             declarations.mkdir(exist_ok=True)
             (declarations / f"{Path(arena_name).name}.def").write_text(
                 f'mapDef {arena_name} {{\n"name" "Pit MP"\n"DM" "1"\n"Duel" "1"\n"Tourney" "1"\n}}\n')
+        if args.reconnect and not args.compile:
+            fixture_map = RUNTIME / f"jkx/maps/{arena_name}.map"
+            if not fixture_map.is_file() or '"predictionArsenal" "1"' not in fixture_map.read_text():
+                raise RuntimeError(f"Missing or outdated reconnect fixture {fixture_map}. Rerun with --compile.")
         if args.compile:
             directory = RUNTIME / "jkx/maps/jk2"
             fixture = arena((directory / "pit.map").read_text(), walls, rear, three_spawns, args.bacta or args.binoculars == "selector",
@@ -2552,11 +2556,18 @@ def run(args):
                     "set in_presentationViewProbeAttack 1\nwaitMsec 350\nset in_presentationViewProbeAttack 0\n"
                     "waitMsec 2500\necho PREDICT_END\n")
             if args.reconnect and i != args.clients:
-                (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\n")
+                # The third client releases follow from standing and crouched players.
+                pose = "set in_movementProbe _moveDown\n" if i == 2 else ""
+                (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\n" + pose)
             if args.reconnect and i == args.clients:
+                # Gate the two manual releases independently. Entering spectator
+                # mode and reconnecting can also release a followed camera.
+                for step in range(3):
+                    (game / f"camera{step}.cfg").write_text(f"waitMsec 100\nexec camera{step}.cfg\n")
                 (game / "actions.cfg").write_text(
                     "waitMsec 2000\necho PREDICT_START\n_impulse56\nwaitMsec 900\n"
                     "set ui_spectate Spectate\nwaitMsec 9500\nopenq4_reportMPState\n"
+                    "echo CAMERA_READY\nexec camera0.cfg\n"
                     "set ui_spectate Play\nwaitMsec 5000\nopenq4_reportMPState\n"
                     "set g_autoExecAfterMapLoad rejoined.cfg\nreconnect\n")
                 (game / "rejoined.cfg").write_text(
@@ -2760,6 +2771,23 @@ def run(args):
             pending = victim / "pending.cfg"
             pending.write_text("_impulse54\nwaitMsec 3000\n")
             pending.replace(victim / "escape.cfg")
+        if args.reconnect:
+            wait(proc, path, "CAMERA_READY", server=server)
+            for target, crouched, eye in ((0, 0, 60), (1, 1, 36)):
+                offset = log.stat().st_size
+                pending = game / "pending.cfg"
+                pending.write_text(f"follow {target}\nwaitMsec 850\nfollow free\nwaitMsec 850\n"
+                                   f"echo CAMERA_DONE_{target}\nexec camera{target + 1}.cfg\n")
+                pending.replace(game / f"camera{target}.cfg")
+                wait(proc, path, f"CAMERA_DONE_{target}", server=server)
+                with log.open("rb") as stream:
+                    stream.seek(offset)
+                    window = stream.read().decode(errors="replace")
+                expected = f"JKX_FREEFLY slot=2 target={target} crouched={crouched} eye={eye} "
+                if expected not in window:
+                    raise RuntimeError(f"Missing manual spectator release {expected}")
+            pending.write_text("waitMsec 100\n")
+            pending.replace(game / "camera2.cfg")
         if args.lock == "disconnect":
             survivor = OUT / "client1/jkx"
             local = survivor / "logs/prediction.log"
@@ -3770,6 +3798,10 @@ def run(args):
             if (len(joins) != 3 or states[-3:] != [("1", "1"), ("0", "0"), ("0", "0")]
                     or phases[-3:] != ["3"] * 3):
                 raise RuntimeError(f"Spectator/reconnect failed {states}, phases {phases}, joins {len(joins)-1}")
+            cameras = re.findall(r"JKX_FREEFLY slot=(\d+) target=(\d+) crouched=(\d) eye=(-?\d+) ", server_data)
+            if any((pose, eye) not in {("0", "60"), ("1", "36")} for _, _, pose, eye in cameras):
+                raise RuntimeError(f"Incorrect follow release eye heights {cameras}")
+            print("Standing and crouched spectator releases", cameras)
             for trace in (server_data, local):
                 rows = [tuple(map(int, row)) for row in re.findall(
                     r"JKX_MOVE client=2 life=(\d+) frame=(\d+) replay=0 .*?energy=(\d+) speed=(\d+) .*?hp=(-?\d+)", trace)]
