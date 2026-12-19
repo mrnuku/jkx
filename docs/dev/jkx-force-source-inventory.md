@@ -914,3 +914,16 @@ Academy d71d53e code in w_force.c (ForceHeal) and bg_pmove.c (forcePowerNeeded) 
 ## Multiplayer Grip obstruction
 
 DoGripAction now uses the server trace before refreshing the victim state, moving or damaging the target. An intervening solid calls StopGrip with the existing 3000 ms cooldown at all Academy ranks. Outcast retains its rank-three exception. Both permit turning away at rank three within 256 units. The native policy checks isolate trace results from distance and facing. Active Absorb interactions remain separate.
+
+## MP Heal and Grip qualification, 2026-12-19
+
+Release game module SHA-256 `53780D71BB23BFB35CADCF4712DDE60F3461029D9BA8BC16694ABDFAD871F429` matched both the linked JKX output and the staged DLL. The native combat policy fixture passed. Two-client Vulkan loopback used isolated prediction profiles and the Outcast and Academy Pit fixtures. Academy waits for spawn overhealth to decay and applies 720 ms of Lightning input before Heal. Values below compare matching server and client frames after regeneration.
+
+| Scenario | HP before and after Heal | Force immediately after cast | Reconciled frame and Force |
+|---|---|---:|---|
+| Academy recovery 1 | 35 to 40 | 35 | 3766, 67 |
+| Academy recovery 2 | 35 to 45 | 40 | 3573, 70 |
+| Academy recovery 3 | 35 to 60 | 50 | 3575, 80 |
+| Outcast recovery 3 with Speed | 49 to 99 | 75 | 1635, 45 |
+
+Clear-line rank-three Grip in each title lasted 4016 ms, consumed 30 Force and ended with a 3000 ms cooldown. The victim landed at 52 HP after one squeeze. The native assertions cover blocked traces, facing away, range and bot reserve thresholds. The live arena did not put a wall between players during Grip or force a bot Heal decision.
