@@ -1,4 +1,5 @@
 #include "../../Game_local.h"
+#include "../gamesys/Timer.h"
 #include "../weapon/ForceSpeed.h"
 #include "AlertEvents.h"
 #include "../weapon/SaberBlade.h"
@@ -2372,9 +2373,7 @@ void jkxJedi::CheckDecreaseSaberAnimLevel( bool attacking ) {
 							  GetName( ), int( attacking ), int( weaponBusy ),
 							  spawnArgs.GetInt( "saberLevelDebounce" ) );
 		}
-	} else if ( ( !spawnArgs.FindKey( "saberLevelDebounce" ) ||
-				  gameLocal.time > spawnArgs.GetInt( "saberLevelDebounce" ) ) &&
-				JediRandomInt( 11 ) == 0 ) {
+	} else if ( jkx::TimerDone( spawnArgs, "saberLevelDebounce", gameLocal.time ) && JediRandomInt( 11 ) == 0 ) {
 		AdjustSaberAnimLevel( 1 + JediRandomInt( 3 ) );
 		spawnArgs.SetInt( "saberLevelDebounce", gameLocal.time + 3000 + JediRandomInt( 7001 ) );
 	}
@@ -2562,7 +2561,7 @@ bool jkxJedi::SaberBlockAt( const idVec3 &incoming, const idVec3 &motion, float 
 	const bool		   attacking = moveName >= jkx::LS_A_TL2BR && moveName <= jkx::LS_A_FLIP_SLASH;
 	const bool		   starting	 = moveName >= jkx::LS_S_TL2BR && moveName <= jkx::LS_S_T2B;
 	const bool legsOccupied = InChaseRoll( *legPose, gameLocal.time ) || jk2::InKnockdown( *legPose, gameLocal.time );
-	const bool		   duckActive		 = jk2::JediTimerActive( spawnArgs.GetInt( "saberDuckUntil" ), gameLocal.time );
+	const bool		   duckActive	= !jkx::TimerDone( spawnArgs, "saberDuckUntil", gameLocal.time );
 	const bool		   canDodge			 = grounded && !move.fl.crouching && !duckActive && !attacking && !starting &&
 										   !jkx::SpinningSaberAnim( torsoClip ) && !SpecialOnlySaberPose( torsoClip );
 	const bool strongCut = saberAnimLevel == 3 && attacking;
@@ -2590,11 +2589,11 @@ bool jkxJedi::SaberBlockAt( const idVec3 &incoming, const idVec3 &motion, float 
 	const int  duckDuration =
 		duckOnly ? 500 + JediRandomInt( 1001 ) : jk2::JediDuckDuration( JediRandomInt, height, guard, dodge, grounded );
 	// PM_AdjustAngleForWallRun clears a duck command while keeping wall contact.
-	if ( duckDuration > 0 && !duckActive && wallTime > 500 ) {
-		spawnArgs.SetInt( "saberDuckUntil", gameLocal.time + duckDuration );
-	} else if ( duckDuration > 0 && !duckActive && !aifl.scripted ) {
+	if ( duckDuration > 0 && wallTime > 500 ) {
+		jkx::TimerStart( spawnArgs, "saberDuckUntil", gameLocal.time, duckDuration );
+	} else if ( duckDuration > 0 && !aifl.scripted &&
+				jkx::TimerStart( spawnArgs, "saberDuckUntil", gameLocal.time, duckDuration ) ) {
 		SetCombatPointCrouch( true );
-		spawnArgs.SetInt( "saberDuckUntil", gameLocal.time + duckDuration );
 		if ( !spin && ( !dodge || guard == jk2::guardSide_t::TOP ) ) {
 			SetAnimState( ANIMCHANNEL_LEGS, "Legs_SaberDuck", 2 );
 			PostAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 2 );
@@ -6109,7 +6108,8 @@ jk2::jediAttack_t jkxJedi::Combat( idEntity &opponent ) {
 	TimersApply( opponent );
 	if ( SaberUnavailable( ) || ( gripping && CombatPhase( ) == FORCE_CAST ) ||
 		 ( AcademyBehavior( ) &&
-		   ( spawnArgs.GetInt( "allyJediDelay" ) > gameLocal.time || spawnArgs.GetInt( "draining" ) > gameLocal.time ||
+		   ( !jkx::TimerDone( spawnArgs, "allyJediDelay", gameLocal.time ) ||
+			 !jkx::TimerDone( spawnArgs, "draining", gameLocal.time ) ||
 			 spawnArgs.GetInt( "force_stand_until" ) > gameLocal.time ||
 			 spawnArgs.GetInt( "force_heal_remaining" ) > 0 || CombatPhase( ) == FORCE_CAST ) ) ) {
 		CheckEnemyMovement( opponent );

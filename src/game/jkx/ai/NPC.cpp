@@ -2,6 +2,11 @@
 #include "../../Target.h"
 #include "../../ai/AI_Manager.h"
 #include "NPC.h"
+#include "../gamesys/Timer.h"
+#include "../jk3sp/ai/Howler.h"
+#include "Stormtrooper.h"
+#include "GroundDroid.h"
+#include "ImperialProbe.h"
 #include "../sp/script/ActorPolicy.h"
 #include "../sp/script/AnimationHold.h"
 #include "../vehicle/Mount.h"
@@ -141,12 +146,65 @@ void jkxNPC::RestoreCharm( ) {
 	spawnArgs.Delete( "charmPreviousLeader" );
 }
 
+static void ClearNPCTimers( jkxNPC &actor ) {
+	// Only release names used by this behavior set. In particular, "running"
+	// and "walking" are timers on Howlers but can be controls on other actors.
+	static const char *const common[] = { "aimDebounce",
+										  "attackDelay",
+										  "duck",
+										  "stand",
+										  "flee",
+										  "panic",
+										  "enemyLastVisible",
+										  "interrogating",
+										  "roamTime",
+										  "stick",
+										  "hideTime",
+										  "NoAnimFireDelay",
+										  "watch",
+										  "nextWeaponSearch",
+										  "findNewEscapePointDebounce" };
+	jkx::TimerClear( actor.spawnArgs, common );
+	if ( actor.IsType( jkxJedi::Type ) ) {
+		static const char *const jedi[] = {
+			"allyJediDelay",  "chatter",		"draining",			 "forceJumpChasing", "gloatTime",
+			"gripping",		  "holdLightning",	"jumpChaseDebounce", "moveback",		 "movecenter",
+			"moveforward",	  "moveleft",		"movenone",			 "moveright",		 "noRetreat",
+			"noStrafe",		  "noturn",			"parryReCalcTime",	 "parryTime",		 "saberLevelDebounce",
+			"specialEvasion", "strafeLeft",		"strafeRight",		 "taunting",		 "walking",
+			"watchTime",	  "saberDuckUntil", "grabEnemyDebounce", "rechargeDebounce", "healRoshDebounce" };
+		jkx::TimerClear( actor.spawnArgs, jedi );
+	} else if ( actor.IsType( jkxStormtrooper::Type ) ) {
+		static const char *const infantry[] = { "nextAttackDelay",	  "nocloak",
+												"decloakwait",		  "shuffleTime",
+												"sleepTime",		  "taunting",
+												"Trooper_SmackAway",  "backoffTime",
+												"heightChange",		  "jetRecharge",
+												"jumpChaseDebounce",  "Boba_NoSniperTime",
+												"Boba_TacticsSelect", "PickNewSniperPoint",
+												"flameTime",		  "nextBlasterAltFireDecide",
+												"nextFlameDelay" };
+		jkx::TimerClear( actor.spawnArgs, infantry );
+	} else if ( actor.IsType( jkxHowler::Type ) ) {
+		static const char *const howler[] = { "aggressionDecay", "attacking",  "jumpBackupDebounce",
+											  "retreating",		 "running",	   "speaking",
+											  "standing",		 "takingPain", "walking" };
+		jkx::TimerClear( actor.spawnArgs, howler );
+	} else if ( actor.IsType( jkxImperialProbe::Type ) ) {
+		actor.spawnArgs.Delete( "angerNoise" );
+		actor.spawnArgs.Delete( "probe_chatter_at" );
+	} else if ( actor.IsType( jkxGroundDroid::Type ) ) {
+		actor.spawnArgs.Delete( "patrolNoise" );
+	}
+}
+
 void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
 	if ( IsInVehicle( ) && vehicleController.GetVehicle( )->IsType( jkxMount::Type ) ) {
 		ExitVehicle( true );
 	}
 	RestoreCharm( );
-	if ( !aifl.dead ) {
+	const bool firstDeath = !aifl.dead;
+	if ( firstDeath ) {
 		if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 && attacker && attacker == gameLocal.GetLocalPlayer( ) &&
 			 team != static_cast<idPlayer *>( attacker )->team ) {
 			attacker->spawnArgs.SetInt( "enemiesKilled", attacker->spawnArgs.GetInt( "enemiesKilled" ) + 1 );
@@ -154,6 +212,11 @@ void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const 
 		spawnArgs.SetInt( "deathTime", gameLocal.time );
 	}
 	idAI::Killed( inflictor, attacker, damage, dir, location );
+	if ( firstDeath && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
+		// player_die releases timers after death behavior. Let OnDeath finish
+		// its own interruptions before removing the old combat deadlines.
+		ClearNPCTimers( *this );
+	}
 }
 
 void jkxNPC::Spawn( ) {
@@ -432,7 +495,7 @@ bool jkxNPC::CanMove( ) const {
 bool jkxNPC::UpdateRunStatus( ) {
 	const bool fleeing = !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_flee" ) ||
 						 ( spawnArgs.GetBool( "weapon_none" ) && spawnArgs.GetBool( "fleeOnWaypoints" ) && enemy.ent &&
-						   spawnArgs.GetInt( "flee" ) > gameLocal.time );
+						   !jkx::TimerDone( spawnArgs, "flee", gameLocal.time ) );
 	if ( fleeing && !aifl.scripted && move.fl.moving && CanMove( ) ) {
 		move.fl.idealRunning = true;
 		return !move.fl.running;
@@ -1635,7 +1698,7 @@ bool jkxNPC::FollowerHuntsEnemy( ) const {
 
 bool jkxNPC::FollowerHoldsFire( ) const {
 	return AcademyBehavior( ) && FollowingLeader( ) && !aifl.scripted && !spawnArgs.GetBool( "force_fire" ) &&
-		   ( spawnArgs.GetBool( "heal_rosh" ) || gameLocal.time < spawnArgs.GetInt( "attackDelay" ) );
+		   ( spawnArgs.GetBool( "heal_rosh" ) || !jkx::TimerDone( spawnArgs, "attackDelay", gameLocal.time ) );
 }
 
 bool jkxNPC::LeaderOwnsMovement( ) const {
@@ -2228,7 +2291,7 @@ bool jkxNPC::CheckEnemyStealth( idActor &target ) {
 	}
 	if ( notice == jk2::notice_t::CAUTIOUS && !spawnArgs.GetBool( "ignore_alerts" ) ) {
 		const int deadline = spawnArgs.GetInt( "enemyLastVisible" );
-		if ( gameLocal.time >= deadline ) {
+		if ( jkx::TimerDone( spawnArgs, "enemyLastVisible", gameLocal.time ) ) {
 			spawnArgs.SetInt( "enemyLastVisible", gameLocal.time + DecisionDelay( 4500, 8500 ) );
 			// NPC_TempLookTarget leaves a script-owned gaze in place.
 			if ( !lookTarget ) {
@@ -3867,7 +3930,9 @@ bool jkxNPC::UpdateWeaponGoal( ) {
 	}
 	if ( !CanRecoverWeapon( ) || aifl.scripted || IsHoldingPosition( ) ||
 		 ( !fleeing && ( move.fl.moving || move.goalEntity ) ) || spawnArgs.GetInt( "navgoal_riding_goal" ) ||
-		 gameLocal.time < spawnArgs.GetInt( "panic" ) || gameLocal.time < spawnArgs.GetInt( "nextWeaponSearch" ) ) {
+		 !jkx::TimerDone( spawnArgs, "panic", gameLocal.time ) ||
+		 ( fleeing ? !jkx::TimerDone( spawnArgs, "nextWeaponSearch", gameLocal.time )
+				   : gameLocal.time < spawnArgs.GetInt( "nextWeaponSearch" ) ) ) {
 		return false;
 	}
 	if ( fleeing ) {
