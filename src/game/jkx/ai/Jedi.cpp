@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "../gamesys/Timer.h"
+#include "../movement/Gait.h"
 #include "../gamesys/Animation.h"
 #include "../jk3sp/Character.h"
 #include "../sp/script/ScriptAnimation.h"
@@ -5903,15 +5904,8 @@ const char *jkxJedi::SaberGait( const char *current ) {
 	}
 	const bool	walk = !idStr::Cmp( alias, "walk" );
 	const bool	lit	 = spawnArgs.GetBool( "saber_active" ) && !SaberInFlight( );
-	const char *clip = walk ? "BOTH_WALK1" : "BOTH_RUN1";
-	if ( lit ) {
-		clip = walk ? "BOTH_WALK2" : "BOTH_RUN2";
-		if ( AcademyBehavior( ) && saberAnimLevel == 6 ) {
-			clip = walk ? "BOTH_WALK_DUAL" : "BOTH_RUN_DUAL";
-		} else if ( AcademyBehavior( ) && saberAnimLevel == 7 ) {
-			clip = walk ? "BOTH_WALK_STAFF" : "BOTH_RUN_STAFF";
-		}
-	}
+	const char *clip = jkx::WeaponGait( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ), lit,
+										saberAnimLevel, !walk, false, true );
 	if ( !idStr::Cmp( current, clip ) ) {
 		return current;
 	}

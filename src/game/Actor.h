@@ -297,6 +297,11 @@ public:
 protected:
 	friend class			idAnimState;
 
+	void UpdateTurnPose( );
+	int	  turnSampleTime = -1;
+	float turnSampleYaw	 = 0.0f;
+
+
 	float					damageDealtScale;
 	float					damageTakenScale;
 

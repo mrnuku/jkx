@@ -1,4 +1,5 @@
 #pragma once
+#include <string.h>
 #include "../../weapon/WeaponIdentity.h"
 
 namespace jkx {
@@ -129,6 +130,31 @@ constexpr int TroopRow( int index ) {
 
 constexpr int TroopSide( int index, bool hazard ) {
 	return index == 0 ? 0 : ( index % 2 ? 1 : -1 ) * ( hazard ? 50 : 20 );
+}
+
+// PM_JetPackAnim picks a direction only once. Even a Force landing
+// already playing on the legs protects that selection from replacement.
+inline bool ForceJumpingAnim( const char *clip ) {
+	return !strcmp( clip, "BOTH_FORCEJUMP1" ) || !strcmp( clip, "BOTH_FORCEINAIR1" ) ||
+		   !strcmp( clip, "BOTH_FORCELAND1" ) || !strcmp( clip, "BOTH_FORCEJUMPBACK1" ) ||
+		   !strcmp( clip, "BOTH_FORCEINAIRBACK1" ) || !strcmp( clip, "BOTH_FORCELANDBACK1" ) ||
+		   !strcmp( clip, "BOTH_FORCEJUMPLEFT1" ) || !strcmp( clip, "BOTH_FORCEINAIRLEFT1" ) ||
+		   !strcmp( clip, "BOTH_FORCELANDLEFT1" ) || !strcmp( clip, "BOTH_FORCEJUMPRIGHT1" ) ||
+		   !strcmp( clip, "BOTH_FORCEINAIRRIGHT1" ) || !strcmp( clip, "BOTH_FORCELANDRIGHT1" );
+}
+
+inline const char *JetPackAnim( float dotF, float dotR ) {
+	if ( ( dotR < 0 ? -dotR : dotR ) > ( dotF < 0 ? -dotF : dotF ) * 1.5 ) {
+		if ( dotR > 150 ) {
+			return "BOTH_FORCEJUMPRIGHT1";
+		}
+		if ( dotR < -150 ) {
+			return "BOTH_FORCEJUMPLEFT1";
+		}
+	} else if ( dotF < -150 ) {
+		return "BOTH_FORCEJUMPBACK1";
+	}
+	return "BOTH_FORCEJUMP1";
 }
 
 constexpr float RocketHeightLimit( float horizontal ) {

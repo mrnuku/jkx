@@ -4,6 +4,7 @@
 #include "../gamesys/Animation.h"
 #include "../gamesys/Footstep.h"
 #include "../gamesys/Idle.h"
+#include "../movement/Gait.h"
 #include "../gamesys/ForceBindings.h"
 #include "../force/Lightning.h"
 #include "../weapon/WeaponSaber.h"
@@ -1755,17 +1756,7 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 		gait.allowRebound				 = pose.allowRebound;
 		gait.jumpBlocked				 = pose.special || jkx::SpecialAttackForVariant( legs, variant );
 		gait.forwardAir	 = !idStr::Icmp( legs, "BOTH_JUMP1" ) || !idStr::Icmp( legs, "BOTH_INAIR1" );
-		gait.running	 = !idStr::Icmp( legs, "BOTH_RUN1" ) || !idStr::Icmp( legs, "BOTH_RUN2" ) ||
-						   !idStr::Icmp( legs, "BOTH_RUNBACK1" ) || !idStr::Icmp( legs, "BOTH_RUNBACK2" );
-		if ( GetGameTitle( ) == jkx::GAME_JK3 ) {
-			gait.running = gait.running || !idStr::Icmp( legs, "BOTH_RUN_STAFF" ) ||
-						   !idStr::Icmp( legs, "BOTH_RUN_DUAL" ) || !idStr::Icmp( legs, "BOTH_RUNBACK_STAFF" ) ||
-						   !idStr::Icmp( legs, "BOTH_RUNBACK_DUAL" ) || !idStr::Icmp( legs, "BOTH_RUN1START" ) ||
-						   !idStr::Icmp( legs, "BOTH_RUN1STOP" ) || !idStr::Icmp( legs, "BOTH_RUNSTRAFE_LEFT1" ) ||
-						   !idStr::Icmp( legs, "BOTH_RUNSTRAFE_RIGHT1" );
-		} else {
-			gait.running = gait.running || !idStr::Icmp( legs, "BOTH_RUNAWAY1" );
-		}
+		gait.running					 = jkx::RunningAnim( legs, variant );
 		gait.rolling	   = !idStr::Icmpn( legs, "BOTH_ROLL_", 10 );
 		const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
 		gait.busy = SpinningSaberMP( legs, academy ) ||

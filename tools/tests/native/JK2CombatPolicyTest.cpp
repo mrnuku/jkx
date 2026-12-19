@@ -913,6 +913,15 @@ static_assert( jkx::EffectiveTitle( jkx::TITLE_UNSET, jkx::GAME_JK3 ) == jkx::TI
 static_assert( !jkx::IdleDue( 5300, 300 ) && jkx::IdleDue( 5301, 300 ) );
 
 static bool CheckClientIdle( ) {
+	if ( strcmp( jkx::TurnAnimForLegsAnim( "BOTH_STAND1IDLE1", true ), "BOTH_TURNSTAND1" ) ||
+		 strcmp( jkx::TurnAnimForLegsAnim( "BOTH_SABERSLOW_STANCE", false ), "BOTH_TURNSTAND2" ) ||
+		 strcmp( jkx::TurnAnimForLegsAnim( "BOTH_STAND3", true ), "BOTH_TURNSTAND3" ) ||
+		 strcmp( jkx::TurnAnimForLegsAnim( "BOTH_STAND4IDLE1", false ), "BOTH_TURNSTAND4" ) ||
+		 strcmp( jkx::TurnAnimForLegsAnim( "BOTH_STAND5", true ), "BOTH_TURNSTAND5" ) ||
+		 strcmp( jkx::TurnAnimForLegsAnim( "BOTH_CROUCH1IDLE", false ), "BOTH_TURNCROUCH1" ) ||
+		 jkx::TurnAnimForLegsAnim( "BOTH_STAND4IDLE1", true ) || jkx::TurnAnimForLegsAnim( "BOTH_RUN1", false ) ) {
+		return false;
+	}
 	int idleTime = 9200;
 	jkx::ResetIdleTime( 3000, idleTime );
 	if ( idleTime != 9200 || jkx::IdleDue( 14200, idleTime ) ) {
@@ -1287,6 +1296,15 @@ static_assert( jkx::CanDropHeldSaber( false ) );
 #include <cstring>
 
 static bool CheckTrooperSight( ) {
+	if ( strcmp( jkx::JetPackAnim( -151, 0 ), "BOTH_FORCEJUMPBACK1" ) ||
+		 strcmp( jkx::JetPackAnim( -150, 0 ), "BOTH_FORCEJUMP1" ) ||
+		 strcmp( jkx::JetPackAnim( -200, 300 ), "BOTH_FORCEJUMPBACK1" ) ||
+		 strcmp( jkx::JetPackAnim( -200, 301 ), "BOTH_FORCEJUMPRIGHT1" ) ||
+		 strcmp( jkx::JetPackAnim( 99, -151 ), "BOTH_FORCEJUMPLEFT1" ) ||
+		 strcmp( jkx::JetPackAnim( 0, -150 ), "BOTH_FORCEJUMP1" ) || !jkx::ForceJumpingAnim( "BOTH_FORCEINAIRLEFT1" ) ||
+		 !jkx::ForceJumpingAnim( "BOTH_FORCELANDRIGHT1" ) || jkx::ForceJumpingAnim( "BOTH_JUMP1" ) ) {
+		return false;
+	}
 	using jk2::notice_t;
 	using jk2::blockedShot_t;
 	return jk2::SleepShuffle( 0, -1, -1 ) == jk2::sleepAction_t::STIR &&

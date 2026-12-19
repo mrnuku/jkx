@@ -332,6 +332,7 @@ def run(q4, skill, group):
             officer = role.endswith("officer")
             assert ("JK3_JET actor=hunter" in section) == officer
             if officer:
+                assert re.search(r"JK3_JET_POSE actor=hunter t=\d+ legs=BOTH_FORCEJUMP(?:BACK|LEFT|RIGHT)?1 ", section)
                 for tag in ("jet1", "jet2"):
                     assert f"JK3_EXHAUST actor=hunter tag={tag}" in section
                 hover = [(int(t), int(end)) for t, end in re.findall(r"JK3_HOVER actor=hunter t=(\d+) until=(\d+)", section)]

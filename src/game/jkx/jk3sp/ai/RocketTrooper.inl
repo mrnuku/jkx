@@ -90,6 +90,50 @@ void jkxStormtrooper::FlyStopJK3( ) {
 	}
 }
 
+bool jkxStormtrooper::JetPackPoseJK3( ) {
+	if ( !AcademyBehavior( ) || move.moveType != MOVETYPE_FLY || !spawnArgs.GetInt( "jetPackTime" ) || health <= 0 ||
+		 aifl.scripted || CinematicOwnsBehavior( ) || physicsObj.OnGround( ) || move.fl.crouching ||
+		 spawnArgs.GetBool( "troopKneel" ) || spawnArgs.FindKey( "specialistClip" ) ) {
+		return false;
+	}
+	const char *kind = spawnArgs.GetString( "npc_class" );
+	return !idStr::Icmp( kind, "rockettrooper" ) || !idStr::Icmp( kind, "bobafett" );
+}
+
+stateResult_t jkxStormtrooper::State_JetPack( const stateParms_t &parms ) {
+	if ( !JetPackPoseJK3( ) ) {
+		PostAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", parms.blendFrames );
+		return SRESULT_DONE;
+	}
+	const idAnimBlend *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS );
+	if ( jkx::ForceJumpingAnim( legs->AnimFullName( ) ) ) {
+		return SRESULT_WAIT;
+	}
+	// PM_Footsteps uses yaw alone, even when tracking an enemy above us.
+	const idMat3 facing	  = idAngles( 0, viewAxis[ 0 ].ToYaw( ), 0 ).ToMat3( );
+	const idVec3 velocity = physicsObj.GetLinearVelocity( );
+	const char	*clip	  = jkx::JetPackAnim( velocity * facing[ 0 ], -( velocity * facing[ 1 ] ) );
+	const int	 anim	  = animator.GetAnim( clip );
+	if ( !anim ) {
+		PostAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", parms.blendFrames );
+		return SRESULT_DONE;
+	}
+	// Preserve the authored loop on rocket rigs and Boba's held last frame.
+	// An active weapon, pain reaction or flamethrower retains the torso.
+	legsAnim.idleAnim = false;
+	animator.CycleAnim( ANIMCHANNEL_LEGS, anim, gameLocal.time, 0 );
+	if ( !aifl.action && !torsoAnim.Disabled( ) && torsoAnim.GetStateThread( ).CurrentStateIs( "Torso_Idle" ) ) {
+		torsoAnim.idleAnim = false;
+		animator.SyncAnimChannels( ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS, gameLocal.time, 0 );
+	}
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "JK3_JET_POSE actor=%s t=%d legs=%s torso=%s\n", GetName( ), gameLocal.time,
+						  animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ),
+						  animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
+	}
+	return SRESULT_WAIT;
+}
+
 void jkxStormtrooper::AdjustFlySpeed( idVec3 &velocity ) {
 	idAI::AdjustFlySpeed( velocity );
 	if ( !spawnArgs.GetInt( "jetPackTime" ) || !enemy.ent ) {

@@ -1,4 +1,5 @@
 #include "PlayerAnimation.h"
+#include "../movement/Gait.h"
 #include "../sp/script/ScriptAnimation.h"
 #include "../weapon/Weapon.h"
 
@@ -97,16 +98,18 @@ const char *idPlayer::BodyLegClip( ) const {
 		currentWeapon >= 0 && weaponEnabled && !hiddenWeapon &&
 		idStr::Cmp( spawnArgs.GetString( va( "def_weapon%d", currentWeapon ) ), "weapon_saber" ) == 0 &&
 		spawnArgs.GetBool( "saber_active", "1" );
-	if ( activeSaber && jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP ) {
-		const char *gait = jkx::SaberGaitJK3( spawnArgs.GetInt( "sab_style", "2" ), running, usercmd.forwardmove < 0 );
-		if ( animator.GetAnim( gait ) ) {
-			return gait;
-		}
+	const jkx::gameVariant_t	variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
+	const jkxMultiplayerPlayer *mp =
+		IsType( jkxMultiplayerPlayer::Type ) ? static_cast<const jkxMultiplayerPlayer *>( this ) : NULL;
+	const int	style	 = mp ? mp->SaberStyle( ) : spawnArgs.GetInt( "sab_style", "2" );
+	const bool	second	 = ( spawnArgs.GetInt( "sab_mask1" ) & 2 ) || spawnArgs.GetInt( "sab_mask2" );
+	const bool	backward = usercmd.forwardmove < 0;
+	const char *gait	 = jkx::WeaponGait( variant, activeSaber, style, running, backward, false,
+											mp && mp->ForceSpeedActive( gameLocal.time ), second );
+	if ( animator.GetAnim( gait ) ) {
+		return gait;
 	}
-	if ( usercmd.forwardmove < 0 ) {
-		return running ? "BOTH_RUNBACK1" : "BOTH_WALKBACK1";
-	}
-	return running ? ( activeSaber && animator.GetAnim( "BOTH_RUN2" ) != 0 ? "BOTH_RUN2" : "BOTH_RUN1" ) : "BOTH_WALK1";
+	return jkx::WeaponGait( variant, false, 0, running, backward );
 }
 
 // Raven g_trigger.cpp and g_utils.cpp start this torso clip on a valid use.
@@ -265,6 +268,7 @@ void idPlayer::UpdateAnimState( ) {
 		return;
 	}
 	spawnArgs.SetBool( "body_dead", false );
+	const jkx::gameVariant_t variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
 	const bool armed =
 		currentWeapon >= 0 && weaponEnabled && !hiddenWeapon && weapon && !spawnArgs.GetBool( "script_unarmed" );
 	const char *held	   = armed ? spawnArgs.GetString( va( "def_weapon%d", currentWeapon ) ) : "";
@@ -343,12 +347,7 @@ void idPlayer::UpdateAnimState( ) {
 	} else if ( jumpPose && !legsOnly && ( !armed || weapon->IsReady( ) ) ) {
 		torso = legs;
 	} else if ( saber && spawnArgs.GetBool( "saber_active", "1" ) && physicsObj.HasGroundContacts( ) ) {
-		// JK2's ready saber follows the locomotion clip on both channels.
-		// Kyle uses WALK1; WALK2 is selected for saber-wielding NPCs.
-		const bool academyGait =
-			jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP &&
-			( !idStr::Cmpn( legs, "BOTH_RUN", 8 ) || !idStr::Cmpn( legs, "BOTH_WALK", 9 ) );
-		if ( academyGait || idStr::Cmp( legs, "BOTH_RUN2" ) == 0 || idStr::Cmp( legs, "BOTH_WALK1" ) == 0 ) {
+		if ( jkx::SaberTorsoGait( legs, variant ) ) {
 			torso = legs;
 		} else {
 			const int style =
@@ -370,7 +369,10 @@ void idPlayer::UpdateAnimState( ) {
 		const bool busy = attackInput || scoped || physicsObj.IsCrouching( ) || ( sameWeaponShot && shotAge < 3000 );
 		const bool locomotion =
 			!physicsObj.HasGroundContacts( ) ||
-			( !physicsObj.IsCrouching( ) && PlayerGaitActive( usercmd, physicsObj.GetLinearVelocity( ) ) );
+			( !physicsObj.IsCrouching( ) &&
+			  ( jkx::RunningAnim( legs, variant ) || jkx::WalkingAnim( legs, variant ) ||
+				( variant == jkx::gameVariant_t::JK2MP &&
+				  ( !idStr::Cmp( legs, "BOTH_WALK1" ) || !idStr::Cmp( legs, "BOTH_WALKBACK1" ) ) ) ) );
 		if ( thermal && attackInput && weapon->IsReady( ) ) {
 			torso = "BOTH_THERMAL_READY";
 		} else if ( busy || !locomotion || heavy ) {
@@ -534,6 +536,12 @@ void idPlayer::UpdateAnimState( ) {
 		// protected lower channel here would replace the torso with its hold.
 		if ( !torsoChannel ) {
 			legsAccepted = animation != 0 && animator.CurrentAnim( channel )->AnimNum( ) == animation;
+		}
+		if ( networkPlayer && animation && ( starting || animator.CurrentAnim( channel )->GetCycleCount( ) < 0 ) ) {
+			const float rate = torsoChannel ? 1.0f
+											: jkx::LegSpeedMP( clips[ index ], variant,
+															   networkPlayer->ForceSpeedActive( gameLocal.time ) );
+			jkx::SetBodyPlaybackRate( animator, channel, animation, rate );
 		}
 		// PM_SetAnimFinal fixes a one-shot's hold at acceptance. A cycle,
 		// unlike a one-shot, must keep tracking Speed without restarting.

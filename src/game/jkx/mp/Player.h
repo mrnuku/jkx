@@ -223,6 +223,10 @@ public:
 		guardMove = move;
 	}
 
+	bool ForceSpeedActive( int now ) const {
+		return jkx::SpeedActive( now, predicted.speedUntil );
+	}
+
 	int SaberStyle( ) const {
 		return predicted.style.saberAnimLevel;
 	}

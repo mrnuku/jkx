@@ -227,6 +227,7 @@ static_assert( jkx::LevitationBalance( 0 ) == 0 && jkx::LevitationBalance( 9 ) =
 static_assert( jkx::LevitationBalance( 10 ) == 0 && jkx::LevitationBalance( 11 ) == 1 );
 static_assert( jkx::LevitationBalance( 50, 20 ) == 30 && jkx::LevitationBalance( 50, 0 ) == 40 );
 #include "../../../src/game/jkx/sp/MovementSpeed.h"
+#include "../../../src/game/jkx/movement/Gait.h"
 #include "../../../src/game/jkx/movement/Movement.h"
 #include "../../../src/game/jkx/sp/Roll.h"
 
@@ -276,7 +277,23 @@ int main( ) {
 			return 1;
 		}
 	}
-	if ( strcmp( jkx::SaberGaitJK3( 2, false, false ), "BOTH_WALK2" ) ||
+	if ( strcmp( jkx::WeaponGait( jkx::gameVariant_t::JK2MP, true, 2, true, false ), "BOTH_RUN1" ) ||
+		 strcmp( jkx::WeaponGait( jkx::gameVariant_t::JK2SP, true, 2, true, false ), "BOTH_RUN2" ) ||
+		 strcmp( jkx::WeaponGait( jkx::gameVariant_t::JK2SP, true, 2, false, false, true ), "BOTH_WALK2" ) ||
+		 strcmp( jkx::WeaponGait( jkx::gameVariant_t::JK3MP, true, 6, true, false ), "BOTH_RUN_DUAL" ) ||
+		 strcmp( jkx::WeaponGait( jkx::gameVariant_t::JK3MP, true, 7, true, false, false, true ), "BOTH_RUN1" ) ||
+		 strcmp( jkx::WeaponGait( jkx::gameVariant_t::JK3MP, true, 7, true, false, false, true, false ),
+				 "BOTH_RUN2" ) ||
+		 strcmp( jkx::WeaponGait( jkx::gameVariant_t::JK3MP, false, 7, false, true ), "BOTH_WALKBACK1" ) ||
+		 !jkx::WalkingAnim( "BOTH_WALKTORUN1", jkx::gameVariant_t::JK2SP ) ||
+		 jkx::WalkingAnim( "BOTH_WALKTORUN1", jkx::gameVariant_t::JK3SP ) ||
+		 !jkx::WalkingAnim( "BOTH_WALKBACK_DUAL", jkx::gameVariant_t::JK3MP ) ||
+		 jkx::SaberTorsoGait( "BOTH_RUNBACK_DUAL", jkx::gameVariant_t::JK3MP ) ||
+		 !jkx::SaberTorsoGait( "BOTH_RUNBACK_STAFF", jkx::gameVariant_t::JK3MP ) ||
+		 jkx::LegSpeedMP( "BOTH_WALK_DUAL", jkx::gameVariant_t::JK3MP, true ) != 1.7f ||
+		 jkx::LegSpeedMP( "BOTH_JUMP1", jkx::gameVariant_t::JK3MP, true ) != 1.0f ||
+		 jkx::LegSpeedMP( "BOTH_JUMP1", jkx::gameVariant_t::JK2MP, true ) != 1.7f ||
+		 strcmp( jkx::SaberGaitJK3( 2, false, false ), "BOTH_WALK2" ) ||
 		 strcmp( jkx::SaberGaitJK3( 6, true, false ), "BOTH_RUN_DUAL" ) ||
 		 strcmp( jkx::SaberGaitJK3( 7, true, false ), "BOTH_RUN_STAFF" ) ||
 		 strcmp( jkx::SaberGaitJK3( 6, false, true ), "BOTH_WALKBACK_DUAL" ) ||

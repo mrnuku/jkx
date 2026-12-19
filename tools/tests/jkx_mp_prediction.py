@@ -1812,7 +1812,7 @@ def drain_deferred_model(jobs, server_log, scoreboard):
             raise RuntimeError(f"Authority or local owner deferred an appearance on {path}")
 
 
-def check_body_swap(data, peer, model):
+def check_body_swap(data, peer, model, run_clip):
     swaps = re.findall(rf"JKX_PLAYER_SWAP slot=1 model={re.escape(model)} restored=(\d+) bound=(\d+) "
                        r"legs=(\S+) before=(-?\d+) after=(-?\d+)", data)
     if not swaps or any(int(count) < 1 or bound != "1" or before != after
@@ -1821,7 +1821,7 @@ def check_body_swap(data, peer, model):
     # Keep running across cold model loads. A stop during a hitch deliberately
     # discards the old gait and cannot exercise continuing-track recovery.
     if peer.parent.parent.parent.name == "client2":
-        contacts = re.findall(r"JKX_STEP time=(\d+) clip=BOTH_RUN2 cue=\S+ water=\d+ played=1 actor=player2\b", data)
+        contacts = re.findall(rf"JKX_STEP time=(\d+) clip={run_clip} cue=\S+ water=\d+ played=1 actor=player2\b", data)
         if not contacts or len(contacts) != len(set(contacts)):
             raise RuntimeError(f"Missing or duplicate local gait contacts on {peer}: {contacts}")
         print("Owner gait contacts", contacts)
@@ -2071,7 +2071,8 @@ def academy_spawn(args):
                     if not choices or choices[-1] != expected:
                         raise RuntimeError(f"Academy body on {peer} slot {slot}: {choices}, wanted {expected}")
                     if args.appearance_swap and slot == 1:
-                        check_body_swap(data, peer, body)
+                        check_body_swap(data, peer, body, "BOTH_RUN_DUAL" if paired_swap else
+                                        "BOTH_RUN_STAFF" if args.academy_hilts or args.academy_dual_jump else "BOTH_RUN2")
                         if paired_swap:
                             pair = "primary=single_2 secondary=single_3 masks=1/1 colors=green/purple"
                             hilts = re.findall(r"JKX_HILTS slot=1 ([^\r\n]+)", data)
@@ -3417,7 +3418,7 @@ def run(args):
                     if not choices or choices[-1] != body:
                         raise RuntimeError(f"Outcast body on {peer} slot {slot}: {choices}, wanted {body}")
                     if args.appearance_swap and slot == 1:
-                        check_body_swap(data, peer, body[0])
+                        check_body_swap(data, peer, body[0], "BOTH_RUN1")
                 print("Outcast bodies and voices", peer, expected)
             if args.outcast_teams or args.appearance_swap:
                 return

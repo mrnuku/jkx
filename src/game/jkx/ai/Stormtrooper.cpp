@@ -21,6 +21,7 @@ STATE( "SpecialistReaction", jkxStormtrooper::State_Reaction )
 STATE( "Torso_Flame", jkxStormtrooper::State_BobaFlame )
 STATE( "Torso_Idle", jkxStormtrooper::State_PatrolTorso )
 STATE( "Legs_Idle", jkxStormtrooper::State_PatrolLegs )
+STATE( "Legs_JetPack", jkxStormtrooper::State_JetPack )
 END_CLASS_STATES
 
 bool jkxStormtrooper::OfficerPatrolPose( ) const {
@@ -58,6 +59,10 @@ static bool TroopPosture( idAnimator &animator, const idDict &args, int channel 
 }
 
 stateResult_t jkxStormtrooper::State_PatrolTorso( const stateParms_t &parms ) {
+	if ( legsAnim.GetStateThread( ).CurrentStateIs( "Legs_JetPack" ) && JetPackPoseJK3( ) &&
+		 jkx::ForceJumpingAnim( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) ) ) {
+		return SRESULT_WAIT;
+	}
 	if ( !move.fl.moving && TroopPosture( animator, spawnArgs, ANIMCHANNEL_TORSO ) ) {
 		torsoAnim.idleAnim = false;
 		return SRESULT_WAIT;
@@ -602,6 +607,13 @@ void jkxStormtrooper::ThinkNPC( ) {
 	}
 	jkxNPC::ThinkNPC( );
 	if ( health > 0 && !IsHidden( ) && spawnArgs.GetInt( "jetPackTime" ) ) {
+		rvStateThread &legs = legsAnim.GetStateThread( );
+		if ( !legsAnim.Disabled( ) && !torsoAnim.Disabled( ) &&
+			 ( legs.CurrentStateIs( "Legs_Idle" ) || legs.CurrentStateIs( "Legs_Move" ) ||
+			   legs.CurrentStateIs( "Legs_MoveThink" ) ) &&
+			 JetPackPoseJK3( ) ) {
+			SetAnimState( ANIMCHANNEL_LEGS, "Legs_JetPack", 0 );
+		}
 		JetEffect( *this, "jet1", DebugActions( ) );
 		JetEffect( *this, "jet2", DebugActions( ) );
 	}

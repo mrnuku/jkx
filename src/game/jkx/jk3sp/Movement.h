@@ -54,20 +54,6 @@ inline rollCommandJK3_t CmdForRollJK3( const char *clip, int legs, int torso, in
 	}
 }
 
-// Academy PM_Footsteps selects RUNBACK2 even with the staff.
-inline const char *SaberGaitJK3( int style, bool running, bool backward ) {
-	if ( running ) {
-		if ( backward ) {
-			return "BOTH_RUNBACK2";
-		}
-		return style == 6 ? "BOTH_RUN_DUAL" : style == 7 ? "BOTH_RUN_STAFF" : "BOTH_RUN2";
-	}
-	if ( backward ) {
-		return style == 6 ? "BOTH_WALKBACK_DUAL" : style == 7 ? "BOTH_WALKBACK_STAFF" : "BOTH_WALKBACK2";
-	}
-	return style == 6 ? "BOTH_WALK_DUAL" : style == 7 ? "BOTH_WALK_STAFF" : "BOTH_WALK2";
-}
-
 // PM_CheckJump rejects ground kicks, hilt strikes and the straight rolling
 // recoveries even before deciding whether the player can use levitation.
 inline bool GroundKickJK3( const char *clip ) {

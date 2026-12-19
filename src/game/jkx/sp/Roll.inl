@@ -58,21 +58,8 @@ static bool CanRollTo( idPlayer &player, idPhysics_Player &physics, const idAngl
 }
 
 static bool RunningForRoll( const char *legs, bool academy ) {
-	static const char *const common[] = {
-		"BOTH_RUN1",		   "BOTH_RUN2",		"BOTH_RUNBACK1",		"BOTH_RUNBACK2",
-		"BOTH_RUN1START",	   "BOTH_RUN1STOP", "BOTH_RUNSTRAFE_LEFT1", "BOTH_RUNSTRAFE_RIGHT1",
-		"BOTH_FORCEHEAL_START" };
-	for ( const char *clip : common ) {
-		if ( !idStr::Icmp( legs, clip ) ) {
-			return true;
-		}
-	}
-	if ( academy ) {
-		return !idStr::Icmp( legs, "BOTH_RUN4" ) || !idStr::Icmp( legs, "BOTH_RUN_STAFF" ) ||
-			   !idStr::Icmp( legs, "BOTH_RUN_DUAL" ) || !idStr::Icmp( legs, "BOTH_RUNBACK_STAFF" );
-	}
-	return !idStr::Icmp( legs, "BOTH_WALKTORUN1" ) || !idStr::Icmp( legs, "BOTH_RUNINJURED1" ) ||
-		   !idStr::Icmp( legs, "BOTH_RUNAWAY1" );
+	return !idStr::Cmp( legs, "BOTH_FORCEHEAL_START" ) ||
+		   jkx::RunningAnim( legs, academy ? jkx::gameVariant_t::JK3SP : jkx::gameVariant_t::JK2SP );
 }
 
 static bool TryRoll( idPlayer &player, idPhysics_Player &physics, idAnimator &animator, const usercmd_t &input,
