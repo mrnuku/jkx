@@ -4769,3 +4769,11 @@ Raven SV_Player_EndOfLevelSave passes the committed selection. [StorePlayerStyle
 [CycleSaberStyleJK2](../../src/game/jkx/weapon/SaberSweep.h "CycleSaberStyleJK2") implements the Outcast pending preference increments in g_svcmds.cpp. The equipped weapon admits the preference after start, transition, strike or special playback. Native checks cover all four offense ranks. Rank one teaches medium first, regardless of its numeric index.
 
 Release 58EE8451712201883DE84C4CAB22CE407EA6B21F352C3CD426EF5EF965AD85E6 passed both native exit fixtures. Pit retained level 3, saber off and throw rank 1, struck with BOTH_A3, and completed both throw and catch sequences. Yavin1b kept single_2 at level 3 with mask 142 after switching away from staff and gaining two styles. The next cycle selected fast. These checks cover active campaign travel separately from pending input and full-save restoration.
+
+### Held blade discontinuities
+
+Raven 85f5846 wp_saber.cpp 489 and w_saber.c 2312 and d71d53e wp_saber.cpp 872 and w_saber.c 8398 maintain old endpoints per blade. OpenJK retains that separation. JKX already invalidates ordinary teleports and primary model replacement. Delayed exit, a new actor model with identical joint indices, and changed secondary definitions with identical model paths can otherwise sweep from the old attachment.
+
+InvalidateHeldPose unlinks only affected held guards, marking those frames and times invalid. The primary replay clock resets on a primary change or teleport. ReadReplayBlade waits for the admitted primary socket. A simple recolor leaves history alone. Thrown samples have no held frame and use a separate time. These resets preserve wounds, active moves and lock state. Simultaneous damage attribution belongs to the contact resolver.
+
+The native fixture exercises indices 0, 7, 8 and 15, one-hilt changes, flight and recolor. No live teleport result is inferred.

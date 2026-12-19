@@ -6,6 +6,7 @@
 #include "../../anim/Anim_Library.h"
 #include "../gamesys/Character.h"
 #include "MovementReset.h"
+#include "../weapon/SaberMoveController.h"
 
 namespace {
 constexpr int flags = CVAR_GAME | CVAR_ARCHIVE;
@@ -187,6 +188,7 @@ static void ChangePlayerModel( idPlayer &player, characterSelection_t &selection
 		// the legs and torso even after they resume their own animations.
 		idAnimator::modelPose_t pose;
 		player.GetAnimator( )->CaptureModelPose( pose );
+		jkxSaberMoveController::InvalidateHeldPose( player );
 		player.SetModel( name );
 		player.GetAnimator( )->RestoreModelPose( pose );
 	}

@@ -16,6 +16,13 @@ constexpr int  SABER_PARRY_MSEC	  = 300;
 constexpr int  SABER_STAGGER_MSEC = 250;
 constexpr char SABER_PARRY_ANIM[] = "BOTH_P1_S1_T_";
 
+// WP_SaberUpdateOldBladeData keeps endpoints per hilt and blade. A changed
+// attachment invalidates only its held samples. A thrown saber uses the time
+// field independently, with no held frame.
+constexpr bool ResetHeldSample( int frame, int bladeIndex, bool primary, bool secondary ) {
+	return frame >= 0 && ( bladeIndex < 8 ? primary : secondary );
+}
+
 inline float SaberClampFraction( float value ) {
 	if ( value < 0.0f ) {
 		return 0.0f;

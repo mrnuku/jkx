@@ -141,6 +141,10 @@ public:
 
 	jkx::saberMoveName_t SaberBlockMove( const idVec3 &point, int strength, bool thrown );
 
+	void InvalidateReplayBlade( ) {
+		replayTime = -1;
+	}
+
 	int SaberTraceDamage( jkx::saberMoveName_t move, int style, int start, int end, const idVec3 &base,
 						  const idVec3 &tip, const idVec3 &previousBase, const idVec3 &previousTip ) {
 		const int damage = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP

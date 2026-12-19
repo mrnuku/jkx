@@ -20477,6 +20477,8 @@ void idPlayer::Event_ExitTeleporter( void ) {
    	}
 
 	SetPrivateCameraView( NULL );
+	// Samples acquired during the camera delay belong to the entrance.
+	jkxSaberMoveController::InvalidateHeldPose( *this );
 	// setup origin and push according to the exit target
 	SetOrigin( exitEnt->GetPhysics()->GetOrigin() + idVec3( 0, 0, CM_CLIP_EPSILON ) );
 	SetViewAngles( exitEnt->GetPhysics()->GetAxis().ToAngles() );
