@@ -13423,6 +13423,7 @@ void idPlayer::Move( void ) {
 		spawnArgs.Delete( "wall_direction" );
 		spawnArgs.Delete( "jump_pose" );
 		spawnArgs.Delete( "jump_pose_end" );
+		spawnArgs.Delete( "long_leap_rate" );
 		spawnArgs.Delete( "slowMoFall" );
 	}
 	const bool				   wasGrounded = campaign ? movement.grounded : physicsObj.HasGroundContacts( );
@@ -16136,6 +16137,7 @@ void idPlayer::Teleport( const idVec3 &origin, const idAngles &angles, idEntity 
 		spawnArgs.Delete( "jump_extend" );
 		spawnArgs.Delete( "jump_pose" );
 		spawnArgs.Delete( "jump_pose_end" );
+		spawnArgs.Delete( "long_leap_rate" );
 		spawnArgs.Delete( "landing_until" );
 		spawnArgs.Delete( "takeoff_until" );
 		spawnArgs.Delete( "slowMoFall" );

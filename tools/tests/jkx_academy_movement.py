@@ -142,6 +142,15 @@ def run(q4, selected):
             if (len(samples) < 3 or samples[1][0] != str(rank)
                     or (min(int(row[1]) for row in samples) < 100) != (rank > 0)):
                 failed.append(name + "_energy")
+        if name == "speed":
+            # The 2600 ms START is admitted by PM_CheckJump at rank-three
+            # Speed. The power ends before the next animation request.
+            launch = re.search(
+                r"move=BOTH_FORCELONGLEAP_START end=(\d+).*?testMissionAnim: name=player1 [^\n]*?"
+                r"start=(\d+) end=(\d+) legsClip=BOTH_FORCELONGLEAP_START torsoClip=BOTH_FORCELONGLEAP_START",
+                segment, re.S)
+            if not launch or int(launch[1]) != int(launch[3]) or int(launch[3]) - int(launch[2]) != 650:
+                failed.append("leap_start_clock")
         if name == "no_roll" and "BOTH_ROLL_" in segment:
             failed.append("forbidden_roll")
         if name == "lost":
