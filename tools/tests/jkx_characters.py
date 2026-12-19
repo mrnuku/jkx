@@ -57,11 +57,17 @@ def check_steps(body, role):
 
 def check_animation_sounds(body, role, bank):
     voices = {}
+    weapons = []
     for clip, commands in re.findall(r'^anim (\w+) "[^"]+"\n\{\n([^}]+)\}', body, re.M):
+        weapons.extend((clip, int(frame), shader) for frame, shader in re.findall(
+            r"^frame (\d+) sound_upper_weapon jk3/anim/(\S+)$", commands, re.M))
         voiced = re.findall(r"^frame (\d+) sound_(upper|lower) snd_jk3frame_(\d+)_(\w+)$", commands, re.M)
         if voiced:
             assert clip not in voices, (role, clip)
             voices[clip] = [(int(frame), part, int(chance), name) for frame, part, chance, name in voiced]
+    impact = "weapons/saber/saberhitwall1"
+    assert impact in bank and sorted(weapons) == [
+        ("BOTH_VICTORY_STAFF", 32, impact), ("BOTH_VICTORY_STRONG", 15, impact)], (role, weapons)
     assert sum(map(len, voices.values())) == 45, role
     assert sum(part == "lower" for events in voices.values() for _, part, _, _ in events) == 4, role
     assert voices["BOTH_KYLE_MISS"] == [(2, "upper", 0, "land1")], role
@@ -152,9 +158,10 @@ def inventory():
             assert sample in shaders and (game / sample).stat().st_size > 44, sample
     bank = (game / "sound/jk3_anim.sndshd").read_text()
     shaders = re.findall(r"^jk3/anim/(\S+)$", bank, re.M)
-    assert len(shaders) == len(set(shaders)) == 20
+    assert len(shaders) == len(set(shaders)) == 21
     samples = re.findall(r"^sound/jk3/(\S+\.wav)$", bank, re.M)
-    assert len(samples) == len(set(samples)) == 31
+    assert len(samples) == len(set(samples)) == 32
+    assert "anim_weapons_saber_saberhitwall1.wav" in samples
     assert sum(sample.startswith("step_stone_step") for sample in samples) == 4
     for sample in samples:
         assert (game / "sound/jk3" / sample).stat().st_size > 44, sample
