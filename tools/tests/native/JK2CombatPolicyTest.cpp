@@ -605,6 +605,38 @@ static_assert( jkx::BlinkFraction( false, true, 0 ) == 1.0f && jkx::BlinkFractio
 
 #include "src/game/jkx/jk2mp/Movement.h"
 #include "src/game/jkx/mp/Animation.h"
+#include "src/game/jkx/movement/Direction.h"
+
+static_assert( jkx::SetMovementDir( 5, 1, 0 ) == 0 );
+static_assert( jkx::SetMovementDir( 0, 1, -127 ) == 1 );
+static_assert( jkx::SetMovementDir( 0, 0, -1 ) == 2 );
+static_assert( jkx::SetMovementDir( 0, -1, -1 ) == 3 );
+static_assert( jkx::SetMovementDir( 0, -127, 0 ) == 4 );
+static_assert( jkx::SetMovementDir( 0, -1, 1 ) == 5 );
+static_assert( jkx::SetMovementDir( 0, 0, 127 ) == 6 );
+static_assert( jkx::SetMovementDir( 0, 127, 1 ) == 7 );
+static_assert( jkx::SetMovementDir( 2, 0, 0 ) == 1 && jkx::SetMovementDir( 6, 0, 0 ) == 7 );
+static_assert( jkx::SetMovementDir( 3, 0, 0 ) == 3 && jkx::SetMovementDir( 4, 0, 0 ) == 4 );
+static_assert( !jkx::LegsForward( true, -1, 1 ) && !jkx::LegsForward( false, 0, 0 ) &&
+			   jkx::LegsForward( false, 0, 1 ) );
+static_assert( jkx::MovementYawMP( 135.0f, 3 ) == -45.0f && jkx::MovementYawMP( -135.0f, 5 ) == 45.0f );
+static_assert( jkx::MovementYawMP( 135.0f, 4 ) == 45.0f && jkx::MovementYawMP( 90.0f, 2 ) == 60.0f );
+static_assert( jkx::LegSwingStepMP( 0.0f, 10, true ) == 13.0f );
+static_assert( jkx::LegSwingStepMP( 19.0f, 10, false ) == 1.5f );
+static_assert( jkx::LegSwingStepMP( 20.0f, 10, false ) == 3.0f );
+static_assert( jkx::LegSwingStepMP( 40.0f, 10, false ) == 6.0f );
+static_assert( jkx::MovementTorsoYawJK2MP( 2 ) == 11.25f && jkx::MovementTorsoYawJK2MP( 3 ) == -5.5f );
+
+constexpr bool ReplayMovementDir( ) {
+	jkx::movementDirHistory_t history;
+	history.Record( 12, 6 );
+	history.Record( 13, 3 );
+	history.Record( 13, jkx::SetMovementDir( history.Restore( 12 ), 0, 0 ) );
+	history.Record( 12 + jkx::movementDirHistory_t::capacity, 4 );
+	return history.Restore( 13 ) == 7 && history.Restore( 12 ) == 0;
+}
+
+static_assert( ReplayMovementDir( ) );
 static_assert( jkx::ForceHoldMP( false, false, true, 3 ) == jkx::forceHoldMP_t::Grip );
 static_assert( jkx::ForceHoldMP( true, true, true, 3 ) == jkx::forceHoldMP_t::Grip );
 static_assert( jkx::ForceHoldMP( true, false, false, 3 ) == jkx::forceHoldMP_t::Lightning );

@@ -17,6 +17,8 @@
 #include "jkx/jk3sp/Movement.h"
 #include "jkx/sp/MovementSpeed.h"
 #include "jkx/movement/Movement.h"
+#include "jkx/movement/Direction.h"
+#include "jkx/jk3mp/ForceRegen.h"
 #include "jkx/movement/Posture.h"
 #include "jkx/mp/Player.h"
 #include "jkx/mp/PlayerDefinition.h"
@@ -2408,6 +2410,9 @@ void idPlayer::Init( void ) {
 	legsYaw = 0.0f;
 	legsForward = true;
 	oldViewYaw = 0.0f;
+	if ( GetGameTitle( ) != jkx::TITLE_UNSET ) {
+		spawnArgs.Delete( "movementDir" );
+	}
 
 	leanVelocity = vec3_zero;
 
@@ -13085,28 +13090,42 @@ idPlayer::AdjustBodyAngles
 #include "jkx/gamesys/PlayerAnimation.inl"
 
 void idPlayer::AdjustBodyAngles( void ) {
-	if ( IsJK2ForceWorld( ) && spawnArgs.GetBool( "player_body" ) ) {
+	const bool multiplayerBody = gameLocal.isMultiplayer && IsType( jkxMultiplayerPlayer::Type );
+	if ( ( IsJK2ForceWorld( ) || multiplayerBody ) && spawnArgs.GetBool( "player_body" ) ) {
+		const int  direction = spawnArgs.GetInt( "movementDir" );
+		const bool academyMP = multiplayerBody && GetGameTitle( ) == jkx::GAME_JK3;
+		bool	   special	 = false;
+		if ( academyMP && weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
+			const jkxSaberMoveController &moves = static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( );
+			special								= moves.Paired( ) || jkx::SaberInSpecialJK3MP( moves.Current( ) );
+		}
 		const jointHandle_t root	 = animator.GetJointHandle( "origin" );
 		idVec3				velocity = physicsObj.GetLinearVelocity( );
 		velocity.z					 = 0.0f;
-		const bool orientToMovement	 = health > 0 && physicsObj.HasGroundContacts( ) &&
-									   velocity.LengthSqr( ) > Square( 5.0f ) && !IsInVehicle( ) &&
-									   !gameLocal.inCinematic && gameLocal.GetCamera( ) == NULL &&
-									   privateCameraView == NULL && gameLocal.time >= spawnArgs.GetInt( "roll_until" );
+		const bool orientToMovement = health > 0 && physicsObj.HasGroundContacts( ) &&
+									  velocity.LengthSqr( ) > ( multiplayerBody ? 0.0f : Square( 5.0f ) ) && !special &&
+									  !IsInVehicle( ) && !gameLocal.inCinematic && gameLocal.GetCamera( ) == NULL &&
+									  privateCameraView == NULL && gameLocal.time >= spawnArgs.GetInt( "roll_until" );
 		float goalYaw = 0.0f;
 		if ( orientToMovement ) {
 			const float movementYaw = idMath::AngleNormalize180( velocity.ToYaw( ) - viewAngles.yaw );
 			// CG_PlayerLegsYawFromMovement faces forward while retreating straight back.
-			if ( idMath::Fabs( movementYaw ) <= 150.0f ) {
+			if ( multiplayerBody ) {
+				goalYaw = jkx::MovementYawMP( movementYaw, direction );
+			} else if ( idMath::Fabs( movementYaw ) <= 150.0f ) {
 				goalYaw = idMath::ClampFloat( -60.0f, 60.0f, movementYaw );
-				if ( usercmd.forwardmove < 0 ) {
+				if ( !legsForward ) {
 					goalYaw = -goalYaw;
 				}
 			}
 		}
 		if ( root != INVALID_JOINT ) {
-			const float maxStep = 0.5f * gameLocal.msec;
-			legsYaw += idMath::ClampFloat( -maxStep, maxStep, goalYaw - legsYaw );
+			if ( !multiplayerBody || gameLocal.isNewFrame ) {
+				const float maxStep = multiplayerBody ? jkx::LegSwingStepMP( idMath::Fabs( goalYaw - legsYaw ),
+																			 gameLocal.msec, academyMP )
+													  : 0.5f * gameLocal.msec;
+				legsYaw += idMath::ClampFloat( -maxStep, maxStep, goalYaw - legsYaw );
+			}
 			if ( health > 0 && !gameLocal.inCinematic && gameLocal.GetCamera( ) == NULL && privateCameraView == NULL ) {
 				animator.SetJointAxis( root, JOINTMOD_WORLD, idAngles( 0.0f, legsYaw, 0.0f ).ToMat3( ) );
 			} else {
@@ -13140,6 +13159,9 @@ void idPlayer::AdjustBodyAngles( void ) {
 				// The live Motion joint already includes the root's turn.
 				correction.yaw	= -idMath::AngleNormalize180( forward.yaw );
 				correction.roll = -idMath::AngleNormalize180( roll );
+			}
+			if ( multiplayerBody && !academyMP && physicsObj.GetLinearVelocity( ).LengthSqr( ) > 0.0f ) {
+				correction.yaw += jkx::MovementTorsoYawJK2MP( direction );
 			}
 		}
 		for ( int index = 0; index < 3; ++index ) {
@@ -13613,6 +13635,9 @@ void idPlayer::Move( void ) {
 		held.angles[2] = usercmd.angles[2];
 		physicsObj.SetPlayerInput( held, viewAngles );
 	} else {
+		if ( campaign ) {
+			legsForward = jkx::LegsForward( legsForward, moveInput.forwardmove, moveInput.rightmove );
+		}
 		physicsObj.SetPlayerInput( moveInput, viewAngles );
 	}
 

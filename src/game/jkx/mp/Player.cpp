@@ -396,6 +396,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	CancelEvents( &EV_FallingToDeath );
 	ClearBodyShot( spawnArgs );
 	stepCycle  = 0;
+	directionHistory = jkx::movementDirHistory_t( );
 	stepMotion = NULL;
 	jumpPose = jkx::jumpPoseMP_t( );
 	localSpeedJump = jkx::speedJumpJK2MP_t( );
@@ -780,6 +781,13 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		jkx::ReadSabersJK3MP( *this, msg );
 	}
 	predicted.Read( msg );
+	if ( life != predicted.life || health <= 0 || spectating ) {
+		directionHistory = jkx::movementDirHistory_t( );
+	}
+	const int direction = directionHistory.Restore( gameLocal.framenum );
+	if ( direction != spawnArgs.GetInt( "movementDir" ) ) {
+		spawnArgs.SetInt( "movementDir", direction );
+	}
 	// Replay will re-admit unacknowledged input. The reliable marker is
 	// independent of this guess and can arrive before its snapshot.
 	localSpeedJump = jkx::speedJumpJK2MP_t( );
@@ -2125,6 +2133,9 @@ void jkxMultiplayerPlayer::CrashLandStep( const idPhysics_Player &physics, const
 }
 
 void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &origin, const usercmd_t &cmd ) {
+	if ( gameLocal.isClient && health > 0 && !spectating ) {
+		directionHistory.Record( gameLocal.framenum, spawnArgs.GetInt( "movementDir" ) );
+	}
 	if ( gameLocal.isServer && ( GetGameTitle( ) == jkx::GAME_JK2 || GetGameTitle( ) == jkx::GAME_JK3 ) ) {
 		if ( health <= 0 || spectating || noclip || gameLocal.mpGame.ArenaCampaignLocksPlayers( ) ) {
 			stepCycle = 0;
