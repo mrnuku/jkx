@@ -49,28 +49,30 @@ Start-JKX.cmd -Map pit2
 
 The [gameplay sourcemap](../docs/dev/jkx-sourcemap.md) tracks **1,383 responsibilities across 15 subsystems** in Jedi Outcast (JK2) and Jedi Academy (JK3), for single-player (SP) and multiplayer (MP).
 
-Only fully implemented outcomes count toward these weighted percentages. See the [map tracker](#playable-map-tracker) for playability. A dash means no outcomes are registered.
+Only fully implemented outcomes earn credit. **Common** measures completion across all four variants. **SP** and **MP** compare both games in that mode. Each column includes only outcomes registered for every variant in its group and awards their weight only when all of them implement the outcome. A dash means no eligible outcomes.
 
 🟢 ≥60% · 🟡 40–59% · 🟠 20–39% · 🔴 <20%
 
-| Subsystem | JK2SP | JK2MP | JK3SP | JK3MP |
-|---|---:|---:|---:|---:|
-| Player | 🟡 48.3% | 🟠 38.9% | 🟠 33.5% | 🟠 26.5% |
-| Combat | 🟠 26.2% | 🔴 2.6% | 🔴 10.4% | 🔴 6.8% |
-| World entities | 🟠 23.4% | 🔴 7.1% | 🔴 8.6% | 🔴 6.5% |
-| Presentation | 🔴 8.7% | 🔴 4.4% | 🔴 6.5% | 🔴 2.1% |
-| Game systems | 🟡 46.3% | 🟠 36.7% | 🟠 38.9% | 🟠 28.9% |
-| NPCs | 🟠 28.0% | 🟠 33.3% | 🔴 18.6% | 🔴 0.0% |
-| Jedi AI | 🟢 89.1% | 🔴 0.0% | 🟠 36.8% | 🔴 0.0% |
-| Saber | 🟢 65.6% | 🟡 42.6% | 🟠 24.4% | 🔴 5.2% |
-| Weapons | 🟡 44.8% | 🟡 46.6% | 🟡 43.6% | 🟠 27.6% |
-| Force | 🟠 34.8% | 🟠 21.2% | 🟡 40.2% | 🔴 17.6% |
-| Mission scripting | 🟠 32.9% | 🔴 0.0% | 🟠 30.5% | 🔴 0.0% |
-| Networking | 🔴 0.0% | 🟡 42.1% | 🔴 0.0% | 🔴 18.5% |
-| Game modes | 🔴 0.0% | 🔴 7.0% | 🔴 0.0% | 🔴 10.9% |
-| Bots | — | 🟠 22.5% | — | 🔴 14.0% |
-| Vehicles | 🟠 28.6% | 🔴 0.0% | 🟠 32.5% | 🔴 0.0% |
-| **Overall** | **33.6%** | **20.8%** | **22.2%** | **7.8%** |
+| Subsystem | Common | SP | MP | JK2SP | JK2MP | JK3SP | JK3MP |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Player | 🟡 42.2% | 🟡 50.6% | 🟡 40.7% | 🟡 58.6% | 🟡 48.1% | 🟡 48.2% | 🟠 36.8% |
+| Combat | 🔴 3.3% | 🔴 11.9% | 🔴 2.6% | 🟠 26.2% | 🔴 2.6% | 🔴 10.4% | 🔴 6.8% |
+| World entities | 🔴 3.2% | 🔴 7.4% | 🔴 4.3% | 🟠 23.4% | 🔴 7.1% | 🔴 8.6% | 🔴 6.5% |
+| Presentation | 🔴 2.9% | 🔴 8.6% | 🔴 3.0% | 🔴 10.4% | 🔴 5.9% | 🔴 8.6% | 🔴 3.0% |
+| Game systems | 🟠 39.3% | 🟢 63.0% | 🟠 36.7% | 🟢 66.7% | 🟡 40.0% | 🟢 63.0% | 🟠 28.9% |
+| NPCs | 🔴 0.0% | 🟠 20.3% | 🔴 0.0% | 🟠 30.2% | 🟠 33.3% | 🟠 20.3% | 🔴 0.0% |
+| Jedi AI | 🔴 0.0% | 🟡 41.3% | 🔴 0.0% | 🟢 89.1% | 🔴 0.0% | 🟠 36.8% | 🔴 0.0% |
+| Saber | 🔴 10.8% | 🟠 39.6% | 🔴 8.8% | 🟢 68.2% | 🟡 43.9% | 🟠 25.2% | 🔴 6.8% |
+| Weapons | 🟠 28.8% | 🟡 40.9% | 🟠 30.1% | 🟡 44.8% | 🟡 46.6% | 🟡 43.6% | 🟠 27.6% |
+| Force | 🔴 5.0% | 🟠 29.0% | 🔴 7.1% | 🟠 34.8% | 🟠 21.2% | 🟡 43.7% | 🟠 23.1% |
+| Mission scripting | 🔴 0.0% | 🟠 34.0% | 🔴 0.0% | 🟠 39.4% | 🔴 0.0% | 🟠 36.7% | 🔴 0.0% |
+| Networking | — | 🔴 0.0% | 🟠 26.3% | 🔴 0.0% | 🟡 42.1% | 🔴 0.0% | 🔴 18.5% |
+| Game modes | 🔴 0.0% | 🔴 0.0% | 🔴 7.7% | 🔴 0.0% | 🔴 7.0% | 🔴 0.0% | 🔴 12.5% |
+| Bots | — | — | 🟠 21.1% | — | 🟠 27.5% | — | 🔴 18.6% |
+| Vehicles | — | 🟠 28.6% | — | 🟠 28.6% | 🔴 0.0% | 🟠 32.5% | 🔴 0.0% |
+| **Overall** | **13.3%** | **25.6%** | **13.4%** | **36.7%** | **22.6%** | **25.3%** | **9.1%** |
+
+The [implementation sharing audit](../docs/dev/jkx-sourcemap.md#implementation-sharing) separately tracks 701 decisions shared across all four variants, 794 shared only by the two campaigns and 501 shared only by the two multiplayer games. See the [map tracker](#playable-map-tracker) for playability.
 
 ## Help test JKX
 
