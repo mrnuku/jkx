@@ -3934,11 +3934,15 @@ def run(args):
                     raise RuntimeError(f"Incorrect Academy dual throw on {trace}: {phases}")
                 if trace == log:
                     continue  # The dedicated server has no rendered models.
-                poses = re.findall(r"JKX_OFFHAND slot=1 phase=(\d) hilt=(\d) blade=(\d)", data)
-                if (set(phase for phase, _, _ in poses) != {"1", "2"} or
-                        any(hilt != "1" or blade != "1" for _, hilt, blade in poses)):
+                poses = re.findall(r"JKX_OFFHAND slot=1 phase=(\d) hilt=(\d) blade=(\d) source=(\w+) time=(\d+)", data)
+                # ReadHeldMove can apply a complete return between local input
+                # ticks. Verify the held handles on both paths and every phase.
+                if (list(dict.fromkeys(row[0] for row in poses)) != ["1", "2"] or
+                        any(row[1:3] != ("1", "1") for row in poses)):
                     raise RuntimeError(f"Missing Academy left hilt or blade during flight on {trace}: {poses}")
-                print(trace.parents[2].name, "dual throw", phases, "visible offhand frames", len(poses))
+                ticks = sum(row[3] == "tick" for row in poses)
+                print(trace.parents[2].name, "dual throw", phases, "visible offhand ticks", ticks,
+                      "snapshots", len(poses) - ticks)
             return
         if args.throw or args.throw_guard or args.crossing:
             slot = args.clients - 1
