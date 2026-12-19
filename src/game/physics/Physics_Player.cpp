@@ -413,9 +413,8 @@ bool idPhysics_Player::SlideMove( bool gravity, bool stepUp, bool stepDown, bool
 			}
 		}
 
-		if ( !stepped && self ) {
-			// let the entity know about the collision
- 			self->Collide( trace, current.velocity );
+		if ( !stepped ) {
+			ReportTouch( trace );
 		}
 
 		if ( numplanes >= MAX_CLIP_PLANES ) {
@@ -1152,6 +1151,13 @@ void idPhysics_Player::CorrectAllSolid( trace_t &trace, int contents ) {
 	}
 }
 
+void idPhysics_Player::ReportTouch( const trace_t &trace ) {
+	if ( self && ( self->GetGameTitle( ) == jkx::TITLE_UNSET ||
+				   moveContacts.AddTouchEnt( trace.c.entityNum, ENTITYNUM_WORLD ) ) ) {
+		self->Collide( trace, current.velocity );
+	}
+}
+
 /*
 =============
 idPhysics_Player::CheckGround
@@ -1268,10 +1274,7 @@ void idPhysics_Player::CheckGround( bool checkStuck ) {
 		}		
 	}
 
-	// let the entity know about the collision
-	if ( self ) {
-		self->Collide( groundTrace, current.velocity );
-	}
+	ReportTouch( groundTrace );
 
 	if ( groundEntityPtr.GetEntity() ) {
 		impactInfo_t info;
@@ -1725,6 +1728,7 @@ idPhysics_Player::MovePlayer
 ================
 */
 void idPhysics_Player::MovePlayer( int msec ) {
+	moveContacts.numTouch = 0;
 
 	// this counter lets us debug movement problems with a journal
 	// by setting a conditional breakpoint for the previous frame
@@ -2426,6 +2430,7 @@ idVec3 idPhysics_Player::VRWalk( const idVec3 &delta ) {
 	const bool onGround = groundPlane;
 	current.velocity = delta;
 	frametime = 1.0f;
+	moveContacts.numTouch		= 0;
 	SlideMove( false, onGround, onGround, false );
 	current.velocity = savedVelocity;
 	frametime = savedFrametime;
