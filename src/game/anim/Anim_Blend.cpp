@@ -426,8 +426,11 @@ const char *idAnim::AddFrameCommand( const idDeclModelDef *modelDef, const idLis
 		fc.parmList->RemoveIndex( 0 );
 	}
 // RAVEN END
-	else if ( token == "sound" || token == "sound_upper" || token == "sound_lower" ) {
-		fc.type = token == "sound_upper" ? FC_SOUND_UPPER : token == "sound_lower" ? FC_SOUND_LOWER : FC_SOUND;
+	else if ( token == "sound" || token == "sound_upper" || token == "sound_lower" || token == "sound_upper_weapon" ) {
+		fc.type = token == "sound_upper_weapon" ? FC_SOUND_UPPER_WEAPON
+				  : token == "sound_upper"		? FC_SOUND_UPPER
+				  : token == "sound_lower"		? FC_SOUND_LOWER
+												: FC_SOUND;
 		if( !src.ReadTokenOnLine( &token ) ) {
 			return "Unexpected end of line";
 		}
@@ -898,6 +901,7 @@ struct frameCommandInfo_t frameCommandInfo[FC_COUNT] = {
 	{ "disableAutoBlink",		false	},
 	{ "sound_upper", true },
 	{ "sound_lower", true },
+	{ "sound_upper_weapon", true },
 };
 // RAVEN END
 
@@ -957,6 +961,7 @@ static bool FrameCommandIsPresentation( int type ) {
 	switch ( type ) {
 		case FC_SOUND_UPPER:
 		case FC_SOUND_LOWER:
+		case FC_SOUND_UPPER_WEAPON:
 		case FC_SOUND:
 		case FC_SOUND_VOICE:
 		case FC_SOUND_VOICE2:
@@ -999,7 +1004,8 @@ void idAnim::CallFrameCommands( idEntity *ent, int from, int to, jkx::frameComma
 		end = index + frameLookup[ frame ].num;
 		while( index < end ) {
 			const frameCommand_t &command = frameCommands[ index++ ];
-			if ( !owner.Accepts( command.type == FC_SOUND_UPPER, command.type == FC_SOUND_LOWER ) ) {
+			const bool upperSound = command.type == FC_SOUND_UPPER || command.type == FC_SOUND_UPPER_WEAPON;
+			if ( !owner.Accepts( upperSound, command.type == FC_SOUND_LOWER ) ) {
 				continue;
 			}
 
@@ -1069,6 +1075,9 @@ void idAnim::CallFrameCommands( idEntity *ent, int from, int to, jkx::frameComma
 					break;
 				}
 // bdube: support indirection and simplify
+				case FC_SOUND_UPPER_WEAPON:
+					CallFrameCommandSound( command, ent, SND_CHANNEL_WEAPON );
+					break;
 				case FC_SOUND_UPPER:
 				case FC_SOUND_LOWER: {
 					const char *shader = command.string || !command.soundShader ? "" : command.soundShader->GetName( );

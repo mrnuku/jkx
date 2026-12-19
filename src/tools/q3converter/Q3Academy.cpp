@@ -1313,6 +1313,7 @@ struct animationSound_t {
 	int	  last;
 	bool  upper;
 	bool  voice;
+	bool  weaponChannel;
 };
 
 static bool ReadAnimationSounds( assetSet_t &assets, const char *path, idList<animationSound_t> &sounds ) {
@@ -1351,9 +1352,13 @@ static bool ReadAnimationSounds( assetSet_t &assets, const char *path, idList<an
 		if ( cue.voice && !lex.ReadToken( &name ) ) {
 			return false;
 		}
-		// Saber cues and Tusken swings already have their own combat owners.
-		if ( !cue.voice &&
-			 ( name.Find( "sound/weapons/saber/" ) == 0 || name.Find( "sound/weapons/tusken_staff/swing" ) == 0 ) ) {
+		// NPC_stats promotes saberhup and saberspin to saber-dependent events.
+		// The victory poses use a fixed CHAN_WEAPON impact even without contact.
+		// Catches and Tusken swings have separate gameplay owners.
+		if ( !cue.voice && ( name.Find( "sound/weapons/saber/saberhup" ) == 0 ||
+							name.Find( "sound/weapons/saber/saberspin" ) == 0 ||
+							name.Find( "sound/weapons/saber/saber_catch" ) == 0 ||
+							name.Find( "sound/weapons/tusken_staff/swing" ) == 0 ) ) {
 			continue;
 		}
 		cue.sample			= name;
@@ -1368,7 +1373,8 @@ static bool ReadAnimationSounds( assetSet_t &assets, const char *path, idList<an
 		cue.first			  = lex.ParseInt( );
 		cue.last			  = lex.ParseInt( );
 		const int probability = lex.ParseInt( );
-		if ( lex.HadError( ) || ( channel && bus != "CHAN_AUTO" ) ||
+		cue.weaponChannel = channel && bus == "CHAN_WEAPON" && upper && !cue.voice;
+		if ( lex.HadError( ) || ( channel && bus != "CHAN_AUTO" && !cue.weaponChannel ) ||
 			 ( probability != 0 && ( !cue.voice || probability != 30 ) ) ||
 			 ( cue.voice ? cue.sample.Find( "/" ) >= 0 : cue.sample.Find( "sound/" ) != 0 ) ||
 			 cue.sample.Find( ".." ) >= 0 || cue.sample.Find( "\\" ) >= 0 ||
@@ -1496,9 +1502,9 @@ static bool BindAnimationSounds( assetSet_t &assets, const idDict &frames, const
 			return false;
 		}
 		const int frame = samples < 0 ? -samples - cue.offset : cue.offset + 1;
-		commands.Set( cue.clip, idStr( commands.GetString( cue.clip ) ) + va( "frame %d %s %s\n", frame,
-																			  cue.upper ? "sound_upper" : "sound_lower",
-																			  cue.shader.c_str( ) ) );
+		const char *command = cue.weaponChannel ? "sound_upper_weapon" : cue.upper ? "sound_upper" : "sound_lower";
+		commands.Set( cue.clip, idStr( commands.GetString( cue.clip ) ) +
+									va( "frame %d %s %s\n", frame, command, cue.shader.c_str( ) ) );
 	}
 	if ( commands.FindKey( "BOTH_DEATH1" ) ) {
 		commands.Set( "death", commands.GetString( "BOTH_DEATH1" ) );

@@ -6354,3 +6354,9 @@ The reconnect run on 871DE19330BA returned with health 100, Speed cleared and th
 ### Campaign animation dependencies
 
 The Academy actor voice plan includes Kyle and boss Kyle from 3ad671f9e. Its weapon check is unchanged. The player animation state consumes [campaign casting holds](jkx-force-source-inventory.md#campaign-lightning-channels). The 5e5791849 campaign switch retained independent actors and both Pit inventories. Outcast MP rejoined at health 100 with Speed cleared and the largest measured player baseline at 3084 of 4096 bits. The two unchanged console command bodies acquired template references during reindexing. No input policy changed.
+
+### Academy victory impacts
+
+The generic humanoid bank has 312 SOUNDCHAN records. Of these, 78 fixed samples and 45 actor-relative voices were already handled. BOTH_VICTORY_STAFF and BOTH_VICTORY_STRONG use a fixed CHAN_WEAPON impact at offsets 31 and 14. They now dispatch on upper frames 32 and 15 through the weapon emitter, with no contact or damage implied. The assignments retain prior frame-command ordinals.
+
+OpenJK NPC_stats.cpp distinguishes 145 saberhup and 30 spin events from fixed samples, unlike the d71d53e source copy. Nine catch events and three Tusken swings already have gameplay owners. The conversion check does not establish exact swing timing, automatic taunt selection or blade effect placement.
