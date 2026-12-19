@@ -744,6 +744,14 @@ void idGameLocal::ServerWriteInitialReliableMessages( int clientNum ) {
 		outMsg.Init( msgBuf, sizeof( msgBuf ) );
 		static_cast<idPlayer *>( entities[i] )->WriteAirReadoutMessage( outMsg, true );
 		networkSystem->ServerSendReliableMessage( clientNum, outMsg );
+		// Instance events have no saved-event list. Only a joining peer in
+		// the actor's current arena needs its unfinished idle variation.
+		if ( clientNum >= 0 && clientNum < MAX_CLIENTS && entities[ clientNum ] &&
+			 entities[ i ]->IsType( jkxMultiplayerPlayer::Type ) &&
+			 entities[ i ]->GetInstance( ) == entities[ clientNum ]->GetInstance( ) &&
+			 static_cast<jkxMultiplayerPlayer *>( entities[ i ] )->WriteInitialIdlePoseJK3( outMsg ) ) {
+			networkSystem->ServerSendReliableMessage( clientNum, outMsg );
+		}
 	}
 
 	// update portals for opened doors

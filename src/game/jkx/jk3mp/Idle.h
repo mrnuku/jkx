@@ -23,6 +23,12 @@ struct idlePoseJK3MP_t {
 		}
 	}
 
+	constexpr void Initial( int currentLife, int eventLife, int pose, int time, int originalStart ) {
+		if ( pose > 0 && originalStart >= 0 && originalStart <= time ) {
+			Queue( currentLife, eventLife, pose, originalStart );
+		}
+	}
+
 	constexpr bool Active( int currentLife, int now, int duration ) const {
 		return life == currentLife && number && now >= start && now - start < duration;
 	}

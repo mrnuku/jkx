@@ -14,6 +14,33 @@ static const char *IdlePoseClipJK3MP( int number ) {
 	}
 }
 
+bool jkxMultiplayerPlayer::WriteInitialIdlePoseJK3( idBitMsg &msg ) {
+	if ( GetGameTitle( ) != jkx::GAME_JK3 || health <= 0 || spectating ) {
+		return false;
+	}
+	const char *clip = IdlePoseClipJK3MP( idlePose.number );
+	const int	anim = clip ? animator.GetAnim( clip ) : 0;
+	if ( !anim || !idlePose.Active( predicted.life, gameLocal.time, jkx::NominalAnimLength( animator, anim ) ) ||
+		 animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( ) != anim ||
+		 animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) != anim ) {
+		return false;
+	}
+	// The reliable event queue is chronological. Date the envelope now,
+	// carrying the original start separately so this never rewinds the queue
+	// behind the air and other initial player events.
+	msg.BeginWriting( );
+	msg.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
+	msg.WriteBits( gameLocal.GetSpawnId( this ), 32 );
+	msg.WriteByte( EVENT_IDLE_POSE );
+	msg.WriteLong( gameLocal.time );
+	msg.WriteBits( 9, idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
+	msg.WriteByteAlign( );
+	msg.WriteLong( idlePose.life );
+	msg.WriteByte( idlePose.number );
+	msg.WriteLong( idlePose.start );
+	return true;
+}
+
 void jkxMultiplayerPlayer::SendIdlePoseJK3( int pose ) {
 	idlePose.Queue( predicted.life, predicted.life, pose, gameLocal.time );
 	byte	 buffer[ 5 ];

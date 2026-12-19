@@ -624,9 +624,15 @@ bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitM
 		return true;
 	}
 	if ( event == EVENT_IDLE_POSE ) {
-		if ( GetGameTitle( ) == jkx::GAME_JK3 && msg.GetRemainingReadBits( ) == 40 ) {
+		const int bits = msg.GetRemainingReadBits( );
+		if ( GetGameTitle( ) == jkx::GAME_JK3 && ( bits == 40 || bits == 72 ) ) {
 			const int life = msg.ReadLong( );
-			idlePose.Queue( predicted.life, life, msg.ReadByte( ), time );
+			const int pose = msg.ReadByte( );
+			if ( bits == 72 ) {
+				idlePose.Initial( predicted.life, life, pose, time, msg.ReadLong( ) );
+			} else {
+				idlePose.Queue( predicted.life, life, pose, time );
+			}
 		}
 		return true;
 	}
