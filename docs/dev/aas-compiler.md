@@ -22,6 +22,28 @@ Four console commands drive the same code directly:
 | `runReach [options] <map>` | Recompute reachability and clusters for existing AAS files. |
 | `runAASTactical <map>` | Regenerate the tactical features of the map's existing AAS files. |
 
+### Walk links at sloping rock faces
+
+When two floors overlap in projection, their edges must wind in opposite
+directions to form a step. Edges facing the same wall can otherwise send an
+actor into solid space. Keep the source edge plane constant while comparing
+candidate step heights.
+
+For Yavin1b, run `python tools/tests/jkx_yavin_walk_links.py` against the
+staged navigation or pass a compiled AAS32 path. The original links between
+areas 14282 and 14300 ended inside the rock near the first tree. The check
+locates both floors by position and rejects those wall crossings.
+
+For save-compatible rebuilds, compile the matching map and compiled scene
+as a pair. The compiler skips clipping when the proc predates the map.
+Check the clipping log and compare the navigation tree before testing saved
+movement orders, which store area numbers. On the original 54,070-area tree,
+Rosh cleared the rock, completed `after_tree1` and resumed following when
+Jaden backed off the trunk. The Kejim Post escort check also passed with
+freshly compiled navigation.
+
+### Compiler options
+
 `runAAS`/`runReach` accept `-usePatches`, `-writeBrushMap`, `-playerFlood` and
 `-noOptimize`. These override the AAS type's shipped settings for that run; they
 are debugging switches, not a supported way to ship navigation.
