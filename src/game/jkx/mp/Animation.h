@@ -233,6 +233,20 @@ constexpr bool SpecialJumpMP( jumpMove_t move, bool academy ) {
 						  InVerticalWallMoveMP( move ) || AerialMP( move ) ) );
 }
 
+// PM_CrashLand restores the weapon stance before PM_Weapon can start
+// another attack. Don't restart the interrupted pose after the legs recover.
+struct weaponLandingMP_t {
+	int time = -1;
+
+	constexpr bool Interrupts( int shotTime ) const {
+		return time >= 0 && shotTime < time;
+	}
+
+	constexpr bool Ready( int now, int landingStart ) const {
+		return time >= 0 && ( now == time || landingStart == time );
+	}
+};
+
 enum class landingMP_t {
 	None,
 	Forward,

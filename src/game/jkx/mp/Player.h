@@ -119,6 +119,10 @@ public:
 	bool FullBodyTaunt( const char *clip );
 	const char *ForceHandPose( ) const;
 	const char *JumpPose( int &start, bool &legsOnly, int &blend );
+
+	const jkx::weaponLandingMP_t &WeaponLanding( ) const {
+		return weaponLanding;
+	}
 	bool StuckToWall( ) const;
 
 	bool RestartJump( int previousStart, int previousEnd ) const {
@@ -267,6 +271,7 @@ public:
 	bool PickupArenaItem( const idDict &args );
 	bool PickupDroppedWeapon( const idDict &args );
 	void AdjustClientSpeed( float &speed, float &crouchSpeed );
+	void ResetSpeedSmashJK2MP( const idVec3 &velocity );
 	void RecordHeldSpeed( jkx::saberMoveName_t move, int style, int start, int end, bool both );
 
 	bool AcceptAmmoSnapshot( ) const {
@@ -345,6 +350,7 @@ private:
 	jkx::speedJumpJK2MP_t previousSpeedJump;
 	jkx::speedJumpJK2MP_t localSpeedJump;
 	jkx::jumpPoseMP_t jumpPose;
+	jkx::weaponLandingMP_t weaponLanding;
 	// Authoritative liquid contacts have their own cadence. Q4's camera
 	// bob resets while zoomed or airborne and has user-adjustable rates.
 	int stepCycle = 0;

@@ -281,9 +281,8 @@ void idPlayer::UpdateAnimState( ) {
 	const int  scaledShotEnd  = spawnArgs.GetInt( "body_pose_shot_end" );
 	const bool sameWeaponShot =
 		jkx::BodyShotStarted( gameLocal.time, shotTime, currentWeapon, spawnArgs.GetInt( "body_shot_weapon", "-1" ) );
-	const bool firing = armed && !saber && sameWeaponShot &&
-						shotAge < animator.AnimLength( animator.GetAnim( fireClip ) ) &&
-						( !scaledShotEnd || previousShot != shotTime || gameLocal.time < scaledShotEnd );
+	bool firing = armed && !saber && sameWeaponShot && shotAge < animator.AnimLength( animator.GetAnim( fireClip ) ) &&
+				  ( !scaledShotEnd || previousShot != shotTime || gameLocal.time < scaledShotEnd );
 	jkx::RecoverPlayerGripPose( *this, legsAnim, torsoAnim );
 	const jkx::animationHold_t script =
 		networkPlayer ? jkx::animationHold_t{ } : jkx::ReadAnimationHold( spawnArgs ).Pending( gameLocal.time );
@@ -303,6 +302,12 @@ void idPlayer::UpdateAnimState( ) {
 	int			jumpBlend = 0;
 	bool legsOnly = spawnArgs.GetBool( "jump_legs_only" );
 	const char *airClip	  = networkPlayer ? networkPlayer->JumpPose( jumpStart, legsOnly, jumpBlend ) : NULL;
+	const bool	rangedMP  = networkPlayer && armed && !saber && !melee;
+	if ( rangedMP && networkPlayer->WeaponLanding( ).Interrupts( shotTime ) ) {
+		firing = false;
+	}
+	const bool landingReady =
+		rangedMP && networkPlayer->WeaponLanding( ).Ready( gameLocal.time, airClip ? jumpStart : -1 );
 	const char *legs = ( forceFullBody || resistFullBody || healFullBody ) ? forcePose : ( airClip ? airClip : BodyLegClip( ) );
 	const char *torso	 = legs;
 	const bool	rolling	 = gameLocal.time < spawnArgs.GetInt( "roll_until" );
@@ -318,6 +323,11 @@ void idPlayer::UpdateAnimState( ) {
 		if ( meleeBoth ) {
 			legs = torso;
 		}
+	} else if ( landingReady ) {
+		torso = pistol					? "TORSO_WEAPONREADY2"
+				: scoped				? "TORSO_WEAPONREADY4"
+				: thermal || deployable ? "TORSO_WEAPONREADY10"
+										: "TORSO_WEAPONREADY3";
 	} else if ( jumpPose && !legsOnly && ( !armed || weapon->IsReady( ) ) ) {
 		torso = legs;
 	} else if ( saber && spawnArgs.GetBool( "saber_active", "1" ) && physicsObj.HasGroundContacts( ) ) {
@@ -413,8 +423,8 @@ void idPlayer::UpdateAnimState( ) {
 		if ( torsoChannel ? script.upper : script.lower ) {
 			continue;
 		}
-		if ( torsoChannel && networkPlayer && !airClip && !handPose && !firing && !usePose && !thermalReady &&
-			 networkPlayer->KeepSpeedJumpTorso( animator.CurrentAnim( channel )->AnimFullName( ) ) ) {
+		if ( torsoChannel && networkPlayer && !landingReady && !airClip && !handPose && !firing && !usePose &&
+			 !thermalReady && networkPlayer->KeepSpeedJumpTorso( animator.CurrentAnim( channel )->AnimFullName( ) ) ) {
 			continue;
 		}
 		// PM_ForceLegsAnim leaves the independent torso alone. Do not copy

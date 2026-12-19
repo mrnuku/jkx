@@ -40,6 +40,11 @@
 #include "../jk3mp/SaberAttack.h"
 #include "../weapon/ArsenalPickupPolicy.h"
 
+// Replicate the match setting with Q4's existing server info. Clients
+// must use the server's value for replay, never their local g_speed.
+static idCVar g_speed( "g_speed", "250", CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO,
+					   "Base on-foot multiplayer speed in units per second", 0, 32767 );
+
 static idCVar g_forceRegenTime( "g_forceRegenTime", "200", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE | CVAR_SERVERINFO,
 								"Multiplayer Force regeneration interval in milliseconds", 1, 60000 );
 
@@ -406,6 +411,7 @@ static bool PrimaryHeldMP( const idPlayer &actor ) {
 void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &angles ) {
 	CancelEvents( &EV_FallingToDeath );
 	ClearBodyShot( spawnArgs );
+	weaponLanding	   = { };
 	stepCycle  = 0;
 	directionHistory = jkx::movementDirHistory_t( );
 	snapshotSaberSpeed = { };
@@ -819,6 +825,7 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	}
 	if ( life != predicted.life || health <= 0 || spectating || ( IsLocalClient( ) && predicted.rejected.attack ) ) {
 		ClearBodyShot( spawnArgs );
+		weaponLanding = { };
 	}
 	if ( d_predictionLog.GetBool( ) && life != predicted.life &&
 		 gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
@@ -1223,6 +1230,9 @@ const char *jkxMultiplayerPlayer::JumpPose( int &start, bool &legsOnly, int &ble
 	}
 	const idPhysics_Player &physics = *static_cast<idPhysics_Player *>( GetPlayerPhysics( ) );
 	if ( physics.HasWalkableSupport( ) ) {
+		if ( jumpPose.airborne ) {
+			weaponLanding.time = gameLocal.time;
+		}
 		const bool	academy = GetGameTitle( ) == jkx::GAME_JK3;
 		const char *current = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
 		if ( jumpPose.landing != jkx::landingMP_t::None ) {
@@ -2476,11 +2486,11 @@ void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &ori
 							  physics.GetBounds( )[ 1 ].z, GetViewHeight( ) );
 		}
 		gameLocal.Printf( "JKX_MOVE client=%d life=%d frame=%d replay=%d up=%d z=%.2f jump=%d force=%d energy=%d "
-						  "speed=%d x=%.1f y=%.1f yaw=%.1f hp=%d\n",
+						  "speed=%d x=%.1f y=%.1f yaw=%.1f hp=%d moveCap=%.2f\n",
 						  entityNumber, predicted.life, gameLocal.framenum, !gameLocal.isNewFrame, usercmd.upmove,
 						  physics.GetOrigin( ).z, predicted.jumping, predicted.levitating, predicted.forcePower,
-						  predicted.speedUntil, physics.GetOrigin( ).x, physics.GetOrigin( ).y, viewAngles.yaw,
-						  health );
+						  predicted.speedUntil, physics.GetOrigin( ).x, physics.GetOrigin( ).y, viewAngles.yaw, health,
+						  physics.GetMoveSpeed( ) );
 	}
 }
 
@@ -2582,6 +2592,12 @@ void jkxMultiplayerPlayer::RecordHeldSpeed( jkx::saberMoveName_t move, int style
 	snapshotSaberSpeed = SaberSpeedMP( move, start, end, legs.c_str( ), GetGameTitle( ) == jkx::GAME_JK3 );
 }
 
+void jkxMultiplayerPlayer::ResetSpeedSmashJK2MP( const idVec3 &velocity ) {
+	if ( ( !gameLocal.isClient || IsLocalClient( ) ) && jkx::ResetSpeedSmashJK2MP( velocity.x, velocity.y ) ) {
+		predicted.speedScale = 1.0f;
+	}
+}
+
 void jkxMultiplayerPlayer::AdjustClientSpeed( float &speed, float &crouchSpeed ) {
 	if ( spectating || health <= 0 || noclip || IsInVehicle( ) ) {
 		spawnArgs.Delete( "roll_until" );
@@ -2602,7 +2618,7 @@ void jkxMultiplayerPlayer::AdjustClientSpeed( float &speed, float &crouchSpeed )
 	const bool				running	 = ( usercmd.buttons & BUTTON_RUN ) != 0;
 	const idPhysics_Player &physics	 = *static_cast<idPhysics_Player *>( GetPlayerPhysics( ) );
 	const bool				grounded = physics.HasWalkableSupport( );
-	jkx::speedMP_t			movement{ academy };
+	jkx::speedMP_t			movement{ academy, gameLocal.serverInfo.GetInt( "g_speed", "250" ) };
 	if ( jkx::KnockedDown( predicted.hand ) ) {
 		movement.speed = 0.0f;
 	}
@@ -2614,8 +2630,7 @@ void jkxMultiplayerPlayer::AdjustClientSpeed( float &speed, float &crouchSpeed )
 			const int rank = idMath::ClampInt( 0, 3, ForceRank( "force_speed_level" ) );
 			scale		   = idMath::ClampFloat( 1.2f, 1.0f + rank * 0.25f, predicted.speedScale );
 			if ( !gameLocal.isClient || IsLocalClient( ) ) {
-				predicted.speedScale =
-					grounded && physics.GetLinearVelocity( ).LengthFast( ) < 200 ? 1.0f : scale + 0.005f;
+				predicted.speedScale = scale + 0.005f;
 			}
 		}
 	}
