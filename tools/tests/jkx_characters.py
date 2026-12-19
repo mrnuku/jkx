@@ -382,6 +382,10 @@ def inventory():
             with mesh_file.open() as source:
                 rig = re.findall(r'^"(\w+)" (-?\d+) \(', source.read(12000), re.M)
             assert rig, role
+            # Campaign.cpp cycles one whole-body talking clip on the menu animator.
+            portrait = path.name == "jk3_portraits.def"
+            if portrait:
+                assert role.startswith("portrait_") and re.findall(r"^anim (\w+) ", body, re.M) == ["talk"], role
             if role.endswith("_view_model"):
                 view_clips = re.findall(r'^anim \S+ "?([^"\s]+)', body, re.M)
                 assert view_clips, role
@@ -397,8 +401,12 @@ def inventory():
                 for _, clip in pairs:
                     assert other_rigs.setdefault(clip, rig) == rig, clip
                 continue
-            if role.startswith("cin_"):
-                assert "channel head ( *face )" in body and "anim FACE_TALK1 " in body, role
+            if not portrait:
+                assert "channel head ( *face )" in body, role
+                expressions = re.findall(r"^anim (FACE_\w+) ", body, re.M)
+                assert len(expressions) == 9 and set(expressions) == {
+                    "FACE_ALERT", "FACE_DEAD", "FACE_SMILE", "FACE_FROWN", *(f"FACE_TALK{i}" for i in range(5))
+                }, role
             if role in {"rosh_penin_model", "academy_reborn_model"}:
                 check_steps(body, role)
                 assert '"terrain_foot_placement" "1"' in text and '"ik_numLegs" "2"' in text, role

@@ -6508,3 +6508,11 @@ In both SP implementations and Academy MP, CG_G2PlayerHeadAnims samples the acto
 The converted inventory passed Kyle, six Jaden families, 138 Academy MP bodies and 43 bot declarations. This establishes rig compatibility. Non-player MP clients still need a replicated NPC owner. Separate legacy head skins, unavailable expression clips on secondary models and visual eyelid placement remain unverified.
 
 On D4562B9DFFC7, the Yavin1b voice fixture resolved cue 38 to the female Jaden sample. It recorded 13 nonzero mouth samples at levels 1, 2 and 3. The jaw transform changed while both legs and torso retained BOTH_A3_SPECIAL. The same run retained all eleven staff bursts, eight blade-bound events and frame-specific Kyle and Jaden sounds.
+
+### Secondary facial banks
+
+Campaign actors now bind expressions from their own converted animation sets. The converter appends missing poses after established aliases to preserve existing animation indices. The head mask excludes the face from both combat channels. A matching bone name alone does not establish visible motion. Outcast shadowtroopers have no facial weights and Desann has only one weighted facial joint. Academy armored rigs with no facial library retain their original channels.
+
+The Outcast refresh verified 22 staged outputs. The actor fixture checks the 20 secondary roles alongside Kyle, validates the head masks and hierarchy, and checks original footstep commands independently. Academy's character fixture requires all nine distinct poses on compatible actors, including cinematic substitutions. This checks asset bindings separately from visible speech or eyelid motion.
+
+The first Academy assertion failed on portrait_kyle. Portraits creates a single whole-body talk clip for the menu animator in Campaign.cpp, independent of idActor. The corrected inventory checks that contract for all four portraits and the nine expressions on compatible actor bodies. The refreshed inventory passed with 114 humanoid roles, 55 meshes, 1,448 compatible animations and 100 specialist and view clips.
