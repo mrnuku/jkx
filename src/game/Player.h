@@ -1614,10 +1614,10 @@ private:
 
 	void CrashLand( const idVec3 &oldOrigin, const idVec3 &oldVelocity, bool landingRoll );
 	void					BobCycle( const idVec3 &pushVelocity );
-	void					EvaluateControls( void );
+	void EvaluateControls( int campaignLimit );
 	void ApplyRemoteMouseInput( );
 	void ApplySecurityCameraInput( );
-	void					AdjustSpeed( void );
+	void AdjustSpeed( int campaignLimit = 0 );
 	float					OpenQ4_SwimSpeed( void );		// openQ4: swimming is its own gait
 	void UpdateAnimState( void );
 	const char *BodyLegClip( void ) const;
