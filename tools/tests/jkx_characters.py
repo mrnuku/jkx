@@ -1,14 +1,49 @@
 """Verify installed Academy character declarations and opt-in live family swaps."""
 import argparse
+from collections import Counter
 from pathlib import Path
 import re
 import sys
+import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
 from convert_yavin import PROFILE, ROOT, RUNTIME, native_run
 
 FAMILIES = {"tf": (8, 7, 5), "hm": (5, 8, 5), "hf": (3, 7, 5),
             "kdm": (3, 7, 5), "rm": (3, 7, 5), "zf": (3, 7, 5)}
+
+
+def check_retail_frames(archive):
+    """Compare every base humanoid event, including multiple cues on the same frame."""
+    with zipfile.ZipFile(archive) as assets:
+        source = assets.read("models/players/_humanoid/animevents.cfg").decode("latin1")
+    expected = Counter()
+    for line in source.splitlines():
+        fields = line.partition("//")[0].upper().split()
+        if len(fields) >= 3 and fields[1].startswith("AEV_"):
+            # Raven stores zero-based offsets. Native frame commands start at one.
+            expected[fields[0], int(fields[2]) + 1, fields[1]] += 1
+    assert expected.total() == 519, expected.total()
+    for family in FAMILIES:
+        role = f"jedi_{family}"
+        definition = (ROOT / f".install/jkx/def/jk3_character_{role}.def").read_text()
+        body = re.search(rf"^model {role}_model\s*\{{(.*?)(?=^(?:model|entityDef) |\Z)", definition, re.S | re.M)
+        assert body, role
+        actual = Counter()
+        for clip, commands in re.findall(r'^anim (\w+) "[^"]+"\n\{\n([^}]+)\}', body[1], re.M):
+            if not clip.isupper():
+                continue  # Native movement aliases have separate coverage.
+            for frame, command in re.findall(r"^frame (\d+) (.+)$", commands, re.M):
+                if command.startswith("sound_"):
+                    kind = "AEV_SOUNDCHAN"
+                elif command in ("leftfoot", "rightfoot", "event heavyLeftFoot", "event heavyRightFoot"):
+                    kind = "AEV_FOOTSTEP"
+                else:
+                    assert command in ("event jkxPushBlur", "event jkxBladeClash"), command
+                    kind = "AEV_EFFECT"
+                actual[clip, int(frame), kind] += 1
+        assert actual == expected, (role, expected - actual, actual - expected)
+    print(f"{expected.total()} retail clip/frame/event bindings matched on {len(FAMILIES)} player rigs")
 
 
 def check_walk_rig(rig, definition, actor):
@@ -631,6 +666,7 @@ def live_equipment(q4):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path)
+    parser.add_argument("--retail-events", type=Path, help="Compare the six player rigs with Academy assets1.pk3")
     parser.add_argument("--cinematics", action="store_true", help="Load each family in the Yavin transport scene")
     parser.add_argument("--pixels", action="store_true", help="Verify reconstructed tint layer pixels with Pillow")
     parser.add_argument("--voice-frames", action="store_true", help="Check Jaden and Kyle frame cues on Yavin1b")
@@ -638,6 +674,8 @@ def main():
     parser.add_argument("--gestures", action="store_true", help="Exercise Academy taunt commands on Yavin1b")
     parser.add_argument("--outcast-gestures", action="store_true", help="Exercise Outcast taunt and victory on Pit2")
     args = parser.parse_args()
+    if args.retail_events:
+        check_retail_frames(args.retail_events)
     if args.outcast_gestures:
         if not args.q4 or args.equipment or args.cinematics or args.pixels or args.voice_frames or args.gestures:
             parser.error("--outcast-gestures requires --q4 and a separate run")
