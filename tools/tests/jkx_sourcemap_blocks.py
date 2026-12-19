@@ -10,9 +10,31 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "jkx"))
 import sourcemap_blocks as blocks
+import sourcemap_store as store
 
 
 class StorageTests(unittest.TestCase):
+    def test_partition(self):
+        data = {"schema": 5, "responsibilities": [
+            {"area": key.split(".")[0], "id": key, "blockMap": [{"history": [{"evidence": key}]}]}
+            for key in ("npc.a", "player.b", "npc.c")]}
+        with tempfile.TemporaryDirectory(dir=".tmp") as work:
+            path = Path(work)
+            store.write(path, data)
+            self.assertEqual(store.load(path), data)
+            stable = path / "npc.json"
+            original = stable.stat().st_mtime_ns
+            data["responsibilities"][1]["blockMap"][0]["history"].append({"notes": "new"})
+            blocks.save_links(path, data)
+            self.assertEqual(store.load(path), data)
+            self.assertEqual(stable.stat().st_mtime_ns, original)
+            stable.rename(path / "world.json")
+            with self.assertRaisesRegex(ValueError, "Misplaced"):
+                store.load(path)
+            (path / "world.json").unlink()
+            with self.assertRaisesRegex(ValueError, "mismatch"):
+                store.load(path)
+
     def test_compact_records_preserve_evidence(self):
         desc = {"file": "a.cpp", "range": [5, 12], "context": [], "fingerprint": 'quoted "value"'}
         link = {"jkx": [{"descriptor": desc, "sharing": "pending"}],
@@ -27,7 +49,7 @@ class StorageTests(unittest.TestCase):
 
 class ReviewTests(unittest.TestCase):
     def setUp(self):
-        self.data = json.loads(Path(blocks.__file__).with_name("sourcemap.json").read_text(encoding="utf8"))
+        self.data = store.load()
         self.links = {l["id"]: l for _, l in blocks.mappings(self.data)}
         self.rows = {r["id"]: r for r in self.data["responsibilities"]}
         self.results = {k: [dict(status="unchanged") for t in l["jkx"]] for k, l in self.links.items()}

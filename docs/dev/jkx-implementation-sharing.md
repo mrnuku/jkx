@@ -1,6 +1,6 @@
 # Implementation sharing
 
-Source review on 2026-12-18 at `d365e7c18`. The [dashboard](jkx-sourcemap.md#implementation-sharing) counts each decision target separately. The candidate queue groups ranges by current clangd identity and location. A mapping can point to just one branch of a larger function. Review notes in [the register](../../tools/jkx/sourcemap.json) identify the caller or gate and the related Git revisions. The same receipt can support several decisions with different scopes.
+Source review on 2026-12-18 at `d365e7c18`. The [dashboard](jkx-sourcemap.md#implementation-sharing) counts each decision target separately. The candidate queue groups ranges by current clangd identity and location. A mapping can point to just one branch of a larger function. Review notes in [the register](../../tools/jkx/sourcemap/) identify the caller or gate and the related Git revisions. The same receipt can support several decisions with different scopes.
 
 This pass follows mapped decisions through the active dispatch. Common execution can take different parameter values. When a branch substitutes a different rule, the scope follows the decision named in the mapping. An inactive review identifies a mapped path with no executable decision for the indicated variants. It leaves the original outcome and its evidence intact. This is source evidence only.
 
@@ -143,3 +143,5 @@ At 1bbf96d8c the Force row counted two four-way targets, both pointing at the sa
 ## Register storage
 
 Use `sourcemap_blocks.render_links` for schema 5 block writes. It keeps active mappings readable, each descriptor on one line and each historical review on its own line. The writer verifies that the entire parsed document matches the intended register before replacing the file. Keep previous descriptors, dependency impacts and sharing evidence. Compact formatting preserves a single register for joins across subsystems.
+
+The [register directory](../../tools/jkx/sourcemap/) contains one JSON file per subsystem. The index retains global source pins, discovery evidence and the ordered IDs used to join those files. Edit a responsibility in its subsystem file. For additions or removals, update the index order too. Use `sourcemap_store.load()` to read the complete register. Writers validate subsystem names and membership and skip unchanged files. The browser continues to export a single local JSON snapshot.

@@ -128,7 +128,7 @@ def compare(a, b):
 
 
 def dashboard():
-    register = json.loads(sourcemap.REGISTER.read_text(encoding="utf8"), object_pairs_hook=sourcemap.unique)
+    register = sourcemap.store.load(sourcemap.REGISTER)
     index, records, _, _, pairs = sourcemap.source_index(json.loads(sourcemap.mp.INDEX.read_text(encoding="utf8")), register)
     register = sourcemap.blocks.prepare(sourcemap, register, index)
     mapped, reviewed, *_ = sourcemap.evaluate(register, index, records)
