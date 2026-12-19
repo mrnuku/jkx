@@ -1,5 +1,6 @@
 #pragma once
 #include "../../weapon/SaberMoveData.h"
+#include "../../movement/JumpAttack.h"
 
 class idPlayer;
 
@@ -39,7 +40,7 @@ inline int SaberPowerJK3( saberMoveName_t move, int style, int elapsed, int rema
 		case LS_A_FLIP_STAB:
 			return elapsed > 250 && remaining > 1200 ? 3 : 0;
 		case LS_JUMPATTACK_DUAL:
-			return ( elapsed >= 400 && remaining >= 1450 ) || ( elapsed >= 1100 && remaining >= 400 ) ? 3 : 0;
+			return DualJumpWindow( elapsed, remaining ) ? 3 : 0;
 		case LS_A_BACKFLIP_ATK:
 			return elapsed >= 200 && remaining > 1200 ? 3 : 0;
 		case LS_SPINATTACK_DUAL:

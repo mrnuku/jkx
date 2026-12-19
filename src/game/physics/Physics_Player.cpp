@@ -6,6 +6,7 @@
 #include "../jkx/sp/MovementSpeed.h"
 #include "../jkx/movement/Movement.h"
 #include "../jkx/movement/Posture.h"
+#include "../jkx/movement/JumpAttack.inl"
 
 CLASS_DECLARATION( idPhysics_Actor, idPhysics_Player )
 END_CLASS
@@ -1293,11 +1294,20 @@ void idPhysics_Player::CheckDuck( void ) {
 	idVec3 end;
 	idBounds bounds;
 	float maxZ;
-	const jkx::playerPosture_t posture = current.movementType == PM_NORMAL && gameLocal.world &&
-												 gameLocal.gameTitle != jkx::TITLE_UNSET && self &&
-												 self->IsType( idPlayer::Type )
-											 ? jkx::PlayerPosture( *static_cast<idPlayer *>( self ) )
-											 : jkx::playerPosture_t::Free;
+	float				 minZ	 = clipModel->GetBounds( )[ 0 ].z;
+	jkx::playerPosture_t posture = jkx::playerPosture_t::Free;
+	if ( gameLocal.world && gameLocal.gameTitle != jkx::TITLE_UNSET && self && self->IsType( idPlayer::Type ) ) {
+		idPlayer &actor = *static_cast<idPlayer *>( self );
+		if ( current.movementType == PM_NORMAL ) {
+			posture = jkx::PlayerPosture( actor );
+			if ( actor.GetGameTitle( ) == jkx::GAME_JK3 &&
+				 jkx::CheckDualForwardJumpDuck( actor, *clipModel, current.origin, gravityNormal, clipMask, minZ ) ) {
+				posture = jkx::playerPosture_t::Down;
+			}
+		} else if ( current.movementType == PM_DEAD && minZ == jkx::dualJumpMins ) {
+			minZ = 0.0f;
+		}
+	}
 	// Forced falls reduce the hull at the feet. Only a deliberate airborne
 	// crouch tucks the feet up toward the head.
 	const bool tuckFeet = posture == jkx::playerPosture_t::Free && idPlayer::UsesJediMovementBounds( ) &&
@@ -1357,10 +1367,15 @@ void idPhysics_Player::CheckDuck( void ) {
 			}
 		}
 	}
-	// if the clipModel height should change
-	if ( clipModel->GetBounds()[1][2] != maxZ ) {
-		
+	// if either end of the clip model should change
+	if ( clipModel->GetBounds( )[ 1 ][ 2 ] != maxZ || clipModel->GetBounds( )[ 0 ].z != minZ ) {
+
 		bounds = clipModel->GetBounds();
+		if ( bounds[ 0 ].z != minZ && cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
+			gameLocal.Printf( "SABER_JUMP_HULL actor=%s time=%d min=%.0f max=%.0f\n", self->GetName( ), gameLocal.time,
+							  minZ, maxZ );
+		}
+		bounds[ 0 ].z = minZ;
 		bounds[1][2] = maxZ;
 
 		// < 0: don't use alternate alignment, > 0: use alternate alignment (faces aligned with axes for even-sided cylinders)
