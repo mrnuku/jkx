@@ -490,7 +490,7 @@ The detailed function indexes, source links, ownership tables and per-outcome ev
 
 Run `--discover` to refresh `.tmp/sourcemap/discovery.json` and the linked review queue in `.tmp/sourcemap/discovery.md` independently of the live block check. Start with `.tmp/sourcemap/native.md` for direct Q4 and mixed ownership leads, then caller leads. The local file lists every eligible definition by variant, path, symbol and overload. Its queue groups pending definitions by file stem and function name. Candidate callers use unambiguous lexical names within one variant. Review the actual dispatch before assigning credit.
 
-Edit the [register](../../tools/jkx/sourcemap.json). From the repository root with the local reference trees and inventory parser dependencies installed, run
+Edit the [subsystem register](../../tools/jkx/sourcemap/). From the repository root with the local reference trees and inventory parser dependencies installed, run
 
 ```text
 python tools/jkx/gameplay_inventory.py --write

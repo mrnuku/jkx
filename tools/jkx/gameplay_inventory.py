@@ -20,10 +20,12 @@ import hashlib
 if __package__:
     from . import ownership
     from .sourcemap_sources import SCORE
+    from . import sourcemap_store
     from .report_links import expand_symbols, local_links
 else:
     import ownership
     from sourcemap_sources import SCORE
+    import sourcemap_store
     from report_links import expand_symbols, local_links
 
 
@@ -419,7 +421,7 @@ def main():
     parser.add_argument("--write", action="store_true")
     parser.add_argument("--output", type=Path, default=Path(".tmp/gameplay-inventory.json"))
     args = parser.parse_args()
-    register = json.loads(Path(__file__).with_name("sourcemap.json").read_text(encoding="utf8"))
+    register = sourcemap_store.load()
     decisions = list(ownership.inventory(register))
     files = dict(paths())
     for name in REPORTS:

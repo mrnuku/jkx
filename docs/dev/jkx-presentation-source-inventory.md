@@ -1068,7 +1068,7 @@ Discovery evidence in [client transition discovery](jkx-presentation-source-inve
 
 ## JKX reverse discovery of mission statistics
 
-The Academy tier interface calls [Statistics](../../src/game/jkx/jk3sp/script/Campaign.cpp "Statistics") from selectionView_t::Summary. It reads mission counters and Force uses, suppressing the secret tally when the level contains none. Track this under presentation.tier-statistics independently of Outcast CG_MissionCompletion. The [reverse register](../../tools/jkx/sourcemap.json) separates rendering these totals from maintaining systems.force-use-stats. Neither observation verifies the complete summary sequence.
+The Academy tier interface calls [Statistics](../../src/game/jkx/jk3sp/script/Campaign.cpp "Statistics") from selectionView_t::Summary. It reads mission counters and Force uses, suppressing the secret tally when the level contains none. Track this under presentation.tier-statistics independently of Outcast CG_MissionCompletion. The [reverse register](../../tools/jkx/sourcemap/) separates rendering these totals from maintaining systems.force-use-stats. Neither observation verifies the complete summary sequence.
 
 ## JKX reverse scope
 

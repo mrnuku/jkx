@@ -170,6 +170,19 @@ def render_links(text, register):
 
 
 def save_links(path, register, text=None):
+    if path.is_dir():
+        import sourcemap_store as store
+        if text is None:
+            original = store.load(path)
+            for before, after in zip(original["responsibilities"], register["responsibilities"], strict=True):
+                if "blockMap" in after:
+                    before["blockMap"] = after["blockMap"]
+            if original != register:
+                raise ValueError("Unexpected register mutation")
+        else:
+            render_links(text, register)
+        store.write(path, register)
+        return
     text = render_links(path.read_text(encoding="utf8") if text is None else text, register)
     temp = path.with_suffix(".json.new")
     temp.write_bytes(text.encode())

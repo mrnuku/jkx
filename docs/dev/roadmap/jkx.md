@@ -20,13 +20,13 @@ In parallel with this sequence, establish the dashboard baseline. Use the [four-
 
 ## Dashboard implementation plan
 
-The [generated dashboard](../jkx-sourcemap.md) now covers the fourteen source areas. The first [register](../../../tools/jkx/sourcemap.json) pass spans all fourteen, including Academy objectives, dials and datapad pages. The audit preserves numbered Outcast SP row IDs and MP semantic links separately from scored outcomes. Review adjacent or partial mappings before assigning credit. Registration of the remaining responsibilities and approval of the four denominators are still open.
+The [generated dashboard](../jkx-sourcemap.md) now covers the fourteen source areas. The first [register](../../../tools/jkx/sourcemap/) pass spans all fourteen, including Academy objectives, dials and datapad pages. The audit preserves numbered Outcast SP row IDs and MP semantic links separately from scored outcomes. Review adjacent or partial mappings before assigning credit. Registration of the remaining responsibilities and approval of the four denominators are still open.
 
 Run the [reproduction commands](../jkx-sourcemap.md#reproduction) after updating a crosswalk. Run `python tools/tests/jkx_sourcemap_dashboard.py` for the scoring checks. The local `--audit` export lists assignments, including unmapped functions. Treat file-level subsystem labels as review suggestions. A Force decision in a saber file can have a different primary owner.
 
 The second register pass covers 81 responsibilities, including MP holdables, saber specials, infantry and Jedi decisions, cinematic scheduling and the Yavin tree sequence. Use `outcomeEvidence` to link a later result to just the affected outcome. For example, the later Speed test establishes walking speed after natural expiry while the earlier test still supplies activation and cancellation evidence. Neither establishes sustained running acceleration.
 
-The third pass brings the register to 210 responsibilities. It expands squad and droid behavior, mission tasks, movement, saber contact and flight, and distinguishes the [ordinary leap](../../../tools/jkx/sourcemap.json) from Academy's hilt and style choices. The MP detpack entry now includes the later zero-ammo selection test. Historical runs remain dated evidence. Review the unresolved Academy candidates and remaining unassigned definitions before approving scope.
+The third pass brings the register to 210 responsibilities. It expands squad and droid behavior, mission tasks, movement, saber contact and flight, and distinguishes the [ordinary leap](../../../tools/jkx/sourcemap/) from Academy's hilt and style choices. The MP detpack entry now includes the later zero-ammo selection test. Historical runs remain dated evidence. Review the unresolved Academy candidates and remaining unassigned definitions before approving scope.
 
 The fourth pass reaches 330 responsibilities. The [Outcast crosswalk coverage table](../jkx-sourcemap.md#outcast-crosswalk-coverage) tracks assignments for each numbered SP report and the MP semantic crosswalk. All 497 distinct paired SP definitions and 175 mapped MP definitions have assignments. The network, match rules and bot reports also supply unnumbered findings on replay, respawn, scoring and route choices. Use the audit export to review unassigned definitions outside the structured pairings. Keep Academy name matches unresolved until their callers and decisions have been compared.
 
@@ -297,7 +297,7 @@ The order follows dependencies. MP rules can advance once the relevant simulatio
 
 ### First campaign batches
 
-Use stable IDs from the [responsibility register](../../../tools/jkx/sourcemap.json). These are starting points for each batch. Check existing outcomes before changing code.
+Use stable IDs from the [responsibility register](../../../tools/jkx/sourcemap/). These are starting points for each batch. Check existing outcomes before changing code.
 
 | Batch | Scope and example IDs | Acceptance |
 |---|---|---|

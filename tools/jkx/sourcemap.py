@@ -13,6 +13,7 @@ import jk2mp_crosswalk as mp
 import ownership
 import sourcemap_blocks as blocks
 import sourcemap_sharing as sharing
+import sourcemap_store as store
 from sourcemap_sources import SHARED_SP
 import sourcemap_discovery as discovery
 import sourcemap_reverse as reverse
@@ -21,7 +22,7 @@ from report_links import expand_symbols, local_links
 ROOT = mp.ROOT
 DOC = ROOT / "docs/dev"
 REPORT = DOC / "jkx-sourcemap.md"
-REGISTER = Path(__file__).with_name("sourcemap.json")
+REGISTER = store.ROOT
 ROOTS = {"jk2sp": "references/OpenJK/codeJK2/", "jk2mp": mp.BASE,
          "jk3sp": "references/OpenJK/code/", "jk3mp": "references/OpenJK/codemp/"}
 AREAS = "player combat world presentation systems npc jedi saber weapon force mission network modes bots vehicle".split()
@@ -675,7 +676,7 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
                   "The local file lists every eligible definition by variant, path, symbol and overload. "
                   "Its queue groups pending definitions by file stem and function name. Candidate callers use "
                   "unambiguous lexical names within one variant. Review the actual dispatch before assigning credit.", "",
-                  "Edit the [register](../../tools/jkx/sourcemap.json). From the repository root with the local "
+                  "Edit the [subsystem register](../../tools/jkx/sourcemap/). From the repository root with the local "
                   "reference trees and inventory parser dependencies installed, run", "",
                   "```text", "python tools/jkx/gameplay_inventory.py --write", "python tools/jkx/jk2mp_crosswalk.py --write",
                   "python tools/jkx/sourcemap.py --discover", "python tools/jkx/sourcemap.py --check-blocks",
@@ -722,10 +723,10 @@ def main():
     parser.add_argument("--notes")
     parser.add_argument("--evidence")
     args = parser.parse_args()
-    text = REGISTER.read_text(encoding="utf8")
+    register = store.load(REGISTER)
     if args.migrate:
-        text = blocks.migrate(text)
-    register = json.loads(text, object_pairs_hook=unique)
+        text = blocks.migrate(json.dumps(register, ensure_ascii=False, indent=2))
+        register = json.loads(text, object_pairs_hook=unique)
     blocks.validate_names(register)
     index, records, artifacts, cited, pairs = source_index(json.loads(mp.INDEX.read_text(encoding="utf8")), register)
     if args.migrate:
