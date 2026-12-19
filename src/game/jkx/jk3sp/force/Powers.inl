@@ -31,6 +31,13 @@ void ForcePowerStopJK3( idActor &actor, campaignPower_t power ) {
 	}
 }
 
+// Raven WP_DebounceForceDeactivateTime shortens the lockout when another
+// toggle is running. Sample before publishing the new power's deadline.
+static void DebounceForceDeactivateTime( idActor &actor, int now ) {
+	const bool running = UsingCampaignPower( actor ) || actor.spawnArgs.GetInt( "force_speed_until" ) > now;
+	actor.spawnArgs.SetInt( "force_deactivate", now + ( running ? 500 : 1500 ) );
+}
+
 bool ForcePowerStartJK3( idActor &actor, campaignPower_t power ) {
 	idDict					 &args	 = actor.spawnArgs;
 	const campaignPowerDef_t &def	 = campaignPowers[ int( power ) ];
@@ -58,8 +65,7 @@ bool ForcePowerStartJK3( idActor &actor, campaignPower_t power ) {
 	} else if ( power == campaignPower_t::Protect || power == campaignPower_t::Absorb ) {
 		ForcePowerStopJK3( actor, campaignPower_t::Rage );
 	}
-	const bool running = UsingCampaignPower( actor ) || args.GetInt( "force_speed_until" ) > now;
-	args.SetInt( "force_deactivate", now + ( running ? 500 : 1500 ) );
+	DebounceForceDeactivateTime( actor, now );
 	args.SetInt( def.until, now + def.duration[ rank - 1 ] );
 	ForcePowerDrain( actor, def.cost );
 	jkxCampaign::RecordPower( actor, def.name );

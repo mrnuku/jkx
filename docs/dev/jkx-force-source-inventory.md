@@ -847,3 +847,13 @@ The callers still own PVS setup, thermal identification, trace order, damage and
 | Blocks | Variants | Compilation | Fixture | Live check |
 |---|---|---|---|---|
 | force.lightning.sp.2 and force.lightning.mp.2 | All four | Release linked | JK2CombatPolicyTest radius, cone and owner boundaries pending | Rank three fan and resource use pending |
+
+## Campaign reserve
+
+Raven WP_ForcePowerDrain is a balance operation in both SP trees. JKX also delays recovery after selected actions. The nine calls to [SpendForcePower](../../src/game/jkx/sp/force/Powers.inl "SpendForcePower") preserve the caller's sampled energy, clamp, callback ordering and 1000 ms recovery write. Speed, Heal, Throw, Telepathy, Lightning, jumps and Academy launches pay at the same points as before. Grip continues refreshing its own deadline. The separate Academy Drain path retains its own transfer rules.
+
+[ForceHealAmount](../../src/game/jkx/sp/force/Powers.inl "ForceHealAmount") supplies both the initial budget and subsequent ticks. Outcast uses one point and Academy uses difficulty. Academy's [DebounceForceDeactivateTime](../../src/game/jkx/jk3sp/force/Powers.inl "DebounceForceDeactivateTime") checks the active toggles before setting the new deadline. Speed can start only once its old timer has expired. Thus including the previous Speed deadline cannot shorten its own lockout. JKX still counts Drain among active campaign powers, unlike the retail toggle list. See ce55996c64, 981fa72645, 2d81aaaa99 and c2df8c14b for the original paths.
+
+| Blocks | Variants | Compilation | Fixture | Live check |
+|---|---|---|---|---|
+| force.reserve.sp.1, force.heal.sp.1 and force.lifecycle.sp.2 | Both SP, Academy toggles only | Release linked | Heal amount pending | Cast, recovery and jump spending pending |

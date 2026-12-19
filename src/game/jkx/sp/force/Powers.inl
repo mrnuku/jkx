@@ -13,6 +13,17 @@ static int CampaignBinding( const idPlayer &player, const char *name ) {
 	return shared;
 }
 
+// Keep the balance sampled by the action. Target callbacks can run between
+// the affordability check and the debit. Grip refreshes recovery independently.
+static void SpendForcePower( idDict &args, int remaining ) {
+	args.SetInt( "forcePower", remaining );
+	args.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
+}
+
+static int ForceHealAmount( const idPlayer &player ) {
+	return jkx::AcademyForce( player ) ? jkx::HealAmountJK3( g_skill.GetInteger( ) ) : 1;
+}
+
 static int RegenerateForce( idPlayer &player ) {
 	idDict &args   = player.spawnArgs;
 	int		energy = GetForcePower( args );

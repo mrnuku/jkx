@@ -145,7 +145,7 @@ void idPlayer::ForceHeal( ) {
 		}
 		jkxCampaign::RecordPower( *this, "heal" );
 		jkx::PlayForceCue( *this, "snd_heal" );
-		const int amount = jkx::AcademyForce( *this ) ? jkx::HealAmountJK3( g_skill.GetInteger( ) ) : 1;
+		const int amount = ForceHealAmount( *this );
 		spawnArgs.SetInt( "force_heal_remaining", JK2_FORCE_HEAL_MAX_POINTS * amount );
 		spawnArgs.SetInt( "force_heal_next", gameLocal.time );
 	}
@@ -163,12 +163,11 @@ void idPlayer::ForceSpeed( ) {
 	}
 	if ( spawnArgs.GetInt( "force_speed_level" ) > 0 && gameLocal.time >= spawnArgs.GetInt( "force_speed_until" ) &&
 		 energy >= JK2_FORCE_SPEED_COST ) {
-		spawnArgs.SetInt( "forcePower", energy - JK2_FORCE_SPEED_COST );
-		spawnArgs.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
+		SpendForcePower( spawnArgs, energy - JK2_FORCE_SPEED_COST );
 		const float scale = jkx::ForceSpeedScale( spawnArgs.GetInt( "force_speed_level" ) );
-		if ( GetGameTitle( ) == jkx::GAME_JK3 && !gameLocal.isMultiplayer ) {
+		if ( jkx::AcademyForce( *this ) ) {
 			spawnArgs.SetInt( "force_speed_started", gameLocal.time );
-			spawnArgs.SetInt( "force_deactivate", gameLocal.time + ( jkx::UsingCampaignPower( *this ) ? 500 : 1500 ) );
+			jkx::DebounceForceDeactivateTime( *this, gameLocal.time );
 		}
 		spawnArgs.SetInt( "force_speed_until", gameLocal.time + idMath::FtoiFast( JK2_FORCE_SPEED_DURATION * scale ) );
 		jkxCampaign::RecordPower( *this, "speed" );
@@ -192,13 +191,12 @@ void idPlayer::UpdateJK2ForceHeal( ) {
 		return;
 	}
 	if ( gameLocal.time >= spawnArgs.GetInt( "force_heal_next" ) ) {
-		const int amount = jkx::AcademyForce( *this ) ? jkx::HealAmountJK3( g_skill.GetInteger( ) ) : 1;
+		const int amount = ForceHealAmount( *this );
 		const int healed = Min( amount, Min( remaining, inventory.maxHealth - health ) );
 		health += healed;
 		spawnArgs.SetInt( "force_heal_remaining", remaining - healed );
 		spawnArgs.SetInt( "force_heal_next", gameLocal.time + ( rank == 3 ? 50 : 200 ) );
-		spawnArgs.SetInt( "forcePower", energy - JK2_FORCE_HEAL_PER_POINT );
-		spawnArgs.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
+		SpendForcePower( spawnArgs, energy - JK2_FORCE_HEAL_PER_POINT );
 	}
 }
 
@@ -368,7 +366,7 @@ void idPlayer::ForceTelepathy( ) {
 	const char *gesture		   = "BOTH_MINDTRICK1";
 	const bool	organic		   = target->IsType( jkxNPC::Type ) && !target->IsType( jkxGroundDroid::Type ) &&
 								 !target->IsType( jkxImperialProbe::Type ) && !target->IsType( jkxGalakMech::Type );
-	const bool academy	= GetGameTitle( ) == jkx::GAME_JK3 && !gameLocal.isMultiplayer;
+	const bool academy	= jkx::AcademyForce( *this );
 	const int  duration = academy ? ( powerLevel == 1 ? 10000 : powerLevel == 2 ? 15000 : 30000 ) : 5000 * powerLevel;
 	if ( academy && powerLevel <= 3 && target->IsType( jkxMount::Type ) && target->health > 0 &&
 		 !target->spawnArgs.GetBool( "no_mind_trick" ) &&
@@ -434,8 +432,7 @@ void idPlayer::ForceTelepathy( ) {
 	}
 	if ( cost > 0 ) {
 		jkxCampaign::RecordPower( *this, "mindtrick" );
-		spawnArgs.SetInt( "forcePower", energy - cost );
-		spawnArgs.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
+		SpendForcePower( spawnArgs, energy - cost );
 	}
 	StartJK2ForceGesture( *this, gesture, 1000 );
 	if ( playTouch ) {
@@ -478,8 +475,7 @@ void idPlayer::UpdateJK2ForceLightning( ) {
 		return;
 	}
 	spawnArgs.SetInt( "force_lightning_tick", gameLocal.time + JK2_LIGHTNING_TICK_MSEC );
-	spawnArgs.SetInt( "forcePower", energy - JK2_LIGHTNING_TICK_COST );
-	spawnArgs.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
+	SpendForcePower( spawnArgs, energy - JK2_LIGHTNING_TICK_COST );
 	const idVec3 forward = viewAngles.ToForward( );
 	if ( powerLevel < 3 ) {
 		jkx::ShootNarrowLightning( *this, forward );

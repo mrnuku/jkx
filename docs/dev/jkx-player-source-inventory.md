@@ -1679,3 +1679,7 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 - **JK2SP, JK3SP** · Apply saber attack and direction restrictions to movement speed · partial · `src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::MovementSpeed` · `player.saber-speed.sp.review1`. AdjustSpeed calls MovementSpeed with blade style, legs, attack, backward, run, grounding and Rage recovery before SetSpeed. Some move-specific modifiers and exact command-phase order still require comparison. [Prior evidence](#reverse-player-saber-speed)
 - **JK2MP, JK3MP** · Apply saber attack and direction restrictions to movement speed · missing. AdjustSpeed gates MovementSpeed on CampaignTitle. ForceSpeedScale and special launch impulses do not apply the MP directional saber attack speed limits. [Prior evidence](#reverse-player-saber-speed)
+
+## Campaign movement spending
+
+[Campaign reserve](jkx-force-source-inventory.md#campaign-reserve) records the shared debit used by player.force-jump, player.academy-traversal, player.wall-facing and player.wall-slowfall. The ordinary launch uses its sampled balance and floor of zero. The SP wall cost still subtracts ten directly, while Academy acrobatics retain their own clamp. No jump request, impulse, collision or animation condition moved.
