@@ -883,6 +883,15 @@ void idPhysics_Player::WalkMove( void ) {
 	idVec3		oldVelocity, vel;
 	float		oldVel, newVel;
 
+	jkxMultiplayerPlayer *outcast = NULL;
+	if ( MultiplayerMovement( self ) && self->GetGameTitle( ) == jkx::GAME_JK2 &&
+		 self->IsType( jkxMultiplayerPlayer::Type ) ) {
+		// The current command was already scaled. Reset only the next
+		// command's ramp, including when this step leaves the ground.
+		outcast = static_cast<jkxMultiplayerPlayer *>( self );
+		outcast->ResetSpeedSmashJK2MP( current.velocity );
+	}
+
 	if ( waterLevel > WATERLEVEL_WAIST && ( viewForward * groundTrace.c.normal ) > 0.0f ) {
 		// begin swimming
 		idPhysics_Player::WaterMove();
@@ -976,6 +985,9 @@ void idPhysics_Player::WalkMove( void ) {
 	// don't do anything if standing still
 	vel = current.velocity - (current.velocity * gravityNormal) * gravityNormal;
 	if ( vel.IsZero() ) {
+		if ( outcast ) {
+			outcast->ResetSpeedSmashJK2MP( current.velocity );
+		}
 		return;
 	}
 

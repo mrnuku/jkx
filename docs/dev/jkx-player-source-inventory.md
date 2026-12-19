@@ -2190,3 +2190,7 @@ LaunchSaberAttack reapplies the 100 ms delay on the original command, retaining 
 ### Jump interruption and wall energy
 
 SP rejects jump during knockdown and live recovery. Both MP command paths sample flip state once per replay frame and life. Direct flips skip directional replacement but retain the high-rank velocity choice. Raven and OpenJK exempt SP levitation from the ordinary availability check and clamp the debit at zero. Explicit rebound and long-leap minimums still apply. Academy distinguishes ground kicks, hilt strikes and recovery clips and gates acrobatics during Rage recovery. MP uses the clip identity, not a phase percentage. Academy aerial kicks still require their attack producer. Scripted push and controlled non-player views need separate integration. The live fixture now explicitly selects each hilt.
+
+### MP base speed and landing stance
+
+Both MP paths take the integral base speed from replicated server settings. Outcast resets the next Speed ramp using the sum of absolute horizontal components. On touchdown both titles cancel older shots, keep same-tick shots and select the ranged weapon ready pose. JK2MP PM_WalkMove evaluates its 200-unit threshold before swimming or jumping. A velocity of (-120, -120, 0) retains the ramp. JK3MP does not use this reset. The server-only 317 speed probe checks client replay. The third jump fires during descent. PM_CrashLand restores WeaponReadyAnim before PM_Weapon, superseding the earlier idle-pistol expectation. The native Q4 server-info channel carries the setting.

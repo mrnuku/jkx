@@ -865,6 +865,14 @@ static_assert( jkx::LimitDeploymentsJK3( 2, false ) );
 #include "src/game/jkx/mp/MovementSpeed.h"
 
 constexpr bool CheckClientSpeedMP( ) {
+	jkx::speedMP_t serverJK2{ false, 317 };
+	jkx::speedMP_t serverJK3{ true, 317 };
+	serverJK2.Saber( 1, true, true, false, false );
+	serverJK3.Saber( 1, true, true, false, false );
+	if ( serverJK2.speed != 237 || serverJK3.speed != 237.75f || jkx::speedMP_t{ false, -1 }.speed != 0 ||
+		 jkx::speedMP_t{ true, 32768 }.speed != 32767 ) {
+		return false;
+	}
 	jkx::speedMP_t outcast{ false };
 	outcast.Force( true, true, 1.25f, true, false );
 	if ( outcast.speed != 312.0f ) {
@@ -893,6 +901,11 @@ constexpr bool CheckClientSpeedMP( ) {
 }
 
 static_assert( CheckClientSpeedMP( ) );
+static_assert( jkx::ResetSpeedSmashJK2MP( 0, 0 ) );
+static_assert( jkx::ResetSpeedSmashJK2MP( -99, 100 ) );
+static_assert( !jkx::ResetSpeedSmashJK2MP( -100, 100 ) );
+static_assert( !jkx::ResetSpeedSmashJK2MP( -120, -120 ) );
+static_assert( !jkx::ResetSpeedSmashJK2MP( 0, -200 ) );
 
 constexpr bool CheckSaberSpeedReplayMP( ) {
 	const jkx::saberSpeedMP_t cut{ 200, 400, true, false, false };
@@ -3197,6 +3210,10 @@ int main( ) {
 	static_assert( jkx::LandingMP( false, jumpMove_t::ForceRight, true, true, false ) == landingMP_t::Backward );
 	static_assert( jkx::LandingMP( true, jumpMove_t::FlipBack, true, false, true ) == landingMP_t::None );
 	static_assert( jkx::LandingMP( false, jumpMove_t::None, true, false, false ) == landingMP_t::Forward );
+	constexpr jkx::weaponLandingMP_t impact{ 1600 };
+	static_assert( !jkx::weaponLandingMP_t{ }.Ready( 0, -1 ) );
+	static_assert( impact.Interrupts( 1584 ) && !impact.Interrupts( 1600 ) && !impact.Interrupts( 1616 ) );
+	static_assert( impact.Ready( 1600, -1 ) && impact.Ready( 1728, 1600 ) && !impact.Ready( 1744, -1 ) );
 	jkx::jumpPoseMP_t drop;
 	drop.Airborne( jumpMove_t::None, 0, 0, true, false, true );
 	drop.Airborne( jumpMove_t::None, 0, 0, true, true, false );

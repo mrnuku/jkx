@@ -1,6 +1,12 @@
 #pragma once
 
 namespace jkx {
+// JK2MP PM_WalkMove adds horizontal components separately. A diagonal
+// can keep its Speed build-up even below 200 units of vector length.
+constexpr bool ResetSpeedSmashJK2MP( float x, float y ) {
+	return ( x < 0 ? -x : x ) + ( y < 0 ? -y : y ) < 200.0f;
+}
+
 // Weapon animation advances on presentation frames. Retain the movement
 // decisions separately so that replay never starts a cut or rewinds a pose.
 struct saberSpeedMP_t {
@@ -32,7 +38,15 @@ constexpr saberSpeedMP_t ReplaySaberSpeedMP( int time, int processed, bool rejec
 // basespeed on every replay, never from a previously scaled result.
 struct speedMP_t {
 	bool  academy;
-	float speed = 250.0f;
+	float speed;
+
+	// Both games store the server base as an integer, even though
+	// Academy retains fractional speed in subsequent modifiers.
+	constexpr explicit speedMP_t( bool isAcademy, int base = 250 )
+		: academy( isAcademy ), speed( base < 0		  ? 0
+									   : base > 32767 ? 32767
+													  : base ) {
+	}
 
 	// JK2MP playerState_t::speed is integral, JK3MP stores a float.
 	constexpr void Scale( float factor ) {

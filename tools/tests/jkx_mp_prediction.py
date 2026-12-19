@@ -192,6 +192,12 @@ def launch(args, role, options, commands):
                         com_showLightCount=1, net_clientServerTimeout=240, net_serverClientTimeout=240)
     if getattr(args, "landing", False) or getattr(args, "gesture", False) or getattr(args, "roll", False):
         settings.update(com_showFPS=1, com_showLightCount=1)
+    if getattr(args, "use_repeat", False):
+        settings.update(com_showFPS=1, com_showLightCount=1)
+    if getattr(args, "landing", False) and role == "server":
+        # Probe replication on an otherwise stationary jump. Only the server
+        # receives the non-default cap, so a client-side default will diverge.
+        settings["g_speed"] = 317
     if getattr(args, "academy_stores", False):
         settings.update(win_noActivate=1, com_showFPS=1, com_showLightCount=1)
     if getattr(args, "academy_pickup", False) and role != "compile":
@@ -497,8 +503,8 @@ def check_landing(trace):
     gait = {int(t): (int(ground), legs.upper()) for t, ground, legs in re.findall(
         r"JKX_GAIT slot=0 time=(\d+) .*?ground=(\d) .*?legs=(\w+)", data)}
     launches = [t for t, (up, _) in movement.items() if up > 0 and movement.get(t - 16, (0,))[0] <= 0]
-    if len(launches) != 2:
-        raise RuntimeError(f"Expected two jump presses on {trace}, got {launches}")
+    if len(launches) != 3:
+        raise RuntimeError(f"Expected three jump presses on {trace}, got {launches}")
     contacts = []
     for i, t in enumerate(launches):
         floor = movement[t - 16][1]
@@ -513,14 +519,19 @@ def check_landing(trace):
         print(trace.parents[2].name, "takeoff", t, "height", round(height, 2), "touchdown", contact)
     # Both titles use TIMER_LAND = 130. At 16 ms ticks the last held
     # sample is +128, and ordinary locomotion must resume at +144.
-    expected = list(range(contacts[1], contacts[1] + 130, 16))
+    shots = [int(t) for t in re.findall(
+        r"JKX_BODY_SHOT slot=0 time=(\d+) weapon=0 torso=(?i:BOTH_ATTACK2)\b", data) if int(t) >= launches[0]]
+    if len(shots) != 1 or not 0 < contacts[2] - shots[0] <= 200:
+        raise RuntimeError(f"Expected a pistol shot during final descent before {contacts[2]} on {trace}: {shots}")
+    expected = [t for c in contacts[1:] for t in range(c, c + 130, 16)]
     samples = [(int(t), int(start), clip, legs.upper(), torso.upper()) for t, start, clip, legs, torso in re.findall(
         r"JKX_AIR slot=0 time=(\d+) start=(\d+) request=(BOTH_LAND\w+) legs=(\w+) torso=(\w+)", data)
         if int(t) >= launches[0]]
-    if samples != [(t, contacts[1], "BOTH_LAND1", "BOTH_LAND1", "TORSO_WEAPONIDLE2") for t in expected]:
+    if samples != [(t, c, "BOTH_LAND1", "BOTH_LAND1", "TORSO_WEAPONREADY2")
+                   for c in contacts[1:] for t in range(c, c + 130, 16)]:
         raise RuntimeError(f"Incorrect landing hold or torso at {contacts} on {trace}: {samples}")
     actual = [t for t, (_, legs) in gait.items() if t >= launches[0] and legs.startswith("BOTH_LAND")]
-    if actual != expected or gait.get(expected[-1] + 16) != (1, "BOTH_STAND1"):
+    if actual != expected or any(gait.get(c + 144) != (1, "BOTH_STAND1") for c in contacts[1:]):
         raise RuntimeError(f"Landing recovery at {contacts} on {trace}: {actual}, {gait.get(expected[-1] + 16)}")
     return contacts
 
@@ -2801,7 +2812,11 @@ def run(args):
                 (game / "actions.cfg").write_text(
                     "waitMsec 2000\necho PREDICT_START\n_impulse0\nwaitMsec 1600\n"
                     'set in_movementProbe _moveUp\nwaitMsec 16\nset in_movementProbe ""\nwaitMsec 1500\n'
-                    'set in_movementProbe _moveUp\nwaitMsec 320\nset in_movementProbe ""\nwaitMsec 2200\necho PREDICT_END\n')
+                    'set in_movementProbe _moveUp\nwaitMsec 320\nset in_movementProbe ""\nwaitMsec 2200\n'
+                    # Previous 320 ms jumps touched down 1136/1152 ms after launch.
+                    'set in_movementProbe _moveUp\nwaitMsec 320\nset in_movementProbe ""\nwaitMsec 704\n'
+                    "set in_presentationViewProbeAttack 1\nwaitMsec 64\nset in_presentationViewProbeAttack 0\n"
+                    "waitMsec 1400\necho PREDICT_END\n")
             if args.flips:
                 commands = ["waitMsec 2000", "echo PREDICT_START", "_impulse1", "waitMsec 1500"]
                 directions = ("_moveLeft", "_moveRight", "_forward", "_back,_moveRight") if i == args.clients else ()
@@ -4003,6 +4018,10 @@ def run(args):
                     raise RuntimeError(f"Roll did not survive input release on {trace}: {poses[-1]}")
             return
         if args.landing:
+            for trace in (log, path):
+                caps = re.findall(r"JKX_MOVE client=0 .*?replay=0 up=127 .*?moveCap=([\d.]+)", trace.read_text(errors="replace"))
+                if not caps or any(float(cap) not in (317.0, round(317 * 64 / 127, 2)) for cap in caps):
+                    raise RuntimeError(f"Incorrect server or predicted g_speed on {trace}: {caps[:8]}")
             contacts = check_landing(log), check_landing(path)
             if contacts[0] != contacts[1]:
                 raise RuntimeError(f"Authority and predicted landings diverged: {contacts}")
