@@ -1135,6 +1135,7 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
 	}
 	plan.surface.type = NativeRavenMaterial( plan.sourceMaterial );
+	plan.surface.step = RavenSurfaceStep( plan.sourceMaterial );
 	if ( plan.sourceMaterial <= 0 && plan.sourceMetalSteps ) {
 		plan.surface.type = SURFACE_METAL;
 	}
@@ -1970,6 +1971,11 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 		out.Text( " + time * " );
 		out.Scalar( plan.sourceWave[ 3 ] );
 		out.Text( " ] )\n" );
+	}
+	if ( plan.surface.step != STEP_NATIVE ) {
+		out.Text( "description \"" );
+		out.Text( SurfaceStepDescription( plan.surface.step ) );
+		out.Text( "\"\n" );
 	}
 	const char *surfaceType = NativeSurfaceName( plan.surface.type );
 	if ( surfaceType[ 0 ] != '\0' ) {

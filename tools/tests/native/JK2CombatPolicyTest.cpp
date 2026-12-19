@@ -1,3 +1,39 @@
+#include "src/game/jkx/movement/Stride.h"
+
+constexpr bool StrideCrossings( ) {
+	int cycle = 60;
+	if ( !jkx::AdvanceStride( cycle, 0.3f, 16 ) || cycle != 64 || jkx::AdvanceStride( cycle, 0.4f, 16 ) ||
+		 cycle != 70 ) {
+		return false;
+	}
+	cycle = 190;
+	if ( !jkx::AdvanceStride( cycle, 0.15f, 16 ) || cycle != 192 ) {
+		return false;
+	}
+	cycle = 252;
+	return !jkx::AdvanceStride( cycle, 0.5f, 16 ) && cycle == 4;
+}
+
+static_assert( StrideCrossings( ) );
+static_assert( jkx::StrideSP( jkx::gameVariant_t::JK2SP, true, true, false, false, false, false, 0, 0, false, false )
+				   .quietOdds == 0 );
+static_assert( jkx::StrideSP( jkx::gameVariant_t::JK3SP, true, true, false, false, false, false, 0, 0, false, false )
+				   .quietOdds == 10 );
+static_assert( jkx::StrideSP( jkx::gameVariant_t::JK3SP, true, true, false, true, true, false, 0, 0, false, false )
+				   .quietOdds == 20 );
+static_assert( jkx::StrideSP( jkx::gameVariant_t::JK2SP, true, true, false, false, true, false, 0, 1, true, false )
+				   .contact == jkx::footfall_t::WADE );
+static_assert( jkx::StrideSP( jkx::gameVariant_t::JK3SP, true, true, false, false, true, false, 0, 1, false, false )
+				   .contact == jkx::footfall_t::SPLASH );
+static_assert( jkx::StrideSP( jkx::gameVariant_t::JK3SP, false, false, true, false, false, false, 0, 3, true, true )
+				   .rate == 0.15f );
+static_assert(
+	jkx::StrideSP( jkx::gameVariant_t::JK2SP, false, false, true, false, false, true, 5, 0, false, false ).rate == 0 );
+static_assert( jkx::StrideSP( jkx::gameVariant_t::JK2SP, false, false, true, false, false, true, 90, 0, false, false )
+				   .rate == 0.3f );
+static_assert( !jkx::StrideCueSP( jkx::footfall_t::RUN, false, false, false ) );
+static_assert( !jkx::StrideCueSP( jkx::footfall_t::RUN, true, false, true ) );
+static_assert( jkx::StrideCueSP( jkx::footfall_t::LADDER, true, true, false )[ 0 ] == 'm' );
 #include "src/game/jkx/jk2mp/ai/BotTactics.h"
 #include "src/game/jkx/sp/ai/Companion.h"
 #include "src/game/jkx/sp/ai/Fall.h"
@@ -525,6 +561,12 @@ static_assert( !jkx::CanBoardDriverSeat( 0, true, 1, 0, false ) );
 static_assert( !jkx::CanBoardDriverSeat( 0, true, 1, 1, true ) );
 
 #include "src/game/jkx/jk3sp/force/Policy.h"
+#include "src/game/jkx/movement/Landing.h"
+static_assert( !jkx::CrashLandEffect( jkx::GAME_JK2, false, -500.0f ) );
+static_assert( !jkx::CrashLandEffect( jkx::GAME_JK3, true, -500.0f ) );
+static_assert( !jkx::CrashLandEffect( jkx::GAME_JK3, false, -299.99f ) );
+static_assert( jkx::CrashLandEffect( jkx::GAME_JK3, false, -300.0f ) );
+static_assert( jkx::CrashLandEffect( jkx::GAME_JK3, false, 300.0f ) );
 #include "src/game/jkx/movement/Movement.h"
 #include "src/game/jkx/movement/Wall.h"
 static_assert( jkx::WallRunSpeed( -1 ) == 100 && jkx::WallRunSpeed( 0 ) == 175 && jkx::WallRunSpeed( 1 ) == 250 );

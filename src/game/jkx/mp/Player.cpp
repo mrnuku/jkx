@@ -2449,7 +2449,8 @@ void jkxMultiplayerPlayer::CrashLandStep( const idPhysics_Player &physics, float
 	}
 	const surfTypes_t surface = material && !( flags & SURF_NOSTEPS ) ? material->GetSurfaceType( ) : SURFTYPE_NONE;
 	const char		 *cue =
-		academy ? va( "jk3/steps/%s", jkx::GroundStepJK3( surface, false ) ) : jkx::BootStepJK2MP( spawnArgs, surface );
+		academy ? va( "jk3/steps/%s", jkx::GroundStepJK3( ( flags & SURF_NOSTEPS ) ? NULL : material, false ) )
+				: jkx::BootStepJK2MP( spawnArgs, surface );
 	const bool played = StartSoundShader( declManager->FindSound( cue, false ), SND_CHANNEL_BODY, 0, true, NULL );
 	if ( d_predictionLog.GetBool( ) ) {
 		gameLocal.Printf( "JKX_LAND_STEP slot=%d tick=%d delta=%.3f water=%d cue=%s played=%d\n", entityNumber,
@@ -2462,6 +2463,11 @@ void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &ori
 		directionHistory.Record( gameLocal.framenum, spawnArgs.GetInt( "movementDir" ) );
 	}
 	const float delta  = LandingDelta( physics, origin );
+	if ( gameLocal.isServer && delta > 0.0f && health > 0 && !spectating && !noclip &&
+		 !gameLocal.mpGame.ArenaCampaignLocksPlayers( ) &&
+		 jkx::CrashLandEffect( GetGameTitle( ), stepWater != WATERLEVEL_NONE, stepVelocity ) ) {
+		jkx::PlayCrashLandEffect( physics );
+	}
 	const bool	rolled = ( !gameLocal.isClient || IsLocalClient( ) ) && TryRoll( physics, cmd, delta );
 	if ( gameLocal.isServer && ( GetGameTitle( ) == jkx::GAME_JK2 || GetGameTitle( ) == jkx::GAME_JK3 ) ) {
 		if ( health <= 0 || spectating || noclip || gameLocal.mpGame.ArenaCampaignLocksPlayers( ) ) {

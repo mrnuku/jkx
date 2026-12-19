@@ -4326,6 +4326,21 @@ static void TestCollisionMap( ) {
 	Check( !WriteCollisionMap( bsp, 0, mismatched, settings, report ) && report.error == MAP_BAD_INPUT &&
 			   mismatched.bytes.Num( ) == 0,
 		   "collision geometry accepted another declaration source" );
+	for ( unsigned int material = 0; material < 32; ++material ) {
+		const nativeSurfaceProfile_t source =
+			NativeRavenSurface( material | raven::SURF_SLICK | raven::SURF_FORCEFIELD );
+		const nativeSurfaceProfile_t restored = NativeSurfaceFromKey( NativeSurfaceKey( source ) );
+		Check( restored.type == source.type && restored.flags == source.flags && restored.step == source.step &&
+				   NativeSurfaceKey( source, false ) < SURFACE_NATIVE_COUNT,
+			   "Raven surface key lost feedback or flags" );
+	}
+	Check( RavenSurfaceStep( RavenMaterialId( "hollowmetal" ) ) == STEP_PIPE &&
+			   RavenSurfaceStep( RavenMaterialId( "longgrass" ) ) == STEP_GRASS &&
+			   RavenSurfaceStep( RavenMaterialId( "shortgrass" ) ) == STEP_GRASS &&
+			   RavenSurfaceStep( RavenMaterialId( "carpet" ) ) == STEP_RUG &&
+			   RavenSurfaceStep( RavenMaterialId( "dirt" ) ) == STEP_DIRT &&
+			   RavenSurfaceStep( RavenMaterialId( "gravel" ) ) == STEP_GRAVEL,
+		   "Raven ground feedback selection" );
 	Check( NativeRavenSurface( feedbackFlags ).type == SURFACE_METAL &&
 			   NativeRavenSurface( feedbackFlags ).flags == 31 &&
 			   NativeRavenSurface( unsigned( RavenMaterialId( "solidwood" ) ) | raven::SURF_METALSTEPS ).type ==
