@@ -367,13 +367,64 @@ def live_voice_frames(q4):
     check_voice_frames(log)
 
 
+def live_equipment(q4):
+    # The saber holsters immediately. Swap once after selection but before
+    # Weapon_Combat, then during the pistol's animated putaway on the way back.
+    label = "character-equipment"
+    commands = ["developer 1", "com_skipLoadingContinue 1", "com_showFPS 1", "com_showLightCount 1",
+                "set g_char_model jedi_tf", "set g_char_skin_head head_a1", "set g_char_skin_torso torso_a1",
+                "set g_char_skin_legs lower_a1", "set g_saber single_1", "set g_saber2 none",
+                "devmap jk3/yavin1b", "waitMsec 9500", "god", "notarget", "give all", "pm_thirdPerson 1",
+                "testWeaponScope weapon_saber", "waitMsec 1800", "echo GEAR_START", "testMission player1",
+                "testWeaponScope weapon_bryar", "testMission player1", "playerModel jedi_hm head_a1 torso_a1 lower_a1",
+                "testMission player1", "waitMsec 1800", "testMission player1",
+                "testWeaponScope weapon_saber", "waitMsec 50", "testMission player1",
+                "playerModel jedi_zf head_a1 torso_a1 lower_a1", "testMission player1", "waitMsec 1800",
+                "testMission player1", "echo GEAR_END", "quit"]
+    cfg = PROFILE / "jkx/configs/check_character_equipment.cfg"
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
+    with cfg.open("x", encoding="ascii") as script:
+        script.write("\n".join(commands) + "\n")
+    try:
+        log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4.resolve(strict=True),
+                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", label,
+                         ["+exec", "configs/" + cfg.name], 240, visible=True)
+    finally:
+        cfg.unlink()
+    assert "GEAR_START" in log and "GEAR_END" in log and "ERROR:" not in log
+    segment = log.split("GEAR_START", 1)[1].split("GEAR_END", 1)[0]
+    models = re.findall(r"testMissionTitle: name=player1 mission=jk3 effective=jk3 model=jedi_(\w+)_model", segment)
+    assert models == ["tf", "tf", "hm", "hm", "hm", "zf", "zf"], models
+    times = re.findall(r"testMissionAnim: name=player1 .*? time=(\d+)", segment)
+    assert len(times) == 7 and times[1] == times[2] and times[4] == times[5], times
+    samples = re.findall(r"testMissionEquipment: current=(\d+) ideal=(\d+) ready=(\d) lowering=(\d) "
+                         r"third=1 bound=1 world=(\d+) mesh=(\S+)", segment)
+    states = [tuple(map(int, row[:4])) for row in samples]
+    saber, pistol = 2, 0
+    assert states == [(saber, saber, 1, 0), (saber, pistol, 1, 0), (saber, pistol, 1, 0),
+                      (pistol, pistol, 1, 0), (pistol, saber, 0, 1), (pistol, saber, 0, 1),
+                      (saber, saber, 1, 0)], states
+    assert len({row[4] for row in samples}) == 1, samples
+    meshes = [row[5].lower() for row in samples]
+    assert "single_1" in meshes[0] and "bryar_world" in meshes[3], meshes
+    assert meshes == [meshes[0]] * 3 + [meshes[3]] * 3 + [meshes[0]], meshes
+    print("Yavin1b third-person equipment", list(zip(times, models, samples)))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path)
     parser.add_argument("--cinematics", action="store_true", help="Load each family in the Yavin transport scene")
     parser.add_argument("--pixels", action="store_true", help="Verify reconstructed tint layer pixels with Pillow")
     parser.add_argument("--voice-frames", action="store_true", help="Check Jaden and Kyle frame cues on Yavin1b")
+    parser.add_argument("--equipment", action="store_true", help="Swap Jaden families during a Yavin1b weapon change")
     args = parser.parse_args()
+    if args.equipment:
+        if not args.q4 or args.cinematics or args.pixels or args.voice_frames:
+            parser.error("--equipment requires --q4 and a separate run")
+        live_equipment(args.q4)
+        return
     if args.voice_frames:
         if not args.q4 or args.cinematics or args.pixels:
             parser.error("--voice-frames requires --q4 and a separate run")
