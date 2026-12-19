@@ -1711,3 +1711,7 @@ All four Raven clients distinguish frozen clips from loops at -1 (SP bg_panimate
 ### Sustained channel recovery
 
 In both SP wp_saber.cpp implementations, WP_ForcePowerRun reasserts sustained rank 2–3 holds. WP_ForcePowerStop checks the torso before a release. After 5ddd9d74a the cached clip name could survive replacement. Compare the live channel, yield to scripts, pain and choke, and keep a fresh request on stop. MP uses network hand poses independently. Release compiled. The combat policy fixture covers rank, ownership and interruption. Live displacement and resumption remain pending.
+
+### Paired clip availability
+
+Academy SP's WP_SabersCheckLock2 paired grabs need both participants. Since 105c97c93 a library name can resolve before its clip loads. Require both clips before alignment and check the pair on resume. A missing clip breaks both sides without a win. The checks are scoped to Kyle's paired branch. Release compiled. Queue the Kyle boss fixture for the valid case. A missing-clip restore needs a dedicated incomplete rig fixture.
