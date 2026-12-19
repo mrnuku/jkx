@@ -2623,6 +2623,25 @@ int main( ) {
 		 jkx::JumpForDirection( 3, 0, 0, true, 151 ) != jumpMove_t::ForceRight ) {
 		return 1;
 	}
+	using jkx::landingMP_t;
+	static_assert( jkx::LandingMP( false, jumpMove_t::ForceLeft, false, false, false ) == landingMP_t::None );
+	static_assert( jkx::LandingMP( true, jumpMove_t::ForceLeft, false, false, false ) == landingMP_t::Left );
+	static_assert( jkx::LandingMP( true, jumpMove_t::ForceRight, true, true, false ) == landingMP_t::Right );
+	static_assert( jkx::LandingMP( false, jumpMove_t::ForceRight, true, true, false ) == landingMP_t::Backward );
+	static_assert( jkx::LandingMP( true, jumpMove_t::FlipBack, true, false, true ) == landingMP_t::None );
+	static_assert( jkx::LandingMP( false, jumpMove_t::None, true, false, false ) == landingMP_t::Forward );
+	jkx::jumpPoseMP_t drop;
+	drop.Airborne( jumpMove_t::None, 0, 0, true, false, true );
+	drop.Airborne( jumpMove_t::None, 0, 0, true, true, false );
+	if ( !drop.backwards || !drop.BeginLanding( 400, landingMP_t::Backward, 300, false, false ) || !drop.legsOnly ||
+		 drop.until != 530 || drop.BeginLanding( 416, landingMP_t::Backward, 300, false, false ) ) {
+		return 1;
+	}
+	drop.Airborne( jumpMove_t::ForceLeft, 600, 500, true, false );
+	if ( drop.backwards || drop.landing != landingMP_t::None ||
+		 !drop.BeginLanding( 700, landingMP_t::Left, 200, true, false ) || drop.legsOnly || drop.until != 900 ) {
+		return 1;
+	}
 	jkx::jumpPoseMP_t jumpPose;
 	jumpPose.Airborne( jumpMove_t::WallRunLeft, 100, 1850, false, true );
 	jumpPose.Airborne( jumpMove_t::WallRunLeft, 100, 1850, false, false );

@@ -188,6 +188,8 @@ def launch(args, role, options, commands):
             allocation = f"7-1-01000000000000{args.seeing}111"
         settings.update(forcepowers=allocation, g_debugDamage=1, win_noActivate=1, com_showFPS=1,
                         com_showLightCount=1, net_clientServerTimeout=240, net_serverClientTimeout=240)
+    if getattr(args, "landing", False):
+        settings.update(com_showFPS=1, com_showLightCount=1)
     if getattr(args, "academy_stores", False):
         settings.update(win_noActivate=1, com_showFPS=1, com_showLightCount=1)
     if getattr(args, "academy_pickup", False) and role != "compile":
@@ -484,6 +486,41 @@ def check_input_rejection(authority, local):
     if any(m[3] != "0" for m in re.findall(movement, authority) if int(frame) <= int(m[0]) < int(accepted[0][0])):
         raise RuntimeError("Rejected jump ran on authority")
     print("Denied", rejected, "predicted", first, "restored", reserves[-1], "retry", second, "server", accepted)
+
+
+def check_landing(trace):
+    data = trace.read_text(errors="replace")
+    movement = {int(frame) * 16: (int(up), float(z)) for frame, up, z in re.findall(
+        r"JKX_MOVE client=0 life=\d+ frame=(\d+) replay=0 up=(-?\d+) z=(-?[\d.]+)", data)}
+    gait = {int(t): (int(ground), legs.upper()) for t, ground, legs in re.findall(
+        r"JKX_GAIT slot=0 time=(\d+) .*?ground=(\d) .*?legs=(\w+)", data)}
+    launches = [t for t, (up, _) in movement.items() if up > 0 and movement.get(t - 16, (0,))[0] <= 0]
+    if len(launches) != 2:
+        raise RuntimeError(f"Expected two jump presses on {trace}, got {launches}")
+    contacts = []
+    for i, t in enumerate(launches):
+        floor = movement[t - 16][1]
+        contact = next((now for now, (ground, _) in gait.items()
+                        if now > t and ground and gait.get(now - 16, (1,))[0] == 0), None)
+        if not contact or contact >= t + 1800:
+            raise RuntimeError(f"Missing landing after {t} on {trace}")
+        height = max(z for now, (_, z) in movement.items() if t <= now <= contact) - floor
+        if height <= 0 or (height >= 64) != bool(i):
+            raise RuntimeError(f"Unexpected jump clearance {height} on {trace} after {t}")
+        contacts.append(contact)
+        print(trace.parents[2].name, "takeoff", t, "height", round(height, 2), "touchdown", contact)
+    # Both titles use TIMER_LAND = 130. At 16 ms ticks the last held
+    # sample is +128, and ordinary locomotion must resume at +144.
+    expected = list(range(contacts[1], contacts[1] + 130, 16))
+    samples = [(int(t), int(start), clip, legs.upper(), torso.upper()) for t, start, clip, legs, torso in re.findall(
+        r"JKX_AIR slot=0 time=(\d+) start=(\d+) request=(BOTH_LAND\w+) legs=(\w+) torso=(\w+)", data)
+        if int(t) >= launches[0]]
+    if samples != [(t, contacts[1], "BOTH_LAND1", "BOTH_LAND1", "TORSO_WEAPONIDLE2") for t in expected]:
+        raise RuntimeError(f"Incorrect landing hold or torso at {contacts} on {trace}: {samples}")
+    actual = [t for t, (_, legs) in gait.items() if t >= launches[0] and legs.startswith("BOTH_LAND")]
+    if actual != expected or gait.get(expected[-1] + 16) != (1, "BOTH_STAND1"):
+        raise RuntimeError(f"Landing recovery at {contacts} on {trace}: {actual}, {gait.get(expected[-1] + 16)}")
+    return contacts
 
 
 def check_jump(log, slot):
@@ -2520,6 +2557,13 @@ def run(args):
                 if args.acrobatics.startswith("run"):
                     commands += ["set in_movementProbe _moveUp", "waitMsec 100", 'set in_movementProbe ""']
                 (game / "actions.cfg").write_text("\n".join(commands + ["waitMsec 1600", "echo PREDICT_END", ""]))
+            if args.landing:
+                # A shallow hop and a clear descent without directional flips,
+                # using the stock pistol to observe an independent torso.
+                (game / "actions.cfg").write_text(
+                    "waitMsec 2000\necho PREDICT_START\n_impulse0\nwaitMsec 1600\n"
+                    'set in_movementProbe _moveUp\nwaitMsec 16\nset in_movementProbe ""\nwaitMsec 1500\n'
+                    'set in_movementProbe _moveUp\nwaitMsec 320\nset in_movementProbe ""\nwaitMsec 2200\necho PREDICT_END\n')
             if args.flips:
                 commands = ["waitMsec 2000", "echo PREDICT_START", "_impulse1", "waitMsec 1500"]
                 directions = ("_moveLeft", "_moveRight", "_forward", "_back,_moveRight") if i == args.clients else ()
@@ -3575,12 +3619,19 @@ def run(args):
                     if [(clip, int(ms)) for clip, ms in durations] != [(clip, holds[clip]) for clip in expected]:
                         raise RuntimeError(f"Incorrect nominal acrobatic holds on {trace}: {durations}")
                 poses = re.findall(r"JKX_AIR slot=0 time=\d+ start=(\d+) request=(\w+) legs=(\w+) torso=(\w+)", data)
+                # Landing is a separate legs-only decision checked by --landing.
+                poses = [row for row in poses if not row[1].startswith("BOTH_LAND")]
                 observed = list(dict.fromkeys((start, clip) for start, clip, legs, torso in poses
                                               if legs.upper() == clip and torso.upper() == clip))
                 print(trace.parents[2].name, observed, "samples", len(poses))
                 if [clip for _, clip in observed] != expected:
                     raise RuntimeError(f"Incorrect acrobatics on {trace}: {poses[:2]}")
                 check_jump(trace, 0)
+            return
+        if args.landing:
+            contacts = check_landing(log), check_landing(path)
+            if contacts[0] != contacts[1]:
+                raise RuntimeError(f"Authority and predicted landings diverged: {contacts}")
             return
         if args.flips:
             slot = args.clients - 1
@@ -3591,6 +3642,8 @@ def run(args):
             for trace in traces:
                 data = trace.read_text(errors="replace")
                 poses = re.findall(rf"JKX_AIR slot={slot} time=\d+ start=(\d+) request=(\w+) legs=(\w+) torso=(\w+)", data)
+                # Landing is a separate legs-only decision checked by --landing.
+                poses = [row for row in poses if not row[1].startswith("BOTH_LAND")]
                 observed = list(dict.fromkeys((start, clip) for start, clip, legs, torso in poses
                                               if legs.upper() == clip and torso.upper() == clip))
                 print(trace.parents[2].name, observed, "samples", len(poses))
@@ -4277,6 +4330,7 @@ if __name__ == "__main__":
     scenario.add_argument("--reject-input", action="store_true")
     scenario.add_argument("--reject", action="store_true")
     scenario.add_argument("--acrobatics", choices=("back", "front", "left", "right", "runleft", "runright"))
+    scenario.add_argument("--landing", action="store_true", help="Check shallow and ordinary landing channels in Pit")
     scenario.add_argument("--flips", action="store_true")
     scenario.add_argument("--expiry", type=int, choices=(1, 2, 3))
     scenario.add_argument("--mobility", type=int, choices=(1, 2, 3))
@@ -4408,11 +4462,13 @@ if __name__ == "__main__":
         if not args.lightning:
             parser.error("--melee-lightning requires --lightning")
         args.academy_contact = True
+    if args.landing and (args.clients != 1 or args.hud or args.latency or args.jitter or args.drop):
+        parser.error("--landing requires a single unimpaired local client without HUD capture")
     if args.academy_contact and args.lightning and args.academy_spawn:
         parser.error("Academy Lightning needs the dedicated contact arena without --academy-spawn")
     if args.academy_contact and not (args.reconnect or args.contact or args.idle_blade or args.trick or args.bacta or args.binoculars
-                                     or args.recovery or args.grip or args.lightning or args.acrobatics):
-        parser.error("--academy-contact requires --reconnect, --contact, --idle-blade, --trick, --bacta, --recovery, --grip, --lightning, --acrobatics or --binoculars")
+                                     or args.recovery or args.grip or args.lightning or args.acrobatics or args.landing):
+        parser.error("--academy-contact requires --reconnect, --contact, --idle-blade, --trick, --bacta, --recovery, --grip, --lightning, --acrobatics, --landing or --binoculars")
     if (args.academy_teams or args.academy_combat) and not args.academy_spawn:
         parser.error("--academy-teams and --academy-combat require --academy-spawn")
     if args.style_travel:

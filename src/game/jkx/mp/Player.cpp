@@ -1012,25 +1012,59 @@ const char *jkxMultiplayerPlayer::JumpPose( int &start, bool &legsOnly, int &ble
 	}
 	const idPhysics_Player &physics = *static_cast<idPhysics_Player *>( GetPlayerPhysics( ) );
 	if ( physics.HasWalkableSupport( ) ) {
-		// Only retain a pose which actually owned the legs before touchdown.
-		if ( !jumpPose.Land( gameLocal.time, GetGameTitle( ) == jkx::GAME_JK3 ) ||
-			 idStr::Icmp( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ),
-						  jkx::JumpClip( jumpPose.move ) ) ) {
-			jumpPose = jkx::jumpPoseMP_t( );
+		const bool	academy = GetGameTitle( ) == jkx::GAME_JK3;
+		const char *current = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
+		if ( jumpPose.landing != jkx::landingMP_t::None ) {
+			if ( gameLocal.time < jumpPose.start || gameLocal.time >= jumpPose.until ||
+				 idStr::Icmp( current, jkx::LandingClipMP( jumpPose.landing ) ) ) {
+				jumpPose = jkx::jumpPoseMP_t( );
+				return NULL;
+			}
+		} else if ( jumpPose.Active( gameLocal.time ) && jkx::SpecialJumpMP( jumpPose.move, academy ) ) {
+			// Only retain a pose which actually owned the legs before touchdown.
+			if ( idStr::Icmp( current, jkx::JumpClip( jumpPose.move ) ) || !jumpPose.Land( gameLocal.time, academy ) ) {
+				jumpPose = jkx::jumpPoseMP_t( );
+				return NULL;
+			}
+		} else if ( jumpPose.airborne ) {
+			bool special = false;
+			if ( weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
+				const jkx::saberMoveName_t move = static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( ).Current( );
+				special							= academy ? jkx::SaberInSpecialJK3MP( move )
+														  : move >= jkx::LS_A_BACKSTAB && move <= jkx::LS_A_FLIP_SLASH;
+			}
+			const bool			   force	= academy && jumpPose.move >= jkx::jumpMove_t::ForceForward &&
+											  jumpPose.move <= jkx::jumpMove_t::ForceLeft &&
+											  !idStr::Icmp( current, jkx::JumpClip( jumpPose.move ) );
+			const jkx::landingMP_t landing	= jkx::LandingMP( academy, force ? jumpPose.move : jkx::jumpMove_t::None,
+															  jumpPose.inAirAnim, jumpPose.backwards, special );
+			const char			  *clip		= jkx::LandingClipMP( landing );
+			const int			   duration = clip ? jkx::NominalAnimLength( animator, animator.GetAnim( clip ) ) : 0;
+			if ( !jumpPose.BeginLanding( gameLocal.time, landing, duration, force, special ) ) {
+				jumpPose = jkx::jumpPoseMP_t( );
+				return NULL;
+			}
+		} else {
 			return NULL;
+		}
+		if ( jumpPose.landing != jkx::landingMP_t::None ) {
+			start	 = jumpPose.start;
+			legsOnly = jumpPose.legsOnly;
+			blend	 = 0;
+			return jkx::LandingClipMP( jumpPose.landing );
 		}
 	} else {
 		bool clearBelow = false;
-		// PM_GroundTraceMissed does not treat an ordinary stair descent as
-		// free fall. Only the wall-run landing timer consumes this probe here.
-		if ( ( jumpPose.landed || !jumpPose.inAirAnim ) && ( predicted.jumpMove == jkx::jumpMove_t::WallRunLeft ||
-															 predicted.jumpMove == jkx::jumpMove_t::WallRunRight ) ) {
+		// PM_GroundTraceMissed probes until there is a real drop, so an
+		// ordinary stair descent never manufactures a landing hold.
+		if ( !jumpPose.airborne || !jumpPose.inAirAnim ) {
 			trace_t floor;
 			physics.ClipTranslation( floor, physics.GetGravityNormal( ) * 64.0f, NULL );
 			clearBelow = floor.fraction >= 1.0f;
 		}
 		const int duration = JumpMoveLengthMP( *GetAnimator( ), predicted.jumpMove );
-		jumpPose.Airborne( predicted.jumpMove, predicted.jumpMoveTime, duration, predicted.jumpLegsOnly, clearBelow );
+		jumpPose.Airborne( predicted.jumpMove, predicted.jumpMoveTime, duration, predicted.jumpLegsOnly, clearBelow,
+						   predicted.jumping && usercmd.forwardmove < 0 );
 		if ( !jumpPose.Active( gameLocal.time ) ) {
 			return NULL;
 		}

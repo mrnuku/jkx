@@ -46,6 +46,41 @@ constexpr bool SpecialJumpMP( jumpMove_t move, bool academy ) {
 		   ( academy && ( move == jumpMove_t::StopLeft || move == jumpMove_t::StopRight ) );
 }
 
+enum class landingMP_t {
+	None,
+	Forward,
+	Backward,
+	Left,
+	Right
+};
+
+// Academy PM_CrashLand checks the current Force-jump legs before the
+// ordinary inAirAnim gate. Outcast uses the takeoff direction instead.
+constexpr landingMP_t LandingMP( bool academy, jumpMove_t legs, bool inAirAnim, bool backwards, bool saberSpecial ) {
+	if ( academy && legs >= jumpMove_t::ForceForward && legs <= jumpMove_t::ForceLeft ) {
+		return legs == jumpMove_t::ForceLeft	? landingMP_t::Left
+			   : legs == jumpMove_t::ForceRight ? landingMP_t::Right
+			   : legs == jumpMove_t::ForceBack	? landingMP_t::Backward
+												: landingMP_t::Forward;
+	}
+	return !inAirAnim || saberSpecial ? landingMP_t::None : backwards ? landingMP_t::Backward : landingMP_t::Forward;
+}
+
+inline const char *LandingClipMP( landingMP_t landing ) {
+	switch ( landing ) {
+		case landingMP_t::Forward:
+			return "BOTH_LAND1";
+		case landingMP_t::Backward:
+			return "BOTH_LANDBACK1";
+		case landingMP_t::Left:
+			return "BOTH_LANDLEFT1";
+		case landingMP_t::Right:
+			return "BOTH_LANDRIGHT1";
+		default:
+			return nullptr;
+	}
+}
+
 // Animation ownership only. Touchdown clears movement prediction immediately,
 // but PM_ForceLegsAnim cannot replace a live special jump with a normal landing.
 struct jumpPoseMP_t {
@@ -55,21 +90,43 @@ struct jumpPoseMP_t {
 	bool	   legsOnly	 = false;
 	bool	   inAirAnim = false;
 	bool	   landed	 = false;
+	bool		airborne  = false;
+	bool		backwards = false;
+	landingMP_t landing	  = landingMP_t::None;
 
 	bool Active( int now ) const {
 		return move != jumpMove_t::None && start <= now && now < until;
 	}
 
-	void Airborne( jumpMove_t request, int time, int duration, bool legs, bool clearBelow ) {
-		if ( landed ) {
+	void Airborne( jumpMove_t request, int time, int duration, bool legs, bool clearBelow, bool back = false ) {
+		if ( !airborne ) {
+			backwards = back;
 			inAirAnim = false;
 		}
+		airborne  = true;
+		landing	  = landingMP_t::None;
 		landed	  = false;
 		inAirAnim = inAirAnim || clearBelow;
 		move	  = request;
 		start	  = time;
 		until	  = time + duration;
 		legsOnly  = legs;
+	}
+
+	bool BeginLanding( int now, landingMP_t request, int duration, bool both, bool saberSpecial ) {
+		if ( !airborne || request == landingMP_t::None || duration <= 0 ) {
+			return false;
+		}
+		// PM_CrashLand writes TIMER_LAND after the initial Force hold only
+		// if the descent passed the clearance test and no special owns it.
+		landing	 = request;
+		move	 = jumpMove_t::None;
+		airborne = false;
+		landed	 = true;
+		legsOnly = !both;
+		start	 = now;
+		until	 = now + ( inAirAnim && !saberSpecial ? 130 : duration );
+		return true;
 	}
 
 	bool Land( int now, bool academy ) {
@@ -82,6 +139,7 @@ struct jumpPoseMP_t {
 		if ( !landed && inAirAnim && ( move == jumpMove_t::WallRunLeft || move == jumpMove_t::WallRunRight ) ) {
 			until = now + 130;
 		}
+		airborne = false;
 		landed = true;
 		return true;
 	}
