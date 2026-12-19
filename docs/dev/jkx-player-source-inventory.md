@@ -2018,3 +2018,9 @@ The resolver found LS_KICK_F_AIR only at its declaration. Move data from 25cef6c
 Staged 5FFD651BA177 on Pit2 accepted BOTH_GESTURE1 at 3472 ms. Repeating the request retained both deadlines at 9972 ms, and Kyle returned to BOTH_STAND2 by 10016 ms. Victory left the saber stance. The native importer verified one victory sample without changing the existing step bank. Two refreshes retained 490 identical declaration hashes.
 
 On Pit the initial pistol assertion sampled at +4496 simulation milliseconds after 5850 real milliseconds, before the +5008 ms start. The fixture samples later and retains its original start and duration assertions. The repeat started both saber and Bryar variations at +5008 ms. Crouch broke the first pose without shortening the cooldown. The pistol variation ran from 28272 to 35722 and had returned to separate ready tracks by 38208. Academy MP voice staging verified 368 numbered cues across 38 voices, 657 distinct samples, 138 meshes and all 43 bot declarations. This establishes asset coverage separately from live Duel playback.
+
+### Academy idle timing
+
+Yavin1b on 5FFD651BA177 selected the long saber variation at 26176 ms. Crouch interrupted it and the player returned to standing without an early restart. The pistol variation started at 42960 ms, 5008 ms after the last first-person sample. Both tracks ended at 50410 ms and normal equipment posture resumed. The same strict threshold and channel rules passed the Outcast fixture.
+
+Academy MP `--idle-variation` on 5FFD651BA177 passed with a server and two clients. The server selected BOTH_STAND1IDLE1 at 56944 ms, 5008 ms after the final crouched command. Both peers rendered the original start at 57024 ms. Crouch at 58096 ms interrupted the pose with the observer's final sample at 58144 ms. The largest player baseline used 3171 of 4096 bits.
