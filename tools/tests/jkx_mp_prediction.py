@@ -2223,15 +2223,18 @@ def listen_defer(args):
     game.mkdir(exist_ok=True, parents=True)
     change = game / "listen_change.cfg"
     release = game / "listen_release.cfg"
+    setup = game / "listen_setup.cfg"
     jobs = []
     try:
         for gate in (change, release):
             gate.write_text(f"waitMsec 250\nexec {gate.name}\n")
+        # Keep the listen host under Q4's 64 startup command limit.
+        rules = dict(si_pure=0, si_maxPlayers=4, si_countDown=4, si_warmup=0, si_timeLimit=0,
+                     g_mapRotation=0, g_mapQueue=0, g_mapPick=0, bot_enable=1, bot_pause=1, bot_minPlayers=0)
+        setup.write_text("".join(f"set {key} {value}\n" for key, value in rules.items())
+                         + f"spawnServer {arena}\nexec {change.name}\n")
         host, log = launch(args, "client1", dict(settings, net_port=28990, net_serverDedicated=0,
-                           si_pure=0, si_maxPlayers=4, si_countDown=4, si_warmup=0, si_timeLimit=0,
-                           g_mapRotation=0, g_mapQueue=0, g_mapPick=0, model="kyle", ui_name="host",
-                           bot_enable=1, bot_pause=1, bot_minPlayers=0),
-                           ["+spawnServer", arena, "+exec", change.name])
+                           model="kyle", ui_name="host"), ["+exec", setup.name])
         jobs.append(host)
         wait(host, log, "Server spawned on port 28990", timeout=420)
         peer, path = launch(args, "client2", dict(settings, net_port=28991, ui_name="observer",
@@ -2268,7 +2271,7 @@ def listen_defer(args):
             if job.poll() is None:
                 job.terminate()
                 job.wait(timeout=10)
-        for gate in (change, release):
+        for gate in (change, release, setup):
             gate.unlink(missing_ok=True)
             gate.with_suffix(".tmp").unlink(missing_ok=True)
 
