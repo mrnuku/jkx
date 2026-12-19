@@ -545,6 +545,51 @@ static_assert( jkx::LimitDeploymentsJK3( 2, false ) );
 #include "src/game/jkx/jk2mp/ForcePowers.h"
 #include "src/game/jkx/jk3mp/Telepathy.h"
 #include "src/game/jkx/mp/Seeing.h"
+#include "src/game/jkx/mp/DeathPose.h"
+
+constexpr bool TestDeathPoses( ) {
+	jkx::deathPose_t pending;
+	pending.Queue( 2, 2, 26, 10 );
+	pending.Queue( 2, 2, 0, 10 );
+	if ( pending.Consume( 2, true ) ) {
+		return false;
+	}
+	pending.Queue( 2, 2, 25, 30 );
+	if ( pending.Consume( 2, false ) || pending.Consume( 2, true ) != 25 || pending.time != 30 ) {
+		return false;
+	}
+	pending.Queue( 2, 2, 7, 40 );
+	if ( pending.Consume( 2, true ) || pending.Consume( 3, true ) ) {
+		return false;
+	}
+	pending.Queue( 3, 2, 8, 50 );
+	pending.Queue( 3, 4, 1, 60 );
+	if ( pending.Consume( 3, true ) || pending.Consume( 4, true ) != 1 ) {
+		return false;
+	}
+	int		  draws = 0;
+	const int pose	= jkx::PickDeathPoseJK3MP(
+		[ &draws ]( int maximum ) {
+			return ++draws == 1 ? 2 : maximum;
+		},
+		[]( int number ) {
+			return number == 25;
+		} );
+	if ( draws != 2 || pose != 25 ) {
+		return false;
+	}
+	draws			 = 0;
+	const int absent = jkx::PickDeathPoseJK3MP(
+		[ &draws ]( int maximum ) {
+			return ++draws == 1000 ? maximum : 1;
+		},
+		[]( int number ) {
+			return number == 25;
+		} );
+	return !absent && draws == 1000;
+}
+
+static_assert( TestDeathPoses( ) );
 
 constexpr bool TestAcademySeeing( ) {
 	int energy = 20;

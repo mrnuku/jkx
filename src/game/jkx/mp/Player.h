@@ -1,5 +1,6 @@
 #pragma once
 #include "BoltPrediction.h"
+#include "DeathPose.h"
 #include "../jk3mp/PowerDuel.h"
 #include "ForcePowers.h"
 #include "Holdable.h"
@@ -86,6 +87,7 @@ public:
 	jkxBoltPrediction predictedBolts;
 	void Present( ) override;
 	void SpawnToPoint( const idVec3 &origin, const idAngles &angles ) override;
+	void Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 	void SaberClash( const idVec3 &point );
 	void StartFallingToDeath( );
 	void Event_FallingToDeath( );
@@ -323,9 +325,13 @@ private:
 	enum {
 		EVENT_SABER_CLASH = idPlayer::EVENT_MAXEVENTS,
 		EVENT_SENTRY_EXPLOSION,
-		EVENT_DUEL_TEAM
+		EVENT_DUEL_TEAM,
+		EVENT_DEATH_POSE
 	};
 
+	jkx::deathPose_t deathPose;
+	int DeathAnimation( int pose ) const;
+	void PresentDeathPose( );
 	void SentryExplosion( int spawnId, const idVec3 &origin );
 	int										   lastSentryExplosion = -1;
 	int										   lastClashTime	= -1;
