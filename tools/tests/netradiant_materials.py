@@ -2,10 +2,33 @@
 
 from pathlib import Path
 import sys
+import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "jkx"))
-from netradiant import FLARE, SURFACE, VOLUME, editor_flare, editor_surface, editor_volume
+from netradiant import FLARE, ROOT, SURFACE, VOLUME, editor_flare, editor_surface, editor_volume, write_game_profile
+
+
+class GameProfileTest(unittest.TestCase):
+    def test_create_and_refresh(self):
+        scratch = ROOT / ".tmp"
+        scratch.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=scratch) as work:
+            packs = Path(work)
+            games = packs / "games"
+            games.mkdir()
+            source = games / "q4.game"
+            source.write_text('<game name="Quake 4"/>', encoding="utf-8")
+            write_game_profile(packs)
+            target = games / "jkx.game"
+            self.assertEqual(ET.parse(target).getroot().get("engine_win32"), "jkx.exe")
+            target.write_text('<game custom="keep" engine_win32="old.exe"/>', encoding="utf-8")
+            write_game_profile(packs, refresh=True)
+            entry = ET.parse(target).getroot()
+            self.assertEqual(entry.get("custom"), "keep")
+            self.assertEqual(entry.get("engine_win32"), "jkx.exe")
+            self.assertEqual(ET.parse(source).getroot().get("name"), "Quake 4")
 
 
 class MaterialTest(unittest.TestCase):

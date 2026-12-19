@@ -12,6 +12,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 from launch_play import DEFAULT_Q4, ROOT
+from jkx_runtime import WINDOWS_CLIENT
 
 
 TAG = "20260114"
@@ -151,6 +152,16 @@ def editor_materials(editor, game, retail):
     return root
 
 
+def write_game_profile(packs: Path, *, refresh: bool = False) -> None:
+    target = packs / "games/jkx.game"
+    game = ET.parse(target if refresh else packs / "games/q4.game")
+    game.getroot().attrib.update(
+        name="JKX", basegame="jkx", basegamename="JKX", prefix=".jkx",
+        engine_win32=WINDOWS_CLIENT, enginepath_win32=INSTALL.as_posix() + "/",
+    )
+    game.write(target, encoding="utf-8", xml_declaration=True)
+
+
 def install():
     archive = ROOT / ".tmp" / ARCHIVE
     archive.parent.mkdir(parents=True, exist_ok=True)
@@ -167,12 +178,7 @@ def install():
         release.extractall(EDITOR)
     shutil.copy2(importer, EDITOR / importer.name)
     packs = EDITOR / "gamepacks"
-    game = ET.parse(packs / "games/q4.game")
-    game.getroot().attrib.update(
-        name="JKX (openQ4)", basegame="jkx", basegamename="JKX", prefix=".jkx",
-        engine_win32="openQ4-client_x64.exe", enginepath_win32=INSTALL.as_posix() + "/",
-    )
-    game.write(packs / "games/jkx.game", encoding="utf-8", xml_declaration=True)
+    write_game_profile(packs)
     profile = packs / "jkx.game"
     (profile / "jkx").mkdir(parents=True, exist_ok=True)
     shutil.copyfile(packs / "q4.game/default_build_menu.xml", profile / "default_build_menu.xml")
@@ -203,8 +209,10 @@ def command(q4, map_file):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--install", action="store_true", help="stage the Windows editor, JKX profile and launcher")
-    parser.add_argument("--debug", action="store_true", help="run the editor under GDB and print the stack on a stop")
+    actions = parser.add_mutually_exclusive_group()
+    actions.add_argument("--install", action="store_true", help="stage the Windows editor, JKX profile and launcher")
+    actions.add_argument("--refresh-profile", action="store_true", help="update the existing JKX game entry in place")
+    actions.add_argument("--debug", action="store_true", help="run the editor under GDB and print the stack on a stop")
     parser.add_argument("--q4", type=Path, default=DEFAULT_Q4, help="retail Quake 4 directory")
     parser.add_argument("map", type=Path, nargs="?", help="optional .map to open")
     args = parser.parse_args()
@@ -212,6 +220,8 @@ if __name__ == "__main__":
         parser.error("this launcher uses the Windows x64 distribution")
     if args.install:
         install()
+    elif args.refresh_profile:
+        write_game_profile(EDITOR / "gamepacks", refresh=True)
     elif args.debug:
         debugger_bin = ROOT / ".tmp/netradiant-build/deps/mingw64/bin"
         msys_bin = Path(os.environ.get("MINGW_PREFIX", "C:/msys64/mingw64")) / "bin"
