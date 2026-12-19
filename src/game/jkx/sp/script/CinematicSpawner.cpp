@@ -3,9 +3,15 @@
 #include "../../../Projectile.h"
 #include "../../../vehicle/VehicleStatic.h"
 #include "CinematicSpawner.h"
+#include "../../GameTitle.h"
+#include "../../ai/NPC.h"
+#include "../Spawn.h"
+
+const idEventDef EV_NPCSpawnAttempt( "<jkxNPCSpawnAttempt>", "s" );
 
 CLASS_DECLARATION( idTarget, jkxCinematicSpawner )
 EVENT( EV_Activate, jkxCinematicSpawner::Event_Activate )
+EVENT( EV_NPCSpawnAttempt, jkxCinematicSpawner::Event_SpawnAttempt )
 END_CLASS
 
 void jkxCinematicSpawner::Spawn( ) {
@@ -31,7 +37,92 @@ void jkxCinematicSpawner::Restore( idRestoreGame *savefile ) {
 	savefile->ReadBool( spawned );
 }
 
+static bool ShySpawnVisible( const idVec3 &source ) {
+	idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( !player ) {
+		return false;
+	}
+	const idVec3 waist = player->GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 24 );
+	if ( jkx::ShySpawnTooClose( ( source - waist ).LengthSqr( ) ) ) {
+		return true;
+	}
+	idVec3 eyes;
+	idVec3 forward = player->viewAngles.ToForward( );
+	jk2::ActorSightPose( *player, eyes, &forward, true );
+	const idAngles direction = ( source - eyes ).ToAngles( );
+	const idAngles facing	 = forward.ToAngles( );
+	if ( !jkx::ShySpawnInView( idMath::AngleDelta( direction.yaw, facing.yaw ),
+							   idMath::AngleDelta( direction.pitch, facing.pitch ) ) ) {
+		return false;
+	}
+	// G_ClearLOS looks through up to three authored glass brushes.
+	idEntity *ignore = player;
+	for ( int i = 0; i <= 3; ++i ) {
+		trace_t trace;
+		gameLocal.TracePoint( player, trace, eyes, source, MASK_OPAQUE, ignore );
+		if ( trace.fraction == 1.0f ) {
+			return true;
+		}
+		ignore = gameLocal.GetTraceEntity( trace );
+		if ( !ignore || !ignore->spawnArgs.GetBool( "breakable_glass" ) ) {
+			break;
+		}
+		eyes = trace.endpos;
+	}
+	return false;
+}
+
+static bool SafeSpawnBlockedJK3( const idEntity &spot, const idVec3 &source ) {
+	idEntity *nearby[ MAX_GENTITIES ];
+	const int count =
+		gameLocal.EntitiesTouchingBounds( &spot, idBounds( source ).Expand( 64 ), MASK_ALL, nearby, MAX_GENTITIES );
+	// Raven's query stopped after the first four candidates, before filtering.
+	for ( int i = 0; i < Min( count, 4 ); ++i ) {
+		const idEntity *other = nearby[ i ];
+		if ( other == &spot ) {
+			continue;
+		}
+		idVec3 point = other->GetPhysics( )->GetOrigin( );
+		if ( other->IsType( idActor::Type ) ) {
+			point.z += 24.0f;
+		}
+		if ( jkx::BlocksSafeSpawn( ( point - source ).LengthSqr( ), other->IsType( idAI::Type ), other->health ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static jkx::gameTitle_t SpawnTitle( const idDict &args, const idDict *definition ) {
+	const char *title = args.GetString( "title", definition ? definition->GetString( "title" ) : "" );
+	return jkx::EffectiveTitle( gameLocal.gameTitle, jkx::ParseGameTitle( title ) );
+}
+
 void jkxCinematicSpawner::Event_Activate( idEntity *activator ) {
+	if ( spawned || !gameLocal.world || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ||
+		 EventIsPosted( &EV_NPCSpawnAttempt ) ) {
+		return;
+	}
+	const float delay = spawnArgs.GetFloat( "delay" );
+	const float wait  = spawnArgs.GetFloat( "wait" );
+	if ( !( delay >= 0 && delay <= 600 && wait >= -600 && wait <= 600 ) ) {
+		gameLocal.Warning( "JKX actor spawner '%s' has invalid timing", GetName( ) );
+		return;
+	}
+	if ( !spawnArgs.GetBool( "spawn_on_start" ) && delay > 0 ) {
+		const idDict *definition = gameLocal.FindEntityDefDict( spawnArgs.GetString( "def_spawn_actor" ), false );
+		const jkx::gameVariant_t variant =
+			jkx::GameVariant( SpawnTitle( spawnArgs, definition ), gameLocal.isMultiplayer );
+		const int time = jkx::SpawnDelayTime( variant, delay );
+		if ( time > 0 ) {
+			PostEventMS( &EV_NPCSpawnAttempt, time, "" );
+			return;
+		}
+	}
+	Event_SpawnAttempt( "" );
+}
+
+void jkxCinematicSpawner::Event_SpawnAttempt( const char *selected ) {
 	if ( spawned || gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		return;
 	}
@@ -57,10 +148,43 @@ void jkxCinematicSpawner::Event_Activate( idEntity *activator ) {
 	idDict		  args;
 	const idDict *definition = gameLocal.FindEntityDefDict( actorDef, false );
 	const int	  variants	 = definition != NULL ? definition->GetInt( "spawn_variants" ) : 0;
-	if ( variants > 0 ) {
+	const jkx::gameTitle_t	 actorTitle = SpawnTitle( spawnArgs, definition );
+	const jkx::gameVariant_t variant	= jkx::GameVariant( actorTitle, gameLocal.isMultiplayer );
+	const bool				 authored	= spawnArgs.FindKey( "source_spawnflags" ) != NULL;
+	const int  flags = authored ? spawnArgs.GetInt( "source_spawnflags" ) : spawnArgs.GetInt( "spawnflags" );
+	const bool safe	 = jkx::SafeSpawn( variant, flags );
+	const bool shy	 = jkx::ShySpawn( flags, spawnArgs.GetBool( "spawn_on_start" ) );
+	if ( !*selected && ( shy || safe ) ) {
+		const idVec3 origin = GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 24 );
+		if ( ( shy && ShySpawnVisible( origin ) ) || ( safe && SafeSpawnBlockedJK3( *this, origin ) ) ) {
+			// Only SHY leaves a periodic think scheduled. An unsafe ordinary
+			// Academy use declines without consuming the spawner.
+			if ( shy ) {
+				PostEventMS( &EV_NPCSpawnAttempt, 1000, "" );
+			}
+			return;
+		}
+	}
+	if ( spawnArgs.FindKey( "title" ) ) {
+		args.Set( "title", jkx::GameTitleName( actorTitle ) );
+	}
+	if ( authored || flags ) {
+		args.SetInt( "spawnflags", flags );
+	}
+	if ( safe ) {
+		args.SetBool( "no_groups", true );
+	}
+	// The pending native event carries the selected model through save/load.
+	// Retrying NPC_Begin must not re-roll the variant or repeat the initial delay.
+	if ( *selected ) {
+		args.Set( "classname", selected );
+	} else if ( variants > 0 ) {
 		args.Set( "classname", va( "%s_%d", actorDef, gameLocal.random.RandomInt( variants ) + 1 ) );
 	} else {
 		args.Set( "classname", actorDef );
+	}
+	if ( variants > 0 ) {
+		definition = gameLocal.FindEntityDefDict( args.GetString( "classname" ), false );
 	}
 	const char *const behaviorKeys[] = { "awakescript", "lostenemyscript", "fleescript", "paintarget",
 										 "source_target3" };
@@ -128,6 +252,30 @@ void jkxCinematicSpawner::Event_Activate( idEntity *activator ) {
 			}
 		}
 	}
+	// Earlier cinematic exports lacked the NOTSOLID bit. Their presentation
+	// spawners keep the original activation order until re-exported with flags.
+	const bool checkBody = combatSpawn || authored || spawnArgs.FindKey( "spawnflags" );
+	if ( checkBody && jkx::CheckSpawnBody( variant, flags, !idStr::Icmp( actorDef, "nullDriver" ) ) ) {
+		idBounds bounds( idVec3( -16, -16, 0 ), idVec3( 16, 16, 64 ) );
+		if ( definition != NULL ) {
+			definition->GetVector( "mins", "-16 -16 0", bounds[ 0 ] );
+			definition->GetVector( "maxs", "16 16 64", bounds[ 1 ] );
+		}
+		if ( jkx::SpawnOccupied( *this, bounds.Translate( feet ), this ) ) {
+			const int retry = jkx::SpawnRetryTime( spawnArgs.GetFloat( "wait" ) );
+			if ( retry < 0 ) {
+				spawned = true;
+				PostEventMS( &EV_Remove, 100 );
+				const char *failure = spawnArgs.GetString( "source_target3" );
+				if ( *failure ) {
+					ActivateNamedTargets( failure, GetName( ), this );
+				}
+			} else {
+				PostEventMS( &EV_NPCSpawnAttempt, retry, args.GetString( "classname" ) );
+			}
+			return;
+		}
+	}
 	args.SetVector( "origin", feet );
 	args.SetFloat( "angle", spawnArgs.GetFloat( "angle" ) );
 	idEntity *actor = NULL;
@@ -137,6 +285,11 @@ void jkxCinematicSpawner::Event_Activate( idEntity *activator ) {
 			actor->PostEventMS( &EV_Remove, 0 );
 		}
 		return;
+	}
+	if ( flags & 64 ) {
+		idPhysics *physics = actor->GetPhysics( );
+		physics->SetContents( 0 );
+		physics->SetClipMask( physics->GetClipMask( ) & ~CONTENTS_BODY );
 	}
 	spawned = true;
 	// A one-shot spawner retires its dispatch alias. Cinematic actors inherit it above.

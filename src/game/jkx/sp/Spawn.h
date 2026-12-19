@@ -1,6 +1,58 @@
 #pragma once
 
+#include "../GameVariant.h"
+
+class idEntity;
+class idBounds;
+
 namespace jkx {
+bool SpawnOccupied( const idEntity &spot, const idBounds &bounds, const idEntity *ignore );
+
+constexpr bool ShySpawn( int flags, bool onStart ) {
+	// SP_NPC_spawner goes directly to NPC_Spawn_Go during map initialization.
+	return !onStart && ( flags & 2048 ) != 0;
+}
+
+constexpr bool ShySpawnInView( float yaw, float pitch ) {
+	return yaw >= -80 && yaw <= 80 && pitch >= -64 && pitch <= 64;
+}
+
+constexpr bool ShySpawnTooClose( float distanceSquared ) {
+	return distanceSquared <= 128 * 128;
+}
+
+constexpr bool SafeSpawn( gameVariant_t variant, int flags ) {
+	return variant == gameVariant_t::JK3SP && ( flags & 4096 ) != 0;
+}
+
+constexpr bool BlocksSafeSpawn( float distanceSquared, bool npc, int health ) {
+	// NPC_SafeSpawn exempts NPCs with exactly zero health, not all dead bodies.
+	return !( npc && health == 0 ) && distanceSquared < 64 * 64;
+}
+
+constexpr bool CheckSpawnBody( gameVariant_t variant, int flags, bool nullDriver ) {
+	return !( flags & 64 ) && !( variant == gameVariant_t::JK3SP && nullDriver );
+}
+
+constexpr int SpawnDelayTime( gameVariant_t variant, float seconds ) {
+	// JK2 g_spawn reads delay through F_INT. Academy's SP_NPC_spawner
+	// reads the original float and rounds up to the next millisecond.
+	if ( variant == gameVariant_t::JK2SP ) {
+		return int( seconds ) * 1000;
+	}
+	const float milliseconds = seconds * 1000.0f;
+	return int( milliseconds ) + int( milliseconds > float( int( milliseconds ) ) );
+}
+
+constexpr int SpawnRetryTime( float seconds ) {
+	if ( seconds <= 0 ) {
+		return seconds < 0 ? -1 : 500;
+	}
+	const int milliseconds = int( seconds * 1000.0f );
+	return milliseconds > 0 ? milliseconds : 1;
+}
+
+
 // Raven g_client.cpp keeps the nearest start independent of the random pool.
 // An occupied nearest start must not make us reroll the next closest one.
 struct campaignStarts_t {

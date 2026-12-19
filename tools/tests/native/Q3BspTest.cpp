@@ -1603,6 +1603,9 @@ static void TestBaseCoolantHurt( ) {
 	crystalGuard.actorSpawnCombat		  = true;
 	crystalGuard.excludedSkills			  = 2;
 	crystalGuard.actorYaw				  = 360;
+	crystalGuard.actorSpawnFlags		  = 2048;
+	crystalGuard.actorDelay				  = 0.25f;
+	crystalGuard.actorWait				  = -1;
 	crystalGuard.origin[ 0 ]			  = -4284;
 	crystalGuard.origin[ 1 ]			  = -1076;
 	crystalGuard.origin[ 2 ]			  = -168;
@@ -1614,6 +1617,8 @@ static void TestBaseCoolantHurt( ) {
 	Check( WriteCollisionMap( bsp, 0, crystalGuardOutput, settings, report ), "Base crystal guard export failed" );
 	crystalGuardOutput.bytes.Append( 0 );
 	const char *crystalGuardMap = reinterpret_cast<const char *>( crystalGuardOutput.bytes.Ptr( ) );
+	Check( strstr( crystalGuardMap, "\"source_spawnflags\" \"2048\"\n\"delay\" \"0.25\"\n\"wait\" \"-1\"" ) != NULL,
+		   "NPC spawner flags, delay and blocked-spawn target policy" );
 	Check( strstr( crystalGuardMap,
 				   "\"classname\" \"combat_actor_spawner\"\n\"name\" \"q3_combat_actor_spawner_190\"" ) != NULL &&
 			   strstr( crystalGuardMap,

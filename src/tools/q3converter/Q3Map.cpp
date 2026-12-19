@@ -2210,6 +2210,19 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n\"angle\" \"" );
 			out.Scalar( runner.actorYaw );
 			out.Text( "\"\n" );
+			out.Text( "\"source_spawnflags\" \"" );
+			out.Integer( runner.actorSpawnFlags );
+			out.Text( "\"\n" );
+			if ( runner.actorDelay != 0 ) {
+				out.Text( "\"delay\" \"" );
+				out.Scalar( runner.actorDelay );
+				out.Text( "\"\n" );
+			}
+			if ( runner.actorWait != 0 ) {
+				out.Text( "\"wait\" \"" );
+				out.Scalar( runner.actorWait );
+				out.Text( "\"\n" );
+			}
 			if ( runner.checkSpawnFloor ) {
 				out.Text( "\"check_spawn_floor\" \"1\"\n" );
 			}

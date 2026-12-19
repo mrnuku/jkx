@@ -13,11 +13,15 @@ static bool SpotWouldTelefrag( const idEntity &spot, const idPlayer *player ) {
 		maxs.Set( 16, 16, 40 );
 	}
 	const idBounds bounds = idBounds( mins, maxs ).Translate( spot.GetPhysics( )->GetOrigin( ) );
+	return SpawnOccupied( spot, bounds, player );
+}
+
+bool SpawnOccupied( const idEntity &spot, const idBounds &bounds, const idEntity *ignore ) {
 	idEntity	  *touch[ MAX_GENTITIES ];
 	const int	   count = gameLocal.EntitiesTouchingBounds( &spot, bounds, CONTENTS_BODY, touch, MAX_GENTITIES );
 	for ( int i = 0; i < count; ++i ) {
 		const idEntity *hit = touch[ i ];
-		if ( hit != player && hit->IsType( idActor::GetClassType( ) ) && hit->health > 0 ) {
+		if ( hit != ignore && hit->IsType( idActor::GetClassType( ) ) && hit->health > 0 ) {
 			return true;
 		}
 	}
