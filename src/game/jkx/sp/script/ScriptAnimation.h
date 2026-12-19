@@ -35,8 +35,12 @@ inline bool LockedAnimationJK3( const char *clip ) {
 	return false;
 }
 
+inline bool AnimationTimedJK3( const idAnimBlend &current, int deadline ) {
+	return deadline ? AnimationHoldActive( gameLocal.time, deadline ) : !current.IsDone( gameLocal.time );
+}
+
 inline bool ScriptMayReplaceJK3( bool alive, const idAnimBlend &current, int deadline, const char *clip ) {
-	const bool timed = deadline ? AnimationHoldActive( gameLocal.time, deadline ) : !current.IsDone( gameLocal.time );
+	const bool timed = AnimationTimedJK3( current, deadline );
 	return CanReplaceLockedAnimation( alive, timed, LockedAnimationJK3( current.AnimFullName( ) ),
 									  LockedAnimationJK3( clip ) );
 }
