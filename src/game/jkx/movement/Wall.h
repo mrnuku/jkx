@@ -13,4 +13,20 @@ constexpr bool WallRunBlockedJK3( float fraction, float dot ) {
 	// Only a head-on obstruction stops the run. Let glancing turns continue.
 	return fraction < 1.0f && dot <= -0.999f;
 }
+
+constexpr bool GrabSurfaceJK3( float normalZ ) {
+	return normalZ >= -0.2f && normalZ <= 0.2f;
+}
+
+constexpr bool GrabWallJK3( float normalZ, float alignment, bool actor, float approach ) {
+	return GrabSurfaceJK3( normalZ ) && ( actor || alignment > 0.7f ) && approach < 1.0f;
+}
+
+constexpr bool HoldWallJK3( int remaining, float fraction, float normalZ ) {
+	return remaining > 100 && fraction < 1.0f && GrabSurfaceJK3( normalZ );
+}
+
+constexpr bool CrestJK3( float wallFraction, float floorFraction, float normalZ ) {
+	return wallFraction > 0.5f && floorFraction > 0.0f && floorFraction < 1.0f && normalZ > 0.7f;
+}
 } // namespace jkx

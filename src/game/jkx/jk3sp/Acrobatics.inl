@@ -34,7 +34,7 @@ static void AdjustAngleForWallRunUp( idPlayer &player, idPhysics_Player &physics
 	if ( wall.fraction > 0.5f ) {
 		const idVec3  top	= wall.endpos + idVec3( 0, 0, 28 );
 		const trace_t ledge = JumpTrace( player, physics.GetBounds( ), top, idVec3( 0, 0, -64 ), MASK_PLAYERSOLID );
-		if ( ledge.fraction > 0 && ledge.fraction < 1 && ledge.c.normal.z > 0.7f ) {
+		if ( ledge.fraction < 1 && CrestJK3( wall.fraction, ledge.fraction, ledge.c.normal.z ) ) {
 			LaunchJK3( player, physics, "BOTH_FORCEWALLRUNFLIP_ALT", forward * 100 + idVec3( 0, 0, 200 ), 0 );
 			return;
 		}
@@ -64,10 +64,10 @@ static bool AdjustAngleForWallJump( idPlayer &player, idPhysics_Player &physics,
 	const char *const names[]	   = { "FORWARD", "BACK", "LEFT", "RIGHT" };
 	const idVec3	  check		   = directions[ direction ];
 	const trace_t	  wall		   = JumpTrace( player, hull, from, check * ( attached ? 128 : 16 ), MASK_PLAYERSOLID );
-	const bool		  contact	   = wall.fraction < 1 && idMath::Fabs( wall.c.normal.z ) <= 0.2f;
 	idDict			 &args		   = player.spawnArgs;
 	if ( !attached ) {
-		if ( !contact || wall.c.normal * check >= -0.7f || physics.GetLinearVelocity( ) * wall.c.normal >= 1 ) {
+		if ( wall.fraction >= 1 || !GrabWallJK3( wall.c.normal.z, wall.c.normal * -check, false,
+												 physics.GetLinearVelocity( ) * wall.c.normal ) ) {
 			return false;
 		}
 		const idStr clip = idStr( "BOTH_FORCEWALLREBOUND_" ) + names[ direction ];
@@ -77,7 +77,7 @@ static bool AdjustAngleForWallJump( idPlayer &player, idPhysics_Player &physics,
 		args.SetInt( "wall_direction", direction );
 		args.Delete( "jump_extend" );
 		args.SetBool( "jump_legs_only", false );
-	} else if ( remaining <= 100 || !contact ) {
+	} else if ( wall.fraction >= 1 || !HoldWallJK3( remaining, wall.fraction, wall.c.normal.z ) ) {
 		args.Delete( "wall_direction" );
 		physics.SetLinearVelocity( check * -200 + idVec3( 0, 0, 336 ) );
 		physics.SetKnockBack( 500, true );
