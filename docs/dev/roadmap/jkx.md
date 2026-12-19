@@ -313,6 +313,13 @@ Use stable IDs from the [responsibility register](../../../tools/jkx/sourcemap/)
 
 ### Implementation checkpoints
 
+#### P0–P2 evidence through d032958b2
+
+The register now credits 914 of the original 3,994 outcomes, up 73 from a42d6a718. JK2SP gained 24, JK2MP 11, JK3SP 28 and JK3MP 10. Two unused MP slot helpers moved to inactive without implementation credit.
+
+- P0 and P1 verified [campaign stance carryover](../jkx-saber-source-inventory.md#campaign-stance-handoff) and [two retained clients per MP title](../jkx-saber-source-inventory.md#retained-multiplayer-seats). The Academy deferred body test retained both admitted hilts. The [Outcast random crew](../jkx-npc-source-inventory.md#outcast-random-crew-dependency) lacks its original model set.
+- P2 verified [long leap admission](../jkx-player-source-inventory.md#long-leap-playback-order) and both [Kyle grab releases](../jkx-player-source-inventory.md#academy-grapple-command-ownership) through reload and hostile input. Wampa capture, Matrix camera timing and MP grapple ownership remain distinct dependencies. Outcast cinematic walk contacts passed two refreshes with 490 identical declaration hashes. Kejim Base live playback still needs the map leak resolved.
+
 #### P0–P2 evidence through 17b28fb49
 
 Between a42d6a718 and 17b28fb49, 841 → 907 of the same 3,994 registered outcomes reached implemented. The gains include confirmed existing behavior. The starting implementation count was unchanged at the 560819aa8 resume point.
