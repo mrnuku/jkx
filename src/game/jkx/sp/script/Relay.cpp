@@ -7,11 +7,13 @@
 #include "../../vehicle/Emplaced.h"
 
 const idEventDef EV_RelayExecute( "<jkxRelayExecute>", "E" );
+const idEventDef EV_RelayCheckpoint( "<jkxRelayCheckpoint>", "d" );
 
 
 CLASS_DECLARATION( idTarget, jkxRelay )
 EVENT( EV_Activate, jkxRelay::Event_Activate )
 EVENT( EV_RelayExecute, jkxRelay::Event_UseGo )
+EVENT( EV_RelayCheckpoint, jkxRelay::Event_Checkpoint )
 END_CLASS
 
 void jkxRelay::Spawn( ) {
@@ -63,10 +65,6 @@ void jkxRelay::Event_Activate( idEntity *activator ) {
 }
 
 void jkxRelay::Event_UseGo( idEntity *activator ) {
-	if ( spawnArgs.GetBool( "checkpoint" ) ) {
-		cmdSystem->BufferCommandText( CMD_EXEC_INSERT, "saveGame checkPoint\n" );
-		return;
-	}
 	const idKeyValue *active = spawnArgs.FindKey( "set_active" );
 	if ( active != NULL ) {
 		const char *target	= spawnArgs.GetString( "source_target" );
@@ -104,11 +102,27 @@ void jkxRelay::Event_UseGo( idEntity *activator ) {
 			RunTargetScript( function, this, callback, *this );
 		}
 	}
-	if ( target[ 0 ] != '\0' || ( !intermediate && callback[ 0 ] == '\0' ) ) {
+	if ( spawnArgs.GetBool( "checkpoint" ) ) {
+		// Raven target_autosave_use gives BSET_USE two frames. The native
+		// console can drain a wait before the first script tick at high FPS.
+		idPlayer *player = gameLocal.GetLocalPlayer( );
+		if ( player ) {
+			player->playerView.ShowCheckpointNotice( );
+		}
+		PostEventMS( &EV_RelayCheckpoint, 1, gameLocal.framenum + 2 );
+	} else if ( target[ 0 ] != '\0' || ( !intermediate && callback[ 0 ] == '\0' ) ) {
 		ActivateNamedTargets( target, GetName( ), activator );
 	}
 	idEntity *relay = self.GetEntity( );
 	if ( relay != NULL ) {
 		static_cast<jkxRelay *>( relay )->firing = false;
 	}
+}
+
+void jkxRelay::Event_Checkpoint( int frame ) {
+	if ( gameLocal.framenum < frame ) {
+		PostEventMS( &EV_RelayCheckpoint, 1, frame );
+		return;
+	}
+	cmdSystem->BufferCommandText( CMD_EXEC_INSERT, "saveGame checkPoint\n" );
 }

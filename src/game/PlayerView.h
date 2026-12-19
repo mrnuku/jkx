@@ -39,6 +39,7 @@ public:
 
 	void				ClearEffects( void );
 	void ShowSecretNotice( );
+	void ShowCheckpointNotice( );
 	void FreeGogglesLight( );
 	void AddShieldHit( const idVec3 &worldPoint, int joint );
 	void FreeShieldShell( );
@@ -59,8 +60,9 @@ private:
 	int gogglesFog	 = -1;
 	void PresentGoggles( const renderView_t &view );
 	void DrawGoggles( );
-	int secretNoticeUntil = 0;
-	void DrawSecretNotice( ) const;
+	int	 campaignNoticeUntil = 0;
+	bool checkpointNotice	 = false;
+	void DrawCampaignNotice( ) const;
 
 public:
 

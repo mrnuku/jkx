@@ -14,4 +14,5 @@ private:
 
 	void Event_Activate( idEntity *activator );
 	void Event_UseGo( idEntity *activator );
+	void Event_Checkpoint( int frame );
 };

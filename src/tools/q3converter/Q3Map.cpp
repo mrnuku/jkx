@@ -3805,7 +3805,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( runner.activeState ? "\"\n\"set_active\" \"1" : "\"\n\"set_active\" \"0" );
 			}
 		}
-		if ( !relay || runner.counterCallback ) {
+		if ( !relay || runner.relayCallback ) {
 			out.Text( settings.academyScene ? "\"\n\"function\" \"jk3::icarus_runner_"
 											: "\"\n\"function\" \"icarus_runner_" );
 			out.Integer( runner.sourceEntity );

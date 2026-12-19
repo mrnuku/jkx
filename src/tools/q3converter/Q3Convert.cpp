@@ -7104,7 +7104,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			}
 		}
 		if ( relay ) {
-			if ( ( int( flags ) & ~128 ) != 0 || ( !counter && callback[ 0 ] != '\0' ) ||
+			if ( ( int( flags ) & ~128 ) != 0 || ( !counter && !checkpoint && callback[ 0 ] != '\0' ) ||
 				 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
 				 ( runner.relayTarget[ 0 ] == '\0' && !checkpoint && ( !counter || callback[ 0 ] == '\0' ) ) ||
 				 ( checkpoint && ( runner.targetName[ 0 ] == '\0' || flags != 0 || runner.delay != 0 ||
@@ -7144,11 +7144,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				++relayCount;
 				continue;
 			}
-			runner.counterCallback = true;
+			runner.relayCallback = true;
 		}
 		idStr			 path;
 		assetReference_t reference;
-		int				&deferredCallback = counter ? deferredRelays : deferred;
+		int				&deferredCallback = relay ? deferredRelays : deferred;
 		const bool		 difficultyRunner = classname != NULL && entities.Equal( *classname, "target_scriptrunner" );
 		const int		 difficultyShift  = 8;
 		const int		 difficultyMask	  = 7 << difficultyShift;
@@ -7417,7 +7417,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		if ( skip.cinematicSkip ) {
 			runners.entries.Append( skip );
 		}
-		if ( counter ) {
+		if ( counter || checkpoint ) {
 			++relayCount;
 		} else if ( trigger ) {
 			++triggerCount;
@@ -10718,7 +10718,12 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			campaign.entries.Append( runner );
 			continue;
 		}
-		if ( checkpoint || activate || counter || brush ) {
+		// An authored BSET_USE needs the ordinary Academy script linker and
+		// its skip dependencies. The relay remains the callback receiver.
+		if ( checkpoint && entities.Find( i, "usescript" ) ) {
+			runner.checkpoint	 = true;
+			runner.relayCallback = true;
+		} else if ( checkpoint || activate || counter || brush ) {
 			if ( !RunnerText( entities, i, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ) {
 				return false;
 			}
@@ -11069,12 +11074,15 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				common->Warning( "jkxQ3Convert: invalid Academy script runner %d", i );
 				return false;
 			}
-			runner.count		  = found ? int( count ) : 1;
+			runner.count		  = checkpoint ? -1 : ( found ? int( count ) : 1 );
 			runner.inactive		  = ( int( flags ) & 128 ) != 0;
-			runner.runOnActivator = ( int( flags ) & 1 ) != 0;
+			runner.runOnActivator = !checkpoint && ( int( flags ) & 1 ) != 0;
 			idStrList			 skips;
 			campaignRunContext_t context = { assets, work, &skips };
 			if ( !LinkAcademyRunner( context, campaign, scene, runner ) ) {
+				if ( checkpoint ) {
+					return false;
+				}
 				common->Printf( "Academy deferred runner %d: %s\n", i, runner.sourceScript );
 				continue;
 			}
