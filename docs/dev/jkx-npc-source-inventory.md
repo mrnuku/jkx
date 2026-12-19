@@ -94,7 +94,7 @@ The roster audit counted 78 named definitions across 42 class values, including 
 - Probe uses [`jkxImperialProbe`](../../content/jkx/def/probe_runtime.def#L25).
 - Interrogator uses [`jkxInterrogator`](../../content/jkx/def/interrogator_runtime.def#L3).
 - Sentry uses [`jkxSentry`](../../content/jkx/def/sentry.def#L3).
-- Galak Mech uses [`jkxGalakMech`](../../content/jkx/def/galak_mech.def#L15).
+- Galak Mech uses [`jkxGalakMech`](../../content/jkx/def/galak_mech.def#L2).
 
 **Specialized families without an identified equivalent decision owner.** Generic weapon fire, a shared movement operation or a matching model can cover part of an encounter without implementing its tactical choices.
 
@@ -5247,3 +5247,5 @@ Academy d71d53e CG_FireWeapon suppresses rifle fire for melee poses. The humanoi
 In Outcast CG_PlayerAnimSounds uses the first matching absolute GLA frame in the selected channel. Academy's event parser replaces an earlier sound at the same frame. The native converter resolves each channel before projecting the source frame onto each clip and reverse alias. This preserves walking cues even when only the running name is authored. The legacy AT-ST, Academy walker and Tauntauns use their own animation sets. Galak retains its five corrected aliases, offsets and channel masks. Its optional model declaration now accompanies the converted mesh. Existing installations with that actor must rerun stage_galak_mech.py after refreshing jkx.pk4. Missing source samples fail conversion for these rigs.
 
 In the separate Yavin1b humanoid regression on module 511761BFC530 the lunge emitted one left step at 21536 ms and one right step at 21744 ms. Two stick attacks issued one upper command each on frames 5 and 7. The earlier duplicate-dispatch assertion is unchanged.
+
+The optional Galak refresh first failed in the Pit publisher. It expected a humanoid trace mesh and detachable limb caps even for this mechanical rig. The native exporter only generates those files with anatomicalHumanoid. Publication now validates the mech's own library, mesh, materials and aliases. The existing humanoid trace checks remain mandatory. The refresh published 53 Galak commands and verified the 22 source samples. Staging verified 36 legacy walker files and 143 Academy vehicle files. Static checks found 16 frame commands on each walker and 19 on each Tauntaun.
