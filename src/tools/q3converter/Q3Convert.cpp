@@ -7540,7 +7540,13 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		mapScriptRunner_t transition = { };
 		transition.sourceEntity		 = 278;
 		bool found;
-		if ( !entities.Vector( 278, "origin", transition.origin, found ) || !found ) {
+		// The trigger's target activates this exit. Only the exit's own
+		// target can identify a player start on the destination map.
+		if ( !entities.Vector( transition.sourceEntity, "origin", transition.origin, found ) || !found ||
+			 !RunnerText( entities, transition.sourceEntity, "target", transition.exitSpawnTarget,
+						  sizeof( transition.exitSpawnTarget ) ) ||
+			 !RunnerText( entities, transition.sourceEntity, "spawnflags", transition.exitFlags,
+						  sizeof( transition.exitFlags ) ) ) {
 			return false;
 		}
 		idStr::Copynz( transition.targetName, "to_kejim_base", sizeof( transition.targetName ) );
@@ -11007,6 +11013,10 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			if ( map[ 0 ] == '+' ) {
 				idStr::Copynz( runner.nextMap, map, sizeof( runner.nextMap ) );
 			} else {
+				if ( !RunnerText( entities, i, "target", runner.exitSpawnTarget, sizeof( runner.exitSpawnTarget ) ) ) {
+					common->Warning( "jkxQ3Convert: invalid Academy exit destination at source entity %d", i );
+					return false;
+				}
 				idStr::snPrintf( runner.nextMap, sizeof( runner.nextMap ), "%s/%s", outputNamespace.maps, map );
 			}
 			campaign.entries.Append( runner );

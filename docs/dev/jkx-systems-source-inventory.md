@@ -885,3 +885,11 @@ The campaign batch passed all four native suites (combat policy, saber sweep, Ra
 Both Raven SP g_client implementations alias ordinary starts and deathmatch starts. JKX preserves original start order, checks living actors before placement and excludes reserved target names. The nearest candidate is independent of the 128 eligible slots. Reroll once if drawn. The first map start is the only all-blocked fallback and must be unnamed. A single possible result does not advance Q4's shared random stream.
 
 The converter distinguishes incoming source_targetname from outgoing spawn_target. The exit inventories contain 25 Outcast and 33 Academy transitions without explicit start targets. Existing campaign maps here each have one start. Multi-start behavior needs the selection fixture. This comparison excludes named transport and placement height.
+
+### Named campaign arrival
+
+Ordinary SP exits transfer the exit's target to a named start after validating the compiled destination. Incoming mission title and map path must both match. A missing requested start errors instead of falling back. Both titles keep the original first matching start and bypass the random pool for this case. Arbitrary non-start destinations, hub and menu routes are outside this result. The converter fixture checks named, unnamed and menu data. No named route occurs among the 58 audited exits, so live named arrival remains unverified. ReadAcademyScenery and the native map writer keep their existing NPC, waypoint and MP gates.
+
+Travel preserves the campaign inventory separately from the transient weapon deadline and Classic selector cleared by player initialization. Academy travel and same-process title switching exercised the ordinary route. Pit arrived with zero armor and Pit2 with 100. Both retained weapon bits 5. Selector restoration exercised both SP titles.
+
+The follow-up guilt test recorded four direct E-11 hits. Luke turned at 4272 ms. Manual, quick and checkpoint saves were rejected, the automatic save restored the deadline, and manual saving was still denied. Death occurred at 14288 ms with BOTH_FORCEHEAL_START and a respawn deadline of 16288 ms.

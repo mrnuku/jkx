@@ -3476,6 +3476,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.VectorKey( "origin", runner.origin );
 			out.Text( "\"nextMap\" \"" );
 			out.Text( runner.nextMap );
+			if ( runner.nextMap[ 0 ] != '+' && !runner.campaignBoundary && runner.exitSpawnTarget[ 0 ] ) {
+				out.Text( "\"\n\"spawntarget\" \"" );
+				out.Text( runner.exitSpawnTarget );
+			}
 			const char *keys[]	 = { "tier_storyinfo", "storyhead", "saber_menu", "weapon_menu", "spawnflags" };
 			const char *values[] = { runner.tierStory, runner.storyHead, runner.saberMenu, runner.weaponMenu,
 									 runner.exitFlags };

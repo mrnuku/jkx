@@ -2466,8 +2466,17 @@ static void TestKejimPostExit( ) {
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( map, "\"classname\" \"post_exit\"\n\"name\" \"q3_exit_278\"" ) != NULL &&
 			   strstr( map, "\"source_targetname\" \"to_kejim_base\"" ) != NULL &&
-			   strstr( map, "\"nextMap\" \"q3convert/explicit_base\"" ) != NULL && strstr( map, "artus_mine" ) == NULL,
+			   strstr( map, "\"nextMap\" \"q3convert/explicit_base\"" ) != NULL &&
+			   strstr( map, "artus_mine" ) == NULL && !strstr( map, "\"spawntarget\"" ),
 		   "Post exit lost its explicit native destination or source identity" );
+	idStr::Copynz( runner.exitSpawnTarget, "landing", sizeof( runner.exitSpawnTarget ) );
+	testFile_t named;
+	Check( WriteCollisionMap( bsp, 0, named, settings, report ), "named exit export failed" );
+	named.bytes.Append( 0 );
+	const char *namedMap = reinterpret_cast<const char *>( named.bytes.Ptr( ) );
+	Check( strstr( namedMap, "\"source_targetname\" \"to_kejim_base\"" ) &&
+			   strstr( namedMap, "\"spawntarget\" \"landing\"" ) && !strstr( namedMap, "\"spawn_target\"" ),
+		   "exit confused its activation name with the incoming destination" );
 	memcpy( runner.nextMap, "+ingameMissionSelect", sizeof( "+ingameMissionSelect" ) );
 	memcpy( runner.tierStory, "++", sizeof( "++" ) );
 	memcpy( runner.storyHead, "luke", sizeof( "luke" ) );
@@ -2477,7 +2486,7 @@ static void TestKejimPostExit( ) {
 	Check( WriteCollisionMap( bsp, 0, menu, settings, report ), "menu exit export failed" );
 	menu.bytes.Append( 0 );
 	const char *textMenu = reinterpret_cast<const char *>( menu.bytes.Ptr( ) );
-	Check( strstr( textMenu, "\"nextMap\" \"+ingameMissionSelect\"" ) &&
+	Check( !strstr( textMenu, "\"spawntarget\"" ) && strstr( textMenu, "\"nextMap\" \"+ingameMissionSelect\"" ) &&
 			   strstr( textMenu, "\"tier_storyinfo\" \"++\"" ) && strstr( textMenu, "\"storyhead\" \"luke\"" ) &&
 			   strstr( textMenu, "\"weapon_menu\" \"1\"" ) && strstr( textMenu, "\"spawnflags\" \"2\"" ),
 		   "menu exit metadata changed" );
