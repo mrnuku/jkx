@@ -1,4 +1,5 @@
 #pragma once
+#include "../../GameVariant.h"
 
 namespace jkx {
 enum objectiveAction_t {
@@ -16,6 +17,12 @@ enum objectiveState_t {
 	OBJECTIVE_COMPLETE = 2,
 	OBJECTIVE_FAILED   = 4
 };
+
+// Raven G_WriteClientSessionData carries every Outcast objective. Academy
+// starts each mission with fresh slots except for LIGHTSIDE_OBJ.
+constexpr bool CarrySessionObjective( gameTitle_t campaign, bool lightside ) {
+	return campaign == GAME_JK2 || ( campaign == GAME_JK3 && lightside );
+}
 
 // OBJ_SetPendingObjectives compares both display and status on player death.
 constexpr bool PendingObjective( int state ) {

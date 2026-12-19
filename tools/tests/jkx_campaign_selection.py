@@ -167,6 +167,9 @@ def main():
 void redirect() {
     entity player = sys.getEntity( "player1" );
     if ( player.getFloatKey( "selection_failed" ) != 1 || player.getFloatKey( "tier_storyinfo" ) != 0 ) { return; }
+    if ( !player.jkxObjective( "T2_RANCOR_OBJ2", 1 ) || !player.jkxObjective( "T2_RANCOR_OBJ2", 2 ) ) { return; }
+    if ( !player.jkxObjective( "LIGHTSIDE_OBJ", 6 ) ) { return; }
+    if ( player.getFloatKey( "obj_T2_RANCOR_OBJ2" ) != 3 || player.getFloatKey( "obj_alignment" ) != 1 ) { return; }
     player.setKey( "selection_pointer", "0" );
     player.setKey( "selection_map", "yavin1b" );
     sys.println( "SELECTION_REJECT_OK" );
@@ -176,6 +179,9 @@ void verify() {
     sys.println( "CHECK_MENU " + player.getKey( "selection_page" ) + " tier=" + player.getKey( "tier_storyinfo" ) + " heal=" + player.getKey( "force_heal_level" ) + " ammo=" + player.getKey( "ammo_powercell" ) );
     if ( player.getFloatKey( "selection_page" ) != 0 || player.getFloatKey( "tier_storyinfo" ) != 1 ) { return; }
     if ( player.getFloatKey( "force_heal_level" ) != 0 || player.getFloatKey( "ammo_powercell" ) != 300 ) { return; }
+    if ( player.getKey( "obj_T2_RANCOR_OBJ2" ) != "" || player.getFloatKey( "obj_LIGHTSIDE_OBJ" ) != 2 ||
+         player.getFloatKey( "obj_alignment" ) != 1 || !player.getFloatKey( "obj_initialized" ) ) { return; }
+    sys.println( "SELECTION_OBJECTIVES_OK" );
     sys.println( "SELECTION_COMMIT_OK" );
 }
 }
@@ -204,7 +210,7 @@ void verify() {
         raise ValueError("Unexpected menu navigation")
     for marker in ["configured compiled map 'jk3/missing_test_exit'", "campaign destination unavailable: t1_sour",
                    "SELECTION_REJECT_OK", "campaign restored story=1 weapons=8718 heal=1 powercell=300",
-                   "SELECTION_COMMIT_OK", "SELECTION_DONE"]:
+                   "SELECTION_OBJECTIVES_OK", "SELECTION_COMMIT_OK", "SELECTION_DONE"]:
         if marker not in log:
             raise ValueError(marker)
 

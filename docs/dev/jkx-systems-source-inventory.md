@@ -821,3 +821,11 @@ These findings trace the remaining open outcomes to active callers or missing de
 P0, systems.timer-expiry and systems.timer-cleanup. G_Timer in both SP releases and Academy MP distinguishes a missing timer (Done succeeds, Done2 fails) from a deadline strictly before now. Done2 can delete an expired timer. Outcast MP has no corresponding named pool. The Q4 simulation tick, event pump and slot generation remain the owners of frame dispatch and entity identity in all four variants.
 
 The first live consumer of [TimerDone2](../../src/game/jkx/gamesys/Timer.h "TimerDone2") is Academy SP Howler. It previously allowed a replacement attack at equality. Retire the timer after the damage check and cancel the old attack on pain. Other actors and MP NPC dispatch remain separate. Release compiled. Combat policy checks cover absence, equality, expiry and removal. Yavin1b patrol and companion encounters are queued for live qualification.
+
+### Campaign objective travel
+
+P0, systems.travel.sp.1 and .2. Raven G_WriteClientSessionData and G_ReadSessionData in g_session.cpp transfer all objective slots in Outcast and only LIGHTSIDE_OBJ in Academy. [SavePersistantInfo](../../src/game/Player.cpp "idPlayer::SavePersistantInfo") previously exported every obj_ key. Retain the Academy alignment mirror and initialization marker so ICARUS can read a hidden alignment without restoring a mission page. Current-map saves still use Q4 object serialization.
+
+P0 Release compilation and openq4-jk2-combat-policy passed for travel, deadlines and respawn. The live campaign-selection fixture checks that a successful Rancor objective disappears while alignment survives. Group this with cross-title reload, Howler and MP respawn checks.
+
+Startup resolves the map title before population and shutdown clears campaign actors and effects. The separate campaign-start selector still lacks named destination transport through conversion and level changes. The SP start's spawn_target activates an outgoing link. It cannot identify an incoming destination. Nested ICARUS joins and end-frame feedback ordering remain open outside these actor prerequisites.

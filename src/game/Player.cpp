@@ -26,6 +26,7 @@
 #include "jkx/mp/hud/ClassicHud.h"
 #include "jkx/sp/hud/Datapad.h"
 #include "jkx/sp/script/ActorPolicy.h"
+#include "jkx/sp/script/ObjectiveState.h"
 #include "jkx/weapon/Blaster.h"
 #include "jkx/weapon/DeployedCharge.h"
 #include "jkx/weapon/WeaponFire.h"
@@ -4337,7 +4338,13 @@ void idPlayer::SavePersistantInfo( void ) {
 	if ( IsJK2ForceWorld( ) ) {
 		for ( const idKeyValue *objective = spawnArgs.MatchPrefix( "obj_" ); objective != NULL;
 			  objective					  = spawnArgs.MatchPrefix( "obj_", objective ) ) {
-			playerInfo.Set( objective->GetKey( ), objective->GetValue( ) );
+			const idStr &key = objective->GetKey( );
+			// ICARUS reads alignment independently of datapad visibility.
+			const bool lightside = !key.Icmp( "obj_LIGHTSIDE_OBJ" ) || !key.Icmp( "obj_alignment" );
+			if ( !key.Icmp( "obj_initialized" ) ||
+				 jkx::CarrySessionObjective( gameLocal.CampaignTitle( ), lightside ) ) {
+				playerInfo.Set( key, objective->GetValue( ) );
+			}
 		}
 		playerInfo.SetInt( "force_jump_level", spawnArgs.GetInt( "force_jump_level" ) );
 		playerInfo.SetInt( "force_push_level", spawnArgs.GetInt( "force_push_level" ) );
