@@ -1912,3 +1912,9 @@ Academy G_Knockdown protects PM_LockedAnim legs before breaking a lock. WP_Force
 ### Locked torso and Force activation
 
 Academy's WP_ForcePowerUsable checks the timed torso, separate from G_Knockdown's leg decision. [ForcePoseLockedJK3](../../src/game/jkx/jk3sp/force/Powers.inl "ForcePoseLockedJK3") checks the active actor and shares the script replacement timer. It gates new casts without keeping an existing toggle alive. The Academy Force fixture requests Sight, Protect and Heal under an upper-only lock and checks health, energy and timers before release. Ordinary Outcast and MP execution keep their existing gates.
+
+### Academy grapple command ownership
+
+PM_AdjustAnglesForGrapple preserves facing while G_CheckClampUcmd and ClientThink handle movement and victim input. [ClampGrappleInputJK3](../../src/game/jkx/weapon/WeaponSaber.cpp "ClampGrappleInputJK3") consumes the weapon edge before EvaluateControls and leaves quick recovery input available in PA_3_FLY. Timed locked channels protect Jedi pain, evasion and Force decisions. Cinematic owners and the two MP variants remain independent.
+
+Before the input extension, 777631AA6ABA passed PA_1 and PA_3 across save and restore on Yavin1b. Each resumed with unchanged channel clocks, three distinct damage windows and the intended knockdown or flying release. The original fixture looked for loadingSaveGame=1, absent from this build. The engine's Game Map Init SaveGame marker followed each named save. Sight, Protect and Heal left health and energy intact under the upper-only hold in jkx_academy_force.py.

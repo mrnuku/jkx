@@ -4,12 +4,7 @@ namespace jkx {
 // Academy WP_ForcePowerUsable checks the torso timer on activation.
 // Existing powers may still run out or be switched off during the hold.
 static bool ForcePoseLockedJK3( idActor &actor ) {
-	if ( !AcademyForce( actor ) ) {
-		return false;
-	}
-	const idAnimBlend &torso = *actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO );
-	return LockedAnimationJK3( torso.AnimFullName( ) ) &&
-		   AnimationTimedJK3( torso, ReadAnimationHold( actor.spawnArgs ).upper );
+	return TimedLockedChannelJK3( actor, ANIMCHANNEL_TORSO );
 }
 
 static void ForceSoundJK3( idEntity &actor, const char *name ) {
