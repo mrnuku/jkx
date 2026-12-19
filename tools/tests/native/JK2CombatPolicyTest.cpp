@@ -508,6 +508,14 @@ static_assert( !jkx::PostureLowersEyes( jkx::playerPosture_t::Free, false ) );
 static_assert( jkx::SpecialKnockdownJK3( 549, true, false ) && !jkx::SpecialKnockdownJK3( 550, true, false ) );
 static_assert( jkx::SpecialKnockdownJK3( 299, false, true ) && !jkx::SpecialKnockdownJK3( 300, false, true ) );
 
+#include "src/game/jkx/gamesys/Face.h"
+static_assert( jkx::FaceTalkLevel( 0.019f ) == 0 && jkx::FaceTalkLevel( 0.02f ) == 1 );
+static_assert( jkx::FaceTalkLevel( 0.25f ) == 2 && jkx::FaceTalkLevel( 0.5f ) == 3 &&
+			   jkx::FaceTalkLevel( 0.75f ) == 4 );
+static_assert( jkx::FaceActive( -300, 300 ) && !jkx::FaceActive( -300, 301 ) && !jkx::FaceActive( 300, 300 ) );
+static_assert( jkx::BlinkFraction( true, false, 40 ) == 0.5f && jkx::BlinkFraction( true, true, 26 ) == 1.0f );
+static_assert( jkx::BlinkFraction( false, true, 0 ) == 1.0f && jkx::BlinkFraction( false, true, 80 ) == 0.0f );
+
 #include "src/game/jkx/jk2mp/Movement.h"
 #include "src/game/jkx/mp/Animation.h"
 static_assert( jkx::ForceHoldMP( false, false, true, 3 ) == jkx::forceHoldMP_t::Grip );
