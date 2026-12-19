@@ -2761,6 +2761,27 @@ int main( ) {
 			return 1;
 		}
 	}
+	jkx::rejectedInput_t spawnPress;
+	spawnPress.RestoreAttack( true, true );
+	spawnPress.Update( true, spawnPress.SpawnHeld( true ) );
+	if ( !spawnPress.SpawnHeld( true ) || spawnPress.jump ) {
+		return 1;
+	}
+	// Releasing fire frees a still-held jump. Replay of a pre-release
+	// snapshot must apply the original restriction again.
+	spawnPress.Update( true, false );
+	if ( spawnPress.SpawnHeld( true ) ) {
+		return 1;
+	}
+	spawnPress.RestoreAttack( true, false );
+	if ( !spawnPress.SpawnHeld( true ) || spawnPress.SpawnHeld( false ) ) {
+		return 1;
+	}
+	spawnPress.RestoreAttack( false, false );
+	spawnPress.RestoreAttack( true, false );
+	if ( spawnPress.SpawnHeld( true ) || !spawnPress.attack ) {
+		return 1;
+	}
 	jkx::rejectedInput_t veto = { true, true };
 	veto.Update( true, true );
 	if ( !veto.jump || !veto.attack ) {
