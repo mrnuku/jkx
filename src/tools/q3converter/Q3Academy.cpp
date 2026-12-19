@@ -1377,13 +1377,10 @@ static bool ReadAnimationSounds( assetSet_t &assets, const char *path, idList<an
 		if ( cue.voice && !lex.ReadToken( &name ) ) {
 			return false;
 		}
-		// NPC_stats promotes saberhup and saberspin to saber-dependent events.
-		// The victory poses use a fixed CHAN_WEAPON impact even without contact.
-		// Catches and Tusken swings have separate gameplay owners.
-		if ( !cue.voice && ( name.Find( "sound/weapons/saber/saberhup" ) == 0 ||
-							name.Find( "sound/weapons/saber/saberspin" ) == 0 ||
-							name.Find( "sound/weapons/saber/saber_catch" ) == 0 ||
-							name.Find( "sound/weapons/tusken_staff/swing" ) == 0 ) ) {
+		// Raven's PM_SetSaberMove starts a swing independently of later
+		// animevents. Keep the authored channels for pose catches, spins and
+		// swings. Only the Tusken staff still delegates these to weapon code.
+		if ( !cue.voice && name.Find( "sound/weapons/tusken_staff/swing" ) == 0 ) {
 			continue;
 		}
 		cue.sample			= name;
@@ -1398,18 +1395,24 @@ static bool ReadAnimationSounds( assetSet_t &assets, const char *path, idList<an
 		cue.first			  = lex.ParseInt( );
 		cue.last			  = lex.ParseInt( );
 		const int probability = lex.ParseInt( );
+		const bool swing	   = numbered && name == "sound/weapons/saber/saberhup";
 		cue.weaponChannel = channel && bus == "CHAN_WEAPON" && upper && !cue.voice;
 		if ( lex.HadError( ) || ( channel && bus != "CHAN_AUTO" && !cue.weaponChannel ) ||
 			 ( probability != 0 && ( !cue.voice || probability != 30 ) ) ||
 			 ( cue.voice ? cue.sample.Find( "/" ) >= 0 : cue.sample.Find( "sound/" ) != 0 ) ||
 			 cue.sample.Find( ".." ) >= 0 || cue.sample.Find( "\\" ) >= 0 ||
-			 ( numbered ? cue.first < 1 || cue.last < cue.first || cue.last > 8 : cue.first != 0 || cue.last != 0 ) ) {
+			 ( numbered ? cue.first < 1 || cue.last < cue.first || cue.last > ( swing ? 9 : 8 )
+						: cue.first != 0 || cue.last != 0 ) ) {
 			common->Warning( "jkxQ3Convert: unsupported sound in %s: %s", path, line.c_str( ) );
 			return false;
 		}
 		cue.shader = cue.sample;
 		cue.shader.StripFileExtension( );
 		cue.shader.Replace( "%d", "" );
+		// The same filename pattern has independent fast, medium and strong banks.
+		if ( swing ) {
+			cue.shader += va( "_%d_%d", cue.first, cue.last );
+		}
 		if ( cue.voice ) {
 			if ( !idGameDirPolicy::IsPortableSegment( cue.shader ) ) {
 				return false;

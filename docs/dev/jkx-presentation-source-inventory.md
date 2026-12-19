@@ -6359,7 +6359,7 @@ The Academy actor voice plan includes Kyle and boss Kyle from 3ad671f9e. Its wea
 
 The generic humanoid bank has 312 SOUNDCHAN records. Of these, 78 fixed samples and 45 actor-relative voices were already handled. BOTH_VICTORY_STAFF and BOTH_VICTORY_STRONG use a fixed CHAN_WEAPON impact at offsets 31 and 14. They now dispatch on upper frames 32 and 15 through the weapon emitter, with no contact or damage implied. The assignments retain prior frame-command ordinals.
 
-OpenJK NPC_stats.cpp distinguishes 145 saberhup and 30 spin events from fixed samples, unlike the d71d53e source copy. Nine catch events and three Tusken swings already have gameplay owners. The conversion check does not establish exact swing timing, automatic taunt selection or blade effect placement.
+OpenJK NPC_stats.cpp distinguishes 145 saberhup and 30 spin events from fixed samples, unlike the d71d53e source copy. The initial review assigned nine catches and three Tusken swings to gameplay. The [pose review](#academy-saber-frame-sounds) corrects the catch assignment. The initial check did not establish exact swing timing, automatic taunt selection or blade effect placement.
 
 ### Cross-title client reset
 
@@ -6420,3 +6420,13 @@ Staged 925945C47436 passed listen-defer in both titles after the host fixture mo
 The foundation export includes jk2-mp-splashes. Existing installations can request only this bank with refresh_walk_ik.py --mp-splashes. The native fixture checks both crossings, dry advancement, wrap, coasting, release and airborne suppression.
 
 Staged 78AEC7313D2A passed the crossing fixture. The native refresh installed and verified all four WAVs and the shader. No live water crossing is claimed.
+
+### Academy saber frame sounds
+
+In d71d53e, SP PM_SetSaberMove (bg_pmove.cpp 9499) can sound at attack start independently of the animation event. The SP and MP CG_PlayerAnimEventDo paths (cg_players.cpp 965 and cg_players.c 2288) use the authored channel. OpenJK later replaces swing and spin events with hilt-aware choices. JKX keeps the pinned frame banks. Nine catches belong to protect, victory or showoff animations. None belongs to the thrown saber return.
+
+ReadAnimationSounds retains 145 swings in three independent banks (88 fast, 44 medium and 13 strong), 30 spins and nine catches. Of these 184 cues, 172 use upper AUTO, one uses lower AUTO and 11 use upper WEAPON. Native frame commands keep torso and legs independent. Academy MP inherits the Jaden clip table. No change to move entry, contact damage or flight.
+
+The installed character inventory passed on six families, 114 roles and 55 meshes after the duelist refresh. A check during conversion caught the prior Reborn declaration before publication. The final bank has 29 unique shaders and 46 samples. Attached effects, Tusken weapon cues and custom hilt overrides need separate comparisons.
+
+Staged CC631D5737D6, Yavin1b --voice-frames. The live script saw exactly one upper command at BOTH_A3_SPECIAL frame 29, lower at BOTH_A7_SOULCAL frame 17 and upper weapon at BOTH_VICTORY_STAFF frame 15. Kyle's two jump cues and Jaden's three choke frames and final held pain cue passed. This checks command dispatch with audio muted.

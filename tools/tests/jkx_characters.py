@@ -58,9 +58,15 @@ def check_steps(body, role):
 def check_animation_sounds(body, role, bank):
     voices = {}
     weapons = []
+    saber = []
     for clip, commands in re.findall(r'^anim (\w+) "[^"]+"\n\{\n([^}]+)\}', body, re.M):
-        weapons.extend((clip, int(frame), shader) for frame, shader in re.findall(
-            r"^frame (\d+) sound_upper_weapon jk3/anim/(\S+)$", commands, re.M))
+        for frame, part, shader in re.findall(
+                r"^frame (\d+) sound_(upper_weapon|upper|lower) jk3/anim/(\S+)$", commands, re.M):
+            assert shader in bank, (role, clip, shader)
+            if shader.startswith("weapons/saber/") and not shader.endswith("/saberhitwall1"):
+                saber.append((clip, int(frame), part, shader.split("/")[-1]))
+            elif part == "upper_weapon":
+                weapons.append((clip, int(frame), shader))
         voiced = re.findall(r"^frame (\d+) sound_(upper|lower) snd_jk3frame_(\d+)_(\w+)$", commands, re.M)
         if voiced:
             assert clip not in voices, (role, clip)
@@ -68,6 +74,19 @@ def check_animation_sounds(body, role, bank):
     impact = "weapons/saber/saberhitwall1"
     assert impact in bank and sorted(weapons) == [
         ("BOTH_VICTORY_STAFF", 32, impact), ("BOTH_VICTORY_STRONG", 15, impact)], (role, weapons)
+    assert len(set(saber)) == len(saber) == 184, role
+    assert sum(part == "upper_weapon" for _, _, part, _ in saber) == 11, role
+    assert [cue for cue in saber if cue[2] == "lower"] == [
+        ("BOTH_A7_SOULCAL", 17, "lower", "saberhup_7_9")], role
+    for sample, count in (("saberhup_1_3", 88), ("saberhup_4_6", 44), ("saberhup_7_9", 13),
+                          ("saberspin", 15), ("saberspinoff", 10), ("saberspin1", 1),
+                          ("saberspin2", 4), ("saber_catch", 9)):
+        assert sum(name == sample for _, _, _, name in saber) == count, (role, sample)
+    assert ("BOTH_B6__R___", 2, "upper", "saberhup_1_3") in saber, role
+    assert ("BOTH_VICTORY_STAFF", 15, "upper_weapon", "saberspin") in saber, role
+    assert ("BOTH_A3_SPECIAL", 29, "upper", "saberhup_7_9") in saber, role
+    assert sorted(frame for clip, frame, _, name in saber
+                  if clip == "BOTH_A6_SABERPROTECT" and name == "saber_catch") == [70, 71], role
     assert sum(map(len, voices.values())) == 45, role
     assert sum(part == "lower" for events in voices.values() for _, part, _, _ in events) == 4, role
     assert voices["BOTH_KYLE_MISS"] == [(2, "upper", 0, "land1")], role
@@ -86,7 +105,7 @@ def check_animation_sounds(body, role, bank):
             assert all(shader in bank for _, _, shader in events), (role, clip, events)
             cues[clip] = events
     generic = [part for clip, events in cues.items() if not clip.startswith("BOTH_CIN_")
-               for _, part, _ in events]
+               for _, part, shader in events if not shader.startswith("weapons/saber/")]
     trooper = role == "y1b_trooper_model"
     reborn = role == "duelist_reborn_new_model"
     assert generic.count("upper") == 16 + int(reborn), (role, generic.count("upper"))
@@ -103,7 +122,8 @@ def check_animation_sounds(body, role, bank):
             (13, "lower", clank), (18, "lower", clank), (34, "lower", impact),
             (50, "lower", clank), (51, "lower", clank)]
     if reborn:
-        assert cues["BOTH_GESTURE1"] == [(38, "upper", "chars/reborn1/misc/victory1")]
+        assert [event for event in cues["BOTH_GESTURE1"] if event[2].startswith("chars/")] == [
+            (38, "upper", "chars/reborn1/misc/victory1")]
     assert ("frame 7 sound_upper jk3/npc/tusken/anger" in body) == (role == "duelist_tusken_model"), role
     assert cues["BOTH_MELEE1"] == [(3, "upper", "weapons/melee/swing")], role
     assert cues["BOTH_KYLE_PA_2"] == [(1, "upper", "movers/objects/objecthit"),
@@ -158,9 +178,13 @@ def inventory():
             assert sample in shaders and (game / sample).stat().st_size > 44, sample
     bank = (game / "sound/jk3_anim.sndshd").read_text()
     shaders = re.findall(r"^jk3/anim/(\S+)$", bank, re.M)
-    assert len(shaders) == len(set(shaders)) == 21
+    assert len(shaders) == len(set(shaders)) == 29
     samples = re.findall(r"^sound/jk3/(\S+\.wav)$", bank, re.M)
-    assert len(samples) == len(set(samples)) == 32
+    assert len(samples) == len(set(samples)) == 46
+    for first in (1, 4, 7):
+        group = re.search(rf"^jk3/anim/weapons/saber/saberhup_{first}_{first + 2}\n\{{([^}}]+)\}}", bank, re.M)
+        assert group and re.findall(r"^sound/jk3/(\S+)$", group[1], re.M) == [
+            f"anim_weapons_saber_saberhup{i}.wav" for i in range(first, first + 3)], first
     assert "anim_weapons_saber_saberhitwall1.wav" in samples
     assert sum(sample.startswith("step_stone_step") for sample in samples) == 4
     for sample in samples:
@@ -299,6 +323,12 @@ namespace voiceFrames {
 void begin() {
     entity kyle = sys.getEntity( "voice_kyle" );
     entity jaden = sys.getEntity( "player1" );
+    if ( !jaden.playBodyAnim( "BOTH_A3_SPECIAL" ) ) { return; }
+    sys.wait( 2.6 );
+    if ( !jaden.playBodyAnim( "BOTH_A7_SOULCAL" ) ) { return; }
+    sys.wait( 4.2 );
+    if ( !jaden.playBodyAnim( "BOTH_VICTORY_STAFF" ) ) { return; }
+    sys.wait( 5.3 );
     if ( !kyle.playBodyAnim( "BOTH_KYLE_MISS" ) ) { return; }
     sys.wait( 1 );
     if ( !kyle.playBodyAnim( "BOTH_KYLE_PA_3" ) || !jaden.playBodyAnim( "BOTH_PLAYER_PA_3" ) ) { return; }
@@ -312,6 +342,12 @@ void begin() {
 
 def check_voice_frames(log):
     assert "VOICE_FRAMES_STARTED" in log and "VOICE_FRAMES_DONE" in log and "ERROR:" not in log
+    for clip, frame, channel in (("BOTH_A3_SPECIAL", 29, "upper"),
+                                 ("BOTH_A7_SOULCAL", 17, "lower"),
+                                 ("BOTH_VICTORY_STAFF", 15, "upper_weapon")):
+        command = f"framecmd: anim={clip} frame={frame} cmd=sound_{channel} "
+        assert log.count(command) == 1, (command, log.count(command))
+        print(clip, frame, channel)
     rows = re.findall(r"JKX_FRAME_VOICE actor=(\S+) profile=(\S+) key=(\S+) shader=(\S+) torso=(\S+) "
                       r"elapsed=(-?\d+) step=(\d+)", log)
     # First frame is numbered 1. Converted Raven libraries round each
@@ -346,7 +382,7 @@ def live_voice_frames(q4):
                 "pm_thirdPerson 1",
                 'spawn academy_kyle name voice_kyle origin "368 -4656 470" angle 180 ignore_enemies 1',
                 "waitMsec 400", "g_showFrameCmds 1", "testMission call voiceFrames::begin configs/check_voice.script",
-                "waitMsec 12000", "g_showFrameCmds 0", "echo VOICE_FRAMES_DONE", "quit"]
+                "waitMsec 24100", "g_showFrameCmds 0", "echo VOICE_FRAMES_DONE", "quit"]
     cfg = PROFILE / "jkx/configs/check_voice.cfg"
     fixture = cfg.with_suffix(".script")
     cfg.parent.mkdir(parents=True, exist_ok=True)
