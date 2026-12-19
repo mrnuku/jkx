@@ -4,7 +4,7 @@
 
 [![Watch the Pit 2 duel on YouTube. Kyle Katarn faces Tavion in the glow of their blue and red lightsabers.](../assets/docs/jkx/pit2.jpg)][pit2]
 
-**Watch gameplay** · [Kejim Post — Infiltrating the Imperial outpost][post] · [Pit 2 — Kyle Katarn vs. Tavion][pit2]
+**Watch gameplay** · [Kejim Post — Infiltrating the Imperial outpost][post] · [Pit 2 — Kyle Katarn vs. Tavion][pit2] · [Yavin 4 — Jedi Academy’s opening mission][yavin]
 
 *Once upon a midnight dreary, while I strafed, both weak and weary,*<br>
 *Over one more bottomless pit in a galaxy far away…*
@@ -23,8 +23,9 @@ The first stop is **Jedi Outcast single-player**. Follow Jan into the Imperial o
 | **Kejim Base** · `kejim_base` | Playable on an earlier build · mission testing continues | Temporarily excluded due to a map leak |
 | **Pit** · `pit` | Playable · duel Tavion in the original arena | Included |
 | **[Pit 2][pit2]** · `pit2` | Playable · JKX arena variant with revised lighting and a boss meter | Included with editable map |
+| **[Yavin 4][yavin]** · `yavin1`, `yavin1b` | Playable · Jaden and Rosh cross the jungle to reach the Jedi Academy | Development build only |
 
-The transition between the Kejim missions still needs a full playthrough on a fresh build. The remaining Outcast missions, starting with Artus Mine, and the Jedi Academy campaign are not yet playable. See [campaign coverage](../docs/dev/jkx-sp-sourcemap.md#campaign-coverage) for the full mission list.
+The transition between the Kejim missions still needs a full playthrough on a fresh build. The remaining Outcast missions, starting with Artus Mine, and the rest of the Jedi Academy campaign are still in development. See [campaign coverage](../docs/dev/jkx-sp-sourcemap.md#campaign-coverage) for the full mission list.
 
 ## Playing on Windows
 
@@ -88,3 +89,4 @@ The engine and SDK-derived game code have different [licensing terms](../LICENSI
 
 [post]: https://www.youtube.com/watch?v=skhJiA0QPHI
 [pit2]: https://www.youtube.com/watch?v=n213Hskxt5c
+[yavin]: https://www.youtube.com/watch?v=aAePzgshhW0
