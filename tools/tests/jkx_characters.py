@@ -218,8 +218,62 @@ def check_frame_voice(game, speaker):
     assert '"snd_jk3frame_0_gasp"' not in profile, speaker
 
 
+def check_player_faces(game: Path) -> None:
+    """Check actual library paths, channel ownership and MP inheritance independently."""
+    expected = {"FACE_ALERT", "FACE_DEAD", "FACE_FROWN", "FACE_SMILE", *(f"FACE_TALK{i}" for i in range(1, 5))}
+    masks = ["torso ( *lower_lumbar *Motion -*face )", "legs ( *origin -*lower_lumbar -*Motion -*face )",
+             "head ( *face )"]
+
+    def validate(role, body, title, child=False):
+        assert re.findall(r"^channel (.+)$", body, re.M) == masks, role
+        mesh = re.search(rf"^mesh (models/{title}/\S+\.md5mesh)$", body, re.M)
+        assert mesh, role
+        path = game / mesh[1]
+        with path.open() as source:
+            joints = re.findall(r'^"(\w+)" (-?\d+) \(', source.read(12000), re.M)
+        assert {"face", "jaw"} <= dict(joints).keys(), role
+        library = path.with_suffix(".q3anims").read_text().strip().strip('"')
+        names = re.findall(r'^anim (FACE_\w+) "?([^"\s]+)', body, re.M)
+        if child:
+            assert not names and re.findall(r"^inherit (\S+)$", body, re.M) == ["jaden_model"], role
+            assert library == jaden, role
+            return
+        clips = dict(re.findall(r'^clip "(FACE_\w+)" "([^"]+)"', (game / library).read_text(), re.M))
+        assert set(clips) == (expected | {"FACE_TALK0"} if title == "jk3" else expected), role
+        assert len(names) == len(clips) and dict(names) == clips, role
+        for clip in clips.values():
+            with (game / clip).open() as source:
+                hierarchy = source.read(8000).split("hierarchy {", 1)[1].split("}", 1)[0]
+                assert re.findall(r'^"(\w+)" (-?\d+) ', hierarchy, re.M) == joints, (role, clip)
+        return library
+
+    def model(filename, role, title):
+        text = (game / "def" / filename).read_text()
+        body = re.search(rf"^model {role}\s*\{{(.*?)(?=^(?:model|entityDef) |\Z)", text, re.S | re.M)
+        assert body, role
+        return validate(role, body[1], title)
+
+    if (game / "def/kyle_presentation.def").exists():
+        model("kyle_presentation.def", "kyle_gameplay_model", "jk2")
+    jaden = model("jk3_jaden.def", "jaden_model", "jk3")
+    for family in FAMILIES:
+        stem = f"jedi_{family}"
+        model(f"jk3_character_{stem}.def", stem + "_model", "jk3")
+    if (game / "def/jk3mp_models.def").exists():
+        models = set()
+        for stem, count in (("models", 41), ("team_models", 82), ("players", 15)):
+            body = (game / f"def/jk3mp_{stem}.def").read_text()
+            roles = re.findall(r"^model (mp3bot_\w+_model)\s*\{([^}]*)\}", body, re.M)
+            assert len(roles) == count, stem
+            for role, definition in roles:
+                assert role not in models, role
+                models.add(role)
+                validate(role, definition, "jk3", child=True)
+
+
 def inventory():
     game = RUNTIME / "jkx"
+    check_player_faces(game)
     for speaker in ("jaden_male", "jaden_fmle"):
         check_frame_voice(game, speaker)
     kyle = game / "def/kyle_presentation.def"

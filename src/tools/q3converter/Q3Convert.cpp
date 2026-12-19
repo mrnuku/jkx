@@ -12062,17 +12062,34 @@ static bool ReadMultiplayerArena( assetSet_t &assets, const bspView_t &bsp, cons
 }
 
 static bool PublishArenaDecl( const idStr &path, const idStr &text, idStrList &owned ) {
-	idFileLocal existing( fileSystem->OpenFileRead( path, false ) );
-	if ( static_cast<idFile *>( existing ) != NULL ) {
-		idList<char> contents;
-		contents.SetNum( text.Length( ) );
-		if ( existing->Length( ) == text.Length( ) &&
-			 existing->Read( contents.Ptr( ), text.Length( ) ) == text.Length( ) &&
-			 !memcmp( contents.Ptr( ), text.c_str( ), text.Length( ) ) ) {
-			return true;
+	{
+		idFileLocal existing( fileSystem->OpenFileRead( path, false ) );
+		if ( static_cast<idFile *>( existing ) != NULL ) {
+			idList<char> contents;
+			contents.SetNum( text.Length( ) );
+			if ( existing->Length( ) == text.Length( ) &&
+				 existing->Read( contents.Ptr( ), text.Length( ) ) == text.Length( ) &&
+				 !memcmp( contents.Ptr( ), text.c_str( ), text.Length( ) ) ) {
+				return true;
+			}
+			// Accept an older generated body only when the channels are the
+			// entire difference. Never replace a custom skin or voice mapping.
+			idStr previous;
+			if ( path == "def/jk3mp_players.def" || path == "def/jk3mp_models.def" ||
+				 path == "def/jk3mp_team_models.def" ) {
+				previous = text;
+				previous.Replace(
+					playerChannels,
+					"channel torso ( *lower_lumbar *Motion )\nchannel legs ( *origin -*lower_lumbar -*Motion )\n" );
+			}
+			if ( previous.IsEmpty( ) || previous.Length( ) >= text.Length( ) ||
+				 existing->Length( ) != previous.Length( ) ||
+				 existing->Read( contents.Ptr( ), previous.Length( ) ) != previous.Length( ) ||
+				 memcmp( contents.Ptr( ), previous.c_str( ), previous.Length( ) ) ) {
+				common->Warning( "jkxQ3Convert: conflicting arena declaration %s", path.c_str( ) );
+				return false;
+			}
 		}
-		common->Warning( "jkxQ3Convert: conflicting arena declaration %s", path.c_str( ) );
-		return false;
 	}
 	if ( fileSystem->ReadFile( path + ".pending", NULL ) >= 0 || !PublishGeneratedFile( path, text, text.Length( ) ) ) {
 		return false;
@@ -24243,10 +24260,8 @@ static void ExportJK2KylePresentation( const char *base, bool refresh = false ) 
 									 "BOTH_ROLL_B",
 									 "BOTH_ROLL_L",
 									 "BOTH_ROLL_R" };
-	idStr definition = va( "model kyle_gameplay_model\n{\nmesh %s\n"
-						   "channel torso ( *lower_lumbar *Motion )\nchannel legs ( *origin -*lower_lumbar -*Motion )\n"
-						   "anim idle \"%s\"\n",
-						   nativeMesh, paths.GetString( "BOTH_STAND1" ) );
+	idStr definition = va( "model kyle_gameplay_model\n{\nmesh %s\n%sanim idle \"%s\"\n", nativeMesh, playerChannels,
+						   paths.GetString( "BOTH_STAND1" ) );
 	AppendJK2FootstepAnimation( definition, "BOTH_WALK1", va( "\"%s\"", paths.GetString( "BOTH_WALK1" ) ),
 								steps.GetString( "BOTH_WALK1" ) );
 	steps.Delete( "BOTH_WALK1" );
@@ -24271,6 +24286,16 @@ static void ExportJK2KylePresentation( const char *base, bool refresh = false ) 
 		if ( *file ) {
 			definition += va( "anim %s \"%s\"\n", clip, file );
 		}
+	}
+	const char *faces[] = { "FACE_ALERT", "FACE_DEAD",	"FACE_FROWN", "FACE_SMILE",
+							"FACE_TALK1", "FACE_TALK2", "FACE_TALK3", "FACE_TALK4" };
+	for ( const char *pose : faces ) {
+		const char *file = paths.GetString( pose );
+		if ( !*file || fileSystem->ReadFile( file, NULL ) <= 0 ) {
+			common->Warning( "jkxQ3Convert: missing Kyle face pose %s", pose );
+			return;
+		}
+		definition += va( "anim %s \"%s\"\n", pose, file );
 	}
 	char handBinding[ 512 ];
 	idStr::snPrintf( handBinding, sizeof( handBinding ),
@@ -26163,9 +26188,12 @@ static bool ExportBotBody( const char *base, const idDict &entry, idStr &definit
 	}
 	if ( models.FindIndex( stem ) < 0 ) {
 		models.Append( stem );
-		definitions += va( "model %s_model\n{\ninherit %s\nmesh %s\nchannel torso ( *lower_lumbar "
-						   "*Motion )\nchannel legs ( *origin -*lower_lumbar -*Motion )\n}\n",
-						   stem.c_str( ), academy ? "jaden_model" : "kyle_mp_model", mesh.c_str( ) );
+		definitions += va( "model %s_model\n{\ninherit %s\nmesh %s\n", stem.c_str( ),
+						   academy ? "jaden_model" : "kyle_mp_model", mesh.c_str( ) );
+		definitions +=
+			academy ? playerChannels
+					: "channel torso ( *lower_lumbar *Motion )\nchannel legs ( *origin -*lower_lumbar -*Motion )\n";
+		definitions += "}\n";
 	}
 	// Team skins share the original player definition and voice profile.
 	if ( teamSkin ) {

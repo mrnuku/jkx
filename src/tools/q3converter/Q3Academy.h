@@ -2,6 +2,11 @@
 #include "Q3Assets.h"
 
 namespace q3converter {
+// A joint belongs to the first channel that claims it. Keep the face
+// subtree independent of both locomotion and upper-body combat.
+inline constexpr const char playerChannels[] = "channel torso ( *lower_lumbar *Motion -*face )\n"
+											   "channel legs ( *origin -*lower_lumbar -*Motion -*face )\n"
+											   "channel head ( *face )\n";
 bool PublishWalkIKDefinition( const idStr &output, idStr definition );
 bool BuildCampaignSound( assetSet_t &assets, const char *member, idFile_Memory &audio );
 bool BuildCrawlAudio( assetSet_t &assets, const char *local, idFile_Memory &audio, idStr &binding );
