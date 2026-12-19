@@ -6474,3 +6474,7 @@ The four samples in each bank exist in the runtime. No currently staged multipla
 ### Multiplayer landing order
 
 In both MP releases PM_GroundTrace calls PM_CrashLand on arrival from the air before PM_Footsteps. JKX captures the prior support, water level and vertical velocity in BeginMove. The server uses native contact and travel in EndMove to recover the impact delta. After crouch and water scaling, values below one leave the cycle alone. Other arrivals reset it. Values through seven can request a boot contact unless the surface suppresses damage. Landing and animated contacts share the material selector. Native Q4 fall damage stays separate. The three prior-frame values are scratch for one movement call, outside snapshots.
+
+### Academy offhand during flight
+
+Raven d71d53e and OpenJK CG_Player start the held hilt loop at index one during a primary throw. JKX b7a44998d and 684836edd cleared additional blades and skipped hand interpolation for the entire flight. For a live Academy multiplayer dual wielder, the left hand now keeps the secondary hilt, its active blade mask, interpolated pose and hum during outbound and return. The primary flight still owns attacks. Clearing the offhand history prevents a catch from sweeping across the entire flight. No extra snapshot data is needed. A remote limb loss still needs a replicated limb state.

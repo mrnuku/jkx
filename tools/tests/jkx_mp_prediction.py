@@ -170,6 +170,8 @@ def launch(args, role, options, commands):
                     d_predictionLog=1, r_swapInterval=0, com_maxfps=60)
     if getattr(args, 'academy_contact', False):
         pair = ("staff" if getattr(args, "gesture", False) else args.paired_contact) if role == "client2" else None
+        if role == "client2" and getattr(args, "dual_throw", False):
+            pair = "dual"
         if role.startswith("client"):
             settings.update(saber1="dual_1" if pair == "staff" else "Kyle", saber2="single_2" if pair == "dual" else "none")
         allocation = f"7-1-01000{args.trick}000000000111" if args.trick else "7-1-032330000000001333"
@@ -2783,7 +2785,7 @@ def run(args):
                     "waitMsec 2000\necho PREDICT_START\nset in_presentationViewProbeZoom 1\nwaitMsec 430\n"
                     f"set in_presentationViewProbeZoom 0\nwaitMsec 2100\n{approach}set in_movementProbe _moveUp\n"
                     "waitMsec 2250\nset in_movementProbe \"\"\nwaitMsec 1800\necho PREDICT_END\n")
-            if args.throw or args.throw_guard or args.crossing:
+            if args.throw or args.throw_guard or args.crossing or args.dual_throw:
                 commands = ["waitMsec 2000", "echo PREDICT_START"]
                 if args.crossing:
                     (game / "crossing.cfg").write_text("waitMsec 16\nexec crossing.cfg\n")
@@ -2796,7 +2798,7 @@ def run(args):
                     commands += ["set in_presentationViewProbeZoom 1", "waitMsec 430",
                                  "set in_presentationViewProbeZoom 0", "waitMsec 2200"]
                 elif not args.throw_guard and not args.crossing:
-                    commands += ["_impulse1"]
+                    commands += ["_impulse0" if args.dual_throw else "_impulse1"]
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.aerial:
                 commands = ["waitMsec 2000", "echo PREDICT_START"]
@@ -3912,6 +3914,20 @@ def run(args):
             if results[0] != results[1]:
                 raise RuntimeError(f"Different jump outcomes: {results}")
             return
+        if args.dual_throw:
+            for trace in (log, path, OUT / "client1/jkx/logs/prediction.log"):
+                data = trace.read_text(errors="replace")
+                phases = re.findall(r"JKX_HILT slot=1 time=\d+ phase=(\d)", data)
+                if phases != ["1", "2", "0"] or "JKX_HILTS slot=1 primary=kyle secondary=single_2" not in data:
+                    raise RuntimeError(f"Incorrect Academy dual throw on {trace}: {phases}")
+                if trace == log:
+                    continue  # The dedicated server has no rendered models.
+                poses = re.findall(r"JKX_OFFHAND slot=1 phase=(\d) hilt=(\d) blade=(\d)", data)
+                if (set(phase for phase, _, _ in poses) != {"1", "2"} or
+                        any(hilt != "1" or blade != "1" for _, hilt, blade in poses)):
+                    raise RuntimeError(f"Missing Academy left hilt or blade during flight on {trace}: {poses}")
+                print(trace.parents[2].name, "dual throw", phases, "visible offhand frames", len(poses))
+            return
         if args.throw or args.throw_guard or args.crossing:
             slot = args.clients - 1
             for trace in [log, path] + ([OUT / "client1/jkx/logs/prediction.log"] if slot else []):
@@ -4552,6 +4568,7 @@ if __name__ == "__main__":
     scenario.add_argument("--mobility", type=int, choices=(1, 2, 3))
     scenario.add_argument("--crossing", choices=("outbound", "return"))
     scenario.add_argument("--throw", action="store_true")
+    scenario.add_argument("--dual-throw", action="store_true", help="Check Academy offhand retention during a throw")
     scenario.add_argument("--throw-guard", type=int, nargs="?", const=3, choices=(1, 2, 3))
     scenario.add_argument("--styles", action="store_true")
     scenario.add_argument("--lunge", action="store_true")
@@ -4669,6 +4686,11 @@ if __name__ == "__main__":
         if not args.contact or args.paired_contact:
             parser.error("--punch-contact needs --contact without saber pairs")
         args.academy_contact = True
+    if args.dual_throw:
+        if args.hud or args.latency or args.jitter or args.drop or args.academy_spawn or args.paired_contact:
+            parser.error("--dual-throw needs the unimpaired Academy contact pair")
+        args.academy_contact = True
+        args.clients = 2
     if args.paired_contact:
         if not args.contact:
             parser.error("--paired-contact requires --contact")
@@ -4693,8 +4715,8 @@ if __name__ == "__main__":
     if args.academy_contact and args.lightning and args.academy_spawn:
         parser.error("Academy Lightning needs the dedicated contact arena without --academy-spawn")
     if args.academy_contact and not (args.reconnect or args.contact or args.idle_blade or args.trick or args.bacta or args.binoculars
-                                     or args.recovery or args.grip or args.gesture or args.idle_variation or args.lightning or args.acrobatics or args.landing):
-        parser.error("--academy-contact requires --reconnect, --contact, --idle-blade, --trick, --bacta, --recovery, --grip, --gesture, --idle-variation, --lightning, --acrobatics, --landing or --binoculars")
+                                     or args.recovery or args.grip or args.gesture or args.idle_variation or args.dual_throw or args.lightning or args.acrobatics or args.landing):
+        parser.error("--academy-contact requires --reconnect, --contact, --idle-blade, --trick, --bacta, --recovery, --grip, --gesture, --idle-variation, --dual-throw, --lightning, --acrobatics, --landing or --binoculars")
     if (args.academy_teams or args.academy_combat) and not args.academy_spawn:
         parser.error("--academy-teams and --academy-combat require --academy-spawn")
     if args.listen_defer:
