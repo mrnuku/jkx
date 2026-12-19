@@ -135,8 +135,9 @@ bool jkxMultiplayerPlayer::UpdateWallJK3MP( idPhysics_Player &physics, usercmd_t
 		WallEventJK3MP( false );
 		return true;
 	}
-	if ( !pressed || !weapon || ( !weapon->IsType( jkxWeaponSaber::Type ) && GetCurrentWeapon( ) != 12 ) ||
-		 jkx::InRollMP( move ) || jkx::KnockedDown( predicted.hand ) ||
+	if ( !pressed || EventIsPosted( &EV_FallingToDeath ) || !weapon ||
+		 ( !weapon->IsType( jkxWeaponSaber::Type ) && GetCurrentWeapon( ) != 12 ) || jkx::InRollMP( move ) ||
+		 jkx::KnockedDown( predicted.hand ) ||
 		 ( jkx::SpecialJumpMP( move, true ) && move != jumpMove_t::Backflip && remaining > 0 ) ) {
 		return false;
 	}
@@ -177,7 +178,7 @@ bool jkxMultiplayerPlayer::UpdateWallJK3MP( idPhysics_Player &physics, usercmd_t
 	}
 	const jumpMove_t grab =
 		jkx::ReboundJK3MP( rank, cmd.forwardmove, cmd.rightmove, origin.z - predicted.jumpStart, velocity.z );
-	if ( grab == jumpMove_t::None || !JumpMoveLengthMP( animator, grab ) ||
+	if ( !gait.allowRebound || grab == jumpMove_t::None || !JumpMoveLengthMP( animator, grab ) ||
 		 !JumpMoveLengthMP( animator, jumpMove_t::ForceForward ) ) {
 		return false;
 	}

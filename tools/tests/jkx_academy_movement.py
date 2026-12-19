@@ -13,6 +13,7 @@ def run(q4, selected):
     label = "academy-movement"
     game = PROFILE / "jkx"
     commands = ["com_showFPS 1", "com_showLightCount 1", "developer 1", "com_skipLoadingContinue 1",
+                "g_fighting_style 2", "g_saber single_1", "g_saber2 none",
                 "devmap jk3/yavin1b", "waitMsec 9500", "god", "notarget", "pm_thirdPerson 1",
                 'spawn func_static name floor_probe angle 0 origin "294 -4843 900" mins "-1200 -1200 -10" maxs "1200 1700 0" solid 1']
     setup = """void prepareMove() {
@@ -33,11 +34,16 @@ def run(q4, selected):
     setup += 'void blockRoll() { $player1.setKey("no_rolls", "1"); }\n'
     setup += 'void allowRoll() { $player1.setKey("no_rolls", "0"); }\n'
 
+    setup += 'void lowPower() { $player1.setKey("forcePower", "3"); }\n'
+
     def case(name, steps, clip, wall=None):
         if selected and name not in selected:
             return
         cases[name] = clip
         commands.extend([f"echo START_{name}", "openq4_testInput 0", "testMission call prepareMove"])
+        # Select the actual hilt so a previous staff run cannot change the requested move.
+        if name in ("cart", "aerial", "staff_left", "staff_right"):
+            commands.extend(["saber dual_1" if name.startswith("staff_") else "saber single_1", "waitMsec 800"])
         if wall == "edge":
             commands.append('spawn func_static name probe_wall angle 0 origin "294 -4732 980" mins "-300 -8 -300" maxs "300 300 40" solid 1')
         elif wall == "front":
@@ -50,6 +56,8 @@ def run(q4, selected):
         commands.extend(["waitMsec 500", "testMission player1"])
         if name.startswith("rank"):
             commands.extend([f"testMission call {name}", "wait 3", "testMission player1"])
+        if name == "low_wall":
+            commands.extend(["testMission call lowPower", "wait 3", "testMission player1"])
         if name == "no_roll":
             commands.extend(["testMission call blockRoll", "wait 3"])
         for duration, buttons in steps:
@@ -72,8 +80,10 @@ def run(q4, selected):
         if name == "reload":
             commands.extend(["saveGame academy_rebound", "waitMsec 1600", "loadGame academy_rebound",
                              "wait 1", "echo RESUME_REBOUND", "testMission player1"])
-        for _ in range(32 if name in ("speed", "leap_attack") else 19):
+        for _ in range(32 if name in ("speed", "leap_attack", "staff_left", "staff_right") else 19):
             commands.extend(["waitMsec 125", "testMission player1"])
+        if name.startswith("staff_"):
+            commands.extend(["saber single_1", "waitMsec 800"])
         if name == "no_roll":
             commands.extend(["testMission call allowRoll", "wait 3"])
         if wall:
@@ -88,8 +98,11 @@ def run(q4, selected):
     case("duck", [(180, "crouch")], "BOTH_CROUCH1IDLE")
     case("cart", [(160, "jump attack left 127")], "BOTH_CARTWHEEL_LEFT")
     case("aerial", [(160, "jump attack right 127")], "BOTH_ARIAL_RIGHT")
+    case("staff_left", [(160, "jump attack left 127")], "BOTH_BUTTERFLY_LEFT")
+    case("staff_right", [(160, "jump attack right 127")], "BOTH_BUTTERFLY_RIGHT")
     case("back", [(160, "jump back 127")], "BOTH_FLIP_BACK")
     case("side", [(200, "jump right 127 forward 127")], "BOTH_WALL_RUN_RIGHT", "right")
+    case("low_wall", [(200, "jump right 127 forward 127")], "BOTH_WALL_RUN_RIGHT", "right")
     case("vertical", [(350, "run forward 127"), (180, "jump forward 127 run")], "BOTH_FORCEWALLRUNFLIP_START", "front")
     case("edge", [(350, "run forward 127"), (180, "jump forward 127 run"), (330, "forward 127 run")],
          "BOTH_FORCEWALLRUNFLIP_ALT", "edge")
@@ -145,6 +158,11 @@ def run(q4, selected):
             if (len(samples) < 3 or samples[1][0] != str(rank)
                     or (min(int(row[1]) for row in samples) < 100) != (rank > 0)):
                 failed.append(name + "_energy")
+        if name == "low_wall" and (len(samples) < 3 or samples[1][1] != "3" or samples[2][1] != "0"):
+            failed.append("low_wall_debit")
+        if name.startswith("staff_"):
+            if not any(float(row[2]) > 0 for row in samples) or min(int(row[1]) for row in samples) != 90:
+                failed.append(name + "_launch")
         if name == "speed":
             # The 2600 ms START is admitted by PM_CheckJump at rank-three
             # Speed. The power ends before the next animation request.

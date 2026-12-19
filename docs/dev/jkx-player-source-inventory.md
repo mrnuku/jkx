@@ -2186,3 +2186,7 @@ Two initial MP client loads timed out before the start marker. On retry the Acad
 ### Academy aerial recovery replay
 
 LaunchSaberAttack reapplies the 100 ms delay on the original command, retaining a longer existing delay. The legs-only aerial has no held saber move to suppress another cut. The single and dual MP probes now check every held trigger and reject premature cuts. The staff still owns both channels. No wire fields changed.
+
+### Jump interruption and wall energy
+
+SP rejects jump during knockdown and live recovery. Both MP command paths sample flip state once per replay frame and life. Direct flips skip directional replacement but retain the high-rank velocity choice. Raven and OpenJK exempt SP levitation from the ordinary availability check and clamp the debit at zero. Explicit rebound and long-leap minimums still apply. Academy distinguishes ground kicks, hilt strikes and recovery clips and gates acrobatics during Rage recovery. MP uses the clip identity, not a phase percentage. Academy aerial kicks still require their attack producer. Scripted push and controlled non-player views need separate integration. The live fixture now explicitly selects each hilt.

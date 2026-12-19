@@ -1,7 +1,107 @@
 #pragma once
+#include <string.h>
 #include "../jk2mp/Movement.h"
 
 namespace jkx {
+// Raven's PM_CheckJump, BG_FlippingAnim and BG_InSpecialJump use
+// overlapping but different lists. Classify the actual legs, even when
+// the saber controller (rather than StartJumpMove) requested the clip.
+struct flipPoseMP_t {
+	bool direct;
+	bool flipping;
+	bool special;
+	bool allowRebound;
+};
+
+inline flipPoseMP_t FlipPoseMP( const char *legs, bool academy ) {
+	if ( !strcmp( legs, "BOTH_FLIP_F" ) || !strcmp( legs, "BOTH_FLIP_B" ) || !strcmp( legs, "BOTH_FLIP_L" ) ||
+		 !strcmp( legs, "BOTH_FLIP_R" ) ) {
+		return { true, true, false, true };
+	}
+	if ( !strcmp( legs, "BOTH_FLIP_BACK1" ) || !strcmp( legs, "BOTH_FLIP_BACK2" ) ||
+		 !strcmp( legs, "BOTH_FLIP_BACK3" ) ) {
+		// Academy lets a backflip chain into a kick off the wall behind us.
+		return { false, true, true, true };
+	}
+	// The wall runs themselves are deliberately classified as flips.
+	static const char *const common[] = { "BOTH_WALL_RUN_RIGHT",	 "BOTH_WALL_RUN_LEFT",	 "BOTH_WALL_RUN_RIGHT_FLIP",
+										  "BOTH_WALL_RUN_LEFT_FLIP", "BOTH_WALL_FLIP_RIGHT", "BOTH_WALL_FLIP_LEFT",
+										  "BOTH_WALL_FLIP_BACK1",	 "BOTH_BUTTERFLY_LEFT",	 "BOTH_BUTTERFLY_RIGHT" };
+	for ( const char *clip : common ) {
+		if ( !strcmp( legs, clip ) ) {
+			return { false, true, true, false };
+		}
+	}
+	static const char *const flips[] = {
+		"BOTH_WALL_RUN_RIGHT_STOP", "BOTH_WALL_RUN_LEFT_STOP", "BOTH_ARIAL_LEFT",
+		"BOTH_ARIAL_RIGHT",			"BOTH_ARIAL_F1",		   "BOTH_CARTWHEEL_LEFT",
+		"BOTH_CARTWHEEL_RIGHT",		"BOTH_JUMPFLIPSLASHDOWN1", "BOTH_JUMPFLIPSTABDOWN" };
+	for ( const char *clip : flips ) {
+		if ( !strcmp( legs, clip ) ) {
+			return { false, true, academy, !academy };
+		}
+	}
+	if ( academy ) {
+		static const char *const extra[] = {
+			"BOTH_BUTTERFLY_FL1",		 "BOTH_BUTTERFLY_FR1",		  "BOTH_JUMPATTACK6",  "BOTH_JUMPATTACK7",
+			"BOTH_FORCEWALLRUNFLIP_END", "BOTH_FORCEWALLRUNFLIP_ALT", "BOTH_FLIP_ATTACK7", "BOTH_A7_SOULCAL" };
+		for ( const char *clip : extra ) {
+			if ( !strcmp( legs, clip ) ) {
+				return { false, true, true, false };
+			}
+		}
+		static const char *const specials[] = { "BOTH_FJSS_TR_BL",
+												"BOTH_FJSS_TL_BR",
+												"BOTH_FORCELEAP2_T__B_",
+												"BOTH_FORCELONGLEAP_START",
+												"BOTH_FORCELONGLEAP_ATTACK",
+												"BOTH_FORCEWALLRUNFLIP_START",
+												"BOTH_FLIP_HOLD7",
+												"BOTH_FLIP_LAND",
+												"BOTH_FORCEWALLHOLD_FORWARD",
+												"BOTH_FORCEWALLHOLD_BACK",
+												"BOTH_FORCEWALLHOLD_LEFT",
+												"BOTH_FORCEWALLHOLD_RIGHT",
+												"BOTH_FORCEWALLRELEASE_FORWARD",
+												"BOTH_FORCEWALLRELEASE_BACK",
+												"BOTH_FORCEWALLRELEASE_LEFT",
+												"BOTH_FORCEWALLRELEASE_RIGHT" };
+		for ( const char *clip : specials ) {
+			if ( !strcmp( legs, clip ) ) {
+				return { false, false, true, false };
+			}
+		}
+		if ( !strcmp( legs, "BOTH_FORCEWALLREBOUND_FORWARD" ) || !strcmp( legs, "BOTH_FORCEWALLREBOUND_BACK" ) ||
+			 !strcmp( legs, "BOTH_FORCEWALLREBOUND_LEFT" ) || !strcmp( legs, "BOTH_FORCEWALLREBOUND_RIGHT" ) ) {
+			return { false, false, true, true };
+		}
+	}
+	return { false, false, false, true };
+}
+
+// PM_SetSaberMove leaves an ordinary stationary cut on the torso
+// until the current jump, landing or acrobatic legs clip is clear.
+inline bool StationarySaberLegsJK3MP( const char *legs ) {
+	const flipPoseMP_t pose = FlipPoseMP( legs, true );
+	if ( pose.flipping || pose.special ) {
+		return false;
+	}
+	static const char *const jumping[] = {
+		"BOTH_JUMP1",			"BOTH_INAIR1",			"BOTH_LAND1",			"BOTH_LAND2",
+		"BOTH_JUMPBACK1",		"BOTH_INAIRBACK1",		"BOTH_LANDBACK1",		"BOTH_JUMPLEFT1",
+		"BOTH_INAIRLEFT1",		"BOTH_LANDLEFT1",		"BOTH_JUMPRIGHT1",		"BOTH_INAIRRIGHT1",
+		"BOTH_LANDRIGHT1",		"BOTH_FORCEJUMP1",		"BOTH_FORCEINAIR1",		"BOTH_FORCELAND1",
+		"BOTH_FORCEJUMPBACK1",	"BOTH_FORCEINAIRBACK1", "BOTH_FORCELANDBACK1",	"BOTH_FORCEJUMPLEFT1",
+		"BOTH_FORCEINAIRLEFT1", "BOTH_FORCELANDLEFT1",	"BOTH_FORCEJUMPRIGHT1", "BOTH_FORCEINAIRRIGHT1",
+		"BOTH_FORCELANDRIGHT1" };
+	for ( const char *clip : jumping ) {
+		if ( !strcmp( legs, clip ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 // CG_G2PlayerAngles and BG_G2PlayerAngles fold the velocity angle
 // around 90 degrees. Only backward diagonals reverse the result.
 constexpr float MovementYawMP( float movementYaw, int direction ) {

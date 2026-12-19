@@ -3161,6 +3161,28 @@ int main( ) {
 		 jkx::CanDismount( 1850 - 400, 400 ) ) {
 		return 1;
 	}
+	if ( !jkx::StationarySaberLegsJK3MP( "BOTH_STAND2" ) || jkx::StationarySaberLegsJK3MP( "BOTH_FORCELAND1" ) ||
+		 jkx::StationarySaberLegsJK3MP( "BOTH_CARTWHEEL_LEFT" ) ||
+		 jkx::StationarySaberLegsJK3MP( "BOTH_FLIP_HOLD7" ) ) {
+		return 1;
+	}
+	const bool flipTitles[] = { false, true };
+	for ( bool academy : flipTitles ) {
+		const jkx::flipPoseMP_t direct = jkx::FlipPoseMP( "BOTH_FLIP_B", academy );
+		const jkx::flipPoseMP_t back   = jkx::FlipPoseMP( "BOTH_FLIP_BACK2", academy );
+		const jkx::flipPoseMP_t wall   = jkx::FlipPoseMP( "BOTH_WALL_RUN_LEFT_STOP", academy );
+		if ( !direct.flipping || !direct.direct || direct.special || !back.flipping || back.direct || !back.special ||
+			 !back.allowRebound || !wall.flipping || wall.special != academy ||
+			 jkx::FlipPoseMP( "BOTH_JUMPATTACK6", academy ).flipping != academy ||
+			 jkx::FlipPoseMP( "BOTH_ARIAL_RIGHT", academy ).special != academy ||
+			 jkx::FlipPoseMP( "BOTH_FORCEWALLRUNFLIP_START", academy ).flipping ||
+			 jkx::FlipPoseMP( "BOTH_FORCEWALLRUNFLIP_END", academy ).flipping != academy ||
+			 !jkx::FlipPoseMP( "BOTH_FORCEWALLREBOUND_LEFT", academy ).allowRebound ||
+			 jkx::JumpForDirection( 1, 1, 0, false, 200, direct.direct ) != jumpMove_t::None ||
+			 jkx::JumpForDirection( 2, 1, 0, false, -151, direct.direct ) != jumpMove_t::ForceBack ) {
+			return 1;
+		}
+	}
 	if ( jkx::JumpForDirection( 1, -1, 1, true, 200 ) != jumpMove_t::FlipBack ||
 		 jkx::JumpForDirection( 1, 0, 0, true, 200 ) != jumpMove_t::None ||
 		 jkx::JumpForDirection( 2, 0, 0, true, 150 ) != jumpMove_t::None ||
