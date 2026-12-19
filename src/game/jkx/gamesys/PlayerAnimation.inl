@@ -31,6 +31,7 @@ static int JK2MoveDirectionIndex( const idDict &args, const char *key ) {
 }
 
 #include "../sp/ForceJump.inl"
+#include "../sp/Idle.inl"
 
 static bool PlayerGaitActive( const usercmd_t &cmd, const idVec3 &velocity ) {
 	// Both SP versions of PM_Footsteps return to stance as soon as lateral input ends.
@@ -357,6 +358,21 @@ void idPlayer::UpdateAnimState( ) {
 		}
 	}
 	const char *usePose = forcePose != NULL ? forcePose : firing || rolling || script.upper ? NULL : UpdateUsePose( );
+	const char *spIdle	= NULL;
+	if ( !networkPlayer ) {
+		const bool busy = !script.Done( ) || firing || legTransition || usePose || gameLocal.inCinematic ||
+						  gameLocal.GetCamera( ) || privateCameraView || IsInVehicle( ) || spectating ||
+						  legsAnim.Disabled( ) || torsoAnim.Disabled( ) ||
+						  gameLocal.time < spawnArgs.GetInt( "sonicPainUntil" ) ||
+						  gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ||
+						  gameLocal.time < spawnArgs.GetInt( "gripTorsoUntil" ) ||
+						  gameLocal.time < spawnArgs.GetInt( "saberThrowLegEnd" );
+		spIdle			= CheckClientIdle( legs, busy );
+		if ( spIdle ) {
+			legs  = spIdle;
+			torso = spIdle;
+		}
+	}
 	const char		 *handPose	   = networkPlayer ? networkPlayer->ForceHandPose( ) : NULL;
 	if ( handPose ) {
 		torso = handPose;
@@ -368,6 +384,14 @@ void idPlayer::UpdateAnimState( ) {
 			 !idStr::Cmp( handPose, "BOTH_GETUP1" ) || !idStr::Cmpn( handPose, "BOTH_FORCE_GETUP_", 17 ) ) {
 			legs = handPose;
 		}
+	}
+	int			idleStart = gameLocal.time;
+	const bool	idleBusy  = networkPlayer && ( handPose || usePose || firing || legTransition || legsAnim.Disabled( ) ||
+											   torsoAnim.Disabled( ) );
+	const char *mpIdle = networkPlayer ? networkPlayer->CheckClientIdleJK3( legs, idleBusy, melee, idleStart ) : NULL;
+	if ( mpIdle ) {
+		legs  = mpIdle;
+		torso = mpIdle;
 	}
 	const bool		  thermalReady = idStr::Cmp( torso, "BOTH_THERMAL_READY" ) == 0;
 	const int		  channels[]   = { ANIMCHANNEL_LEGS, ANIMCHANNEL_TORSO };
@@ -421,7 +445,18 @@ void idPlayer::UpdateAnimState( ) {
 									   networkPlayer->RestartJump( current->GetStartTime( ), current->GetEndTime( ) );
 		const bool		   starting = animation != 0 && ( newShot || newJump || current->AnimNum( ) != animation );
 		if ( starting ) {
-			if ( clips[ index ] == handPose ) {
+			if ( mpIdle || spIdle ) {
+				const int blend = spIdle ? 100 : 0;
+				if ( torsoChannel && torso == legs && legsAccepted ) {
+					animator.SyncAnimChannels( ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS, gameLocal.time, blend );
+					animator.CurrentAnim( channel )->AllowFrameCommands( false );
+				} else {
+					animator.PlayAnim( channel, animation, gameLocal.time, blend );
+					if ( mpIdle ) {
+						animator.CurrentAnim( channel )->SetStartTime( idleStart );
+					}
+				}
+			} else if ( clips[ index ] == handPose ) {
 				// Lightning holds loop for the full input window. Grip and choke
 				// stop on their last frame as specified by the animation library.
 				const idAnim *pose = animator.GetAnim( animation );
@@ -481,6 +516,12 @@ void idPlayer::UpdateAnimState( ) {
 	}
 	if ( networkPlayer && gameLocal.isNewFrame && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 		const idAnimBlend *lower = animator.CurrentAnim( ANIMCHANNEL_LEGS );
+		if ( mpIdle && lower->GetStartTime( ) == idleStart ) {
+			const idAnimBlend *upper = animator.CurrentAnim( ANIMCHANNEL_TORSO );
+			gameLocal.Printf( "JKX_IDLE slot=%d time=%d start=%d legs=%s torso=%s cycles=%d\n", entityNumber,
+							  gameLocal.time, idleStart, lower->AnimFullName( ), upper->AnimFullName( ),
+							  lower->GetCycleCount( ) );
+		}
 		gameLocal.Printf( "JKX_GAIT slot=%d time=%d forward=%d right=%d ground=%d speed=%.3f legs=%s frame=%d\n",
 						  entityNumber, gameLocal.time, int( usercmd.forwardmove ), int( usercmd.rightmove ),
 						  int( physicsObj.HasWalkableSupport( ) ), physicsObj.GetLinearVelocity( ).ToVec2( ).Length( ),

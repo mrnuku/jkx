@@ -1663,6 +1663,14 @@ static bool HumanoidSteps( assetSet_t &assets, const idDict &frames, const idDic
 			return false;
 		}
 	}
+	static const char *const idles[] = { "BOTH_STAND1IDLE1", "BOTH_STAND2IDLE1", "BOTH_STAND2IDLE2",
+										 "BOTH_STAND3IDLE1" };
+	for ( const char *clip : idles ) {
+		if ( !steps.FindKey( clip ) && output.Find( va( "\nanim %s ", clip ), false, modelStart ) < 0 &&
+			 !BindClip( output, clip, library.GetString( clip ) ) ) {
+			return false;
+		}
+	}
 	for ( int i = 0; i < steps.GetNumKeyVals( ); ++i ) {
 		const idKeyValue *entry = steps.GetKeyVal( i );
 		const idStr		 &clip	  = entry->GetKey( );

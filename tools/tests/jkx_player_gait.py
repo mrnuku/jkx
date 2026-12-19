@@ -65,7 +65,65 @@ def check_ascent(log):
         print(f"Kejim ascent {angle} degrees, largest terrain correction {requested:.2f}, applied {applied:.2f}")
 
 
-def run(q4, academy, render_api="gl", stairs=False):
+def idle_commands(academy):
+    commands = ["pm_thirdPerson 0", "g_fighting_style 2", "g_saber single_1", "g_saber2 none"]
+    if academy:
+        commands += ["devmap jk3/yavin1b", "waitMsec 10800", "notarget", "god"]
+    else:
+        commands += ["devmap jk2/pit", "waitMsec 800", "remove tavion", "saberStyle 2"]
+    return commands + [
+        "give all", "testWeaponScope weapon_saber", "pm_thirdPerson 0", "waitMsec 6400",
+        "echo IDLE_FIRST_PERSON", "testMission player1", "pm_thirdPerson 1",
+        "waitMsec 4200", "echo IDLE_BEFORE", "testMission player1",
+        "waitMsec 1600", "echo IDLE_PLAYING", "testMission player1",
+        "waitMsec 200", "echo IDLE_HELD", "testMission player1",
+        "openq4_testInput 370 crouch", "waitMsec 190", "echo IDLE_BREAK", "testMission player1",
+        "openq4_testInput 0", "waitMsec 650", "echo IDLE_STANDING", "testMission player1",
+        "waitMsec 5000", "echo IDLE_COOLDOWN", "testMission player1",
+        "pm_thirdPerson 0", "testWeaponScope weapon_bryar", "waitMsec 5600",
+        "echo IDLE_PISTOL", "testMission player1", "pm_thirdPerson 1",
+        "waitMsec 5850", "echo IDLE_PISTOL_PLAYING", "testMission player1",
+        "waitMsec 7750", "echo IDLE_RECOVERED", "testMission player1", "echo IDLE_DONE"]
+
+
+def check_idle(log, academy):
+    assert "IDLE_DONE" in log and "ERROR:" not in log
+
+    def pose(marker):
+        chunk = log.split("IDLE_" + marker, 1)[1]
+        match = re.search(r"testMissionAnim: name=player1 .* time=(\d+) start=(-?\d+) end=(-?\d+) "
+                          r"legsClip=(\S+) torsoClip=(\S+)", chunk.split("IDLE_", 1)[0])
+        assert match, marker
+        row = (*map(int, match.groups()[:3]), match[4], match[5])
+        print("jk3" if academy else "jk2", marker, *row)
+        return row
+
+    first = pose("FIRST_PERSON")
+    before = pose("BEFORE")
+    playing = pose("PLAYING")
+    held = pose("HELD")
+    broken = pose("BREAK")
+    standing = pose("STANDING")
+    cooldown = pose("COOLDOWN")
+    pistol = pose("PISTOL")
+    second = pose("PISTOL_PLAYING")
+    recovered = pose("RECOVERED")
+    assert before[0] - first[0] < 5000 and first[3] == before[3] == "BOTH_STAND2"
+    assert playing[3] in ("BOTH_STAND2IDLE1", "BOTH_STAND2IDLE2") and held[1:] == playing[1:]
+    assert second[3] == "BOTH_STAND1IDLE1" and pistol[3] == "BOTH_STAND1"
+    for base, current in ((first, playing), (pistol, second)):
+        now, start, end, lower, upper = current
+        assert lower == upper and 5000 < start - base[0] <= 5100 and start < now < end, current
+        assert end - start == {"BOTH_STAND1IDLE1": 7450, "BOTH_STAND2IDLE1": 7500,
+                               "BOTH_STAND2IDLE2": 3700}[lower], current
+    assert broken[0] < playing[2] and broken[3] == "BOTH_CROUCH1IDLE" and broken[4] != playing[4]
+    # The interrupted clip still contributes its nominal duration before the
+    # next five-second quiet interval can start.
+    assert standing[3] == cooldown[3] == "BOTH_STAND2" and cooldown[0] > broken[0] + 5000
+    assert recovered[0] > second[2] and recovered[3] == "BOTH_STAND1" and recovered[4] != second[4]
+
+
+def run(q4, academy, render_api="gl", stairs=False, idle=False):
     name = "academy-gait" if academy else "outcast-gait"
     cases = YAVIN if academy else PIT
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1"]
@@ -95,6 +153,9 @@ def run(q4, academy, render_api="gl", stairs=False):
                          "openq4_testInput 1800 forward 127"]
             commands += ["waitMsec 32", "testMission player1", "testMission feet player1"] * 52
             commands += ["openq4_testInput 0", "waitMsec 450"]
+    if idle:
+        name += "-idle"
+        commands = commands[:4] + idle_commands(academy)
     cfg = PROFILE / "jkx/configs" / (name + ".cfg")
     with cfg.open("x", encoding="ascii") as stream:
         stream.write("\n".join(commands + ["quit", ""]))
@@ -106,6 +167,8 @@ def run(q4, academy, render_api="gl", stairs=False):
                          render_api=render_api)
     finally:
         cfg.unlink(missing_ok=True)
+    if idle:
+        return check_idle(log, academy)
     if stairs:
         return check_ascent(log)
     if not academy:
@@ -122,11 +185,14 @@ if __name__ == "__main__":
     parser.add_argument("--title", choices=["jk2", "jk3"])
     parser.add_argument("--render-api", choices=["gl", "vulkan"], default="gl")
     parser.add_argument("--stairs", action="store_true", help="Exercise Kejim Post's generator force-field stairs")
+    parser.add_argument("--idle", action="store_true", help="Check campaign idle timing and interruption")
     args = parser.parse_args()
+    if args.idle and args.stairs:
+        parser.error("--idle and --stairs require separate runs")
     if args.stairs:
         if args.title == "jk3":
             parser.error("--stairs requires Kejim Post")
         sys.exit(run(args.q4, False, args.render_api, stairs=True))
     for title in ("jk2", "jk3"):
         if args.title in (None, title):
-            run(args.q4, title == "jk3", args.render_api)
+            run(args.q4, title == "jk3", args.render_api, idle=args.idle)

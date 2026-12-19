@@ -1621,6 +1621,7 @@ private:
 	float					OpenQ4_SwimSpeed( void );		// openQ4: swimming is its own gait
 	void UpdateAnimState( void );
 	const char *BodyLegClip( void ) const;
+	const char *CheckClientIdle( const char *stance, bool busy );
 	const char *UpdateUsePose( );
 	const char *UpdateForcePose( bool handsFree );
 	void					AdjustBodyAngles( void );

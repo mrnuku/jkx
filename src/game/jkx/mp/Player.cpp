@@ -2,6 +2,7 @@
 #include "../../Weapon.h"
 #include "../../ai/AI.h"
 #include "../gamesys/Animation.h"
+#include "../gamesys/Idle.h"
 #include "../gamesys/ForceBindings.h"
 #include "../force/Lightning.h"
 #include "../weapon/WeaponSaber.h"
@@ -414,6 +415,10 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	const int nextLife		  = predicted.life + 1;
 	predicted				  = jkx::predictionState_t( );
 	predicted.life			  = nextLife;
+	idlePose				  = jkx::idlePoseJK3MP_t( );
+	idleHealth				  = 0;
+	idleTime				  = 0;
+	idleViewAngles.Zero( );
 	predicted.sentryDeployed  = deployedSentry.GetEntity( ) != NULL;
 	spawnArgs.SetBool( "binoculars_active", false );
 	localSequence			  = 0;
@@ -606,6 +611,7 @@ void jkxMultiplayerPlayer::SaberClash( const idVec3 &point ) {
 	}
 }
 
+#include "../jk3mp/Idle.inl"
 #include "../jk3mp/DuelTeam.inl"
 #include "../jk2mp/ForceRegen.h"
 #include "../jk3mp/ForceRegen.h"
@@ -614,6 +620,13 @@ bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitM
 	if ( event == EVENT_LOAD_DEFERRED ) {
 		if ( msg.GetRemainingReadBits( ) == 0 ) {
 			LoadDeferredPlayers( );
+		}
+		return true;
+	}
+	if ( event == EVENT_IDLE_POSE ) {
+		if ( GetGameTitle( ) == jkx::GAME_JK3 && msg.GetRemainingReadBits( ) == 40 ) {
+			const int life = msg.ReadLong( );
+			idlePose.Queue( predicted.life, life, msg.ReadByte( ), time );
 		}
 		return true;
 	}
