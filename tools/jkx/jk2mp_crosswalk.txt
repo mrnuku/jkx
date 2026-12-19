@@ -95,7 +95,7 @@ WP_ForcePowerUsable P m.ApplyForceImpulse Busy and resource gates exist. Ysalami
 WP_AbsorbConversion M - Absorb cannot turn hostile power into energy.
 WP_ForcePowerRegenerate P m.BeginMove Energy recovers with action gates. Check mode and artifact modifiers.
 WP_ForcePowerStart P m.ApplyForceImpulse Distributed starts and cooldowns for supported actions only.
-ForceHeal D f.ForceHeal Living, injured player spends 25 for 10, 25 or 50 capped healing. Server owns health. Global usability counted separately.
+ForceHeal D force.ForceHeal Living, injured player spends 25 for 10, 25 or 50 capped healing. Server owns health. Global usability counted separately.
 WP_AddToClientBitflags U - Compare broadcast recipient packing for team effects.
 ForceTeamHeal M - No team healing action.
 ForceTeamForceReplenish M - No team energy transfer.

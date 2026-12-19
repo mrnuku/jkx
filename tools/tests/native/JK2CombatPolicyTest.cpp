@@ -2105,9 +2105,32 @@ int main( ) {
 		int until  = 0;
 		int ready  = 0;
 		const int healing[] = { 0, 10, 25, 50 };
-		if ( jkx::ForceHeal( rank, 100, 100, energy ) || jkx::ForceHeal( rank, 0, 100, energy ) || energy != 100 ||
-			 jkx::ForceHeal( rank, 1, 100, energy ) != healing[ rank ] ||
-			 jkx::ForceHeal( rank, 99, 100, energy ) != 1 || energy != 50 ) {
+		const int academyCost[] = { 0, 65, 60, 50 };
+		const int academyHeal[] = { 0, 5, 10, 25 };
+		for ( int title = 0; title < 2; ++title ) {
+			const bool academy = title == 1;
+			const int  cost	   = academy ? academyCost[ rank ] : 25;
+			int		   reserve = cost - 1;
+			if ( jkx::ForceHeal( academy, rank, 1, 100, reserve ) || reserve != cost - 1 ) {
+				return 1;
+			}
+			reserve = cost;
+			if ( jkx::ForceHeal( academy, 0, 1, 100, reserve ) || jkx::ForceHeal( academy, 4, 1, 100, reserve ) ||
+				 jkx::ForceHeal( academy, rank, 100, 100, reserve ) ||
+				 jkx::ForceHeal( academy, rank, 0, 100, reserve ) || reserve != cost ||
+				 jkx::ForceHeal( academy, rank, 1, 100, reserve ) !=
+					 ( academy ? academyHeal[ rank ] : healing[ rank ] ) ||
+				 reserve ) {
+				return 1;
+			}
+			reserve = cost + 1;
+			if ( jkx::ForceHeal( academy, rank, 149, 150, reserve ) != 1 || reserve != 1 ) {
+				return 1;
+			}
+		}
+		if ( jkx::ForceHeal( false, rank, 100, 100, energy ) || jkx::ForceHeal( false, rank, 0, 100, energy ) ||
+			 energy != 100 || jkx::ForceHeal( false, rank, 1, 100, energy ) != healing[ rank ] ||
+			 jkx::ForceHeal( false, rank, 99, 100, energy ) != 1 || energy != 50 ) {
 			return 1;
 		}
 		float scale = 1.0f;
@@ -2116,7 +2139,8 @@ int main( ) {
 			 !jkx::SpeedActive( until, until ) || jkx::SpeedActive( until + 1, until ) ||
 			 jkx::ForceSpeed( rank, 1600, energy, until, ready, scale ) ||
 			 !jkx::ForceSpeed( rank, 1601, energy, until, ready, scale ) || until ||
-			 jkx::ForceSpeed( rank, 1602, energy, until, ready, scale ) || jkx::ForceHeal( rank, 50, 100, energy ) ) {
+			 jkx::ForceSpeed( rank, 1602, energy, until, ready, scale ) ||
+			 jkx::ForceHeal( false, rank, 50, 100, energy ) ) {
 			return 1;
 		}
 		energy = 100;

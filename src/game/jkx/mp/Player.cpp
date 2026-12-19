@@ -2096,7 +2096,9 @@ void jkxMultiplayerPlayer::ApplyForceImpulse( int impulse ) {
 			}
 			break;
 		case 57: {
-			const int amount = jkx::ForceHeal( ForceRank( "force_heal_level" ), health, inventory.maxHealth, energy );
+			const bool academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+			const int  amount =
+				jkx::ForceHeal( academy, ForceRank( "force_heal_level" ), health, inventory.maxHealth, energy );
 			if ( !amount ) {
 				return;
 			}

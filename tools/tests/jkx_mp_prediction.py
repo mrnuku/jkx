@@ -152,6 +152,9 @@ def launch(args, role, options, commands):
         if role.startswith("client"):
             settings.update(saber1="dual_1" if pair == "staff" else "Kyle", saber2="single_2" if pair == "dual" else "none")
         allocation = f"7-1-01000{args.trick}000000000111" if args.trick else "7-1-032330000000001333"
+        if args.recovery:
+            allocation = (f"7-1-{args.recovery}13000000000000111" if role == "client1"
+                          else "7-2-010000030000000111")
         if args.punch_contact:
             allocation = "7-1-010000000000000000"
         if args.seeing and role == "client1":
@@ -2587,8 +2590,13 @@ def run(args):
             victim = OUT / "client1/jkx"
             wait(server, log, "JKX_SHOCK slot=1 target=0", server=server)
             pending = victim / "pending.cfg"
-            pending.write_text("waitMsec 2300\n_impulse57\nwaitMsec 1200\n_impulse56\nwaitMsec 500\n"
-                               "_impulse56\nwaitMsec 1500\n_impulse56\nwaitMsec 1400\n")
+            sequence = "waitMsec 2300\n_impulse57\n"
+            if args.academy_contact:
+                sequence += "waitMsec 3500\n"
+            else:
+                sequence += ("waitMsec 1200\n_impulse56\nwaitMsec 500\n"
+                             "_impulse56\nwaitMsec 1500\n_impulse56\nwaitMsec 1400\n")
+            pending.write_text(sequence)
             pending.replace(victim / "heal.cfg")
         if args.reciprocal:
             victim = OUT / "client1/jkx"
@@ -2757,14 +2765,23 @@ def run(args):
             if not hits or not 0 < int(hits[-1]) < 100:
                 raise RuntimeError(f"No surviving injured player: {hits[-1:]}")
             injured = int(hits[-1])
-            healed = min(100, injured + (0, 10, 25, 50)[args.recovery])
+            awards = (0, 5, 10, 25) if args.academy_contact else (0, 10, 25, 50)
+            cost = (0, 65, 60, 50)[args.recovery] if args.academy_contact else 25
+            healed = min(100, injured + awards[args.recovery])
             samples = []
             for data in (authority, target):
                 casts = re.findall(r"JKX_CAST slot=0 life=\d+ frame=(\d+) replay=0 impulse=(\d+) energy=(\d+)", data)
                 states = [(int(f), int(e), int(s), int(h)) for f, e, s, h in re.findall(
                     r"JKX_MOVE client=0 life=\d+ frame=(\d+) replay=0 .*energy=(\d+) speed=(\d+) .*hp=(\d+)", data)]
                 print("Recovery", args.recovery, injured, healed, casts, states[-1:])
-                if [c[1] for c in casts] != ["57", "56", "56"] or casts[0][2] != "75":
+                if args.academy_contact:
+                    if (len(casts) != 1 or casts[0][1:] != ("57", str(100 - cost)) or not states
+                            or states[-1][3] != healed or states[-1][1] <= 100 - cost):
+                        raise RuntimeError(f"Academy Heal mismatch: {casts}, {states[-1:]}")
+                    stop = int(casts[0][0])
+                    samples.append({f: (e, s, h) for f, e, s, h in states})
+                    continue
+                if [c[1] for c in casts] != ["57", "56", "56"] or int(casts[0][2]) != 100 - cost:
                     raise RuntimeError(f"Heal or Speed input arbitration: {casts}")
                 start, stop = int(casts[1][0]), int(casts[2][0])
                 active = [(f, e, s, h) for f, e, s, h in states if start + 35 < f < stop - 5]
@@ -3905,8 +3922,8 @@ if __name__ == "__main__":
         args.academy_contact = True
     if args.binoculars == "selector":
         args.academy_contact = True
-    if args.academy_contact and not (args.contact or args.idle_blade or args.trick or args.bacta or args.binoculars):
-        parser.error("--academy-contact requires --contact, --idle-blade, --trick, --bacta or --binoculars")
+    if args.academy_contact and not (args.contact or args.idle_blade or args.trick or args.bacta or args.binoculars or args.recovery):
+        parser.error("--academy-contact requires --contact, --idle-blade, --trick, --bacta, --recovery or --binoculars")
     if (args.academy_teams or args.academy_combat) and not args.academy_spawn:
         parser.error("--academy-teams and --academy-combat require --academy-spawn")
     if args.academy_spawn:

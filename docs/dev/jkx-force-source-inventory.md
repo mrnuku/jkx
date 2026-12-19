@@ -363,7 +363,7 @@ WP_InitForcePowers and WP_SpawnInitForcePowers separate rank admission from tran
 
 ## Outcast multiplayer reconciliation
 
-[ForceHeal](../../src/game/jkx/jk2mp/ForcePowers.h "ForceHeal") rejects invalid ranks, dead or full-health players and energy below 25. Accepted requests deduct 25 and cap healing at the health deficit. The paired rank observations establish healing amounts. Raven additionally calls WP_ForcePowerUsable. Full global activation and interruption behavior remains partial.
+[ForceHeal](../../src/game/jkx/mp/ForcePowers.h "ForceHeal") in Outcast rejects invalid ranks, dead or full-health players and energy below 25. Accepted requests deduct 25 and cap healing at the health deficit. The paired rank observations establish healing amounts. Raven additionally calls WP_ForcePowerUsable. Full global activation and interruption behavior remains partial.
 
 ## Outcast single-player reconciliation
 
@@ -393,7 +393,7 @@ Mapped blocks `force.heal.sp.1`, `force.heal.sp.2`, `force.heal.mp.1`.
 
 **JK2MP** Impulse 57 pays on both simulations and only authority adds health. Ranks give 10, 25 or 50 capped by missing health for 25 energy. Verify independent usable-state restrictions.
 
-**JK3MP** The same impulse still calls the Outcast cost and amount table for Academy. Raven and OpenJK give 5, 10 or 25 for 65, 60 or 50 energy. JKX gives 10, 25 or 50 for 25. Check each cost boundary with at least 50 missing health.
+**JK3MP** See [ranked multiplayer Heal](#ranked-multiplayer-heal) for the correction to the former Outcast-only table.
 
 JKX 2f656ea6c and 358aeedae split initiation and ticking. Raven ForceHeal explains why a meditation must stop an unfinished saber action. MP 7d6d8b9c1 is the shared award site. Compare each game/w_force.c ForceHeal with game/bg_pmove.c forcePowerNeeded.
 
@@ -870,7 +870,7 @@ Raven WP_ForcePowersUpdate and WP_ForcePowerRegenerate in both w_force.c files u
 
 Both multiplayer players consume [GripDuration](../../src/game/jkx/mp/ForcePowers.h "GripDuration"), [GripTransportSpeed](../../src/game/jkx/mp/ForcePowers.h "GripTransportSpeed") and [GripSqueeze](../../src/game/jkx/mp/ForcePowers.h "GripSqueeze") through ForceGrip and DoGripAction. Raven limits transport updates to reduce network traffic. Rank one holds for 5000 ms, ranks two and three for 4000 ms. The latter ranks allow one squeeze after 3000 ms. The hand state retains its wire values. MP Speed stays active at its deadline. Both titles retain the same Mind Trick duration and JKX recipient bit calculation. Eligibility and effect delivery remain with their callers. See dddb2faed, 76d54c8b6 and cfa021dbd.
 
-The source review keeps two gameplay corrections separate from this move. The [rank-three obstruction difference](#reverse-discovery-of-mp-interruption-and-recovery) remains open. Raven ForceHeal and bg_pmove forcePowerNeeded give Academy 5/10/25 health at costs of 65/60/50, also present in OpenJK. JKX applies Outcast's 10/25/50 for 25 to both MP titles. Check each rank at cost minus one, exact cost and near the health cap on both prediction and authority before changing the Academy path.
+The source review keeps two gameplay corrections separate from this move. The [rank-three obstruction difference](#reverse-discovery-of-mp-interruption-and-recovery) remains open. Raven ForceHeal and bg_pmove forcePowerNeeded give Academy 5/10/25 health at costs of 65/60/50, also present in OpenJK. Before the [Heal correction](#ranked-multiplayer-heal), JKX applied Outcast's 10/25/50 for 25 to both MP titles. Check each rank at cost minus one, exact cost and near the health cap on both prediction and authority before changing the Academy path.
 
 | Blocks | Variants | Compilation | Fixture | Live check |
 |---|---|---|---|---|
@@ -906,3 +906,7 @@ The remaining loopback cases used `tools/tests/jkx_mp_prediction.py` with isolat
 The Academy Force fixture passed Protect, Absorb, Sight, Rage, Drain transfer, counter, Heal and autonomous casting checks. Outcast's 27 jump cases included a saved flip and ranks zero through three with measured rises of 31.4, 95.0, 189.2 and 380.0 units.
 
 Yavin1b rank three rose 379.5 units and spent 65 energy. The Speed long leap reached BOTH_FORCELONGLEAP_LAND. The right wall rebound and its reload both reached a minimum of 85 energy and recovered to 95 on the ground. On Pit, Heal played the full-body start, stop and idle sequence. Mind Trick preserved the 22168 ms charm deadline across reload, expired normally and restored possession, firing and movement before release. These checks cover named commands and dedicated cast buttons. The generic MP Force button and Academy MP wide Lightning remain source-reviewed only.
+
+## Ranked multiplayer Heal
+
+Academy d71d53e code in w_force.c (ForceHeal) and bg_pmove.c (forcePowerNeeded) agrees with OpenJK. Impulse 57 now selects 5/10/25 health at 65/60/50 Force on both Academy simulations. Outcast retains 10/25/50 for 25. The server alone writes health. At the cap a partial award still consumes full cost. The native combat policy fixture covers rejection, exact cost and clipping. Broader WP_ForcePowerUsable checks remain partial.

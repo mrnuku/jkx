@@ -1,6 +1,25 @@
 #pragma once
 
 namespace jkx {
+// Raven reduced Academy's top-rank award from 50 to 25 for balance.
+// Both simulations pay the full rank cost even for a single missing point.
+// Only the server applies the returned health gain.
+inline int ForceHeal( bool academy, int rank, int health, int maximum, int &energy ) {
+	if ( rank < 1 || rank > 3 || health <= 0 || health >= maximum ) {
+		return 0;
+	}
+	constexpr int costJK3[] = { 0, 65, 60, 50 };
+	constexpr int healJK3[] = { 0, 5, 10, 25 };
+	constexpr int healJK2[] = { 0, 10, 25, 50 };
+	const int	  cost		= academy ? costJK3[ rank ] : 25;
+	if ( energy < cost ) {
+		return 0;
+	}
+	energy -= cost;
+	const int amount = academy ? healJK3[ rank ] : healJK2[ rank ];
+	return amount < maximum - health ? amount : maximum - health;
+}
+
 // WP_ForcePowersUpdate stops timed powers strictly after their deadline.
 constexpr bool SpeedActive( int now, int until ) {
 	return until != 0 && now <= until;
