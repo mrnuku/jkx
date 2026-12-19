@@ -73,7 +73,7 @@ bool jkxMultiplayerPlayer::UpdateWallJK3MP( idPhysics_Player &physics, usercmd_t
 		predicted.jumpStart	 = Min( origin.z, predicted.jumpStart );
 		predicted.jumpHeld	 = true;
 		predicted.jumping	 = true;
-		predicted.forcePower = Max( 0, predicted.forcePower - 10 );
+		jkx::SpendLevitationMP( ForceRank( "force_jump_level" ), physics.GetLinearVelocity( ).z, predicted.forcePower );
 		cmd.forwardmove		 = 0;
 		cmd.rightmove		 = 0;
 		cmd.upmove			 = 127;
@@ -167,7 +167,7 @@ bool jkxMultiplayerPlayer::UpdateWallJK3MP( idPhysics_Player &physics, usercmd_t
 			predicted.jumpLegsOnly = rank == 2 && weapon->GetNextAttackTime( ) > gameLocal.time;
 			predicted.jumpStart	   = origin.z;
 			predicted.jumping	   = false;
-			predicted.forcePower   = Max( 0, predicted.forcePower - 5 );
+			jkx::SpendLevitationMP( rank, physics.GetLinearVelocity( ).z, predicted.forcePower );
 			cmd.forwardmove		   = 0;
 			cmd.rightmove		   = 0;
 			cmd.upmove			   = 0;

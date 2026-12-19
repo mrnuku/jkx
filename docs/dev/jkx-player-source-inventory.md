@@ -2148,3 +2148,7 @@ The right Outcast wall run and flip matched on both ends. Both scope reruns, Out
 Yavin1b accepted 12 movement cases including front, crest, lost contact, four rebounds, dismount, reload and both lateral attacks. These clips passed before unifying the attachment physics. The fixture used a staff stance and did not verify single-hilt equipment.
 
 The first wide review found incomplete dependency lists for SpawnToPoint, WalkMove and Friction. Fresh translation units resolved the fields and traction calls with unchanged token fingerprints. Affected axes were reviewed again before publication.
+
+### Multiplayer levitation cost
+
+Both MP variants sample vertical speed when spending Levitation, divide the positive ascent tier by rank and spend nothing on descent. A released jump stops extension without imposing a new velocity cap. Remaining restrictions are tracked separately. In 85f5846 and d71d53e bg_saber.c BG_ForcePowerDrain replaces even explicit nonzero costs. For rank three the front launch and rebound release each cost six at 420 and 336 units/s. The periodic drain is a separate deadline. The prior 5 and 10 observed on 6b7c9a14c do not establish parity. No change to stored-charge ForceJump.
