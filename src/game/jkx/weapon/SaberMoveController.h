@@ -199,6 +199,6 @@ private:
 	int					 saberAttackChainCount = 0;
 	int					 startTime	= 0;
 	int					 endTime	= 0;
-	bool MayStart( const idActor &actor, jkx::saberMoveName_t move, event_t event ) const;
+	bool MayStart( idActor &actor, jkx::saberMoveName_t move, event_t event ) const;
 	void BindPose( idActor &actor, jkx::saberMoveName_t move, int style, bool civilian, bool both, event_t event );
 };

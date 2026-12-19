@@ -3,6 +3,7 @@
 #include "../../ai/AI_Manager.h"
 #include "SaberMoveController.h"
 #include "../jk3sp/weapon/SaberCombat.h"
+#include "../sp/script/ScriptAnimation.h"
 #include "SaberBlade.h"
 #include "SaberEquipment.h"
 #include "BoltProjectile.h"
@@ -124,8 +125,20 @@ bool jkxSaberMoveController::UsesAcademyReturns( const idActor &actor ) {
 	return GameVariant( actor.GetGameTitle( ), gameLocal.isMultiplayer ) == gameVariant_t::JK3SP;
 }
 
-bool jkxSaberMoveController::MayStart( const idActor &actor, saberMoveName_t move, event_t event ) const {
-	if ( Paired( ) || gameLocal.time < LockWeaponUntil( ) || move <= LS_READY || move >= LS_MOVE_MAX ) {
+static bool ProtectedSaberPose( idActor &actor, bool enteringLock ) {
+	if ( GameVariant( actor.GetGameTitle( ), gameLocal.isMultiplayer ) != gameVariant_t::JK3SP ) {
+		return false;
+	}
+	const idAnimBlend *torso	= actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO );
+	const bool		   locked	= LockedAnimationJK3( torso->AnimFullName( ) );
+	const int		   deadline = ReadAnimationHold( actor.spawnArgs ).upper;
+	const bool timed = deadline ? AnimationHoldActive( gameLocal.time, deadline ) : !torso->IsDone( gameLocal.time );
+	return SaberPoseBlockedJK3( locked, timed, enteringLock );
+}
+
+bool jkxSaberMoveController::MayStart( idActor &actor, saberMoveName_t move, event_t event ) const {
+	if ( Paired( ) || gameLocal.time < LockWeaponUntil( ) || move <= LS_READY || move >= LS_MOVE_MAX ||
+		 ProtectedSaberPose( actor, false ) ) {
 		return false;
 	}
 	if ( !Committed( ) ) {
@@ -2596,13 +2609,20 @@ bool jkxSaberMoveController::IsPaired( idEntity *entity ) {
 	return controller != NULL && controller->Paired( );
 }
 
+static bool KyleGrabPair( const idStr &clip ) {
+	return clip.Find( "BOTH_KYLE_PA_" ) == 0 || clip.Find( "BOTH_PLAYER_PA_" ) == 0;
+}
+
 // ForceThrow releases the caster's half before checking available Force energy.
 bool jkxSaberMoveController::AllowForceThrow( idActor &actor, bool pull, int rank ) {
+	if ( ProtectedSaberPose( actor, false ) ) {
+		return false;
+	}
 	jkxSaberMoveController *side = HeldController( &actor );
 	if ( !side || !side->Paired( ) ) {
 		return true;
 	}
-	if ( pull || rank < 3 ) {
+	if ( !CanPushOutOfLock( KyleGrabPair( side->lockClipJK3 ), pull, rank ) ) {
 		return false;
 	}
 	side->BreakSaberLock( actor, LOCK_STALEMATE, false, false );
@@ -2621,7 +2641,8 @@ saberLockPose_t jkxSaberMoveController::PlayingLock( idActor &actor ) const {
 void jkxSaberMoveController::RestoreLockPose( idActor &actor ) {
 	// The SDK saves the fixed-frame flag. The controller supplies the saved
 	// contest frame before a bound hilt first samples the restored animator.
-	if ( lockPose != LOCK_NONE && PlayingLock( actor ) == lockPose ) {
+	if ( RestoreContestFrame( lockPose != LOCK_NONE && PlayingLock( actor ) == lockPose,
+							  KyleGrabPair( lockClipJK3 ) ) ) {
 		ShowFrame( actor );
 	}
 }
@@ -2682,6 +2703,11 @@ bool jkxSaberMoveController::BeginKyleGrab( idActor &attacker, idActor &victim, 
 			 actors[ i ]->IsHidden( ) || !actors[ i ]->spawnArgs.GetBool( "saber_active", "1" ) ) {
 			return false;
 		}
+	}
+	// Validate the victim's release before either actor is moved. A library
+	// slot can exist without a loadable clip on a mixed-title opponent.
+	if ( !GrabAnimation( *victim.GetAnimator( ), throwGrab ? "BOTH_PLAYER_PA_3_FLY" : "BOTH_KNOCKDOWN2" ) ) {
+		return false;
 	}
 	for ( int i = 0; i < 2; ++i ) {
 		idActor	   &actor = *actors[ i ];
@@ -2761,6 +2787,9 @@ bool jkxSaberMoveController::BeginSaberLock( idActor &a, idActor &b, saberMoveNa
 		idActor &opponent = *actors[ 1 - i ];
 		if ( !controllers[ i ] || controllers[ i ]->Paired( ) || actor.health <= 0 || actor.IsHidden( ) ) {
 			return RejectLock( actor, opponent, "unavailable" );
+		}
+		if ( ProtectedSaberPose( actor, true ) ) {
+			return RejectLock( actor, opponent, "locked_pose" );
 		}
 		if ( controllers[ i ]->LockWeaponUntil( ) > gameLocal.time ) {
 			return RejectLock( actor, opponent, "weapon_time", controllers[ i ]->LockWeaponUntil( ) - gameLocal.time );
@@ -2903,7 +2932,7 @@ static int LockReleaseDuration( const idAnimator &animator, int animation ) {
 
 void jkxSaberMoveController::PlayLockRelease( idActor &actor, const lockRelease_t &release ) {
 	idAnimator &anim = *actor.GetAnimator( );
-	releaseAnim		 = anim.GetAnim( release.clip );
+	releaseAnim		 = GrabAnimation( anim, release.clip );
 	if ( releaseAnim ) {
 		anim.PlayAnim( ANIMCHANNEL_TORSO, releaseAnim, gameLocal.time, 0 );
 		anim.PlayAnim( ANIMCHANNEL_LEGS, releaseAnim, gameLocal.time, 0 );
@@ -3220,7 +3249,13 @@ bool jkxSaberMoveController::UpdateSaberLock( idActor &actor, bool interrupted )
 			}
 			return false;
 		}
-		idAnimator &anim  = *actor.GetAnimator( );
+		idAnimator &anim = *actor.GetAnimator( );
+		if ( !anim.GetAnim( releaseAnim ) ) {
+			releaseEnd	= 0;
+			releaseAnim = 0;
+			Reset( );
+			return false;
+		}
 		const int	begin = displayEnd - LockReleaseDuration( anim, releaseAnim );
 		for ( int i = 0; i < 2; ++i ) {
 			const int channel = i ? ANIMCHANNEL_TORSO : ANIMCHANNEL_LEGS;
@@ -3244,8 +3279,7 @@ bool jkxSaberMoveController::UpdateSaberLock( idActor &actor, bool interrupted )
 	idActor				   *other  = partner.GetEntity( );
 	jkxSaberMoveController *peer   = HeldController( other );
 	const bool				linked = peer && peer->Paired( ) && peer->partner.GetEntity( ) == &actor;
-	if ( !gameLocal.isMultiplayer &&
-		 ( lockClipJK3.Find( "BOTH_KYLE_PA_" ) == 0 || lockClipJK3.Find( "BOTH_PLAYER_PA_" ) == 0 ) ) {
+	if ( !gameLocal.isMultiplayer && KyleGrabPair( lockClipJK3 ) ) {
 		const bool victim	 = lockPose == LOCK_BF2;
 		const bool throwGrab = lockClipJK3 == "BOTH_PLAYER_PA_3";
 		idAnimator &anim	  = *actor.GetAnimator( );
