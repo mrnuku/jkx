@@ -2403,6 +2403,17 @@ static void WriteAnimationHold( idDict &args, jkx::animationHold_t hold ) {
 	args.SetBool( "anim_hold_upper", hold.upper && !hold.lower );
 }
 
+static bool LockedAnimationJK3( const char *clip );
+
+static void ReleaseScriptLock( idAnimator &animator, int channel ) {
+	// Posting an idle state does not replace the live blend until next tick.
+	// A zero Raven timer unlocks this part for the very next SET, even when
+	// both instructions execute in one script frame.
+	if ( LockedAnimationJK3( animator.CurrentAnim( channel )->AnimFullName( ) ) ) {
+		animator.Clear( channel, gameLocal.time, 0 );
+	}
+}
+
 bool jkxNPC::SetAnimHoldTime( bool torso, bool legs, int duration ) {
 	if ( aifl.dead || !animator.ModelDef( ) ) {
 		return false;
@@ -2436,6 +2447,14 @@ bool jkxNPC::SetAnimHoldTime( bool torso, bool legs, int duration ) {
 		}
 	}
 	hold = hold.Set( gameLocal.time, duration, torso, legs && hasLegs ).Pending( gameLocal.time );
+	if ( AcademyBehavior( ) && duration == 0 ) {
+		if ( torso ) {
+			ReleaseScriptLock( animator, ANIMCHANNEL_TORSO );
+		}
+		if ( legs && hasLegs ) {
+			ReleaseScriptLock( animator, ANIMCHANNEL_LEGS );
+		}
+	}
 	if ( hold.Done( ) ) {
 		ScriptedStop( );
 		ScriptedEnd( );
@@ -2462,6 +2481,9 @@ bool jkxNPC::SetAnimHoldTime( bool torso, bool legs, int duration ) {
 bool jkxNPC::UpdateAnimationHold( ) {
 	const jkx::animationHold_t hold	   = ReadAnimationHold( spawnArgs );
 	const jkx::animationHold_t pending = hold.Pending( gameLocal.time );
+	if ( aifl.scripted && AcademyBehavior( ) && hold.lower && !pending.lower ) {
+		ReleaseScriptLock( animator, ANIMCHANNEL_LEGS );
+	}
 	if ( !aifl.scripted || pending.Done( ) ) {
 		spawnArgs.Delete( "anim_hold_until" );
 		spawnArgs.Delete( "anim_hold_legs_until" );
