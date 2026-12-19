@@ -2031,6 +2031,11 @@ struct timerFixture_t {
 	bool present;
 	int	 deadline;
 
+	void SetInt( const char *, int value ) {
+		present	 = true;
+		deadline = value;
+	}
+
 	bool GetInt( const char *, const char *, int &value ) const {
 		value = deadline;
 		return present;
@@ -2038,6 +2043,22 @@ struct timerFixture_t {
 
 	void Delete( const char * ) {
 		present = false;
+	}
+};
+
+struct deathTimerFixture_t {
+	bool duck;
+	bool flee;
+	bool unrelated;
+
+	void Delete( const char *key ) {
+		if ( !std::strcmp( key, "saberDuckUntil" ) ) {
+			duck = false;
+		} else if ( !std::strcmp( key, "flee" ) ) {
+			flee = false;
+		} else {
+			unrelated = false;
+		}
 	}
 };
 }
@@ -2056,6 +2077,18 @@ int main( ) {
 		 !jkx::TimerDone( timer, "attacking", 501 ) || !jkx::TimerDone2( timer, "attacking", 501, false ) ||
 		 !timer.present || !jkx::TimerDone2( timer, "attacking", 501, true ) || timer.present ||
 		 jkx::TimerDone2( timer, "attacking", 502, true ) ) {
+		return 1;
+	}
+	if ( !jkx::TimerStart( timer, "saberDuckUntil", 200, 300 ) ||
+		 jkx::TimerStart( timer, "saberDuckUntil", 499, 900 ) || jkx::TimerStart( timer, "saberDuckUntil", 500, 900 ) ||
+		 timer.deadline != 500 || !jkx::TimerStart( timer, "saberDuckUntil", 501, 0 ) || timer.deadline != 501 ||
+		 jkx::TimerDone( timer, "saberDuckUntil", 501 ) || !jkx::TimerDone( timer, "saberDuckUntil", 502 ) ) {
+		return 1;
+	}
+	deathTimerFixture_t deathTimers = { true, true, true };
+	const char *const	names[]		= { "saberDuckUntil", "flee" };
+	jkx::TimerClear( deathTimers, names );
+	if ( deathTimers.duck || deathTimers.flee || !deathTimers.unrelated ) {
 		return 1;
 	}
 	if ( !jkx::JediHasOffhandJK3( 6, 8, true, true ) || jkx::JediHasOffhandJK3( 7, 1, true, true ) ||

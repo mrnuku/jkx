@@ -68,7 +68,7 @@ void jkxNPC::UpdateWanderJK3( ) {
 bool jkxNPC::FleeingJK3( ) const {
 	return AcademyBehavior( ) &&
 		   ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_flee" ) ||
-			 ( spawnArgs.GetBool( "weapon_none" ) && spawnArgs.GetInt( "flee" ) > gameLocal.time ) );
+			 ( spawnArgs.GetBool( "weapon_none" ) && !jkx::TimerDone( spawnArgs, "flee", gameLocal.time ) ) );
 }
 
 void jkxNPC::UpdateFleeJK3( ) {
@@ -140,12 +140,12 @@ void jkxNPC::UpdateFleeJK3( ) {
 	if ( !recent ) {
 		return;
 	}
-	if ( now >= spawnArgs.GetInt( "panic" ) && now - move.lastMoveTime > 3000 && now - surrender > 3000 ) {
+	if ( jkx::TimerDone( spawnArgs, "panic", now ) && now - move.lastMoveTime > 3000 && now - surrender > 3000 ) {
 		TurnToward( threat->GetPhysics( )->GetOrigin( ) );
 		Surrender( );
 	}
 	// Reserving cover also issues a movement command. Finish immediate evasion first.
-	if ( !evade && ( !escape || reached ) && now >= spawnArgs.GetInt( "findNewEscapePointDebounce" ) ) {
+	if ( !evade && ( !escape || reached ) && jkx::TimerDone( spawnArgs, "findNewEscapePointDebounce", now ) ) {
 		spawnArgs.SetInt( "findNewEscapePointDebounce", now + 2500 );
 		ReleaseCombatPoint( );
 		if ( MoveToRetreatPoint( true ) ) {
