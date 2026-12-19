@@ -22,7 +22,44 @@ ARMORED = JEDI | {"DEATH13": [13, 18, 50, 51], "DEATH17": [44, 51],
                   "DEATH18": [21, 22, 39], "DEATH19": [21, 22, 39]}
 
 
+def verify_mech(game: Path) -> None:
+    model = game / "def/jk2_galak_mech.def"
+    bank = game / "sound/jk2_galak_mech_frames.sndshd"
+    if not (game / "models/jk2/galak_mech.q3anims").exists():
+        assert not model.exists() and not bank.exists(), "Galak cue bundle without its rig"
+        return
+    text = model.read_text()
+    aliases = re.findall(r'^anim (\w+) "models/jk2/galak_mech_(\w+)\.md5anim"', text, re.M)
+    assert aliases == [(a, a) for a in ("idle", "walk", "run", "pain", "death")], aliases
+    bank_text = bank.read_text()
+    shaders = re.findall(r"^jk2/anim/\S+$", bank_text, re.M)
+    files = re.findall(r"^sound/\S+\.wav$", bank_text, re.M)
+    assert len(shaders) == len(set(shaders)) == 12, shaders
+    assert len(files) == len(set(files)) == 22 and all((game / path).is_file() for path in files), files
+    cues = {}
+    for name, body in re.findall(r"^anim (\w+) \S+\s*\{([^}]*)\}", text, re.M):
+        rows = re.findall(r"^frame (\d+) sound_(upper|lower) (\S+)$", body, re.M)
+        assert all(shader in shaders for _, _, shader in rows), rows
+        assert name not in cues and len(rows) == len(set(rows)), name
+        cues[name] = sorted((int(frame), part, shader.split("/")[-1]) for frame, part, shader in rows)
+    for name in ("walk", "run", "BOTH_WALK1", "BOTH_WALK2", "BOTH_RUN1"):
+        assert cues[name] == [(6, "lower", "footstep"), (16, "lower", "footstep")], name
+    for name in ("BOTH_WALKBACK1", "BOTH_RUNBACK1"):
+        assert cues[name] == [(5, "lower", "footstep"), (15, "lower", "footstep")], name
+    assert cues["death"] == cues["BOTH_DEATH1"] == [
+        (23, "lower", "footstep"), (33, "lower", "footstep"), (41, "lower", "limp"),
+        (62, "lower", "bodyland1"), (95, "lower", "bodyland2")]
+    assert cues["BOTH_ATTACK2"] == [(2, "upper", "spinclaw")]
+    assert cues["BOTH_ATTACK4"] == [(2, "upper", "servomove")]
+    # The same absolute frame has both a helmet and servo row. First match wins.
+    assert cues["BOTH_STAND1TO2"] == [(2, "upper", "servomove"), (22, "upper", "helmet"), (23, "upper", "helmet")]
+    assert cues["BOTH_STAND2TO1"] == [(9, "upper", "helmet"), (10, "upper", "helmet"), (30, "upper", "servomove")]
+    assert len(cues["BOTH_ALERT1"]) == 21 and cues["BOTH_ALERT1"][-1] == (85, "lower", "anger1")
+    assert sum(map(len, cues.values())) == 53
+
+
 def verify(game: Path) -> None:
+    verify_mech(game)
     directory = game / "def"
     bank = (game / "sound/jk2_animation.sndshd").read_text()
     shaders = re.findall(r"^(jk2/anim/\S+)\n\{\n([^}]+)\}", bank, re.M)

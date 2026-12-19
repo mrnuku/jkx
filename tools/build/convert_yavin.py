@@ -1215,16 +1215,20 @@ def read_jobs(path, allowed):
 
 
 def campaign_assets(base, run, task, *options):
+    command = ["+jkxQ3Convert", "--title", "jk3", "campaign-assets", str(base), task, *options, "+quit"]
+    return native_campaign_batch(run, "academy-" + task, command, f"jkxQ3Convert: Academy campaign export complete {task}")
+
+
+def native_campaign_batch(run, label, command, completion):
     """Promote only a completed native batch to the existing converter profile."""
     game = PROFILE / "jkx"
     batch = game / "q3campaign"
     if batch.resolve() != batch or (batch.exists() and any(p.is_file() or p.is_symlink() for p in batch.rglob("*"))):
         raise FileExistsError(batch)
-    command = ["+jkxQ3Convert", "--title", "jk3", "campaign-assets", str(base), task, *options, "+quit"]
-    log = run("academy-" + task, command)
+    log = run(label, command)
     keys = re.findall(r"jkxQ3Convert: campaign output ([\w./-]+)", log)
-    if f"jkxQ3Convert: Academy campaign export complete {task}" not in log or not keys:
-        raise ValueError(f"Incomplete native campaign export {task}")
+    if completion not in log or not keys:
+        raise ValueError(f"Incomplete native campaign export {label}")
     if len(set(k.casefold() for k in keys)) != len(keys):
         raise ValueError("Duplicate campaign assets")
     for key in keys:

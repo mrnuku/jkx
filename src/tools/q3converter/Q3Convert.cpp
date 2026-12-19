@@ -26905,6 +26905,13 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		}
 		return;
 	}
+	if ( !outputNamespace.academy && args.Argc( ) == 3 && !idStr::Cmp( args.Argv( 1 ), "galak-mech-model" ) ) {
+		assetSet_t assets;
+		if ( !OpenSources( args.Argv( 2 ), assets ) || !ExportGalakMech( assets ) ) {
+			common->Warning( "jkxQ3Convert: missing Outcast Galak Mech library" );
+		}
+		return;
+	}
 	if ( !outputNamespace.academy && args.Argc( ) == 3 && !idStr::Cmp( args.Argv( 1 ), "walker-model" ) ) {
 		assetSet_t assets;
 		if ( !OpenSources( args.Argv( 2 ), assets ) || !ExportLegacyWalker( assets ) ) {

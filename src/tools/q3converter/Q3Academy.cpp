@@ -854,8 +854,8 @@ bool Script( assetSet_t &assets, const idCmdArgs &args, bool link ) {
 	return !output.IsEmpty( ) && WriteText( "lipsync/jk3_" + stem + "_captions.lipsync", output );
 }
 
-bool ReadLibrary( const idStr &actor, idDict &clips, const idStr &root = "models/jk3/",
-				  idDict *humanoidFrames = NULL ) {
+bool ReadLibrary( const idStr &actor, idDict &clips, const idStr &root = "models/jk3/", idDict *frameCounts = NULL,
+				  idDict *firstFrames = NULL ) {
 	idStr index;
 	if ( !ReadGenerated( root + actor + ".q3anims", index ) ) {
 		return false;
@@ -871,14 +871,14 @@ bool ReadLibrary( const idStr &actor, idDict &clips, const idStr &root = "models
 		return false;
 	}
 	idToken token;
-	bool	humanoid = false;
+	bool	bindFrames = false;
 	while ( lex.ReadToken( &token ) ) {
-		if ( token == "source" && humanoidFrames ) {
+		if ( token == "source" && frameCounts ) {
 			idToken config;
 			if ( !lex.ReadTokenOnLine( &config ) ) {
 				return false;
 			}
-			humanoid = config.Icmp( "models/players/_humanoid/animation.cfg" ) == 0;
+			bindFrames = firstFrames || config.Icmp( "models/players/_humanoid/animation.cfg" ) == 0;
 		} else if ( token == "clip" ) {
 			idToken name;
 			idToken path;
@@ -887,12 +887,15 @@ bool ReadLibrary( const idStr &actor, idDict &clips, const idStr &root = "models
 				return false;
 			}
 			clips.Set( name, path );
-			if ( humanoid ) {
-				lex.ParseInt( ); // First GLA sample. Animation events are clip-relative.
+			if ( bindFrames ) {
+				const int first = lex.ParseInt( );
+				if ( firstFrames ) {
+					firstFrames->SetInt( name, first );
+				}
 				const int count = lex.ParseInt( );
 				lex.ParseInt( ); // Loop.
 				const int rate = lex.ParseInt( );
-				humanoidFrames->SetInt( name, rate < 0 ? -count : count );
+				frameCounts->SetInt( name, rate < 0 ? -count : count );
 			}
 		}
 		lex.SkipRestOfLine( );
@@ -1425,6 +1428,8 @@ static const char *AnimationEventModel( const char *npcType, const idStr &model 
 }
 
 #include "Q3Duelists.inl"
+static bool BindRigAnimations( assetSet_t &assets, const char *model, const idStr &mesh, const char *idle, bool outcast,
+							   idDict &seen, idStr &output );
 #include "Q3Vehicles.inl"
 
 bool SkinJob( assetSet_t &assets, const idList<assetReference_t> &sources, const char *role, const char *actor,
@@ -1495,7 +1500,8 @@ struct animationSound_t {
 	bool  weaponChannel;
 };
 
-static bool ReadAnimationSounds( assetSet_t &assets, const char *path, idList<animationSound_t> &sounds ) {
+static bool ReadAnimationSounds( assetSet_t &assets, const char *path, idList<animationSound_t> &sounds,
+								 bool outcast = false ) {
 	idList<byte> events;
 	if ( !Source( assets, path, events ) ) {
 		return false;
@@ -1509,12 +1515,21 @@ static bool ReadAnimationSounds( assetSet_t &assets, const char *path, idList<an
 		if ( !lex.ReadToken( &clip ) ) {
 			continue;
 		}
-		if ( clip == "UPPEREVENTS" || clip == "LOWEREVENTS" ) {
+		if ( outcast ) {
+			// Outcast animsounds.cfg uses bare sound rows inside each channel.
+			if ( clip == "UPPERSOUNDS" || clip == "LOWERSOUNDS" ) {
+				upper = clip == "UPPERSOUNDS";
+				continue;
+			}
+			if ( clip == "{" || clip == "}" ) {
+				continue;
+			}
+		} else if ( clip == "UPPEREVENTS" || clip == "LOWEREVENTS" ) {
 			upper = clip == "UPPEREVENTS";
 			continue;
 		}
-		const bool channel = lex.CheckTokenString( "AEV_SOUNDCHAN" );
-		if ( !channel && !lex.CheckTokenString( "AEV_SOUND" ) ) {
+		const bool channel = !outcast && lex.CheckTokenString( "AEV_SOUNDCHAN" );
+		if ( !outcast && !channel && !lex.CheckTokenString( "AEV_SOUND" ) ) {
 			continue;
 		}
 		animationSound_t cue;
@@ -1569,7 +1584,7 @@ static bool ReadAnimationSounds( assetSet_t &assets, const char *path, idList<an
 			}
 			cue.shader = va( "snd_jk3frame_%d_%s", probability, cue.shader.c_str( ) );
 		} else {
-			cue.shader = "jk3/anim/" + cue.shader.Mid( 6, cue.shader.Length( ) - 6 );
+			cue.shader = ( outcast ? "jk2/anim/" : "jk3/anim/" ) + cue.shader.Mid( 6, cue.shader.Length( ) - 6 );
 		}
 		sounds.Append( cue );
 	}
@@ -1585,6 +1600,112 @@ static bool AnimationSample( assetSet_t &assets, const animationSound_t &cue, in
 	}
 	source.SetFileExtension( source.Right( 4 ) == ".wav" ? ".mp3" : ".wav" );
 	return assets.Find( source, entry );
+}
+
+// Both SP clients compare absolute GLA frames. An alias such as AT-ST
+// WALK1 shares RUN1's sounds even though animsounds.cfg names only RUN1.
+static void AppendRigFrames( const idDict &bank, const char *part, int start, int frames, idStr &commands ) {
+	for ( int i = 0; i < bank.GetNumKeyVals( ); ++i ) {
+		const idKeyValue *cue	 = bank.GetKeyVal( i );
+		const int		  offset = atoi( cue->GetKey( ) ) - start;
+		if ( offset >= 0 && offset < idMath::Abs( frames ) ) {
+			const int frame = frames < 0 ? -frames - offset : offset + 1;
+			commands += va( "frame %d sound_%s %s\n", frame, part, cue->GetValue( ).c_str( ) );
+		}
+	}
+}
+
+static bool BindRigAnimations( assetSet_t &assets, const char *model, const idStr &mesh, const char *idle, bool outcast,
+							   idDict &seen, idStr &output ) {
+	const idStr title = outcast ? "jk2" : "jk3";
+	const idStr root  = "models/" + title + "/";
+	idDict		clips;
+	idDict		counts;
+	idDict		first;
+	const bool	mech = outcast && !idStr::Icmp( model, "galak_mech" );
+	if ( !ReadLibrary( mesh, clips, root, &counts, &first ) ||
+		 ( !mech && !BindClip( output, "idle", clips.GetString( idle ) ) ) ) {
+		return false;
+	}
+	idDict upper;
+	idDict lower;
+	if ( mech || !idStr::Icmp( model, "atst" ) || !idStr::Icmp( model, "tauntaun" ) ) {
+		const idStr				 path = va( "models/players/%s/%s.cfg", model, outcast ? "animsounds" : "animevents" );
+		idList<animationSound_t> sounds;
+		if ( !ReadAnimationSounds( assets, path, sounds, outcast ) || !sounds.Num( ) ) {
+			return false;
+		}
+		idStr shaders;
+		for ( int i = 0; i < sounds.Num( ); ++i ) {
+			const animationSound_t &cue = sounds[ i ];
+			if ( cue.voice || cue.offset < 0 || cue.offset >= idMath::Abs( counts.GetInt( cue.clip ) ) ) {
+				common->Warning( "jkxQ3Convert: invalid rig cue %s %s %d", path.c_str( ), cue.clip.c_str( ),
+								 cue.offset );
+				return false;
+			}
+			idDict	   &byFrame = cue.upper ? upper : lower;
+			const idStr key		= va( "%d", first.GetInt( cue.clip ) + cue.offset );
+			// CG_PlayerAnimSounds stops at the first match. Academy replaces
+			// the earlier event of the same type at a shared frame.
+			if ( !outcast || !byFrame.FindKey( key ) ) {
+				byFrame.Set( key, cue.shader );
+			}
+			if ( seen.FindKey( cue.shader ) ) {
+				continue;
+			}
+			seen.Set( cue.shader, model );
+			shaders += cue.shader + "\n{\n";
+			for ( int n = cue.first; n <= cue.last; ++n ) {
+				idStr		  source;
+				idFile_Memory audio;
+				if ( !AnimationSample( assets, cue, n, source ) || !BuildCampaignSound( assets, source, audio ) ) {
+					common->Warning( "jkxQ3Convert: missing %s sample %d for %s", cue.sample.c_str( ), n, model );
+					return false;
+				}
+				source.StripFileExtension( );
+				const idStr sample = "sound/" + title + "/anim/" + source.Mid( 6, source.Length( ) - 6 ) + ".wav";
+				if ( !WriteAsset( sample, audio.GetDataPtr( ), audio.Length( ) ) ) {
+					return false;
+				}
+				shaders += sample + "\n";
+			}
+			shaders += "}\n";
+		}
+		if ( !shaders.IsEmpty( ) && !WriteText( "sound/" + title + "_" + model + "_frames.sndshd", shaders ) ) {
+			return false;
+		}
+	}
+
+	// Retain the five original aliases in saved animation order. The
+	// corrected walking and running clips still sample the same GLA frames.
+	static const struct {
+		const char *alias;
+		const char *clip;
+	} mechAliases[] = { { "idle", "BOTH_STAND1" },
+						{ "walk", "BOTH_WALK1" },
+						{ "run", "BOTH_RUN1" },
+						{ "pain", "BOTH_PAIN1" },
+						{ "death", "BOTH_DEATH1" } };
+
+	const int aliases = mech ? sizeof( mechAliases ) / sizeof( mechAliases[ 0 ] ) : 0;
+	for ( int i = 0; i < aliases + clips.GetNumKeyVals( ); ++i ) {
+		const bool	alias	= i < aliases;
+		const char *name	= alias ? mechAliases[ i ].clip : clips.GetKeyVal( i - aliases )->GetKey( ).c_str( );
+		const char *binding = alias ? mechAliases[ i ].alias : name;
+		const idStr path	= alias ? va( "models/jk2/galak_mech_%s.md5anim", binding ) : clips.GetString( name );
+		if ( !counts.FindKey( name ) || !BindClip( output, binding, path ) ) {
+			return false;
+		}
+		const int start	 = first.GetInt( name );
+		const int frames = counts.GetInt( name );
+		idStr	  commands;
+		AppendRigFrames( upper, "upper", start, frames, commands );
+		AppendRigFrames( lower, "lower", start, frames, commands );
+		if ( !commands.IsEmpty( ) ) {
+			output += "{\n" + commands + "}\n";
+		}
+	}
+	return true;
 }
 
 static bool AddModelSounds( assetSet_t &assets, const char *model, idList<animationSound_t> &sounds ) {
@@ -2748,20 +2869,23 @@ bool Arsenal( assetSet_t &assets ) {
 
 } // namespace
 
+bool ExportGalakMech( assetSet_t &assets ) {
+	idDict seen;
+	idStr  out = "model galak_mech_model {\nmesh models/jk2/galak_mech.md5mesh\n"
+				 "offset ( 0 0 24 )\nchannel torso ( *lower_lumbar *Motion -*face )\n"
+				 "channel legs ( *origin -*lower_lumbar -*Motion -*face )\nchannel head ( *face )\n";
+	if ( !BindRigAnimations( assets, "galak_mech", "galak_mech", "BOTH_STAND1", true, seen, out ) ) {
+		return false;
+	}
+	out += "}\n";
+	return WriteText( "def/jk2_galak_mech.def", out );
+}
+
 bool ExportLegacyWalker( assetSet_t &assets ) {
-	idDict clips;
-	if ( !ReadLibrary( "legacy_atst_default", clips, "models/jk2/" ) ) {
-		return false;
-	}
+	idDict seen;
 	idStr out = "model legacy_atst_default {\nmesh models/jk2/legacy_atst_default.md5mesh\n";
-	if ( !BindClip( out, "idle", clips.GetString( "BOTH_STAND1" ) ) ) {
+	if ( !BindRigAnimations( assets, "atst", "legacy_atst_default", "BOTH_STAND1", true, seen, out ) ) {
 		return false;
-	}
-	for ( int i = 0; i < clips.GetNumKeyVals( ); ++i ) {
-		const idKeyValue *clip = clips.GetKeyVal( i );
-		if ( !BindClip( out, clip->GetKey( ), clip->GetValue( ) ) ) {
-			return false;
-		}
 	}
 	out += "}\n";
 	return WalkerTags( assets, "jk2", out ) && WriteText( "def/jk2_walker.def", out );

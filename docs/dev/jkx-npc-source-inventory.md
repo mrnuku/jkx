@@ -5241,3 +5241,9 @@ No current campaign supplies the corresponding converted astromechs. Outcast R5 
 ### Staff swing frame ownership
 
 Academy d71d53e CG_FireWeapon suppresses rifle fire for melee poses. The humanoid animevents file authors upper-channel staff swings on frames 7, 7 and 5 of BOTH_TUSKENATTACK1 through 3. BOTH_TUSKENLUNGE1 has only foot contacts on frames 6 and 10. The shared animation import resolves the four numbered MP3 samples. The campaign weapon no longer draws a random sound at attack admission. Academy multiplayer humanoids can bind these poses but have no corresponding Tusken weapon dispatch.
+
+### Specialist rig frame sounds
+
+In Outcast CG_PlayerAnimSounds uses the first matching absolute GLA frame in the selected channel. Academy's event parser replaces an earlier sound at the same frame. The native converter resolves each channel before projecting the source frame onto each clip and reverse alias. This preserves walking cues even when only the running name is authored. The legacy AT-ST, Academy walker and Tauntauns use their own animation sets. Galak retains its five corrected aliases, offsets and channel masks. Its optional model declaration now accompanies the converted mesh. Existing installations with that actor must rerun stage_galak_mech.py after refreshing jkx.pk4. Missing source samples fail conversion for these rigs.
+
+In the separate Yavin1b humanoid regression on module 511761BFC530 the lunge emitted one left step at 21536 ms and one right step at 21744 ms. Two stick attacks issued one upper command each on frames 5 and 7. The earlier duplicate-dispatch assertion is unchanged.
