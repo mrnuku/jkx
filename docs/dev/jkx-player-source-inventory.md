@@ -2198,3 +2198,9 @@ Both MP paths take the integral base speed from replicated server settings. Outc
 ### Use timing and campaign lean
 
 SP spends the 250 ms Use timer even on a miss. MP uses a strict server deadline 100 ms after each attempt. Outcast consumes Use before motion and Academy after motion. Both campaigns trace a four-unit lean step up to 32. Academy keeps a stationary offset with Use and checks a third-person dodge against held poses and usable targets. Outcast eases back when lateral input ends. The campaign spawn latch waits for the first living command with primary attack released. Full restore and MP do not arm it. Existing Q4 activation routes remain responsible for supported targets. The native input probe adds Use behind its existing cheat gate. Siege dispensers, class-specific targets and jetpack activation remain dependencies.
+
+### Four variant landing and use qualification
+
+The staged and linked game DLLs matched SHA-256 B4FE55B4930E2AFDFD97D8934B64521F47146D05B901E9F91260D0B064A0478E at 6af9b27f5. Four native fixtures passed. Both campaigns suppressed Use during lean and resumed held switch activation at 256 ms intervals. Both MP servers repeated Use at 112 ms without duplicate client activation. In --landing the server and owner agreed on all six contacts, a 31.62 unit hop and two 121.96 unit Outcast or 140.35 unit Academy jumps. Both resumed normal legs at +144 ms with an independent pistol torso. A 16 ms input could miss a frame, 48 ms could exceed the short-hop threshold, and the longer Academy descent needed a later shot. Only test inputs and sample times changed.
+
+Ten explicit equipment probes on Yavin1b passed including both single aerials, both staff butterflies and a wall run exhausting three remaining points. Academy MP single left and dual right now agree across authority, owner and observer without an extra cut. These checks cover selected commands and poses, not complete saber combat.
