@@ -174,9 +174,9 @@ void idPlayer::ForceHeal( ) {
 		return;
 	}
 	const int energy = GetForcePower( spawnArgs );
-	if ( spawnArgs.GetInt( "force_heal_level" ) > 0 && spawnArgs.GetInt( "force_heal_remaining" ) == 0 &&
-		 health < inventory.maxHealth && energy >= JK2_FORCE_HEAL_MIN_ENERGY &&
-		 ( usercmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) == 0 &&
+	if ( !jkx::ForcePoseLockedJK3( *this ) && spawnArgs.GetInt( "force_heal_level" ) > 0 &&
+		 spawnArgs.GetInt( "force_heal_remaining" ) == 0 && health < inventory.maxHealth &&
+		 energy >= JK2_FORCE_HEAL_MIN_ENERGY && ( usercmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) == 0 &&
 		 ( lastDmgTime == 0 || gameLocal.time - lastDmgTime >= 500 ) ) {
 		// Raven ForceHeal makes the first rank a meditation. Extinguish the
 		// saber before the pose so an unfinished saber move cannot play through it.
@@ -205,7 +205,7 @@ void idPlayer::ForceSpeed( ) {
 		return;
 	}
 	if ( spawnArgs.GetInt( "force_speed_level" ) > 0 && gameLocal.time >= spawnArgs.GetInt( "force_speed_until" ) &&
-		 energy >= JK2_FORCE_SPEED_COST ) {
+		 energy >= JK2_FORCE_SPEED_COST && !jkx::ForcePoseLockedJK3( *this ) ) {
 		SpendForcePower( spawnArgs, energy - JK2_FORCE_SPEED_COST );
 		const float scale = jkx::ForceSpeedScale( spawnArgs.GetInt( "force_speed_level" ) );
 		if ( jkx::AcademyForce( *this ) ) {
@@ -295,7 +295,8 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 			return;
 		}
 	} else {
-		if ( !pressed || energy < jk2::GRIP_MIN_ENERGY || jkxSaberMoveController::IsPaired( this ) ) {
+		if ( !pressed || energy < jk2::GRIP_MIN_ENERGY || jkxSaberMoveController::IsPaired( this ) ||
+			 jkx::ForcePoseLockedJK3( *this ) ) {
 			return;
 		}
 		gameLocal.TracePoint( this, trace, eye, eye + forward * JK2_FORCE_GRIP_RANGE, MASK_SHOT_BOUNDINGBOX, this );
@@ -382,7 +383,7 @@ void idPlayer::ForceTelepathy( ) {
 	const int powerLevel = idMath::ClampInt( 0, 4, spawnArgs.GetInt( "force_mindtrick_level" ) );
 	const int energy	 = GetForcePower( spawnArgs );
 	if ( powerLevel == 0 || energy < JK2_MIND_TRICK_COST || !CanUseJK2Force( this ) ||
-		 spawnArgs.GetInt( "force_grip_target" ) != 0 ) {
+		 jkx::ForcePoseLockedJK3( *this ) || spawnArgs.GetInt( "force_grip_target" ) != 0 ) {
 		return;
 	}
 	const idVec3 eye = GetEyePosition( );
@@ -502,7 +503,8 @@ void idPlayer::UpdateJK2ForceLightning( ) {
 	}
 	int lightningEndTime = spawnArgs.GetInt( "force_lightning_until" );
 	if ( pressed && energy >= JK2_LIGHTNING_START_ENERGY && gameLocal.time >= lightningEndTime &&
-		 !( jkx::AcademyForce( *this ) && jkxSaberMoveController::IsPaired( this ) ) ) {
+		 !( jkx::AcademyForce( *this ) && jkxSaberMoveController::IsPaired( this ) ) &&
+		 !jkx::ForcePoseLockedJK3( *this ) ) {
 		jkx::StopForceDefenses( *this );
 		lightningEndTime = gameLocal.time + ( powerLevel == 1 ? 300 : 3000 );
 		spawnArgs.SetInt( "force_lightning_until", lightningEndTime );

@@ -22,6 +22,18 @@ void prepareHeal() {
     $player1.setKey("forcePower", "100");
     $player1.jkxSetActor("SET_FORCE_HEAL_LEVEL", 3);
 }
+void holdForcePose() {
+    unlockPowers();
+    prepareHeal();
+    if (!$player1.jkxPlayUpperAnim("BOTH_PLAYER_PA_1") || !$player1.jkxHoldUpperAnim()) { return; }
+    sys.println("FORCE_LOCK_HELD");
+}
+void releaseForcePose() {
+    if ($player1.getFloatKey("anim_hold_until") != -1 || $player1.getHealth() != 25
+        || $player1.getFloatKey("forcePower") != 100 || $player1.getFloatKey("force_heal_remaining")
+        || $player1.getFloatKey("force_sight_until") || $player1.getFloatKey("force_protect_until")) { return; }
+    if ($player1.jkxSetActor("SET_ANIM_HOLDTIME_UPPER", 0)) { sys.println("FORCE_LOCK_RELEASED"); }
+}
 void prepareGrab() {
     $player1.setKey("saber_active", "0");
     $player1.setKey("forcePower", "100");
@@ -49,7 +61,10 @@ def run(q4):
     cfg = unit.with_suffix(".cfg")
     commands = ["developer 1", "g_skill 1", "g_debugWeapon 1", "com_showFPS 1", "com_showLightCount 1",
                 "com_skipLoadingContinue 1", "devmap jk3/yavin1b", "waitMsec 10000", "notarget",
-                "echo BEGIN_FORCE", "testMission call unlockPowers configs/" + unit.name, "wait 5",
+                "testMission call holdForcePose configs/" + unit.name, "wait 4",
+                "force_sight", "wait 3", "force_protect", "wait 3", "force heal", "wait 3",
+                "testMission call releaseForcePose", "wait 4",
+                "echo BEGIN_FORCE", "testMission call unlockPowers", "wait 5",
                 "force_protect", "wait 2", "force_absorb", "wait 2", "force_sight", "wait 2",
                 "force_rage", "waitMsec 700", "testMission call forceSample",
                 "testMission call unlockPowers", "wait 3", "force_rage", "wait 120",
@@ -85,7 +100,10 @@ def run(q4):
     finally:
         cfg.unlink(missing_ok=True)
         unit.unlink(missing_ok=True)
-    segment = log.partition("BEGIN_FORCE")[2]
+    locked, _, segment = log.partition("BEGIN_FORCE")
+    if ("FORCE_LOCK_HELD" not in locked or "FORCE_LOCK_RELEASED" not in locked
+            or "FORCE_START actor=player1" in locked.partition("FORCE_LOCK_HELD")[2]):
+        raise RuntimeError("Protected Academy torso pose did not block a fresh Force activation")
     segment, _, drain = segment.partition("BEGIN_DRAIN")
     print(*re.findall(r"FORCE_(?:START|STOP|SAMPLE) .*", segment), sep="\n")
     starts = re.findall(r"FORCE_START actor=player1 power=(\w+) rank=3 t=(\d+) until=(\d+) energy=(\d+)", segment)

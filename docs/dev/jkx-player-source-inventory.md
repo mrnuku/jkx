@@ -1908,3 +1908,7 @@ On 87F24F2B9E91 the original short forward pulse could finish before the model r
 ### Academy protected knockdown
 
 Academy G_Knockdown protects PM_LockedAnim legs before breaking a lock. WP_ForceKnockdown does so before Boba's evasion. [StaffKnockdown](../../src/game/jkx/ai/NPC_Weapon.cpp "jkxNPC::StaffKnockdown") selects this by victim identity. The shared saber controller retains ownership of PA_1 and PA_3 and hands release to the existing fall logic. The grab restore fixture checks each participant's pose and clock, damage beats and release separately. Subsequent PA_3 landing damage is a combat dependency.
+
+### Locked torso and Force activation
+
+Academy's WP_ForcePowerUsable checks the timed torso, separate from G_Knockdown's leg decision. [ForcePoseLockedJK3](../../src/game/jkx/jk3sp/force/Powers.inl "ForcePoseLockedJK3") checks the active actor and shares the script replacement timer. It gates new casts without keeping an existing toggle alive. The Academy Force fixture requests Sight, Protect and Heal under an upper-only lock and checks health, energy and timers before release. Ordinary Outcast and MP execution keep their existing gates.

@@ -1,4 +1,17 @@
+#include "../../sp/script/ScriptAnimation.h"
+
 namespace jkx {
+// Academy WP_ForcePowerUsable checks the torso timer on activation.
+// Existing powers may still run out or be switched off during the hold.
+static bool ForcePoseLockedJK3( idActor &actor ) {
+	if ( !AcademyForce( actor ) ) {
+		return false;
+	}
+	const idAnimBlend &torso = *actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO );
+	return LockedAnimationJK3( torso.AnimFullName( ) ) &&
+		   AnimationTimedJK3( torso, ReadAnimationHold( actor.spawnArgs ).upper );
+}
+
 static void ForceSoundJK3( idEntity &actor, const char *name ) {
 	const idSoundShader *sound = declManager->FindSound( va( "sound/jk3/force_%s.wav", name ) );
 	if ( sound ) {
@@ -54,7 +67,7 @@ bool ForcePowerStartJK3( idActor &actor, campaignPower_t power ) {
 		}
 		return false;
 	}
-	if ( GetForcePower( args ) < def.cost ||
+	if ( ForcePoseLockedJK3( actor ) || GetForcePower( args ) < def.cost ||
 		 ( power == campaignPower_t::Rage &&
 		   ( args.GetInt( "force_rage_recovery" ) >= now || actor.health < ( player ? 25 : 10 ) ) ) ) {
 		return false;
