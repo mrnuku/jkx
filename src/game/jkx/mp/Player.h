@@ -119,6 +119,7 @@ public:
 	bool FullBodyTaunt( const char *clip );
 	const char *ForceHandPose( ) const;
 	const char *JumpPose( int &start, bool &legsOnly, int &blend );
+	bool StuckToWall( ) const;
 
 	bool RestartJump( int previousStart, int previousEnd ) const {
 		return jkx::RestartJumpMP( jumpPose.start, previousStart, previousEnd, jumpPose.move,
@@ -335,6 +336,8 @@ private:
 	idEntityPtr<jkxMultiplayerPlayer> forceKickFlip;
 	void AdjustAngleForWallRun( idPhysics_Player &physics, usercmd_t &cmd, bool pressed );
 	void StartJumpMove( jkx::jumpMove_t move );
+	bool UpdateWallJK3MP( idPhysics_Player &physics, usercmd_t &cmd, bool pressed );
+	void WallEventJK3MP( bool force );
 	int JumpLegDuration( int nominal ) const;
 	jkx::speedJumpJK2MP_t speedJump;
 	jkx::speedJumpJK2MP_t previousSpeedJump;
@@ -349,6 +352,7 @@ private:
 	struct rollGait_t {
 		int	 life	  = 0;
 		int	 frame	  = -1;
+		bool				forwardAir = false;
 		bool running  = false;
 		bool rolling  = false;
 		bool busy	  = false;

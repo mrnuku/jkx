@@ -65,8 +65,24 @@ enum class jumpMove_t {
 	RollForward,
 	RollBack,
 	RollLeft,
-	RollRight
+	RollRight,
+	WallRunUp,
+	WallRunEnd,
+	WallRunAlt,
+	ReboundForward,
+	ReboundBack,
+	ReboundLeft,
+	ReboundRight
 };
+static_assert( int( jumpMove_t::ReboundRight ) < 32 );
+
+constexpr bool InReboundMP( jumpMove_t move ) {
+	return move >= jumpMove_t::ReboundForward && move <= jumpMove_t::ReboundRight;
+}
+
+constexpr bool InVerticalWallMoveMP( jumpMove_t move ) {
+	return move >= jumpMove_t::WallRunUp && move <= jumpMove_t::ReboundRight;
+}
 static_assert( int( jumpMove_t::StopRight ) == 18 && int( jumpMove_t::RollRight ) < 32 );
 
 constexpr bool InRollMP( jumpMove_t move ) {
@@ -131,6 +147,13 @@ inline jumpMove_t JumpForDirection( int rank, int forward, int right, bool later
 }
 
 inline const char *JumpClip( jumpMove_t move ) {
+	if ( InVerticalWallMoveMP( move ) ) {
+		static const char *const walls[] = { "BOTH_FORCEWALLRUNFLIP_START", "BOTH_FORCEWALLRUNFLIP_END",
+											 "BOTH_FORCEWALLRUNFLIP_ALT",	"BOTH_FORCEWALLREBOUND_FORWARD",
+											 "BOTH_FORCEWALLREBOUND_BACK",	"BOTH_FORCEWALLREBOUND_LEFT",
+											 "BOTH_FORCEWALLREBOUND_RIGHT" };
+		return walls[ int( move ) - int( jumpMove_t::WallRunUp ) ];
+	}
 	if ( InRollMP( move ) ) {
 		static const char *const rolls[] = { "BOTH_ROLL_F", "BOTH_ROLL_B", "BOTH_ROLL_L", "BOTH_ROLL_R" };
 		return rolls[ int( move ) - int( jumpMove_t::RollForward ) ];

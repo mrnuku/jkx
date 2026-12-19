@@ -2128,3 +2128,9 @@ Only Outcast MP queues player contacts during the wall flip. Its server consumes
 ### Wall run facing
 
 All four PM_AdjustAngleForWallRun paths select 100, 175 or 250 from forward input. Academy rejects steep contact or head-on obstruction on the new tangent, preserving incoming forward for this command. Outcast uses its updated yaw. Campaign and MP retain distinct lateral pull and Z handling. The 32-unit forward probe stops at a dot product of −0.999 or less. Academy admits Z normals from 0 to 0.4 inclusive. The earlier campaign helper (7e949b00d) served only SP. Both MP titles previously accepted any side impact (6ba1c12a9). Native assertions check the inclusive thresholds and clear traces.
+
+### Academy multiplayer wall traversal
+
+Academy uses the forward-air floor probe for vertical running, a separate side-priority grab trace for rebounds and a timed release. Remaining pose time drives climb, dismount, ceiling abort and crest. The native movement step suppresses gravity while attached. See d71d53e bg_pmove.c PM_AdjustAngleForWallJump, PM_AdjustAngleForWallRunUp and PM_CheckJump, also retained in OpenJK. Rank two flips from the front. Rank three can climb or grab. The new move indices 23–29 use the existing five-bit field, rejected for Outcast. The server and local owner share command processing.
+
+G_Damage and ForceThrow gate both G_LetGoOfWall calls behind g_debugMelee, which defaults to zero. The normal rebound releases on time or loss of wall contact. Debug melee is inactive in stock play. Native assertions cover thresholds. The front and lateral contact fixtures inspect ordinary release, movement and the replayed pose.
