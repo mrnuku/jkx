@@ -26,6 +26,8 @@ class jkxNPC : public idAI {
 public:
 	static void StaffKnockdown( idActor &victim, const idVec3 &direction, bool force = false );
 	bool UpdateAnimationHold( );
+	bool HeadsIntoFatalFall( );
+	void FallToDeath( );
 	bool BeginNavGoal( bool endWithIdle );
 	bool MovingWithUpperAnim( ) const;
 	void FinishPilotSidearm( );

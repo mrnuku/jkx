@@ -22,6 +22,7 @@ further changes to the system possible.
 #include "AAS_Find.h"
 #include "../jkx/weapon/SaberBlade.h"
 #include "../jkx/ai/Jedi.h"
+#include "../jkx/ai/PushCommand.inl"
 
 static void ApplyDuelistMovement( idAI &actor, idVec3 &delta ) {
 	const float scale = jkx::ForceMovementRate( actor );
@@ -35,6 +36,7 @@ static void ApplyDuelistMovement( idAI &actor, idVec3 &delta ) {
 		const idVec3 &gravity = actor.GetPhysics( )->GetGravityNormal( );
 		delta += ( delta - gravity * ( delta * gravity ) ) * ( scale - 1.0f );
 	}
+	jkx::AddPushVecToUcmd( actor, delta );
 }
 
 // openQ4: cover-move watchdog in idAI::AnimMove. A cover move that has not
@@ -3888,6 +3890,7 @@ void idAI::AnimMove( void ) {
 						GetMovePos( move.goalPos, &goalReach ) ) {
 				if ( move.moveCommand != MOVE_WANDER ) {
 					CheckObstacleAvoidance( move.goalPos, move.seekPos, goalReach );
+					jkx::PushBlocker( *this, move.goalPos );
 				} else {
 					move.seekPos = move.goalPos;
 				}
@@ -5775,6 +5778,7 @@ void idAI::RVMasterMove( void ) {
 				}
 			}
 		}
+		jkx::PushBlocker( *this, move.seekPos );
 	}
 
 

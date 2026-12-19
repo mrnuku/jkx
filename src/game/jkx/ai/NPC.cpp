@@ -222,6 +222,7 @@ void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const 
 }
 
 void jkxNPC::Spawn( ) {
+	spawnArgs.SetInt( "respawnTime", gameLocal.time );
 	if ( AcademyBehavior( ) ) {
 		jkx::ClassSetDontFleeJK3( spawnArgs, team == TEAM_MARINE );
 	}
@@ -822,7 +823,14 @@ void jkxNPC::PullActorsJK3( int rank ) {
 	}
 }
 
+#include "../sp/ai/Fall.inl"
+
 void jkxNPC::Think( ) {
+	if ( !gameLocal.isMultiplayer && health > 0 && spawnArgs.GetBool( "falling_to_death" ) ) {
+		// The committed fall suspends behavior selection until impact.
+		idAI::Think( );
+		return;
+	}
 	// Academy consumes a forced pull once on the next actor update. The
 	// sequence owns subsequent USE commands, independently of this cast.
 	if ( spawnArgs.GetBool( "script_force_pull" ) ) {

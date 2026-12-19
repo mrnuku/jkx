@@ -1,5 +1,20 @@
 #include "src/game/jkx/jk2mp/ai/BotTactics.h"
 #include "src/game/jkx/sp/ai/Companion.h"
+#include "src/game/jkx/sp/ai/Fall.h"
+
+static_assert( !jkx::PredictFatalFall( 2000, false, false, false, false, false ) );
+static_assert( jkx::PredictFatalFall( 2001, false, false, true, true, false ) );
+static_assert( !jkx::PredictFatalFall( 2001, true, false, false, false, false ) );
+static_assert( !jkx::PredictFatalFall( 2001, false, true, true, false, false ) );
+static_assert( !jkx::PredictFatalFall( 2001, false, true, false, true, false ) );
+static_assert( !jkx::PredictFatalFall( 2001, false, true, false, false, true ) );
+static_assert( !jkx::BottomlessFall( -1, 256 ) && !jkx::BottomlessFall( 0, 400 ) && jkx::BottomlessFall( -1, 257 ) );
+static_assert( jkx::CrashLandDamageNPC( -299, 0 ) == 0 && jkx::CrashLandDamageNPC( -309, 0 ) == 15 );
+static_assert( jkx::CrashLandDamageNPC( -600, 1 ) == 15 && jkx::CrashLandDamageNPC( -600, 2 ) == 0 );
+static_assert( jkx::CrashLandDamageNPC( -1200, 2 ) == 15 && jkx::CrashLandDamageNPC( -1200, 3 ) == 0 );
+static_assert( !jkx::FatalImpactNPC( 127, 1, 400, -600, 0, 30 ) && jkx::FatalImpactNPC( 128, 1, 400, -600, 0, 30 ) );
+static_assert( jkx::FatalImpactNPC( 128, 0.5f, 400, -600, 0, 75 ) &&
+			   !jkx::FatalImpactNPC( 128, 0.6f, 400, -600, 0, 75 ) );
 #include "src/game/jkx/sp/Spawn.h"
 #include "src/game/jkx/jk3sp/ai/Infantry.h"
 
@@ -757,6 +772,26 @@ static_assert( jkx::CmdForRollMP( true, jkx::jumpMove_t::RollBack, 300, 250 ).sp
 static_assert( jkx::CmdForRollMP( true, jkx::jumpMove_t::RollBack, 300, 50 ).forward == -127 );
 static_assert( !jkx::CmdForRollMP( true, jkx::jumpMove_t::RollBack, 0, 250 ).force );
 #include "src/game/jkx/movement/Direction.h"
+#include "src/game/jkx/movement/PushCommand.h"
+
+static_assert( jkx::PushBlockerAllowed( jkx::gameVariant_t::JK2SP, true, false, 30 ) );
+static_assert( !jkx::PushBlockerAllowed( jkx::gameVariant_t::JK2SP, true, false, 31 ) );
+static_assert( !jkx::PushBlockerAllowed( jkx::gameVariant_t::JK2SP, false, false, 0 ) );
+static_assert( !jkx::PushBlockerAllowed( jkx::gameVariant_t::JK2MP, true, false, 0 ) );
+static_assert( !jkx::PushBlockerAllowed( jkx::gameVariant_t::JK3SP, true, false, 0 ) );
+static_assert( !jkx::PushBlockerAllowed( jkx::gameVariant_t::JK3MP, false, false, 0 ) );
+static_assert( !jkx::PushBlockerAllowed( jkx::gameVariant_t::JK3MP, true, true, 0 ) );
+static_assert( jkx::PushBlockerAllowed( jkx::gameVariant_t::JK3MP, true, false, 0 ) );
+static_assert( jkx::PushDistance( 16, 16 ) == 38.4f );
+static_assert( jkx::PushSide( 0, 0 ) == 0 && jkx::PushSide( 0.5f, 0.5f ) == -1 );
+static_assert( jkx::PushSide( 0.5f, 1 ) == 1 && jkx::PushSide( 1, 0 ) == -1 );
+static_assert( !jkx::DanceWithBlocker( false, 0 ) && jkx::DanceWithBlocker( true, 0 ) );
+static_assert( !jkx::DanceWithBlocker( true, -50 ) && jkx::DanceWithBlocker( true, -49 ) );
+static_assert( jkx::PushComponent( -127, 200 ) == -200 && jkx::PushComponent( 64, 127 ) == 64 );
+static_assert( jkx::ProjectedPushSpeed( jkx::gameVariant_t::JK2SP, 38.4f, 0 ) == 38 );
+static_assert( jkx::ProjectedPushSpeed( jkx::gameVariant_t::JK3MP, 38.4f, 0 ) == 0 );
+static_assert( !jkx::PushExpired( 2100, 2100 ) && jkx::PushExpired( 2100, 2101 ) );
+
 
 static_assert( jkx::SetMovementDir( 5, 1, 0 ) == 0 );
 static_assert( jkx::SetMovementDir( 0, 1, -127 ) == 1 );

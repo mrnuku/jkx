@@ -1599,39 +1599,6 @@ void idAI::UpdateLiquid( void ) {
 }
 // openQ4 END
 
-// Raven JK2 CG_G2PlayerHeadAnims uses the talker's voice level to
-// choose FACE_TALK1 through FACE_TALK4 on its separate face bone.
-// Predict a descending actor's path into an authored falling-death volume.
-static bool HeadsIntoFatalFall( idAI &actor ) {
-	// SCF_NO_FALLTODEATH suppresses anticipation, not impact or trigger damage.
-	if ( actor.spawnArgs.GetBool( "no_fall_to_death" ) ) {
-		return false;
-	}
-	idPhysics	 *physics  = actor.GetPhysics( );
-	const idVec3 &origin   = physics->GetOrigin( );
-	idVec3		  velocity = physics->GetLinearVelocity( );
-	const float	  speed	   = velocity.Length( );
-	if ( velocity.z >= 0.0f || speed < 1.0f || physics->HasGroundContacts( ) ) {
-		return false;
-	}
-	const float lookAhead = 400.0f;
-	velocity += physics->GetGravity( ) * ( 0.5f * lookAhead / speed );
-	velocity.Normalize( );
-	const idVec3 end = origin + velocity * lookAhead;
-	if ( origin.z - end.z <= 256.0f ) {
-		return false;
-	}
-
-	trace_t solid;
-	gameLocal.Translation( &actor, solid, origin, end, physics->GetClipModel( ), physics->GetAxis( ),
-						   physics->GetClipMask( ), &actor );
-	trace_t trigger;
-	gameLocal.Translation( &actor, trigger, origin, solid.endpos, physics->GetClipModel( ), physics->GetAxis( ),
-						   CONTENTS_TRIGGER, &actor );
-	const idEntity *volume = trigger.fraction < 1.0f ? gameLocal.GetTraceEntity( trigger ) : NULL;
-	return volume != NULL && volume->IsType( idTrigger_Hurt::Type ) && volume->spawnArgs.GetBool( "falling_hurt" );
-}
-
 void idAI::Think( void ) {
 	if ( !aifl.dead && GetPhysics( ) == &physicsObj && eyeOffsetJoint == INVALID_JOINT && EyeHeight( ) <= 0.0f &&
 		 gameLocal.world != NULL && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET &&
@@ -1730,23 +1697,9 @@ void idAI::Think( void ) {
 	} else if ( !aifl.dead && GetPhysics( ) == &physicsObj && move.moveType == MOVETYPE_ANIM && CanTakeDamage( ) &&
 				!aifl.undying && !cinematic && !IsHidden( ) && !gameLocal.isMultiplayer && gameLocal.world != NULL &&
 				gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET && !spawnArgs.GetBool( "no_impact_damage" ) &&
-				( spawnArgs.GetBool( "falling_to_death" ) || HeadsIntoFatalFall( *this ) ) ) {
-		if ( !spawnArgs.GetBool( "falling_to_death" ) ) {
-			spawnArgs.SetBool( "falling_to_death", true );
-			const char *pose = HasAnim( ANIMCHANNEL_TORSO, "BOTH_FALLDEATH1INAIR" ) ? "BOTH_FALLDEATH1INAIR" : "death1";
-			if ( HasAnim( ANIMCHANNEL_TORSO, pose ) ) {
-				ScriptedAnim( pose, 2, true, false );
-			}
-			StartSound( "snd_falling", SND_CHANNEL_VOICE, SSF_IS_VO, false, NULL );
-		}
-		physicsObj.UseVelocityMove( true );
-		physicsObj.ForceDeltaMove( false );
-		RunPhysics( );
-		TouchTriggers( idTrigger_Hurt::Type );
-		if ( !aifl.dead && physicsObj.HasGroundContacts( ) ) {
-			spawnArgs.Delete( "falling_to_death" );
-			Damage( gameLocal.world, gameLocal.world, vec3_origin, "damage_fall", 1.0f, INVALID_JOINT );
-		}
+				IsType( jkxNPC::Type ) &&
+				( spawnArgs.GetBool( "falling_to_death" ) || static_cast<jkxNPC *>( this )->HeadsIntoFatalFall( ) ) ) {
+		static_cast<jkxNPC *>( this )->FallToDeath( );
 	} else if ( ( thinkFlags & TH_THINK ) && !IsFrozenSolid( ) ) {
 		// clear out the enemy when he dies or is hidden
 		idEntity* enemyEnt = enemy.ent;

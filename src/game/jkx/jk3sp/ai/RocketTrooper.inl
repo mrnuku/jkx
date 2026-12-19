@@ -72,6 +72,19 @@ bool jkxStormtrooper::FlyStartJK3( int duration ) {
 	return true;
 }
 
+void jkxStormtrooper::RocketeersAvoidDangerousFalls( ) {
+	const bool boba = !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "bobafett" );
+	if ( move.moveType == MOVETYPE_FLY ) {
+		spawnArgs.SetInt( "jetPackTime", boba ? gameLocal.time + 2000 : -1 );
+		return;
+	}
+	// PM_RocketeersAvoidDangerousFalls sets a zero-duration timer, then
+	// calls JET_FlyStart. Both launchers require TIMER_Done, a strict
+	// comparison, so the launch cannot take effect during this tick.
+	// Keep the deadline for the next AI update without drawing a duration.
+	spawnArgs.SetInt( "jetRecharge", gameLocal.time );
+}
+
 void jkxStormtrooper::FlyStopJK3( ) {
 	spawnArgs.Delete( "jetPackTime" );
 	spawnArgs.Delete( "jetStrafeTime" );

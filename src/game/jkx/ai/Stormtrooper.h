@@ -13,6 +13,7 @@ public:
 	bool ForceThrowReceiver( ) const;
 	void ReceiveForceThrow( idActor &caster, bool pull, int rank );
 	bool BobaStopKnockdown( const idVec3 &direction, bool force );
+	void RocketeersAvoidDangerousFalls( );
 
 
 protected:
