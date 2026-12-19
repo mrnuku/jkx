@@ -1,5 +1,6 @@
 #include "PlayerAnimation.h"
 #include "../sp/script/ScriptAnimation.h"
+#include "../weapon/Weapon.h"
 
 // Raven JK2 bg_panimate.cpp and cg_players.cpp, OpenJK 260c59c2907187af555a676fe0cc798893bf7757.
 enum jk2MoveDirection_t {
@@ -261,9 +262,14 @@ void idPlayer::UpdateAnimState( ) {
 	const bool	deployable = idStr::Cmp( held, "weapon_tripmine" ) == 0 || idStr::Cmp( held, "weapon_detpack" ) == 0;
 	const bool	heavy	 = idStr::Cmp( held, "weapon_bowcaster" ) == 0 || idStr::Cmp( held, "weapon_repeater" ) == 0 ||
 						   idStr::Cmp( held, "weapon_flechette" ) == 0 || idStr::Cmp( held, "weapon_rocket" ) == 0;
-	const bool	scoped	 = zoomed && idStr::Cmp( held, "weapon_disruptor" ) == 0;
+	const bool	disruptor = idStr::Cmp( held, "weapon_disruptor" ) == 0;
+	const bool	scoped	  = zoomed && disruptor;
 	const bool	melee	 = !idStr::Cmp( held, "weapon_melee" );
-	const char *fireClip = pistol ? "BOTH_ATTACK2" : scoped ? "BOTH_ATTACK4" : "BOTH_ATTACK3";
+	// PM_Weapon selects the attack at release. The next movement command
+	// can close the scope before the animator presents that shot.
+	const bool	scopedShot = disruptor && weapon && weapon->IsType( jkxWeapon::Type ) &&
+							 static_cast<jkxWeapon *>( weapon )->AlternateShot( );
+	const char *fireClip   = pistol ? "BOTH_ATTACK2" : scopedShot ? "BOTH_ATTACK4" : "BOTH_ATTACK3";
 	if ( melee ) {
 		fireClip = spawnArgs.GetString( "melee_clip", "BOTH_MELEE1" );
 	} else if ( thermal ) {

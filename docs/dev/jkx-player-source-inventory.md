@@ -2088,3 +2088,7 @@ WalkMove and AirMove select the octant from filtered axes, easing pure lateral i
 ### P3 command batch at 96f46f34d
 
 The linked, packaged and installed game modules matched SHA-256 32145D728840F6AF364C9FEC73E9EBB6CE18468C8B75EFB331A29464954A340F. All four native fixtures passed. In the isolated Vulkan profile, Pit force_jump_runtime passed after allowing the deferred script probe a tick before injecting jump (scope 1, 0, 0 and BOTH_FLIP_R). Yavin1b passed late, run, duck, side, rebound and landing_roll. No direct stuck-hull or duplicate callback observation is claimed. The first MP loopbacks exposed a stale unscoped second pose in Outcast and no disruptor in the Academy arsenal fixture. The changed mutable ScopeZoom parameter also changes the caller fingerprint in NonLocalClientPredictionThink. The remote branch still bypasses movement filtering.
+
+### Disruptor release pose
+
+Use the accepted shot mode from FireShot or ReceiveShot to select the disruptor attack clip. The current scope now controls only the ready pose. Saber, traversal and interruption priorities remain unchanged. In the first Outcast loopback both shots consumed six units as alternate attacks. The second release closed the scope before presentation, so the torso switched to BOTH_ATTACK3 instead of BOTH_ATTACK4. This corrects the native animation consumer without replaying the fire event.
