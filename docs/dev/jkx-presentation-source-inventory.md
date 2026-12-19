@@ -6498,3 +6498,11 @@ The first two-client throw on 511761BFC530 recorded all primary transitions but 
 The campaign player and the cinematic actor can share a skeleton while using different motion libraries. Previously Kyle and the base Jaden model let the torso claim the entire face. Academy MP meshes redeclared the same masks after inheriting Jaden. Native conversion now assigns the face subtree separately and appends the expressions to the existing gait bank. This retains the previous gait indices. Kyle has eight poses and Jaden has nine including FACE_TALK0. Academy MP child models inherit the clips and repeat the masks after changing the mesh. Outcast MP keeps its body channels.
 
 The native exporter and staging check recognize the original generated Academy MP masks only if every other byte of the declaration agrees. The character fixture checks the actual clip hierarchies. Actor-level expression selection and blink timing require their own playback check.
+
+### Actor facial playback
+
+In both SP implementations and Academy MP, CG_G2PlayerHeadAnims samples the actor's speaking state and chooses a facial pose independently of the weapon and gait. The 300 ms blink uses a signed deadline. The three-second timers in the older CG_PlayerHeadExtension instead operate on modular head skins. Those are absent from the converted skeletal profiles.
+
+[UpdateHeadAnimation](../../src/game/jkx/gamesys/Face.inl "idActor::UpdateHeadAnimation") shares speech, blinking and death between compatible players and NPCs. [HeadExpression](../../src/game/jkx/gamesys/Face.inl "HeadExpression") handles Academy campaign speech pauses and the title-specific alert and frown decisions. Q4 provides normalized voice history. A separate actor-local random stream keeps cosmetic draws out of combat. Model replacement releases the previous face clip, preserving independent torso and leg clocks. Client replays, dedicated servers and Outcast MP skip the new player playback.
+
+The converted inventory passed Kyle, six Jaden families, 138 Academy MP bodies and 43 bot declarations. This establishes rig compatibility. Non-player MP clients still need a replicated NPC owner. Separate legacy head skins, unavailable expression clips on secondary models and visual eyelid placement remain unverified.

@@ -1620,70 +1620,8 @@ void jkxNPC::PlayCombatVoice( const char *cue ) {
 }
 
 void jkxNPC::UpdateFace( ) {
-	const idDeclModelDef *model = animator.ModelDef( );
-	if ( gameLocal.isMultiplayer || gameLocal.world == NULL || IsHidden( ) || head.GetEntity( ) != NULL ||
-		 model == NULL || model->NumJointsOnChannel( ANIMCHANNEL_HEAD ) == 0 ||
-		 gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
-		return;
-	}
-	const jointHandle_t face = animator.GetJointHandle( "face" );
-	if ( face == INVALID_JOINT || animator.GetChannelForJoint( face ) != ANIMCHANNEL_HEAD ||
-		 animator.GetAnim( "FACE_TALK1" ) == 0 || gameLocal.time < spawnArgs.GetInt( "face_next" ) ) {
-		return;
-	}
-	spawnArgs.SetInt( "face_next", gameLocal.time + 50 );
-	float peak	= 0.0f;
-	int	  level = 0;
-	if ( aifl.dead || health <= 0 ) {
-		level = -1;
-	} else {
-		const int		emitterIndex = GetSoundEmitter( );
-		idSoundEmitter *emitter =
-			emitterIndex > 0 ? soundSystem->EmitterForIndex( SOUNDWORLD_GAME, emitterIndex ) : NULL;
-		if ( emitter != NULL && emitter->CurrentlyPlaying( SND_CHANNEL_VOICE ) ) {
-			emitter->AmplitudeHistory( SND_CHANNEL_VOICE, &peak, 1 );
-			if ( peak >= 0.02f ) {
-				level = peak >= 0.75f ? 4 : 1 + int( peak * 4.0f );
-			}
-		}
-	}
-	const int		   previousLevel = spawnArgs.GetInt( "face_level" );
-	const int		   previousClip	 = spawnArgs.GetInt( "face_clip" );
-	const idAnimBlend *headPose		 = animator.CurrentAnim( ANIMCHANNEL_HEAD );
-	const int		   activeClip	 = headPose != NULL ? headPose->AnimNum( ) : 0;
-	if ( level == 0 ) {
-		if ( previousClip == 0 ) {
-			return;
-		}
-		if ( previousClip == activeClip ) {
-			// A held frame on the exclusive head channel must release to the base pose.
-			animator.Clear( ANIMCHANNEL_HEAD, gameLocal.time, 0 );
-		}
-		spawnArgs.SetInt( "face_clip", 0 );
-	} else {
-		const char *pose = level < 0 ? "FACE_DEAD" : va( "FACE_TALK%d", level );
-		const int	clip = animator.GetAnim( pose );
-		if ( clip == 0 || ( clip == previousClip && clip == activeClip ) ) {
-			return;
-		}
-		const frameBlend_t first = { 0, 0, 0, 1.0f, 0.0f };
-		animator.SetFrame( ANIMCHANNEL_HEAD, clip, first );
-		spawnArgs.SetInt( "face_clip", clip );
-	}
-	spawnArgs.SetInt( "face_level", level );
-	if ( previousLevel != level && cvarSystem->GetCVarBool( "developer" ) ) {
-		const idAnimBlend *torsoPose = animator.CurrentAnim( ANIMCHANNEL_TORSO );
-		const idAnimBlend *legsPose	 = animator.CurrentAnim( ANIMCHANNEL_LEGS );
-		// Retail face clips animate the mouth joints under a fixed face root.
-		const jointHandle_t jaw = animator.GetJointHandle( "jaw" );
-		idVec3				jawOrigin;
-		idMat3				jawAxis;
-		const bool			posed = jaw != INVALID_JOINT && animator.GetChannelForJoint( jaw ) == ANIMCHANNEL_HEAD &&
-									animator.GetJointLocalTransform( jaw, gameLocal.time, jawOrigin, jawAxis );
-		gameLocal.Printf( "JKX_FACE %s %d %.4f %s %s | %s | %s\n", GetName( ), level, peak,
-						  torsoPose != NULL ? torsoPose->AnimFullName( ) : "-",
-						  legsPose != NULL ? legsPose->AnimFullName( ) : "-", posed ? jawOrigin.ToString( 4 ) : "-",
-						  posed ? jawAxis.ToAngles( ).ToString( 4 ) : "-" );
+	if ( !gameLocal.isMultiplayer && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
+		UpdateHeadAnimation( aifl.dead || health <= 0 );
 	}
 }
 

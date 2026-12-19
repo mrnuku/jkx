@@ -151,6 +151,7 @@ public:
 
 	virtual void			ThinkMatchPaused( int deltaMsec );
 	virtual void			CheckBlink( void );
+	void UpdateHeadAnimation( bool dead );
 
 	bool					PointVisible(const idVec3& point) const;
 

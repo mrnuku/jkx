@@ -1391,12 +1391,17 @@ void idActor::ThinkMatchPaused( int deltaMsec ) {
 	legsAnim.GetStateThread().ShiftMatchTime( deltaMsec );
 }
 
+#include "jkx/gamesys/Face.inl"
+
 /*
 =====================
 idActor::CheckBlink
 =====================
 */
 void idActor::CheckBlink( void ) {
+	if ( IsType( idPlayer::Type ) && GetGameTitle( ) != jkx::TITLE_UNSET ) {
+		UpdateHeadAnimation( health <= 0 );
+	}
 	// check if it's time to blink
 	if ( !blink_anim || ( health <= 0 ) || ( blink_time > gameLocal.time ) || !fl.allowAutoBlink ) {
 		return;
