@@ -1,4 +1,5 @@
 #include "../../Game_local.h"
+#include "../gamesys/Timer.h"
 #include "NPC.h"
 #include "ImperialProbe.h"
 #include "Interrogator.h"
@@ -43,7 +44,7 @@ bool Eligible( const jkxNPC &actor ) {
 	return !actor.IsType( jkxImperialProbe::Type ) && !actor.IsType( jkxInterrogator::Type ) &&
 		   !actor.IsType( jkxSentry::Type ) && actor.health > 0 && !actor.IsHidden( ) &&
 		   !actor.spawnArgs.GetBool( "no_groups" ) && actor.spawnArgs.GetInt( "mind_trick_until" ) <= gameLocal.time &&
-		   actor.spawnArgs.GetInt( "interrogating" ) <= gameLocal.time &&
+		   jkx::TimerDone( actor.spawnArgs, "interrogating", gameLocal.time ) &&
 		   AllowsSquadWeapon( jkxWeaponFire::Equipped( actor ) );
 }
 
@@ -604,7 +605,7 @@ idEntity *jkxNPC::FindCombatPoint( const idEntity &target, int &cost ) {
 
 void jkxNPC::AssignManeuver( jk2::squad_t &group ) {
 	if ( !enemy.ent || !CanAcceptSquadGoal( ) || spawnArgs.GetBool( "weapon_none" ) ||
-		 gameLocal.time < spawnArgs.GetInt( "flee" ) ) {
+		 !jkx::TimerDone( spawnArgs, "flee", gameLocal.time ) ) {
 		return;
 	}
 	// Raven's ST_TransferMoveGoal leaves a pending script task with its original actor.
@@ -612,7 +613,8 @@ void jkxNPC::AssignManeuver( jk2::squad_t &group ) {
 	if ( TransferMoveGoal( group ) ) {
 		return;
 	}
-	const bool duck = spawnArgs.GetInt( "duck" ) > gameLocal.time && spawnArgs.GetInt( "stand" ) <= gameLocal.time;
+	const bool duck =
+		!jkx::TimerDone( spawnArgs, "duck", gameLocal.time ) && jkx::TimerDone( spawnArgs, "stand", gameLocal.time );
 	if ( duck && !move.fl.moving && !move.fl.crouching ) {
 		SetCombatPointCrouch( true );
 		spawnArgs.SetBool( "squadDuck", true );
@@ -634,8 +636,8 @@ void jkxNPC::AssignManeuver( jk2::squad_t &group ) {
 			const bool		  inPVS =
 				gameLocal.pvs.InCurrentPVS( pvs, enemy.ent->GetPVSAreas( ), enemy.ent->GetNumPVSAreas( ) );
 			gameLocal.pvs.FreeCurrentPVS( pvs );
-			if ( !inPVS && health > 10 && gameLocal.time >= spawnArgs.GetInt( "roamTime" ) &&
-				 gameLocal.time >= spawnArgs.GetInt( "hideTime" ) ) {
+			if ( !inPVS && health > 10 && jkx::TimerDone( spawnArgs, "roamTime", gameLocal.time ) &&
+				 jkx::TimerDone( spawnArgs, "hideTime", gameLocal.time ) ) {
 				hitFlags = jk2::CP_CLEAR | jk2::CP_COVER;
 			} else {
 				const float distance =
@@ -674,7 +676,7 @@ void jkxNPC::AssignManeuver( jk2::squad_t &group ) {
 	}
 	if ( !hitFlags && GetGameTitle( ) == jkx::GAME_JK2 && group.lastClearShotTime < gameLocal.time - 5000 &&
 		 !spawnArgs.GetInt( "cp_point" ) &&
-		 ( gameLocal.time < spawnArgs.GetInt( "roamTime" ) ||
+		 ( !jkx::TimerDone( spawnArgs, "roamTime", gameLocal.time ) ||
 		   jk2::RandomInteger( gameLocal.random, group.members.Num( ) + 1 ) ) ) {
 		return;
 	}

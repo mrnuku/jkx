@@ -1,4 +1,5 @@
 #include "../../Game_local.h"
+#include "../gamesys/Timer.h"
 #include "../weapon/Blaster.h"
 #include "../../Projectile.h"
 #include "../../ai/AI_Manager.h"
@@ -87,9 +88,10 @@ void jkxNPC::UpdateFollowerAim( ) {
 	}
 	const idVec3   head	   = jk2::ActorHeadSpot( *static_cast<idActor *>( target ) );
 	const idAngles desired = ( head + offsets - muzzle ).ToAngles( );
-	const int	   aimDeadline = spawnArgs.GetInt( "aimDebounce" );
-	if ( gameLocal.time > aimDeadline ) {
-		if ( aimDeadline ) {
+	if ( jkx::TimerDone( spawnArgs, "aimDebounce", gameLocal.time ) ) {
+		// Raven NPC_AimAdjust starts the first timer without improving aim.
+		// Subsequent updates cannot exceed the actor's authored accuracy.
+		if ( spawnArgs.FindKey( "aimDebounce" ) ) {
 			const int change = canShoot ? 2 : 1;
 			spawnArgs.SetInt( "currentAim", idMath::ClampInt( -30, spawnArgs.GetInt( "aim", "3" ),
 															  spawnArgs.GetInt( "currentAim" ) + change ) );
@@ -1269,7 +1271,7 @@ bool jkxNPC::CanAimInfantryWeapon( ) const {
 	const idEntity *target = GetEnemy( );
 	if ( !target || target->health <= 0 || spawnArgs.GetBool( "weapon_none" ) ||
 		 spawnArgs.GetBool( "no_ranged_fire" ) || ProtectedOpponent( target ) ||
-		 gameLocal.time < spawnArgs.GetInt( "attackDelay" ) ) {
+		 !jkx::TimerDone( spawnArgs, "attackDelay", gameLocal.time ) ) {
 		return false;
 	}
 	return InInfantryFiringCone( );
@@ -1330,8 +1332,9 @@ bool jkxNPC::InfantryShotAvailable( idActor &target ) {
 		const int				 until	 = Max( spawnArgs.GetInt( "roamTime" ), spawnArgs.GetInt( "stick" ) );
 		const bool				 buddy	 = blocker && group->members.FindIndex( gameLocal.GetSpawnId( blocker ) ) >= 0;
 		const jk2::blockedShot_t request = jk2::ResolveBlockedShot(
-			spawnArgs.GetInt( "duck" ) > now, spawnArgs.GetInt( "stand" ) > now, buddy,
-			buddy && blocker->spawnArgs.GetInt( "duck" ) > now, buddy && blocker->spawnArgs.GetInt( "stand" ) > now );
+			!jkx::TimerDone( spawnArgs, "duck", now ), !jkx::TimerDone( spawnArgs, "stand", now ), buddy,
+			buddy && !jkx::TimerDone( blocker->spawnArgs, "duck", now ),
+			buddy && !jkx::TimerDone( blocker->spawnArgs, "stand", now ) );
 		// Raven's ST_ResolveBlockedShot keeps the blocker low only while the shooter
 		// intends to stay here. Both timers are absolute deadlines.
 		if ( request == jk2::blockedShot_t::DUCK_SQUADMATE ) {
@@ -1543,7 +1546,7 @@ void jkxNPC::UpdateCinematicFire( ) {
 	// Raven's NPC_BSCinematic checks both flags independently. Arm the timer
 	// before firing so a second goal update cannot repeat the shot this tick.
 	if ( !CinematicDirectFire( ) || spawnArgs.GetBool( "weapon_none" ) ||
-		 gameLocal.time <= spawnArgs.GetInt( "NoAnimFireDelay", "-1" ) ) {
+		 !jkx::TimerDone( spawnArgs, "NoAnimFireDelay", gameLocal.time ) ) {
 		return;
 	}
 	const char		   *attackName	 = spawnArgs.GetString( "weapon_attack" );

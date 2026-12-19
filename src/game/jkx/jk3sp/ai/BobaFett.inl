@@ -159,8 +159,8 @@ void jkxStormtrooper::Event_BobaRespawn( ) {
 }
 
 stateResult_t jkxStormtrooper::State_BobaFlame( const stateParms_t &parms ) {
-	if ( gameLocal.time < spawnArgs.GetInt( "flameTime" ) && GetEnemy( ) && GetEnemy( )->health > 0 && health > 0 &&
-		 !aifl.scripted && !CinematicOwnsBehavior( ) && !spawnArgs.GetBool( "weapon_none" ) ) {
+	if ( !jkx::TimerDone( spawnArgs, "flameTime", gameLocal.time ) && GetEnemy( ) && GetEnemy( )->health > 0 &&
+		 health > 0 && !aifl.scripted && !CinematicOwnsBehavior( ) && !spawnArgs.GetBool( "weapon_none" ) ) {
 		return SRESULT_WAIT;
 	}
 	spawnArgs.Delete( "flameTime" );
@@ -200,7 +200,7 @@ void jkxStormtrooper::BobaTacticsSelect( float distance, int count ) {
 	spawnArgs.SetInt( "Boba_TacticsSelect", now + DecisionDelay( 8000, 15000 ) );
 	const char *attack = "e11";
 	if ( distance < 128 ) {
-		if ( now >= spawnArgs.GetInt( "nextFlameDelay" ) ) {
+		if ( jkx::TimerDone( spawnArgs, "nextFlameDelay", now ) ) {
 			spawnArgs.SetInt( "flameTime", now + 3000 );
 			spawnArgs.SetInt( "nextFlameDelay", now + 6000 );
 			StopMove( MOVE_STATUS_DONE );
@@ -209,7 +209,7 @@ void jkxStormtrooper::BobaTacticsSelect( float distance, int count ) {
 			StartSound( "snd_flame", SND_CHANNEL_WEAPON, 0, false, NULL );
 		}
 	} else if ( now - enemy.lastVisibleTime >= 1000 && DecisionDelay( 0, count ) > 0 &&
-				now >= spawnArgs.GetInt( "Boba_NoSniperTime" ) && spawnArgs.GetBool( "owns_disruptor" ) &&
+				jkx::TimerDone( spawnArgs, "Boba_NoSniperTime", now ) && spawnArgs.GetBool( "owns_disruptor" ) &&
 				BobaPoint( true, false ) ) {
 		attack = "disruptor";
 		spawnArgs.SetInt( "PickNewSniperPoint", now + DecisionDelay( 15000, 25000 ) );
@@ -377,12 +377,12 @@ bool jkxStormtrooper::BobaUpdate( ) {
 		return true;
 	}
 	const float distance = ( enemy.lastKnownPosition - physicsObj.GetOrigin( ) ).Length( );
-	if ( !flee && now >= spawnArgs.GetInt( "Boba_TacticsSelect" ) ) {
+	if ( !flee && jkx::TimerDone( spawnArgs, "Boba_TacticsSelect", now ) ) {
 		BobaTacticsSelect( distance, count );
 	}
 	if ( spawnArgs.GetInt( "flameTime" ) ) {
 		if ( torsoAnim.GetStateThread( ).CurrentStateIs( "Torso_Flame" ) ) {
-			if ( now < spawnArgs.GetInt( "flameTime" ) ) {
+			if ( !jkx::TimerDone( spawnArgs, "flameTime", now ) ) {
 				JetEffect( *this, "flamethrower", DebugActions( ) );
 				BobaFireFlameThrower( );
 			}
@@ -397,7 +397,7 @@ bool jkxStormtrooper::BobaUpdate( ) {
 		const bool valid = point.GetEntity( ) &&
 						   spawnArgs.GetInt( "cp_enemy" ) == gameLocal.GetSpawnId( GetEnemy( ) ) &&
 						   point.GetEntity( )->spawnArgs.GetInt( "cp_occupant" ) == gameLocal.GetSpawnId( this );
-		if ( !valid || now >= spawnArgs.GetInt( "PickNewSniperPoint" ) ) {
+		if ( !valid || jkx::TimerDone( spawnArgs, "PickNewSniperPoint", now ) ) {
 			spawnArgs.SetInt( "PickNewSniperPoint", now + DecisionDelay( 15000, 25000 ) );
 			if ( !BobaPoint( true, false ) && !valid ) {
 				spawnArgs.Delete( "Boba_TacticsSelect" );
@@ -429,7 +429,7 @@ bool jkxStormtrooper::BobaUpdate( ) {
 		return true;
 	}
 	if ( !flee && !spawnArgs.FindKey( "bobaPerch" ) && !physicsObj.OnGround( ) && !spawnArgs.GetInt( "jetPackTime" ) &&
-		 physicsObj.GetLinearVelocity( ).z > 0 && now >= spawnArgs.GetInt( "jetRecharge" ) &&
+		 physicsObj.GetLinearVelocity( ).z > 0 && jkx::TimerDone( spawnArgs, "jetRecharge", now ) &&
 		 !DecisionDelay( 0, 10 ) ) {
 		FlyStartJK3( DecisionDelay( 3000, 10000 ) );
 	}
@@ -438,13 +438,13 @@ bool jkxStormtrooper::BobaUpdate( ) {
 		 ( !enemy.fl.visible || distance > 256 ) && move.moveCommand != MOVE_TO_ENEMY ) {
 		MoveToEnemy( );
 	}
-	if ( weapon == jkx::weapon_t::WP_BLASTER && now >= spawnArgs.GetInt( "nextBlasterAltFireDecide" ) ) {
+	if ( weapon == jkx::weapon_t::WP_BLASTER && jkx::TimerDone( spawnArgs, "nextBlasterAltFireDecide", now ) ) {
 		const bool alt = DecisionDelay( 0, count * 2 + 3 ) > 2;
 		SetAlternateFire( alt );
 		spawnArgs.SetInt( "nextBlasterAltFireDecide",
 						  now + ( alt ? DecisionDelay( 3000, 8000 ) : DecisionDelay( 2000, 5000 ) ) );
 	}
-	if ( now - enemy.lastVisibleTime < 1000 && now >= spawnArgs.GetInt( "nextAttackDelay" ) &&
+	if ( now - enemy.lastVisibleTime < 1000 && jkx::TimerDone( spawnArgs, "nextAttackDelay", now ) &&
 		 ( weapon != jkx::weapon_t::WP_ROCKET_LAUNCHER || distance > 400 ) ) {
 		UpdateAction( );
 	}

@@ -1,4 +1,5 @@
 #include "../../Game_local.h"
+#include "../gamesys/Timer.h"
 #include "../../ai/AI_Manager.h"
 #include "Stormtrooper.h"
 #include "StormtrooperTactics.h"
@@ -239,7 +240,7 @@ bool jkxStormtrooper::CheckAction_RangedAttack( rvAIAction *action, int animNum 
 	if ( delay ) {
 		return now >= delay;
 	}
-	if ( now < spawnArgs.GetInt( "nextAttackDelay" ) ) {
+	if ( !jkx::TimerDone( spawnArgs, "nextAttackDelay", now ) ) {
 		return false;
 	}
 	if ( jkx::RocketHoming( true, DecisionDelay( 0, 6 ) ) ) {
@@ -437,8 +438,8 @@ bool jkxStormtrooper::GetWatchPoint( idVec3 &point ) {
 	idEntityPtr<idActor> reference;
 	reference.SetSpawnId( targetId );
 	const idActor *target = reference.GetEntity( );
-	if ( enemy.ent || gameLocal.time >= spawnArgs.GetInt( "enemyLastVisible" ) || !target || target->health <= 0 ||
-		 target->IsHidden( ) ) {
+	if ( enemy.ent || jkx::TimerDone( spawnArgs, "enemyLastVisible", gameLocal.time ) || !target ||
+		 target->health <= 0 || target->IsHidden( ) ) {
 		spawnArgs.Delete( "suspicionLookTarget" );
 		return false;
 	}
@@ -461,7 +462,7 @@ bool jkxStormtrooper::CanLookAround( ) const {
 	return !enemy.ent && !aifl.scripted && !aifl.action && !lookTarget && !move.goalEntity && !move.fl.moving &&
 		   !cinematic && !gameLocal.inCinematic && !spawnArgs.GetBool( "temporarySearch" ) &&
 		   gameLocal.time > spawnArgs.GetInt( "investigateUntil" ) &&
-		   gameLocal.time > spawnArgs.GetInt( "enemyLastVisible" ) && idStr::Icmp( kind, "imperial" ) &&
+		   jkx::TimerDone( spawnArgs, "enemyLastVisible", gameLocal.time ) && idStr::Icmp( kind, "imperial" ) &&
 		   idStr::Icmp( kind, "impworker" ) &&
 		   ( !idStr::Icmp( state, "bs_default" ) || !idStr::Icmp( state, "bs_patrol" ) ||
 			 !idStr::Icmp( state, "bs_stand_guard" ) || !idStr::Icmp( state, "bs_stand_and_shoot" ) ||
@@ -596,7 +597,7 @@ void jkxStormtrooper::ThinkNPC( ) {
 		}
 		if ( health <= 0 || ( enemy.ent && !aifl.scripted && !CinematicOwnsBehavior( ) ) ) {
 			SaboteurCloak( health > 0 && spawnArgs.GetBool( "alt_fire" ) && !move.fl.moving &&
-						   gameLocal.time < spawnArgs.GetInt( "duck" ) );
+						   !jkx::TimerDone( spawnArgs, "duck", gameLocal.time ) );
 		}
 	}
 	jkxNPC::ThinkNPC( );
@@ -627,7 +628,7 @@ void jkxStormtrooper::SaboteurCloak( bool active ) {
 	if ( active == wasActive && !active ) {
 		return;
 	}
-	if ( health > 0 && now < spawnArgs.GetInt( active ? "nocloak" : "decloakwait" ) ) {
+	if ( health > 0 && !jkx::TimerDone( spawnArgs, active ? "nocloak" : "decloakwait", now ) ) {
 		return;
 	}
 	const idDeclSkin *cloak = active ? declManager->FindSkin( "skins/characters/player/invisibility", false ) : NULL;
@@ -661,7 +662,8 @@ bool jkxStormtrooper::ResolveBlockedShotJK3( bool sniper ) {
 	const int now = gameLocal.time;
 	if ( !RangedChaseEnabled( ) || IsHoldingPosition( ) || spawnArgs.GetInt( "navgoal_riding_goal" ) ||
 		 spawnArgs.GetInt( "cp_point" ) || now < spawnArgs.GetInt( "pointRetry" ) ||
-		 ( sniper && ( now < spawnArgs.GetInt( "duck" ) || now < spawnArgs.GetInt( "roamTime" ) ) ) ) {
+		 ( sniper &&
+		   ( !jkx::TimerDone( spawnArgs, "duck", now ) || !jkx::TimerDone( spawnArgs, "roamTime", now ) ) ) ) {
 		return false;
 	}
 	spawnArgs.SetInt( "pointRetry", now + 1000 );
@@ -887,7 +889,7 @@ bool jkxStormtrooper::TuskenAttackJK3( ) {
 	if ( enemy.fl.visible || unseen < 3000 ) {
 		TurnToward( enemy.lastKnownPosition );
 	}
-	if ( spawnArgs.FindKey( "staff_move" ) || spawnArgs.GetInt( "taunting" ) > gameLocal.time ) {
+	if ( spawnArgs.FindKey( "staff_move" ) || !jkx::TimerDone( spawnArgs, "taunting", gameLocal.time ) ) {
 		return true;
 	}
 	if ( request == jkx::infantryAttack_t::Chase ||
@@ -948,7 +950,7 @@ stateResult_t jkxStormtrooper::State_Trooper( const stateParms_t &parms ) {
 			TurnToward( enemy.lastKnownPosition );
 			return SRESULT_WAIT;
 		}
-		if ( gameLocal.time >= spawnArgs.GetInt( "flee" ) ) {
+		if ( jkx::TimerDone( spawnArgs, "flee", gameLocal.time ) ) {
 			if ( ActivateBehaviorSlot( "fleescript" ) ) {
 				return SRESULT_WAIT;
 			}

@@ -71,7 +71,7 @@ void jkxStormtrooper::UpdateReaction( ) {
 		}
 		idEntity *target = GetEnemy( );
 		if ( target && target->health > 0 && gameLocal.GetSpawnId( target ) == spawnArgs.GetInt( "smackTarget" ) ) {
-			if ( gameLocal.time >= spawnArgs.GetInt( "Trooper_SmackAway" ) ) {
+			if ( jkx::TimerDone( spawnArgs, "Trooper_SmackAway", gameLocal.time ) ) {
 				// NPC_Think evaluates non-saber behavior once per Raven FRAMETIME.
 				spawnArgs.SetInt( "Trooper_SmackAway", gameLocal.time + 100 );
 				idPhysics  *body	 = target->GetPhysics( );

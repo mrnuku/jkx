@@ -1,6 +1,7 @@
 // Copyright (C) 2026 DarkMatter Productions
 
 #include "../../Game_local.h"
+#include "../gamesys/Timer.h"
 #include "../../Projectile.h"
 #include "GroundDroid.h"
 
@@ -93,7 +94,7 @@ void jkxGroundDroid::Think( ) {
 		move.lastMoveTime = gameLocal.time;
 		if ( gameLocal.time >= spawnArgs.GetInt( "remoteNoiseCheck" ) ) {
 			spawnArgs.SetInt( "remoteNoiseCheck", gameLocal.time + 50 );
-			if ( gameLocal.time >= spawnArgs.GetInt( "patrolNoise" ) && !gameLocal.random.RandomInt( 21 ) ) {
+			if ( jkx::TimerDone( spawnArgs, "patrolNoise", gameLocal.time ) && !gameLocal.random.RandomInt( 21 ) ) {
 				StartSound( "snd_chatter", SND_CHANNEL_ANY, 0, false, NULL );
 				spawnArgs.SetInt( "patrolNoise", gameLocal.time + 2000 + gameLocal.random.RandomInt( 2001 ) );
 			}
@@ -145,7 +146,7 @@ void jkxGroundDroid::ThinkNPC( ) {
 		}
 	}
 	if ( UsesDroidBehavior( ) && move.fl.moving && move.goalEntity && spawnArgs.GetBool( "look_for_enemies", "1" ) &&
-		 gameLocal.time >= spawnArgs.GetInt( "patrolNoise" ) ) {
+		 jkx::TimerDone( spawnArgs, "patrolNoise", gameLocal.time ) ) {
 		if ( StartSound( "snd_chatter", SND_CHANNEL_ANY, 0, false, NULL ) && DebugActions( ) ) {
 			gameLocal.Printf( "DROID_PATROL_SOUND actor=%s\n", GetName( ) );
 		}
