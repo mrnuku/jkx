@@ -145,7 +145,7 @@ static const idDeclModelDef *PlayerRigMP( const idDeclModelDef &current, const c
 	return next;
 }
 
-void jkxMultiplayerPlayer::SetupGameModelMP( ) {
+void jkxMultiplayerPlayer::SetupGameModelMP( bool forceReload ) {
 	const jkx::gameVariant_t variant = gameLocal.GameVariant( );
 	const bool				 academy = variant == jkx::gameVariant_t::JK3MP;
 	if ( !academy && variant != jkx::gameVariant_t::JK2MP ) {
@@ -218,8 +218,30 @@ void jkxMultiplayerPlayer::SetupGameModelMP( ) {
 		tint.Set( 1, 1, 1 );
 	}
 	if ( idStr::Icmp( current->GetName( ), name ) ) {
+		// CG_NewClientInfo carries the active pose through a live appearance
+		// change. Spawn, spectator transitions and stale snapshots own a reset.
+		const bool				preserve = !forceReload && !spectating && health > 0 && weapon;
+		idAnimator::modelPose_t pose;
+		if ( preserve ) {
+			GetAnimator( )->CaptureModelPose( pose );
+		}
 		spawnArgs.Set( "model", name );
 		SetModel( name );
+		if ( preserve ) {
+			// PlayerRigMP verified joint indices. Keep the existing weapon
+			// binding and its effects, including an independently flying saber.
+			const int restored = GetAnimator( )->RestoreModelPose( pose );
+			if ( d_predictionLog.GetBool( ) ) {
+				const idAnimatedEntity *world = GetWeaponWorldModel( );
+				const jointHandle_t		hand  = GetAnimator( )->GetJointHandle( spawnArgs.GetString( "weapon_joint" ) );
+				const bool				bound =
+					world && hand != INVALID_JOINT && world->GetBindMaster( ) == this && world->GetBindJoint( ) == hand;
+				const idAnimBlend *legs = GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS );
+				gameLocal.Printf( "JKX_PLAYER_SWAP slot=%d model=%s restored=%d bound=%d legs=%s before=%d after=%d\n",
+								  entityNumber, name.c_str( ), restored, int( bound ), legs->AnimFullName( ),
+								  pose[ ANIMCHANNEL_LEGS ][ 0 ].GetStartTime( ), legs->GetStartTime( ) );
+			}
+		}
 	}
 	if ( academy && !rosterBot ) {
 		// Init and power-up expiry restore idPlayer's saved base skin each frame.

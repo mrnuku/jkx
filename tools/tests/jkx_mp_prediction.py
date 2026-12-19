@@ -1544,6 +1544,15 @@ def check_ffa_starts(authority, clients):
     print("FFA2 spawn pool", len(starts), "selections", picks)
 
 
+def check_body_swap(data, peer, model):
+    swaps = re.findall(rf"JKX_PLAYER_SWAP slot=1 model={re.escape(model)} restored=(\d+) bound=(\d+) "
+                       r"legs=(\S+) before=(-?\d+) after=(-?\d+)", data)
+    if not swaps or any(int(count) < 1 or bound != "1" or before != after
+                        for count, bound, _, before, after in swaps):
+        raise RuntimeError(f"Lost pose or weapon on {peer} after changing to {model}: {swaps}")
+    print("Live body switch", peer, swaps)
+
+
 def academy_spawn(args):
     """Check authoritative FFA loadouts and receipt of local player commands for every slot."""
     if args.academy_models:
@@ -1672,6 +1681,9 @@ def academy_spawn(args):
                 (game / "duel_action.cfg").write_text('// Waiting for challenger\n')
                 (game / "duel_pump.cfg").write_text('waitMsec 500\nexec duel_action.cfg\nvstr duelPump\n')
                 actions += 'set duelPump "exec duel_pump.cfg"\nvstr duelPump\n'
+            if args.appearance_swap and i == 2:
+                actions = actions.replace('waitMsec 500\nset in_movementProbe ""',
+                                          f'waitMsec 180\nset model {models[1][0]}\nwaitMsec 320\nset in_movementProbe ""')
             (game / "academy_spawn.cfg").write_text(actions)
             equipment = (("single_2", "single_3", 3, 5), ("dual_1", "single_1", 2, 1),
                          ("tavion", "dual_2", 4, 5), ("SINGLE_9", "remove", 0, 3))
@@ -1681,7 +1693,7 @@ def academy_spawn(args):
                 settings.update(char_color_red=16, char_color_green=24, char_color_blue=4 if i == 4 else 160)
             client, path = launch(args, role, dict(settings, net_port=28990+i, saber1=first, saber2=second,
                                   color1=color, color2=other, ui_name=role, ui_spectate="Play",
-                                  model=models[i - 1][0] if args.academy_models else "kyle",
+                                  model=models[i - 1][0] if args.academy_models and not (args.appearance_swap and i == 2) else "kyle",
                                   forcepowers=allocations[i - 1][0], ui_team="Marine" if i % 2 else "Strogg",
                                   net_forceLatency=args.latency, net_forceJitter=args.jitter,
                                   net_forceDrop=args.drop, net_forceSeed=40708,
@@ -1718,6 +1730,8 @@ def academy_spawn(args):
                     expected = (body, f"jk3mp/voice/{voice}/death", "54")
                     if not choices or choices[-1] != expected:
                         raise RuntimeError(f"Academy body on {peer} slot {slot}: {choices}, wanted {expected}")
+                    if args.appearance_swap and slot == 1:
+                        check_body_swap(data, peer, body)
                 print("Academy bodies and voices", peer, args.clients)
         # Dedicated servers have no views. A remote arena builds one lookup per map,
         # even if it is still waiting for the first replicated lights.
@@ -2495,6 +2509,12 @@ def run(args):
                     "set in_presentationViewProbeAttack 1\nwaitMsec 350\n"
                     "set in_presentationViewProbeAttack 0\nwaitMsec 1000\necho PREDICT_END\n")
             appearance = {"model": ("Tavion/default", "Morgan/default_mp")[i-1]} if args.outcast_models else {}
+            if args.appearance_swap and i == 2:
+                appearance = {"model": "kyle"}
+                (game / "actions.cfg").write_text(
+                    'waitMsec 2000\necho PREDICT_START\nwaitMsec 3500\nset in_movementProbe _forward\n'
+                    'waitMsec 180\nset model Morgan/default_mp\nwaitMsec 320\nset in_movementProbe ""\n'
+                    'waitMsec 1800\necho PREDICT_END\n')
             if args.outcast_teams:
                 # The team selection must override both the FFA body and the opposite requested color.
                 appearance = dict(model="kyle", team_model=("Tavion/blue", "Morgan/red")[i-1],
@@ -2738,8 +2758,10 @@ def run(args):
                     choices = re.findall(rf"JKX_PLAYER_BODY slot={slot} model=(\S+) voice=(\S+) joints=(\d+)", data)
                     if not choices or choices[-1] != body:
                         raise RuntimeError(f"Outcast body on {peer} slot {slot}: {choices}, wanted {body}")
+                    if args.appearance_swap and slot == 1:
+                        check_body_swap(data, peer, body[0])
                 print("Outcast bodies and voices", peer, expected)
-            if args.outcast_teams:
+            if args.outcast_teams or args.appearance_swap:
                 return
         if args.getup:
             authority = log.read_text(errors="replace")
@@ -3920,6 +3942,8 @@ if __name__ == "__main__":
     parser.add_argument("--academy-fallback", action="store_true",
                         help="Check rejected menu skins, absent parts and Jedi siege defaults on FFA2")
     parser.add_argument("--academy-models", action="store_true")
+    parser.add_argument("--appearance-swap", action="store_true",
+                        help="Replace the second player's model while moving and verify the pose and weapon on each peer")
     parser.add_argument("--academy-hilts", action="store_true")
     scenario.add_argument("--academy-stores", action="store_true")
     scenario.add_argument("--academy-pickup", action="store_true")
@@ -3960,6 +3984,11 @@ if __name__ == "__main__":
         parser.error("Choose either --academy-appearances or --academy-skins")
     if args.academy_skins or args.academy_appearances:
         args.academy_models = True
+    if args.appearance_swap:
+        if not (args.outcast_models or (args.academy_models and args.academy_spawn == "ffa2" and
+                                        not args.academy_fallback and not args.academy_combat and not args.team_power)):
+            parser.error("--appearance-swap requires --outcast-models or --academy-models --academy-spawn ffa2")
+        args.clients = 2
     if args.academy_models and args.academy_spawn != "ffa2":
         parser.error("--academy-models requires --academy-spawn ffa2")
     if args.academy_spawn == "ctf1" and (args.clients not in (2, 4) or args.academy_combat or args.academy_hilts or args.academy_teams):

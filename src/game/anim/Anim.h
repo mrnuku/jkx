@@ -679,6 +679,11 @@ class idAnimator{
 	jointHandle_t				GetFirstChild( const char *name ) const;
 
 	idRenderModel				*SetModel( const char *modelname );
+	// Transient state for a compatible model swap. The source declaration
+	// must stay alive until RestoreModelPose returns.
+	typedef idAnimBlend modelPose_t[ ANIM_NumAnimChannels ][ ANIM_MaxAnimsPerChannel ];
+	void CaptureModelPose( modelPose_t &pose ) const;
+	int RestoreModelPose( const modelPose_t &pose );
 	idRenderModel				*ModelHandle( void ) const;
 	const idDeclModelDef		*ModelDef( void ) const;
 
