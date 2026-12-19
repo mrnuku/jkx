@@ -1472,7 +1472,7 @@ static const cinematicAudioSource_t *KejimAudioSource( int index ) {
 static bool RunnerText( const entityView_t &entities, int index, const char *key, char *out, int capacity );
 
 static bool PrepareStarts( const bspView_t &bsp, int modelIndex, const entityView_t &entities,
-						   idList<mapStart_t> &starts, geometrySettings_t &geometry, bool jk2Campaign,
+						   idList<mapStart_t> &starts, geometrySettings_t &geometry, bool campaign,
 						   bool academyArena ) {
 	int count = 0;
 	if ( modelIndex == 0 ) {
@@ -1505,11 +1505,12 @@ static bool PrepareStarts( const bspView_t &bsp, int modelIndex, const entityVie
 		}
 		const idMat3 axis = idAngles( angles[ 0 ], angles[ 1 ], angles[ 2 ] ).ToMat3( );
 		memcpy( start.rotation, axis.ToFloatPtr( ), sizeof( start.rotation ) );
-		if ( academyArena && !RunnerText( entities, i, "targetname", start.spawnGroup, sizeof( start.spawnGroup ) ) ) {
+		if ( ( academyArena || campaign ) &&
+			 !RunnerText( entities, i, "targetname", start.spawnGroup, sizeof( start.spawnGroup ) ) ) {
+			common->Warning( "jkxQ3Convert: invalid player-start targetname at source entity %d", i );
 			return false;
 		}
-		if ( jk2Campaign &&
-			 !RunnerText( entities, i, "target", start.campaignTarget, sizeof( start.campaignTarget ) ) ) {
+		if ( campaign && !RunnerText( entities, i, "target", start.campaignTarget, sizeof( start.campaignTarget ) ) ) {
 			common->Warning( "jkxQ3Convert: invalid player-start target at source entity %d", i );
 			return false;
 		}

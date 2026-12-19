@@ -713,11 +713,27 @@ static void TestEntities( ) {
 	mapSettings_t campaign	  = arena;
 	campaign.academyScene	  = true;
 	campaign.startCount		  = 1;
+	idStr::Copynz( markers[ 0 ].spawnGroup, "entry", sizeof( markers[ 0 ].spawnGroup ) );
+	idStr::Copynz( markers[ 0 ].campaignTarget, "arrival", sizeof( markers[ 0 ].campaignTarget ) );
 	testFile_t campaignMap;
 	Check( WriteCollisionMap( mixedBsp, 0, campaignMap, campaign, report ), "Academy campaign start export failed" );
 	campaignMap.bytes.Append( 0 );
 	Check( strstr( reinterpret_cast<const char *>( campaignMap.bytes.Ptr( ) ), "\"keep_prev\" \"1\"" ) != NULL,
 		   "Academy KEEP_PREV lost when combined with other start flags" );
+	const char *academyEntry = reinterpret_cast<const char *>( campaignMap.bytes.Ptr( ) );
+	Check( strstr( academyEntry, "\"source_targetname\" \"entry\"" ) &&
+			   strstr( academyEntry, "\"spawn_target\" \"arrival\"" ),
+		   "Academy start mixed up incoming and outgoing targets" );
+	campaign.academyScene = false;
+	campaign.jk2Campaign  = true;
+	testFile_t outcastMap;
+	Check( WriteCollisionMap( mixedBsp, 0, outcastMap, campaign, report ), "Outcast campaign start export failed" );
+	outcastMap.bytes.Append( 0 );
+	const char *outcastEntry = reinterpret_cast<const char *>( outcastMap.bytes.Ptr( ) );
+	Check( strstr( outcastEntry, "\"source_targetname\" \"entry\"" ) &&
+			   strstr( outcastEntry, "\"spawn_target\" \"arrival\"" ),
+		   "Outcast start mixed up incoming and outgoing targets" );
+	markers[ 0 ].campaignTarget[ 0 ] = '\0';
 	arena.multiplayerArena	  = true;
 	arena.botLevelFlags		  = 3;
 	testFile_t arenaMap;
@@ -725,6 +741,7 @@ static void TestEntities( ) {
 		   "mixed start export failed" );
 	arenaMap.bytes.Append( 0 );
 	const char *arenaText = reinterpret_cast<const char *>( arenaMap.bytes.Ptr( ) );
+	Check( !strstr( arenaText, "\"source_targetname\" \"entry\"" ), "Campaign entry leaked into Outcast arena" );
 	Check( strstr( arenaText, "\"bot_levelFlags\" \"3\"\n\"title\" \"jk2\"\n" ) != NULL,
 		   "arena world properties missing" );
 	Check( strstr( arenaText, "\"info_player_start\"\n\"name\" \"q3_start_1\"" ) != NULL &&
@@ -743,6 +760,7 @@ static void TestEntities( ) {
 	academyMap.bytes.Append( 0 );
 	const char *academyText = reinterpret_cast<const char *>( academyMap.bytes.Ptr( ) );
 	Check( !strstr( academyText, "\"keep_prev\"" ), "Campaign shield policy leaked into multiplayer" );
+	Check( !strstr( academyText, "\"source_targetname\" \"entry\"" ), "Campaign entry leaked into Academy arena" );
 	Check( strstr( academyText, "\"team\" \"marine\"\n\"arena_start\" \"info_player_siegeteam1\"" ) &&
 			   strstr( academyText,
 					   "\"q3_source_entity\" \"10\"\n\"startoff\" \"1\"\n\"source_targetname\" \"stage2\"" ) &&

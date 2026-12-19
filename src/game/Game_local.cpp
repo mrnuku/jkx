@@ -11,6 +11,7 @@
 
 #include "jkx/ai/AlertEvents.h"
 #include "jkx/gamesys/ForceBindings.h"
+#include "jkx/sp/Spawn.inl"
 #include "jkx/sp/Vegetation.inl"
 #include "jkx/mp/Pickup.h"
 #include "jkx/mp/Player.h"
@@ -10804,7 +10805,8 @@ ddynerman: Selects a spawn spot randomly from spots furthest from the player
 */
 idEntity* idGameLocal::SelectSpawnPoint( idPlayer* player ) {
 	if( !isMultiplayer ) {
-		idEntity* ent = FindEntityUsingDef( NULL, "info_player_start" );
+		idEntity *ent = CampaignTitle( ) != jkx::TITLE_UNSET ? jkx::SelectCampaignStart( player )
+															 : FindEntityUsingDef( NULL, "info_player_start" );
 		if ( !ent ) {
 			Error( "No info_player_start on map.\n" );
 		}

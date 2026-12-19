@@ -3965,10 +3965,6 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			if ( found && ( disabled >= 1.0f || disabled <= -1.0f ) ) {
 				out.Text( "\"\n\"startoff\" \"1" );
 			}
-			if ( start.spawnGroup[ 0 ] ) {
-				out.Text( "\"\n\"source_targetname\" \"" );
-				out.Text( start.spawnGroup );
-			}
 		} else if ( settings.academyScene && settings.multiplayerArena && !teamStart ) {
 			const char *const restrictions[] = { "nobots", "nohumans" };
 			for ( const char *key : restrictions ) {
@@ -3984,6 +3980,13 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					out.Text( "\" \"1" );
 				}
 			}
+		}
+		// A campaign targetname reserves an incoming entry. The separate
+		// spawn_target is fired by the player after arrival.
+		const bool campaignStart = !settings.multiplayerArena && ( settings.jk2Campaign || settings.academyScene );
+		if ( ( siegeStart || campaignStart ) && start.spawnGroup[ 0 ] ) {
+			out.Text( "\"\n\"source_targetname\" \"" );
+			out.Text( start.spawnGroup );
 		}
 		out.Text( "\"\n\"origin\" \"" );
 		for ( int axis = 0; axis < 3; ++axis ) {

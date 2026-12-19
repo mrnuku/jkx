@@ -1,5 +1,6 @@
 #include "src/game/jkx/jk2mp/ai/BotTactics.h"
 #include "src/game/jkx/sp/ai/Companion.h"
+#include "src/game/jkx/sp/Spawn.h"
 #include "src/game/jkx/jk3sp/ai/Infantry.h"
 
 namespace {
@@ -765,6 +766,42 @@ struct IdleDraws {
 		return RandomInt( bound );
 	}
 };
+
+static bool CheckCampaignStarts( ) {
+	jkx::campaignStarts_t starts;
+	IdleDraws			  draws = { { 0, 1, 0 }, { 2, 2, 2 }, 0, true };
+	if ( starts.Select( draws ) != -1 ) {
+		return false;
+	}
+	starts.Consider( 2, true, 0, false );
+	starts.Consider( 3, false, 100, true );
+	if ( starts.Select( draws ) != -1 ) {
+		return false;
+	}
+	starts.Consider( 4, false, 25, false );
+	if ( starts.Select( draws ) != 4 || draws.count ) {
+		return false;
+	}
+	starts.Consider( 5, false, 25, false );
+	if ( starts.Select( draws ) != 5 || draws.count != 2 ) {
+		return false;
+	}
+	starts.Consider( 6, false, 1, true );
+	if ( starts.Select( draws ) != 4 || draws.count != 3 || !draws.valid ) {
+		return false;
+	}
+	jkx::campaignStarts_t blocked;
+	blocked.Consider( 8, false, 4, true );
+	blocked.Consider( 9, false, 1, true );
+	if ( blocked.Select( draws ) != 8 ) {
+		return false;
+	}
+	for ( int i = 0; i < 129; ++i ) {
+		blocked.Consider( 10 + i, false, 9, false );
+	}
+	IdleDraws last = { { 127 }, { 128 }, 0, true };
+	return blocked.Select( last ) == 137 && last.valid && last.count == 1;
+}
 
 static bool CheckSquadPointChoices( ) {
 	using namespace jk2;
@@ -2618,9 +2655,9 @@ int main( ) {
 		jk2::JediLockPressChance( jk2::RANK_LT_JG, false, false, true ) == 5 &&
 		jk2::JediLockPressChance( jk2::RANK_COMMANDER, true, false, false ) == 20 &&
 		jk2::JediLockPressChance( jk2::RANK_COMMANDER, false, true, false ) == 10;
-	return CheckProbeFlight( ) && CheckSquadPointChoices( ) && CheckTrooperSight( ) && CheckRearAttacks( ) &&
-				   CheckQuadrantChoices( ) && lockPressPassed && guardsPassed && attacksPassed && dodgePassed &&
-				   distancePassed && shieldPassed && weaponsPassed
+	return CheckCampaignStarts( ) && CheckProbeFlight( ) && CheckSquadPointChoices( ) && CheckTrooperSight( ) &&
+				   CheckRearAttacks( ) && CheckQuadrantChoices( ) && lockPressPassed && guardsPassed && attacksPassed &&
+				   dodgePassed && distancePassed && shieldPassed && weaponsPassed
 			   ? 0
 			   : 1;
 }
