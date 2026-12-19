@@ -19,6 +19,11 @@ void leanLock() {
 void leanUnlock() {
     $player1.setKey("script_player_locked", "0");
 }
+void watchSpawnGuard() {
+    $player1.setKey("spawn_attack_lock", "1");
+    sys.wait(0.1);
+    sys.println("SPAWN_GUARD " + $player1.getFloatKey("spawn_attack_lock"));
+}
 void leanSample() {
     sys.println("LEAN_STATE " + $player1.getFloatKey("leanofs") + " " +
                 $player1.getFloatKey("leanStopDebounceTime") + " " +
@@ -63,8 +68,14 @@ def run(q4, title):
                          "getviewpos", "testMission player1", f"echo END_{name}"])
 
     sample("rest")
+    # Replay the first living command with primary held. A lean consumes
+    # primary before Pmove checks the lock, so the second probe must release.
+    commands += ["openq4_testInput 1200 attack", "testMission call watchSpawnGuard", "waitMsec 300",
+                 "openq4_testInput 0", "waitMsec 300"]
     commands += ["openq4_testInput 1400 use right 127", "waitMsec 450"]
     sample("right")
+    commands += ["openq4_testInput 1200 attack use right 127", "testMission call watchSpawnGuard",
+                 "waitMsec 300"]
     commands += ["openq4_testInput 1200 use", "waitMsec 440"]
     sample("stationary")
     commands += ["openq4_testInput 1200 use left 127", "waitMsec 510"]
@@ -110,6 +121,9 @@ def run(q4, title):
     finally:
         setup.unlink()
 
+    guards = [int(float(value)) for value in re.findall(r"SPAWN_GUARD ([.\d]+)", log)]
+    if guards != [1, 0]:
+        raise AssertionError((title, "filtered primary", guards))
     states = {}
     poses = {}
     eyes = {}

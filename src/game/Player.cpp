@@ -9309,21 +9309,9 @@ static idEntity *AimUseControl( idPlayer *player, idEntity *hit, const trace_t &
 
 #include "jkx/sp/Lean.inl"
 
-void idPlayer::UpdateWeapon( void ) {
-	if ( health <= 0 ) {
-		return;
-	}
-
-	assert( !spectating );
-
-	// clients need to wait till the weapon and it's world model entity
-	// are present and synchronized ( weapon.worldModel idEntityPtr to idAnimatedEntity )
-	if ( gameLocal.isClient && (!weaponViewModel || !weaponWorldModel) ) {
-		return;
-	}
-
+bool idPlayer::CampaignUse( ) {
 	idEntity *focused = focusEnt.GetEntity( );
-	if ( IsJK2ForceWorld( ) && gameLocal.isNewFrame && !gameLocal.inCinematic ) {
+	if ( gameLocal.isNewFrame && !gameLocal.inCinematic ) {
 		const int				remaining = spawnArgs.GetInt( "useTime" );
 		const bool				held	  = ( usercmd.buttons & BUTTON_USE ) && !g_dragEntity.GetInteger( );
 		const jkx::useCommand_t use		  = jkx::UseSP( remaining, gameLocal.GetMSec( ), held );
@@ -9341,20 +9329,20 @@ void idPlayer::UpdateWeapon( void ) {
 				StartUsePose( );
 				control->ProcessEvent( &EV_Activate, this );
 				ClearFocus( );
-				return;
+				return true;
 			}
 			if ( hit != NULL && hit->spawnArgs.GetBool( "floor_station" ) && !GuiActive( ) &&
 				 privateCameraView == NULL && gameLocal.GetCamera( ) == NULL ) {
 				StartUsePose( );
 				hit->ProcessEvent( &EV_Activate, this );
-				return;
+				return true;
 			}
 			if ( hit != NULL && hit->IsType( idAI::Type ) && hit->health > 0 && !hit->IsHidden( ) &&
 				 hit->spawnArgs.GetBool( "actor_player_usable" ) &&
 				 ( hit->spawnArgs.GetBool( "actor_native_use" ) ||
 				   hit->spawnArgs.GetString( "actor_use_function" )[ 0 ] != '\0' ) ) {
 				hit->ProcessEvent( &EV_Activate, this );
-				return;
+				return true;
 			}
 			if ( ( focusType == FOCUS_VEHICLE || focusType == FOCUS_USABLE_VEHICLE || focusType == FOCUS_USABLE ) &&
 				 focused != NULL &&
@@ -9365,9 +9353,34 @@ void idPlayer::UpdateWeapon( void ) {
 				}
 				focused->ProcessEvent( &EV_Activate, this );
 				ClearFocus( );
-				return;
+				return true;
 			}
 		}
+	}
+	return false;
+}
+
+void idPlayer::UpdateWeapon( void ) {
+	if ( health <= 0 ) {
+		return;
+	}
+
+	assert( !spectating );
+
+	// clients need to wait till the weapon and it's world model entity
+	// are present and synchronized ( weapon.worldModel idEntityPtr to idAnimatedEntity )
+	if ( gameLocal.isClient && ( !weaponViewModel || !weaponWorldModel ) ) {
+		return;
+	}
+
+	// Native focus consumes attack as an interaction. Give an explicit Use
+	// on that same control priority so it cannot be activated twice.
+	const bool campaign = IsJK2ForceWorld( );
+	const bool useFirst =
+		campaign && ( focusType == FOCUS_CHARACTER || focusType == FOCUS_VEHICLE || focusType == FOCUS_USABLE ||
+					  focusType == FOCUS_USABLE_VEHICLE || ActiveGui( ) );
+	if ( useFirst && CampaignUse( ) ) {
+		return;
 	}
 
 	// always make sure the weapon is correctly setup before accessing it
@@ -9389,6 +9402,9 @@ void idPlayer::UpdateWeapon( void ) {
 			weaponCatchup = false;
 			assert( weapon );
 		} else {
+			if ( campaign && !useFirst ) {
+				CampaignUse( );
+			}
 			return;
 		}
 	}
@@ -9423,7 +9439,13 @@ void idPlayer::UpdateWeapon( void ) {
 	} else if ( !hiddenWeapon ) { /* no pda yet || ( ( weapon_pda >= 0 ) && ( idealWeapon == weapon_pda ) ) ) { */
 		flagCanFire = true;
 		Weapon_Combat();
-	}	
+	}
+
+	// Raven runs PM_Weapon before PM_Use, then dispatches firing events
+	// before the use event. A switch must not swallow a simultaneous shot.
+	if ( campaign && !useFirst ) {
+		CampaignUse( );
+	}
 
 	// Range finder for debugging
 	if ( g_showRange.GetBool ( ) ) {
@@ -14476,19 +14498,6 @@ void idPlayer::Think( void ) {
 	usercmd.buttons &= ~buttonMask;
 	ApplyWeaponWheelInputMask();
 	ApplyTestInput();
-	if ( IsJK2ForceWorld( ) && spawnArgs.GetBool( "spawn_attack_lock" ) ) {
-		const bool				  attack  = ( usercmd.buttons & BUTTON_ATTACK ) && !CampaignControl( *this ).Locked( );
-		const jkx::spawnCommand_t command = jkx::SpawnCommandSP( health, attack );
-		if ( command == jkx::spawnCommand_t::Release ) {
-			spawnArgs.Delete( "spawn_attack_lock" );
-		} else if ( command == jkx::spawnCommand_t::Block && !gameLocal.inCinematic ) {
-			// PM_CheckJump and both weapon paths wait. Movement and use continue.
-			usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
-			if ( usercmd.upmove > 0 ) {
-				usercmd.upmove = 0;
-			}
-		}
-	}
 	if ( IsJK2ForceWorld( ) && spawnArgs.GetBool( "disruptor_zoom" ) &&
 		 jkx::DisruptorUnzoomSP( usercmd.forwardmove || usercmd.rightmove, usercmd.upmove,
 								 ( usercmd.buttons & BUTTON_USE ) != 0 ) ) {
@@ -14667,6 +14676,21 @@ void idPlayer::Think( void ) {
 		 GetPrivateCameraView( ) != NULL || gameLocal.GetCamera( ) != NULL || IsInVehicle( ) ||
 		 currentWeapon != idealWeapon ) {
 		spawnArgs.SetBool( "disruptor_zoom", false );
+	}
+	// Pmove checks the primary button after lean, saber and optics filters.
+	// An attack consumed by another action must not keep the spawn lock alive.
+	if ( IsJK2ForceWorld( ) && spawnArgs.GetBool( "spawn_attack_lock" ) ) {
+		const bool				  attack  = ( usercmd.buttons & BUTTON_ATTACK ) != 0;
+		const jkx::spawnCommand_t command = jkx::SpawnCommandSP( health, attack );
+		if ( command == jkx::spawnCommand_t::Release ) {
+			spawnArgs.Delete( "spawn_attack_lock" );
+		} else if ( command == jkx::spawnCommand_t::Block && !gameLocal.inCinematic ) {
+			// PM_CheckJump and both weapon paths wait. Movement and use continue.
+			usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
+			if ( usercmd.upmove > 0 ) {
+				usercmd.upmove = 0;
+			}
+		}
 	}
 	const bool requestedZoom =
 		disruptorZoom ? spawnArgs.GetBool( "disruptor_zoom" ) : ( usercmd.buttons & BUTTON_ZOOM ) != 0;
