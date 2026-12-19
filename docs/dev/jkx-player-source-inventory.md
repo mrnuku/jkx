@@ -2134,3 +2134,17 @@ All four PM_AdjustAngleForWallRun paths select 100, 175 or 250 from forward inpu
 Academy uses the forward-air floor probe for vertical running, a separate side-priority grab trace for rebounds and a timed release. Remaining pose time drives climb, dismount, ceiling abort and crest. The native movement step suppresses gravity while attached. See d71d53e bg_pmove.c PM_AdjustAngleForWallJump, PM_AdjustAngleForWallRunUp and PM_CheckJump, also retained in OpenJK. Rank two flips from the front. Rank three can climb or grab. The new move indices 23–29 use the existing five-bit field, rejected for Outcast. The server and local owner share command processing.
 
 G_Damage and ForceThrow gate both G_LetGoOfWall calls behind g_debugMelee, which defaults to zero. The normal rebound releases on time or loss of wall contact. Debug melee is inactive in stock play. Native assertions cover thresholds. The front and lateral contact fixtures inspect ordinary release, movement and the replayed pose.
+
+### Second movement batch
+
+6b7c9a14c on the staged Release module 5C17565DC7E7F6C64E9C99DE346028B0A7672324CD9DBC30114D0FDF7D75048B. Both linked hashes matched the installed game DLL. Combat policy, saber sweep, Raven text and BSP fixtures passed. A launcher variable initially shadowed the Python function, corrected before live results.
+
+Both Pit MP test arenas ran --roll --clients 2. Server, owner and observer agreed on a 1,020 ms BOTH_ROLL_F start (24,688 ms Outcast, 16,528 ms Academy). Server and owner sampled 64 frames on both channels, observers 59 and 58. These exercise open clearance, running admission and continuation on input release. Hull and eye ownership were checked in source. Blocked starts and landing rolls need separate runtime cases.
+
+Outcast --kick consumed one contact at 18,816 ms. Launch 418.059 became 404.677 units/s and produced 20 damage and knockdown. Academy made an ordinary jump against the second player without kicking. Outcast front produced BOTH_WALL_FLIP_BACK1. Academy front ran vertically and exited. Both lateral Academy rebounds released after 512 ms with 336 vertical speed and 90 Force remaining from 100. Left wall run and flip matched on client and server. No crest or debug melee qualification is implied.
+
+The right Outcast wall run and flip matched on both ends. Both scope reruns, Outcast's Speed-assisted wall run and Academy's FFA2 dual jump passed as well. Peak observed player baseline across the ten roll, kick and wall probes was 3,212 of 4,096 bits. The observed Academy launch and release debits are historical measurements. BG_ForcePowerDrain recalculates those charges from ascent and rank, requiring a separate correction.
+
+Yavin1b accepted 12 movement cases including front, crest, lost contact, four rebounds, dismount, reload and both lateral attacks. These clips passed before unifying the attachment physics. The fixture used a staff stance and did not verify single-hilt equipment.
+
+The first wide review found incomplete dependency lists for SpawnToPoint, WalkMove and Friction. Fresh translation units resolved the fields and traction calls with unchanged token fingerprints. Affected axes were reviewed again before publication.
