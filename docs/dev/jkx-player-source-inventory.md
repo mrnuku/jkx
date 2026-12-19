@@ -1715,3 +1715,7 @@ In both SP wp_saber.cpp implementations, WP_ForcePowerRun reasserts sustained ra
 ### Paired clip availability
 
 Academy SP's WP_SabersCheckLock2 paired grabs need both participants. Since 105c97c93 a library name can resolve before its clip loads. Require both clips before alignment and check the pair on resume. A missing clip breaks both sides without a win. The checks are scoped to Kyle's paired branch. Release compiled. Queue the Kyle boss fixture for the valid case. A missing-clip restore needs a dedicated incomplete rig fixture.
+
+### Speed and gait phase
+
+Both SP PM_GetTimeScaleMod implementations compensate active Speed. In JKX the player speed limit already scales and the SP gait stayed at the ordinary rate. Retain the current stride using idAnimBlend::SetPlaybackRate and compose the authored and animator rates each time. This covers walks, runs and crouch walks. Leave jumps, Academy long leaps, attacks, cinematic control, script locks and network players to their owners. Queue the policy fixture and SP gait runs. Ordinary gait checks alone cannot prove Speed phase continuity.

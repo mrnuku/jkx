@@ -458,6 +458,20 @@ void idPlayer::UpdateAnimState( ) {
 				animator.SetFrame( channel, animation, held );
 			}
 		}
+		// PM_GetTimeScaleMod compensates Speed during slow simulation.
+		// Keep the current stride when Speed starts or ends. Do not retime
+		// saber, attack, jump or Academy long-leap clips owned elsewhere.
+		if ( animation &&
+			 jkx::ScaleCampaignGait( gameLocal.isMultiplayer, legTransition, gameLocal.inCinematic,
+									 spawnArgs.GetBool( "script_player_locked" ) ) &&
+			 ( !idStr::Cmpn( clips[ index ], "BOTH_RUN", 8 ) || !idStr::Cmpn( clips[ index ], "BOTH_WALK", 9 ) ||
+			   !idStr::Cmpn( clips[ index ], "BOTH_CROUCH1WALK", 16 ) ) ) {
+			idAnimBlend *gait = animator.CurrentAnim( channel );
+			if ( gait->AnimNum( ) == animation && gait->Anim( ) ) {
+				const float baseRate = animator.PlaybackRateScale( ) * gait->Anim( )->GetPlaybackRate( );
+				gait->SetPlaybackRate( gameLocal.time, baseRate * jkx::ForceMovementRate( *this ) );
+			}
+		}
 	}
 	if ( networkPlayer && gameLocal.isNewFrame && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 		const idAnimBlend *lower = animator.CurrentAnim( ANIMCHANNEL_LEGS );

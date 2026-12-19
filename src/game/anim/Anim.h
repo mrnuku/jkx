@@ -743,7 +743,11 @@ class idAnimator{
 // jshepard: rate of playback change
 	void						SetPlaybackRate(float multiplier);
 	// Temporary status effects compose with the authored/scripted playback rate.
-	void						SetPlaybackRateScale( float scale );
+	void SetPlaybackRateScale( float scale );
+
+	float PlaybackRateScale( ) const {
+		return rateMultiplier * playbackRateScale;
+	}
 // abahr:
 	void						SetPlaybackRate( const char* animName, float rate );
 	void						SetPlaybackRate( int animHandle, float rate );
