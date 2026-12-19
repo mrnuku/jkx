@@ -65,23 +65,31 @@ void idEntity::Event_FloatVar( const char *name, int operation, float value ) {
 	idThread::ReturnInt( 1 );
 }
 
-void idEntity::Event_GetWaitParm( int slot ) {
+static double WaitParmMilliseconds( const idEntity &owner, int slot ) {
 	if ( slot < 1 || slot > 16 || gameLocal.world == NULL || gameLocal.isMultiplayer ||
 		 gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
-		idThread::ReturnFloat( -1.0f );
-		return;
+		return -1.0f;
 	}
 	char key[ 24 ];
 	idStr::snPrintf( key, sizeof( key ), "source_parm%d", slot );
-	const char	*text = spawnArgs.GetString( key );
+	const char	*text = owner.spawnArgs.GetString( key );
 	char		*end;
 	const double milliseconds = strtod( text, &end );
 	if ( end == text || *end != '\0' || !( milliseconds >= 0.0 && milliseconds <= 600000.0 ) ) {
-		gameLocal.Warning( "JKX_WAIT_PARM_INVALID on '%s' (slot %d)", GetName( ), slot );
-		idThread::ReturnFloat( -1.0f );
-		return;
+		gameLocal.Warning( "JKX_WAIT_PARM_INVALID on '%s' (slot %d)", owner.GetName( ), slot );
+		return -1.0f;
 	}
-	idThread::ReturnFloat( float( milliseconds * 0.001 ) );
+	return milliseconds;
+}
+
+// Older staged scripts still call this scalar getter before an ordinary wait.
+void idEntity::Event_GetWaitParm( int slot ) {
+	const double milliseconds = WaitParmMilliseconds( *this, slot );
+	idThread::ReturnFloat( milliseconds < 0 ? -1.0f : float( milliseconds * 0.001 ) );
+}
+
+void idEntity::Event_WaitForParm( int slot ) {
+	idThread::WaitForParm( this, float( WaitParmMilliseconds( *this, slot ) ) );
 }
 
 void idEntity::Event_GetFloatVar( const char *name ) {

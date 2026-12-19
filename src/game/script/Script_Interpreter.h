@@ -90,7 +90,11 @@ public:
 
 	bool				BeginMultiFrameEvent( idEntity *ent, const idEventDef *event );
 	void				EndMultiFrameEvent( idEntity *ent, const idEventDef *event );
-	bool				MultiFrameEventInProgress( void ) const;
+	bool MultiFrameEventInProgress( void ) const;
+
+	bool IsMultiFrameEvent( const idEventDef &event ) const {
+		return multiFrameEvent == &event;
+	}
 
 	void				ThreadCall( idInterpreter *source, const function_t *func, int args );
 	void				EnterFunction( const function_t *func, bool clearStack );
@@ -133,6 +137,9 @@ ID_INLINE void idInterpreter::Push( int value ) {
 	}
 	*( int * )&localstack[ localstackUsed ]	= value;
 	localstackUsed += sizeof( int );
+	// A multi-frame event can retain its arguments across a save without
+	// entering another function to update the stack high-water mark.
+	maxLocalstackUsed = Max( maxLocalstackUsed, localstackUsed );
 }
 
 /*
@@ -160,6 +167,7 @@ ID_INLINE void idInterpreter::PushString( const char *string ) {
 	}
 	idStr::Copynz( ( char * )&localstack[ localstackUsed ], string, MAX_STRING_LEN );
 	localstackUsed += MAX_STRING_LEN;
+	maxLocalstackUsed = Max( maxLocalstackUsed, localstackUsed );
 }
 
 /*

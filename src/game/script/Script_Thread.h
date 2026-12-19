@@ -333,6 +333,7 @@ public:
 	static int					CurrentThreadNum( void );
 	static bool					BeginMultiFrameEvent( idEntity *ent, const idEventDef *event );
 	static void					EndMultiFrameEvent( idEntity *ent, const idEventDef *event );
+	static void WaitForParm( idEntity *owner, float milliseconds );
 
 	static void					ReturnString( const char *text );
 	static void					ReturnFloat( float value );

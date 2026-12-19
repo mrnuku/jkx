@@ -3252,10 +3252,8 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			if ( waitSlot != 0 ) {
 				idStr::snPrintf( line, sizeof( line ),
 								 "\tif ( !owner ) { return%s; }\n"
-								 "\tfloat jkxWait%d = owner.jkxGetWaitParm( %d );\n"
-								 "\tif ( jkxWait%d < 0 ) { return%s; }\n\tsys.wait( jkxWait%d );\n",
-								 taskBody ? " 0" : "", instruction.offset, waitSlot, instruction.offset,
-								 taskBody ? " 0" : "", instruction.offset );
+								 "\tif ( !owner.jkxWaitForParm( %d ) ) { return%s; }\n",
+								 taskBody ? " 0" : "", waitSlot, taskBody ? " 0" : "" );
 			} else if ( instruction.memberCount == 1 && WaitSeconds( script, instruction, 0, minimum ) ) {
 				idStr::snPrintf( line, sizeof( line ), "\tsys.jkxWait( %.9f );\n", minimum );
 			} else {
@@ -3548,7 +3546,7 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "#ifndef JKX_NATIVE_FLOAT_VAR_EVENT\n#define JKX_NATIVE_FLOAT_VAR_EVENT\n"
 					   "scriptEvent float jkxFloatVar( string name, float operation, float value );\n"
 					   "scriptEvent float jkxGetFloatVar( string name );\n"
-					   "scriptEvent float jkxGetWaitParm( float slot );\n"
+					   "scriptEvent float jkxWaitForParm( float slot );\n"
 					   "scriptEvent float jkxTestFloatVar( string name, float comparison, float value );\n#endif\n"
 					   "#ifndef JKX_NATIVE_LOCATION_EVENT\n#define JKX_NATIVE_LOCATION_EVENT\n"
 					   "scriptEvent string jkxGetLocation();\n#endif\n"
