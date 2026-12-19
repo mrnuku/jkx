@@ -1279,6 +1279,33 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 		idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxSetActor( \"%s\", %d ) ) { return%s; }\n%s", field,
 						 duration, taskBody ? " 0" : "", AnimationHoldWait( field, taskBody && duration > 0 ) );
 		return true;
+	} else if ( AsciiEqual( field, "set_faceeyesclosed" ) || AsciiEqual( field, "set_faceeyesopened" ) ||
+				AsciiEqual( field, "set_faceaux" ) || AsciiEqual( field, "set_faceblink" ) ||
+				AsciiEqual( field, "set_faceblinkfrown" ) || AsciiEqual( field, "set_facefrown" ) ||
+				AsciiEqual( field, "set_facenormal" ) ) {
+		// Retail eye requests carry numeric zero, NULL or DEFAULT. Q3_Face
+		// interprets timed operands as seconds, including fractional holds.
+		if ( operand.type == TK_FLOAT && operand.length == 4 ) {
+			const uint32_t bits = ReadU32( operand.data );
+			memcpy( &value, &bits, sizeof( value ) );
+		} else {
+			const char *text = operand.Text( );
+			if ( !text ) {
+				return false;
+			}
+			if ( AsciiEqual( text, "null" ) || AsciiEqual( text, "default" ) ) {
+				value = 0.0f;
+			} else {
+				char *end = NULL;
+				value	  = strtof( text, &end );
+				if ( end == text || *end != '\0' ) {
+					return false;
+				}
+			}
+		}
+		if ( !( value >= 0.0f && double( value ) * 1000.0 <= 0x7fffffff - 10000 ) ) {
+			return false;
+		}
 	} else if ( AsciiEqual( field, "set_lockyaw" ) ) {
 		const char *yaw = operand.Text( );
 		if ( yaw == NULL ) {

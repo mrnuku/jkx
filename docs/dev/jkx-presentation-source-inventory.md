@@ -6524,3 +6524,7 @@ Both campaign CG_Player implementations leave a living emplaced gunner on the we
 Academy CG_PlayerHeadExtension is disabled in the original source. Both samples of each imported FACE clip hold the same pose. The head controller can use a fixed frame while audio changes its selection. Separate ICARUS facial requests and retained captors have their own prerequisites. No Wampa, Sand Creature or Rancor capture is inferred from a generic grab pose.
 
 Release 5CBE2ABB0BE2 passed the four native fixtures. The module linked under builddir/content/jkx matched the staged DLL. In muted isolated sessions the Kejim opening produced nine expected cues. Kyle's repeat request preserved the 10,434 ms gesture deadline and he recovered to BOTH_STAND2. Yavin1b produced 13 moving jaw samples during BOTH_A3_SPECIAL with both channels intact. The Academy transport passed its timing and entity checks with cues 22, 10 and 18 at 2,016, 10,480 and 26,112 ms. Its facial trace contained 23 changes for cinematic Jaden, 181 for Rosh and 22 for the pilot. These are command and transform observations. Eyelid placement and the fixed gunner exception have no visual qualification.
+
+### Outcast segmented heads
+
+The older CG_PlayerHeadExtension branch in 85f5846 and OpenJK requires ci->headModel. All three active headmodel entries in the effective Outcast NPC configuration specify none. The shipped player directories supply only droid parts as *_head.md3. Preserve the distinction between the absent modular asset path and the reachable script requests on skeletal actors.

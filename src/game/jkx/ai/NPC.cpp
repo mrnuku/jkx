@@ -3043,6 +3043,10 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
+	if ( SetScriptFace( field, value ) ) {
+		idThread::ReturnInt( 1 );
+		return;
+	}
 	if ( idStr::Icmp( field, "SET_FORCE_PULL" ) == 0 && AcademyBehavior( ) ) {
 		if ( value != 0 &&
 			 ( !GetAnim( ANIMCHANNEL_TORSO, "BOTH_FORCEPULL" ) || spawnArgs.GetInt( "force_pull_level" ) <= 0 ) ) {

@@ -152,6 +152,7 @@ public:
 	virtual void			ThinkMatchPaused( int deltaMsec );
 	virtual void			CheckBlink( void );
 	void UpdateHeadAnimation( bool dead );
+	bool SetScriptFace( const char *field, float holdtime );
 
 	bool					PointVisible(const idVec3& point) const;
 

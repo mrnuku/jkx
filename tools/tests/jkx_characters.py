@@ -563,6 +563,67 @@ def live_voice_frames(q4):
     check_voice_frames(log)
 
 
+def live_expressions(q4, outcast):
+    """Execute the same actor events that the ICARUS translator emits."""
+    actor = "tavion" if outcast else "voice_kyle"
+    label = "character-face-" + ("jk2" if outcast else "jk3")
+    commands = ["developer 1", "com_skipLoadingContinue 1", "com_showFPS 1", "com_showLightCount 1",
+                "devmap jk2/pit2" if outcast else "devmap jk3/yavin1b",
+                "waitMsec 2000" if outcast else "waitMsec 9500", "god", "notarget", "pm_thirdPerson 1"]
+    if not outcast:
+        commands.append('spawn academy_kyle name voice_kyle origin "368 -4656 470" angle 180 ignore_enemies 1')
+    commands += ["waitMsec 500", "testMission call faceTest::begin configs/check_face.script",
+                 "waitMsec 2400", "echo FACE_TEST_END", "quit"]
+    cfg = PROFILE / "jkx/configs/check_face.cfg"
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    fixture = cfg.with_suffix(".script")
+    script = """scriptEvent float jkxSetActor( string field, float value );
+namespace faceTest {
+void run( entity actor ) {
+    if ( !actor.jkxSetActor( "SET_FACEEYESCLOSED", 0 ) ) { return; }
+    sys.wait( 0.12 );
+    if ( actor.getFloatKey( "facial_blink" ) > -90000000 ) { return; }
+    if ( !actor.jkxSetActor( "SET_FACEEYESOPENED", 0 ) ) { return; }
+    sys.wait( 0.12 );
+    if ( actor.getFloatKey( "facial_blink" ) <= sys.getTime() * 1000 ) { return; }
+    if ( !actor.jkxSetActor( "SET_FACEFROWN", 2.5 ) ) { return; }
+    sys.println( "FACE_HOLD " + ( actor.getFloatKey( "HOLD_KEY" ) + sys.getTime() * 1000 ) );
+    if ( !actor.jkxSetActor( "SET_FACENORMAL", 2.5 ) ) { return; }
+    sys.println( "FACE_RESET " + ( actor.getFloatKey( "facial_blink" ) - sys.getTime() * 1000 )
+        + " " + ( actor.getFloatKey( "facial_aux" ) - sys.getTime() * 1000 )
+        + " " + ( actor.getFloatKey( "facial_frown" ) - sys.getTime() * 1000 ) );
+}
+void begin() {
+    run( sys.getEntity( "player1" ) );
+    run( sys.getEntity( "NPC_NAME" ) );
+}
+}
+""".replace("NPC_NAME", actor).replace("HOLD_KEY", "facial_frown" if outcast else "facial_aux")
+    (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
+    with fixture.open("x", encoding="ascii") as output:
+        output.write(script)
+    try:
+        with cfg.open("x", encoding="ascii") as output:
+            output.write("\n".join(commands) + "\n")
+        try:
+            log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4.resolve(strict=True),
+                             PROFILE, ROOT / ".tmp/jkx/runtime-cache", label,
+                             ["+exec", "configs/" + cfg.name], 240, visible=True, render_api="vulkan")
+        finally:
+            cfg.unlink()
+    finally:
+        fixture.unlink()
+    holds = re.findall(r"FACE_HOLD ([-.\d]+)", log)
+    resets = re.findall(r"FACE_RESET ([-.\d]+) ([-.\d]+) ([-.\d]+)", log)
+    print(label, holds, resets)
+    assert "FACE_TEST_END" in log and "ERROR:" not in log and len(holds) == len(resets) == 2
+    assert all(abs(float(hold) + 2500) < 1 for hold in holds)
+    for blink, aux, frown in resets:
+        assert 3000 <= float(blink) <= 5000 and 6000 <= float(aux) <= 10000
+        if outcast:
+            assert 8500 <= float(frown) <= 12500
+
+
 def live_gestures(q4, outcast=False):
     """Use console requests and real movement input. Inspect the live animator and campaign holds."""
     label = "character-outcast-gestures" if outcast else "character-gestures"
@@ -739,7 +800,14 @@ def main():
     parser.add_argument("--equipment", action="store_true", help="Swap Jaden families during a Yavin1b weapon change")
     parser.add_argument("--gestures", action="store_true", help="Exercise Academy taunt commands on Yavin1b")
     parser.add_argument("--outcast-gestures", action="store_true", help="Exercise Outcast taunt and victory on Pit2")
+    parser.add_argument("--expressions", choices=("jk2", "jk3"), help="Script player and NPC facial deadlines")
     args = parser.parse_args()
+    if args.expressions:
+        if not args.q4 or any((args.equipment, args.cinematics, args.pixels, args.voice_frames, args.gestures,
+                               args.outcast_gestures, args.retail_events)):
+            parser.error("--expressions requires --q4 and a separate run")
+        live_expressions(args.q4, args.expressions == "jk2")
+        return
     if args.retail_events:
         check_retail_frames(args.retail_events)
     if args.outcast_gestures:
