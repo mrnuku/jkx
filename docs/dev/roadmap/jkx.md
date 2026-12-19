@@ -313,6 +313,14 @@ Use stable IDs from the [responsibility register](../../../tools/jkx/sourcemap/)
 
 ### Implementation checkpoints
 
+#### P0–P2 evidence through ce3e70317
+
+The four registers now credit 917 of the same 3,994 outcomes, up 76 since a42d6a718. JK2SP gained 25, JK2MP 11, JK3SP 30 and JK3MP 10. This increment includes both [campaign NPC default policies](../jkx-npc-source-inventory.md#script-flag-defaults-at-spawn) and [Jaden's equipment continuity](../jkx-player-source-inventory.md#equipment-during-model-replacement). The seven live observations confirmed existing equipment behavior.
+
+- P0 still needs the Academy MP NPC client, timer and script owners. [Siege spawn exceptions](../jkx-systems-source-inventory.md#academy-siege-class-grant-dependency) require actual class declarations and a retained validated selection.
+- P1 [standing occupancy](../jkx-player-source-inventory.md#standing-occupancy) uses the complete requested box in MP. Keep roll, thrown and mounted exceptions open for their command owners. Remote limb-loss, corpse and NPC state cannot be inferred from a player model change.
+- P2 passed [short and high jumps](../jkx-player-source-inventory.md#multiplayer-landing-ownership) on the server and client in both titles. The Academy wall-run fixture initially lacked its map. Compiling that fixture resolved the connection failure. The Yavin1b [staff frame](../jkx-presentation-source-inventory.md#campaign-staff-event-qualification), normal continuation and authored skip passed. [Four WAV imports](../jkx-presentation-source-inventory.md#animation-waveform-import) were repaired. [Camera overlap](../jkx-player-source-inventory.md#matrix-camera-time-dependency), paired combat and other animation events remain distinct from these checks.
+
 #### P0–P2 evidence through d032958b2
 
 The register now credits 914 of the original 3,994 outcomes, up 73 from a42d6a718. JK2SP gained 24, JK2MP 11, JK3SP 28 and JK3MP 10. Two unused MP slot helpers moved to inactive without implementation credit.
