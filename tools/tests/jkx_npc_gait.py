@@ -63,7 +63,7 @@ if __name__ == "__main__":
         stream.write("\n".join(commands()) + "\n")
     try:
         (PROFILE / "npcstride-process.log").unlink(missing_ok=True)
-        log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, args.q4.resolve(strict=True),
+        log = native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", "npcstride",
                          ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                           "+set", "s_noSound", "1", "+set", "com_fixedTic", "1", "+exec", "configs/" + cfg.name],

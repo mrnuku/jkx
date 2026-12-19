@@ -45,7 +45,7 @@ wait 20
 quit
 """, encoding="ascii")
             (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
-            log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, args.q4.resolve(strict=True),
+            log = native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
                              PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name],
                              180, visible=True, render_api="vulkan", cinematics=scene == "jk3/yavin1")
             result = re.findall(r"^SCORE_CHECK .*", log, re.M)

@@ -156,7 +156,7 @@ def controlled_taunts(q4):
         output.write("\n".join(commands) + "\n")
     try:
         (profile / (label + "-process.log")).unlink(missing_ok=True)
-        log = native_run(stage / "openQ4-client_x64.exe", stage, q4.resolve(strict=True), profile,
+        log = native_run(stage / "jkx.exe", stage, q4.resolve(strict=True), profile,
                          ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name],
                          180, visible=True, render_api="vulkan")
     finally:
@@ -214,7 +214,7 @@ def lightning(q4, arena):
             output.write("\n".join(commands) + "\n")
         try:
             (profile / (label + "-process.log")).unlink(missing_ok=True)
-            log = native_run(stage / "openQ4-client_x64.exe", stage, q4.resolve(strict=True), profile,
+            log = native_run(stage / "jkx.exe", stage, q4.resolve(strict=True), profile,
                              ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name],
                              180, visible=True)
         finally:
@@ -285,7 +285,7 @@ def run(q4, responses=False):
         output.write(RESPONSE_SCRIPT if responses else SCRIPT)
     try:
         (profile / (label + "-process.log")).unlink(missing_ok=True)
-        native_run(stage / "openQ4-client_x64.exe", stage, q4.resolve(), profile, ROOT / ".tmp/jkx/runtime-cache",
+        native_run(stage / "jkx.exe", stage, q4.resolve(), profile, ROOT / ".tmp/jkx/runtime-cache",
                    label, ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                            "+exec", "configs/" + cfg.name], 240, visible=True)
     finally:

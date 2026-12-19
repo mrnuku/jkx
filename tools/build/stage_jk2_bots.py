@@ -43,7 +43,7 @@ def main():
     label = "academy-roster" if academy else "ffa-roster"
     for path in (profile / f"{label}-process.log", profile / f"jkx/logs/{label}.log"):
         path.unlink(missing_ok=True)
-    log = native_run(runtime / "openQ4-client_x64.exe", runtime, args.q4.resolve(), profile,
+    log = native_run(runtime / "jkx.exe", runtime, args.q4.resolve(), profile,
                      cache, label, ["+set", "s_noSound", "1", "+set", "win_xpos", str(args.x),
                                     "+jkxQ3Convert", "--title", title, f"{title}-bots", str(args.retail_base.resolve())],
                      600, visible=True)

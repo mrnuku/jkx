@@ -199,7 +199,7 @@ def verify(profile):
 
 
 def run(profile, runtime, q4, timeout):
-    client = runtime / ("openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64")
+    client = runtime / ("jkx.exe" if os.name == "nt" else "openQ4-client_x64")
     client_hash = digest(client)
     cache = ROOT / ".tmp/jkx/runtime-cache"
     settings = [

@@ -43,7 +43,7 @@ def check(q4):
                     commands.extend(("+jkxQ3Convert", "--title", title, "--namespace", title,
                                      "sound", folder, member, stem))
         (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
-        exe = "openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64"
+        exe = "jkx.exe" if os.name == "nt" else "openQ4-client_x64"
         try:
             log = native_run(RUNTIME / exe, RUNTIME, q4.resolve(strict=True), PROFILE,
                              ROOT / ".tmp/jkx/runtime-cache", label, commands, 120)

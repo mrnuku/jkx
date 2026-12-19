@@ -29,7 +29,7 @@ def main():
                          f"models/players/{actor}/model.glm", "models/players/_humanoid/_humanoid.gla", stem))
     for path in (profile / f"{label}-process.log", profile / f"jkx/logs/{label}.log"):
         path.unlink(missing_ok=True)
-    log = native_run(runtime / "openQ4-client_x64.exe", runtime, args.q4.resolve(strict=True), profile,
+    log = native_run(runtime / "jkx.exe", runtime, args.q4.resolve(strict=True), profile,
                      root / ".tmp/jkx/runtime-cache", label, commands, 120)
     for stem in actors:
         assert f"exported skeletal markers for {stem}" in log, stem

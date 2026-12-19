@@ -184,7 +184,7 @@ def run(q4, skill, group):
             script.write('void preparePush() { $player1.setKey("force_jump_level","3"); $player1.setKey("force_push_level","3"); $player1.setKey("force_pull_level","3"); $player1.setKey("forcePower","100"); }\nvoid readPush() { sys.println("PUSH_TEST rank=" + $player1.getKey("force_push_level") + " energy=" + $player1.getKey("forcePower") + " ready=" + $player1.getKey("force_throw_ready")); }\n')
     try:
         (PROFILE / (label + "-process.log")).unlink(missing_ok=True)
-        log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4.resolve(strict=True),
+        log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name],
                          180, visible=True)
     finally:

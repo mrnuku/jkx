@@ -67,7 +67,7 @@ def build(q4, title, navigation_only=False):
         label = f"{title}-{label}"
         (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
         (PROFILE / f"jkx/logs/{label}.log").unlink(missing_ok=True)
-        return native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4, PROFILE,
+        return native_run(RUNTIME / "jkx.exe", RUNTIME, q4, PROFILE,
                           ROOT / ".tmp/jkx/runtime-cache", label,
                           ["+set", "com_showFPS", "1", "+set", "com_showLightCount", "1", *commands],
                           1200, visible=True)

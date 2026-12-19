@@ -62,7 +62,7 @@ def bake_arena(game, stem, q4, x, import_items=None):
         label += "-arena"
         (profile / f"{label}-process.log").unlink(missing_ok=True)
         (profile / "jkx/logs" / f"{label}.log").unlink(missing_ok=True)
-        return native_run(runtime / "openQ4-client_x64.exe", runtime, q4.resolve(), profile,
+        return native_run(runtime / "jkx.exe", runtime, q4.resolve(), profile,
                           cache, label, ["+set", "s_noSound", "1", "+set", "win_xpos", str(x),
                                          "+set", "r_surfaceLights", "3", *command], 1200, visible=True)
 

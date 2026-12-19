@@ -134,7 +134,7 @@ def stage_force_crystal(root, retail, q4):
                 raise ValueError("Force crystal conversion requires --retail and --q4")
             label = "force-crystal"
             (scratch / f"{label}-process.log").unlink(missing_ok=True)
-            native_run(runtime / "openQ4-client_x64.exe", runtime, q4.resolve(strict=True), scratch,
+            native_run(runtime / "jkx.exe", runtime, q4.resolve(strict=True), scratch,
                        root / ".tmp/jkx/runtime-cache", label,
                        ["+jkxQ3Convert", "jk2-force-crystal", str(retail.resolve(strict=True))], 120)
     files = set((source / manifest).read_text().splitlines())
@@ -172,7 +172,7 @@ def stage_jedi_voices(root, retail, q4, refresh=False, bundle="jedi"):
             shutil.rmtree(export)
         label = f"{bundle}-voices"
         (scratch / f"{label}-process.log").unlink(missing_ok=True)
-        native_run(runtime / "openQ4-client_x64.exe", runtime, q4.resolve(strict=True), scratch,
+        native_run(runtime / "jkx.exe", runtime, q4.resolve(strict=True), scratch,
                    root / ".tmp/jkx/runtime-cache", label,
                    ["+jkxQ3Convert", f"jk2-{bundle}-voices", str(retail.resolve(strict=True)), *(["refresh"] if refresh else [])], 120)
     samples = re.findall(r"^sound/jk2/npc_voice/[\w]+/[\w]+\.wav$", (export / sounds).read_text(), re.M)
@@ -203,7 +203,7 @@ def build_pit_navigation(root, q4):
         raise RuntimeError("Pit compiler input differs from the playable map")
     (scratch / f"{label}-process.log").unlink(missing_ok=True)
     (scratch / "jkx/logs" / f"{label}.log").unlink(missing_ok=True)
-    receipt = native_run(runtime / "openQ4-client_x64.exe", runtime, q4.resolve(strict=True), scratch,
+    receipt = native_run(runtime / "jkx.exe", runtime, q4.resolve(strict=True), scratch,
                          root / ".tmp/jkx/runtime-cache", label,
                          ["+runAAS", "-type", "aas48", "-playerFlood", "jk2/pit"], 180)
     relative = "maps/jk2/pit.aas48"
@@ -266,7 +266,7 @@ if __name__ == "__main__":
             if not args.q4:
                 parser.error("Converting Jedi saber assets requires --q4")
             (scratch / f"{label}-process.log").unlink(missing_ok=True)
-            native_run(runtime / "openQ4-client_x64.exe", runtime, args.q4.resolve(strict=True), scratch,
+            native_run(runtime / "jkx.exe", runtime, args.q4.resolve(strict=True), scratch,
                        root / ".tmp/jkx/runtime-cache", label, commands, 120)
         if args.export or args.hilts_only:
             game = scratch / "jkx"
@@ -331,7 +331,7 @@ if __name__ == "__main__":
                 commands.append("--definition-only")
             elif args.refresh_meshes:
                 commands.append("--mesh-only")
-        receipt = native_run(runtime / "openQ4-client_x64.exe", runtime, args.q4.resolve(strict=True), scratch,
+        receipt = native_run(runtime / "jkx.exe", runtime, args.q4.resolve(strict=True), scratch,
                              root / ".tmp/jkx/runtime-cache", label, commands, 120)
         for actor in args.actors:
             expected = f"refreshed {actor} mesh" if args.refresh_meshes else f"exported {actor} "

@@ -27,7 +27,7 @@ def main():
     actors = ("tavion", "player1")
     for actor in actors:
         arguments.extend(("+testHitMaterials", actor, "saberIntervals"))
-    log = native_run(runtime / "openQ4-client_x64.exe", runtime, args.q4.resolve(), profile,
+    log = native_run(runtime / "jkx.exe", runtime, args.q4.resolve(), profile,
                      root / ".tmp/jkx/runtime-cache", label, arguments, 120)
     for actor in actors:
         rows = re.findall(rf"^HIT_MATERIALS entity={actor} samples=(\d+) (\w+)", log, re.MULTILINE)

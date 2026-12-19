@@ -4147,7 +4147,7 @@ void presentAlternateTarget() {
     with pit_fixture_script(profile, args.wrist_wall or args.hilt_recovery in ("blocked", "airborne", "follower", "ledge") or args.return_wall, functions), battle_clock(args.battle and not (args.reload_throw or args.reload_flight_audio), native_cfg, engine_log,
                       clock_commands, re.compile(r"^LOOSE_SABER_EXPIRE " if args.throw_owner_death else rf"testMission: name=(?:luke|{args.opponent}) health=(?:0\b|-\d+)"),
                       20 if reload_hilt else args.battle_limit, observation):
-        log = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
+        log = native_run(root / ".install/jkx.exe", root / ".install", args.q4.resolve(),
                      profile, root / ".tmp/jkx/runtime-cache", label,
                      ["+set", "g_skill", str(args.skill), "+set", "developer", "1", "+set", "d_saberBattleLog", "1", "+set", "com_skipLoadingContinue", "1",
                       "+set", "com_loadingContinueAutoAdvance", "1", "+set", "r_mode", "-1",

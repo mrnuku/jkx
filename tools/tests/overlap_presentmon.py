@@ -255,7 +255,7 @@ def run_capture(args):
     require(profile.parent == PROFILE_ROOT.resolve(strict=True), "Use an existing isolated JKX test profile")
     runtime = args.runtime.resolve(strict=True)
     require(runtime in (ROOT / "builddir", ROOT / ".install"), "Use a stable project runtime")
-    client = runtime / "openQ4-client_x64.exe"
+    client = runtime / "jkx.exe"
     q4 = args.q4.resolve(strict=True)
     presentmon = args.presentmon.resolve(strict=True)
     game = profile / "jkx"

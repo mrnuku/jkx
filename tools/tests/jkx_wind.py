@@ -267,7 +267,7 @@ def run(q4, mode):
     args = ["+set", "s_noSound", "1", "+set", "r_shadowMapCSM", "1", "+set", "r_shadows", "1",
             "+set", "r_useShadowMap", "1", "+set", "r_multiSamples", "8", "+set", "r_postAA", "1",
             "+set", "r_swapInterval", "0", "+exec", "configs/" + cfg.name]
-    log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4, PROFILE, ROOT / ".tmp/jkx/runtime-cache",
+    log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4, PROFILE, ROOT / ".tmp/jkx/runtime-cache",
                      label, args, 480, visible=True, render_api="vulkan", cinematics=mode == "vines")
     if mode in ("pieces", "sprites", "preview", "vines", "shade", "interact"):
         assert '"r_renderApi" is:"vulkan"' in log or mode == "interact"

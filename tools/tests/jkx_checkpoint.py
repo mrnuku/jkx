@@ -60,7 +60,7 @@ def run(q4, title):
             with path.open("x", encoding="ascii") as output:
                 created.append(path)
                 output.write(data)
-        log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4, profile, ROOT / ".tmp/jkx/runtime-cache",
+        log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4, profile, ROOT / ".tmp/jkx/runtime-cache",
                          label, ["+exec", "configs/" + cfg.name], 240, visible=True)
     finally:
         for path in (*created, *slots):

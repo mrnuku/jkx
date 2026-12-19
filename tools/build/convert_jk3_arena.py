@@ -363,7 +363,7 @@ def main():
             if log.exists():
                 log.replace(log.with_suffix(".previous.log"))
         print(label, flush=True)
-        return native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, args.q4.resolve(strict=True),
+        return native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
                           PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, ["+set", "s_noSound", "1", "+set", "com_showFPS", "1",
                                         "+set", "com_showLightCount", "1", *command], args.timeout,
                           visible=True, arena_mode=mode)

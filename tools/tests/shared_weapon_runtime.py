@@ -470,7 +470,7 @@ def main() -> None:
         if script:
             override.write_text(script, encoding="ascii")
         native_run(
-            root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
+            root / ".install/jkx.exe", root / ".install", args.q4.resolve(),
             profile, root / ".tmp/jkx/runtime-cache", label,
             arguments + ["+exec", f"configs/{label}.cfg"], 230,
         )

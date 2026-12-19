@@ -22,7 +22,7 @@ def main():
 
     def launch(label, cmd):
         (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
-        return native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, args.q4.resolve(strict=True),
+        return native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
                           PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, cmd, 180, visible=True)
 
     try:

@@ -59,7 +59,7 @@ def main():
     with cfg.open("x") as stream:
         stream.write("\n".join(commands) + "\n")
     try:
-        log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, args.q4.resolve(strict=True),
+        log = native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label,
                          ["+set", "sys_lang", args.language, "+exec", "configs/" + cfg.name],
                          420, visible=True)

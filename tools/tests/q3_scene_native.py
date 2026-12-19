@@ -570,7 +570,7 @@ def main() -> int:
     sentinel = game / "maps/q3convert/q3_bound_existing.map"
     sentinel.parent.mkdir(parents=True, exist_ok=True)
     sentinel.write_bytes(b"original caller-owned output\n")
-    client = runtime / ("openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64")
+    client = runtime / ("jkx.exe" if os.name == "nt" else "openQ4-client_x64")
     base = [str(client), "+set", "fs_basepath", str(args.q4_base.resolve()), "+set", "fs_savepath", str(profile),
             "+set", "fs_cachepath", str(ROOT / ".tmp/jkx/runtime-cache"), "+set", "fs_game", "jkx",
             "+set", "r_hiddenWindow", "1", "+set", "r_fullscreen", "0", "+set", "win_viewlog", "0",

@@ -88,7 +88,7 @@ def main():
     cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     runtime = root / ".install"
-    native_run(runtime / "openQ4-client_x64.exe", runtime, args.q4.resolve(), profile,
+    native_run(runtime / "jkx.exe", runtime, args.q4.resolve(), profile,
                root / ".tmp/jkx/runtime-cache", label,
                ["+set", "com_fixedTic", "1", "+set", "d_saberBattleLog", "1", "+set", "g_skill", "0",
                 "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",

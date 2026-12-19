@@ -102,7 +102,7 @@ def run(q4, academy):
             commands.append("exec configs/" + write(name + str(index), lines))
         main = write(name, commands + ["quit"])
         (PROFILE / (name + "-process.log")).unlink(missing_ok=True)
-        log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4.resolve(strict=True),
+        log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", name,
                          ["+set", "s_noSound", "1", "+set", "com_fixedTic", "1", "+set", "r_shadows", "0",
                           "+exec", "configs/" + main],

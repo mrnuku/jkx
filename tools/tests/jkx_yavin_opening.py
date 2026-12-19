@@ -116,7 +116,7 @@ def main():
                              'sys.println("VOICE_PROBE " + seconds); }\n')
         (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
         try:
-            log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, args.q4.resolve(strict=True),
+            log = native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
                              PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, launch + ["+exec", "configs/" + cfg.name],
                              720, cinematics=bool(args.route) or args.mode != "skip", visible=True, render_api="vulkan")
         finally:

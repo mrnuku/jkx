@@ -23,7 +23,7 @@ def run(q4_base: Path, label: str, commands: list[str], completion: tuple[str, .
         *, quit_after_commands: bool = True) -> str:
     log = GAME / "logs" / f"{label}.log"
     launch = [
-        str(RUNTIME / "openQ4-client_x64.exe"),
+        str(RUNTIME / "jkx.exe"),
         "+set", "fs_basepath", str(q4_base.resolve()),
         "+set", "fs_game", "jkx",
         "+set", "fs_savepath", str(PROFILE),

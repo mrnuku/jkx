@@ -14,7 +14,7 @@ def check_outcast(q4):
     try:
         cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
         (PROFILE / (name + "-process.log")).unlink(missing_ok=True)
-        log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4.resolve(strict=True),
+        log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", name, ["+exec", "configs/" + cfg.name],
                          180, visible=True)
     finally:
@@ -38,7 +38,7 @@ def check_style_travel(q4):
     with cfg.open("x", encoding="ascii") as output:
         output.write("\n".join(commands) + "\n")
     try:
-        log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4.resolve(strict=True),
+        log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", "academy-style-travel",
                          ["+exec", "configs/" + cfg.name], 240, visible=True, render_api="vulkan")
     finally:
@@ -66,7 +66,7 @@ def check_recovery(q4):
     with cfg.open("x", encoding="ascii") as output:
         output.write("\n".join(commands))
     try:
-        log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4.resolve(strict=True),
+        log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", "academy-recovery",
                          ["+exec", "configs/" + cfg.name], 180, visible=True, render_api="vulkan")
     finally:
@@ -149,7 +149,7 @@ void provokeCounter() {
         unit.write_text(setup, encoding="ascii")
         cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
         (PROFILE / (name + "-process.log")).unlink(missing_ok=True)
-        log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4.resolve(strict=True),
+        log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", name, ["+exec", "configs/" + cfg.name],
                          180, visible=True)
     finally:

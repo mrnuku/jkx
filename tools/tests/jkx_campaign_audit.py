@@ -15,7 +15,7 @@ from convert_yavin import PROFILE, RUNTIME, native_run
 def audit(q4, base, title):
     report = PROFILE / "jkx/reports" / f"{title}-icarus.tsv"
     (PROFILE / f"{title}-campaign-audit-process.log").unlink(missing_ok=True)
-    log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4.resolve(strict=True),
+    log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
                      PROFILE, ROOT / ".tmp/jkx/runtime-cache", f"{title}-campaign-audit",
                      ["+jkxQ3Convert", "--title", title, "icarus-audit", str(base.resolve(strict=True)), "+quit"], 240)
     totals = Counter()

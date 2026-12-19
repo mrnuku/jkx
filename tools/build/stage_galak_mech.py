@@ -34,7 +34,7 @@ def main():
     if commands:
         label = "galak-mech-actor"
         (scratch / (label + "-process.log")).unlink(missing_ok=True)
-        native_run(runtime / "openQ4-client_x64.exe", runtime, args.q4.resolve(strict=True), scratch,
+        native_run(runtime / "jkx.exe", runtime, args.q4.resolve(strict=True), scratch,
                    root / ".tmp/jkx/runtime-cache", label, commands, 180)
     # The converter resolves the complete library from the installed mesh
     # binding, including clips already owned by a previous import.
@@ -50,7 +50,7 @@ def main():
     def run(label, command):
         (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
         (PROFILE / f"jkx/logs/{label}.log").unlink(missing_ok=True)
-        return native_run(runtime / "openQ4-client_x64.exe", runtime, args.q4.resolve(strict=True),
+        return native_run(runtime / "jkx.exe", runtime, args.q4.resolve(strict=True),
                           PROFILE, root / ".tmp/jkx/runtime-cache", label, command, 180)
 
     command = ["+jkxQ3Convert", "galak-mech-model", inputs[0], "+quit"]
