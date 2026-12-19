@@ -125,6 +125,17 @@ void TestRavenClip( ) {
 				   !lower.Accepts( true, false ) && upper.Accepts( false, false ) != lower.Accepts( false, false ),
 			   "Synchronized body commands lost a part cue or duplicated a normal event" );
 	}
+	// A synchronized lower channel may have ordinary commands disabled.
+	// A torso-only copy, replay and both kinds of fade-out own no step.
+	const jkx::frameCommandOwner_t legs	 = jkx::FrameCommandOwner( false, true, false, true, true );
+	const jkx::frameCommandOwner_t torso = jkx::FrameCommandOwner( true, true, true, false, true );
+	Check( legs.Accepts( false, false, true ) && !legs.Accepts( false, false ) &&
+			   !torso.Accepts( false, false, true ) && torso.Accepts( false, false ) &&
+			   jkx::FrameCommandOwner( true, true, true, true, true ).Accepts( false, false, true ) &&
+			   !jkx::FrameCommandOwner( true, false, false, true, true ).Accepts( false, false, true ) &&
+			   !jkx::FrameCommandOwner( true, true, false, true, true, true ).Accepts( false, false, true ) &&
+			   jkx::FrameCommandOwner( true, false, false, true ).Accepts( false, false, true ),
+		   "Multiplayer foot contacts need the active lower pose without changing native step commands" );
 	const jkx::frameCommandOwner_t fullBody = jkx::FrameCommandOwner( true, true, true, true );
 	const jkx::frameCommandOwner_t replay	= jkx::FrameCommandOwner( true, false, true, true );
 	Check( fullBody.Accepts( true, false ) && fullBody.Accepts( false, true ) && !replay.Accepts( true, false ) &&

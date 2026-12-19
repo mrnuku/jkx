@@ -8,14 +8,20 @@ struct frameCommandOwner_t {
 	bool ordinary;
 	bool upper;
 	bool lower;
+	bool footstep;
 
-	constexpr bool Accepts( bool upperSound, bool lowerSound ) const {
-		return upperSound ? upper : lowerSound ? lower : ordinary;
+	constexpr bool Accepts( bool upperSound, bool lowerSound, bool step = false ) const {
+		return upperSound ? upper : lowerSound ? lower : step ? footstep : ordinary;
 	}
 };
 
-constexpr frameCommandOwner_t FrameCommandOwner( bool ordinary, bool current, bool torso, bool legs ) {
-	return { ordinary, current && torso, current && legs };
+constexpr frameCommandOwner_t FrameCommandOwner( bool ordinary, bool current, bool torso, bool legs,
+												 bool multiplayerPlayer = false, bool fading = false ) {
+	// CG_RunLerpFrame and CG_PlayerAnimEvents sample the current legs. An
+	// outgoing gait can still be audible after the player has stopped if
+	// the blend uses Q4's ordinary command permission.
+	const bool step = multiplayerPlayer ? current && legs && !fading : ordinary;
+	return { ordinary, current && torso, current && legs, step };
 }
 
 // Only actor-resolved AEV_SOUNDCHAN commands emitted by the Academy importer.
