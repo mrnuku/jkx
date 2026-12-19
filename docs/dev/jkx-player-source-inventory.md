@@ -1968,3 +1968,9 @@ On staged 925945C47436, jkx_title_runtime --switch logged TITLE_PLAYER_LEAP_CLOC
 JK2MP 85f5846 bg_pmove.c 4222/4409/4425 and Academy d71d53e 9891/10123/10369/10693 retain PM_CheckDuck after PM_FLOAT suppresses upmove. OpenJK keeps this order. BeginMove uses Q4 spectator locomotion with CONTENTS_BODY during Grip. MovePlayer now checks posture before that branch. Actual spectators have no body. A blocked standing box stays down, while unobstructed victims can stand despite a held crouch input. The existing standing trace, posture restrictions and camera smoothing remain authoritative.
 
 The native decision fixture separates both multiplayer variants from SP, absent bodies and ordinary movement. The rank-two network fixture checks the hull and view target before, during and after a lift.
+
+### Jump restart qualification and Speed dependency
+
+Staged 925945C47436 matched server and client over 47 Outcast backflip samples and 75 Academy wall-run and dismount samples. The native assertions cover early restart and involuntary contact loss separately.
+
+Outcast bg_panimate.c PM_SetAnimFinal divides the leg hold alone by 1.7 under Speed. A nominal 1850 ms run holds 1088 ms. PM_AdjustAngleForWallRun uses the remaining hold for the 500 ms cutoff and compares it with the original duration for dismount. Academy limits this adjustment to gait. A Speed cast expiring one tick after takeoff can be recast before the next snapshot. speedCancelTime gates cancellation only, so both deadlines can describe the new cast. Neither an expired timestamp nor current Speed can identify the old admission. The Outcast exception requires a replicated admission flag or authoritative leg deadline. Keep the existing jump codes and snapshot meanings intact.
