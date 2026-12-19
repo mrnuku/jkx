@@ -5727,6 +5727,7 @@ void Cmd_AddBot_f( const idCmdArgs &args ) {
 	}
 
 	botManager.AddBot( name, skill, requireExactCharacter );
+	jkxMultiplayerPlayer::LoadDeferredAfterAddBot( name );
 }
 
 /*

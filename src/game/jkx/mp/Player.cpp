@@ -608,6 +608,12 @@ void jkxMultiplayerPlayer::SaberClash( const idVec3 &point ) {
 #include "../jk3mp/ForceRegen.h"
 
 bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_LOAD_DEFERRED ) {
+		if ( msg.GetRemainingReadBits( ) == 0 ) {
+			LoadDeferredPlayers( );
+		}
+		return true;
+	}
 	if ( event == EVENT_DEATH_POSE ) {
 		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && msg.GetRemainingReadBits( ) == 40 ) {
 			const int life = msg.ReadLong( );

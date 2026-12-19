@@ -157,6 +157,20 @@ static bool ResidentModelMP( const char *name, const idStr &skin ) {
 	return parts && parts->GetState( ) == DS_PARSED;
 }
 
+void jkxMultiplayerPlayer::LoadDeferredAfterAddBot( const char *name ) {
+	if ( gameLocal.GameState( ) != GAMESTATE_ACTIVE ||
+		 !jkx::DeferredBotLoadMP( gameLocal.isListenServer, bot_enable.GetBool( ), name, gameLocal.time ) ) {
+		return;
+	}
+	// Raven broadcasts loaddefered after the command, even when G_AddBot
+	// failed. The listen host binds immediately. Other clients can still
+	// have cold player models queued, independent of the requested bot.
+	idPlayer *host = gameLocal.GetLocalPlayer( );
+	if ( host && host->IsType( jkxMultiplayerPlayer::Type ) ) {
+		static_cast<jkxMultiplayerPlayer *>( host )->ServerSendEvent( EVENT_LOAD_DEFERRED, NULL, false, -1 );
+	}
+}
+
 void jkxMultiplayerPlayer::LoadDeferredPlayers( ) {
 	// CG_LoadDeferredPlayers only queues work. Never change a model during a draw.
 	if ( !gameLocal.isClient || gameLocal.isServer ) {

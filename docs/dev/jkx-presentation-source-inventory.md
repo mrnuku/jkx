@@ -6404,3 +6404,9 @@ On staged Release 14E29DC041A0 the native refresh verified 24 source bindings. T
 A Yavin1b run reported a rejected anim_player_roll1 sample. Four of 2,941 installed WAVs used mono unsigned 8-bit PCM. The same roll waveform appeared in both titles. Two short samples occurred in the interrogator and Academy saber exports. The SDK sound loader requires 16-bit PCM. [WriteRetailWave](../../src/tools/q3converter/Q3Convert.cpp "WriteRetailWave") dispatches by the WAV header and uses the existing bounded native expansion. PCM16 passes through unchanged. The staging migration checks the original hashes and applicable ownership receipts. Python validates the converted sample counts and publishes native output without rewriting audio.
 
 Release 883E0C3E9550 passed the native signed sample, odd data padding, unchanged PCM16 metadata and truncated input checks in both namespaces. The refresh replaced four known hashes. A second inventory found all 2,941 installed WAV headers at 16 bits. Neither the Academy landing roll nor the Kejim Jan follow-target log contains the earlier PCM rejection. This was a muted check.
+
+### Listen host deferred models
+
+In both g_bot.c Svcmd_AddBot_f paths (85f5846 and d71d53e, retained by OpenJK), a named request with bots enabled after 1,000 ms on a local server sends loaddefered even if the request fails. Auto-population and dedicated servers do not. Cmd_AddBot_f now asks the listen host to send a zero-payload, non-replayed player event. Existing event numbers and snapshot fields stay intact. The listening player already binds immediately. Peers use their existing deferred-load queue.
+
+The policy fixture covers the time boundary, host type, bot enablement and absent names. The listen-defer fixture changes the human owner's model first and waits for a remote deferral before requesting a bot, without pressing Tab.

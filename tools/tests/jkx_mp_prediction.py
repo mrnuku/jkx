@@ -2209,6 +2209,70 @@ def check_reconnect_body(peer, data, expected):
     print(peer.parents[2].name, "slot 2", *bodies[-1])
 
 
+def listen_defer(args):
+    """Observe a cold human replacement released by Raven's listen-host addbot path."""
+    academy = args.listen_defer == "jk3"
+    arena = "jk3/ffa2" if academy else "jk2/ffa_raven"
+    bot = "Kyle Katarn" if academy else "Kyle"
+    observer, target = reconnect_bodies(academy)
+    settings = dict(net_clientServerTimeout=240, net_serverClientTimeout=240, com_showFPS=1,
+                    com_showLightCount=1, ui_spectate="Play", ui_ready="Ready", cg_deferPlayers=1,
+                    saber1="Kyle", saber2="none", forcepowers="7-1-032330000000001333")
+    # Keep both rendered clients on the secondary display. Only the host executes gates.
+    game = OUT / "client1/jkx"
+    game.mkdir(exist_ok=True, parents=True)
+    change = game / "listen_change.cfg"
+    release = game / "listen_release.cfg"
+    jobs = []
+    try:
+        for gate in (change, release):
+            gate.write_text(f"waitMsec 250\nexec {gate.name}\n")
+        host, log = launch(args, "client1", dict(settings, net_port=28990, net_serverDedicated=0,
+                           si_pure=0, si_maxPlayers=4, si_countDown=4, si_warmup=0, si_timeLimit=0,
+                           g_mapRotation=0, g_mapQueue=0, g_mapPick=0, model="kyle", ui_name="host",
+                           bot_enable=1, bot_pause=1, bot_minPlayers=0),
+                           ["+spawnServer", arena, "+exec", change.name])
+        jobs.append(host)
+        wait(host, log, "Server spawned on port 28990", timeout=420)
+        peer, path = launch(args, "client2", dict(settings, net_port=28991, ui_name="observer",
+                            model=observer[0], win_xpos=args.x + 440, win_ypos=210),
+                            ["+connect", "127.0.0.1:28990"])
+        jobs.append(peer)
+        wait(host, log, "JKX_FFA_START slot=1 ", timeout=420, server=peer)
+        wait(peer, path, re.compile(r"JKX_PLAYER_BODY slot=0 model=\S*kyle\S*"), timeout=420, server=host)
+        change.with_suffix(".tmp").write_text(
+            f"waitMsec 2500\nopenq4_reportMPState\nset model {target[0]}\nexec {release.name}\n")
+        change.with_suffix(".tmp").replace(change)
+        wait(host, log, re.compile(r"MP_LOCAL client=0 entity=0 .*spectating=0 "), server=peer)
+        wait(peer, path, "JKX_MODEL_DEFER slot=0 ", server=host)
+        body = f"JKX_PLAYER_BODY slot=0 model={target[1]} voice={target[2]} joints={target[3]}"
+        wait(host, log, body, server=peer)
+        before = path.read_text(errors="replace")
+        if "JKX_MODEL_LOAD slot=0" in before or body in before:
+            raise RuntimeError("The observing peer loaded the requested body before addbot")
+        release.with_suffix(".tmp").write_text(f'addbot "{bot}" 3 exact\n')
+        release.with_suffix(".tmp").replace(release)
+        wait(host, log, f"addbot: '{bot}' joined as client 2 ", server=peer)
+        wait(peer, path, body, server=host)
+        data = path.read_text(errors="replace")
+        segment = data.split("JKX_MODEL_DEFER slot=0 ", 1)[1]
+        swap = re.search(rf"JKX_PLAYER_SWAP slot=0 model={re.escape(target[1])} restored=([1-9]\d*) bound=1 "
+                         r"legs=\S+ before=(-?\d+) after=\2\b", segment)
+        if (segment.count("JKX_MODEL_LOAD slot=0\n") != 1 or not swap
+                or not segment.index("JKX_MODEL_LOAD slot=0\n") < swap.start() < segment.index(body)
+                or "JKX_MODEL_DEFER" in log.read_text(errors="replace")):
+            raise RuntimeError(f"Incorrect listen-host deferred appearance handoff on {arena}")
+        print(arena, bot, "drained deferred host body", target[1], "retained pose", swap.groups())
+    finally:
+        for job in reversed(jobs):
+            if job.poll() is None:
+                job.terminate()
+                job.wait(timeout=10)
+        for gate in (change, release):
+            gate.unlink(missing_ok=True)
+            gate.with_suffix(".tmp").unlink(missing_ok=True)
+
+
 def style_travel(args):
     """Retain two human seats through a full nextMap reinitialization of the same server."""
     academy = args.style_travel == "jk3"
@@ -4355,6 +4419,7 @@ if __name__ == "__main__":
     scenario.add_argument("--outcast-models", action="store_true", help="Check Outcast model and voice on both peers")
     scenario.add_argument("--outcast-teams", action="store_true", help="Check team_model and team skins on Imperial Labs")
     scenario.add_argument("--reconnect", action="store_true")
+    scenario.add_argument("--listen-defer", choices=("jk2", "jk3"), help="Release queued bodies via listen-server addbot")
     scenario.add_argument("--style-travel", choices=("jk2", "jk3"), help="Carry two distinct saber styles across FFA maps")
     parser.add_argument("--last-alt", action="store_true", help="Request guided fire with one remaining rocket")
     parser.add_argument("--academy-restrictions", choices=("selective", "saber"))
@@ -4471,6 +4536,11 @@ if __name__ == "__main__":
         parser.error("--academy-contact requires --reconnect, --contact, --idle-blade, --trick, --bacta, --recovery, --grip, --lightning, --acrobatics, --landing or --binoculars")
     if (args.academy_teams or args.academy_combat) and not args.academy_spawn:
         parser.error("--academy-teams and --academy-combat require --academy-spawn")
+    if args.listen_defer:
+        if args.compile or args.hud or args.hud_arena or args.clients != 1 or args.academy_contact:
+            parser.error("--listen-defer uses an existing FFA arena, one host and one observer")
+        listen_defer(args)
+        raise SystemExit(0)
     if args.style_travel:
         if args.compile or args.hud or args.hud_arena:
             parser.error("--style-travel uses two existing staged FFA maps")
