@@ -6394,3 +6394,13 @@ D9F883FB04F777185E24A06110C9C3C6B3873ECD549BB13E81AF852A1E453F19 passed FFA2 wit
 Academy d71d53e8 and OpenJK CG_PlayerAnimEventDo interpret the special scepter event's probability column as the loop lifetime in milliseconds. [BindScepterBeam](../../src/tools/q3converter/Q3Academy.cpp "BindScepterBeam") reads the authored upper event on BOTH_CIN_15, offset three, and emits a native frame-four command. The beam line follows the GLM socket with the FX axis swap. Script audio and autonomous Jedi damage retain their own owners.
 
 [Event_ScepterBeam](../../src/game/jkx/ai/NPC.cpp "jkxNPC::Event_ScepterBeam") checks the active torso clip and the owned attachment. A pending stop rejects double dispatch from synchronized channels. The flagged SP_NPC_Tavion_New appearance alone inherits the socket and beam. The native cast refresh verifies actor identities before replacing that one role, without touching brushes, lights, animation clocks or other maps.
+
+### Campaign staff event qualification
+
+On staged Release 14E29DC041A0 the native refresh verified 24 source bindings. The only map byte change was the eight-character suffix on spawner 237. Both scenery fixtures passed. In jkx_yavin_exit --mode outro, BOTH_CIN_15 started at 44224 ms and exactly one 22500 ms loop was requested at 44368 ms on the equipped actor. The full 22-shot sequence and Academy1 continuation passed. The --mode skip run invoked the authored skip while the effect was active and completed the transition. These observations establish event and transition timing. They do not measure pixel alignment or prove the last particle's exact expiration.
+
+### Animation waveform import
+
+A Yavin1b run reported a rejected anim_player_roll1 sample. Four of 2,941 installed WAVs used mono unsigned 8-bit PCM. The same roll waveform appeared in both titles. Two short samples occurred in the interrogator and Academy saber exports. The SDK sound loader requires 16-bit PCM. [WriteRetailWave](../../src/tools/q3converter/Q3Convert.cpp "WriteRetailWave") dispatches by the WAV header and uses the existing bounded native expansion. PCM16 passes through unchanged. The staging migration checks the original hashes and applicable ownership receipts. Python validates the converted sample counts and publishes native output without rewriting audio.
+
+Release 883E0C3E9550 passed the native signed sample, odd data padding, unchanged PCM16 metadata and truncated input checks in both namespaces. The refresh replaced four known hashes. A second inventory found all 2,941 installed WAV headers at 16 bits. Neither the Academy landing roll nor the Kejim Jan follow-target log contains the earlier PCM rejection. This was a muted check.

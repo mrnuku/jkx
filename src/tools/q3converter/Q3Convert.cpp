@@ -1552,7 +1552,7 @@ struct campaignRunners_t {
 static bool ResolveIcarusSound( const assetSet_t &assets, const char *sample, assetReference_t &reference );
 static bool ExportResolvedSound( assetSet_t &assets, const assetReference_t &reference, const idStr &output,
 								 uint64_t inputLimit = 16u * 1024u * 1024u, uint64_t *outputBudget = NULL,
-								 uint64_t *workBudget = NULL, bool expandPcm8 = false, bool refreshOwned = false );
+								 uint64_t *workBudget = NULL, bool refreshOwned = false );
 
 static bool ExportIcarusSoundShader( const idStr &sample, idStr &output, uint64_t &outputBudget, bool music = false,
 									 bool globalVoice = false, bool looping = false );
@@ -13734,6 +13734,19 @@ static bool WriteExpandedPcm8( const idList<unsigned char> &bytes, idFile &file,
 	return true;
 }
 
+// Both games ship unsigned PCM8 among the ordinary animation and equipment
+// cues. Select by sample format, never by actor or position in a sound list.
+// Keep native PCM16 files byte-identical, including their cue and loop chunks.
+static bool WriteRetailWave( const idList<byte> &bytes, idFile &file, uint64_t limit ) {
+	if ( bytes.Num( ) < 44 || memcmp( bytes.Ptr( ), "RIFF", 4 ) || memcmp( bytes.Ptr( ) + 8, "WAVE", 4 ) ) {
+		return false;
+	}
+	if ( !memcmp( bytes.Ptr( ) + 12, "fmt ", 4 ) && bytes[ 34 ] == 8 ) {
+		return WriteExpandedPcm8( bytes, file, limit );
+	}
+	return uint64_t( bytes.Num( ) ) <= limit && file.Write( bytes.Ptr( ), bytes.Num( ) ) == bytes.Num( );
+}
+
 bool BuildCampaignSound( assetSet_t &assets, const char *member, idFile_Memory &audio ) {
 	assetReference_t source;
 	idList<byte>	 bytes;
@@ -13744,17 +13757,12 @@ bool BuildCampaignSound( assetSet_t &assets, const char *member, idFile_Memory &
 	if ( idStr::CheckExtension( source.name, ".mp3" ) ) {
 		return WriteDecodedMp3( bytes, audio, limit );
 	}
-	if ( bytes.Num( ) < 44 || memcmp( bytes.Ptr( ), "RIFF", 4 ) || memcmp( bytes.Ptr( ) + 8, "WAVEfmt ", 8 ) ) {
-		return false;
-	}
-	if ( bytes[ 34 ] == 8 ) {
-		return WriteExpandedPcm8( bytes, audio, limit );
-	}
-	return bytes[ 34 ] == 16 && audio.Write( bytes.Ptr( ), bytes.Num( ) ) == bytes.Num( );
+	return bytes.Num( ) >= 44 && !memcmp( bytes.Ptr( ) + 12, "fmt ", 4 ) && ( bytes[ 34 ] == 8 || bytes[ 34 ] == 16 ) &&
+		   WriteRetailWave( bytes, audio, limit );
 }
 
 static bool ExportResolvedSound( assetSet_t &assets, const assetReference_t &reference, const idStr &output,
-								 uint64_t inputLimit, uint64_t *outputBudget, uint64_t *workBudget, bool expandPcm8,
+								 uint64_t inputLimit, uint64_t *outputBudget, uint64_t *workBudget,
 								 bool refreshOwned ) {
 	idList<unsigned char> bytes;
 	const uint64_t		  maxInput = 16u * 1024u * 1024u;
@@ -13781,14 +13789,10 @@ static bool ExportResolvedSound( assetSet_t &assets, const assetReference_t &ref
 		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
 		const bool	mp3 = idStr::CheckExtension( reference.name, ".mp3" );
 		const uint64_t outputLimit = outputBudget != NULL ? *outputBudget : 128u * 1024u * 1024u;
-		success =
-			static_cast<idFile *>( file ) != NULL &&
-			( mp3		   ? WriteDecodedMp3( bytes, *static_cast<idFile *>( file ), outputLimit )
-			  : expandPcm8 ? WriteExpandedPcm8( bytes, *static_cast<idFile *>( file ), outputLimit )
-						   : bytes.Num( ) >= 44 && uint64_t( bytes.Num( ) ) <= outputLimit &&
-								 memcmp( bytes.Ptr( ), "RIFF", 4 ) == 0 && memcmp( bytes.Ptr( ) + 8, "WAVE", 4 ) == 0 &&
-								 file->Write( bytes.Ptr( ), bytes.Num( ) ) == bytes.Num( ) ) &&
-			file->Sync( );
+		success					   = static_cast<idFile *>( file ) != NULL &&
+									 ( mp3 ? WriteDecodedMp3( bytes, *static_cast<idFile *>( file ), outputLimit )
+										   : WriteRetailWave( bytes, *static_cast<idFile *>( file ), outputLimit ) ) &&
+									 file->Sync( );
 		if ( success ) {
 			// The permanent file counts the rewritten WAV header a second time.
 			written = uint64_t( file->Length( ) ) - ( mp3 ? 44 : 0 );
@@ -20203,7 +20207,7 @@ static void ExportJK2SentrySounds( const char *base ) {
 		const idStr		 sample = idStr( "sound/jk2/" ) + name + ".wav";
 		assetReference_t reference;
 		success = ResolveIcarusSound( assets, source, reference ) &&
-				  ExportResolvedSound( assets, reference, sample, 1024u * 1024u, &outputBudget, &workBudget, i >= 6 );
+				  ExportResolvedSound( assets, reference, sample, 1024u * 1024u, &outputBudget, &workBudget );
 		if ( !success ) {
 			common->Warning( "jkxQ3Convert: cannot export sentry sound '%s'", source.c_str( ) );
 			break;
@@ -20249,7 +20253,7 @@ static bool ExportMouseActor( assetSet_t &assets, idList<idStr> &owned, bool ref
 		const idStr		 path	= va( "sound/chars/mouse/misc/%s.mp3", cues[ i ] );
 		assetReference_t reference;
 		if ( !ResolveIcarusSound( assets, path, reference ) ||
-			 !ExportResolvedSound( assets, reference, sample, 1024u * 1024u, NULL, NULL, false, refreshOwned ) ) {
+			 !ExportResolvedSound( assets, reference, sample, 1024u * 1024u, NULL, NULL, refreshOwned ) ) {
 			return false;
 		}
 		owned.Append( sample );
