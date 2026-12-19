@@ -260,6 +260,9 @@ def verify(mode, log):
             if marker not in log:
                 raise RuntimeError(f"Encounter evidence absent {marker}")
     if mode in ("chain", "outro"):
+        beams = re.findall(r"JKX_SCEPTER_BEAM actor=(\S+) duration=(\d+)", log)
+        if len(beams) != 1 or "cin_yavin1b_tavion_scepter" not in beams[0][0] or beams[0][1] != "22500":
+            raise RuntimeError(f"Expected one timed cinematic staff beam, observed {beams}")
         shots = re.findall(r"^camera (\d+)\b", log, re.M)
         if shots[-22:] != [str(i) for i in range(1, 23)]:
             raise RuntimeError(f"Incomplete outro camera sequence {shots}")

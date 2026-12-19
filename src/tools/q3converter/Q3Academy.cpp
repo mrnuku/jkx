@@ -66,6 +66,7 @@ const image_t images[] = { { "gfx/effects/gcircle", "gfx/effects/gcircle.tga" },
 						   { "wake", "gfx/misc/splash.jpg" },
 						   { "gfx/effects/alpha_smoke", "gfx/effects/alpha_smoke.tga" },
 						   { "gfx/effects/whiteFlare", "gfx/effects/whiteflare.jpg" },
+						   { "gfx/effects/sabers/orange_line", "gfx/effects/sabers/orange_line.jpg" },
 						   { "gfx/effects/flamejet", "gfx/effects/flamejet.jpg" },
 						   { "gfx/effects/ftail", "gfx/effects/ftail.jpg" },
 						   { "gfx/effects/ftail1", "gfx/effects/ftail1.jpg" } };
@@ -128,7 +129,7 @@ struct range_t {
 
 bool Particle( idLexer &lex, const char *name, int index, idStr &output, int interval = 0, bool tail = false,
 			   const image_t *media = images, int mediaCount = sizeof( images ) / sizeof( images[ 0 ] ),
-			   bool burst = false, idStr *tables = NULL ) {
+			   bool burst = false, idStr *tables = NULL, bool boltedBeam = false ) {
 	idToken		token;
 	idDict		fields;
 	idList<int> shaders;
@@ -187,16 +188,16 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 	range_t acceleration;
 	range_t gravity;
 	range_t rotation;
-	if ( token != "}" || !prefix.IsEmpty( ) || !shaders.Num( ) || !life.Read( fields, "life", 2, 1000 ) ||
-		 !count.Read( fields, "count", 2, 1 ) || !size.Read( fields, "size.start", 2, 1 ) ||
-		 !end.Read( fields, "size.end" ) || !fade.Read( fields, "alpha.start", 2, 1 ) ||
-		 !finalFade.Read( fields, "alpha.end" ) || !tint.Read( fields, "rgb.start", 6, 1 ) ||
-		 !origin.Read( fields, "origin", 6 ) || !velocity.Read( fields, "velocity", 6 ) ||
-		 !acceleration.Read( fields, "acceleration", 6 ) || !gravity.Read( fields, "gravity" ) ||
-		 !rotation.Read( fields, "rotation" ) ) {
+	if ( token != "}" || !prefix.IsEmpty( ) || !shaders.Num( ) ||
+		 !life.Read( fields, "life", 2, boltedBeam ? 50 : 1000 ) || !count.Read( fields, "count", 2, 1 ) ||
+		 !size.Read( fields, "size.start", 2, 1 ) || !end.Read( fields, "size.end" ) ||
+		 !fade.Read( fields, "alpha.start", 2, 1 ) || !finalFade.Read( fields, "alpha.end" ) ||
+		 !tint.Read( fields, "rgb.start", 6, 1 ) || !origin.Read( fields, "origin", 6 ) ||
+		 !velocity.Read( fields, "velocity", 6 ) || !acceleration.Read( fields, "acceleration", 6 ) ||
+		 !gravity.Read( fields, "gravity" ) || !rotation.Read( fields, "rotation" ) ) {
 		return false;
 	}
-	if ( burst && !fields.FindKey( "alpha.end" ) ) {
+	if ( ( burst || boltedBeam ) && !fields.FindKey( "alpha.end" ) ) {
 		finalFade = fade;
 	}
 	if ( !fields.FindKey( "size.end" ) ) {
@@ -208,6 +209,26 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 	if ( !length.Read( fields, "length.start" ) || !finalLength.Read( fields, "length.end" ) ||
 		 !finalTint.Read( fields, "rgb.end", 6, 1 ) ) {
 		return false;
+	}
+	if ( boltedBeam ) {
+		// FxSystem::GetBoltMatrix swaps the first two vectors. This authored
+		// beam runs down negative Y in FX space, negative X on the GLM socket.
+		range_t endpoint;
+		if ( !endpoint.Read( fields, "origin2", 6 ) || tail != ( fields.FindKey( "origin2" ) != NULL ) ) {
+			return false;
+		}
+		for ( int i = 0; i < 2; ++i ) {
+			const int j = i * 3;
+			if ( endpoint.v[ j ] || endpoint.v[ j + 2 ] || origin.v[ j ] || origin.v[ j + 2 ] || velocity.v[ j ] ||
+				 velocity.v[ j + 2 ] ) {
+				return false;
+			}
+			length.v[ i ]		= endpoint.v[ j + 1 ];
+			origin.v[ j ]		= origin.v[ j + 1 ];
+			origin.v[ j + 1 ]	= 0;
+			velocity.v[ j ]		= velocity.v[ j + 1 ];
+			velocity.v[ j + 1 ] = 0;
+		}
 	}
 	if ( !fields.FindKey( "length.end" ) ) {
 		finalLength = length;
@@ -239,8 +260,11 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 		} else {
 			output += va( "emitter \"%s_%d_%d\" { duration %g,%g count ", name, index, i, duration, duration );
 		}
-		output += count.Format( shaders.Num( ) ) + ( tail ? "\nline { duration " : "\nsprite { duration " ) +
-				  life.Format( 1000 );
+		output += count.Format( shaders.Num( ) );
+		if ( boltedBeam ) {
+			output += " locked";
+		}
+		output += ( tail ? "\nline { duration " : "\nsprite { duration " ) + life.Format( 1000 );
 		output += idStr( image.source ).Find( ".tga" ) >= 0 && ( !burst || material != "burst" )
 					  ? "  material "
 					  : " blend add material ";
@@ -290,8 +314,8 @@ bool Environment( assetSet_t &assets ) {
 		materials += leaf.Find( ".tga" ) >= 0 && material != "gcircle" ? "blend" : "add";
 		materials += "\nmap " + path + "\nclamp\nvertexColor\n}\n}\n";
 	}
-	const char *effects[] = { "howler/sonic", "fire_wall",	"waterfall_mist",		 "waterfall_splash",
-							  "boba/fthrw",	  "boba/jetsp", "rockettrooper/flamenew" };
+	const char *effects[] = { "scepter/beam",	  "howler/sonic", "fire_wall",	"waterfall_mist",
+							  "waterfall_splash", "boba/fthrw",	  "boba/jetsp", "rockettrooper/flamenew" };
 	for ( const char *name : effects ) {
 		idList<byte> data;
 		idStr		 leaf = name;
@@ -314,10 +338,11 @@ bool Environment( assetSet_t &assets ) {
 				}
 				continue;
 			}
-			const bool tail = attached && !token.Icmp( "Tail" );
+			const bool beam = !idStr::Cmp( name, "scepter/beam" );
+			const bool tail = ( attached && !token.Icmp( "Tail" ) ) || ( beam && !token.Icmp( "Line" ) );
 			if ( ( !tail && token.Icmp( "Particle" ) && token.Icmp( "OrientedParticle" ) ) ||
 				 !Particle( lex, leaf, index, output, interval, tail, images, sizeof( images ) / sizeof( images[ 0 ] ),
-							false, attached ? NULL : &materials ) ) {
+							false, attached ? NULL : &materials, beam ) ) {
 				common->Warning( "jkxQ3Convert: bad particle %s line %d", name, lex.GetLineNum( ) );
 				return false;
 			}
@@ -1932,6 +1957,70 @@ static bool HowlerAnimations( assetSet_t &assets, idStr &out ) {
 	return true;
 }
 
+static bool BindScepterBeam( assetSet_t &assets, idStr &output, int modelStart ) {
+	const char	*path = "models/players/_humanoid_yavin1b/animevents.cfg";
+	idList<byte> events;
+	idList<byte> configuration;
+	if ( !Source( assets, path, events ) ||
+		 !Source( assets, "models/players/_humanoid_yavin1b/animation.cfg", configuration ) ) {
+		return false;
+	}
+	const char *cursor = reinterpret_cast<const char *>( events.Ptr( ) );
+	idStr		line;
+	bool		upper = false;
+	while ( NextLine( cursor, line ) ) {
+		idLexer lex( line.c_str( ), line.Length( ), path, lexerFlags );
+		idToken name;
+		if ( !lex.ReadToken( &name ) ) {
+			continue;
+		}
+		if ( name == "UPPEREVENTS" || name == "LOWEREVENTS" ) {
+			upper = name == "UPPEREVENTS";
+			continue;
+		}
+		if ( !upper || !lex.CheckTokenString( "AEV_EFFECT" ) ) {
+			continue;
+		}
+		const int offset = lex.ParseInt( );
+		if ( !lex.CheckTokenString( "special" ) || !lex.CheckTokenString( "scepter_beam" ) ) {
+			continue;
+		}
+		// CG_PlayerAnimEventDo uses the probability column as the lifetime in ms.
+		const int	duration = lex.ParseInt( );
+		ravenClip_t clip;
+		if ( lex.HadError( ) || duration <= 0 ||
+			 !ReadRavenClip( configuration.Ptr( ), configuration.Num( ) - 1, name, idMath::INT_MAX, clip ) ||
+			 offset < 0 || offset >= clip.count ) {
+			return false;
+		}
+		const idStr binding = va( "\nanim %s \"models/jk3/y1b_%s.md5anim\"\n", name.c_str( ), name.c_str( ) );
+		const int	start	= output.Find( binding, false, modelStart );
+		if ( start < 0 ) {
+			return false;
+		}
+		const int	insert	= start + binding.Length( );
+		const int	frame	= clip.frameRate < 0 ? clip.count - offset : offset + 1;
+		const idStr command = va( "frame %d event jkxScepterBeam\n", frame );
+		if ( output[ insert ] == '{' ) {
+			output.Insert( command, insert + 2 );
+		} else {
+			output.Insert( "{\n" + command + "}\n", insert );
+		}
+		output += "entityDef cin_yavin1b_tavion_scepter\n{\n\"inherit\" \"cin_yavin1b_tavion\"\n"
+				  "\"def_attach_scepter\" \"cin_outro_scepter\"\n";
+		output += va( "\"scepter_clip\" \"%s\"\n}\n", name.c_str( ) );
+		output += "entityDef cin_outro_scepter\n{\n\"inherit\" \"cin_tavion_scepter\"\n"
+				  "\"fx_scepterBeam\" \"effects/jk3/scepter/beam\"\n";
+		output += va( "\"scepter_duration\" \"%d\"\n", duration );
+		if ( !AcademyScepterTags( assets, output ) ) {
+			return false;
+		}
+		output += "}\n";
+		return true;
+	}
+	return false;
+}
+
 bool FollowupCast( assetSet_t &assets, bool plan ) {
 	idStrList clips;
 	if ( !Animations( assets, false, clips, true ) ) {
@@ -1989,7 +2078,9 @@ bool FollowupCast( assetSet_t &assets, bool plan ) {
 				  { "alora", "cin_alora" } };
 
 	for ( const role_t &role : roles ) {
-		if ( !Actor( assets, idStr( "cin_yavin1b_" ) + role.name, role.mesh, out, &clips ) ) {
+		const int modelStart = out.Length( );
+		if ( !Actor( assets, idStr( "cin_yavin1b_" ) + role.name, role.mesh, out, &clips ) ||
+			 ( !idStr::Cmp( role.name, "tavion" ) && !BindScepterBeam( assets, out, modelStart ) ) ) {
 			common->Warning( "Academy followup binding failed for %s", role.mesh );
 			return false;
 		}

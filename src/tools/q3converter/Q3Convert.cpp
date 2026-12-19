@@ -10955,6 +10955,9 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				if ( ceremony && !idStr::Cmp( cast, "cin_student" ) && !( bits & 4 ) ) {
 					const char *role = bits & 2 ? "master" : bits & 1 ? "trainer" : "jedi";
 					idStr::snPrintf( runner.actorSpawnDef, sizeof( runner.actorSpawnDef ), "cin_academy1_%s", role );
+				} else if ( followup && !idStr::Cmp( cast, "cin_tavion" ) && ( bits & 1 ) ) {
+					// SP_NPC_Tavion_New equips the scepter only for the flagged appearance.
+					idStr::Copynz( runner.actorSpawnDef, "cin_yavin1b_tavion_scepter", sizeof( runner.actorSpawnDef ) );
 				} else if ( followup || ceremony ) {
 					idStr::snPrintf( runner.actorSpawnDef, sizeof( runner.actorSpawnDef ), "cin_%s_%s", scene,
 									 cast + 4 );
@@ -12243,6 +12246,81 @@ static bool PublishMultiplayerArena( const arena_t &arena, const char *stem, idS
 	return true;
 }
 
+// Published map text carries the spawner's role, while the cast definitions
+// own attachments. Refresh the role alone, leaving geometry and other keys intact.
+static bool ExportCastBindings( const char *stem, const campaignRunners_t &campaign ) {
+	const idStr base   = idStr( "maps/" ) + outputNamespace.maps + "/" + stem;
+	const idStr source = base + ".map";
+	const int	size   = fileSystem->ReadFile( source, NULL );
+	if ( size <= 0 || size > 64 * 1024 * 1024 ) {
+		return false;
+	}
+	void	 *bytes = NULL;
+	const int count = fileSystem->ReadFile( source, &bytes );
+	if ( !bytes ) {
+		return false;
+	}
+	idStr text;
+	if ( count == size && !memchr( bytes, 0, size ) ) {
+		text.Append( static_cast<const char *>( bytes ), size );
+	}
+	fileSystem->FreeFile( bytes );
+	if ( text.Length( ) != size ) {
+		return false;
+	}
+	int bindings = 0;
+	for ( int i = 0; i < campaign.entries.Num( ); ++i ) {
+		const mapScriptRunner_t &actor = campaign.entries[ i ];
+		if ( actor.actorSpawnCombat || !actor.actorSpawnDef[ 0 ] ) {
+			continue;
+		}
+		const idStr header = va( "{\n\"classname\" \"cinematic_actor_spawner\"\n"
+								 "\"name\" \"q3_cinematic_actor_spawner_%d\"\n\"q3_source_entity\" \"%d\"\n",
+								 actor.sourceEntity, actor.sourceEntity );
+		const int	start  = text.Find( header );
+		if ( start < 0 || text.Find( header, true, start + header.Length( ) ) >= 0 ) {
+			return false;
+		}
+		const int	end	   = text.Find( "\n}", true, start );
+		const idStr key	   = va( "\n\"spawn_actor_alias\" \"%s\"\n\"def_spawn_actor\" \"", actor.scriptTargetName );
+		const int	offset = text.Find( key, true, start );
+		if ( offset < 0 || offset >= end ) {
+			return false;
+		}
+		const int value = offset + key.Length( );
+		const int after = text.Find( '"', value );
+		if ( after <= value || after >= end ) {
+			return false;
+		}
+		const idStr oldRole = text.Mid( value, after - value );
+		if ( oldRole != actor.actorSpawnDef ) {
+			// Only the audited equipment-only distinction is safe to refresh.
+			if ( oldRole != "cin_yavin1b_tavion" || idStr::Cmp( actor.actorSpawnDef, "cin_yavin1b_tavion_scepter" ) ) {
+				return false;
+			}
+			text.Insert( actor.actorSpawnDef + oldRole.Length( ), after );
+		}
+		++bindings;
+	}
+	const idStr output	= base + ".cast";
+	const idStr pending = output + ".pending";
+	if ( !bindings || fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( pending, NULL ) >= 0 ) {
+		return false;
+	}
+	bool written;
+	{
+		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+		written = static_cast<idFile *>( file ) != NULL &&
+				  file->Write( text.c_str( ), text.Length( ) ) == text.Length( ) && file->Sync( );
+	}
+	if ( !written || !fileSystem->PromoteFile( pending, output ) ) {
+		fileSystem->RemoveFileChecked( pending );
+		return false;
+	}
+	common->Printf( "jkxQ3Convert: refreshed %d cast bindings in %s\n", bindings, output.c_str( ) );
+	return true;
+}
+
 static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, int modelIndex, const char *stem,
 							const char *retailBase, const lightRaySettings_t *pointTrim,
 							const lightRaySettings_t *spotTrim, bool emitSurfaces, bool groupPoints, bool emitRunners,
@@ -12252,7 +12330,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 							const idMapFile *staticOccluderMap = NULL, uint64_t staticMapBytes = 0,
 							const mapScriptRunner_t *refreshRamp = NULL, const char *playerDefinition = NULL,
 							bool skipProvisionalRamps = false, const char *sourceBsp = NULL, bool captionsOnly = false,
-							bool scriptOnly = false, bool brushWorld = false ) {
+							bool scriptOnly = false, bool brushWorld = false, bool castOnly = false ) {
 	if ( playerDefinition != NULL ) {
 		const bool bryarOnly = idStr::Cmp( playerDefinition, "player_bryar" ) == 0;
 		if ( !HasPlayerBryarSceneBundle( ) || ( !bryarOnly && !HasPlayerE11SceneBundle( ) ) ) {
@@ -12311,6 +12389,10 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				fileSystem->RemoveFileChecked( owned[ i ] );
 			}
 			common->Warning( "jkxQ3Convert: scene script preparation or caption export failed" );
+		} else if ( castOnly ) {
+			if ( !ExportCastBindings( stem, campaign ) ) {
+				common->Warning( "jkxQ3Convert: failed to verify cinematic cast bindings" );
+			}
 		} else if ( scriptOnly ) {
 			const idStr output	= idStr( "maps/" ) + outputNamespace.maps + "/" + stem + ".script";
 			const idStr pending = output + ".pending";
@@ -27016,7 +27098,12 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 	const bool modelOnly = idStr::Icmp( args.Argv( 1 ), "model" ) == 0;
 	const bool collision = idStr::Icmp( args.Argv( 1 ), "collision" ) == 0;
 	const bool captionsOnly	   = idStr::Icmp( args.Argv( 1 ), "scene-captions" ) == 0;
-	const bool scriptOnly	   = idStr::Icmp( args.Argv( 1 ), "scene-script" ) == 0;
+	const bool castOnly		   = idStr::Icmp( args.Argv( 1 ), "scene-cast" ) == 0;
+	if ( castOnly && ( !outputNamespace.academy || args.Argc( ) != 6 ) ) {
+		common->Warning( "jkxQ3Convert: scene-cast requires Academy world scene inputs" );
+		return;
+	}
+	const bool scriptOnly	   = castOnly || idStr::Icmp( args.Argv( 1 ), "scene-script" ) == 0;
 	const bool scene		   = scriptOnly || captionsOnly || idStr::Icmp( args.Argv( 1 ), "scene" ) == 0;
 	const bool extract	 = idStr::Icmp( args.Argv( 1 ), "extract" ) == 0;
 	const bool fogInfo	  = idStr::Icmp( args.Argv( 1 ), "fog-info" ) == 0;
@@ -27155,8 +27242,9 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert jk2-force-puff <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-crawl <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-objectives <retail base directory>\n" );
-		common->Printf( "jkxQ3Convert --title jk3 --namespace jk3 scene-script <OS BSP path> 0 <scene stem> <retail "
-						"base directory>\n" );
+		common->Printf(
+			"jkxQ3Convert --title jk3 --namespace jk3 scene-script|scene-cast <OS BSP path> 0 <scene stem> <retail "
+			"base directory>\n" );
 		common->Printf( "jkxQ3Convert scene-script <OS BSP path> 0 <scene stem> <retail base directory> jk2-runners "
 						"[scene options]\n" );
 		common->Printf( "jkxQ3Convert scene-captions <OS BSP path> 0 <scene stem> <retail base directory> jk2-runners "
@@ -27596,7 +27684,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 							areaTrim ? args.Argv( optionArgc - 2 ) : NULL, projectorMapCRC, inlineWorld, bakeOnlyPoints,
 							baseExit ? args.Argv( triangleArgc - 1 ) : NULL, trimWorldTriangles, NULL, false, NULL,
 							sceneStaticModels ? &staticMap : NULL, staticMapBytes, NULL, playerDefinition,
-							skipProvisionalRamps, args.Argv( 2 ), captionsOnly, scriptOnly, brushWorld );
+							skipProvisionalRamps, args.Argv( 2 ), captionsOnly, scriptOnly, brushWorld, castOnly );
 			return;
 		}
 		ExportMap( bsp, bytes.Ptr( ), model, args.Argv( 4 ), scene );
@@ -27699,7 +27787,7 @@ void Convert_f( const idCmdArgs &args ) {
 	}
 	const char *command = args.Argv( 3 );
 	const bool	scene	= idStr::Cmp( command, "scene" ) == 0 || idStr::Cmp( command, "scene-captions" ) == 0 ||
-						  idStr::Cmp( command, "scene-script" ) == 0;
+						  idStr::Cmp( command, "scene-script" ) == 0 || idStr::Cmp( command, "scene-cast" ) == 0;
 	if ( !scene && idStr::Cmp( command, "weapon-view" ) != 0 && idStr::Cmp( command, "icarus-translate" ) != 0 &&
 		 idStr::Cmp( command, "waypoints" ) != 0 && idStr::Cmp( command, "arena-items" ) != 0 &&
 		 idStr::Cmp( command, "sight-grid" ) != 0 && idStr::Cmp( command, "model" ) != 0 &&

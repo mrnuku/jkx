@@ -523,13 +523,13 @@ def link_opening_script(base, run, maps, report):
         linked.unlink(missing_ok=True)
 
 
-def refresh_script(stem, members, base, run):
-    """Refresh a single Academy script while retaining the installed scene and grids."""
+def refresh_script(stem, members, base, run, *, cast=False):
+    """Refresh the script or native cinematic spawner bindings without touching compiled geometry."""
     installed = RUNTIME / "jkx"
     game = PROFILE / "jkx"
     receipt = ROOT / f".tmp/jkx/{stem}-published.json"
     previous = json.loads(receipt.read_text(encoding="utf-8"))
-    key = f"maps/jk3/{stem}.script"
+    key = f"maps/jk3/{stem}.map" if cast else f"maps/jk3/{stem}.script"
     dest = installed / key
     pending = game / key
     if pending.exists() or pending.resolve() != pending:
@@ -543,11 +543,20 @@ def refresh_script(stem, members, base, run):
     src = ROOT / ".tmp/jkx" / f"{stem}.bsp"
     src.write_bytes(read_member(members[f"maps/{stem}.bsp"]))
     try:
-        run(f"{stem}-script-refresh", CONVERT + ["scene-script", str(src), "0", stem, str(base)])
-        report = inventory(stem, members, dest.parent)
-        native_programs(stem, dest.parent, report, script=pending)
-        if stem == "yavin1":
-            pending.write_bytes(link_opening_script(base, run, dest.parent, report))
+        if cast:
+            result = pending.with_suffix(".cast")
+            if result.exists() or result.resolve() != result:
+                raise FileExistsError(result)
+            run(f"{stem}-cast-refresh", CONVERT + ["scene-cast", str(src), "0", stem, str(base)])
+            if not result.is_file() or result.resolve() != result or result.stat().st_size < len(original):
+                raise ValueError(f"Unverified cast refresh output {result}")
+            result.replace(pending)
+        else:
+            run(f"{stem}-script-refresh", CONVERT + ["scene-script", str(src), "0", stem, str(base)])
+            report = inventory(stem, members, dest.parent)
+            native_programs(stem, dest.parent, report, script=pending)
+            if stem == "yavin1":
+                pending.write_bytes(link_opening_script(base, run, dest.parent, report))
         if dest.read_bytes() != original:
             raise FileExistsError(f"Edited during conversion: {dest}")
         try:
@@ -1271,7 +1280,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", type=Path, required=True, help="GameData/base")
-    parser.add_argument("step", choices=("water", "duelist-profiles", "sight-grid", "vegetation", "score", "selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "refresh-script", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
+    parser.add_argument("step", choices=("water", "duelist-profiles", "sight-grid", "vegetation", "score", "selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "refresh-cast", "refresh-script", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
@@ -1475,6 +1484,11 @@ def main():
         if args.map != "yavin1":
             parser.error("Only yavin1 has a publication receipt")
         publish_dependencies()
+        return
+    if args.step == "refresh-cast":
+        if args.map != "yavin1b":
+            parser.error("cinematic role refresh is qualified for Yavin1b only")
+        refresh_script(args.map, members, base, run, cast=True)
         return
     if args.step == "refresh-script":
         refresh_script(args.map, members, base, run)
