@@ -2092,3 +2092,7 @@ The linked, packaged and installed game modules matched SHA-256 32145D728840F6AF
 ### Disruptor release pose
 
 Use the accepted shot mode from FireShot or ReceiveShot to select the disruptor attack clip. The current scope now controls only the ready pose. Saber, traversal and interruption priorities remain unchanged. In the first Outcast loopback both shots consumed six units as alternate attacks. The second release closed the scope before presentation, so the torso switched to BOTH_ATTACK3 instead of BOTH_ATTACK4. This corrects the native animation consumer without replaying the fire event.
+
+### Academy prediction arsenal
+
+Prediction maps may override weapon bits and ammunition from their own title's player definition before restoring the inventory. Normal match rules, stance, bot configuration and the snapshot layout are unchanged. The old arena gate skipped the ordinary loadout but Jaden still inherited weapon_bits 5. The Academy reconnect arena now supplies the intended explicit test arsenal when predictionArsenal is set. This permits testing the actual charge and cancellation path in both titles.
