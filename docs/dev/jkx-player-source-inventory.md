@@ -2096,3 +2096,7 @@ Use the accepted shot mode from FireShot or ReceiveShot to select the disruptor 
 ### Academy prediction arsenal
 
 Prediction maps may override weapon bits and ammunition from their own title's player definition before restoring the inventory. Normal match rules, stance, bot configuration and the snapshot layout are unchanged. The old arena gate skipped the ordinary loadout but Jaden still inherited weapon_bits 5. The Academy reconnect arena now supplies the intended explicit test arsenal when predictionArsenal is set. This permits testing the actual charge and cancellation path in both titles.
+
+### Scope prediction qualification
+
+At c9ed57b8a, the linked, packaged and installed game DLLs matched SHA-256 D959BF35B8685AF1C5F1E9DEA44C75CE5E6128CC9E8307F20F7B8941E1BAD01F. The muted Vulkan 720p loopbacks used the isolated prediction profiles. Outcast client and server both recorded two scoped releases on command frames 820 and 950. Each consumed six units and used BOTH_ATTACK4. Academy recorded one such shot at frame 700. At frame 830 the next command retained forward 127, cancelled charging, applied scoped speed and recorded a 1000 ms recovery with no extra shot. Baselines used 3084 and 3171 bits of 4096 respectively. No impaired-link or two-player claim is made for this scope test.
