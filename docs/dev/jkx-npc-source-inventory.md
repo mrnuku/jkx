@@ -5217,3 +5217,9 @@ Kejim's live follow-target run let Jan clear a living target with 1618 ms remain
 ### Outcast cinematic walk contacts
 
 Kejim Base requests BOTH_WALK1 on cinematic_officer4 and cinematic2_kyle. The small cinematic clip sets bypass gameplay model binding. [BindJK2CinematicWalks](../../src/tools/q3converter/Q3Convert.cpp "BindJK2CinematicWalks") projects Outcast offsets 6 and 20 onto the held clip and the rate-adjusted walk alias in both export and refresh. Galak's separate pose set stays unchanged. Check the eight native commands with jkx_jk2_footsteps.py. This covers declaration generation, with live Kejim Base playback still dependent on map sealing.
+
+### Outcast random crew dependency
+
+Raven 85f5846 and OpenJK NPC_ParseParms can invoke NPC_BuildRandom through the spawn console command or a missing type. This constructs a segmented Starfleet crew member with a Kyle voice. The effective Outcast archives lack the crew parts, including garren, chakotay, paris, doctor, kim, crewfemale and crewthin. The original munroscav and imperial/raider fallback directories are also absent. OpenJK a09d4827 already changed the fallback to a mouse lower model with empty torso and head.
+
+The archive audit found no random requests among 45 BSPs and 1,356 IBI files. All four generic spawners have explicit types. Reproducing original assembly needs the missing model set. Selecting an Academy student from spawn_variants would change both the actor and the random decisions. Keep the outcome missing.
