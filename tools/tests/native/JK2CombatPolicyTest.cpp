@@ -526,6 +526,20 @@ static_assert( jkx::CrossedStepMP( true, 19, 1, 20 ) );
 static_assert( jkx::CrossedStepMP( false, 7, 19, 11 ) );
 static_assert( !jkx::CrossedStepMP( false, 19, 1, 20 ) );
 static_assert( jkx::MissedLoopStepJK2MP( 19, 2 ) && !jkx::MissedLoopStepJK2MP( 19, 1 ) );
+
+constexpr bool CheckOutcastSplashCycle( ) {
+	int cycle = 58;
+	return !jkx::SplashJK2MP( cycle, 16, false, true, 200, false, true, true ) && cycle == 58 &&
+		   !jkx::SplashJK2MP( cycle, 16, true, false, 5, false, true, true ) && cycle == 58 &&
+		   jkx::SplashJK2MP( cycle, 16, true, true, 200, false, true, true ) && cycle == 64 &&
+		   !jkx::SplashJK2MP( cycle, 16, true, false, 4, false, true, true ) && cycle == 0 &&
+		   !jkx::SplashJK2MP( cycle, 160, true, true, 0, false, true, false ) && cycle == 64 &&
+		   !jkx::SplashJK2MP( cycle, 250, true, true, 0, true, true, true ) && cycle == 189 &&
+		   jkx::SplashJK2MP( cycle, 16, true, true, 0, false, false, true ) && cycle == 192 &&
+		   !jkx::SplashJK2MP( cycle, 160, true, true, 0, false, true, true ) && cycle == 0;
+}
+
+static_assert( CheckOutcastSplashCycle( ) );
 static_assert( !jkx::ChokeLegsMP( false, false ) );
 static_assert( !jkx::ChokeLegsMP( false, true ) );
 static_assert( !jkx::ChokeLegsMP( true, true ) );

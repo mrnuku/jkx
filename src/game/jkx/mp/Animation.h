@@ -20,6 +20,26 @@ constexpr bool MissedLoopStepJK2MP( int previous, int current ) {
 	return previous > current && current > 1;
 }
 
+// Outcast PM_Footsteps pauses the cycle in air and when coasting. Dry
+// contacts come from CG_RunLerpFrame, never from a second step at the
+// crossing. EV_FOOTSPLASH and EV_SWIM select the same splash bank.
+constexpr bool SplashJK2MP( int &cycle, int msec, bool ground, bool moving, float speed, bool crouch, bool run,
+							bool feetOrWaist ) {
+	if ( !ground ) {
+		return false;
+	}
+	if ( !moving ) {
+		if ( speed < 5.0f ) {
+			cycle = 0;
+		}
+		return false;
+	}
+	const float bobmove = crouch ? 0.5f : run ? 0.4f : 0.2f;
+	const int	old		= cycle;
+	cycle				= static_cast<int>( old + bobmove * msec ) & 255;
+	return feetOrWaist && ( ( ( old + 64 ) ^ ( cycle + 64 ) ) & 128 ) != 0;
+}
+
 enum class forceHoldMP_t {
 	Grip,
 	Lightning,

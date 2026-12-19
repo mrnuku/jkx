@@ -6412,3 +6412,11 @@ In both g_bot.c Svcmd_AddBot_f paths (85f5846 and d71d53e, retained by OpenJK), 
 The policy fixture covers the time boundary, host type, bot enablement and absent names. The listen-defer fixture changes the human owner's model first and waits for a remote deferral before requesting a bot, without pressing Tab.
 
 Staged 925945C47436 passed listen-defer in both titles after the host fixture moved its extra match rules out of the truncated startup command list. The human host changed immediately. On Imperial Labs the observer drained Morgan once with three restored blends at 7040 ms. On FFA2 the observer drained Tavion once with four blends at 10800 ms. Voice, joints and hand attachment matched with no scoreboard input. Together with the earlier explicit command and scoreboard runs, this resolves Academy deferred replacement. Outcast's trap_MemoryRemaining < 4000000 remains specific to the original hunk allocator.
+
+### Outcast liquid steps
+
+85f5846 PM_Footsteps advances a separate byte cycle using movement commands after restrictions. Release below five units per second resets it, coasting and airborne movement pause it. Feet and waist crossings at 64 and 192 select EV_FOOTSPLASH and EV_SWIM, both using the same four retail samples. JKX advances this on the server and broadcasts through the native body channel. The dry foot frames and Q4 view bob remain independent. Academy has its own water banks and rates. Native water transitions and bot hearing are separate decisions.
+
+The foundation export includes jk2-mp-splashes. Existing installations can request only this bank with refresh_walk_ik.py --mp-splashes. The native fixture checks both crossings, dry advancement, wrap, coasting, release and airborne suppression.
+
+Staged 78AEC7313D2A passed the crossing fixture. The native refresh installed and verified all four WAVs and the shader. No live water crossing is claimed.
