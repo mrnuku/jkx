@@ -2182,3 +2182,7 @@ Academy SP requires a genuine jump in the first 50 ms or a grounded command. MP 
 Release a536a5126 matched the staged DLL SHA-256 `9AC9B084F0D78D62B9D50127B562ABD8B50057F5AB08458F7542EFED4FA0C390` built before commit. Four native fixtures passed. Pit sampled 31.4, 95.0, 189.5 and 380.3 units for ranks zero through three and passed flip restore. Yavin1b passed 15 of 17 cases including zero vertical drift while attached, mid-rebound restore, running and landing rolls. The profile carried a staff into the two single-hilt probes, producing left and right butterflies. Separate explicit equipment checks are required.
 
 Two initial MP client loads timed out before the start marker. On retry the Academy server and owner agreed on 71 front-run and 95 samples for each side rebound. Both staff directions reached all three views with 190 lateral and 250 left or 350 right vertical speed. Single left and dual right launches spent 10 and reached the correct velocity, but the owner lost the recovery deadline on replay and copied the legs to the torso. Frame 1349 lost the 21668 ms deadline after a 21568 ms launch. Those cases failed.
+
+### Academy aerial recovery replay
+
+LaunchSaberAttack reapplies the 100 ms delay on the original command, retaining a longer existing delay. The legs-only aerial has no held saber move to suppress another cut. The single and dual MP probes now check every held trigger and reject premature cuts. The staff still owns both channels. No wire fields changed.

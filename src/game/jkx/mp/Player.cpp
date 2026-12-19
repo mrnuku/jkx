@@ -2048,6 +2048,10 @@ void jkxMultiplayerPlayer::LaunchSaberAttack( jkx::saberMoveName_t move, const i
 			StartJumpMove( move == jkx::LS_JUMPATTACK_ARIAL_RIGHT ? jkx::jumpMove_t::AerialRight
 																  : jkx::jumpMove_t::AerialLeft );
 			predicted.jumpLegsOnly = true;
+			// Aerials own only the legs, so there is no held saber move
+			// to block the same press during rollback. Restore weaponTime
+			// with the launch after a pre-attack snapshot rewinds it.
+			weapon->nextAttackTime = Max( weapon->GetNextAttackTime( ), gameLocal.time + 100 );
 		}
 		if ( gameLocal.isNewFrame && d_predictionLog.GetBool( ) ) {
 			gameLocal.Printf( "JKX_CARTWHEEL slot=%d time=%d clip=%s power=%d lateral=%.1f lift=%.1f\n", entityNumber,

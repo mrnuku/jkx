@@ -3829,6 +3829,15 @@ def run(args):
                                       r"lateral=([\d.]+) lift=([\d.]+)", data)
                 if len(launches) != 1 or launches[0][1:] != (clip, "90", "190.0", f"{lift}.0"):
                     raise RuntimeError(f"Incorrect {role} cartwheel {launches}")
+                if not staff:
+                    start = int(launches[0][0])
+                    deadlines = [int(deadline) for frame, deadline in re.findall(
+                        r"JKX_TRIGGER slot=1 frame=(\d+) weapon=2 ammo=-?\d+ deadline=(\d+)", data)
+                        if start < int(frame) * 16 < start + 100]
+                    if not deadlines or any(end != start + 100 for end in deadlines):
+                        raise RuntimeError(f"Lost {role} aerial recovery after {start}: {deadlines}")
+                    if any(start <= int(t) < start + 100 for t in re.findall(r"JKX_CUT slot=1 .*?start=(\d+)", data)):
+                        raise RuntimeError(f"Spurious {role} saber cut during aerial recovery at {start}")
             if "JKX_CARTWHEEL slot=1" in observer:
                 raise RuntimeError("The observing client spent Force on a remote cartwheel")
             if staff:

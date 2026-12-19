@@ -3107,7 +3107,6 @@ bool jkxWeaponSaber::StartSpecial( const char *clip, const idVec3 &velocity, int
 		// not enter a strike, so do not start a damage swing or saber FX.
 		static_cast<jkxMultiplayerPlayer *>( owner )->LaunchSaberAttack( move, velocity );
 		owner->StartSound( "snd_jump", SND_CHANNEL_VOICE, 0, false, NULL );
-		nextAttackTime = gameLocal.time + 100;
 		return true;
 	}
 	if ( move == jkx::LS_NONE || !StartMove( move, jkxSaberMoveController::JUMP_ATTACK ) ) {
