@@ -111,6 +111,7 @@ public:
 	void DrainDualJumpJK3MP( );
 	void LaunchSaberAttack( jkx::saberMoveName_t move, const idVec3 &velocity );
 	void BeginMove( idPhysics_Player &physics, usercmd_t &cmd );
+	bool ClientStale( ) override;
 	void ClientPredictionThink( ) override;
 	void EndMove( idPhysics_Player &physics, const idVec3 &origin );
 

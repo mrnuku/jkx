@@ -12,6 +12,7 @@ public:
 	void Spawn( );
 	void Think( ) override;
 	void UpdateHeldPresentation( );
+	void ClearRemotePresentation( );
 	void CleanupWeapon( ) override;
 	bool RiderAttack( bool animal, const char *pose, bool attack, int rightMove, bool trace );
 	void EndRiderAttack( );

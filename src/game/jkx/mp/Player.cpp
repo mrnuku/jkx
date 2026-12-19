@@ -1627,6 +1627,19 @@ void jkxMultiplayerPlayer::LaunchSaberAttack( jkx::saberMoveName_t move, const i
 	}
 }
 
+bool jkxMultiplayerPlayer::ClientStale( ) {
+	// Only the player leaving the snapshot retires its world effects. The
+	// view weapon may become stale independently while its owner is visible.
+	if ( !IsLocalClient( ) ) {
+		// Drop the light without replaying the cue if the same cast is still active on re-entry.
+		jkx::ClearForceArc( lightningLight );
+		if ( weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
+			static_cast<jkxWeaponSaber *>( weapon )->ClearRemotePresentation( );
+		}
+	}
+	return idPlayer::ClientStale( );
+}
+
 void jkxMultiplayerPlayer::ClientPredictionThink( ) {
 	if ( deferredModel && gameLocal.isNewFrame && health > 0 && !spectating && !IsActiveAF( ) &&
 		 ( queuedModel || !cg_deferPlayers.GetBool( ) || IsSpectatedClient( ) ||
