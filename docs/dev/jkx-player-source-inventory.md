@@ -1758,3 +1758,7 @@ PM_SetAnim applies RESTART to an accepted attack. The JKX player now remembers a
 ### Academy multiplayer skins
 
 The Academy multiplayer icon and skin lookup extends the bot roster with 15 static skin entries and six configurable Jedi families. The native converter exports separate human voices and reuses the converted modular models. ClientUserinfoChanged rejects RGB sums below 100 and BG_ValidateSkinForTeam assigns the team tint while retaining the selected body parts. JKX applies those decisions at model setup. JK2 team model selection stays separate. Release compiled. Staging and live peer checks remain pending.
+
+### Multiplayer rig validation
+
+CG_RegisterClientModelname checks the humanoid library before accepting player media. JKX verifies joint order, seven required anchors and six named bindings using GetSpecificAnim to avoid consuming a random selection. The left-hand attachment differs between the two exports. Both titles keep the current animator intact until a body passes validation. Academy retries the family default skin, including the six identical siege skins. A rejected body retries team-appropriate Kyle once. Release compiled. Peer checks remain pending.
