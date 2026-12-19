@@ -2583,6 +2583,22 @@ void jkxSaberMoveController::ProbeVictims( idActor &actor, idActor &first, idAct
 	}
 }
 
+void jkxSaberMoveController::InvalidateHeldPose( idActor &actor, bool primary, bool secondary ) {
+	// Do not cancel a lock, replay a wound or restart an attack when the
+	// same player changes models. The remote replay sample is primary only.
+	if ( primary && actor.IsType( jkxMultiplayerPlayer::Type ) ) {
+		static_cast<jkxMultiplayerPlayer &>( actor ).InvalidateReplayBlade( );
+	}
+	jkxSaberMoveController *controller = HeldController( &actor );
+	if ( controller ) {
+		for ( int i = 0; i < 16; ++i ) {
+			if ( ResetHeldSample( controller->histories[ i ].frame, i, primary, secondary ) ) {
+				controller->ResetBladeSample( i );
+			}
+		}
+	}
+}
+
 void jkxSaberMoveController::Discontinuity( idEntity &entity ) {
 	if ( !entity.IsType( idActor::Type ) ) {
 		return;
@@ -2592,6 +2608,9 @@ void jkxSaberMoveController::Discontinuity( idEntity &entity ) {
 	if ( controller ) {
 		controller->UpdateSaberLock( actor, true );
 		controller->ClearBladeHistory( );
+	}
+	if ( actor.IsType( jkxMultiplayerPlayer::Type ) ) {
+		static_cast<jkxMultiplayerPlayer &>( actor ).InvalidateReplayBlade( );
 	}
 }
 

@@ -47,7 +47,7 @@ static void BindPlayerSabers( idPlayer &player, int first, int second, int color
 		gameLocal.Error( "Invalid Academy MP saber loadout %d", bits );
 		return;
 	}
-	BindSabersJK3( args, primary, secondary, hiltNames[ first ], hiltNames[ second ], bladeColors[ color ],
+	BindSabersJK3( player, primary, secondary, hiltNames[ first ], hiltNames[ second ], bladeColors[ color ],
 				   bladeColors[ otherColor ] );
 	args.SetInt( "mp_sabers", bits );
 	if ( d_predictionLog.GetBool( ) ) {

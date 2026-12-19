@@ -309,6 +309,7 @@ void jkxMultiplayerPlayer::SetupGameModelMP( bool forceReload, bool loadNow ) {
 		if ( preserve ) {
 			GetAnimator( )->CaptureModelPose( pose );
 		}
+		jkxSaberMoveController::InvalidateHeldPose( *this );
 		spawnArgs.Set( "model", name );
 		SetModel( name );
 		if ( preserve ) {

@@ -87,6 +87,7 @@ public:
 	static bool BeginSaberLock( idActor &a, idActor &b, jkx::saberMoveName_t cut );
 
 	static void ResolveContacts( );
+	static void InvalidateHeldPose( idActor &actor, bool primary = true, bool secondary = true );
 	static void Discontinuity( idEntity &entity );
 	static void ProbeVictims( idActor &actor, idActor &first, idActor &second );
 

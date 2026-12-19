@@ -2609,7 +2609,10 @@ bool jkxWeaponSaber::ReadReplayBlade( const idVec3 &modelOrigin, const idMat3 &m
 									  jkxSaberMoveController::replayBlade_t &sample ) {
 	idVec3 base;
 	idMat3 axis;
+	// A snapshot can change the loadout before UpdateHandMount binds it.
+	// Never seed replay with the previous primary hilt's socket.
 	if ( flight != FLIGHT_HELD || !bladeExtending || !actorAttack ||
+		 idStr::Icmp( spawnArgs.GetString( "sab_bound" ), owner->spawnArgs.GetString( "sab_primary" ) ) ||
 		 owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) != actorAttack ||
 		 !ReadBladeSocket( base, axis, &modelOrigin, &modelAxis ) ) {
 		return false;

@@ -22,8 +22,16 @@ inline bool ValidHilt( const idDict *def ) {
 	return model && model->ModelHandle( ) && !model->ModelHandle( )->IsDefaultModel( );
 }
 
-inline void BindSabersJK3( idDict &args, const idDict *primary, const idDict *secondary, const char *first,
+inline void BindSabersJK3( idPlayer &actor, const idDict *primary, const idDict *secondary, const char *first,
 						   const char *second, const char *primaryColor, const char *secondaryColor ) {
+	idDict &args = actor.spawnArgs;
+	// Two definitions can use the same hilt model with different sockets.
+	// Recoloring an unchanged pair leaves the old endpoints valid.
+	const bool primaryChanged	= idStr::Icmp( args.GetString( "sab_primary" ), first ) != 0;
+	const bool secondaryChanged = idStr::Icmp( args.GetString( "sab_secondary" ), second ) != 0;
+	if ( primaryChanged || secondaryChanged ) {
+		jkxSaberMoveController::InvalidateHeldPose( actor, primaryChanged, secondaryChanged );
+	}
 	args.Set( "sab_primary", first );
 	args.SetInt( "sab_maxChain", primary->GetInt( "maxChain" ) );
 	args.Set( "sab_secondary", second );

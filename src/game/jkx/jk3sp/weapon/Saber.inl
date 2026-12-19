@@ -41,7 +41,7 @@ static bool SetSaber( idPlayer &actor, const char *first, const char *second ) {
 	if ( !idStr::Icmp( primary->GetString( "saberStyle" ), "staff" ) ) {
 		args.SetInt( "sab_stylesKnown", SaberStylesKnown( args ) | ( 1 << 7 ) );
 	}
-	BindSabersJK3( args, primary, secondary, first, second, g_saber_color.GetString( ), g_saber2_color.GetString( ) );
+	BindSabersJK3( actor, primary, secondary, first, second, g_saber_color.GetString( ), g_saber2_color.GetString( ) );
 	return true;
 }
 
