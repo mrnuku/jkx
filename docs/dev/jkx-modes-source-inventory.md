@@ -1234,3 +1234,9 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 - **JK2SP, JK3SP** · Fire a breakable brush pain target before destruction · partial · `src/game/Misc.cpp:idDamagable::Damage` · `modes.siege-pain-trigger.sp.review1`. Nonlethal health loss activates named targets for the converter-supported shield links. General pain behavior scripts and debounce remain absent. [Prior evidence](#reverse-modes-siege-pain-trigger)
 - **JK3MP** · Fire a breakable brush pain target before destruction · partial · `src/game/jkx/jk3mp/SiegeBrush.cpp:jkxSiegeBrush::Pain` · `modes.siege-pain-trigger.mp.review2`. Pain checks player damage, wait and debounce before routing the named target. No general ICARUS pain behavior runs here. [Prior evidence](#reverse-modes-siege-pain-trigger)
+
+### Committed stance on respawn
+
+P0, modes.respawn.mp.1 and .3. Outcast 85f5846 ClientSpawn retains ps.fd, while the pending cycle lives outside that data. WP_ForcePowersUpdate caps the committed preference by offense. JKX 44bce91d9 remembered the stance only for Academy. [SpawnToPoint](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::SpawnToPoint") now restores Outcast's committed stance after bot grants. First spawn uses the configured default. Spectator, Speed and queue resets retain their existing owners. No snapshot change.
+
+Release compiled. Combat policy checks cover default, cap and queue reset. Deferred loopback check `--respawn` commits strong before death and expects strong with no pending cycle on the next life.

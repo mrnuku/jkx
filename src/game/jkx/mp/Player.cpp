@@ -434,6 +434,10 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 			spawnArgs.SetInt( key, 0 );
 		}
 	}
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+		// Read the actual loadout after the bot profile has supplied its ranks.
+		predicted.style = jkx::SpawnSaberStyleJK2MP( saberLevel, spawnArgs.GetInt( "saber_offense" ) );
+	}
 	idPlayer::SpawnToPoint( origin, angles );
 	if ( arenaLoadout && gameLocal.isServer && !spectating ) {
 		if ( gameLocal.gameType == GAME_CTF ) {
@@ -1629,6 +1633,9 @@ void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &ori
 			if ( loggedSaberStyle ) {
 				gameLocal.Printf( "JKX_STYLE_APPLY slot=%d time=%d style=%d\n", entityNumber, gameLocal.time,
 								  SaberStyle( ) );
+			} else {
+				gameLocal.Printf( "JKX_STYLE_SPAWN slot=%d life=%d style=%d queue=%d\n", entityNumber, predicted.life,
+								  SaberStyle( ), predicted.style.saberCycleQueue );
 			}
 			loggedSaberStyle = SaberStyle( );
 		}

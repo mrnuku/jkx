@@ -34,4 +34,12 @@ struct saberStyle_t {
 		Update( busy );
 	}
 };
+
+// ClientSpawn retains the Force data that owns the committed stance.
+// The pending cycle belongs to the old life and must not follow it.
+constexpr saberStyle_t SpawnSaberStyleJK2MP( int previous, int offense ) {
+	saberStyle_t style;
+	style.saberAnimLevel = SpawnSaberStyle( previous ? previous : style.saberAnimLevel, offense );
+	return style;
+}
 }

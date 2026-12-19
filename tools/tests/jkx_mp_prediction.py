@@ -2420,7 +2420,7 @@ def run(args):
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.respawn:
                 (game / "actions.cfg").write_text(
-                    "waitMsec 2000\necho PREDICT_START\n_impulse56\nwaitMsec 600\nkill\nwaitMsec 4500\n"
+                    "waitMsec 2000\necho PREDICT_START\n_impulse59\nwaitMsec 600\n_impulse56\nwaitMsec 600\nkill\nwaitMsec 4500\n"
                     "set in_presentationViewProbeAttack 1\nwaitMsec 350\nset in_presentationViewProbeAttack 0\n"
                     "waitMsec 2500\necho PREDICT_END\n")
             if args.reconnect and i != args.clients:
@@ -3623,13 +3623,18 @@ def run(args):
             return
         if args.respawn:
             for trace in (log, path):
+                data = trace.read_text(errors="replace")
                 rows = re.findall(r"JKX_MOVE client=0 life=(\d+) .*?energy=(\d+) speed=(\d+) .*?hp=(-?\d+)",
-                                  trace.read_text(errors="replace"))
+                                  data)
                 active = [int(life) for life, _, speed, hp in rows if int(speed) and int(hp) > 0]
                 if not active or not any(int(life) > active[0] and int(hp) > 0 and energy == "100" and speed == "0"
                                          for life, energy, speed, hp in rows):
                     raise RuntimeError(f"Missing respawn reset on {trace}")
-                print("Life after Speed and death", active[0], rows[-1])
+                if not re.search(r"JKX_STYLE slot=0 time=\d+ style=3 queue=0\b", data):
+                    raise RuntimeError(f"Strong style did not commit before death on {trace}")
+                if not re.search(rf"JKX_STYLE_SPAWN slot=0 life={rows[-1][0]} style=3 queue=0\b", data):
+                    raise RuntimeError(f"Strong style did not survive respawn on {trace}")
+                print("Life after Speed and death", active[0], rows[-1], "retained style 3")
             print("Respawn checks passed. Closing loopback.")
             return
         if args.push or args.pull:
