@@ -73,7 +73,8 @@ constexpr float DeadViewHeight( gameVariant_t variant, float standard ) {
 enum class playerPosture_t {
 	Free,
 	Down,
-	Rising
+	Rising,
+	Rolling
 };
 
 // Both retail PM_CheckDuck paths test the entire standing volume at rest.
@@ -89,11 +90,13 @@ constexpr bool CheckFloatingHull( gameVariant_t variant, bool spectatorMove, boo
 }
 
 constexpr bool PostureCrouches( playerPosture_t posture, bool requested ) {
-	return posture == playerPosture_t::Down || ( posture == playerPosture_t::Free && requested );
+	return posture == playerPosture_t::Down || posture == playerPosture_t::Rolling ||
+		   ( posture == playerPosture_t::Free && requested );
 }
 
 constexpr bool PostureLowersEyes( playerPosture_t posture, bool crouched ) {
-	return crouched || posture != playerPosture_t::Free;
+	// PMF_ROLLING lowers the hull but retains DEFAULT_VIEWHEIGHT.
+	return posture != playerPosture_t::Rolling && ( crouched || posture != playerPosture_t::Free );
 }
 
 constexpr bool SpecialKnockdownJK3( int remaining, bool superBreak, bool thrown ) {

@@ -15,6 +15,9 @@ inline playerPosture_t PlayerPosture( idPlayer &actor ) {
 			 static_cast<jkxMultiplayerPlayer &>( actor ).KnockedDown( ) ) {
 			return playerPosture_t::Down;
 		}
+		if ( gameLocal.time < actor.spawnArgs.GetInt( "roll_until" ) ) {
+			return playerPosture_t::Rolling;
+		}
 		return playerPosture_t::Free;
 	}
 	if ( variant == gameVariant_t::NONE || actor.IsInVehicle( ) ) {

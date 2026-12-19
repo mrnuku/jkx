@@ -27,6 +27,7 @@
 #include "Taunt.h"
 #include "Pickup.h"
 #include "Charge.h"
+#include "Roll.h"
 #include "MovementSpeed.h"
 #include "../weapon/SaberOffense.h"
 #include "../jk2mp/ForcePowers.h"
@@ -239,6 +240,10 @@ void jkx::predictionState_t::Read( const idBitMsgDelta &msg ) {
 	if ( jumpMove != jumpMove_t::None ) {
 		jumpMoveTime = msg.ReadLong( );
 		jumpLegsOnly = msg.ReadBits( 1 ) != 0;
+		// Consume the optional fields before discarding unknown identities.
+		if ( jumpMove > jumpMove_t::RollRight ) {
+			jumpMove = jumpMove_t::None;
+		}
 	}
 	speedUntil		= msg.ReadLong( );
 	speedCancelTime = msg.ReadLong( );
@@ -401,6 +406,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	directionHistory = jkx::movementDirHistory_t( );
 	stepMotion = NULL;
 	jumpPose = jkx::jumpPoseMP_t( );
+	spawnArgs.Delete( "roll_until" );
 	localSpeedJump = jkx::speedJumpJK2MP_t( );
 	if ( !gameLocal.isClient ) {
 		speedJump = jkx::speedJumpJK2MP_t( );
@@ -656,7 +662,7 @@ bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitM
 			const int			  life	= msg.ReadLong( );
 			const int			  start = msg.ReadLong( );
 			const jkx::jumpMove_t move	= static_cast<jkx::jumpMove_t>( msg.ReadByte( ) );
-			if ( start >= 0 && start <= time && move > jkx::jumpMove_t::None && move <= jkx::jumpMove_t::StopRight ) {
+			if ( start >= 0 && start <= time && move > jkx::jumpMove_t::None && move <= jkx::jumpMove_t::RollRight ) {
 				// A dismount can reach us before the run's last snapshot.
 				previousSpeedJump = speedJump;
 				speedJump		  = { life, start, move };
@@ -1196,6 +1202,16 @@ const char *jkxMultiplayerPlayer::JumpPose( int &start, bool &legsOnly, int &ble
 		jumpPose = jkx::jumpPoseMP_t( );
 		return NULL;
 	}
+	if ( jkx::InRollMP( predicted.jumpMove ) && gameLocal.time < spawnArgs.GetInt( "roll_until" ) ) {
+		jumpPose	   = jkx::jumpPoseMP_t( );
+		jumpPose.move  = predicted.jumpMove;
+		jumpPose.start = predicted.jumpMoveTime;
+		jumpPose.until = spawnArgs.GetInt( "roll_until" );
+		start		   = jumpPose.start;
+		legsOnly	   = false;
+		blend		   = 150;
+		return jkx::JumpClip( jumpPose.move );
+	}
 	const idPhysics_Player &physics = *static_cast<idPhysics_Player *>( GetPlayerPhysics( ) );
 	if ( physics.HasWalkableSupport( ) ) {
 		const bool	academy = GetGameTitle( ) == jkx::GAME_JK3;
@@ -1613,11 +1629,48 @@ void jkxMultiplayerPlayer::RejectFirstInput( const usercmd_t &cmd ) {
 	}
 }
 
+static bool SpinningSaberMP( const char *clip, bool academy );
+static bool SaberAttackMP( jkx::saberMoveName_t move, bool academy );
+
 void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd ) {
-	if ( gameLocal.isServer ) {
-		stepSupported = physics.HasWalkableSupport( );
-		stepVelocity  = physics.GetLinearVelocity( ) * -physics.GetGravityNormal( );
-		stepWater	  = physics.GetWaterLevel( );
+	stepSupported = physics.HasWalkableSupport( );
+	stepVelocity  = physics.GetLinearVelocity( ) * -physics.GetGravityNormal( );
+	stepWater	  = physics.GetWaterLevel( );
+	if ( !gameLocal.isClient || ( IsLocalClient( ) && gameLocal.isNewFrame ) ) {
+		rollGait_t &gait = rollGaits[ gameLocal.framenum % 256 ];
+		gait.frame		 = gameLocal.framenum;
+		gait.life		 = predicted.life;
+		const char *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
+		gait.running	 = !idStr::Icmp( legs, "BOTH_RUN1" ) || !idStr::Icmp( legs, "BOTH_RUN2" ) ||
+						   !idStr::Icmp( legs, "BOTH_RUNBACK1" ) || !idStr::Icmp( legs, "BOTH_RUNBACK2" );
+		if ( GetGameTitle( ) == jkx::GAME_JK3 ) {
+			gait.running = gait.running || !idStr::Icmp( legs, "BOTH_RUN_STAFF" ) ||
+						   !idStr::Icmp( legs, "BOTH_RUN_DUAL" ) || !idStr::Icmp( legs, "BOTH_RUNBACK_STAFF" ) ||
+						   !idStr::Icmp( legs, "BOTH_RUNBACK_DUAL" ) || !idStr::Icmp( legs, "BOTH_RUN1START" ) ||
+						   !idStr::Icmp( legs, "BOTH_RUN1STOP" ) || !idStr::Icmp( legs, "BOTH_RUNSTRAFE_LEFT1" ) ||
+						   !idStr::Icmp( legs, "BOTH_RUNSTRAFE_RIGHT1" );
+		} else {
+			gait.running = gait.running || !idStr::Icmp( legs, "BOTH_RUNAWAY1" );
+		}
+		gait.rolling	   = !idStr::Icmpn( legs, "BOTH_ROLL_", 10 );
+		const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
+		gait.busy		   = SpinningSaberMP( legs, academy ) ||
+							 jkx::SaberInSpecialAttack( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
+		gait.starting	   = false;
+		gait.paired		   = false;
+		gait.soulCal	   = 0;
+		if ( weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
+			const jkxSaberMoveController &moves = static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( );
+			gait.paired							= moves.Paired( ) || moves.LockWeaponUntil( ) > gameLocal.time;
+			if ( moves.StartTime( ) <= gameLocal.time && gameLocal.time < moves.EndTime( ) ) {
+				const jkx::saberMoveName_t move = moves.Current( );
+				gait.starting					= move >= jkx::LS_S_TL2BR && move <= jkx::LS_S_T2B;
+				gait.busy						= gait.busy || SaberAttackMP( move, academy );
+				if ( move == jkx::LS_STAFF_SOULCAL ) {
+					gait.soulCal = moves.EndTime( ) - gameLocal.time;
+				}
+			}
+		}
 	}
 	const bool academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
 	bool	   special = false;
@@ -2099,13 +2152,13 @@ void jkxMultiplayerPlayer::ReplayBladeContact( jkxMultiplayerPlayer &remote ) {
 	}
 }
 
-void jkxMultiplayerPlayer::CrashLandStep( const idPhysics_Player &physics, const idVec3 &origin ) {
+float jkxMultiplayerPlayer::LandingDelta( const idPhysics_Player &physics, const idVec3 &origin ) const {
 	// PM_GroundTrace only calls PM_CrashLand when the ground entity
 	// changes from NONE. Use the pre-move water depth until PM_SetWaterLevel.
 	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
 	if ( stepSupported || !physics.HasWalkableSupport( ) || stepWater == WATERLEVEL_HEAD ||
 		 ( academy && IsInVehicle( ) ) ) {
-		return;
+		return 0.0f;
 	}
 	// The sound threshold uses Raven's impact delta before Force protection.
 	// Q4 still owns the collision, velocity and fall damage.
@@ -2116,11 +2169,18 @@ void jkxMultiplayerPlayer::CrashLandStep( const idPhysics_Player &physics, const
 	const float c	 = -dist;
 	const float den	 = b * b - 4.0f * a * c;
 	if ( den < 0.0f || a == 0.0f ) {
-		return;
+		return 0.0f;
 	}
 	const float t		 = ( -b - idMath::Sqrt( den ) ) / ( 2.0f * a );
 	const float velocity = stepVelocity + t * acc;
-	const float delta	 = velocity * velocity * 0.0001f;
+	return velocity * velocity * 0.0001f;
+}
+
+void jkxMultiplayerPlayer::CrashLandStep( const idPhysics_Player &physics, float delta ) {
+	if ( delta <= 0.0f ) {
+		return;
+	}
+	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
 	// Multiplayer CheckGround takes the material from the first contact.
 	const idMaterial *material = physics.GetNumContacts( ) ? physics.GetContact( 0 ).material : NULL;
 	const int		  flags	   = material ? material->GetSurfaceFlags( ) : 0;
@@ -2147,11 +2207,21 @@ void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &ori
 	if ( gameLocal.isClient && health > 0 && !spectating ) {
 		directionHistory.Record( gameLocal.framenum, spawnArgs.GetInt( "movementDir" ) );
 	}
+	const float delta  = LandingDelta( physics, origin );
+	const bool	rolled = ( !gameLocal.isClient || IsLocalClient( ) ) && TryRoll( physics, cmd, delta );
 	if ( gameLocal.isServer && ( GetGameTitle( ) == jkx::GAME_JK2 || GetGameTitle( ) == jkx::GAME_JK3 ) ) {
 		if ( health <= 0 || spectating || noclip || gameLocal.mpGame.ArenaCampaignLocksPlayers( ) ) {
 			stepCycle = 0;
 		} else {
-			CrashLandStep( physics, origin );
+			if ( rolled ) {
+				stepCycle = 0;
+				StartSound( "snd_jump", SND_CHANNEL_VOICE, 0, true, NULL );
+				const char *cue =
+					GetGameTitle( ) == jkx::GAME_JK3 ? "jk3/anim/player/roll1" : "jk2/anim/0/player/roll1_0_0";
+				StartSoundShader( declManager->FindSound( cue, false ), SND_CHANNEL_BODY, 0, true, NULL );
+			} else {
+				CrashLandStep( physics, delta );
+			}
 			const waterLevel_t water  = physics.GetWaterLevel( );
 			const bool		   moving = cmd.forwardmove || cmd.rightmove;
 			if ( jkx::SplashMP( stepCycle, gameLocal.GetMSec( ), physics.HasWalkableSupport( ), moving,
@@ -2212,7 +2282,9 @@ void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &ori
 		predicted.jumping	= true;
 		CheckGroundJump( physics, origin );
 	} else if ( physics.HasWalkableSupport( ) ) {
-		predicted.jumpMove	 = jkx::jumpMove_t::None;
+		if ( !jkx::InRollMP( predicted.jumpMove ) ) {
+			predicted.jumpMove = jkx::jumpMove_t::None;
+		}
 		predicted.jumping	 = false;
 		predicted.levitating = false;
 	}
@@ -2382,6 +2454,10 @@ static bool SaberAttackMP( jkx::saberMoveName_t move, bool academy ) {
 
 void jkxMultiplayerPlayer::AdjustClientSpeed( float &speed, float &crouchSpeed ) {
 	if ( spectating || health <= 0 || noclip || IsInVehicle( ) ) {
+		spawnArgs.Delete( "roll_until" );
+		if ( jkx::InRollMP( predicted.jumpMove ) ) {
+			predicted.jumpMove = jkx::jumpMove_t::None;
+		}
 		return;
 	}
 	if ( gameLocal.isClient && IsLocalClient( ) && !gameLocal.isNewFrame ) {
@@ -2425,8 +2501,106 @@ void jkxMultiplayerPlayer::AdjustClientSpeed( float &speed, float &crouchSpeed )
 							move >= jkx::LS_T1_BR__R && move <= jkx::LS_T1_BL__L );
 		}
 	}
+	if ( UpdateRoll( movement ) ) {
+		// PM_WalkMove excludes active rolls from the lowered hull speed cap.
+		speed		= movement.speed;
+		crouchSpeed = movement.speed;
+		return;
+	}
 	speed		= running ? movement.speed : movement.speed * ( 64.0f / 127.0f );
 	crouchSpeed = movement.speed * 0.5f;
+}
+
+bool jkxMultiplayerPlayer::UpdateRoll( jkx::speedMP_t &movement ) {
+	const jkx::jumpMove_t move = predicted.jumpMove;
+	if ( !jkx::InRollMP( move ) ) {
+		if ( spawnArgs.FindKey( "roll_until" ) ) {
+			spawnArgs.Delete( "roll_until" );
+		}
+		return false;
+	}
+	const int elapsed	= gameLocal.time - predicted.jumpMoveTime;
+	const int remaining = JumpLegDuration( JumpMoveLengthMP( animator, move ) ) - elapsed;
+	if ( remaining <= 0 || elapsed < 0 || jkx::KnockedDown( predicted.hand ) || predicted.lifted ) {
+		predicted.jumpMove = jkx::jumpMove_t::None;
+		spawnArgs.Delete( "roll_until" );
+		jumpPose = jkx::jumpPoseMP_t( );
+		return false;
+	}
+	const int deadline = gameLocal.time + remaining;
+	if ( deadline != spawnArgs.GetInt( "roll_until" ) ) {
+		spawnArgs.SetInt( "roll_until", deadline );
+		spawnArgs.SetInt( "roll_direction", int( move ) - int( jkx::jumpMove_t::RollForward ) );
+	}
+	const jkx::rollCommandMP_t cmd = jkx::CmdForRollMP( movement.academy, move, remaining, movement.speed );
+	if ( cmd.force ) {
+		usercmd.forwardmove = cmd.forward;
+		usercmd.rightmove	= cmd.right;
+		usercmd.upmove		= 0;
+		movement.speed		= cmd.speed;
+	}
+	usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
+	return true;
+}
+
+bool jkxMultiplayerPlayer::TryRoll( const idPhysics_Player &physics, const usercmd_t &cmd, float delta ) {
+	if ( cmd.upmove >= 0 || ( !cmd.forwardmove && !cmd.rightmove ) || !physics.IsCrouching( ) ||
+		 !physics.HasWalkableSupport( ) || health <= 0 || spectating || noclip || IsInVehicle( ) ||
+		 gameLocal.mpGame.ArenaCampaignLocksPlayers( ) || jkx::InRollMP( predicted.jumpMove ) ||
+		 jkx::KnockedDown( predicted.hand ) || predicted.lifted ) {
+		return false;
+	}
+	const bool		academy = GetGameTitle( ) == jkx::GAME_JK3;
+	jkxWeaponSaber *saber =
+		weapon && weapon->IsType( jkxWeaponSaber::Type ) ? static_cast<jkxWeaponSaber *>( weapon ) : NULL;
+	const rollGait_t &gait = rollGaits[ gameLocal.framenum % 256 ];
+	if ( gait.frame != gameLocal.framenum || gait.life != predicted.life || gait.rolling || gait.paired ||
+		 !jkx::RollAllowedMP( academy, entityNumber, saber != NULL, GetCurrentWeapon( ) == 12, gait.busy, gait.starting,
+							  gait.soulCal ) ) {
+		return false;
+	}
+	if ( stepSupported ) {
+		if ( !( academy && gait.soulCal > 250 && gait.soulCal < 700 ) && !gait.running ) {
+			return false;
+		}
+	} else if ( jkx::RollImpactMP( delta, stepWater == WATERLEVEL_FEET, stepWater == WATERLEVEL_WAIST ) < 2.0f ||
+				( academy && predicted.hand != jkx::handExtend_t::None ) ) {
+		return false;
+	}
+	const jkx::jumpMove_t direction = jkx::RollForDirectionMP( cmd.forwardmove, cmd.rightmove );
+	const int			  duration	= JumpMoveLengthMP( animator, direction );
+	if ( duration <= 0 ) {
+		return false;
+	}
+	// PM_TryRoll traces a step above the feet against solid architecture only.
+	// Unlike SP, neither MP title requires support at the destination.
+	idBounds hull = physics.GetBounds( );
+	hull[ 1 ].z	  = hull[ 0 ].z + MovementHullHeight( true );
+	hull[ 0 ].z += 18.0f;
+	const idMat3 axis		  = idAngles( 0, viewAngles.yaw, 0 ).ToMat3( );
+	const idVec3 directions[] = { axis[ 0 ], -axis[ 0 ], axis[ 1 ], -axis[ 1 ] };
+	const int	 index		  = int( direction ) - int( jkx::jumpMove_t::RollForward );
+	const idVec3 end		  = physics.GetOrigin( ) + directions[ index ] * 64.0f;
+	trace_t		 trace;
+	gameLocal.TraceBounds( this, trace, physics.GetOrigin( ), end, hull, CONTENTS_SOLID, this );
+	if ( trace.fraction < 1.0f ) {
+		return false;
+	}
+	if ( saber && gameLocal.isNewFrame && saber->HeldMoves( ).Current( ) > jkx::LS_READY ) {
+		saber->StopSwing( );
+	}
+	StartJumpMove( direction );
+	predicted.jumpLegsOnly = false;
+	predicted.jumping	   = false;
+	predicted.levitating   = false;
+	spawnArgs.SetInt( "roll_direction", index );
+	spawnArgs.SetInt( "roll_until", gameLocal.time + JumpLegDuration( duration ) );
+	usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
+	if ( gameLocal.isNewFrame && d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_ROLL slot=%d time=%d landing=%d direction=%d duration=%d\n", entityNumber,
+						  gameLocal.time, int( !stepSupported ), index, JumpLegDuration( duration ) );
+	}
+	return true;
 }
 
 bool jkxMultiplayerPlayer::SaberBusy( ) const {

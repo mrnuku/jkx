@@ -326,9 +326,23 @@ def reconciliation(row, index, label):
                 and isinstance(entry["evidence"], str) and "#" in entry["evidence"], f"Missing {axis} evidence {label}")
         reference(entry["evidence"])
         results[axis] = entry["result"]
-    if "inactive" in row.get("status", {}).values():
+    inactive = {key for key, state in row.get("status", {}).items() if state == "inactive"}
+    if inactive and row.get("owner"):
+        # A live owner can implement one branch while another has no retail caller.
+        require({"implemented", "partial"} & set(row["status"].values()) and
+                results["callTree"] in {"matched", "adapted", "different"} and
+                results["behavior"] in {"matched", "partial", "different"} and
+                row.get("inactiveEvidence", {}).keys() == inactive, f"Missing inactive outcome review {label}")
+        for item in row["inactiveEvidence"].values():
+            require(item.keys() == {"callTree", "behavior", "evidence"} and
+                    all(isinstance(value, str) and value.strip() for value in item.values()),
+                    f"Invalid inactive outcome review {label}")
+            reference(item["evidence"])
+    elif inactive:
         require(results["callTree"] == "inactive" and results["behavior"] == "inactive",
                 f"Inactive outcomes need retail caller and behavior evidence {label}")
+    if not inactive or not row.get("owner"):
+        require("inactiveEvidence" not in row, f"Orphan inactive outcome review {label}")
     return results
 
 

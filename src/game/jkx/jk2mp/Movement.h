@@ -58,8 +58,19 @@ enum class jumpMove_t {
 	DismountLeft,
 	DismountRight,
 	StopLeft,
-	StopRight
+	StopRight,
+	// Append only. predictionState_t keeps the existing five-bit
+	// movement identity and original start time for rolls too.
+	RollForward,
+	RollBack,
+	RollLeft,
+	RollRight
 };
+static_assert( int( jumpMove_t::StopRight ) == 18 && int( jumpMove_t::RollRight ) < 32 );
+
+constexpr bool InRollMP( jumpMove_t move ) {
+	return move >= jumpMove_t::RollForward && move <= jumpMove_t::RollRight;
+}
 
 inline jumpMove_t GroundJump( int rank, int forward, int right, bool attack ) {
 	if ( rank < 1 ) {
@@ -112,6 +123,10 @@ inline jumpMove_t JumpForDirection( int rank, int forward, int right, bool later
 }
 
 inline const char *JumpClip( jumpMove_t move ) {
+	if ( InRollMP( move ) ) {
+		static const char *const rolls[] = { "BOTH_ROLL_F", "BOTH_ROLL_B", "BOTH_ROLL_L", "BOTH_ROLL_R" };
+		return rolls[ int( move ) - int( jumpMove_t::RollForward ) ];
+	}
 	if ( move >= jumpMove_t::Backflip && move <= jumpMove_t::StopRight ) {
 		static const char *const specials[] = {
 			"BOTH_FLIP_BACK1",		   "BOTH_WALL_FLIP_BACK1",	  "BOTH_WALL_FLIP_LEFT",	 "BOTH_WALL_FLIP_RIGHT",

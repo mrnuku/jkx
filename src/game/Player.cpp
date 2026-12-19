@@ -10936,6 +10936,10 @@ void idPlayer::CrashLand( const idVec3 &oldOrigin, const idVec3 &oldVelocity, bo
 
 	delta = vel + t * acc;
 	delta = delta * delta * 0.0001;
+	if ( landingRoll ) {
+		// Raven doubles crouched impact and divides a successful roll by three.
+		delta *= 2.0f / 3.0f;
+	}
 
 	// reduce falling damage if there is standing water
 	if ( waterLevel == WATERLEVEL_WAIST ) {
@@ -13655,6 +13659,7 @@ void idPlayer::Move( void ) {
 
 	if ( networkPlayer ) {
 		networkPlayer->EndMove( physicsObj, oldOrigin, moveInput );
+		landingRoll = networkPlayer->RolledOnLanding( );
 	}
 	if ( slowFall ) {
 		physicsObj.SetGravity( gravity );

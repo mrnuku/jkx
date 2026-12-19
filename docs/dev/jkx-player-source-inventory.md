@@ -2110,3 +2110,9 @@ Pinned Academy bg_pmove.c ends the function at the roll cap. OpenJK import 14cea
 ### Multiplayer traction
 
 The native Q4 hull solver and velocity integration remain in place. Both MP command paths exclude jump from ground and airborne horizontal scaling, use 10 ground acceleration and 1 air control, and combine wading and ground drag. Academy removes ground drag on a dry player support. Both Raven PM_CmdScale implementations exclude the jump axis, so holding jump must not reduce forward speed. A normal MP landing no longer starts the Q4 crouch slide. The native friction override, swimming controls and spectators retain their own paths. Compile fixtures exercise the dry and wet player support rule independently of the Q4 hull sweep.
+
+### Multiplayer rolls
+
+PM_TryRoll and BG_CmdForRoll in 85f5846 and d71d53e drive the MP admission, solid trace and direction windows. Preserve the Outcast client-zero veto and integer reductions. Academy applies direction even below the speed gate. Follow the pinned running pose test before OpenJK's additional speed threshold. The SoulCal window needs an active move producer to exercise it.
+
+BeginMove records gait by life and frame. EndMove checks landing impact before the step event. A successful roll owns both channels and the crouched hull with standing eyes. Four remaining values in the existing five-bit move field carry direction. UpdateRoll recomputes commands from the original start on replay. Native decision cases and two-client --roll probes cover these paths separately.

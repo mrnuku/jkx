@@ -477,7 +477,8 @@ void idPlayer::UpdateAnimState( ) {
 					animator.PlayAnim( channel, animation, gameLocal.time, blend );
 				}
 			} else if ( torsoChannel && torso == legs && legsAccepted ) {
-				animator.SyncAnimChannels( ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS, gameLocal.time, 100 );
+				animator.SyncAnimChannels( ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS, gameLocal.time,
+										   rolling && networkPlayer ? jumpBlend : 100 );
 				animator.CurrentAnim( channel )->AllowFrameCommands( false );
 			} else if ( ( legTransition && ( !torsoChannel || torso == legs ) ) ||
 						( torsoChannel && ( firing || thermalReady ) ) ) {
