@@ -343,8 +343,16 @@ def run(q4, skill, group):
                 assert len(hover) >= 2 and all(1000 <= end - t <= 3000 for t, end in hover)
                 assert all(end <= t for (_, end), (t, _) in zip(hover, hover[1:]))
                 assert "JK3_STRAFE actor=hunter" in section
-                height = re.search(r"testMission: name=hunter .*?origin=\(.*? .*? ([.\d]+)", section)
-                assert height and float(height[1]) > 920, height
+                # RT_Flying_MaintainHeight can send the officer back to the
+                # floor between heightChange deadlines. Check sustained lift
+                # during visible jet combat instead of a single final frame.
+                samples = re.findall(
+                    r"(\d+) hunter: move .*? legs BOTH_FORCEJUMP\w+ .*? enemy victim vis .*? at -?\d+ -?\d+ (-?\d+) yaw",
+                    section,
+                )
+                airborne = [(int(t), int(z)) for t, z in samples if int(z) > 920]
+                assert airborne and airborne[-1][0] - airborne[0][0] >= 500, airborne
+                print("airborne samples", len(airborne), "peak Z", max(z for _, z in airborne))
             else:
                 shots = list(map(int, re.findall(r"(\d+) hunter: attack rocket ", section)))
                 assert len(shots) == section.count("WEAPON_SHOT actor=hunter weapon=weapon_rocket ")
