@@ -1431,13 +1431,18 @@ void idSoundEmitterLocal::Update( int currentTime )
 	{
 		return;
 	}
-	if( soundWorld->listener.area == -1 )
-	{
-		// listener is outside the world
+	if ( soundSystemLocal.muted || soundWorld != soundSystemLocal.currentSoundWorld ) {
 		return;
 	}
-	if( soundSystemLocal.muted || soundWorld != soundSystemLocal.currentSoundWorld )
-	{
+	if ( soundWorld->listener.area == -1 ) {
+		// A cinematic camera can pass through solid geometry. Global dialogue
+		// needs no portal path, but still follows the normal fades and volume controls.
+		const int globalVoice = SSF_GLOBAL | SSF_IS_VO;
+		for ( int i = 0; i < channels.Num( ); ++i ) {
+			if ( ( channels[ i ]->parms.soundShaderFlags & globalVoice ) == globalVoice ) {
+				channels[ i ]->UpdateVolume( currentTime );
+			}
+		}
 		return;
 	}
 	float maxDistance = 0.0f;
