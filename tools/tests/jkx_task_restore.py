@@ -33,6 +33,25 @@ void restoreReplacement(entity actor) {
 void restoreDelayed(entity actor) {
     sys.println("RESTORE_TASK delayed_" + actor.getKey("name"));
 }
+void restoreDirectChild(entity receiver) {
+    sys.println("RESTORE_DIRECT start_" + receiver.getName());
+    sys.wait(4);
+    if (receiver == $player1) {
+        sys.println("RESTORE_DIRECT activator_child");
+    } else {
+        sys.println("RESTORE_DIRECT stale_child");
+    }
+}
+void restoreDirect(entity receiver) {
+    float child = thread restoreDirectChild(receiver);
+    receiver.setKey("direct_thread", "" + child);
+    sys.waitForThread(child);
+    if (receiver == $player1) {
+        sys.println("RESTORE_DIRECT activator_parent");
+    } else {
+        sys.println("RESTORE_DIRECT stale_parent");
+    }
+}
 void restoreOuter(entity actor) {
     float deadline = sys.getTime() + 2.4;
     sys.println("RESTORE_TASK outer_wait");
@@ -123,6 +142,19 @@ void verifyRestoreTasks() {
     $player1.jkxAffect("replaced", "restoreReplacement", "fixture:replace");
     entity removed = sys.getEntity("task_gone");
     removed.remove();
+    entity direct = sys.getEntity("task_direct");
+    entity activatorRunner = sys.getEntity("task_activator");
+    if (!direct || !activatorRunner) { return; }
+    float child = direct.getFloatKey("direct_thread");
+    if (!child || !$player1.getFloatKey("direct_thread")) { return; }
+    float deadline = sys.getTime() + 0.5;
+    direct.remove();
+    activatorRunner.remove();
+    sys.waitForThread(child);
+    if (sys.getTime() > deadline) { return; }
+    if (sys.getEntity("task_direct")) { return; }
+    if (sys.getEntity("task_activator")) { return; }
+    sys.println("RESTORE_DIRECT released");
     sys.wait(0.1);
     if (sys.getEntity("task_gone")) { sys.println("RESTORE_TASK stale_receiver"); }
     entity kept = sys.getEntity("task_keep");
@@ -159,8 +191,11 @@ def run(q4, title):
         'spawn func_mover name task_motion source_script_targetname motion solid 0 mins "-1 -1 -1" maxs "1 1 1" '
         'roff_mover 1 roff_0_frames 60 roff_0_interval 50',
         "spawn script_runner name task_gone source_script_targetname orphan function restoreDelayed delay 2 count 1",
+        "spawn script_runner name task_direct function restoreDirect",
+        "spawn script_runner name task_activator function restoreDirect run_on_activator 1",
         "spawn script_runner name task_delay function restoreDelayed delay 3 count 1", "wait 6",
         f"testMission call beginRestoreTasks configs/{script.name}", "trigger task_delay", "trigger task_gone",
+        "trigger task_direct", "trigger task_activator",
         "waitMsec 350",
         f"saveGame {label}", "wait 15", "testMission call markAfterSave", "wait 5",
         f"loadGame {label}", "wait 15", "testMission call verifyRestoreTasks", "waitMsec 3400",
@@ -183,6 +218,12 @@ def run(q4, title):
     events = re.findall(r"^RESTORE_TASK (\w+)", log, re.M)
     print(title, events)
     before, _, after = log.partition("RESTORE_TASK restored")
+    # Both runners disappear after reload. Only the player-owned continuation
+    # survives, and the unrelated observer must wake before the old timer.
+    direct = re.findall(r"^RESTORE_DIRECT (\w+)", after, re.M)
+    if (sorted(re.findall(r"^RESTORE_DIRECT (\w+)", before, re.M)) != ["start_player1", "start_task_direct"] or
+            direct != ["released", "activator_child", "activator_parent"]):
+        raise RuntimeError(f"{title} incorrect direct callback lifetime after restore: {direct}")
     media = re.findall(r"^RESTORE_MEDIA (\w+)", after, re.M)
     if (sorted(re.findall(r"^RESTORE_MEDIA (\w+)", before, re.M)) != ["roff_start", "voice_start"] or
             media[:1] != ["moving"] or sorted(media[1:]) != ["roff_done", "voice_done"]):
