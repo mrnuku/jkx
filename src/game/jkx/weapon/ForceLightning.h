@@ -1,4 +1,5 @@
 #pragma once
+#include "../force/Lightning.h"
 #include "../force/Powers.h"
 
 #include "../ai/Jedi.h"
@@ -156,19 +157,20 @@ inline void ShootNarrowLightning( idActor &caster, const idVec3 &forward ) {
 inline void ShootWideLightning( idActor &caster, const idVec3 &forward ) {
 	const idVec3 center = caster.GetPhysics( )->GetOrigin( ) - caster.GetPhysics( )->GetGravityNormal( ) * 24.0f;
 	const idVec3 hand	= LightningHand( caster );
-	const float	 radius = 512.0f;
 	idEntity	*targets[ MAX_GENTITIES ];
-	const int	 count =
-		gameLocal.EntitiesTouchingBounds( &caster, idBounds( center ).Expand( radius ), -1, targets, MAX_GENTITIES );
+	const int	 count = gameLocal.EntitiesTouchingBounds( &caster, idBounds( center ).Expand( lightningRadiusSP ), -1,
+														   targets, MAX_GENTITIES );
 	const pvsHandle_t pvs = gameLocal.pvs.SetupCurrentPVS( hand, PVS_ALL_PORTALS_OPEN );
 	for ( int i = 0; i < count; ++i ) {
 		idEntity *target = targets[ i ];
 		if ( target == &caster || !target->fl.takedamage || target->health <= 0 ) {
 			continue;
 		}
-		if ( target->IsType( idProjectile::Type ) && static_cast<idProjectile *>( target )->GetOwner( ) == &caster &&
-			 !target->spawnArgs.FindKey( "thermal_alt" ) ) {
-			continue;
+		if ( target->IsType( idProjectile::Type ) ) {
+			const bool owned = static_cast<idProjectile *>( target )->GetOwner( ) == &caster;
+			if ( !LightningProjectileTarget( owned, owned && target->spawnArgs.FindKey( "thermal_alt" ) ) ) {
+				continue;
+			}
 		}
 		const idBounds bounds	   = target->GetPhysics( )->GetAbsBounds( );
 		const float	   distance	   = bounds.ShortestDistance( center );
@@ -176,7 +178,7 @@ inline void ShootWideLightning( idActor &caster, const idVec3 &forward ) {
 		idVec3		   direction   = destination - center;
 		direction.Normalize( );
 		const float dot = direction * forward;
-		if ( distance >= radius || dot < 0.5f ) {
+		if ( !LightningTarget( distance, dot, lightningRadiusSP ) ) {
 			continue;
 		}
 		const idClipModel *clip	 = target->GetPhysics( )->GetClipModel( );

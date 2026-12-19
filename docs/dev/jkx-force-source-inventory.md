@@ -837,3 +837,13 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 - **JK2MP** · Scale team power range and payout by rank and recipients · missing. Cmd_ForceTeamPower_f and PerformImpulse both require JK3MP. The shared scaling helpers have no Outcast MP team-power caller despite retail ForceTeamHeal and ForceTeamForceReplenish. [Prior evidence](#reverse-force-team-power-scaling)
 - **JK3MP** · Scale team power range and payout by rank and recipients · implemented · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ForceTeamPower` · `force.team-power-scaling.mp.review1`. PerformImpulse reaches ForceTeamPower only on Academy MP. It counts eligible visible teammates within 256, 384 or 512 by rank before awarding 50, 33 or 25 for one, two or more recipients respectively. These match both retail team-power scale tables. [Prior evidence](#reverse-force-team-power-scaling)
+
+## Shared Lightning fan
+
+Raven's ForceShootLightning checks distance to the nearest point of the bounds and aim toward the center. Outcast 85f5846 and Academy d71d53e retain separate radii in SP and MP. OpenJK keeps these tests. JKX introduced MP range and projectile filters in e262cb790 and 9a5d68482. The SP and MP area passes now share [LightningTarget](../../src/game/jkx/force/Lightning.h "LightningTarget") and [LightningProjectileTarget](../../src/game/jkx/force/Lightning.h "LightningProjectileTarget"). The strict distance limits are 512 and 300 respectively. The cone includes 0.5. Both exclude the caster's projectiles except thermals. The SP positive range test rejects unordered inputs, which cannot describe a valid target.
+
+The callers still own PVS setup, thermal identification, trace order, damage and prediction authority. The narrow ray and activation clocks are unchanged. The extracted predicates have no side effects or dispatch changes, so dependent command, contact and lifecycle callers retain their reviewed scope.
+
+| Blocks | Variants | Compilation | Fixture | Live check |
+|---|---|---|---|---|
+| force.lightning.sp.2 and force.lightning.mp.2 | All four | Release linked | JK2CombatPolicyTest radius, cone and owner boundaries pending | Rank three fan and resource use pending |

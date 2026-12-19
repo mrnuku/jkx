@@ -2,6 +2,7 @@
 #include "../../Weapon.h"
 #include "../../ai/AI.h"
 #include "../gamesys/ForceBindings.h"
+#include "../force/Lightning.h"
 #include "../weapon/WeaponSaber.h"
 #include "../weapon/SaberEquipment.h"
 #include "../weapon/SaberBlade.h"
@@ -2795,8 +2796,8 @@ void jkxMultiplayerPlayer::ForceShootLightning( int rank ) {
 		return;
 	}
 	idEntity *targets[ MAX_GENTITIES ];
-	const int count =
-		gameLocal.EntitiesTouchingBounds( this, idBounds( origin ).Expand( 300 ), MASK_ALL, targets, MAX_GENTITIES );
+	const int count		  = gameLocal.EntitiesTouchingBounds( this, idBounds( origin ).Expand( jkx::lightningRadiusMP ),
+															  MASK_ALL, targets, MAX_GENTITIES );
 	const pvsHandle_t pvs = gameLocal.pvs.SetupCurrentPVS( origin );
 	for ( int i = 0; i < count; ++i ) {
 		idEntity &other = *targets[ i ];
@@ -2807,7 +2808,7 @@ void jkxMultiplayerPlayer::ForceShootLightning( int rank ) {
 		const idVec3	center = bounds.GetCenter( );
 		idVec3			dir	   = center - origin;
 		dir.Normalize( );
-		if ( !jkx::LightningTarget( bounds.ShortestDistance( origin ), dir * forward ) ||
+		if ( !jkx::LightningTarget( bounds.ShortestDistance( origin ), dir * forward, jkx::lightningRadiusMP ) ||
 			 !gameLocal.pvs.InCurrentPVS( pvs, center ) ) {
 			continue;
 		}
