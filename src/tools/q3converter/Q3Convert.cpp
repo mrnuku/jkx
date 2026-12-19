@@ -25788,6 +25788,68 @@ static bool ExportBotVoice( assetSet_t &assets, const idDict &entry, idStr &defs
 	return true;
 }
 
+// The Academy player menu scans skins with matching icons. Players may
+// choose families and alternate skins which have no bot personality.
+static bool ExportPlayerAppearances( const char *base, assetSet_t &assets, idStrList &models, idStrList &samples,
+									 idStrList &owned ) {
+	idList<assetReference_t> files;
+	if ( !assets.List( "models/players", ".skin", files, bspSettings_t( ), true ) ) {
+		return false;
+	}
+	idStr	  mappings = "entityDef jk3mp_appearances {\n";
+	idStr	  bodies;
+	idStr	  voices;
+	idStr	  shaders;
+	idStrList speakers;
+	for ( int i = 0; i < files.Num( ); ++i ) {
+		idStr path = files[ i ].name;
+		path.ToLower( );
+		path.StripLeadingOnce( "models/players/" );
+		const int slash = path.Find( '/' );
+		if ( slash <= 0 ) {
+			continue;
+		}
+		const idStr model = path.Left( slash );
+		idStr		part  = path.c_str( ) + slash + 1;
+		part.StripFileExtension( );
+		const idStr		 folder = "models/players/" + model + "/";
+		assetReference_t ref;
+		const bool		 modular = !model.Icmpn( "jedi_", 5 ) && assets.Find( folder + "playerchoice.txt", ref );
+		if ( modular ) {
+			if ( part != "model_default" ) {
+				continue;
+			}
+			part = "parts";
+		} else if ( !part.StripLeadingOnce( "model_" ) || !assets.Find( folder + "icon_" + part + ".jpg", ref ) ) {
+			continue;
+		}
+		if ( !idGameDirPolicy::IsPortableSegment( model ) || !idGameDirPolicy::IsPortableSegment( part ) ) {
+			return false;
+		}
+		const idStr stem = "mp3bot_" + model + "_" + part;
+		if ( models.FindIndex( stem ) >= 0 ) {
+			continue;
+		}
+		idDict entry;
+		entry.Set( "model", model );
+		entry.Set( "id", "human_" + model );
+		if ( !modular && !ExportBotBody( base, entry, bodies, models, part.c_str( ) ) ) {
+			return false;
+		}
+		const idStr declaration = ( modular ? model : stem ) + "_model";
+		mappings += va( "\"%s/%s\" \"%s\"\n", model.c_str( ), part.c_str( ), declaration.c_str( ) );
+		if ( speakers.FindIndex( model ) < 0 ) {
+			if ( !ExportBotVoice( assets, entry, voices, shaders, samples ) ) {
+				return false;
+			}
+			speakers.Append( model );
+		}
+	}
+	mappings += "}\n";
+	return PublishArenaDecl( "sound/jk3mp_players.sndshd", shaders, owned ) &&
+		   PublishArenaDecl( "def/jk3mp_players.def", mappings + bodies + voices, owned );
+}
+
 static bool ExportBotRoster( const char *base ) {
 	assetSet_t	 assets;
 	idList<byte> bytes;
@@ -25865,6 +25927,7 @@ static bool ExportBotRoster( const char *base ) {
 	roster += definitions;
 	idStrList owned;
 	if ( !names.Num( ) || lexer.HadError( ) ||
+		 ( academy && !ExportPlayerAppearances( base, assets, models, samples, owned ) ) ||
 		 !PublishArenaDecl( idStr( "sound/" ) + prefix + "_voices.sndshd", shaders, owned ) ||
 		 !PublishArenaDecl( idStr( "def/" ) + prefix + "_voices.def", voices, owned ) ||
 		 !PublishArenaDecl( idStr( "def/" ) + prefix + "_models.def", bodies, owned ) ||

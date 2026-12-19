@@ -63,11 +63,43 @@ def main():
     if set(re.findall(rf'entityDef "voice_player_bot_{prefix}([^"]+)"', definitions)) != set(names):
         raise ValueError("Missing voice profile")
     shaders = generated(sounds).read_text(encoding="ascii")
+    files = {models, output, voices, sounds}
+    extra = []
+    if academy:
+        players = Path("jkx/def/jk3mp_players.def")
+        player_sounds = Path("jkx/sound/jk3mp_players.sndshd")
+        declarations = generated(players).read_text(encoding="ascii")
+        bindings = re.findall(r'^"(\w+)/(\w+)" "(\w+)_model"$', declarations, re.M)
+        expected = {(family, skin) for family in ("alora2", "lando", "tavion")
+                    for skin in ("default", "red", "blue")}
+        expected.update({("cultist", "brown"), ("imperial", "commander"), ("imperial", "officer"),
+                         ("jedi", "j2"), ("reborn", "boss"), ("stormtrooper", "officer")})
+        parts = {"jedi_hf": 105, "jedi_hm": 200, "jedi_kdm": 105, "jedi_rm": 105, "jedi_tf": 280, "jedi_zf": 105}
+        expected.update((family, "parts") for family in parts)
+        if len(bindings) != len(expected) or {(family, skin) for family, skin, _ in bindings} != expected:
+            raise ValueError(f"Incomplete Academy player appearance inventory: {bindings}")
+        for family, skin, stem in bindings:
+            if f'entityDef "voice_player_bot_jk3_human_{family}"' not in declarations:
+                raise ValueError(f"Missing Academy player voice for {family}")
+            if skin == "parts":
+                model = runtime / f"jkx/def/jk3_character_{family}.def"
+                skins = runtime / f"jkx/skins/jk3/{family}.skin"
+                if (stem != family or f"model {stem}_model\n" not in model.read_text() or
+                        not (runtime / f"jkx/models/jk3/{stem}.md5mesh").is_file() or
+                        skins.read_text().count(f"skin jk3/{family}/") != parts[family] + 1):
+                    raise ValueError(f"Stage the converted Academy character library for {family} first")
+            elif stem != f"mp3bot_{family}_{skin}" or f"mesh models/jk3/{stem}.md5mesh\n" not in declarations:
+                raise ValueError(f"Incomplete Academy player mesh for {family}/{skin}")
+            else:
+                extra.append(stem)
+        shaders += generated(player_sounds).read_text(encoding="ascii")
+        files.update((players, player_sounds))
+        print(f"Verified {len(extra)} additional skins and {sum(parts.values())} Jedi combinations")
     waves = set(re.findall(rf"^sound/{title}/mpbot/[\w/.-]+\.wav$", shaders, re.M))
     if not waves or any(".." in Path(wave).parts for wave in waves):
         raise ValueError("Invalid voice inventory")
     print(f"Verified {len(waves)} distinct voice samples")
-    files = {models, output, voices, sounds, *(Path("jkx") / wave for wave in waves)}
+    files.update(Path("jkx") / wave for wave in waves)
     team_models = Path(f"jkx/def/{title}mp_team_models.def")
     teams = generated(team_models).read_text(encoding="ascii")
     expected = {stem.removesuffix("_default_mp").removesuffix("_default") + "_" + side
@@ -78,6 +110,7 @@ def main():
     if len(variants) != 2 * meshes or set(variants) != expected:
         raise ValueError(f"Incomplete {game_name} team bindings: {expected.symmetric_difference(variants)}")
     stems.extend(variants)
+    stems.extend(extra)
     files.add(team_models)
     bank = generated(f"jkx/models/{title}/{player}.q3anims").read_bytes()
     for stem in stems:

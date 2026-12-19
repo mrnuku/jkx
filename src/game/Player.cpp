@@ -2257,7 +2257,8 @@ void idPlayer::SetupWeaponEntity( void ) {
 }
 
 void idPlayer::ApplyCharacterSkin( ) {
-	skin = declManager->FindSkin( spawnArgs.GetString( "skin" ), false );
+	const char *name = spawnArgs.GetString( "skin" );
+	skin			 = *name ? declManager->FindSkin( name, false ) : NULL;
 	SetSkin( skin );
 	SetColor( spawnArgs.GetVector( "char_color", "255 255 255" ) / 255.0f );
 }
