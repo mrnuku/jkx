@@ -1330,13 +1330,14 @@ void idPhysics_Player::CheckDuck( void ) {
 		} else {
 			// stand up if possible
 			if ( current.movementFlags & PMF_DUCKED ) {
-				if ( tuckFeet ) {
-					bounds			 = clipModel->GetBounds( );
-					bounds[ 1 ][ 2 ] = idPlayer::MovementHullHeight( false );
+				if ( jkx::CheckStandingHull( gameLocal.GameVariant( ), tuckFeet ) ) {
+					bounds		  = clipModel->GetBounds( );
+					bounds[ 0 ].z = minZ;
+					bounds[ 1 ].z = idPlayer::MovementHullHeight( false );
 					// Raven PM_CheckDuck notes that clear headroom alone can be misleading just
-					// before landing. Untucking lowers the feet, so check the whole standing hull there.
+					// before landing. SP untucking lowers the feet. MP keeps the feet anchored.
 					idClipModel standingModel{ idTraceModel( bounds ) };
-					end = current.origin + heightChange * gravityNormal;
+					end = tuckFeet ? current.origin + heightChange * gravityNormal : current.origin;
 					if ( gameLocal.Contents( self, end, &standingModel, clipModel->GetAxis( ), clipMask, self ) == 0 ) {
 						current.origin = end;
 						current.movementFlags &= ~PMF_DUCKED;
