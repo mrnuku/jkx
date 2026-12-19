@@ -477,6 +477,12 @@ static_assert( !jkx::CanBoardDriverSeat( 0, true, 1, 1, true ) );
 #include "src/game/jkx/movement/Contacts.h"
 #include "src/game/jkx/sp/Commands.h"
 
+static_assert( jkx::AccelerationMP( false ) == 10.0f && jkx::AccelerationMP( true ) == 1.0f );
+static_assert( jkx::GroundDragMP( false, true, false, 6, 1 ) == 6 );
+static_assert( jkx::GroundDragMP( true, true, false, 6, 1 ) == 0 );
+static_assert( jkx::GroundDragMP( true, true, true, 6, 1 ) == 7 );
+static_assert( jkx::GroundDragMP( false, false, true, 6, 1 ) == 7 );
+
 static_assert( jkx::BotClip( jkx::gameVariant_t::JK2MP, true, false ) == jkx::botClip_t::Bot );
 static_assert( jkx::BotClip( jkx::gameVariant_t::JK3MP, true, false ) == jkx::botClip_t::Monster );
 static_assert( jkx::BotClip( jkx::gameVariant_t::JK2MP, false, false ) == jkx::botClip_t::None );

@@ -51,6 +51,10 @@ const int PMF_ALL_TIMES			= (PMF_TIME_WATERJUMP|PMF_TIME_LAND|PMF_TIME_KNOCKBACK
 
 int c_pmove = 0;
 
+static bool MultiplayerMovement( const idEntity *actor ) {
+	return gameLocal.isMultiplayer && actor && actor->GetGameTitle( ) != jkx::TITLE_UNSET;
+}
+
 float idPhysics_Player::Pm_Accelerate( void ) {
 	return gameLocal.IsMultiplayer() ? PM_ACCELERATE_MP : PM_ACCELERATE_SP;
 }
@@ -84,15 +88,15 @@ float idPhysics_Player::CmdScale( const usercmd_t &cmd, bool allowVertical ) con
 // openQ4 BEGIN
 	// ... but a swimmer standing on the bottom of a pool is still "walking", and dropping the
 	// vertical axis there is what stopped jump and crouch from raising and lowering the player.
-	if ( walking && !allowVertical ) {
-// openQ4 END
+	if ( !allowVertical && ( walking || ( current.movementType == PM_NORMAL && MultiplayerMovement( self ) ) ) ) {
+		// openQ4 END
 		upmove = 0;
 	} else {
 		upmove = cmd.upmove;
 	}
 
-	// Raven PM_CmdScale keeps diagonals at the strongest axis speed. MP leaves jump
-	// out of that calculation even in the air. Here only grounded input drops it.
+	// Both MP versions of PM_CmdScale leave jump out of the horizontal
+	// speed calculation, including while airborne.
 	max = abs( forwardmove );
 	if ( abs( rightmove ) > max ) {
 		max = abs( rightmove );
@@ -580,7 +584,12 @@ void idPhysics_Player::Friction( void ) {
 
 	speed = vel.Length();
 	if ( speed < 1.0f ) {
-		current.velocity.Zero();
+		if ( MultiplayerMovement( self ) && current.movementType == PM_NORMAL ) {
+			// Raven keeps the vertical component so the player can sink.
+			current.velocity = gravityNormal * ( current.velocity * gravityNormal );
+		} else {
+			current.velocity.Zero( );
+		}
 		return;
 	}
 
@@ -614,6 +623,13 @@ void idPhysics_Player::Friction( void ) {
 	// apply air friction
 	else {
 		drop += speed * PM_AIRFRICTION * frametime;
+	}
+
+	if ( MultiplayerMovement( self ) && current.movementType == PM_NORMAL && walking && waterLevel <= WATERLEVEL_FEET &&
+		 pm_frictionoverride.GetFloat( ) <= -1 ) {
+		drop =
+			jkx::GroundDragMP( self->GetGameTitle( ) == jkx::GAME_JK3, groundTrace.c.entityNum < MAX_CLIENTS,
+							   waterLevel != WATERLEVEL_NONE, drop, speed * PM_WATERFRICTION * waterLevel * frametime );
 	}
 
 	// scale the velocity
@@ -782,8 +798,8 @@ void idPhysics_Player::AirMove( void ) {
 	float		scale;
 
 	// if the player isnt pressing crouch and heading down then accumulate slide time
-	if ( command.upmove >= 0 && current.velocity * gravityNormal > 0 ) {	
-		current.crouchSlideTime = idMath::ClampInt( 0, 2000, current.crouchSlideTime + framemsec * 2 ); 
+	if ( !MultiplayerMovement( self ) && command.upmove >= 0 && current.velocity * gravityNormal > 0 ) {
+		current.crouchSlideTime = idMath::ClampInt( 0, 2000, current.crouchSlideTime + framemsec * 2 );
 	}
 
 	idPhysics_Player::Friction();
@@ -812,7 +828,8 @@ void idPhysics_Player::AirMove( void ) {
 	}
 
 	// not on ground, so little effect on velocity
-	idPhysics_Player::Accelerate( wishdir, wishspeed, campaign ? jkx::airAccelerate : Pm_AirAccelerate( ) );
+	const float air = MultiplayerMovement( self ) ? jkx::AccelerationMP( true ) : Pm_AirAccelerate( );
+	idPhysics_Player::Accelerate( wishdir, wishspeed, campaign ? jkx::airAccelerate : air );
 
 	// we may have a ground plane that is very steep, even
 	// though we don't have a groundentity
@@ -904,6 +921,8 @@ void idPhysics_Player::WalkMove( void ) {
 	bool fLowControl = ( ( current.movementFlags & PMF_TIME_KNOCKBACK ) || ( groundMaterial && groundMaterial->GetSurfaceFlags() & SURF_SLICK ) );
 	if ( self && !gameLocal.isMultiplayer && self->GetGameTitle( ) != jkx::TITLE_UNSET ) {
 		accelerate = fLowControl ? jkx::airAccelerate : jkx::groundAccelerate;
+	} else if ( MultiplayerMovement( self ) ) {
+		accelerate = jkx::AccelerationMP( fLowControl );
 	} else {
 		accelerate = fLowControl ? Pm_AirAccelerate( ) : Pm_Accelerate( );
 	}
@@ -1777,6 +1796,11 @@ idPhysics_Player::MovePlayer
 */
 void idPhysics_Player::MovePlayer( int msec ) {
 	moveContacts.numTouch = 0;
+	if ( MultiplayerMovement( self ) ) {
+		// Native crouch sliding otherwise bypasses the duck speed cap
+		// on touchdown, including from a corrected snapshot.
+		current.crouchSlideTime = 0;
+	}
 
 	// this counter lets us debug movement problems with a journal
 	// by setting a conditional breakpoint for the previous frame
