@@ -27,6 +27,8 @@ struct sunLight_t {
 };
 
 class sourceGridView_t;
+bool RecoverShaftSun( const bspView_t &bsp, const sourceGridView_t &grid, const bspModel_t &world,
+					  const float anchor[ 3 ], uint64_t &work, sunLight_t &out, idList<int> &shafts );
 bool RecoverGridSun( const sourceGridView_t &grid, const bspModel_t &world, const float anchor[ 3 ], uint64_t &work,
 					 sunLight_t &out );
 
