@@ -2,7 +2,7 @@
 static constexpr int firstAcademyBinding = JK2_SELECTABLE_FORCE_COUNT + 1;
 
 static int CampaignBinding( const idPlayer &player, const char *name ) {
-	const int shared = FindJK2ForceBinding( name );
+	const int shared = jkx::FindForceBinding( name, true );
 	if ( shared < 0 && jkx::AcademyForce( player ) ) {
 		for ( int i = 0; i < int( jkx::campaignPower_t::Count ); ++i ) {
 			if ( !idStr::Icmp( name, jkx::campaignPowers[ i ].name ) ) {

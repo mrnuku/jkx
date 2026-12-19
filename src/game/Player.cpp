@@ -137,16 +137,6 @@ const jk2ForceBinding_t JK2_FORCE_BINDINGS[] = {
 	{ "jump", "force_jump_level", -1, 0 },
 };
 
-
-static int FindJK2ForceBinding( const char *name ) {
-	for ( int i = 0; i < int( sizeof( JK2_FORCE_BINDINGS ) / sizeof( JK2_FORCE_BINDINGS[ 0 ] ) ); ++i ) {
-		if ( idStr::Icmp( name, JK2_FORCE_BINDINGS[ i ].name ) == 0 ) {
-			return i;
-		}
-	}
-	return -1;
-}
-
 static int GetForcePowerRegenDebounceTime( const idDict &args ) {
 	return args.GetInt( "force_regen_at" );
 }
