@@ -2100,3 +2100,9 @@ Prediction maps may override weapon bits and ammunition from their own title's p
 ### Scope prediction qualification
 
 At c9ed57b8a, the linked, packaged and installed game DLLs matched SHA-256 D959BF35B8685AF1C5F1E9DEA44C75CE5E6128CC9E8307F20F7B8941E1BAD01F. The muted Vulkan 720p loopbacks used the isolated prediction profiles. Outcast client and server both recorded two scoped releases on command frames 820 and 950. Each consumed six units and used BOTH_ATTACK4. Academy recorded one such shot at frame 700. At frame 830 the next command retained forward 127, cancelled charging, applied scoped speed and recorded a 1000 ms recovery with no extra shot. Baselines used 3084 and 3171 bits of 4096 respectively. No impaired-link or two-player claim is made for this scope test.
+
+### Multiplayer movement speed
+
+Both MP simulations reset to base speed for every command and apply Force and saber limits before the native movement step. Outcast truncates individual reductions to integers. Academy retains fractional values and limits strong transitions. BG_AdjustClientSpeed in 85f5846 and d71d53e starts from 250. Academy scales grounded backward running by 0.75, active Grip by 0.4, Speed by 1.7 and settled scope by 0.5. Both apply victim slowdown and distinguish backward attacks from spins. The previous ForceSpeedScale (38a6aae20) lacked the directional saber decisions. The new AdjustClientSpeed feeds both Q4 speed limits.
+
+Pinned Academy bg_pmove.c ends the function at the roll cap. OpenJK import 14cea156 already contains the two additional hilt multipliers retained by 260c59c2. This pass follows d71d53e. No live Siege class grant or body-drag state supplies g_active.c's base speed changes. Rage, dodge and throw recovery depend on those action producers. Original command replay during a newer saber move needs a separate admission sample.

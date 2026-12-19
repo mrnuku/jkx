@@ -13049,17 +13049,15 @@ void idPlayer::AdjustSpeed( void ) {
 		speed		= jkx::CampaignMoveSpeed( limit, running );
 	}
 
+	if ( IsType( jkxMultiplayerPlayer::GetClassType( ) ) ) {
+		static_cast<jkxMultiplayerPlayer *>( this )->AdjustClientSpeed( speed, crouchSpeed );
+	}
 	speed *= PowerUpModifier(PMOD_SPEED);
 
 	if ( influenceActive == INFLUENCE_LEVEL3 ) {
 		speed *= 0.33f;
 	}
 
-	if ( IsType( jkxMultiplayerPlayer::GetClassType( ) ) ) {
-		const float scale = static_cast<jkxMultiplayerPlayer *>( this )->ForceSpeedScale( );
-		speed *= scale;
-		crouchSpeed *= scale;
-	}
 	if ( IsJK2ForceWorld( ) && CanUseJK2Force( this ) && jkx::PlayerForceTimeScale( *this ) < 1.0f ) {
 		const float scale = jkx::PlayerForceTimeScale( *this );
 		speed /= scale;

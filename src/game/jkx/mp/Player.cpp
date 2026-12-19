@@ -27,6 +27,8 @@
 #include "Taunt.h"
 #include "Pickup.h"
 #include "Charge.h"
+#include "MovementSpeed.h"
+#include "../weapon/SaberOffense.h"
 #include "../jk2mp/ForcePowers.h"
 #include "../jk2mp/SeekerDrone.h"
 #include "../jk2mp/PortableShield.h"
@@ -2350,9 +2352,37 @@ void jkxMultiplayerPlayer::PredictImpulse( int impulse ) {
 	ApplyImpulseCommand( impulse );
 }
 
-float jkxMultiplayerPlayer::ForceSpeedScale( ) {
-	if ( spectating || health <= 0 || noclip ) {
-		return 1.0f;
+static bool SpinningSaberMP( const char *clip, bool academy ) {
+	if ( jkx::SpinningSaberAnim( clip ) ) {
+		return true;
+	}
+	if ( !academy || ( idStr::Icmpn( clip, "BOTH_T6_", 8 ) && idStr::Icmpn( clip, "BOTH_T7_", 8 ) ) ) {
+		return academy && !idStr::Icmp( clip, "BOTH_V7_BL_S7" );
+	}
+	static const char *const spins[] = {
+		"BOTH_T6_BR_TL", "BOTH_T6__R_TL", "BOTH_T6__R__L", "BOTH_T6__R_BL", "BOTH_T6_TR_TL", "BOTH_T6_TR__L",
+		"BOTH_T6_TR_BL", "BOTH_T6_T__TL", "BOTH_T6_T__BL", "BOTH_T6_TL_BR", "BOTH_T6__L_BR", "BOTH_T6__L__R",
+		"BOTH_T6_TL__R", "BOTH_T6_TL_TR", "BOTH_T6__L_TR", "BOTH_T6__L_T_", "BOTH_T6_BL_T_", "BOTH_T6_BR__L",
+		"BOTH_T6_BR_BL", "BOTH_T6_BL_BR", "BOTH_T6_BL__R", "BOTH_T6_BL_TR", "BOTH_T7_BR_TL", "BOTH_T7_BR__L",
+		"BOTH_T7_BR_BL", "BOTH_T7__R__L", "BOTH_T7__R_BL", "BOTH_T7_TR__L", "BOTH_T7_T___R", "BOTH_T7_TL_BR",
+		"BOTH_T7__L_BR", "BOTH_T7__L__R", "BOTH_T7_BL_BR", "BOTH_T7_BL__R", "BOTH_T7_BL_TR", "BOTH_T7_TL_TR",
+		"BOTH_T7_T__BR", "BOTH_T7__L_TR" };
+	for ( const char *spin : spins ) {
+		if ( !idStr::Icmp( clip, spin ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static bool SaberAttackMP( jkx::saberMoveName_t move, bool academy ) {
+	return ( move >= jkx::LS_A_TL2BR && move <= jkx::LS_A_FLIP_SLASH ) ||
+		   ( academy && jkx::SaberInSpecialJK3MP( move ) );
+}
+
+void jkxMultiplayerPlayer::AdjustClientSpeed( float &speed, float &crouchSpeed ) {
+	if ( spectating || health <= 0 || noclip || IsInVehicle( ) ) {
+		return;
 	}
 	if ( gameLocal.isClient && IsLocalClient( ) && !gameLocal.isNewFrame ) {
 		const impulse_t &pending = impulses[ gameLocal.framenum % 256 ];
@@ -2361,16 +2391,42 @@ float jkxMultiplayerPlayer::ForceSpeedScale( ) {
 			ApplyImpulseCommand( pending.value );
 		}
 	}
-	const bool gripped = predicted.grippedUntil > gameLocal.time;
-	if ( !jkx::SpeedActive( gameLocal.time, predicted.speedUntil ) ) {
-		return ( gripped ? 0.2f : 1.0f ) * ( scopeSlow ? 0.5f : 1.0f );
+	const bool				academy	 = GetGameTitle( ) == jkx::GAME_JK3;
+	const bool				backward = usercmd.forwardmove < 0;
+	const bool				running	 = ( usercmd.buttons & BUTTON_RUN ) != 0;
+	const idPhysics_Player &physics	 = *static_cast<idPhysics_Player *>( GetPlayerPhysics( ) );
+	const bool				grounded = physics.HasWalkableSupport( );
+	jkx::speedMP_t			movement{ academy };
+	if ( jkx::KnockedDown( predicted.hand ) ) {
+		movement.speed = 0.0f;
 	}
-	const int	rank  = idMath::ClampInt( 0, 3, ForceRank( "force_speed_level" ) );
-	const float scale = idMath::ClampFloat( 1.2f, 1.0f + rank * 0.25f, predicted.speedScale );
-	if ( !gameLocal.isClient || IsLocalClient( ) ) {
-		predicted.speedScale = GetPlayerPhysics( )->GetLinearVelocity( ).LengthFast( ) < 200 ? 1.0f : scale + 0.005f;
+	float scale = 1.0f;
+	if ( jkx::SpeedActive( gameLocal.time, predicted.speedUntil ) ) {
+		if ( academy ) {
+			scale = 1.7f;
+		} else {
+			const int rank = idMath::ClampInt( 0, 3, ForceRank( "force_speed_level" ) );
+			scale		   = idMath::ClampFloat( 1.2f, 1.0f + rank * 0.25f, predicted.speedScale );
+			if ( !gameLocal.isClient || IsLocalClient( ) ) {
+				predicted.speedScale =
+					grounded && physics.GetLinearVelocity( ).LengthFast( ) < 200 ? 1.0f : scale + 0.005f;
+			}
+		}
 	}
-	return ( gripped ? scale * 0.8f : scale ) * ( scopeSlow ? 0.5f : 1.0f );
+	movement.Force( backward && running && grounded, predicted.gripUntil > gameLocal.time, scale, scopeSlow,
+					predicted.grippedUntil > gameLocal.time );
+	if ( weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
+		const jkxSaberMoveController &moves = static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( );
+		// During command replay the renderer may already show a later attack.
+		if ( moves.StartTime( ) <= gameLocal.time && gameLocal.time < moves.EndTime( ) ) {
+			const jkx::saberMoveName_t move = moves.Current( );
+			const char				  *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
+			movement.Saber( SaberStyle( ), backward, SaberAttackMP( move, academy ), SpinningSaberMP( legs, academy ),
+							move >= jkx::LS_T1_BR__R && move <= jkx::LS_T1_BL__L );
+		}
+	}
+	speed		= running ? movement.speed : movement.speed * ( 64.0f / 127.0f );
+	crouchSpeed = movement.speed * 0.5f;
 }
 
 bool jkxMultiplayerPlayer::SaberBusy( ) const {

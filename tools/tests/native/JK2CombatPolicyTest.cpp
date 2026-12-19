@@ -805,6 +805,37 @@ static_assert( jkx::LimitDeploymentsJK3( 2, false ) );
 
 #include "src/game/jkx/mp/RocketLock.h"
 #include "src/game/jkx/mp/Charge.h"
+#include "src/game/jkx/mp/MovementSpeed.h"
+
+constexpr bool CheckClientSpeedMP( ) {
+	jkx::speedMP_t outcast{ false };
+	outcast.Force( true, true, 1.25f, true, false );
+	if ( outcast.speed != 312.0f ) {
+		return false;
+	}
+	outcast.Saber( 3, true, true, true, false );
+	if ( outcast.speed != 140.0f ) {
+		return false;
+	}
+	jkx::speedMP_t academy{ true };
+	academy.Force( true, true, 1.7f, false, false );
+	if ( academy.speed != 127.5f ) {
+		return false;
+	}
+	academy.Saber( 7, true, true, false, false );
+	if ( academy.speed != 127.5f * 0.6f ) {
+		return false;
+	}
+	jkx::speedMP_t strong{ true };
+	strong.Saber( 3, false, false, false, true );
+	jkx::speedMP_t spin{ true };
+	spin.Saber( 3, true, false, true, true );
+	jkx::speedMP_t gripped{ true };
+	gripped.Force( false, false, 1.7f, true, true );
+	return strong.speed == 150.0f && spin.speed == 75.0f && gripped.speed == 170.0f;
+}
+
+static_assert( CheckClientSpeedMP( ) );
 #include "src/game/jkx/jk2mp/Scope.h"
 #include "src/game/jkx/mp/SaberStyle.h"
 #include "src/game/jkx/mp/SaberVisibility.h"

@@ -44,7 +44,7 @@ PM_DropTimers N p.DropTimers Physics timers handled natively. Weapon and pose de
 PM_UpdateViewAngles N q.UpdateViewAngles Native input and view constraints.
 PM_AdjustAttackStates P m.ScopeZoom Scope and charge state adapted. Check all alternate input transformations.
 BG_CmdForRoll U - Check forced directional command windows.
-BG_AdjustClientSpeed P m.ForceSpeedScale Speed multiplier implemented. Carry, roll and class modifiers require review.
+BG_AdjustClientSpeed P m.AdjustClientSpeed Start from base speed with integer reductions for Force and directional saber attacks. Roll speed and additional mode restrictions remain under review.
 PmoveSingle P m.BeginMove BeginMove and EndMove wrap native movement. Retail event sequence only partly mapped.
 Pmove N p.MovePlayer Q4 command simulation replaces retail substep loop.
 [game/bg_slidemove.c]
