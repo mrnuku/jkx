@@ -66,21 +66,10 @@ static bool VehicleModels( assetSet_t &assets, const idDict &fields, idDict &see
 			output += "skeletal-skin " + root + "model.glm " + skeleton + " " + binding + " " + mesh + " actor-fill\n";
 			continue;
 		}
-		idDict clips;
-		if ( !ReadLibrary( mesh, clips ) ) {
-			return false;
-		}
 		output += "model " + mesh + " {\nmesh models/jk3/" + mesh + ".md5mesh\n";
-		const char *idle = fields.GetString( "type" );
-		const char *pose = !idStr::Icmp( idle, "VH_SPEEDER" ) ? "ROOT" : "BOTH_STAND1";
-		if ( !BindClip( output, "idle", clips.GetString( pose ) ) ) {
+		const char *pose = !idStr::Icmp( fields.GetString( "type" ), "VH_SPEEDER" ) ? "ROOT" : "BOTH_STAND1";
+		if ( !BindRigAnimations( assets, model, mesh, pose, false, seen, output ) ) {
 			return false;
-		}
-		for ( int j = 0; j < clips.GetNumKeyVals( ); ++j ) {
-			const idKeyValue *clip = clips.GetKeyVal( j );
-			if ( !BindClip( output, clip->GetKey( ), clip->GetValue( ) ) ) {
-				return false;
-			}
 		}
 		output += "}\n\n";
 	}

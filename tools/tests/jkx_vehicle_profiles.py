@@ -42,11 +42,63 @@ def check(data, report):
     print(f"{len(profiles)} profiles, {len(weapons)} weapons, {report.count('deferred ')} deferred")
 
 
+def check_frame_cues():
+    """Check staged declarations without invoking the converter or loading a map."""
+    game = RUNTIME / "jkx"
+    for title, leaf in (("jk2", "walker"), ("jk3", "vehicle_models")):
+        data = (game / f"def/{title}_{leaf}.def").read_text()
+        models = dict(re.findall(r"^model (\w+) \{\n((?:[^{}]|\{[^{}]*\})*)^\}", data, re.M))
+        atst = "legacy_atst_default" if title == "jk2" else "vehicle_atst_default"
+        for model in [atst] + (["vehicle_tauntaun_default", "vehicle_tauntaun_wild"] if title == "jk3" else []):
+            rig = "atst" if model == atst else "tauntaun"
+            bank = (game / f"sound/{title}_{rig}_frames.sndshd").read_text()
+            prefix = f"{title}/anim/chars/{rig}/"
+            cues = {}
+            for clip, block in re.findall(r'^anim (\w+) "[^"]+"\n\{\n([^}]+)\}', models[model], re.M):
+                assert clip not in cues
+                cues[clip] = sorted((int(frame), sound) for frame, sound in
+                                    re.findall(rf"^frame (\d+) sound_lower {prefix}(\w+)$", block, re.M))
+            if rig == "atst":
+                step = "fs_atst_0"
+                expected = {"BOTH_RUN1START": [(2, step), (9, step), (15, step)],
+                            "BOTH_TURN_LEFT1": [(2, step)], "BOTH_TURN_RIGHT1": [(2, step)],
+                            "BOTH_DEATH1": [(3, "atst_fall"), (45, "atst_crash2"), (50, "atst_crash1")]}
+                for gait in ("RUN", "WALK"):
+                    expected[f"BOTH_{gait}1"] = [(4, step), (23, step)]
+                    expected[f"BOTH_{gait}BACK1"] = [(16, step), (35, step)]
+            else:
+                step = "taun_step"
+                expected = {"BOTH_VT_TURBO": [(4, step)], "BOTH_RUNBACK1": [(9, step), (19, step)]}
+                for gait, left, right in (("RUN", 4, 14), ("WALK", 1, 17)):
+                    pose = "BOTH_VT_" + gait + "_FWD"
+                    expected[pose] = expected[f"BOTH_{gait}1"] = [(left, step), (right, step)]
+                    expected[pose + "_L"] = [(left, step)]
+                    expected[pose + "_R"] = [(right, step)]
+                expected["BOTH_VT_WALK_REV"] = expected["BOTH_WALKBACK1"] = [(1, step), (17, step)]
+            assert cues == expected, (model, cues)
+            for shader in {name for events in cues.values() for _, name in events}:
+                group = re.findall(rf"^{prefix}{shader}\n\{{([^}}]+)\}}", bank, re.M)
+                assert len(group) == 1, (model, shader)
+                samples = group[0].strip().splitlines()
+                assert len(set(samples)) == len(samples) == {"fs_atst_0": 4, "taun_step": 8}.get(shader, 1)
+                for sample in samples:
+                    with (game / sample).open("rb") as source:
+                        wave = source.read(44)
+                    assert wave[:4] == b"RIFF" and wave[34:36] == b"\x10\x00", sample
+            print(model, sum(map(len, cues.values())), "vehicle frame sounds")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--q4", type=Path, required=True)
-    parser.add_argument("--academy", type=Path, required=True)
+    parser.add_argument("--q4", type=Path)
+    parser.add_argument("--academy", type=Path)
+    parser.add_argument("--frame-cues", action="store_true", help="Check both installed SP vehicle sound banks")
     args = parser.parse_args()
+    if args.frame_cues:
+        check_frame_cues()
+        return
+    if not args.q4 or not args.academy:
+        parser.error("--q4 and --academy are required for native profile conversion")
     batch = PROFILE / "jkx/q3campaign"
     data = batch / "def/jk3_vehicle_data.def"
     report = batch / "jobs/vehicles.txt"

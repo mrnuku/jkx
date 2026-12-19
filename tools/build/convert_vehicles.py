@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import re
 
-from convert_yavin import (CONVERT, PROFILE, ROOT, RUNTIME, campaign_assets, native_run,
+from convert_yavin import (CONVERT, PROFILE, ROOT, RUNTIME, campaign_assets, native_campaign_batch, native_run,
                            promote_scene, publish_campaign, read_jobs, require_file)
 
 
@@ -34,14 +34,8 @@ def stage(base, run, outcast=False):
     installed = RUNTIME / "jkx"
 
     def walker_model():
-        key = "def/jk2_walker.def"
-        source = game / "q3campaign" / key
-        if source.exists() or (game / key).exists():
-            raise FileExistsError(key)
-        run("walker-model", ["+jkxQ3Convert", "walker-model", str(base), "+quit"])
-        (game / key).parent.mkdir(exist_ok=True)
-        source.replace(game / key)
-        return key
+        command = ["+jkxQ3Convert", "walker-model", str(base), "+quit"]
+        return native_campaign_batch(run, "walker-model", command, "jkxQ3Convert: campaign output def/jk2_walker.def")
 
     if receipt.exists():
         previous = json.loads(receipt.read_text())
@@ -49,13 +43,18 @@ def stage(base, run, outcast=False):
             if sha256((installed / key).read_bytes()).hexdigest() != digest:
                 raise ValueError(f"Modified vehicle output {key}")
         if outcast:
-            promote_scene(game, installed, [walker_model()], previous, receipt)
+            keys = walker_model()
         else:
             outputs = campaign_assets(base, run, "vehicles")
             if sorted(outputs) != ["def/jk3_vehicle_data.def", "jobs/vehicles.txt"]:
                 raise ValueError(outputs)
             (game / "jobs/vehicles.txt").replace(ROOT / ".tmp/jkx/vehicle-import.txt")
-            promote_scene(game, installed, ["def/jk3_vehicle_data.def"], previous, receipt)
+            keys = ["def/jk3_vehicle_data.def", *campaign_assets(base, run, "vehicle-models")]
+        for key in keys:
+            dest = installed / key
+            if (dest.exists() and key not in previous) or dest.resolve() != dest:
+                raise FileExistsError(dest)
+        promote_scene(game, installed, keys, previous, receipt)
         print("Verified", len(previous), "installed files")
         return
     if outcast:
@@ -67,8 +66,7 @@ def stage(base, run, outcast=False):
                        "actor-fill", "+quit"])
         keys = set()
         collect_mesh(game, installed, keys, mesh, stem, "jk2")
-        key = walker_model()
-        keys.add(key)
+        keys.update(walker_model())
     else:
         plan, = campaign_assets(base, run, "vehicle-plan")
         keys = set()
