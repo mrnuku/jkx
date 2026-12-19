@@ -2,6 +2,54 @@
 #include "../jk2mp/Movement.h"
 
 namespace jkx {
+// CG_G2PlayerAngles and BG_G2PlayerAngles fold the velocity angle
+// around 90 degrees. Only backward diagonals reverse the result.
+constexpr float MovementYawMP( float movementYaw, int direction ) {
+	float angle = movementYaw < 0.0f ? -movementYaw : movementYaw;
+	if ( angle > 90.0f ) {
+		angle = 180.0f - angle;
+	}
+	if ( angle > 60.0f ) {
+		angle = 60.0f;
+	}
+	return ( movementYaw < 0.0f ) != ( direction == 3 || direction == 5 ) ? -angle : angle;
+}
+
+// CG_SwingAngles uses a 40 degree tolerance in Outcast. Academy's
+// BG_SwingAngles passes zero, so it always uses the fast branch.
+constexpr float LegSwingStepMP( float distance, int frameTime, bool academy ) {
+	const float tolerance = academy ? 0.0f : 40.0f;
+	const float scale	  = distance < tolerance * 0.5f ? 0.5f : distance < tolerance ? 1.0f : 2.0f;
+	return frameTime * scale * ( academy ? 0.65f : 0.3f );
+}
+
+constexpr float MovementTorsoYawJK2MP( int direction ) {
+	const int offsets[] = { 0, 22, 45, -22, 0, 22, -45, -22 };
+	return direction >= 0 && direction < 8 ? offsets[ direction ] * 0.25f : 0.0f;
+}
+
+// Q4 forwards usercmds, not Raven's angles2[YAW]. Keep one direction
+// per backed-up command so a neutral replay never inherits a later turn.
+struct movementDirHistory_t {
+	static constexpr int capacity = 256; // MAX_USERCMD_BACKUP
+
+	struct sample_t {
+		int frame	  = -1;
+		int direction = 0;
+	};
+
+	sample_t samples[ capacity ]{ };
+
+	constexpr void Record( int frame, int direction ) {
+		samples[ frame & ( capacity - 1 ) ] = { frame, direction };
+	}
+
+	constexpr int Restore( int frame ) const {
+		const sample_t &sample = samples[ frame & ( capacity - 1 ) ];
+		return sample.frame == frame ? sample.direction : 0;
+	}
+};
+
 // CG_PlayerAnimEvents only recovers a crossed key within three samples of
 // either observed frame. On loop wrap it checks the tail of the old cycle.
 // CG_RunLerpFrame instead checks each forward crossing without that limit.

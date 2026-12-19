@@ -5,6 +5,7 @@
 #include "../bots/Bot.h"
 #include "../jkx/sp/MovementSpeed.h"
 #include "../jkx/movement/Movement.h"
+#include "../jkx/movement/Direction.h"
 #include "../jkx/movement/Posture.h"
 #include "../jkx/movement/JumpAttack.inl"
 
@@ -758,6 +759,17 @@ void idPhysics_Player::FlyMove( void ) {
 	idPhysics_Player::SlideMove( false, false, false, false );
 }
 
+static void SetMovementDir( idEntity *actor, const usercmd_t &cmd ) {
+	if ( !actor || actor->GetGameTitle( ) == jkx::TITLE_UNSET || !actor->IsType( idPlayer::Type ) ) {
+		return;
+	}
+	const int previous	= actor->spawnArgs.GetInt( "movementDir" );
+	const int direction = jkx::SetMovementDir( previous, cmd.forwardmove, cmd.rightmove );
+	if ( previous != direction ) {
+		actor->spawnArgs.SetInt( "movementDir", direction );
+	}
+}
+
 /*
 ===================
 idPhysics_Player::AirMove
@@ -777,6 +789,9 @@ void idPhysics_Player::AirMove( void ) {
 	idPhysics_Player::Friction();
 
 	scale = idPhysics_Player::CmdScale( command );
+	if ( current.movementType == PM_NORMAL ) {
+		SetMovementDir( self, command );
+	}
 
 	// project moves down to flat plane
 	viewForward -= (viewForward * gravityNormal) * gravityNormal;
@@ -848,6 +863,9 @@ void idPhysics_Player::WalkMove( void ) {
 	idPhysics_Player::Friction();
 
 	scale = idPhysics_Player::CmdScale( command );
+	if ( current.movementType == PM_NORMAL ) {
+		SetMovementDir( self, command );
+	}
 
 	// project moves down to flat plane
 	viewForward -= (viewForward * gravityNormal) * gravityNormal;

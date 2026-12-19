@@ -335,6 +335,7 @@ private:
 	// Authoritative liquid contacts have their own cadence. Q4's camera
 	// bob resets while zoomed or airborne and has user-adjustable rates.
 	int stepCycle = 0;
+	jkx::movementDirHistory_t directionHistory;
 	// Scratch between BeginMove and EndMove on the server only.
 	bool		 stepSupported = false;
 	float		 stepVelocity  = 0.0f;
