@@ -313,6 +313,20 @@ Use stable IDs from the [responsibility register](../../../tools/jkx/sourcemap/)
 
 ### Implementation checkpoints
 
+#### P0–P2 evidence through fd751f5ad
+
+Compared with 560819aa8, 43 variant outcomes moved to implemented. Outcast gained 14 SP and 7 MP outcomes. Academy gained 17 SP and 5 MP outcomes. These counts include source reconciliation of existing behavior. They do not measure newly written functions or live test coverage.
+
+| Batch | Confirmed in this pass | Remaining prerequisites and checks |
+|---|---|---|
+| P0 | [Campaign starts and travel](../jkx-systems-source-inventory.md#named-campaign-arrival), [MP grants](../jkx-systems-source-inventory.md#multiplayer-spawn-vitals) and [receiver save and recall](../jkx-mission-source-inventory.md#recalled-wait-duration) | Exercise a named start in a controlled map, verify dynamic parameter waits and detached tasks, and check bot slot reuse. Academy Siege grants need a selected class. |
+| P1 | Compatible six-family rigs, owner and observer swaps, [actor teardown](../jkx-presentation-source-inventory.md#actor-presentation-lifetime) and [spectator release](../jkx-player-source-inventory.md#spectator-height) | Check model swaps during active movement. MP roll hull recovery requires the roll command path. Replicated limb loss and non-player model overrides need their own entity state. |
+| P2 | Authored clip spans, [part-specific cues](../jkx-player-source-inventory.md#academy-channel-sounds), held SP channels and [timed grab restore](../jkx-player-source-inventory.md#timed-grab-restoration) | Check mid-grab reload, MP restart and override rules, alternate animation banks and actor voices. Academy MP grapples require paired attacker and victim state. |
+
+Academy MP NPC ownership is a shared dependency across the three batches. The Siege converter currently omits the Rancor spawner. Native Horde replicas carry animation channels but do not select a retail NPC class, rig, skin or saber pair per instance. Confirm authoritative creation and replica initialization before crediting NPC client storage, death timer cleanup, attachment binding or animation events. Player-slot bots do not exercise this path. Keep these outcomes in the denominator.
+
+#### Campaign acceptance
+
 - **Foundations** — implement each confirmed common prerequisite or document the blocking dependency, owner and required check. Blocked outcomes retain their weight.
 - **Player** — target at least 80% weighted implementation independently in each variant. Revisit deferred movement after campaign 11.
 - **Combat** — target at least 60% weighted implementation in the Combat subsystem per variant.
