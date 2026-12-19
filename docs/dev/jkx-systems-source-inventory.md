@@ -913,3 +913,9 @@ The campaign spawner now reads timing before admission and the map writer emits 
 ### Named campaign arrival qualification
 
 The earlier named arrival gap now has a live Outcast check. On module 172021737700, tools/tests/jkx_named_arrival.py used an isolated append-only point entity and a real Pit2 exit into Pit. The uppercase target matched the lowercase named start. Both the start and Kyle appeared at x=344, 32 units from the default. The fixture removed its temporary entity and arrival autosave. Neither installed arena changed. No Academy map with an authored named exit was exercised.
+
+### Unused multiplayer slot query
+
+This supersedes the earlier missing preflight assessment for systems.entity-occupancy. G_EntitiesFree scans already allocated slots from MAX_CLIENTS to level.num_entities for an unused slot. In 85f5846 and d71d53e it has a declaration and a definition, with no C/C++ caller or address reference. The Outcast VM assembly lists the public imports and procedure but never loads its address or calls it. OpenJK codemp 260c59c2 still has no caller.
+
+The active path from idEntity::Spawn to RegisterEntity reserves a native slot, assigns its generation and fails on exhaustion. This cannot stand in for the unused query, which neither grows the table nor allocates a slot. Retain the former native mapping as comparison evidence only. Both MP outcomes remain in the denominator with zero credit.
