@@ -1195,6 +1195,7 @@ public:
 	bool TrySaberGuard( const idVec3 &incoming, idVec3 &outgoing );
 	bool TrySaberMeleeParry( idActor &attacker, const idVec3 &start, const idVec3 &contact );
 	void StartUsePose( );
+	void SetTauntAnimJK2( bool victory );
 	void SetTauntAnimJK3( jkx::taunt_t taunt );
 	bool StartSaberAttackPose( int animation, int blendMsec = 0, bool fullBody = false, int previousAttack = 0 );
 	void StopSaberAttackPose( int animation );
@@ -1730,6 +1731,7 @@ private:
 	bool PlayScriptAnimation( const char *clip, bool torso, bool legs );
 	bool SetScriptAnimHold( bool torso, bool legs, int duration );
 	void UpdateScriptAnimation( );
+	void UpdateTauntJK2( );
 	void UpdateTauntJK3( );
 	void Event_GetArmor( );
 	void Event_SetViewEntity( const char *target );

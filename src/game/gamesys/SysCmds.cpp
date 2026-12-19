@@ -1638,6 +1638,16 @@ static void Cmd_Taunt_f( const idCmdArgs &args ) {
 		return;
 	}
 	const char		  *name	 = args.Argv( 0 );
+	const bool		   victory = !idStr::Icmp( name, "victory" );
+	if ( jkx::GameVariant( player->GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK2SP ) {
+		if ( victory || !idStr::Icmp( name, "taunt" ) ) {
+			player->SetTauntAnimJK2( victory );
+		}
+		return;
+	}
+	if ( victory ) {
+		return;
+	}
 	const jkx::taunt_t taunt = !idStr::Icmp( name, "bow" )		  ? jkx::TAUNT_BOW
 							   : !idStr::Icmp( name, "meditate" ) ? jkx::TAUNT_MEDITATE
 							   : !idStr::Icmp( name, "flourish" ) ? jkx::TAUNT_FLOURISH
@@ -7077,6 +7087,8 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "blinkline",				Cmd_BlinkDebugLine_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"blinks a debug line" );
 	cmdSystem->AddCommand( "listLines",				Cmd_ListDebugLines_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"lists all debug lines" );
 	jkxWeaponSaber::RegisterCommands( );
+	cmdSystem->AddCommand( "victory", Cmd_Taunt_f, CMD_FL_GAME,
+						   "play Outcast victory speech and extinguish the saber" );
 	cmdSystem->AddCommand( "taunt", Cmd_Taunt_f, CMD_FL_GAME, "taunt an opponent" );
 	cmdSystem->AddCommand( "bow", Cmd_Taunt_f, CMD_FL_GAME, "bow to an opponent" );
 	cmdSystem->AddCommand( "meditate", Cmd_Taunt_f, CMD_FL_GAME, "meditate" );

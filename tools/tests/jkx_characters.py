@@ -421,37 +421,49 @@ def live_voice_frames(q4):
     check_voice_frames(log)
 
 
-def live_gestures(q4):
+def live_gestures(q4, outcast=False):
     """Use console requests and real movement input. Inspect the live animator and campaign holds."""
-    label = "character-gestures"
-    commands = ["developer 1", "com_skipLoadingContinue 1", "com_showFPS 1", "com_showLightCount 1",
-                "set g_char_model jedi_tf", "set g_char_skin_head head_a1", "set g_char_skin_torso torso_a1",
-                "set g_char_skin_legs lower_a1", "g_fighting_style 2", "g_saber single_1", "g_saber2 none",
-                "devmap jk3/yavin1b", "waitMsec 9500", "god", "notarget", "give all", "pm_thirdPerson 1",
-                "testWeaponScope weapon_saber", "waitMsec 1800", "openq4_testInput 0"]
+    label = "character-outcast-gestures" if outcast else "character-gestures"
+    if outcast:
+        commands = ["developer 1", "com_skipLoadingContinue 1", "com_showFPS 1", "com_showLightCount 1",
+                    "devmap jk2/pit2", "waitMsec 2000", "god", "notarget", "pm_thirdPerson 1",
+                    "testWeaponScope weapon_saber", "waitMsec 1800", "openq4_testInput 0"]
+    else:
+        commands = ["developer 1", "com_skipLoadingContinue 1", "com_showFPS 1", "com_showLightCount 1",
+                    "set g_char_model jedi_tf", "set g_char_skin_head head_a1", "set g_char_skin_torso torso_a1",
+                    "set g_char_skin_legs lower_a1", "g_fighting_style 2", "g_saber single_1", "g_saber2 none",
+                    "devmap jk3/yavin1b", "waitMsec 9500", "god", "notarget", "give all", "pm_thirdPerson 1",
+                    "testWeaponScope weapon_saber", "waitMsec 1800", "openq4_testInput 0"]
     samples = []
 
     def sample(name, *actions):
         samples.append(name)
         commands.extend((f"echo GESTURE_{name}", *actions, "testMission player1"))
 
-    sample("READY")
-    sample("ENGAGE", "taunt", "waitMsec 170")
-    sample("BUSY", "bow", "waitMsec 140")
-    sample("EXPIRED", "waitMsec 1200")
-    sample("BOW", "bow", "waitMsec 160")
-    sample("ROOTED", "openq4_testInput 320 forward 127", "waitMsec 240")
-    sample("CANCEL", "openq4_testInput 70 crouch", "waitMsec 280", "openq4_testInput 0")
-    sample("MEDITATE", "waitMsec 550", "meditate", "waitMsec 1850")
-    sample("ENDING", "openq4_testInput 70 crouch", "waitMsec 145")
-    sample("RECOVER", "openq4_testInput 0", "waitMsec 750")
-    sample("FLOURISH", "flourish", "waitMsec 180")
-    sample("GLOAT", "waitMsec 1400", "gloat", "waitMsec 180")
-    sample("DUAL", "openq4_testInput 70 crouch", "waitMsec 750", "saber single_2 single_3",
-           "waitMsec 900", "taunt", "waitMsec 200")
-    sample("STAFF", "openq4_testInput 70 crouch", "waitMsec 750", "saber dual_1",
-           "waitMsec 900", "taunt", "waitMsec 200")
-    sample("DONE", "openq4_testInput 70 crouch", "waitMsec 750", "openq4_testInput 0")
+    if outcast:
+        sample("READY", "bow", "waitMsec 150")
+        sample("TAUNT", "taunt", "waitMsec 170")
+        sample("REPEAT", "taunt", "waitMsec 150")
+        sample("RECOVER", "waitMsec 6600")
+        sample("VICTORY", "victory", "waitMsec 250")
+    else:
+        sample("READY")
+        sample("ENGAGE", "taunt", "waitMsec 170")
+        sample("BUSY", "bow", "waitMsec 140")
+        sample("EXPIRED", "waitMsec 1200")
+        sample("BOW", "bow", "waitMsec 160")
+        sample("ROOTED", "openq4_testInput 320 forward 127", "waitMsec 240")
+        sample("CANCEL", "openq4_testInput 70 crouch", "waitMsec 280", "openq4_testInput 0")
+        sample("MEDITATE", "waitMsec 550", "meditate", "waitMsec 1850")
+        sample("ENDING", "openq4_testInput 70 crouch", "waitMsec 145")
+        sample("RECOVER", "openq4_testInput 0", "waitMsec 750")
+        sample("FLOURISH", "flourish", "waitMsec 180")
+        sample("GLOAT", "waitMsec 1400", "gloat", "waitMsec 180")
+        sample("DUAL", "openq4_testInput 70 crouch", "waitMsec 750", "saber single_2 single_3",
+               "waitMsec 900", "taunt", "waitMsec 200")
+        sample("STAFF", "openq4_testInput 70 crouch", "waitMsec 750", "saber dual_1",
+               "waitMsec 900", "taunt", "waitMsec 200")
+        sample("DONE", "openq4_testInput 70 crouch", "waitMsec 750", "openq4_testInput 0")
     commands += ["echo GESTURE_FINISHED", "quit"]
     cfg = PROFILE / "jkx/configs/check_character_gestures.cfg"
     cfg.parent.mkdir(parents=True, exist_ok=True)
@@ -476,6 +488,17 @@ def live_gestures(q4):
         assert pose and held, (name, chunk[-1200:])
         rows[name] = (*map(int, pose.groups()[:3]), pose[4], pose[5], *map(int, held.groups()))
         print(name, *rows[name])
+
+    if outcast:
+        now, start, end, legs, torso, upper, lower = rows["TAUNT"]
+        assert legs == torso == "BOTH_GESTURE1" and start <= now < end, rows
+        assert end - start == 6450 and upper == lower == start + 6500, rows
+        assert rows["REPEAT"][1:] == rows["TAUNT"][1:], rows
+        for name in ("READY", "RECOVER", "VICTORY"):
+            assert rows[name][5:] == (0, 0) and "BOTH_GESTURE1" not in rows[name][3:5], rows
+        assert "JKX_SABER_TOGGLE active=0" in chunks["VICTORY"], rows
+        assert "Missing Kyle victory line" not in log
+        return
 
     # The 20 Hz MD5 clips have one interval fewer than samples. An explicit
     # meditation hold outlives its clip and exits through a separate one-shot.
@@ -558,7 +581,13 @@ def main():
     parser.add_argument("--voice-frames", action="store_true", help="Check Jaden and Kyle frame cues on Yavin1b")
     parser.add_argument("--equipment", action="store_true", help="Swap Jaden families during a Yavin1b weapon change")
     parser.add_argument("--gestures", action="store_true", help="Exercise Academy taunt commands on Yavin1b")
+    parser.add_argument("--outcast-gestures", action="store_true", help="Exercise Outcast taunt and victory on Pit2")
     args = parser.parse_args()
+    if args.outcast_gestures:
+        if not args.q4 or args.equipment or args.cinematics or args.pixels or args.voice_frames or args.gestures:
+            parser.error("--outcast-gestures requires --q4 and a separate run")
+        live_gestures(args.q4, outcast=True)
+        return
     if args.gestures:
         if not args.q4 or args.equipment or args.cinematics or args.pixels or args.voice_frames:
             parser.error("--gestures requires --q4 and a separate run")

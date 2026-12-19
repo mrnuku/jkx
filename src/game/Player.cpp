@@ -14312,6 +14312,8 @@ void idPlayer::Think( void ) {
 	if ( IsJK2ForceWorld( ) ) {
 		if ( GetGameTitle( ) == jkx::GAME_JK3 && spawnArgs.FindKey( "anim_hold_legs_clip" ) ) {
 			UpdateTauntJK3( );
+		} else if ( GetGameTitle( ) == jkx::GAME_JK2 && spawnArgs.FindKey( "taunting" ) ) {
+			UpdateTauntJK2( );
 		}
 		jkxWeaponSaber::AdjustSaberAttackStates( *this );
 	}
@@ -19807,6 +19809,7 @@ void idPlayer::Event_SetArmor( float newArmor ) {
 #include "jkx/weapon/PlayerSaber.inl"
 
 #include "jkx/sp/script/PlayerEvents.inl"
+#include "jkx/jk2sp/Taunt.inl"
 #include "jkx/jk3sp/Taunt.inl"
 
 #include "jkx/sp/camera/PlayerViewControl.inl"

@@ -16880,8 +16880,8 @@ static bool BindJK2CinematicWalks( const char *base, idStr &definitions ) {
 	return true;
 }
 
-static void ExportJK2AnimationSounds( const char *base ) {
-	const idStr output = "sound/jk2_animation.sndshd";
+static void ExportJK2AnimationSounds( const char *base, bool victory ) {
+	const idStr output = victory ? "sound/jk2_victory.sndshd" : "sound/jk2_animation.sndshd";
 	assetSet_t	assets;
 	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ||
 		 !OpenSources( base, assets ) ) {
@@ -16890,14 +16890,23 @@ static void ExportJK2AnimationSounds( const char *base ) {
 	}
 	idDict			  banks;
 	idDict			  sources;
-	const char *const actors[] = { "kyle",	 "jan",	   "imperial", "stormtrooper", "luke",
-								   "tavion", "desann", "reborn",   "shadowtrooper" };
-	for ( const char *actor : actors ) {
-		idDict	   steps;
-		const bool armored = !idStr::Icmp( actor, "stormtrooper" ) || !idStr::Icmp( actor, "shadowtrooper" );
-		if ( !ReadJK2AnimationSounds( base, actor, armored ? "clank" : "boot", steps, &banks, &sources ) ) {
-			common->Warning( "jkxQ3Convert: cannot bind animation sounds for %s", actor );
+	if ( victory ) {
+		// G_Victory addresses Kyle's voice directly, outside animsounds.cfg.
+		idStr shader;
+		if ( !JK2AnimationSample( assets, "kyle", "sound/chars/kyle/misc/taunt1.wav", 0, 0, 0, shader, &banks,
+								  &sources ) ) {
 			return;
+		}
+	} else {
+		const char *const actors[] = { "kyle",	 "jan",	   "imperial", "stormtrooper", "luke",
+									   "tavion", "desann", "reborn",   "shadowtrooper" };
+		for ( const char *actor : actors ) {
+			idDict	   steps;
+			const bool armored = !idStr::Icmp( actor, "stormtrooper" ) || !idStr::Icmp( actor, "shadowtrooper" );
+			if ( !ReadJK2AnimationSounds( base, actor, armored ? "clank" : "boot", steps, &banks, &sources ) ) {
+				common->Warning( "jkxQ3Convert: cannot bind animation sounds for %s", actor );
+				return;
+			}
 		}
 	}
 	idStr declaration;
@@ -26692,7 +26701,11 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-anim-sounds" ) == 0 ) {
-		ExportJK2AnimationSounds( args.Argv( 2 ) );
+		ExportJK2AnimationSounds( args.Argv( 2 ), false );
+		return;
+	}
+	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 1 ), "jk2-victory" ) ) {
+		ExportJK2AnimationSounds( args.Argv( 2 ), true );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-npc-footsteps" ) == 0 ) {
@@ -27337,7 +27350,8 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		}
 		common->Printf( "jkxQ3Convert jk2-npc-footsteps <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-mp-splashes <retail base directory>\n" );
-		common->Printf( "jkxQ3Convert jk2-anim-sounds <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert jk2-anim-sounds <retail base directory>\njkxQ3Convert jk2-victory <retail base "
+						"directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-bacta <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-reticles <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-shield-pickups <retail base directory>\n" );
