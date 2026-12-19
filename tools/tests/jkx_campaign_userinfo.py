@@ -18,8 +18,8 @@ def run(q4, title):
                 "waitMsec 9500" if academy else "waitMsec 1500", "god", "notarget"]
     expected = {}
 
-    def sample(name, health):
-        expected[name] = (health, 17 if academy else 0)
+    def sample(name, health, armor=17 if academy else 0):
+        expected[name] = (health, armor)
         commands.extend([f"echo HEALTH_{name}", "testMission player1", f"echo END_{name}"])
 
     sample("start", 17)
@@ -37,6 +37,13 @@ def run(q4, title):
     sample("saved_cap", 63)
     commands += ["set handicap 101", "wait 10", "give health", "wait 10"]
     sample("invalid_high", 100)
+    if academy:
+        # Reuse the process and change the cap before each new world. A
+        # previous campaign's current health and shields must not travel.
+        commands += ["set handicap 38", "devmap jk2/pit", "waitMsec 1500", "god", "notarget"]
+        sample("outcast", 38, 0)
+        commands += ["set handicap 72", "devmap jk3/yavin1b", "waitMsec 9500", "god", "notarget"]
+        sample("academy", 72, 72)
     commands += ["quit"]
     config.mkdir(parents=True, exist_ok=True)
     with cfg.open("x", encoding="ascii") as output:
