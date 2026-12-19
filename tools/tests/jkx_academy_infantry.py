@@ -85,7 +85,10 @@ def run(q4, skill, group):
         if role == "tuskensniper":
             flags = "spawnflags 2"  # SPF_NO_HIDE isolates the opening warning sequence
         duration = 13000 if role == "tuskensniper" else 5000
-        if role == "rockettrooper2":
+        if group == "rocket":
+            # Both troopers can spend 8.5 s identifying a stationary target
+            # before attackDelay. Leave time to observe two officer hover
+            # decisions or the ground trooper's guided rocket sequence.
             duration = 16000
         commands += [f"echo BEGIN_{role}_{gap}",
                      'spawn rosh_penin_noforce name victim team 0 ignore_enemies 1 health 500 origin "600 -4643 905" angle 180 passive 1 neverDormant 1',
