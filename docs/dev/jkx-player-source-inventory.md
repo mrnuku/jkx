@@ -2120,3 +2120,7 @@ BeginMove records gait by life and frame. EndMove checks landing impact before t
 ### Saber speed replay
 
 ReadHeldMove supplies the validated interval before the newer presentation pose can suppress an older confirmed move (c523ff8e2). ReplaySaberSpeedMP uses server timing first and discards acknowledged, rejected or expired predictions. This adapts BG_AdjustClientSpeed to Q4 replay without extending the snapshot or restarting an animation. Both MP titles preserve the pinned reductions. The additional OpenJK hilt scaling is outside d71d53e. CheckSaberSpeedReplayMP covers the interval boundaries and corrections.
+
+### Flip contact authority
+
+Only Outcast MP queues player contacts during the wall flip. Its server consumes and clears the victim after physics, using the final velocity for damage and push. Academy retains ClientThink_real but all three forceKickFlip writes in PM_CheckJump are commented out in d71d53e and OpenJK. No victim can enter the impact branch. The previous direct invocation used launch velocity (d4b749db9, 6ba1c12a9). CheckJump now lets the JK2MP launch feed AirMove. EndMove consumes an idEntityPtr on the server only. No victim reference crosses the network. The --kick probe compares launch and post-move velocities and distinguishes the two retail rules.
