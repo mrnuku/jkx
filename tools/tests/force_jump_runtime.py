@@ -38,8 +38,13 @@ def run(q4):
             x = 846 if name == "shelf_early" else 850
             commands.append(f'spawn func_static name jump_step angle 0 origin "{x} -1220 {base}" mins "-26 -180 -40" maxs "200 180 8" solid 1')
         commands.extend(["waitMsec 600", "testMission player1"])
+        if name == "zoom":
+            functions.append('void reportJumpScope() { sys.println("JUMP_SCOPE=" + $player1.getIntKey("disruptor_zoom")); }')
+            commands.append("testMission call reportJumpScope")
         for duration, controls in inputs:
             commands.extend([f"openq4_testInput {duration + 30} {controls}", f"waitMsec {duration}", "testMission player1"])
+            if name == "zoom":
+                commands.append("testMission call reportJumpScope")
         if name in ("left", "acro"):
             commands.append(f'screenshot "screenshots/force_jump_{name}.png"')
         if break_wall:
@@ -78,7 +83,7 @@ def run(q4):
     case("empty", [(320, "jump left 127")], energy=0)
     case("busy", [(55, "jump attack"), (300, "jump right 127 attack")], "BOTH_FLIP_R",
          equipment=["testWeaponScope weapon_e11", "waitMsec 500"])
-    case("zoom", [(60, "jump"), (300, "jump right 127")], equipment=[
+    case("zoom", [(60, "jump"), (300, "jump right 127")], "BOTH_FLIP_R", equipment=[
         "testWeaponScope weapon_disruptor", "waitMsec 500", "openq4_testInput 100 zoom", "waitMsec 220"])
     case("first", [(320, "jump left 127")], view=0, equipment=["testWeaponScope weapon_bryar", "waitMsec 600"])
     for name, equipment in (("saber", ["testWeaponScope weapon_saber", "waitMsec 700"]), ("holstered", ["openq4_testInput 32 impulse 2", "waitMsec 600"]),
@@ -116,7 +121,9 @@ def run(q4):
               "legs", list(dict.fromkeys(l for l, t in poses)), "last", poses[-1])
         if clip and not any(l.startswith(clip) for l, t in poses):
             errors.append(name)
-        if name in ("first", "zoom", "empty", "release") and any("FLIP" in l for l, t in poses):
+        if name == "zoom" and re.findall(r"JUMP_SCOPE=([01])", segment) != ["1", "0", "0"]:
+            errors.append("Disruptor did not leave the active scope on jump")
+        if name in ("first", "empty", "release") and any("FLIP" in l for l, t in poses):
             errors.append(name + " unexpectedly flipped")
         if name == "busy" and not any(l == "BOTH_FLIP_R" and t == "BOTH_ATTACK3" for l, t in poses):
             errors.append("busy weapon lost firing pose")

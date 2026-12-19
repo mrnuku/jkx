@@ -2072,3 +2072,7 @@ Script locks and hostile holds suppress living campaign controls before zoom or 
 ### Multiplayer scoped commands
 
 Outcast clears translation and positive up while charging. Academy permits movement, cancels the scoped charge, applies the first command against the 1000 ms recovery and halves speed strictly after scope lock. Replay keys admission by player life and command frame. PmoveSingle, BG_AdjustClientSpeed, PM_AdjustAttackStates and PM_Weapon establish this order. JK2MP bg_pmove.c 4293–4318 and JK3MP 10102–10175 differ at motion during charge. The old 7d34fdc76 move-to-unzoom rule conflated them. No wire fields changed. Check the second release at 5250 ms with the two prediction scope fixtures. Class and roll speed remain separate work.
+
+### Campaign disruptor movement
+
+Both SP titles unzoom before input locks on jump or standing translation without use. Crouch and use can retain a scope. Only a fresh alternate edge while stationary or crouched starts zoom. Leaving scope releases a charged shot. Raven ClientThink_real, PM_AdjustAttackStates and PM_DoChargedWeapons agree in both SP releases and OpenJK. This replaces the maintained jump case's expectation of a suppressed right flip. The updated case samples scope state before jumping and after both input changes. MP still owns cancellation through ScopeZoom.

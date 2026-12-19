@@ -14323,6 +14323,11 @@ void idPlayer::Think( void ) {
 	usercmd.buttons &= ~buttonMask;
 	ApplyWeaponWheelInputMask();
 	ApplyTestInput();
+	if ( IsJK2ForceWorld( ) && spawnArgs.GetBool( "disruptor_zoom" ) &&
+		 jkx::DisruptorUnzoomSP( usercmd.forwardmove || usercmd.rightmove, usercmd.upmove,
+								 ( usercmd.buttons & BUTTON_USE ) != 0 ) ) {
+		spawnArgs.SetBool( "disruptor_zoom", false );
+	}
 	const jkx::campaignControl_t control = IsJK2ForceWorld( ) ? CampaignControl( *this ) : jkx::campaignControl_t{ };
 	if ( IsJK2ForceWorld( ) && !control.Locked( ) ) {
 		if ( GetGameTitle( ) == jkx::GAME_JK3 && spawnArgs.FindKey( "anim_hold_legs_clip" ) ) {
@@ -14461,7 +14466,11 @@ void idPlayer::Think( void ) {
 		}
 		usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
 	}
-	if ( disruptorZoom && ( usercmd.buttons & BUTTON_ZOOM ) != 0 && ( oldButtons & BUTTON_ZOOM ) == 0 ) {
+	// The scoped primary is an alternate shot in Raven's previous firing flags.
+	const bool altFiring = ( oldButtons & BUTTON_ZOOM ) || ( zoomed && ( oldButtons & BUTTON_ATTACK ) );
+	if ( disruptorZoom && currentWeapon == idealWeapon &&
+		 jkx::DisruptorToggleSP( usercmd.forwardmove || usercmd.rightmove, usercmd.upmove,
+								 ( usercmd.buttons & BUTTON_ZOOM ) != 0, altFiring ) ) {
 		spawnArgs.SetBool( "disruptor_zoom", !spawnArgs.GetBool( "disruptor_zoom" ) );
 		spawnArgs.SetFloat( "optics_fov", Min( 80.0f, DefaultFov( ) ) );
 		spawnArgs.SetBool( "goggles_active", false );
@@ -14483,6 +14492,10 @@ void idPlayer::Think( void ) {
 			usercmd, currentWeapon == idealWeapon && CanZoom( ), zoomFov );
 	}
 	if ( zoom != zoomed ) {
+		// Native zoom events supply their own sound only for weapons with a zoom GUI.
+		if ( disruptorZoom && weaponViewModel && !weapon->GetZoomGui( ) ) {
+			weaponViewModel->StartSound( zoom ? "snd_zoomin" : "snd_zoomout", SND_CHANNEL_ANY, 0, false, NULL );
+		}
 		if ( zoom ) {
 			ProcessEvent ( &EV_Player_ZoomIn );
 		} else {
