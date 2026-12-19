@@ -2068,3 +2068,7 @@ Both support passes test native hull contents. Campaigns clear support immediate
 ### Campaign command locks
 
 Script locks and hostile holds suppress living campaign controls before zoom or attack. A held player turns toward the saved caster. Camera ownership, respawn, menu input and external velocity remain independent. Only Academy accepts contact Drain. Raven ClientThink_real (85f5846 and d71d53e), WP_ForcePowerRun and PM_AdjustAnglesToGripper agree with the OpenJK branches. The prior grip mask in Move (2e4d86aaa) ran after weapon consumption. Both titles now use actor origins and a one-second look reference, resolved by spawn ID. Movement-only restrictions continue to leave weapon input intact. CheckCampaignControl covers lock expiry, simultaneous holds, inactive modes and death at compile time. Live interruptions remain in the batch.
+
+### Multiplayer scoped commands
+
+Outcast clears translation and positive up while charging. Academy permits movement, cancels the scoped charge, applies the first command against the 1000 ms recovery and halves speed strictly after scope lock. Replay keys admission by player life and command frame. PmoveSingle, BG_AdjustClientSpeed, PM_AdjustAttackStates and PM_Weapon establish this order. JK2MP bg_pmove.c 4293–4318 and JK3MP 10102–10175 differ at motion during charge. The old 7d34fdc76 move-to-unzoom rule conflated them. No wire fields changed. Check the second release at 5250 ms with the two prediction scope fixtures. Class and roll speed remain separate work.

@@ -2237,6 +2237,23 @@ static bool CheckGalakSaberDamage( ) {
 }
 
 static bool CheckWeaponCharge( ) {
+	const jkx::disruptorCommand_t held	 = jkx::DisruptorCommandMP( false, true, true, true, 127 );
+	const jkx::disruptorCommand_t crouch = jkx::DisruptorCommandMP( false, true, true, true, -127 );
+	const jkx::disruptorCommand_t cancel = jkx::DisruptorCommandMP( true, true, true, true, -127 );
+	const jkx::disruptorCommand_t jump	 = jkx::DisruptorCommandMP( true, true, false, false, 127 );
+	if ( !held.stop || !held.clearUp || held.cancel || held.unzoom || !crouch.stop || crouch.clearUp ||
+		 !jkx::DisruptorCommandMP( false, true, false, true, 0 ).unzoom || cancel.stop || !cancel.clearUp ||
+		 !cancel.cancel || cancel.unzoom || !jump.clearUp || jump.cancel || jump.unzoom ||
+		 !jkx::DisruptorCommandMP( true, true, true, false, 127 ).cancel ||
+		 jkx::DisruptorCommandMP( true, true, true, false, -127 ).cancel ||
+		 jkx::DisruptorCommandMP( true, false, false, false, 127 ).clearUp ||
+		 jkx::DisruptorRecoveryMP( 150, 16 ) != 1134 || jkx::DisruptorSlowMP( true, true, 150, 150 ) ||
+		 !jkx::DisruptorSlowMP( true, true, 150, 151 ) || jkx::DisruptorSlowMP( false, true, 150, 151 ) ||
+		 jkx::DisruptorSlowMP( true, false, 150, 151 ) || !jkx::DisruptorBlockedMP( true, true, true, 0 ) ||
+		 jkx::DisruptorBlockedMP( true, true, false, -127 ) || jkx::DisruptorBlockedMP( false, true, true, 0 ) ||
+		 jkx::DisruptorBlockedMP( true, false, true, 0 ) ) {
+		return false;
+	}
 	jkx::disruptorScope_t scope;
 	scope.Update( 100, true, true, true, false );
 	scope.Update( 150, true, true, false, false );

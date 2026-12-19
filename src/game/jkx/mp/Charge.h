@@ -40,6 +40,38 @@ constexpr bool AutoSwitchCandidate( weapon_t weapon, weapon_t empty, bool safe )
 	return weapon != empty && ( !safe || weapon < weapon_t::WP_ROCKET_LAUNCHER );
 }
 
+// PmoveSingle filters movement before speed, scope toggles and PM_Weapon.
+// Outcast holds the shooter still. Academy lets the shooter walk out of
+// the charge but keeps the scope up and cancels the weapon sound.
+struct disruptorCommand_t {
+	bool stop;
+	bool clearUp;
+	bool cancel;
+	bool unzoom;
+};
+
+constexpr disruptorCommand_t DisruptorCommandMP( bool academy, bool scoped, bool charging, bool horizontal, int up ) {
+	const bool moving = horizontal || up > 0;
+	if ( !academy ) {
+		return { charging, charging && up > 0, false, !charging && moving };
+	}
+	const bool cancel = charging && moving;
+	return { false, cancel || ( scoped && up > 0 ), cancel, false };
+}
+
+constexpr bool DisruptorSlowMP( bool academy, bool scoped, int lockTime, int now ) {
+	return academy && scoped && lockTime < now;
+}
+
+// PM_Weapon still decrements weaponTime in the command that cancelled the charge.
+constexpr int DisruptorRecoveryMP( int now, int msec ) {
+	return now + 1000 - msec;
+}
+
+constexpr bool DisruptorBlockedMP( bool academy, bool scoped, bool horizontal, int up ) {
+	return academy && scoped && ( horizontal || up > 0 );
+}
+
 // Raven MP bg_weapons.c and PM_DoChargedWeapons. The last shot is paid on release.
 struct chargeRule_t {
 	int	 energyPerShot;

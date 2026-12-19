@@ -965,7 +965,7 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	}
 }
 
-bool jkxMultiplayerPlayer::ScopeZoom( const usercmd_t &cmd, bool enabled, idInterpolate<float> &viewFov ) {
+bool jkxMultiplayerPlayer::ScopeZoom( usercmd_t &cmd, bool enabled, idInterpolate<float> &viewFov ) {
 	jkx::disruptorScope_t &scope = predicted.scope;
 	if ( !gameLocal.isClient || IsLocalClient( ) ) {
 		if ( GetCurrentWeapon( ) != GetIdealWeapon( ) || !weapon ||
@@ -974,13 +974,53 @@ bool jkxMultiplayerPlayer::ScopeZoom( const usercmd_t &cmd, bool enabled, idInte
 			 health <= 0 || spectating || IsInVehicle( ) ) {
 			predicted.usingBinoculars = false;
 		}
+	}
+	const bool academy	 = GetGameTitle( ) == jkx::GAME_JK3;
+	const bool disruptor = enabled && !predicted.usingBinoculars && !jkx::KnockedDown( predicted.hand ) && health > 0 &&
+						   !spectating && weapon && weapon->spawnArgs.GetBool( "disruptor" );
+	scopeSlow			 = jkx::DisruptorSlowMP( academy, disruptor && scope.active, scope.lockTime, gameLocal.time );
+	if ( !gameLocal.isClient || IsLocalClient( ) ) {
 		const bool active = scope.active;
 		const bool locked = scope.locked;
-		scope.Update( gameLocal.time,
-					  enabled && !predicted.usingBinoculars && !jkx::KnockedDown( predicted.hand ) && health > 0 &&
-						  !spectating && weapon && weapon->spawnArgs.GetBool( "disruptor" ),
-					  weapon && gameLocal.time >= weapon->GetNextAttackTime( ) && NetworkChargeStart( weapon ) < 0,
-					  ( cmd.buttons & BUTTON_ZOOM ) != 0, cmd.forwardmove || cmd.rightmove || cmd.upmove > 0 );
+		bool	   charging = disruptor && NetworkChargeStart( weapon ) >= 0;
+		if ( gameLocal.isClient ) {
+			scopeCharge_t &charge = scopeCharges[ gameLocal.framenum % 256 ];
+			if ( gameLocal.isNewFrame ) {
+				charge.life	 = predicted.life;
+				charge.frame = charging ? gameLocal.framenum : -1;
+			} else {
+				charging = disruptor && charge.life == predicted.life && charge.frame == gameLocal.framenum;
+			}
+		}
+		const bool					  horizontal = cmd.forwardmove || cmd.rightmove;
+		const jkx::disruptorCommand_t input =
+			jkx::DisruptorCommandMP( academy, disruptor && active, charging, horizontal, cmd.upmove );
+		const bool moving = horizontal || cmd.upmove > 0;
+		if ( input.stop ) {
+			cmd.forwardmove = 0;
+			cmd.rightmove	= 0;
+		}
+		if ( input.clearUp ) {
+			cmd.upmove = 0;
+		}
+		if ( charging && moving && ( !gameLocal.isClient || gameLocal.isNewFrame ) ) {
+			if ( input.cancel && weapon->IsType( jkxWeapon::Type ) ) {
+				static_cast<jkxWeapon *>( weapon )->ReconcileCharge( -1, gameLocal.time );
+				weapon->nextAttackTime = jkx::DisruptorRecoveryMP( gameLocal.time, gameLocal.GetMSec( ) );
+				if ( gameLocal.isClient ) {
+					inventory.ammoPredictTime = gameLocal.time;
+				}
+			}
+			if ( d_predictionLog.GetBool( ) ) {
+				gameLocal.Printf(
+					"JKX_SCOPE_INPUT slot=%d frame=%d forward=%d right=%d up=%d cancel=%d slow=%d recovery=%d\n",
+					entityNumber, gameLocal.framenum, int( cmd.forwardmove ), int( cmd.rightmove ), int( cmd.upmove ),
+					input.cancel, scopeSlow,
+					input.cancel ? weapon->GetNextAttackTime( ) - gameLocal.time + gameLocal.GetMSec( ) : 0 );
+			}
+		}
+		scope.Update( gameLocal.time, disruptor, weapon && gameLocal.time >= weapon->GetNextAttackTime( ) && !charging,
+					  ( cmd.buttons & BUTTON_ZOOM ) != 0, input.unzoom );
 		if ( d_predictionLog.GetBool( ) && ( active != scope.active || locked != scope.locked ) &&
 			 ( !gameLocal.isClient || gameLocal.isNewFrame ) ) {
 			gameLocal.Printf( "JKX_SCOPE slot=%d time=%d active=%d locked=%d\n", entityNumber, gameLocal.time,
@@ -2303,14 +2343,14 @@ float jkxMultiplayerPlayer::ForceSpeedScale( ) {
 	}
 	const bool gripped = predicted.grippedUntil > gameLocal.time;
 	if ( !jkx::SpeedActive( gameLocal.time, predicted.speedUntil ) ) {
-		return gripped ? 0.2f : 1.0f;
+		return ( gripped ? 0.2f : 1.0f ) * ( scopeSlow ? 0.5f : 1.0f );
 	}
 	const int	rank  = idMath::ClampInt( 0, 3, ForceRank( "force_speed_level" ) );
 	const float scale = idMath::ClampFloat( 1.2f, 1.0f + rank * 0.25f, predicted.speedScale );
 	if ( !gameLocal.isClient || IsLocalClient( ) ) {
 		predicted.speedScale = GetPlayerPhysics( )->GetLinearVelocity( ).LengthFast( ) < 200 ? 1.0f : scale + 0.005f;
 	}
-	return gripped ? scale * 0.8f : scale;
+	return ( gripped ? scale * 0.8f : scale ) * ( scopeSlow ? 0.5f : 1.0f );
 }
 
 bool jkxMultiplayerPlayer::SaberBusy( ) const {
