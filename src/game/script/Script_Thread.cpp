@@ -383,6 +383,9 @@ idThread::idThread( idInterpreter *source, const function_t *func, int args ) {
 	cinematicScope		   = parent != NULL ? parent->GetCinematicScope( ) : 0;
 	interpreter.ThreadCall( source, func, args );
 	icarusTask = parent && parent->icarusTask;
+	// Raven's AFFECT FLUSH replaces the receiver's sequence, including its
+	// pending tasks. A child can outlive the thread that started it.
+	actorOwner = icarusTask ? parent->actorOwner : 0;
 	if ( g_debugScript.GetBool() ) {
 		gameLocal.Printf( "%d: create thread (%d) '%s'\n", gameLocal.time, threadNum, threadName.c_str() );
 	}
@@ -402,6 +405,7 @@ idThread::idThread( idInterpreter *source, idEntity *self, const function_t *fun
 	SetThreadName( self->name );
 	interpreter.ThreadCall( source, func, args );
 	icarusTask = parent && parent->icarusTask;
+	actorOwner = icarusTask ? parent->actorOwner : 0;
 	if ( g_debugScript.GetBool() ) {
 		gameLocal.Printf( "%d: create thread (%d) '%s'\n", gameLocal.time, threadNum, threadName.c_str() );
 	}

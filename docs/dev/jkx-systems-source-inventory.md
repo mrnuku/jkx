@@ -841,3 +841,9 @@ Release a0f9c1509, staged DLL SHA-256 `2429BFA5B6B05D6BB26AF4CBAE95C09A570309A4A
 | JK2SP and JK3SP lifetime | jkx_title_runtime --switch | Restored mixed actors and crossed titles. Pit and Pit2 started with armor 0 and 100 respectively. |
 | JK2MP stance | jkx_mp_prediction --respawn | After Speed and death both peers retained committed style 3 on life 3 with an empty queue, full health and energy. |
 | JK3MP spawn | jkx_mp_prediction --academy-spawn ffa2 --clients 2 --academy-skins | Both clients agreed with authority on jump frame and apex. Death retention belongs to the separate Outcast case. |
+
+### Nested task ownership
+
+Both SP sequencers replace a receiver's pending work on AFFECT FLUSH (85f5846 Sequencer.cpp around 2104, d71d53e around 2217). In JKX, children created through either interpreter thread constructor inherited cinematic scope and ICARUS membership but lost the receiver. Carry its spawn ID so FlushActorCallbacks finds those children even after reload. Native thread serialization already includes actorOwner, waitingForThread and interruption references. No new save fields.
+
+Release compiled. Queue `jkx_task_restore.py` on Pit and Yavin1b. Verify an independent nested join, a flushed sibling and one delayed runner on each side of a real restore. INSERT, task-specific waits and failure interruptions need separate evidence.
