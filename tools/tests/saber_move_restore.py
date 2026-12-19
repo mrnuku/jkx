@@ -272,7 +272,7 @@ void rankOneDefense() {
             nullcontext() if short_run else wait_for_recoil(cfg, profile / f"jkx/logs/{label}.log"),
             redirected_bolt_defs(profile) if args.missiles_only else nullcontext(),
         ):
-            native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(), profile,
+            native_run(root / ".install/jkx.exe", root / ".install", args.q4.resolve(), profile,
                        root / ".tmp/jkx/runtime-cache", label, ["+set", "com_fixedTic", "1", "+set", "developer", "1", "+set", "d_saberBattleLog", "1",
                        "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                        "+set", "com_skipLoadingContinue", "1", "+exec", "configs/"+cfg.name], 150, visible=True)

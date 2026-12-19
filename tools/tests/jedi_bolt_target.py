@@ -86,7 +86,7 @@ exec configs/duel_clock.cfg
     with pit_fixture_script(profile, False, [script]), battle_clock(
             True, cfg, log, "waitMsec 1000\ntestMission player1", re.compile(r"^FATAL:"), 65,
             re.compile(r"^BOLT_TEST_DONE")):
-        native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(), profile,
+        native_run(root / ".install/jkx.exe", root / ".install", args.q4.resolve(), profile,
                    root / ".tmp/jkx/runtime-cache", label,
                    ["+set", "developer", "1", "+set", "d_saberBattleLog", "1", "+set", "com_skipLoadingContinue", "1",
                     "+set", "com_loadingContinueAutoAdvance", "1",

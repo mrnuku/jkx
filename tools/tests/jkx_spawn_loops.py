@@ -100,7 +100,7 @@ def main():
             output.write("\n".join(commands(script)) + "\n")
         try:
             (PROFILE / (label + "-process.log")).unlink(missing_ok=True)
-            log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, args.q4.resolve(strict=True),
+            log = native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
                              PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name],
                              240, cinematics=True, visible=True, render_api="vulkan")
         finally:

@@ -223,7 +223,7 @@ def main() -> None:
     cache = scratch / "jkx/runtime-cache"
     cache.mkdir(parents=True, exist_ok=True)
     cache = resolved_root(cache)
-    client = runtime / ("openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64")
+    client = runtime / ("jkx.exe" if os.name == "nt" else "openQ4-client_x64")
     require_file(client)
     require_file(q4 / "q4base/pak001.pk4")
     client_hash = sha256_file(client)

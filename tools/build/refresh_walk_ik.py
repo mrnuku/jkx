@@ -27,7 +27,7 @@ def install_bank(retail: Path, q4: Path, victory: bool) -> None:
         for path in paths:
             if (game / path).exists() or (runtime / path).exists():
                 raise FileExistsError(path)
-        exe = "openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64"
+        exe = "jkx.exe" if os.name == "nt" else "openQ4-client_x64"
         (profile / f"{label}-process.log").unlink(missing_ok=True)
         native_run(stage / exe, stage, q4, profile, ROOT / ".tmp/jkx/runtime-cache", label,
                    ["+jkxQ3Convert", command, str(retail)], 240)
@@ -71,7 +71,7 @@ def refresh(retail: Path, q4: Path) -> None:
         commands[:0] = ["+jkxQ3Convert", "jk2-anim-sounds", str(retail)]
     label = "foot-placement-refresh"
     (profile / f"{label}-process.log").unlink(missing_ok=True)
-    exe = "openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64"
+    exe = "jkx.exe" if os.name == "nt" else "openQ4-client_x64"
     native_run(stage / exe, stage, q4, profile, ROOT / ".tmp/jkx/runtime-cache", label, commands, 240)
     outputs = set()
     if need_bank:

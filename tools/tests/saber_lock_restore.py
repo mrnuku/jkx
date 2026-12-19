@@ -208,7 +208,7 @@ def main():
                     "saveGame saber_definitions"]
                 cfg.write_text("\n".join(commands + ["wait 2"] + [f"testMission {actor}" for actor in actors]) + "\n")
                 label = "saber-definitions-" + ("restore" if restore else "save")
-                native_run(runtime / "openQ4-client_x64.exe", runtime, args.q4.resolve(), profile,
+                native_run(runtime / "jkx.exe", runtime, args.q4.resolve(), profile,
                            root / ".tmp/jkx/runtime-cache", label,
                            ["+set", "com_skipLoadingContinue", "1", "+exec", "configs/" + cfg.name], 120, visible=True)
                 log = (profile / f"jkx/logs/{label}.log").read_text(errors="replace")
@@ -545,7 +545,7 @@ void watchFinisher() {
     try:
         with (unranked_reborn(runtime, profile) if args.unranked else nullcontext(),
               nullcontext() if args.lock_only or args.sweep_only or args.backstab_entry or args.team_entry or args.pose_break or args.partner_removal else schedule_contact(cfg, log)):
-            native_run(runtime / "openQ4-client_x64.exe", runtime, args.q4.resolve(), profile,
+            native_run(runtime / "jkx.exe", runtime, args.q4.resolve(), profile,
                        root / ".tmp/jkx/runtime-cache", label,
                        ["+set", "g_dismemberment", "0" if args.hide_limb else "3", "+set", "g_skill", "0" if args.lock_push else "1", "+set", "com_fixedTic", "1", "+set", "developer", "1",
                         "+set", "d_saberBattleLog", "1", "+set", "r_mode", "-1",

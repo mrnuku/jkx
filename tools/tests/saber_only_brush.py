@@ -54,7 +54,7 @@ def main():
     def run(label, commands, visible=False):
         label = "saber-only-" + label
         (profile / (label + "-process.log")).unlink(missing_ok=True)
-        return native_run(runtime / "openQ4-client_x64.exe", runtime, args.q4.resolve(), profile,
+        return native_run(runtime / "jkx.exe", runtime, args.q4.resolve(), profile,
                           ROOT / ".tmp/jkx/runtime-cache", label, commands, 150, visible=visible)
 
     run("convert", ["+jkxQ3Convert", "scene", str(source), "0", stem, str(assets), "jk2-runners"])

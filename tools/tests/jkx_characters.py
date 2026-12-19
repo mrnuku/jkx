@@ -563,7 +563,7 @@ def live_voice_frames(q4):
         with cfg.open("x", encoding="ascii") as script:
             script.write("\n".join(commands) + "\n")
         try:
-            log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4.resolve(strict=True),
+            log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
                              PROFILE, ROOT / ".tmp/jkx/runtime-cache", label,
                              ["+exec", "configs/" + cfg.name], 240, visible=True)
         finally:
@@ -616,7 +616,7 @@ void begin() {
         with cfg.open("x", encoding="ascii") as output:
             output.write("\n".join(commands) + "\n")
         try:
-            log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4.resolve(strict=True),
+            log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
                              PROFILE, ROOT / ".tmp/jkx/runtime-cache", label,
                              ["+exec", "configs/" + cfg.name], 240, visible=True, render_api="vulkan")
         finally:
@@ -684,7 +684,7 @@ def live_gestures(q4, outcast=False):
     with cfg.open("x", encoding="ascii") as output:
         output.write("\n".join(commands) + "\n")
     try:
-        log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4.resolve(strict=True),
+        log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label,
                          ["+exec", "configs/" + cfg.name], 240, visible=True, render_api="vulkan")
     finally:
@@ -775,7 +775,7 @@ def live_equipment(q4):
     with cfg.open("x", encoding="ascii") as script:
         script.write("\n".join(commands) + "\n")
     try:
-        log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4.resolve(strict=True),
+        log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label,
                          ["+exec", "configs/" + cfg.name], 240, visible=True)
     finally:
@@ -868,7 +868,7 @@ def main():
     with cfg.open("x", encoding="ascii") as script:
         script.write("\n".join(commands) + "\n")
     try:
-        log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, args.q4.resolve(strict=True),
+        log = native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", "character-test",
                          ["+exec", "configs/" + cfg.name], 240, visible=True)
     finally:

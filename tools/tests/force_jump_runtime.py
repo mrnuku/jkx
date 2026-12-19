@@ -109,7 +109,7 @@ def run(q4):
         output.write("\n".join(functions))
     try:
         (profile / (label + "-process.log")).unlink(missing_ok=True)
-        native_run(stage / "openQ4-client_x64.exe", stage, q4.resolve(), profile, ROOT / ".tmp/jkx/runtime-cache",
+        native_run(stage / "jkx.exe", stage, q4.resolve(), profile, ROOT / ".tmp/jkx/runtime-cache",
                    label, ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                            "+exec", "configs/" + cfg.name], 240, visible=True)
     finally:

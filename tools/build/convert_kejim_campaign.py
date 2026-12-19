@@ -703,7 +703,7 @@ def refresh_staged_script(args, kind: str) -> None:
     (profile / (label + "-process.log")).unlink(missing_ok=True)
     command = scene_arguments(args.retail_base.resolve(), kind, args.source_bsp.resolve(), "retained")
     command[command.index("scene")] = "scene-script"
-    log = native_run(runtime / ("openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64"),
+    log = native_run(runtime / ("jkx.exe" if os.name == "nt" else "openQ4-client_x64"),
                      runtime, args.q4_basepath.resolve(), profile, ROOT / ".tmp/jkx/runtime-cache",
                      label, command, args.timeout)
     generated = profile / relative
@@ -1018,7 +1018,7 @@ def refresh_staged_surfaces(args: argparse.Namespace, kind: str) -> None:
     retail = resolved_root(args.retail_base)
     q4 = resolved_root(args.q4_basepath)
     cache = resolved_root(ROOT / ".tmp/jkx/runtime-cache")
-    client = runtime / ("openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64")
+    client = runtime / ("jkx.exe" if os.name == "nt" else "openQ4-client_x64")
     require_file(client)
     stem = STEMS[kind]
     fitted = stem + "_fitted"
@@ -1193,7 +1193,7 @@ def refresh_staged(args: argparse.Namespace) -> None:
     (game / "logs").mkdir(exist_ok=True)
     (game / "configs").mkdir(exist_ok=True)
     cache = resolved_root(ROOT / ".tmp/jkx/runtime-cache")
-    client = runtime / ("openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64")
+    client = runtime / ("jkx.exe" if os.name == "nt" else "openQ4-client_x64")
     require_file(client)
     manifest_path = installed / "campaign.json"
     prior_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -1413,7 +1413,7 @@ def main() -> None:
         from stage_direct_run_game_module import atomic_copy_if_changed
         profile = ROOT / ".tmp/jkx/test-profiles/kejim-animation-refresh"
         runtime = ROOT / ".install"
-        client = runtime / ("openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64")
+        client = runtime / ("jkx.exe" if os.name == "nt" else "openQ4-client_x64")
         label = "refresh-mouse-actor"
         (profile / (label + "-process.log")).unlink(missing_ok=True)
         log = native_run(client, runtime, args.q4_basepath.resolve(), profile, ROOT / ".tmp/jkx/runtime-cache",
@@ -1471,7 +1471,7 @@ def main() -> None:
     retail = resolved_root(args.retail_base)
     q4 = resolved_root(args.q4_basepath)
     require_file(q4 / "q4base/pak001.pk4")
-    client = runtime / ("openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64")
+    client = runtime / ("jkx.exe" if os.name == "nt" else "openQ4-client_x64")
     require_file(client)
     if args.output.name in ("", ".", ".."):
         parser.error("Campaign output requires a fresh profile name")

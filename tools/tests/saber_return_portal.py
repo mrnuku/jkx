@@ -43,7 +43,7 @@ def main():
     def run(suffix, commands, visible=False):
         label = name + "-" + suffix
         (profile / (label + "-process.log")).unlink(missing_ok=True)
-        native_run(runtime / "openQ4-client_x64.exe", runtime, args.q4.resolve(), profile,
+        native_run(runtime / "jkx.exe", runtime, args.q4.resolve(), profile,
                    root / ".tmp/jkx/runtime-cache", label, commands, 120, visible=visible)
         return (scratch / "logs" / (label + ".log")).read_text(errors="replace")
 

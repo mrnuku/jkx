@@ -340,7 +340,7 @@ def check_catch_attack(root, profile, q4, native_run):
     ]) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     runtime = root / ".install"
-    native_run(runtime / "openQ4-client_x64.exe", runtime, q4.resolve(), profile,
+    native_run(runtime / "jkx.exe", runtime, q4.resolve(), profile,
                root / ".tmp/jkx/runtime-cache", label,
                ["+set", "developer", "1", "+set", "com_fixedTic", "1", "+set", "d_saberBattleLog", "1",
                 "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
@@ -421,7 +421,7 @@ def check_brush_throw(root, profile, q4, native_run):
     cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     runtime = root / ".install"
-    native_run(runtime / "openQ4-client_x64.exe", runtime, q4.resolve(), profile,
+    native_run(runtime / "jkx.exe", runtime, q4.resolve(), profile,
                root / ".tmp/jkx/runtime-cache", label,
                ["+set", "developer", "1", "+set", "com_fixedTic", "1", "+set", "d_saberBattleLog", "1",
                 "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
@@ -533,7 +533,7 @@ void coverCenter() {
     runtime = root / ".install"
     try:
         (profile / f"{label}-process.log").unlink(missing_ok=True)
-        native_run(runtime / "openQ4-client_x64.exe", runtime, q4.resolve(), profile,
+        native_run(runtime / "jkx.exe", runtime, q4.resolve(), profile,
                    root / ".tmp/jkx/runtime-cache", label,
                    ["+set", "developer", "1", "+set", "com_fixedTic", "1", "+set", "d_saberBattleLog", "1",
                     "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
@@ -622,7 +622,7 @@ void checkPair() {
     runtime = root / ".install"
     try:
         (profile / f"{label}-process.log").unlink(missing_ok=True)
-        native_run(runtime / "openQ4-client_x64.exe", runtime, q4.resolve(), profile,
+        native_run(runtime / "jkx.exe", runtime, q4.resolve(), profile,
                    root / ".tmp/jkx/runtime-cache", label,
                    ["+set", "developer", "1", "+set", "com_fixedTic", "1", "+set", "d_saberBattleLog", "1",
                     "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
@@ -1424,7 +1424,7 @@ void prepareTravel() {
 }
 """
         override.write_text(SCRIPT + ranks + boss_script, encoding="ascii")
-        text = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
+        text = native_run(root / ".install/jkx.exe", root / ".install", args.q4.resolve(),
                           profile, root / ".tmp/jkx/runtime-cache", label,
                           arguments + ["+exec", f"configs/{label}.cfg"], 180, visible=True)
     finally:

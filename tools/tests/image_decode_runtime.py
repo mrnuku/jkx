@@ -42,7 +42,7 @@ def main() -> int:
                          f"map textures/native_codec_fixture/{name}.jpg\n}}\n}}\n")
     (materials / "native_codec_fixture.mtr").write_text(declarations, encoding="ascii")
     (game / "image_decode_test.cfg").write_bytes(args.test_cfg.read_bytes())
-    client = runtime / ("openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64")
+    client = runtime / ("jkx.exe" if os.name == "nt" else "openQ4-client_x64")
     command = [str(client), "+set", "fs_basepath", str(args.q4_base.resolve()), "+set", "fs_savepath", str(profile),
                "+set", "fs_cachepath", str(ROOT / ".tmp/jkx/runtime-cache"), "+set", "fs_game", "jkx",
                "+set", "r_hiddenWindow", "1", "+set", "r_fullscreen", "0", "+set", "win_viewlog", "0",

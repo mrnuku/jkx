@@ -1607,7 +1607,7 @@ def main() -> None:
                      "waitMsec 1700", "testMission scout"]
     config.write_text("\n".join(commands + ["waitMsec 100", ""]), encoding="ascii")
     (profile / (label + "-process.log")).unlink(missing_ok=True)
-    client = runtime / ("openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64")
+    client = runtime / ("jkx.exe" if os.name == "nt" else "openQ4-client_x64")
     with ExitStack() as cleanup:
         if args.mouse_base:
             overlay = profile / "jkx/script/test_base_mouse.script"

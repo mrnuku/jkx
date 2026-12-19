@@ -163,7 +163,7 @@ def run(q4, academy, render_api="gl", stairs=False, idle=False):
         stream.write("\n".join(commands + ["quit", ""]))
     try:
         (PROFILE / (name + "-process.log")).unlink(missing_ok=True)
-        log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4.resolve(strict=True),
+        log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", name,
                          ["+set", "s_noSound", "1", "+exec", "configs/" + cfg.name], 180, visible=True,
                          render_api=render_api)

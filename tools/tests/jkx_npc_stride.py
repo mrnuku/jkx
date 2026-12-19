@@ -100,7 +100,7 @@ if __name__ == "__main__":
             commands.append("exec " + config(f"gaitcase{i}", trial(*case[:3])))
         cfg = config("gaitlane", commands + ["quit"])
         (PROFILE / "gaitlane-process.log").unlink(missing_ok=True)
-        log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, args.q4.resolve(strict=True),
+        log = native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", "gaitlane",
                          ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                           "+set", "s_noSound", "1", "+set", "com_fixedTic", "1", "+exec", cfg], 420, visible=True)

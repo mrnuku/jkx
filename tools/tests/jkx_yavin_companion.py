@@ -148,7 +148,7 @@ def main():
         unit.write_text(UNIT, encoding="ascii")
         cfg.write_text("\n".join(commands), encoding="ascii")
         (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
-        log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, args.q4.resolve(strict=True),
+        log = native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name],
                          180, cinematics=not args.direct_fire, visible=True, render_api="vulkan" if args.howlers or args.direct_fire else "gl")
         print(PROFILE / f"jkx/logs/{label}.log")

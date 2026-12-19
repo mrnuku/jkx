@@ -152,7 +152,7 @@ def check_kejim_routes(root, q4, profile, run, combat, follow_clearance):
     game = profile / "jkx"
     (game / "configs" / f"{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
-    run(root / ".install/openQ4-client_x64.exe", root / ".install", q4.resolve(), profile,
+    run(root / ".install/jkx.exe", root / ".install", q4.resolve(), profile,
         root / ".tmp/jkx/runtime-cache", label,
         ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
          "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
@@ -2130,7 +2130,7 @@ void killShadow() {
         fixed_tic = args.player_knockaway or args.player_break_guard or args.player_crossed_guard or args.player_parry_timing or args.player_guard_follow or args.player_parry_fall or args.player_guard_disarm or args.cloak or args.cloak_save or args.gloat_player or args.player_lock_throw or args.player_lock_pressure or args.player_lock_disarm or args.outside_lock_push
         with (schedule_loose_hilt(game, label) if args.player_lock_disarm == "disarm" else
               schedule_reserve_checkpoint(game, label) if compare_reserves else nullcontext()):
-            log = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
+            log = native_run(root / ".install/jkx.exe", root / ".install", args.q4.resolve(),
                              profile, root / ".tmp/jkx/runtime-cache", label,
                              (["+set", "com_fixedTic", "1"] if fixed_tic else []) +
                              ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",

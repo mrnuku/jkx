@@ -39,7 +39,7 @@ def exercise(args, fixture, titles, reuse):
                 raise FileExistsError("Prior fixture or shared image in the writable profile")
             (PROFILE / (label + "-process.log")).unlink(missing_ok=True)
             try:
-                log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, args.q4.resolve(),
+                log = native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(),
                                  PROFILE, ROOT / ".tmp/jkx/runtime-cache", label,
                                  ["+jkxQ3Convert", "--title", title, "material", str(getattr(args, title)),
                                   "-", fixture[:-4], stem], 120, visible=True)

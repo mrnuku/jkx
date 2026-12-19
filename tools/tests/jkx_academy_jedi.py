@@ -223,7 +223,7 @@ def exchange(q4, role, skill, reload, matrix, mixed, twins):
         output.write("\n".join(commands) + "\n")
     try:
         (PROFILE / (name + "-process.log")).unlink(missing_ok=True)
-        log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4.resolve(strict=True),
+        log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", name, ["+exec", "configs/" + cfg.name],
                          300 if matrix else 180, visible=True)
     finally:

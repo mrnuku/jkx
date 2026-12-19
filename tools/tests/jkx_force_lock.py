@@ -43,7 +43,7 @@ def run(q4):
         unit.write_text(UNIT, encoding="ascii")
         cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
         (PROFILE / (name + "-process.log")).unlink(missing_ok=True)
-        log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4.resolve(strict=True),
+        log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", name, ["+exec", "configs/" + cfg.name],
                          180, visible=True)
     finally:

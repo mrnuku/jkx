@@ -71,7 +71,7 @@ def run(q4, title):
             output.write("\n".join(commands) + "\n")
         try:
             (PROFILE / (label + "-process.log")).unlink(missing_ok=True)
-            log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4.resolve(), PROFILE,
+            log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(), PROFILE,
                              ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name], 240, visible=True)
         finally:
             cfg.unlink()

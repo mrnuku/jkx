@@ -53,7 +53,7 @@ def main():
     config.parent.mkdir(parents=True, exist_ok=True)
     config.write_text("\n".join(commands) + "\n", encoding="utf-8")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
-    log = native_run(runtime / "openQ4-client_x64.exe", runtime, args.q4.resolve(), profile,
+    log = native_run(runtime / "jkx.exe", runtime, args.q4.resolve(), profile,
                      ROOT / ".tmp/jkx/runtime-cache", label,
                      ["+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                       "+set", "com_skipLoadingContinue", "1", "+exec", "configs/" + config.name], 120, visible=True)

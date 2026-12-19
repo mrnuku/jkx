@@ -86,7 +86,7 @@ def main():
     def run(label, commands, visible=False):
         label = "generator-jamb-" + label
         (profile / (label + "-process.log")).unlink(missing_ok=True)
-        return native_run(runtime / "openQ4-client_x64.exe", runtime, args.q4.resolve(), profile,
+        return native_run(runtime / "jkx.exe", runtime, args.q4.resolve(), profile,
                           ROOT / ".tmp/jkx/runtime-cache", label, commands, 180, visible=visible)
 
     for command, extensions in [(["+dmap", "shadowOpt", "1", MAP], (".proc", ".cm")),

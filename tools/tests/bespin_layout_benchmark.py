@@ -272,7 +272,7 @@ def run(args):
     runtime = DRIVER["resolved_root"](args.runtime)
     expect(runtime == timing.ROOT / "builddir", "Use the stable builddir Release runtime")
     q4 = DRIVER["resolved_root"](args.q4)
-    client = runtime / "openQ4-client_x64.exe"
+    client = runtime / "jkx.exe"
     presentmon = args.presentmon.resolve(strict=True)
     expect(args.source != args.output and all(STEM.fullmatch(value) for value in (args.source, args.output)),
            "Use different portable baseline and candidate stems")

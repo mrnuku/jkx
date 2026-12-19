@@ -57,7 +57,7 @@ def refresh(runtime: Path, overlay: Path, retail: Path, destination: Path) -> No
 
     label = "refresh-kejim-npc-animations"
     (profile / f"{label}-process.log").unlink(missing_ok=True)
-    client = runtime / ("openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64")
+    client = runtime / ("jkx.exe" if os.name == "nt" else "openQ4-client_x64")
     log = campaign.native_run(client, runtime, overlay, profile, scratch / "runtime-cache", label, command, 1200)
     payloads = set()
     for stem, binding in expected.items():

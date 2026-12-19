@@ -30,7 +30,7 @@ def main() -> None:
     commands += ["echo STAIRS_FINISHED"]
     config.write_text("\n".join(commands) + "\n", encoding="utf-8")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
-    exe = "openQ4-client_x64.exe" if sys.platform == "win32" else "openQ4-client_x64"
+    exe = "jkx.exe" if sys.platform == "win32" else "openQ4-client_x64"
     log = native_run(runtime / exe, runtime, q4, profile, ROOT / ".tmp/jkx/runtime-cache", label,
                      ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                       "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",

@@ -109,7 +109,7 @@ def main():
         path.unlink(missing_ok=True)
     command = ["+jkxQ3Convert", "--title", "jk3", "campaign-assets",
                str(args.academy.resolve(strict=True)), "vehicles", "+quit"]
-    log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, args.q4.resolve(strict=True),
+    log = native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
                      PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, command, 180, visible=True)
     if "jkxQ3Convert: Academy campaign export complete vehicles" not in log:
         raise RuntimeError(log[-1200:])

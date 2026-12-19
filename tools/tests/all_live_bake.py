@@ -104,7 +104,7 @@ def main():
     expect(runtime in ((ROOT / "builddir").resolve(), (ROOT / ".install").resolve()), "Use the stable project runtime")
     cache = (ROOT / ".tmp/jkx/runtime-cache").resolve()
     expect(cache.is_relative_to((ROOT / ".tmp").resolve()), "Expected project-local cache")
-    client = runtime / ("openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64")
+    client = runtime / ("jkx.exe" if os.name == "nt" else "openQ4-client_x64")
     q4 = args.q4.resolve(strict=True)
     DRIVER["require_file"](client)
     DRIVER["require_file"](q4 / "q4base/pak001.pk4")

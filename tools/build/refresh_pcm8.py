@@ -48,7 +48,7 @@ def refresh(q4, sources):
     if not pending:
         return
     label = "pcm8-refresh"
-    exe = "openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64"
+    exe = "jkx.exe" if os.name == "nt" else "openQ4-client_x64"
     (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
     try:
         native_run(RUNTIME / exe, RUNTIME, q4.resolve(strict=True), PROFILE, ROOT / ".tmp/jkx/runtime-cache",

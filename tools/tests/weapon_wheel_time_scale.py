@@ -63,7 +63,7 @@ def check_pit_reload(q4: Path) -> None:
                 "testWeaponWheel open", "wait 80", *probe("STACKED"),
                 "echo CLOCK_CANCEL", "testWeaponWheel cancel", "wait 800", *probe("FINAL")]
     cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
-    native_run(runtime / "openQ4-client_x64.exe", runtime, q4.resolve(), profile,
+    native_run(runtime / "jkx.exe", runtime, q4.resolve(), profile,
                ROOT / ".tmp/jkx/runtime-cache", label,
                ["+set", "com_fixedTic", "1", "+set", "developer", "1",
                 "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920",
