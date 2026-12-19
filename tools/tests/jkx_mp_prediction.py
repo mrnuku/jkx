@@ -2037,7 +2037,7 @@ def run(args):
                     commands.extend(["exec heal.cfg"])
                 else:
                     # Academy armor absorbs the first hits.
-                    shock = 920 if args.academy_contact else 580
+                    shock = 720 if args.academy_contact else 580
                     commands.extend(["set in_forceProbe 2", f"waitMsec {shock}", "set in_forceProbe 0", "waitMsec 8200"])
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.escape:
