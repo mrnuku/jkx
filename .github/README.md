@@ -55,12 +55,12 @@ Only fully implemented outcomes earn credit. **Common** measures completion acro
 
 | Subsystem | Common | SP | MP | JK2SP | JK2MP | JK3SP | JK3MP |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Player | 🟡 42.2% | 🟡 50.6% | 🟡 40.7% | 🟡 58.6% | 🟡 48.1% | 🟡 48.2% | 🟠 36.8% |
+| Player | 🟢 76.3% | 🟢 84.5% | 🟢 72.8% | 🟢 87.9% | 🟢 85.8% | 🟢 80.0% | 🟢 69.6% |
 | Combat | 🔴 3.3% | 🔴 11.9% | 🔴 2.6% | 🟠 26.2% | 🔴 2.6% | 🔴 10.4% | 🔴 6.8% |
 | World entities | 🔴 3.2% | 🔴 7.4% | 🔴 4.3% | 🟠 23.4% | 🔴 7.1% | 🔴 8.6% | 🔴 6.5% |
-| Presentation | 🔴 2.9% | 🔴 8.6% | 🔴 3.0% | 🔴 10.4% | 🔴 5.9% | 🔴 8.6% | 🔴 3.0% |
+| Presentation | 🔴 3.7% | 🔴 9.2% | 🔴 3.6% | 🔴 11.0% | 🔴 6.4% | 🔴 9.6% | 🔴 3.8% |
 | Game systems | 🟠 39.3% | 🟢 63.0% | 🟠 36.7% | 🟢 66.7% | 🟡 40.0% | 🟢 63.0% | 🟠 28.9% |
-| NPCs | 🔴 0.0% | 🟠 20.3% | 🔴 0.0% | 🟠 30.2% | 🟠 33.3% | 🟠 20.3% | 🔴 0.0% |
+| NPCs | 🔴 0.0% | 🟠 20.8% | 🔴 0.0% | 🟠 30.7% | 🟠 33.3% | 🟠 20.7% | 🔴 0.0% |
 | Jedi AI | 🔴 0.0% | 🟡 41.3% | 🔴 0.0% | 🟢 89.1% | 🔴 0.0% | 🟠 36.8% | 🔴 0.0% |
 | Saber | 🔴 10.8% | 🟠 39.6% | 🔴 8.8% | 🟢 68.2% | 🟡 43.9% | 🟠 25.2% | 🔴 6.8% |
 | Weapons | 🟠 28.8% | 🟡 40.9% | 🟠 30.1% | 🟡 44.8% | 🟡 46.6% | 🟡 43.6% | 🟠 27.6% |
@@ -70,9 +70,9 @@ Only fully implemented outcomes earn credit. **Common** measures completion acro
 | Game modes | 🔴 0.0% | 🔴 0.0% | 🔴 7.7% | 🔴 0.0% | 🔴 7.0% | 🔴 0.0% | 🔴 12.5% |
 | Bots | — | — | 🟠 21.1% | — | 🟠 27.5% | — | 🔴 18.6% |
 | Vehicles | — | 🟠 28.6% | — | 🟠 28.6% | 🔴 0.0% | 🟠 32.5% | 🔴 0.0% |
-| **Overall** | **13.3%** | **25.6%** | **13.4%** | **36.7%** | **22.6%** | **25.3%** | **9.1%** |
+| **Overall** | **17.4%** | **28.0%** | **16.3%** | **38.7%** | **25.9%** | **27.6%** | **11.2%** |
 
-The [implementation sharing audit](../docs/dev/jkx-sourcemap.md#implementation-sharing) separately tracks 701 decisions shared across all four variants, 794 shared only by the two campaigns and 501 shared only by the two multiplayer games. See the [map tracker](#playable-map-tracker) for playability.
+The [implementation sharing audit](../docs/dev/jkx-sourcemap.md#implementation-sharing) separately tracks 722 decisions shared across all four variants, 844 shared only by the two campaigns and 552 shared only by the two multiplayer games. See the [map tracker](#playable-map-tracker) for playability.
 
 ## Help test JKX
 
