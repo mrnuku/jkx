@@ -480,6 +480,15 @@ static_assert( jkx::SpecialKnockdownJK3( 549, true, false ) && !jkx::SpecialKnoc
 static_assert( jkx::SpecialKnockdownJK3( 299, false, true ) && !jkx::SpecialKnockdownJK3( 300, false, true ) );
 
 #include "src/game/jkx/jk2mp/Movement.h"
+#include "src/game/jkx/mp/Animation.h"
+static_assert( !jkx::SpecialJumpMP( jkx::jumpMove_t::FlipBack, true ) );
+static_assert( jkx::SpecialJumpMP( jkx::jumpMove_t::Backflip, false ) );
+static_assert( !jkx::SpecialJumpMP( jkx::jumpMove_t::StopLeft, false ) );
+static_assert( jkx::SpecialJumpMP( jkx::jumpMove_t::StopLeft, true ) );
+static_assert( !jkx::RestartJumpMP( 100, 100, 800 ) );
+static_assert( !jkx::RestartJumpMP( 799, 100, 800 ) );
+static_assert( jkx::RestartJumpMP( 800, 100, 800 ) );
+static_assert( !jkx::RestartJumpMP( 801, 100, -1 ) );
 using jkx::gameVariant_t;
 static_assert( jkx::GameVariant( jkx::GAME_JK2, false ) == gameVariant_t::JK2SP );
 static_assert( jkx::GameVariant( jkx::GAME_JK2, true ) == gameVariant_t::JK2MP );
@@ -2447,6 +2456,30 @@ int main( ) {
 		 jkx::JumpForDirection( 2, 0, 0, true, 150 ) != jumpMove_t::None ||
 		 jkx::JumpForDirection( 2, 0, 0, false, -151 ) != jumpMove_t::ForceBack ||
 		 jkx::JumpForDirection( 3, 0, 0, true, 151 ) != jumpMove_t::ForceRight ) {
+		return 1;
+	}
+	jkx::jumpPoseMP_t jumpPose;
+	jumpPose.Airborne( jumpMove_t::WallRunLeft, 100, 1850, false, true );
+	jumpPose.Airborne( jumpMove_t::WallRunLeft, 100, 1850, false, false );
+	if ( jumpPose.Active( 99 ) || !jumpPose.Land( 900, false ) || !jumpPose.Land( 1029, false ) ||
+		 jumpPose.Land( 1030, false ) ) {
+		return 1;
+	}
+	jumpPose.Airborne( jumpMove_t::WallRunRight, 2000, 1850, true, false );
+	if ( !jumpPose.Land( 2600, true ) || !jumpPose.Land( 3849, true ) || jumpPose.Land( 3850, true ) ) {
+		return 1;
+	}
+	jumpPose.Airborne( jumpMove_t::DismountRight, 4000, 714, true, true );
+	if ( !jumpPose.Land( 4200, true ) || !jumpPose.legsOnly || !jumpPose.Land( 4713, true ) ||
+		 jumpPose.Land( 4714, true ) ) {
+		return 1;
+	}
+	jumpPose.Airborne( jumpMove_t::StopRight, 5000, 800, false, true );
+	if ( jumpPose.Land( 5100, false ) ) {
+		return 1;
+	}
+	jumpPose.Airborne( jumpMove_t::StopRight, 5000, 800, false, true );
+	if ( !jumpPose.Land( 5100, true ) || jumpPose.Land( 5800, true ) ) {
 		return 1;
 	}
 	if ( !CheckWeaponCharge( ) ) {

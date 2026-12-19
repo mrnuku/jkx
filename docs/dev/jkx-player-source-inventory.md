@@ -1832,3 +1832,9 @@ Both SP versions of PM_SetBounds copy the live actor hull and fall back to defau
 The four-client FFA2 appearance, team and rejected-request runs passed. They exercised both team assignments, alternate and modular rigs, voice and skin fallback. Live replacement retained six blends and a hand bind. The replicated non-player character remains outside this player result.
 
 The updated declaration audit passed for 113 Academy roles and 55 meshes, including all 185 authored humanoid foot contacts plus four walk/run alias commands on the tested bodies. Outcast passed 14 campaign model checks and both MP roster parent checks. Outcast MP BOTH_RUNBACK1 uses a real tenth sample at 450 ms and wraps at 500 ms. The same verified library binding that admits the closing one-shot contact now admits this full-length loop and its unsided step. Unbound native loop frames remain reserved.
+
+### Multiplayer landing holds
+
+Both games preserve a still-playing protected jump when movement clears the airborne request on touchdown. After the 64-unit clearance probe, a wall run can be shortened once to 130 ms. Only Academy protects wall stops. Life changes, knockdown and rejection drop the presentation state without extending the snapshot. A second accepted jump can restart the same clip after expiry. Release fixtures cover both sides of the deadline and dismount and stop exceptions.
+
+After the library correction the two-client rocket test passed with one release at 1648 ms and both damage checks at 14 HP on 961C13DE0C19.

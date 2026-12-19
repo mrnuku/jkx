@@ -414,7 +414,10 @@ void idPlayer::UpdateAnimState( ) {
 		}
 		const int  animation = animator.GetAnim( clips[ index ] );
 		const bool newShot	 = jkx::RestartBodyShot( firing, clips[ index ] == fireClip, shotTime, previousShot );
-		const bool starting = animation != 0 && ( newShot || animator.CurrentAnim( channel )->AnimNum( ) != animation );
+		const idAnimBlend *current	 = animator.CurrentAnim( channel );
+		const bool		   newJump	= airClip && clips[ index ] == airClip &&
+									  jkx::RestartJumpMP( jumpStart, current->GetStartTime( ), current->GetEndTime( ) );
+		const bool		   starting = animation != 0 && ( newShot || newJump || current->AnimNum( ) != animation );
 		if ( starting ) {
 			if ( clips[ index ] == handPose ) {
 				animator.PlayAnim( channel, animation, gameLocal.time, 100 );
