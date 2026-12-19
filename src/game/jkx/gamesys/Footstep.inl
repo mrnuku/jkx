@@ -1,3 +1,5 @@
+#include "Footstep.h"
+
 // Keep the virtual call so idAI still executes its authored footstep callback.
 // The command belongs to this synchronous dispatch only, including nested events.
 void idActor::FootstepCommand( const idEventDef &command ) {
@@ -52,10 +54,7 @@ static const char *FootstepForSurfaceJK2MP( idActor &actor, const char *clip ) {
 	if ( trace.fraction >= 1.0f || ( trace.c.material && ( trace.c.material->GetSurfaceFlags( ) & SURF_NOSTEPS ) ) ) {
 		return NULL;
 	}
-	const char *boot = actor.spawnArgs.GetString( "snd_footstep" );
-	return trace.c.material && trace.c.material->GetSurfaceType( ) == SURFTYPE_METAL
-			   ? actor.spawnArgs.GetString( "snd_footstep_metal", boot )
-			   : boot;
+	return BootStepJK2MP( actor.spawnArgs, trace.c.material ? trace.c.material->GetSurfaceType( ) : SURFTYPE_NONE );
 }
 
 static const char *FootstepForSurfaceJK3( idActor &actor, bool right, bool heavy, waterLevel_t &water ) {
@@ -124,16 +123,7 @@ static const char *FootstepForSurfaceJK3( idActor &actor, bool right, bool heavy
 			return heavy ? "water_run" : "water_walk";
 		}
 	}
-	switch ( trace.c.material ? trace.c.material->GetSurfaceType( ) : SURFTYPE_NONE ) {
-		case SURFTYPE_METAL:
-			return heavy ? "metal_run" : "metal_step";
-		case SURFTYPE_WOOD:
-			return heavy ? "wood_run" : "wood_walk";
-		case SURFTYPE_PLASTIC:
-			return heavy ? "rug_run" : "rug_step";
-		default:
-			return heavy ? "stone_run" : "stone_step";
-	}
+	return GroundStepJK3( trace.c.material ? trace.c.material->GetSurfaceType( ) : SURFTYPE_NONE, heavy );
 }
 
 static bool PlayerFootsteps( idActor &actor, const idEventDef *command ) {

@@ -319,6 +319,11 @@ private:
 	// Authoritative liquid contacts have their own cadence. Q4's camera
 	// bob resets while zoomed or airborne and has user-adjustable rates.
 	int stepCycle = 0;
+	// Scratch between BeginMove and EndMove on the server only.
+	bool		 stepSupported = false;
+	float		 stepVelocity  = 0.0f;
+	waterLevel_t stepWater	   = WATERLEVEL_NONE;
+	void CrashLandStep( const idPhysics_Player &physics, const idVec3 &origin );
 	// Client presentation only. Compatible model swaps retain the underlying track.
 	const idMD5Anim *stepMotion = NULL;
 	int				 stepStart	= 0;

@@ -2,6 +2,7 @@
 #include "../../Weapon.h"
 #include "../../ai/AI.h"
 #include "../gamesys/Animation.h"
+#include "../gamesys/Footstep.h"
 #include "../gamesys/Idle.h"
 #include "../gamesys/ForceBindings.h"
 #include "../force/Lightning.h"
@@ -1456,6 +1457,11 @@ void jkxMultiplayerPlayer::RejectFirstInput( const usercmd_t &cmd ) {
 }
 
 void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd ) {
+	if ( gameLocal.isServer ) {
+		stepSupported = physics.HasWalkableSupport( );
+		stepVelocity  = physics.GetLinearVelocity( ) * -physics.GetGravityNormal( );
+		stepWater	  = physics.GetWaterLevel( );
+	}
 	const bool academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
 	bool	   special = false;
 	prePower = boonUntil > gameLocal.time ? predicted.forcePower : 0;
@@ -1926,11 +1932,56 @@ void jkxMultiplayerPlayer::ReplayBladeContact( jkxMultiplayerPlayer &remote ) {
 	}
 }
 
+void jkxMultiplayerPlayer::CrashLandStep( const idPhysics_Player &physics, const idVec3 &origin ) {
+	// PM_GroundTrace only calls PM_CrashLand when the ground entity
+	// changes from NONE. Use the pre-move water depth until PM_SetWaterLevel.
+	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
+	if ( stepSupported || !physics.HasWalkableSupport( ) || stepWater == WATERLEVEL_HEAD ||
+		 ( academy && IsInVehicle( ) ) ) {
+		return;
+	}
+	// The sound threshold uses Raven's impact delta before Force protection.
+	// Q4 still owns the collision, velocity and fall damage.
+	const float dist = ( physics.GetOrigin( ) - origin ) * -physics.GetGravityNormal( );
+	const float acc	 = -physics.GetGravity( ).Length( );
+	const float a	 = acc / 2.0f;
+	const float b	 = stepVelocity;
+	const float c	 = -dist;
+	const float den	 = b * b - 4.0f * a * c;
+	if ( den < 0.0f || a == 0.0f ) {
+		return;
+	}
+	const float t		 = ( -b - idMath::Sqrt( den ) ) / ( 2.0f * a );
+	const float velocity = stepVelocity + t * acc;
+	const float delta	 = velocity * velocity * 0.0001f;
+	// Multiplayer CheckGround takes the material from the first contact.
+	const idMaterial *material = physics.GetNumContacts( ) ? physics.GetContact( 0 ).material : NULL;
+	const int		  flags	   = material ? material->GetSurfaceFlags( ) : 0;
+	if ( !jkx::LandingStepMP( stepCycle, delta, physics.IsCrouching( ), stepWater == WATERLEVEL_FEET,
+							  stepWater == WATERLEVEL_WAIST, ( flags & SURF_NODAMAGE ) != 0 ) ) {
+		return;
+	}
+	// Outcast suppresses the event. Academy sends EV_FOOTSTEP with
+	// material zero, which CG_EntityEvent resolves to a stone walk.
+	if ( !academy && ( flags & SURF_NOSTEPS ) ) {
+		return;
+	}
+	const surfTypes_t surface = material && !( flags & SURF_NOSTEPS ) ? material->GetSurfaceType( ) : SURFTYPE_NONE;
+	const char		 *cue =
+		academy ? va( "jk3/steps/%s", jkx::GroundStepJK3( surface, false ) ) : jkx::BootStepJK2MP( spawnArgs, surface );
+	const bool played = StartSoundShader( declManager->FindSound( cue, false ), SND_CHANNEL_BODY, 0, true, NULL );
+	if ( d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_LAND_STEP slot=%d tick=%d delta=%.3f water=%d cue=%s played=%d\n", entityNumber,
+						  gameLocal.time, delta, int( stepWater ), cue, int( played ) );
+	}
+}
+
 void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &origin, const usercmd_t &cmd ) {
 	if ( gameLocal.isServer && ( GetGameTitle( ) == jkx::GAME_JK2 || GetGameTitle( ) == jkx::GAME_JK3 ) ) {
 		if ( health <= 0 || spectating || noclip || gameLocal.mpGame.ArenaCampaignLocksPlayers( ) ) {
 			stepCycle = 0;
 		} else {
+			CrashLandStep( physics, origin );
 			const waterLevel_t water  = physics.GetWaterLevel( );
 			const bool		   moving = cmd.forwardmove || cmd.rightmove;
 			if ( jkx::SplashMP( stepCycle, gameLocal.GetMSec( ), physics.HasWalkableSupport( ), moving,
