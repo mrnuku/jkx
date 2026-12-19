@@ -692,6 +692,17 @@ int main( ) {
 		 !jkx::AdvanceLockFrame( jkx::LOCK_CW, 5, 20, 22, frame, peerFrame ) || frame != 20 ) {
 		return 32;
 	}
+	static_assert( jkx::RestoreContestFrame( true, false ) );
+	static_assert( !jkx::RestoreContestFrame( false, false ) );
+	static_assert( !jkx::RestoreContestFrame( true, true ) );
+	static_assert( jkx::CanPushOutOfLock( false, false, 3 ) );
+	static_assert( !jkx::CanPushOutOfLock( false, true, 3 ) );
+	static_assert( !jkx::CanPushOutOfLock( false, false, 2 ) );
+	static_assert( !jkx::CanPushOutOfLock( true, false, 3 ) );
+	static_assert( !jkx::SaberPoseBlockedJK3( false, true, true ) );
+	static_assert( !jkx::SaberPoseBlockedJK3( true, false, false ) );
+	static_assert( jkx::SaberPoseBlockedJK3( true, true, false ) );
+	static_assert( jkx::SaberPoseBlockedJK3( true, false, true ) );
 	for ( int pose = jkx::LOCK_BF2; pose <= jkx::LOCK_CCW; ++pose ) {
 		const jkx::saberLockPose_t first = static_cast<jkx::saberLockPose_t>( pose );
 		const jkx::saberLockPose_t other = jkx::LockPair( first );

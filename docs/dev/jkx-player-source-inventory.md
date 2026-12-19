@@ -1856,3 +1856,9 @@ Academy CG_PlayerAnimEvents checks the current upper and lower parts independent
 The 312 general SOUNDCHAN entries include 175 saber swing and spin events, 45 actor voice events and 92 fixed events. Saber execution and Tusken staff attacks already have sound owners. Aligning those exact event timings, actor-specific voices, unavailable clips and the 22 victory or showoff effects remain separate work. The original 24 Howler events are independent. This is source and conversion coverage, with audible playback still unverified.
 
 The first character assertion expected only three upper-body events in BOTH_KYLE_PA_2. The archive also specifies a lower-body punch at offset 32. The fixture now checks all four fixed cues including frame 33. The character inventory passed for six families, 113 roles, 55 meshes and 1,448 compatible animations. The independent Outcast footstep inventory also passed.
+
+### Timed grab restoration
+
+Academy wp_saber.cpp WP_SabersCheckLock2 aligns Kyle's PA1 and PA3 pairs without contest pressure. RestoreLockPose previously sampled a fixed frame. UpdateSaberLock saw the expected animation name and never restarted it. Keep native saved playback for these pairs and preserve fixed-frame restoration for contested locks. Validate the release clip before aligning the victim. A missing restored release clears control without applying a new impulse.
+
+PM_WeaponLightsaber protects a timed torso pose. WP_SabersCheckLock rejects the pose even at the last frame. Only Academy SP adds these checks. A level-three Push cannot turn a grab into an ordinary lock escape. The native policy fixture checks these distinctions. Exact PA1 recovery and PA3 impact attribution are separate from animation clock restoration.

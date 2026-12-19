@@ -7,6 +7,12 @@ class idPlayer;
 namespace jkx {
 int SaberStyleJK3( const idPlayer &actor );
 
+// PM_WeaponLightsaber checks the timer. WP_SabersCheckLock rejects the
+// protected torso pose itself, even during the last frame of its release.
+constexpr bool SaberPoseBlockedJK3( bool locked, bool timed, bool enteringLock ) {
+	return locked && ( timed || enteringLock );
+}
+
 // Academy SP bg_panimate.cpp PM_PowerLevelForSaberAnim. Both times are in game milliseconds.
 inline int SaberPowerJK3( saberMoveName_t move, int style, int elapsed, int remaining ) {
 	if ( move >= LS_KICK_F && move <= LS_KICK_L_AIR ) {

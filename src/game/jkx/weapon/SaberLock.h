@@ -19,6 +19,17 @@ enum saberLockResult_t {
 	LOCK_STALEMATE
 };
 
+// WP_SabersCheckLock2 aligns Kyle's grabs like a saber contest, but the
+// paired clips advance on their own timers. Neither contestant input nor
+// the saved pressure frame has any role in those animations.
+constexpr bool RestoreContestFrame( bool matchingPose, bool grab ) {
+	return matchingPose && !grab;
+}
+
+constexpr bool CanPushOutOfLock( bool grab, bool pull, int rank ) {
+	return !grab && !pull && rank >= 3;
+}
+
 // WP_SabersCheckLock tests both torso poses at each priority. Its first
 // argument is the attacker, including when the defender submitted the trace.
 inline saberMoveName_t LockLeadCut( saberMoveName_t first, saberMoveName_t second ) {
