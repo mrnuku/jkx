@@ -2326,3 +2326,13 @@ In MP, Outcast w_saber.c and cg_players.c use upper lumbar for torso clips. The 
 Academy MP w_force.c G_SpecialRollGetup and WP_ForcePowersUpdate test axial input before vertical recovery. [AdjustClientSpeed](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::AdjustClientSpeed") reads the original command before movement filtering. A held upmove recovers for 500 ms without lift. Without input the fallback waits strictly beyond four seconds. The MP roll reuses the SP command windows and the existing legs-only bit for these otherwise full-body ordinals. Outcast retains its rank and impulse rules.
 
 Release compilation passed. P8 will check the native combat policy, item selection, gait, remote pose channels and recovery. No new live credit yet.
+
+### Academy held actors and recovery
+
+Academy SP d71d53e g_svcmds.cpp G_GrabEntity, G_ReleaseEntity and Svcmd_Grab_f maintain a pair by target name. [Grab_f](../../src/game/jkx/jk3sp/Grab.inl "Grab_f") stores reciprocal spawn generations and excludes the holder from collision. ClientAlterSpeed applies 30% before backward and recovery modifiers. [BodyDragUpdate](../../src/game/jkx/jk3sp/Grab.inl "BodyDragUpdate") uses the native AF forearm, pulls beyond 12 units and releases beyond 64. Native constraints and AF activation replace Ghoul2 bone kicks and joint unlocking. Saved dictionaries carry the references. No new save fields.
+
+The SP BG_IK_MoveLimb call through PM_IKUpdate is disabled in Raven bg_pangles.cpp and OpenJK for ragdoll support. MP g_cmds.c places the sole paired hand and throw writers behind the non-final build guard. OpenJK removed those debug commands. Neither living arm path earns implementation credit. Academy's optional MP broken-arm combat state is a separate dependency.
+
+Creature capture remains blocked. SP AI_Rancor.cpp and AI_Wampa.cpp create the hold before g_active.cpp can attach the player to a hand or gut, restrict input and release on death. MP NPC_AI_Rancor.c supplies the monster flag and look target consumed in g_active.c and cg_players.c. JKX lacks these captor profiles, rigs and combat producers. A gaze event cannot substitute for a captor.
+
+For playable knockdowns, PM_AdjustAnglesForKnockdown in both Academy SP sources suppresses actions while permitting turn during roll and Force recovery. [UpdateParryFall](../../src/game/jkx/weapon/WeaponSaber.cpp "UpdateParryFall") preserves paired and cinematic owners before applying those gates. Ordinary recoveries lock facing. Special release thresholds are 300 and 550 ms. Native boundary and carry-speed checks passed. Live mid-grab restoration remains unverified.

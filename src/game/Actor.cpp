@@ -31,6 +31,9 @@
 #include "ai/AI.h"
 #include "ai/AI_Manager.h"
 #include "awakening/ContentRepairs.h"
+#include "physics/Force_Drag.h"
+#include "jkx/jk3sp/Grab.h"
+#include "jkx/jk3sp/Grab.inl"
 
 /***********************************************************************
 
@@ -528,6 +531,9 @@ idActor::~idActor
 =====================
 */
 idActor::~idActor( void ) {
+	if ( !gameLocal.isMultiplayer ) {
+		jkx::ClearGrab( *this );
+	}
 	jkx::ClearForceGlows( forceGlowHandles );
 	// RAVEN BEGIN
 	// bdube: flashlights
@@ -2558,6 +2564,9 @@ void idActor::UpdateTurnPose( ) {
 }
 
 bool idActor::UpdateAnimationControllers( void ) {
+	if ( !gameLocal.isMultiplayer && gameLocal.isNewFrame && spawnArgs.FindKey( "heldClient" ) ) {
+		jkx::BodyDragUpdate( *this );
+	}
 	UpdateTurnPose( );
 
 	const bool terrain = spawnArgs.GetBool( "terrain_foot_placement" );

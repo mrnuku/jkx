@@ -4,6 +4,7 @@
 
 #include "../Game_local.h"
 #include "../jkx/jk3sp/Character.h"
+#include "../jkx/jk3sp/Grab.h"
 #include "../jkx/gamesys/ForceBindings.h"
 #include "../jkx/hud/ClassicHud.h"
 #include "../jkx/mp/Holdable.h"
@@ -7115,6 +7116,8 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "flourish", Cmd_Taunt_f, CMD_FL_GAME, "perform a saber flourish" );
 	cmdSystem->AddCommand( "gloat", Cmd_Taunt_f, CMD_FL_GAME, "perform a victory gesture" );
 	cmdSystem->AddCommand( "playerTint", jkx::PlayerTint, CMD_FL_GAME, "set Academy character tint" );
+	cmdSystem->AddCommand( "grab", jkx::Grab_f, CMD_FL_GAME | CMD_FL_CHEAT,
+						   "grab an Academy NPC by targetname or release the held actor" );
 	cmdSystem->AddCommand( "playerModel",			Cmd_PlayerModel_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"sets the given model on the player", idCmdSystem::ArgCompletion_Decl<DECL_MODELDEF> );
 	cmdSystem->AddCommand( "actorFlashlight",		Cmd_Flashlight_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"toggle actor's flashlight", idGameLocal::ArgCompletion_AIName );
 	cmdSystem->AddCommand( "testFlashlight", Cmd_TestFlashlight_f, CMD_FL_GAME|CMD_FL_CHEAT, "set the current single-player weapon flashlight for rendering tests", idCmdSystem::ArgCompletion_Boolean );

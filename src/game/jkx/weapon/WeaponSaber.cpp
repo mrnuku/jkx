@@ -15,6 +15,7 @@
 #include "../jk3sp/weapon/SaberCombat.h"
 #include "../movement/Movement.h"
 #include "../jk3sp/Movement.h"
+#include "../jk3sp/Grab.h"
 #include "../sp/MovementSpeed.h"
 #include "../sp/script/ScriptAnimation.h"
 #include "../sp/LookEnemy.h"
@@ -287,14 +288,28 @@ static bool UpdateParryFall( idPlayer &player ) {
 		}
 	}
 	const int levitation = player.spawnArgs.GetInt( "force_jump_level" );
+	if ( special && !interrupted ) {
+		deadline = legs.GetStartTime( ) + jkx::NominalAnimLength( animator, held );
+	}
+	if ( !interrupted && variant == jkx::gameVariant_t::JK3SP && !gameLocal.GetCamera( ) &&
+		 !player.GetPrivateCameraView( ) && !player.spawnArgs.GetBool( "script_player_locked" ) ) {
+		const jkx::knockdownInput_t input = jkx::KnockdownInputJK3( name, fall, special, deadline - gameLocal.time );
+		if ( input != jkx::knockdownInput_t::Free ) {
+			// Leave native mouse look and the separate ProcessGenericCmd impulse path intact.
+			player.usercmd.buttons &= BUTTON_MLOOK;
+			player.usercmd.flags &= ~( UCF_SABER_BLOCK | UCF_GESTURE );
+			// The grapple and super-break branches already own their full view locks.
+			if ( input == jkx::knockdownInput_t::Locked && special != 2 && special != 5 ) {
+				player.UpdateDeltaViewAngles( player.viewAngles );
+			}
+		}
+	}
 	if ( !interrupted && variant == jkx::gameVariant_t::JK3SP && fall ) {
 		// G_MinGetUpTime includes the extra four seconds in both the
 		// eligibility window and a staff knockdown's hold. A parry fall
 		// has no extra hold. Try the roll before looking for headroom.
 		const bool superBreak = special == 5;
-		if ( special ) {
-			deadline = legs.GetStartTime( ) + jkx::NominalAnimLength( animator, held );
-		} else if ( staff ) {
+		if ( !special && staff ) {
 			deadline += 4000;
 		}
 		const int lead = special ? jkx::ReleaseGetUpLeadJK3( special == 2 ) : 4000 + jkx::StaffGetUpLead( levitation );
@@ -692,7 +707,8 @@ int jkxWeaponSaber::MovementSpeed( idPlayer &actor, bool grounded, bool recoveri
 	const bool spinning = jkx::SpinningSaberMovement( legs, academy );
 	const bool	leaping	 = academy && jkx::LeapingSaberAnim( legs );
 	int speed = jkx::ClientAlterSpeed( saber ? saber->MoveStyle( ) : 0, strike, spinning, attack, backward, running,
-									   grounded, leaping, g_saberMoveSpeed.GetFloat( ), recovering );
+									   grounded, leaping, g_saberMoveSpeed.GetFloat( ), recovering,
+									   academy && jkx::HoldingClient( actor ) );
 	if ( academy && saber ) {
 		for ( int slot = 1; slot <= 2; ++slot ) {
 			const idDict *def = jkx::EquippedSaber( &actor, slot );
