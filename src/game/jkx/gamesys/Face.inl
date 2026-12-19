@@ -2,6 +2,10 @@
 #include "../vehicle/Emplaced.h"
 
 namespace jkx {
+static int FaceSeed( const idDict &args, int entityNumber ) {
+	return args.FindKey( "face_seed" ) ? args.GetInt( "face_seed" ) : ( gameLocal.time ^ entityNumber );
+}
+
 static int FaceDeadline( idRandom &random, int minimum, int maximum ) {
 	return gameLocal.time + minimum + int( random.RandomFloat( ) * ( maximum - minimum ) );
 }
@@ -90,6 +94,62 @@ static const char *HeadExpression( idDict &args, idRandom &random, bool academyS
 }
 } // namespace jkx
 
+bool idActor::SetScriptFace( const char *field, float holdtime ) {
+	if ( gameLocal.isMultiplayer || idStr::Icmpn( field, "SET_FACE", 8 ) ) {
+		return false;
+	}
+	const bool close = !idStr::Icmp( field, "SET_FACEEYESCLOSED" );
+	const bool open	 = !idStr::Icmp( field, "SET_FACEEYESOPENED" );
+	if ( close || open ) {
+		// CG_G2PlayerHeadAnims consumes these as a sustained blink and an expired blink.
+		spawnArgs.SetInt( "facial_blink", close ? 1 : -1 );
+		return true;
+	}
+	const bool aux	  = !idStr::Icmp( field, "SET_FACEAUX" );
+	const bool blink  = !idStr::Icmp( field, "SET_FACEBLINK" );
+	const bool both	  = !idStr::Icmp( field, "SET_FACEBLINKFROWN" );
+	const bool frown  = !idStr::Icmp( field, "SET_FACEFROWN" );
+	const bool normal = !idStr::Icmp( field, "SET_FACENORMAL" );
+	if ( !( aux || blink || both || frown || normal ) ||
+		 !( holdtime >= 0.0f && double( holdtime ) * 1000.0 <= 0x7fffffff - gameLocal.time - 10000 ) ) {
+		return false;
+	}
+	// Q3_Face takes seconds, unlike animation channel holds. A scripted
+	// expression must not consume gameplay random numbers.
+	const int duration = int( holdtime * 1000.0f );
+	const int until	   = -( gameLocal.time + duration );
+	idRandom  random( jkx::FaceSeed( spawnArgs, entityNumber ) );
+	if ( normal ) {
+		spawnArgs.SetInt( "facial_aux", jkx::FaceDeadline( random, 6000, 10000 ) );
+		spawnArgs.SetInt( "facial_blink", jkx::FaceDeadline( random, 3000, 5000 ) );
+		if ( GetGameTitle( ) == jkx::GAME_JK2 ) {
+			spawnArgs.SetInt( "facial_frown", duration + jkx::FaceDeadline( random, 6000, 10000 ) );
+		}
+	} else if ( GetGameTitle( ) == jkx::GAME_JK3 ) {
+		// Academy uses one expression deadline. BLINK keeps the previous
+		// expression, and BLINKFROWN also holds the blink timer.
+		spawnArgs.SetInt( "facial_aux", until );
+		if ( both ) {
+			spawnArgs.SetInt( "facial_blink", until );
+		}
+		if ( !blink ) {
+			spawnArgs.SetInt( "facial_anim", aux ? 0 : 2 );
+		}
+	} else if ( aux ) {
+		spawnArgs.SetInt( "facial_aux", until );
+		spawnArgs.SetInt( "facial_blink", duration + jkx::FaceDeadline( random, 3000, 5000 ) );
+		spawnArgs.SetInt( "facial_frown", duration + jkx::FaceDeadline( random, 6000, 10000 ) );
+	} else {
+		// Outcast keeps the timers independent. A frown alone does not force an alert.
+		spawnArgs.SetInt( "facial_aux", duration + jkx::FaceDeadline( random, 6000, 10000 ) );
+		spawnArgs.SetInt( "facial_blink", frown ? duration + jkx::FaceDeadline( random, 3000, 5000 ) : until );
+		spawnArgs.SetInt( "facial_frown", blink ? duration + jkx::FaceDeadline( random, 6000, 10000 ) : until );
+	}
+	spawnArgs.SetInt( "face_seed", random.GetSeed( ) );
+	spawnArgs.SetInt( "face_next", 0 );
+	return true;
+}
+
 void idActor::UpdateHeadAnimation( bool dead ) {
 	const jkx::gameVariant_t variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
 	if ( variant == jkx::gameVariant_t::NONE || variant == jkx::gameVariant_t::JK2MP || gameLocal.world == NULL ||
@@ -119,32 +179,35 @@ void idActor::UpdateHeadAnimation( bool dead ) {
 		if ( spawnArgs.GetInt( "face_clip" ) && pose && !idStr::Icmpn( pose->AnimFullName( ), "FACE_", 5 ) ) {
 			animator.Clear( ANIMCHANNEL_HEAD, gameLocal.time, 0 );
 		}
+		const bool firstBinding = !gameLocal.isMultiplayer && !spawnArgs.FindKey( "face_model" );
 		spawnArgs.Set( "face_model", model->GetName( ) );
 		spawnArgs.SetInt( "face_clip", 0 );
 		spawnArgs.SetInt( "face_level", 0 );
 		spawnArgs.SetInt( "face_next", 0 );
 		spawnArgs.Delete( "face_eye_start" );
-		spawnArgs.Delete( "facial_aux" );
-		spawnArgs.Delete( "facial_frown" );
-		if ( spawnArgs.GetInt( "facial_blink" ) != 1 ) {
-			spawnArgs.Delete( "facial_blink" );
+		// Spawn scripts may request a face before the first visible frame.
+		if ( !firstBinding ) {
+			spawnArgs.Delete( "facial_aux" );
+			spawnArgs.Delete( "facial_frown" );
+			if ( spawnArgs.GetInt( "facial_blink" ) != 1 ) {
+				spawnArgs.Delete( "facial_blink" );
+			}
 		}
 	}
 	// Keep presentation draws local to the actor. A cosmetic wink must
 	// never change an AI decision or consume the server's gameplay RNG.
-	idRandom random( spawnArgs.GetInt( "face_seed", "0" ) );
-	if ( !spawnArgs.FindKey( "face_seed" ) ) {
-		random.SetSeed( gameLocal.time ^ entityNumber );
-	}
+	idRandom  random( jkx::FaceSeed( spawnArgs, entityNumber ) );
 	const int previousSeed = random.GetSeed( );
-	if ( !dead && ( !spawnArgs.GetInt( "facial_blink" ) || !spawnArgs.FindKey( "facial_aux" ) ) ) {
-		if ( spawnArgs.GetInt( "facial_blink" ) != 1 ) {
+	if ( !dead ) {
+		if ( !spawnArgs.GetInt( "facial_blink" ) ) {
 			spawnArgs.SetInt( "facial_blink", jkx::FaceDeadline( random, 4000, 8000 ) );
 		}
-		if ( !academySP ) {
+		if ( !academySP && !spawnArgs.FindKey( "facial_frown" ) ) {
 			spawnArgs.SetInt( "facial_frown", jkx::FaceDeadline( random, 6000, 10000 ) );
 		}
-		spawnArgs.SetInt( "facial_aux", jkx::FaceDeadline( random, 6000, 10000 ) );
+		if ( !spawnArgs.FindKey( "facial_aux" ) ) {
+			spawnArgs.SetInt( "facial_aux", jkx::FaceDeadline( random, 6000, 10000 ) );
+		}
 	}
 	jkx::SetHeadBlink( animator, spawnArgs, random, academySP, dead );
 	if ( previousSeed != random.GetSeed( ) ) {

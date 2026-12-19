@@ -125,6 +125,10 @@ void idPlayer::Event_SetActor( const char *field, float value ) {
 		Event_SetActorUnsupported( field, value );
 		return;
 	}
+	if ( SetScriptFace( field, value ) ) {
+		idThread::ReturnInt( 1 );
+		return;
+	}
 	if ( !idStr::Icmp( field, "SET_ANIM_HOLDTIME_LOWER" ) || !idStr::Icmp( field, "SET_ANIM_HOLDTIME_UPPER" ) ||
 		 !idStr::Icmp( field, "SET_ANIM_HOLDTIME_BOTH" ) ) {
 		const bool torso = idStr::Icmp( field, "SET_ANIM_HOLDTIME_LOWER" ) != 0;

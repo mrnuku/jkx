@@ -7177,6 +7177,40 @@ static void TestIcarusMusicState( ) {
 		   "ICARUS score SET accepted an unknown policy" );
 }
 
+static void TestIcarusFace( ) {
+	unsigned char bytes[ 512 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	const char	 *fields[]	   = { "SET_FACEEYESCLOSED", "SET_FACEEYESOPENED", "SET_FACEAUX",	"SET_FACEBLINK",
+								   "SET_FACEBLINKFROWN", "SET_FACEFROWN",	   "SET_FACENORMAL" };
+	int			  offset	   = 8;
+	for ( int i = 0; i < 7; ++i ) {
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+		offset = AddCameraFixtureText( bytes, offset, fields[ i ] );
+		if ( i < 2 ) {
+			offset = AddCameraFixtureText( bytes, offset, i ? "DEFAULT" : "NULL" );
+		} else {
+			offset = AddIcarusLoopFixtureNumber( bytes, offset, 2.5f );
+		}
+	}
+	for ( int title = 0; title < 2; ++title ) {
+		icarusView_t		view;
+		icarusTranslation_t result = { };
+		testFile_t			output;
+		const bool			translated = view.Open( bytes, offset, bspSettings_t( ), title != 0 ) &&
+										 WriteIcarusScript( view, "face", &output, result ) && result.instructions == 7;
+		if ( !translated ) {
+			fprintf( stderr, "JK%d face offset %d opcode %u count %d error %d\n", title + 2, result.offset,
+					 result.opcode, result.instructions, int( view.Error( ) ) );
+		}
+		Check( translated, "ICARUS face requests did not translate for both SP titles" );
+		output.bytes.Append( 0 );
+		const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+		Check( strstr( script, "owner.jkxSetActor( \"SET_FACEEYESCLOSED\", 0 )" ) &&
+				   strstr( script, "owner.jkxSetActor( \"SET_FACEEYESOPENED\", 0 )" ) &&
+				   strstr( script, "owner.jkxSetActor( \"SET_FACENORMAL\", 2.5 )" ),
+			   "ICARUS face sentinels or fractional seconds changed" );
+	}
+}
+
 static void TestIcarusSourceParmSets( ) {
 	unsigned char	  bytes[ 384 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int				  offset	   = 8;
@@ -9031,6 +9065,7 @@ int main( int argc, char **argv ) {
 	TestIcarusClearAnimationHold( );
 	TestIcarusKill( );
 	TestIcarusMissionFailure( );
+	TestIcarusFace( );
 	TestIcarusSourceParmSets( );
 	TestIcarusSourceParmWait( );
 	TestIcarusNamedParameterNavGoal( '1' );
