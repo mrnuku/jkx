@@ -45,6 +45,8 @@ public:
 	bool ReplayReleasedCut( jkx::saberMoveName_t strike, int start, int style );
 	bool ReadReplayBlade( const idVec3 &modelOrigin, const idMat3 &modelAxis,
 						  jkxSaberMoveController::replayBlade_t &sample );
+	bool ReadBladeSocket( idVec3 &origin, idMat3 &axis, const idVec3 *modelOrigin = NULL,
+						  const idMat3 *modelAxis = NULL );
 	bool ReadAttackingBlade( idVec3 &base, idVec3 &tip );
 	bool ReadThrow( idVec3 &position, idVec3 &direction, bool includeReturning ) const;
 	void ReturnSaber( );
@@ -72,8 +74,6 @@ public:
 
 private:
 	int OffenseRank( ) const;
-	bool ReadBladeSocket( idVec3 &origin, idMat3 &axis, const idVec3 *modelOrigin = NULL,
-						  const idMat3 *modelAxis = NULL );
 	bool UpdateHandMount( );
 	void PresentBlade( );
 	void ClearAdditionalBlades( );

@@ -36,6 +36,7 @@ public:
 							 float scale, int location );
 	bool ApplySpecialMoveDelta( idVec3 &delta, float speedScale );
 	bool RearAttackWatchPoint( idVec3 &point );
+	bool ReadBladeSocket( idVec3 &base, idMat3 &axis );
 	bool SetSaberActive( bool active );
 	int LocomotionStyle( ) const;
 	const char *SaberGait( const char *current );
@@ -274,7 +275,6 @@ private:
 	bool ReadBlade( idVec3 &base, trace_t &trace );
 	float MaxBladeLength( ) const;
 	float CurrentBladeLength( ) const;
-	bool ReadBladeSocket( idVec3 &base, idMat3 &axis );
 	bool heldSaberInWater = false;
 
 

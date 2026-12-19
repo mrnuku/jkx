@@ -22,6 +22,7 @@ extern const idEventDef EV_FootstepRight;
 extern const idEventDef EV_HeavyLeftFoot;
 extern const idEventDef EV_HeavyRightFoot;
 extern const idEventDef EV_PushBlur;
+extern const idEventDef EV_BladeClash;
 extern const idEventDef EV_EnableWalkIK;
 extern const idEventDef EV_DisableWalkIK;
 extern const idEventDef EV_EnableLegIK;
@@ -425,6 +426,8 @@ private:
 	void Event_HeavyLeftFoot( );
 	void Event_HeavyRightFoot( );
 	void Event_PushBlur( );
+	void Event_BladeClash( );
+	void Event_BladeSmoke( int seed );
 	void FootstepCommand( const idEventDef &command );
 	const idEventDef *footstepCommand = NULL;
 	void					Event_EnableWalkIK( void );
