@@ -1250,3 +1250,10 @@ Release D4562B9DFFC7 passed both dedicated loopbacks. Outcast retained strong st
 Three Academy clients also passed spectator exit from standing and crouching, slot reuse and reconnect on the same build. Both server and client observed 100 Force and a cleared Speed deadline on return. SpawnVitalsMP in 77372b79f fixes the previously recorded ordinary cap mismatch. Static checks include 99, 100, 101, 124, 125 and 150 health and separate Duel values. In Outcast, rejecting attack and jump at command 616 restored the ammunition before the next accepted shot at 831. These results cover ordinary respawn. The independent [Siege class grant](jkx-systems-source-inventory.md#academy-siege-class-grant-dependency) still needs a validated class.
 
 The final shared actor build 5CBE2ABB0BE2 repeated both dedicated respawn checks. Outcast retained strong style 3 after death. Academy sampled 66 server and 58 client frames under suppression. Both peers first admitted the held jump on command 942. Baselines remained 3,084 and 3,171 bits respectively out of 4,096.
+
+### Respawn dependencies outside resource reset
+
+The ordinary respawn rule covers resources and transient power state. Recheck two other decisions in their own systems.
+
+- Presentation entity events. In 85f5846 and d71d53e, respawn emits EV_PLAYER_TELEPORT_IN after ClientSpawn. CG_EntityEvent starts positional telein and traces 4,096 units down for the spawn effect. OpenJK Academy moves the event inside ClientSpawn. The inherited fx_spawn precedes KillBox, suppresses repeats for a second and also runs on other entries to SpawnToPoint. Neither original signal nor media is reproduced there.
+- Combat protection. Both g_main.c files default g_spawnInvulnerability to 3,000 ms. ClientSpawn sets EF_INVULNERABLE and invulnerableTimer. G_Damage checks the attacking client, expiry and DAMAGE_NO_PROTECTION, and g_active cancels on offensive actions. Horde rally protection has different admission and cancellation. The missing rule cannot be inferred from initial armor or Force values.
