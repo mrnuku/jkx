@@ -1706,7 +1706,7 @@ All four Raven clients distinguish frozen clips from loops at -1 (SP bg_panimate
 
 | Blocks | Build | Fixture | Runtime |
 |---|---|---|---|
-| player.animation-loop.sp.1, sp.2 and mp.1, player.stride SP and MP audio | Release passed | q3-raven-text pending | SP gait and MP observer pending |
+| player.animation-loop.sp.1, sp.2 and mp.1, player.stride SP and MP audio | Release passed | q3-raven-text passed | See integrated SP gait results below. MP observer suffix events unverified |
 
 ### Sustained channel recovery
 
@@ -1719,3 +1719,20 @@ Academy SP's WP_SabersCheckLock2 paired grabs need both participants. Since 105c
 ### Speed and gait phase
 
 Both SP PM_GetTimeScaleMod implementations compensate active Speed. In JKX the player speed limit already scales and the SP gait stayed at the ordinary rate. Retain the current stride using idAnimBlend::SetPlaybackRate and compose the authored and animator rates each time. This covers walks, runs and crouch walks. Leave jumps, Academy long leaps, attacks, cinematic control, script locks and network players to their owners. Queue the policy fixture and SP gait runs. Ordinary gait checks alone cannot prove Speed phase continuity.
+
+### P1 and P2 integrated results
+
+[Integrated build and lifecycle cases](jkx-systems-source-inventory.md#p0-integrated-results). Fresh resolverator diagnostics reported no errors in the affected translation units. After rebuilding the header, the full scan resolved ScaleCampaignGait, inCinematic and PlaybackRateScale in ten UpdateAnimState bindings. These dependencies implement SP rate adjustment. MP retains its network animation path.
+
+| Scope | Fixture | Observed result |
+|---|---|---|
+| JK3SP indexed joints and persistence | jkx_characters | Six families loaded. Invalid configuration rejected. Saved Zabrak parts and tint 100 180 230 survived changed defaults. Asset audit covered 113 roles, 55 meshes and 1,446 compatible animations. |
+| JK2MP roster and prediction | jkx_mp_prediction --outcast-models | Server and both clients agreed on Tavion/default and Morgan/default_mp, death voices and 73 joints. E-11 ammo and saber move windows agreed. Largest measured baseline 3,084 of 4,096 bits. |
+| JK3MP roster and prediction | jkx_mp_prediction --academy-spawn ffa2 --clients 2 --academy-skins | Both skins and voices matched across the server and two clients. Largest measured baseline 3,171 of 4,096 bits. |
+| Four variants, clip timing | q3-raven-text | Exact, replaced and synchronized clips and synthetic suffix wraps passed. |
+| SP channel recovery | openq4-jk2-combat-policy | Hold rank, ownership, interference and gait gates passed. Live Force displacement and release remain unverified. |
+| JK3SP paired clips | jkx_academy_jedi --role kyle_boss | Five encounters started. No grab requests occurred. Neither successful pairing nor missing-clip restore is qualified by this run. |
+| JK2SP Kejim Post | jkx_gait_cycles | Five cases passed. Walk 1,296 ms, rank-two Speed walk 648 ms. Both forward runs 656 ms, backwards 496 ms. |
+| JK3SP Yavin1b | jkx_gait_cycles | Six cases passed. Walk 1,200 ms, rank-two Speed walk 600 ms. Single and dual runs 656 ms, staff 704 ms, backwards 496 ms. |
+
+The initial Kejim run timed out during the third case at 180 seconds. The isolated gait fixture now allows 420 seconds with shadows off. The first Speed assertion sampled a still-held command because it assumed a 16 ms simulation step. Both campaigns actually advanced by 8 ms per fixed tick at rank two. The rerun checks these timestamps, gait continuity and the stop on input expiry. It injects the active power state and does not qualify mid-stride activation or energy costs.

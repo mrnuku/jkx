@@ -8,7 +8,7 @@ from pathlib import Path
 from jkx_player_gait import PROFILE, ROOT, RUNTIME, native_run
 
 
-def check(segment, gait, period, ticks):
+def check(segment, gait, period, ticks, step):
     rows = re.findall(
         r"testMission: name=player1 .*?origin=\(([^)]+)\).*?"
         r"testMissionAnim: name=player1 .*?time=(\d+) .*?legsClip=(\S+) torsoClip=(\S+).*?"
@@ -29,16 +29,16 @@ def check(segment, gait, period, ticks):
         feet = [tuple(x - y for x, y in zip(map(float, foot.split()), root)) for foot in (left, right)]
         samples.append((int(time), root, feet))
     assert samples, gait
-    assert all(b[0] - a[0] == 16 for a, b in zip(samples, samples[1:])), gait
+    assert all(b[0] - a[0] == step for a, b in zip(samples, samples[1:])), gait
     samples = samples[16:]  # exclude acceleration and initial blend
-    assert len(samples) * 16 > period * 2, gait
+    assert len(samples) * step > period * 2, gait
     assert max(s[1][2] for s in samples) - min(s[1][2] for s in samples) < 0.1, gait
 
     def error(lag):
         return statistics.mean(math.dist(a[2][i], b[2][i]) for a, b in zip(samples, samples[lag:]) for i in (0, 1))
 
-    ticks = round(period / 16)
-    observed = min(range(ticks - 5, ticks + 6), key=error) * 16
+    ticks = round(period / step)
+    observed = min(range(ticks - 5, ticks + 6), key=error) * step
     peak = max(math.dist(a[2][i], b[2][i]) for a, b in zip(samples, samples[1:]) for i in (0, 1))
     print(gait, observed, "ms, peak joint step", round(peak, 2), flush=True)
     assert abs(observed - period) <= 8, (gait, observed, period)
@@ -64,6 +64,13 @@ def run(q4, academy):
         cases = [("", "run forward", "BOTH_RUN2", 650), ("", "forward", "BOTH_WALK1", 1300),
                  ("", "run back", "BOTH_RUNBACK1", 500), ("testWeaponScope weapon_bryar", "run forward", "BOTH_RUN1", 650)]
     commands += ["god", "give all", "testWeaponScope weapon_saber", "pm_thirdPerson 1", "waitMsec 800"]
+    # Rank two halves the simulation time needed for the same walking stride.
+    # Set only the power state so both campaigns exercise their ordinary gait.
+    speed = ('spawn target_setkeyval name gait_rank target player1 keyval "force_speed_level;2"\n'
+             'spawn target_setkeyval name gait_speed target player1 keyval "force_speed_until;1000000"\n'
+             'wait 2\ntrigger gait_rank\ntrigger gait_speed\nwait 2')
+    cases.append((("saber single_1" if academy else "testWeaponScope weapon_saber") + "\n" + speed,
+                  "forward", "BOTH_WALK2" if academy else "BOTH_WALK1", 600 if academy else 650))
     files = []
 
     def write(label, lines):
@@ -73,27 +80,33 @@ def run(q4, academy):
             stream.write("\n".join(lines) + "\n")
         return cfg.name
 
+    timings = []
     try:
         for index, (setup, keys, gait, period) in enumerate(cases):
             start = position.replace("270", "90") if "back" in keys else position
-            ticks = (period * 3 + 400) // 16
+            # Test input expires on the game clock. Speed advances it by
+            # eight milliseconds per fixed tick instead of sixteen.
+            step = 8 if index == len(cases) - 1 else 16
+            ticks = (period * 3 + 400) // step
+            timings.append((gait, period, ticks, step))
             lines = ["openq4_testInput 0", setup, "setviewpos " + start, "waitMsec 1250",
-                     "echo CYCLE_START " + gait, f"openq4_testInput {ticks * 16} {keys} 127"]
+                     "echo CYCLE_START " + gait, f"openq4_testInput {ticks * step} {keys} 127"]
             lines += ["wait 1", "testMission player1", "testMission feet player1"] * (ticks + 25)
             commands.append("exec configs/" + write(name + str(index), lines))
         main = write(name, commands + ["quit"])
         (PROFILE / (name + "-process.log")).unlink(missing_ok=True)
         log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", name,
-                         ["+set", "s_noSound", "1", "+set", "com_fixedTic", "1", "+exec", "configs/" + main],
-                         180, visible=True)
+                         ["+set", "s_noSound", "1", "+set", "com_fixedTic", "1", "+set", "r_shadows", "0",
+                          "+exec", "configs/" + main],
+                         420, visible=True)
     finally:
         for cfg in files:
             cfg.unlink()
     segments = log.split("CYCLE_START ")[1:]
     assert len(segments) == len(cases), len(segments)
-    for segment, (_, _, gait, period) in zip(segments, cases):
-        check(segment, gait, period, (period * 3 + 400) // 16)
+    for segment, timing in zip(segments, timings, strict=True):
+        check(segment, *timing)
 
 
 if __name__ == "__main__":

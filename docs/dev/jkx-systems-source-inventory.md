@@ -829,3 +829,15 @@ P0, systems.travel.sp.1 and .2. Raven G_WriteClientSessionData and G_ReadSession
 P0 Release compilation and openq4-jk2-combat-policy passed for travel, deadlines and respawn. The live campaign-selection fixture checks that a successful Rancor objective disappears while alignment survives. Group this with cross-title reload, Howler and MP respawn checks.
 
 Startup resolves the map title before population and shutdown clears campaign actors and effects. The separate campaign-start selector still lacks named destination transport through conversion and level changes. The SP start's spawn_target activates an outgoing link. It cannot identify an incoming destination. Nested ICARUS joins and end-frame feedback ordering remain open outside these actor prerequisites.
+
+### P0 integrated results
+
+Release a0f9c1509, staged DLL SHA-256 `2429BFA5B6B05D6BB26AF4CBAE95C09A570309A4A1D6491B35CF6107BA881C87`. LLVM 23.1.7. Muted Vulkan 720p secondary display and isolated profiles. The native combat policy and Raven text fixtures passed. [Identity and animation results](jkx-player-source-inventory.md#p1-and-p2-integrated-results) use the same build.
+
+| Scope | Fixture | Observed result |
+|---|---|---|
+| JK3SP objective travel | jkx_campaign_selection | Successful T2_RANCOR_OBJ2 cleared on travel. LIGHTSIDE_OBJ 2, alignment 1 and initialization survived. |
+| JK3SP actor deadlines | jkx_yavin_exit --mode patrol and jkx_yavin_companion --howlers | Scout acquired and attacked. Encounter count reached zero from three. Exact equality and timer removal were native fixture checks. |
+| JK2SP and JK3SP lifetime | jkx_title_runtime --switch | Restored mixed actors and crossed titles. Pit and Pit2 started with armor 0 and 100 respectively. |
+| JK2MP stance | jkx_mp_prediction --respawn | After Speed and death both peers retained committed style 3 on life 3 with an empty queue, full health and energy. |
+| JK3MP spawn | jkx_mp_prediction --academy-spawn ffa2 --clients 2 --academy-skins | Both clients agreed with authority on jump frame and apex. Death retention belongs to the separate Outcast case. |
