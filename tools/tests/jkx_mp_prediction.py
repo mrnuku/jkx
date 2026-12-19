@@ -1793,6 +1793,23 @@ def deferred_model_gate(game):
     return "set cg_deferPlayers 1\nexec model_gate.cfg\n"
 
 
+def running_model_gate(game):
+    (game / "running_model.cfg").write_text("waitMsec 100\nexec running_model.cfg\n")
+    return "exec running_model.cfg\n"
+
+
+def continue_after_swap(owner, path, server):
+    # A cold load can skip more than one gait cycle. The first leading sample
+    # after the swap can still precede the hitch. Start the fixed run interval
+    # after two leading samples, independently of any footstep result.
+    wait(owner, path, "JKX_PLAYER_SWAP slot=1 ", timeout=420, server=server)
+    gait = r"JKX_GAIT slot=1 time=\d+ forward=127 right=0 ground=1 "
+    wait(owner, path, re.compile(r"JKX_PLAYER_SWAP slot=1 .*?" + gait + ".*?" + gait, re.S), timeout=30, server=server)
+    gate = path.parent.parent / "running_model.ready"
+    gate.write_text("waitMsec 1000\n")
+    gate.replace(path.parent.parent / "running_model.cfg")
+
+
 def drain_deferred_model(jobs, server_log, scoreboard):
     game = OUT / "client1/jkx"
     peer = game / "logs/prediction.log"
@@ -1818,13 +1835,16 @@ def check_body_swap(data, peer, model, run_clip):
     if not swaps or any(int(count) < 1 or bound != "1" or before != after
                         for count, bound, _, before, after in swaps):
         raise RuntimeError(f"Lost pose or weapon on {peer} after changing to {model}: {swaps}")
-    # Keep running across cold model loads. A stop during a hitch deliberately
-    # discards the old gait and cannot exercise continuing-track recovery.
-    if peer.parent.parent.parent.name == "client2":
-        contacts = re.findall(rf"JKX_STEP time=(\d+) clip={run_clip} cue=\S+ water=\d+ played=1 actor=player2\b", data)
-        if not contacts or len(contacts) != len(set(contacts)):
-            raise RuntimeError(f"Missing or duplicate local gait contacts on {peer}: {contacts}")
-        print("Owner gait contacts", contacts)
+    if peer.parent.parent.parent.name in ("server", "client2"):
+        # Dedicated audio is muted. Both tracks must actually cross a contact
+        # on the replacement body, irrespective of how long the load took.
+        owner = peer.parent.parent.parent.name == "client2"
+        tag = rf"JKX_STEP time=(\d+) clip={run_clip} cue=\S+ water=\d+ played={int(owner)} actor=player2\b"
+        contacts = re.findall(tag, data)
+        after = data.rsplit("JKX_PLAYER_SWAP slot=1 ", 1)[1]
+        if not re.search(tag, after) or len(contacts) != len(set(contacts)):
+            raise RuntimeError(f"Missing post-swap or duplicate gait contacts on {peer}: {contacts}")
+        print(peer.parent.parent.parent.name, "gait contacts", contacts)
     print("Live body switch", peer, swaps)
 
 
@@ -2006,7 +2026,7 @@ def academy_spawn(args):
                 pending = "set saber1 dual_1\nset saber2 none\n" if paired_swap else ""
                 actions = actions.replace('waitMsec 500\nset in_movementProbe ""',
                                           f'waitMsec 180\n{pending}set model {models[1][0]}\n'
-                                          'waitMsec 1000\nset in_movementProbe ""')
+                                          + running_model_gate(game) + 'set in_movementProbe ""')
             if args.appearance_swap and i == 1:
                 actions += deferred_model_gate(game)
             if args.appearance_swap:
@@ -2039,6 +2059,8 @@ def academy_spawn(args):
                                   connect)
             jobs.append(client)
             clients.append(path)
+            if args.appearance_swap and i == 2:
+                continue_after_swap(client, path, server)
             token = "JKX_MOVE client=0" if args.team_power and i == 1 else "ACADEMY_SPAWN_END"
             wait(client, path, token, timeout=420, server=server)
         if args.appearance_swap:
@@ -3129,8 +3151,8 @@ def run(args):
                 appearance = {"model": "kyle"}
                 (game / "actions.cfg").write_text(
                     'waitMsec 2000\necho PREDICT_START\nwaitMsec 3500\nset in_movementProbe _forward\n'
-                    'waitMsec 180\nset model Morgan/default_mp\nwaitMsec 1000\nset in_movementProbe ""\n'
-                    'waitMsec 1800\necho PREDICT_END\n')
+                    'waitMsec 180\nset model Morgan/default_mp\n' + running_model_gate(game) +
+                    'set in_movementProbe ""\nwaitMsec 1800\necho PREDICT_END\n')
             if args.outcast_teams:
                 # The team selection must override both the FFA body and the opposite requested color.
                 appearance = dict(model="kyle", team_model=("Tavion/blue", "Morgan/red")[i-1],
@@ -3147,6 +3169,8 @@ def run(args):
             # for overhealth decay. Keep startup latency out of the cast checks.
             cold_start = args.hud or args.outcast_teams or (args.academy_contact and args.grip)
             wait(proc, path, "PREDICT_START", timeout=420 if cold_start else 60, server=server)
+            if args.appearance_swap and i == 2:
+                continue_after_swap(proc, path, server)
             if args.bacta and i == 1:
                 # The spectator also has 100 HP. Require the pickup life to lose spawn overhealth.
                 wait(server, log, re.compile(
