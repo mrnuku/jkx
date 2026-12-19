@@ -22,4 +22,23 @@ constexpr int SpawnWeaponSlot( gameVariant_t variant, bool saber, bool bryar ) {
 	}
 	return bryar ? 0 : ( saber ? 2 : 12 );
 }
+
+struct spawnVitalsMP_t {
+	int health;
+	int armor;
+};
+
+// ClientSpawn applies these grants independently of weapon availability.
+// The Academy Duel owner has already resolved the cap for this role and win count.
+constexpr spawnVitalsMP_t SpawnVitalsMP( gameVariant_t variant, int maxHealth, bool duel ) {
+	if ( variant == gameVariant_t::JK3MP ) {
+		if ( duel ) {
+			return { maxHealth, 0 };
+		}
+		if ( maxHealth > 100 ) {
+			return { maxHealth < 125 ? 125 : maxHealth, maxHealth / 4 };
+		}
+	}
+	return { maxHealth * 5 / 4, maxHealth / 4 };
+}
 } // namespace jkx
