@@ -1802,3 +1802,9 @@ Academy SP G_FixMins and MP PM_CheckDualForwardJumpDuck / PM_CheckFixMins share 
 JK2MP player_die uses BOTH_DEATH1 on the fallback path. JK3MP G_PickDeathAnim asks BG_PickAnim for an available clip. The server draws from the 25 death clips and honors the 1,000th draw failure. One Academy-only reliable entity event carries life and ordinal. Clients join that event with dead health in either order and use the server timestamp. The unchanged snapshot carries the life. Finishers and active articulated figures keep their existing owner.
 
 The staged module B64B0379C188 passed Outcast respawn with pose 1 exactly once on life 2. On Academy CTF1 both clients saw pose 22 at 61744 ms and 19 at 62528 ms on life 4, then pose 3 for the next red death on life 5. This covers the clip fallback and connected peers. Damage-specific selection and joining during an existing death are separate cases.
+
+### Force Speed animation clocks
+
+PM_GetTimeScaleMod in Outcast 85f5846 compensates the unlocked player and Tavion or Desann. OpenJK's initial Outcast import a09d4827f already broadens the second test. Academy d71d53e admits locked players but excludes the three current long-leap phases. JKX gates the shared rate calculation on the effective actor title, active Speed and local gameplay scale. Loop rate changes preserve stride. One-shots sample the rate at admission and scale their hold. Q4 wheel slowdown and multiplayer use their own clocks.
+
+The Release policy fixture passed for player locks, actor exceptions and Academy leaps. The retail MatrixMode camera has no direct JKX owner. Non-saber NPC channels require a separate check.

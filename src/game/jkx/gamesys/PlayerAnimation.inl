@@ -140,6 +140,16 @@ const char *idPlayer::BodyLegClip( ) const {
 	return running ? ( activeSaber && animator.GetAnim( "BOTH_RUN2" ) != 0 ? "BOTH_RUN2" : "BOTH_RUN1" ) : "BOTH_WALK1";
 }
 
+static void SetBodyPlaybackRate( idAnimator &animator, int channel, int animation, float timeScaleMod ) {
+	idAnimBlend *pose = animator.CurrentAnim( channel );
+	if ( pose->AnimNum( ) == animation && pose->Anim( ) ) {
+		// Compose from the source, not last frame's rate. SetPlaybackRate
+		// retains the current stride when Speed starts or wears off.
+		const float baseRate = animator.PlaybackRateScale( ) * pose->Anim( )->GetPlaybackRate( );
+		pose->SetPlaybackRate( gameLocal.time, baseRate * timeScaleMod );
+	}
+}
+
 // Raven g_trigger.cpp and g_utils.cpp start this torso clip on a valid use.
 void idPlayer::StartUsePose( ) {
 	if ( !IsJK2ForceWorld( ) || !spawnArgs.GetBool( "player_body" ) || health <= 0 || gameLocal.inCinematic ||
@@ -150,6 +160,7 @@ void idPlayer::StartUsePose( ) {
 	const int hold = animator.GetAnim( "BOTH_BUTTON_HOLD" );
 	if ( hold != 0 && animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) != hold ) {
 		animator.PlayAnim( ANIMCHANNEL_TORSO, hold, gameLocal.time, 0 );
+		SetBodyPlaybackRate( animator, ANIMCHANNEL_TORSO, hold, jkx::GetTimeScaleMod( *this ) );
 	}
 }
 
@@ -168,6 +179,7 @@ const char *idPlayer::UpdateUsePose( ) {
 					return NULL;
 				}
 				animator.PlayAnim( ANIMCHANNEL_TORSO, release, gameLocal.time, 0 );
+				SetBodyPlaybackRate( animator, ANIMCHANNEL_TORSO, release, jkx::GetTimeScaleMod( *this ) );
 				return "BOTH_BUTTON_RELEASE";
 			}
 			if ( pose->GetEndTime( ) >= 0 ) {
@@ -268,6 +280,7 @@ const char *idPlayer::UpdateForcePose( ) {
 		} else {
 			animator.PlayAnim( ANIMCHANNEL_TORSO, animation, gameLocal.time, 100 );
 		}
+		SetBodyPlaybackRate( animator, ANIMCHANNEL_TORSO, animation, jkx::GetTimeScaleMod( *this ) );
 		spawnArgs.Set( "force_pose_active", clip );
 		spawnArgs.SetInt( "force_pose_played", started );
 	}
@@ -317,10 +330,13 @@ void idPlayer::UpdateAnimState( ) {
 	}
 	const int  shotTime		  = spawnArgs.GetInt( "body_shot_time", "-1" );
 	const int  shotAge		  = gameLocal.time - shotTime;
+	const int  previousShot	  = spawnArgs.GetInt( "body_pose_shot", "-1000" );
+	const int  scaledShotEnd  = spawnArgs.GetInt( "body_pose_shot_end" );
 	const bool sameWeaponShot =
 		jkx::BodyShotStarted( gameLocal.time, shotTime, currentWeapon, spawnArgs.GetInt( "body_shot_weapon", "-1" ) );
-	const bool firing =
-		armed && !saber && sameWeaponShot && shotAge < animator.AnimLength( animator.GetAnim( fireClip ) );
+	const bool firing = armed && !saber && sameWeaponShot &&
+						shotAge < animator.AnimLength( animator.GetAnim( fireClip ) ) &&
+						( !scaledShotEnd || previousShot != shotTime || gameLocal.time < scaledShotEnd );
 	jkx::RecoverPlayerGripPose( *this, legsAnim, torsoAnim );
 	const char *forcePose	 = UpdateForcePose( );
 	const bool	healFullBody = forcePose && ( !idStr::Cmpn( forcePose, "BOTH_FORCEHEAL_", 15 ) ||
@@ -408,7 +424,9 @@ void idPlayer::UpdateAnimState( ) {
 	const bool		  thermalReady = idStr::Cmp( torso, "BOTH_THERMAL_READY" ) == 0;
 	const int		  channels[]   = { ANIMCHANNEL_LEGS, ANIMCHANNEL_TORSO };
 	const char *const clips[]	   = { legs, torso };
-	const int		  previousShot = spawnArgs.GetInt( "body_pose_shot", "-1000" );
+	// Both requested channels use the same pre-transition legs, including
+	// Academy's long-leap exception. Keep animation ownership checks below.
+	const float		  timeScaleMod = jkx::GetTimeScaleMod( *this );
 	bool			  legsAccepted = false;
 	bool			  playedShot   = false;
 	for ( int index = 0; index < 2; ++index ) {
@@ -442,7 +460,8 @@ void idPlayer::UpdateAnimState( ) {
 		}
 		const int  animation = animator.GetAnim( clips[ index ] );
 		const bool newShot	 = jkx::RestartBodyShot( firing, clips[ index ] == fireClip, shotTime, previousShot );
-		if ( animation != 0 && ( newShot || animator.CurrentAnim( channel )->AnimNum( ) != animation ) ) {
+		const bool starting = animation != 0 && ( newShot || animator.CurrentAnim( channel )->AnimNum( ) != animation );
+		if ( starting ) {
 			if ( clips[ index ] == handPose ) {
 				animator.PlayAnim( channel, animation, gameLocal.time, 100 );
 			} else if ( torsoChannel && torso == legs && legsAccepted ) {
@@ -475,18 +494,17 @@ void idPlayer::UpdateAnimState( ) {
 		if ( !torsoChannel ) {
 			legsAccepted = animation != 0 && animator.CurrentAnim( channel )->AnimNum( ) == animation;
 		}
-		// PM_GetTimeScaleMod compensates Speed during slow simulation.
-		// Keep the current stride when Speed starts or ends. Do not retime
-		// saber, attack, jump or Academy long-leap clips owned elsewhere.
-		if ( animation &&
-			 jkx::ScaleCampaignGait( gameLocal.isMultiplayer, legTransition, gameLocal.inCinematic,
-									 spawnArgs.GetBool( "script_player_locked" ) ) &&
-			 ( !idStr::Cmpn( clips[ index ], "BOTH_RUN", 8 ) || !idStr::Cmpn( clips[ index ], "BOTH_WALK", 9 ) ||
-			   !idStr::Cmpn( clips[ index ], "BOTH_CROUCH1WALK", 16 ) ) ) {
-			idAnimBlend *gait = animator.CurrentAnim( channel );
-			if ( gait->AnimNum( ) == animation && gait->Anim( ) ) {
-				const float baseRate = animator.PlaybackRateScale( ) * gait->Anim( )->GetPlaybackRate( );
-				gait->SetPlaybackRate( gameLocal.time, baseRate * jkx::ForceMovementRate( *this ) );
+		// PM_SetAnimFinal fixes a one-shot's hold at acceptance. A cycle,
+		// unlike a one-shot, must keep tracking Speed without restarting.
+		if ( !gameLocal.isMultiplayer && !gameLocal.inCinematic && animation &&
+			 ( starting || animator.CurrentAnim( channel )->GetCycleCount( ) < 0 ) ) {
+			SetBodyPlaybackRate( animator, channel, animation, timeScaleMod );
+			if ( newShot && animator.CurrentAnim( channel )->AnimNum( ) == animation ) {
+				if ( timeScaleMod != 1.0f ) {
+					spawnArgs.SetInt( "body_pose_shot_end", animator.CurrentAnim( channel )->GetEndTime( ) );
+				} else {
+					spawnArgs.Delete( "body_pose_shot_end" );
+				}
 			}
 		}
 	}

@@ -506,11 +506,6 @@ static_assert( jkx::EffectiveTitle( jkx::TITLE_UNSET, jkx::GAME_JK3 ) == jkx::TI
 #include "../../../src/game/jkx/weapon/JK2CombatPolicy.h"
 #include "../../../src/game/jkx/gamesys/PlayerAnimation.h"
 
-static_assert( jkx::ScaleCampaignGait( false, false, false, false ) );
-static_assert( !jkx::ScaleCampaignGait( true, false, false, false ) );
-static_assert( !jkx::ScaleCampaignGait( false, true, false, false ) );
-static_assert( !jkx::ScaleCampaignGait( false, false, true, false ) );
-static_assert( !jkx::ScaleCampaignGait( false, false, false, true ) );
 static_assert( jkx::ResumeForceHold( 2, false, false ) );
 static_assert( !jkx::ResumeForceHold( 3, true, false ) );
 static_assert( !jkx::ResumeForceHold( 3, false, true ) );
@@ -2792,3 +2787,22 @@ static_assert( jkx::CaptureBonusJK3MP( false, 25000, 15001, 15001 ) == 45 );
 static_assert( jkx::ctfFragCarrierBonus == 20 && jkx::ctfDangerProtectBonus == 5 );
 static_assert( jkx::ctfFlagDefenseBonus == 10 && jkx::ctfCarrierProtectBonus == 2 );
 static_assert( jkx::ctfFlagBonus == 10 && jkx::ctfRecoveryBonus == 10 );
+
+constexpr bool TestCampaignAnimationRate( ) {
+	using jkx::CampaignAnimationRate;
+	using jkx::gameVariant_t;
+	const float rankThree = CampaignAnimationRate( gameVariant_t::JK2SP, 0.25f, true, false, false, false );
+	return rankThree == 4.0f && jkx::CampaignAnimHold( 803, rankThree ) == 200 &&
+		   jkx::CampaignAnimHold( 803, 1.0f ) == 803 &&
+		   CampaignAnimationRate( gameVariant_t::JK2SP, 0.5f, true, true, false, false ) == 1.0f &&
+		   CampaignAnimationRate( gameVariant_t::JK2SP, 0.5f, false, false, true, false ) == 2.0f &&
+		   CampaignAnimationRate( gameVariant_t::JK2SP, 0.5f, false, false, false, false ) == 1.0f &&
+		   CampaignAnimationRate( gameVariant_t::JK3SP, 0.5f, false, false, false, false ) == 2.0f &&
+		   CampaignAnimationRate( gameVariant_t::JK3SP, 0.5f, true, true, false, false ) == 2.0f &&
+		   CampaignAnimationRate( gameVariant_t::JK3SP, 0.5f, true, false, false, true ) == 1.0f &&
+		   CampaignAnimationRate( gameVariant_t::JK3SP, 0.0f, true, false, false, false ) == 1.0f &&
+		   CampaignAnimationRate( gameVariant_t::JK2MP, 0.5f, true, false, false, false ) == 1.0f &&
+		   CampaignAnimationRate( gameVariant_t::JK3MP, 0.5f, true, false, false, false ) == 1.0f;
+}
+
+static_assert( TestCampaignAnimationRate( ) );

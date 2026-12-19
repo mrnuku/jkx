@@ -15,7 +15,10 @@ static bool SetJumpPose( idPlayer &player, const char *clip ) {
 		const bool		busy   = weapon && ( weapon->nextAttackTime > gameLocal.time || !weapon->IsReady( ) );
 		player.spawnArgs.SetBool( "jump_legs_only",
 								  busy || gameLocal.time < player.spawnArgs.GetInt( "force_weapon_until" ) );
-		player.spawnArgs.SetInt( "jump_pose_end", gameLocal.time + animator.AnimLength( anim ) );
+		// Academy consumes Speed immediately after accepting the long leap.
+		const float timeScaleMod = LongLeapAnimation( clip ) ? 1.0f : GetTimeScaleMod( player );
+		player.spawnArgs.SetInt( "jump_pose_end",
+								 gameLocal.time + CampaignAnimHold( animator.AnimLength( anim ), timeScaleMod ) );
 		return true;
 	}
 	return false;
@@ -54,7 +57,9 @@ static void LandFromJump( idPlayer &player, int direction ) {
 			land = direction == JK2_MOVE_BACKWARD ? "BOTH_LANDBACK1" : "BOTH_LAND1";
 		}
 	}
-	const int hold = finishRun ? remaining : animator.AnimLength( animator.GetAnim( land ) );
+	const int hold =
+		finishRun ? remaining
+				  : CampaignAnimHold( animator.AnimLength( animator.GetAnim( land ) ), GetTimeScaleMod( player ) );
 	args.Set( "landing_pose", land );
 	args.SetInt( "landing_until", gameLocal.time + hold );
 	args.Delete( "wall_direction" );
