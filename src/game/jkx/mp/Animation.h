@@ -20,11 +20,11 @@ constexpr bool MissedLoopStepJK2MP( int previous, int current ) {
 	return previous > current && current > 1;
 }
 
-// Outcast PM_Footsteps pauses the cycle in air and when coasting. Dry
-// contacts come from CG_RunLerpFrame, never from a second step at the
-// crossing. EV_FOOTSPLASH and EV_SWIM select the same splash bank.
-constexpr bool SplashJK2MP( int &cycle, int msec, bool ground, bool moving, float speed, bool crouch, bool run,
-							bool feetOrWaist ) {
+// Both MP versions pause PM_Footsteps in air and while coasting.
+// Animation frames own dry contacts. A bob crossing only requests
+// EV_FOOTSPLASH or EV_SWIM, which use the same bank within each title.
+constexpr bool SplashMP( int &cycle, int msec, bool ground, bool moving, float speed, bool crouch, bool run,
+						 bool feetOrWaist ) {
 	if ( !ground ) {
 		return false;
 	}

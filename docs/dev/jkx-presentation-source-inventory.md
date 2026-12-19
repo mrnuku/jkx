@@ -6464,3 +6464,9 @@ The 5FFD651BA177 Yavin1b run launched all eight blade frame effects from an actu
 The first Yavin1b staff qualification failed. The torso and leg copies of BOTH_TUSKENLUNGE1 dispatched frames 6 and 10 twice each, although last_step_time suppressed the second sound. The retail humanoid file places offsets 5 and 9 in LOWEREVENTS. CG_PlayerAnimEvents selects the legs array independently from torso events. A moving actor playing just the upper pose must keep its own gait.
 
 ServiceAnims now assigns Academy actor steps to the active lower pose using the same channel filter as multiplayer players. Other campaign and native Q4 commands retain ordinary permission. The fixture still requires one command per authored offset and also requires two distinct successful step dispatches.
+
+### Multiplayer water contacts
+
+Both PM_Footsteps implementations update bobCycle before testing the 64 and 192 crossings. Air movement suspends the counter and a stop below five units per second clears it. The shared server decision chooses footstep_splash for Outcast and jk3/steps/water_run for Academy. Client prediction does not issue another splash. Academy's animated foot contact still queries the floor in multiplayer. Only campaign actors substitute shallow water and wading sounds for that contact.
+
+The four samples in each bank exist in the runtime. No currently staged multiplayer arena has an authored liquid volume. Check wet crossings and byte wrap with the deterministic fixture and keep live water playback unverified.

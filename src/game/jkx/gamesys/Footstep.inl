@@ -94,30 +94,35 @@ static const char *FootstepForSurfaceJK3( idActor &actor, bool right, bool heavy
 	if ( trace.fraction >= 1.0f ) {
 		return NULL;
 	}
-	if ( actor.IsType( idPlayer::Type ) ) {
-		water =
-			static_cast<idPhysics_Player *>( static_cast<idPlayer &>( actor ).GetPlayerPhysics( ) )->GetWaterLevel( );
-	} else if ( physics.IsInWater( ) ) {
-		water = WATERLEVEL_FEET;
-	}
-	bool wading = water >= WATERLEVEL_WAIST;
-	if ( !wading ) {
-		// A shallow stream can be an open patch. Point contents only detects closed volumes.
-		const idVec3 &feet	  = physics.GetOrigin( );
-		const idVec3 &gravity = physics.GetGravityNormal( );
-		trace_t		  surface;
-		gameLocal.TracePoint( &actor, surface, feet - gravity * 32.0f, feet, CONTENTS_WATER, &actor );
-		if ( surface.fraction < 1.0f && surface.c.normal * gravity < 0.0f ) {
-			// PM_SetWaterHeight: knees are 16 units below the 24-unit actor origin.
-			water  = WATERLEVEL_FEET;
-			wading = ( feet - surface.endpos ) * gravity > 8.0f;
+	// Academy MP traces the floor even in liquid. PM_Footsteps
+	// issues the separate splash from bobCycle. Only the campaign
+	// substitutes a water cue for the animated foot contact.
+	if ( !gameLocal.isMultiplayer ) {
+		if ( actor.IsType( idPlayer::Type ) ) {
+			water = static_cast<idPhysics_Player *>( static_cast<idPlayer &>( actor ).GetPlayerPhysics( ) )
+						->GetWaterLevel( );
+		} else if ( physics.IsInWater( ) ) {
+			water = WATERLEVEL_FEET;
 		}
-	}
-	if ( wading ) {
-		return "water_wade_0";
-	}
-	if ( water == WATERLEVEL_FEET ) {
-		return heavy ? "water_run" : "water_walk";
+		bool wading = water >= WATERLEVEL_WAIST;
+		if ( !wading ) {
+			// A shallow stream can be an open patch. Point contents only detects closed volumes.
+			const idVec3 &feet	  = physics.GetOrigin( );
+			const idVec3 &gravity = physics.GetGravityNormal( );
+			trace_t		  surface;
+			gameLocal.TracePoint( &actor, surface, feet - gravity * 32.0f, feet, CONTENTS_WATER, &actor );
+			if ( surface.fraction < 1.0f && surface.c.normal * gravity < 0.0f ) {
+				// PM_SetWaterHeight: knees are 16 units below the 24-unit actor origin.
+				water  = WATERLEVEL_FEET;
+				wading = ( feet - surface.endpos ) * gravity > 8.0f;
+			}
+		}
+		if ( wading ) {
+			return "water_wade_0";
+		}
+		if ( water == WATERLEVEL_FEET ) {
+			return heavy ? "water_run" : "water_walk";
+		}
 	}
 	switch ( trace.c.material ? trace.c.material->GetSurfaceType( ) : SURFTYPE_NONE ) {
 		case SURFTYPE_METAL:
