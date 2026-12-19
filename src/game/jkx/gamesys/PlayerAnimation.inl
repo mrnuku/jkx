@@ -39,52 +39,6 @@ static bool PlayerGaitActive( const usercmd_t &cmd, const idVec3 &velocity ) {
 	return gameLocal.isMultiplayer && velocity.ToVec2( ).LengthSqr( ) >= 25.0f;
 }
 
-void idPlayer::FootStep( ) {
-	if ( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::gameVariant_t::JK3SP ) {
-		idActor::FootStep( );
-		return;
-	}
-	// The same full-body gait can service a frame command on both channels.
-	if ( !physicsObj.HasWalkableSupport( ) || IsInVehicle( ) || health <= 0 ||
-		 spawnArgs.GetInt( "last_step_time", "-1" ) == gameLocal.time ) {
-		return;
-	}
-	const char *clip	= animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
-	const bool	running = !idStr::Icmpn( clip, "BOTH_RUN", 8 );
-	if ( !running && idStr::Icmpn( clip, "BOTH_WALK", 9 ) ) {
-		return;
-	}
-	waterLevel_t water	= physicsObj.GetWaterLevel( );
-	bool		 wading = water >= WATERLEVEL_WAIST;
-	if ( !wading ) {
-		// A shallow stream can be an open patch. Point contents only detects closed volumes.
-		const idVec3 &feet = physicsObj.GetOrigin( );
-		const idVec3 &down = physicsObj.GetGravityNormal( );
-		trace_t		  surface;
-		gameLocal.TracePoint( this, surface, feet - down * 32.0f, feet, CONTENTS_WATER, this );
-		if ( surface.fraction < 1.0f && surface.c.normal * down < 0.0f ) {
-			// PM_SetWaterHeight: knees are 16 units below the 24-unit actor origin.
-			water  = WATERLEVEL_FEET;
-			wading = ( feet - surface.endpos ) * down > 8.0f;
-		}
-	}
-	const char *cue = running ? "stone_run" : "stone_step";
-	if ( wading ) {
-		cue = "water_wade_0";
-	} else if ( water == WATERLEVEL_FEET ) {
-		cue = running ? "water_run" : "water_walk";
-	}
-	const idSoundShader *shader = declManager->FindSound( va( "jk3/steps/%s", cue ), false );
-	if ( shader ) {
-		spawnArgs.SetInt( "last_step_time", gameLocal.time );
-		const bool played = StartSoundShader( shader, SND_CHANNEL_BODY, 0, false, NULL );
-		if ( cvarSystem->GetCVarBool( "developer" ) ) {
-			gameLocal.Printf( "JKX_STEP time=%d clip=%s cue=%s water=%d played=%d\n", gameLocal.time, clip, cue,
-							  int( water ), played );
-		}
-	}
-}
-
 const char *idPlayer::BodyLegClip( ) const {
 	const bool moving  = PlayerGaitActive( usercmd, physicsObj.GetLinearVelocity( ) );
 	const bool running = ( usercmd.buttons & BUTTON_RUN ) != 0;

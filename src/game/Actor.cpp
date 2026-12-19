@@ -329,6 +329,8 @@ const idEventDef AI_DisableBlink( "disableBlinking" );
 const idEventDef EV_Footstep( "footstep" );
 const idEventDef EV_FootstepLeft( "leftFoot" );
 const idEventDef EV_FootstepRight( "rightFoot" );
+const idEventDef		EV_HeavyLeftFoot( "heavyLeftFoot" );
+const idEventDef		EV_HeavyRightFoot( "heavyRightFoot" );
 const idEventDef EV_EnableWalkIK( "EnableWalkIK" );
 const idEventDef EV_DisableWalkIK( "DisableWalkIK" );
 const idEventDef EV_EnableLegIK( "EnableLegIK", "d" );
@@ -378,8 +380,10 @@ CLASS_DECLARATION( idAFEntity_Gibbable, idActor )
 	EVENT( AI_EnableBlink,				idActor::Event_EnableBlink )
 	EVENT( AI_DisableBlink,				idActor::Event_DisableBlink )
 	EVENT( EV_Footstep,					idActor::Event_Footstep )
-	EVENT( EV_FootstepLeft,				idActor::Event_Footstep )
-	EVENT( EV_FootstepRight,			idActor::Event_Footstep )
+	EVENT( EV_FootstepLeft, idActor::Event_LeftFoot )
+	EVENT( EV_FootstepRight, idActor::Event_RightFoot )
+	EVENT( EV_HeavyLeftFoot, idActor::Event_HeavyLeftFoot )
+	EVENT( EV_HeavyRightFoot, idActor::Event_HeavyRightFoot )
 	EVENT( EV_EnableWalkIK,				idActor::Event_EnableWalkIK )
 	EVENT( EV_DisableWalkIK,			idActor::Event_DisableWalkIK )
 	EVENT( EV_EnableLegIK,				idActor::Event_EnableLegIK )
@@ -3862,12 +3866,18 @@ bool idActor::EnterVehicle ( idEntity* ent ) {
 
 ***********************************************************************/
 
+#include "jkx/gamesys/Footstep.inl"
+
 /*
 =====================
 idActor::FootStep
 =====================
 */
 void idActor::FootStep( void ) {
+	if ( jkx::PlayerFootsteps( *this, footstepCommand ) ) {
+		return;
+	}
+
 	const char*				sound;
 	const rvDeclMatType*	materialType;
 
@@ -3968,7 +3978,7 @@ idActor::Event_Footstep
 ===============
 */
 void idActor::Event_Footstep( void ) {
-	FootStep ( );
+	FootstepCommand( EV_Footstep );
 }
 
 /*
