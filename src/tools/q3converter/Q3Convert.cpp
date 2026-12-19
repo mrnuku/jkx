@@ -24262,6 +24262,16 @@ static void ExportJK2KylePresentation( const char *base, bool refresh = false ) 
 	if ( !AppendJK2FootstepClips( definition, paths, steps ) ) {
 		return;
 	}
+	// PM_HasAnimation skips optional STAND3 and STAND4 variations absent
+	// from the retail Outcast humanoid library.
+	static const char *const idles[] = { "BOTH_STAND1IDLE1", "BOTH_STAND2IDLE1", "BOTH_STAND2IDLE2", "BOTH_STAND3IDLE1",
+										 "BOTH_STAND4IDLE1" };
+	for ( const char *clip : idles ) {
+		const char *file = paths.GetString( clip );
+		if ( *file ) {
+			definition += va( "anim %s \"%s\"\n", clip, file );
+		}
+	}
 	char handBinding[ 512 ];
 	idStr::snPrintf( handBinding, sizeof( handBinding ),
 					 "}\nentityDef kyle_presentation\n{\n\"model\" \"kyle_gameplay_model\"\n"

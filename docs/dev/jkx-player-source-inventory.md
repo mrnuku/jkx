@@ -1994,3 +1994,9 @@ On 04A77A30999D, Yavin1b passed `--gestures` with taunt, bow, meditation, flouri
 At Raven 85f5846 and in OpenJK, g_cmds.cpp G_Taunt sets a 100 ms request. PM_TorsoAnimation chooses BOTH_GESTURE1 with override and hold, without restart. The JK2SP player consumes the request during Think. Both native channel holds must still own the gesture for the saber trail to run. The ordinary hold includes the last frame. A second request cannot rewind playback. Victory is independent of gesture playback and addresses Kyle's specific voice line before extinguishing the blade.
 
 The native `jk2-victory` conversion command resolves the WAV reference through the shipped MP3 and publishes its own shader. Existing installs can run `refresh_walk_ik.py --victory` with the usual retail and Q4 roots. The original animation sound bank stays intact. The Academy command list instead calls G_SetTauntAnim and omits the old victory command.
+
+### Idle variation ownership
+
+Compare Raven 85f5846 and d71d53e G_CheckClientIdle in the two campaign g_active.cpp files and Academy MP g_active.c. Outcast MP has no corresponding selector. The shared clip selector waits strictly more than five seconds. An interruption retains any later cooldown. The native converter binds named variants from the active model library. Outcast's missing STAND3 and STAND4 variations fail the same animation availability gate. Academy's STAND5 is outside its standing predicate.
+
+SP uses the existing serialized actor clock, current channels and third-person view. Academy MP uses server input, health plus armor, view movement and held actions. A life-tagged instance event carries only life and selection, with Q4's existing event timestamp driving playback on both channels. A late join can miss an already dispatched one-shot. Snapshot and save formats are unchanged.

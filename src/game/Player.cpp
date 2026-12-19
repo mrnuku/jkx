@@ -2271,6 +2271,9 @@ void idPlayer::ApplyCharacterSkin( ) {
 
 void idPlayer::Init( void ) {
 	jkx::ResetMovementJK3( *this );
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET ) {
+		spawnArgs.SetInt( "idleTime", gameLocal.time );
+	}
 	CancelEvents( &EV_Player_GuiltDeath );
 	spawnArgs.Delete( "guiltDeath" );
 	FreeJK2ForceLightning( );

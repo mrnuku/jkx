@@ -3,6 +3,7 @@
 #include "BoltPrediction.h"
 #include "Animation.h"
 #include "DeathPose.h"
+#include "../jk3mp/Idle.h"
 #include "../jk3mp/PowerDuel.h"
 #include "ForcePowers.h"
 #include "Holdable.h"
@@ -109,6 +110,7 @@ public:
 		return jkx::KnockedDown( predicted.hand );
 	}
 
+	const char *CheckClientIdleJK3( const char *legs, bool busy, bool melee, int &start );
 	void RequestTaunt( jkx::taunt_t taunt );
 	bool FullBodyTaunt( const char *clip );
 	const char *ForceHandPose( ) const;
@@ -364,8 +366,15 @@ private:
 		EVENT_DUEL_TEAM,
 		EVENT_DEATH_POSE,
 		EVENT_LOAD_DEFERRED,
-		EVENT_DUEL_TAUNT
+		EVENT_DUEL_TAUNT,
+		EVENT_IDLE_POSE
 	};
+
+	jkx::idlePoseJK3MP_t idlePose;
+	idAngles			 idleViewAngles{ 0, 0, 0 };
+	int					 idleTime	= 0;
+	int					 idleHealth = 0;
+	void SendIdlePoseJK3( int pose );
 
 	jkx::deathPose_t deathPose;
 	int DeathAnimation( int pose ) const;

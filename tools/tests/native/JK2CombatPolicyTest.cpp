@@ -586,6 +586,27 @@ static_assert( jkx::EffectiveTitle( jkx::TITLE_UNSET, jkx::GAME_JK3 ) == jkx::TI
 #include "src/idlib/math/RandomInteger.h"
 #include "../../../src/game/jkx/weapon/JK2CombatPolicy.h"
 #include "../../../src/game/jkx/gamesys/PlayerAnimation.h"
+#include "../../../src/game/jkx/gamesys/Idle.h"
+
+static_assert( !jkx::IdleDue( 5300, 300 ) && jkx::IdleDue( 5301, 300 ) );
+
+static bool CheckClientIdle( ) {
+	int idleTime = 9200;
+	jkx::ResetIdleTime( 3000, idleTime );
+	if ( idleTime != 9200 || jkx::IdleDue( 14200, idleTime ) ) {
+		return false;
+	}
+	jkx::ResetIdleTime( 9500, idleTime );
+	return idleTime == 9500 && jkx::IdleDue( 14501, idleTime ) &&
+		   !strcmp( jkx::IdleClip( "BOTH_STAND1", false ), "BOTH_STAND1IDLE1" ) &&
+		   !strcmp( jkx::IdleClip( "BOTH_STAND2", false ), "BOTH_STAND2IDLE1" ) &&
+		   !strcmp( jkx::IdleClip( "BOTH_STAND2", true ), "BOTH_STAND2IDLE2" ) &&
+		   !strcmp( jkx::IdleClip( "BOTH_STAND3", false ), "BOTH_STAND3IDLE1" ) &&
+		   jkx::StandingAnim( "BOTH_STAND4", false ) && !jkx::StandingAnim( "BOTH_STAND5", true ) &&
+		   jkx::StandingAnim( "BOTH_ATTACK3", true ) && !jkx::StandingAnim( "BOTH_ATTACK3", false ) &&
+		   !jkx::IdleClip( "BOTH_ATTACK3", false ) && jkx::IdleVariation( "BOTH_STAND2IDLE2" ) &&
+		   !jkx::IdleVariation( "BOTH_STAND2" );
+}
 
 static_assert( jkx::ResumeForceHold( 2, false, false ) );
 static_assert( !jkx::ResumeForceHold( 3, true, false ) );
@@ -678,6 +699,29 @@ static_assert( jkx::TauntNumberMP( jkx::handExtend_t::CounterPush ) == -1 );
 #include "src/game/jkx/jk3mp/Telepathy.h"
 #include "src/game/jkx/mp/Seeing.h"
 #include "src/game/jkx/mp/DeathPose.h"
+#include "src/game/jkx/jk3mp/Idle.h"
+
+static_assert( !jkx::IdleResetJK3MP( false, true, false, 10.0f ) );
+static_assert( jkx::IdleResetJK3MP( false, true, false, 10.1f ) );
+static_assert( jkx::IdleResetJK3MP( true, true, false, 0.0f ) );
+static_assert( jkx::IdleResetJK3MP( false, false, false, 0.0f ) );
+static_assert( jkx::IdleResetJK3MP( false, true, true, 0.0f ) );
+
+constexpr bool TestIdlePoseJK3MP( ) {
+	jkx::idlePoseJK3MP_t idle;
+	idle.Queue( 1, 2, 3, 5001 );
+	if ( idle.Active( 1, 5001, 3750 ) || idle.Active( 2, 5000, 3750 ) || !idle.Active( 2, 8750, 3750 ) ||
+		 idle.Active( 2, 8751, 3750 ) ) {
+		return false;
+	}
+	idle.Queue( 2, 2, 0, 5100 );
+	idle.Queue( 2, 2, 2, 5099 );
+	idle.Queue( 2, 1, 2, 5101 );
+	idle.Queue( 2, 2, 5, 5102 );
+	return !idle.Active( 2, 5103, 3750 ) && idle.start == 5100;
+}
+
+static_assert( TestIdlePoseJK3MP( ) );
 
 constexpr bool TestDeathPoses( ) {
 	jkx::deathPose_t pending;
@@ -2329,6 +2373,9 @@ static bool CheckAcademyTaunts( ) {
 }
 
 int main( ) {
+	if ( !CheckClientIdle( ) ) {
+		return 1;
+	}
 	if ( !CheckAcademyTaunts( ) ) {
 		return 1;
 	}

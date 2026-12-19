@@ -966,6 +966,44 @@ def check_grip_posture(data, role):
     print(role, "Grip crouch, stand, crouch", life, start, end)
 
 
+def check_idle_variation(log, owner):
+    # The first long crouch spans overhealth decay. The second must end
+    # BOTH_STAND1IDLE1 well before the clip's 150 frames at 20 Hz expire.
+    authority = log.read_text(errors="replace")
+    duck = [16 * int(frame) for frame in re.findall(
+        r"JKX_POSTURE slot=1 life=\d+ frame=(\d+) up=-\d+ lifted=0 top=40 eye=36", authority)]
+    gaps = [(a, b) for a, b in zip(duck, duck[1:]) if b - a > 5000]
+    if len(gaps) != 1 or gaps[0][0] - duck[0] < 25000 or duck[-1] - gaps[0][1] < 500:
+        raise RuntimeError(f"Expected two crouches separated by an idle window, got {gaps}")
+    released, interrupted = gaps[0]
+    expected_start = None
+    clip = "BOTH_STAND1IDLE1"
+    observer = OUT / "client1/jkx/logs/prediction.log"
+    for role, record in (("authority", log), ("owner", owner), ("observer", observer)):
+        data = record.read_text(errors="replace")
+        samples = [(int(t), int(start), legs, torso, cycles) for t, start, legs, torso, cycles in re.findall(
+            r"JKX_IDLE slot=1 time=(\d+) start=(\d+) legs=(\S+) torso=(\S+) cycles=(-?\d+)", data)]
+        if not samples or samples[-1][0] - samples[0][0] < 500:
+            raise RuntimeError(f"Missing sustained idle on {role}: {samples[:2]}")
+        first, start = samples[0][:2]
+        if role == "authority":
+            expected_start = start
+            if first != start or not 5000 < start - released <= 5032:
+                raise RuntimeError(f"Incorrect idle deadline after {released}: {samples[0]}")
+        if (any(row[1:] != (expected_start, clip, clip, "1") for row in samples)
+                or not start <= first <= start + 250 or abs(samples[-1][0] - interrupted) > 250):
+            raise RuntimeError(f"{role} missed replicated idle or interruption at {interrupted}: "
+                               f"{samples[0]}, {samples[-1]}")
+        poses = [(int(t), pose) for t, pose in re.findall(
+            r"JKX_GAIT slot=1 time=(\d+) [^\n]*?legs=(\S+) frame=", data)]
+        if (not any(interrupted <= t <= interrupted + 500 and pose == "BOTH_CROUCH1IDLE" for t, pose in poses)
+                or not any(t > duck[-1] + 500 and pose == "BOTH_STAND1" for t, pose in poses)
+                or any(t > interrupted + 250 and pose == clip for t, pose in poses)):
+            raise RuntimeError(f"{role} missing crouch or retained stale idle after {interrupted}")
+        print(role, clip, "authority start", start, "first", first, "last", samples[-1][0],
+              "last duck before idle", released, "interrupted", interrupted)
+
+
 def check_gestures(log, owner, academy):
     # The staged Academy staff clip has 101 frames at 20 Hz. PM_Animate
     # instead holds the Outcast torso for a fixed second, even while ducking.
@@ -2565,6 +2603,16 @@ def run(args):
                 (game / "reply.cfg").write_text("waitMsec 32\nexec reply.cfg\n")
                 commands.append("exec reply.cfg")
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
+            if args.idle_variation:
+                commands = ["waitMsec 2400", "echo PREDICT_START", "_impulse0"]
+                if i == 2:
+                    # FFA starts at 125 HP. Each one-second drain resets the
+                    # inactivity timer, so finish the 25 pulses while crouched.
+                    commands.extend(["set in_movementProbe _moveDown", "waitMsec 27000",
+                                     'set in_movementProbe ""', "waitMsec 6400",
+                                     "set in_movementProbe _moveDown", "waitMsec 900",
+                                     'set in_movementProbe ""', "waitMsec 1700"])
+                (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.gesture:
                 commands = ["waitMsec 2400", "echo PREDICT_START"]
                 if i == 2:
@@ -3277,6 +3325,9 @@ def run(args):
         if not budgets or any(bits <= 0 or bits > cap for bits, cap in budgets):
             raise RuntimeError("Missing or oversized player state")
         print("Largest player baseline in bits (used, available)", max(budgets))
+        if args.idle_variation:
+            check_idle_variation(log, path)
+            return
         if args.gesture:
             check_gestures(log, path, args.academy_contact)
             return
@@ -4471,6 +4522,7 @@ if __name__ == "__main__":
     scenario.add_argument("--getup", choices=("quick", "force"))
     scenario.add_argument("--kick", action="store_true")
     scenario.add_argument("--reciprocal", type=int, choices=(1, 2), help="Client that initiates reciprocal Grip")
+    scenario.add_argument("--idle-variation", action="store_true", help="Check Academy MP idle timing and interruption on two clients")
     scenario.add_argument("--gesture", action="store_true", help="Check shared MP gestures with a second observer")
     scenario.add_argument("--grip", type=int, choices=(1, 2, 3))
     scenario.add_argument("--charge-guard", action="store_true", help="Cast Lightning toward an owned wall charge")
@@ -4622,6 +4674,11 @@ if __name__ == "__main__":
         args.academy_contact = True
     if args.landing and (args.clients != 1 or args.hud or args.latency or args.jitter or args.drop):
         parser.error("--landing requires a single unimpaired local client without HUD capture")
+    if args.idle_variation:
+        if args.hud or args.latency or args.jitter or args.drop or args.academy_spawn:
+            parser.error("--idle-variation requires the unimpaired contact arena without HUD probes")
+        args.academy_contact = True
+        args.clients = 2
     if args.gesture:
         if args.hud or args.latency or args.jitter or args.drop:
             parser.error("--gesture requires an unimpaired loopback pair without HUD probes")
@@ -4629,8 +4686,8 @@ if __name__ == "__main__":
     if args.academy_contact and args.lightning and args.academy_spawn:
         parser.error("Academy Lightning needs the dedicated contact arena without --academy-spawn")
     if args.academy_contact and not (args.reconnect or args.contact or args.idle_blade or args.trick or args.bacta or args.binoculars
-                                     or args.recovery or args.grip or args.gesture or args.lightning or args.acrobatics or args.landing):
-        parser.error("--academy-contact requires --reconnect, --contact, --idle-blade, --trick, --bacta, --recovery, --grip, --gesture, --lightning, --acrobatics, --landing or --binoculars")
+                                     or args.recovery or args.grip or args.gesture or args.idle_variation or args.lightning or args.acrobatics or args.landing):
+        parser.error("--academy-contact requires --reconnect, --contact, --idle-blade, --trick, --bacta, --recovery, --grip, --gesture, --idle-variation, --lightning, --acrobatics, --landing or --binoculars")
     if (args.academy_teams or args.academy_combat) and not args.academy_spawn:
         parser.error("--academy-teams and --academy-combat require --academy-spawn")
     if args.listen_defer:
