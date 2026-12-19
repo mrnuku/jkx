@@ -139,3 +139,7 @@ At 1bbf96d8c the Force row counted two four-way targets, both pointing at the sa
 | Both MP only | 32 | 41 |
 
 [Campaign spending](jkx-force-source-inventory.md#campaign-reserve) preserves the energy sampled by each ability. [MP regeneration](jkx-force-source-inventory.md#multiplayer-recovery) shares the amount and saturation policy, with separate clocks. [MP hand state and Grip](jkx-force-source-inventory.md#multiplayer-policy) moved to the active common owner. A retained Outcast rule reached by Academy can still be a gameplay discrepancy. Sharing alone does not raise an outcome score.
+
+## Register storage
+
+Use `sourcemap_blocks.render_links` for schema 5 block writes. It keeps active mappings readable, each descriptor on one line and each historical review on its own line. The writer verifies that the entire parsed document matches the intended register before replacing the file. Keep previous descriptors, dependency impacts and sharing evidence. Compact formatting preserves a single register for joins across subsystems.
