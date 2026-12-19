@@ -15,6 +15,7 @@ version.
 #ifndef ID_DEDICATED
 
 #include "../sys_update.h"
+#include "openq4_build_id_generated.h"
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -328,7 +329,12 @@ const char *Sys_UpdateManagedBy( void ) {
 }
 
 bool Sys_UpdateChecksDisabled( void ) {
+#ifdef JKX_VERSION_STRING
+	// The upstream updater installs openQ4 releases and cannot update a JKX package.
+	return true;
+#else
 	return false;
+#endif
 }
 
 #endif /* !ID_DEDICATED */

@@ -3917,7 +3917,7 @@ if build_engine
       cpp_pch: pch_headers,
       win_subsystem: 'windows',
       link_args: engine_link_args,
-      install: true,
+      install: not jkx_windows,
       install_dir: install_root_dir,
     )
   elif host_system == 'darwin'
@@ -4005,7 +4005,7 @@ if build_engine
       link_args: updater_helper_link_args,
       pie: linux_executable_pie,
       win_subsystem: 'windows',
-      install: true,
+      install: not jkx_windows,
       install_dir: install_root_dir,
     )
     if get_option('build_native_tests')
@@ -4058,7 +4058,7 @@ if build_engine
       cpp_pch: pch_headers,
       win_subsystem: 'windows',
       link_args: engine_link_args,
-      install: true,
+      install: not jkx_windows,
       install_dir: install_root_dir,
     )
   elif host_system == 'darwin' and not is_apple_mobile

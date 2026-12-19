@@ -51,9 +51,9 @@ python tools/jkx/netradiant.py --refresh-profile
 The last command applies only to existing JKX NetRadiant installations.
 New installations already select `jkx.exe`. The `jkx-stage` target links the
 normal engine targets and publishes `jkx.exe`, `jkx-ded.exe` and `jkx.ico`
-under `.install/`. A normal Meson install also publishes these files. Existing
-upstream filenames remain available to development tools. Both sets of names
-use the same linked binaries, so they share the JKX title, icon and CalVer.
+under `.install/`. A normal Meson install also publishes these files. The
+upstream executable names stay in `builddir/`. JKX skips the openQ4 updater
+and its release checks because the two products ship independently.
 Engine compatibility identifiers and player paths remain unchanged.
 
 Use the development launchers or the release's `Start-JKX.cmd` to supply

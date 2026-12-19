@@ -4,13 +4,14 @@
 from __future__ import annotations
 
 import argparse
+import json
 import stat
 import sys
 from pathlib import Path
 from typing import NamedTuple
 
 from openq4_pak import OPENQ4_PACK_NAMES, copy_file_if_changed, is_relative_to
-from windows_runtime import cleanup_windows_stage_target, is_windows_host
+from windows_runtime import cleanup_windows_stage_target, detect_binary_arch, is_windows_host
 
 
 ROOT_RUNTIME_PATTERNS = (
@@ -252,6 +253,22 @@ def copy_matches(
     return copied
 
 
+def stage_jkx_entry_points(source: Path, build: Path, destination: Path) -> tuple[str, ...]:
+    """Keep the Windows fast path consistent with the configured Meson install."""
+    options = build / "meson-info/intro-buildoptions.json"
+    if not options.is_file():
+        return ()
+    config = {entry["name"]: entry["value"] for entry in json.loads(options.read_text(encoding="utf-8"))}
+    if not config.get("build_jkx_mod") or not config.get("build_engine", True):
+        return ()
+    from stage_jkx_windows import stage
+
+    arch = detect_binary_arch(build)
+    stage(destination, build / f"openQ4-client_{arch}.exe", build / f"openQ4-ded_{arch}.exe",
+          source / "assets/icons/jkx.ico")
+    return ("openQ4-client_*.exe", "openQ4-ded_*.exe", "openQ4-updater_*.exe")
+
+
 def main(argv: list[str]) -> int:
     args = parse_args(argv)
     source_root = Path(args.source_root)
@@ -276,12 +293,15 @@ def main(argv: list[str]) -> int:
             else {"removed_stale_files": [], "removed_empty_directories": []}
         )
         policy = runtime_stage_policy(sys.platform)
+        excluded = policy.root_copy_exclude_patterns
+        if sys.platform == "win32" and not args.temporary_runtime:
+            excluded += stage_jkx_entry_points(source_root, build_dir, install_dir)
         removed = remove_non_runtime_files(install_dir, install_game_dir, policy)
         copied = copy_matches(
             build_dir,
             install_dir,
             policy.root_copy_patterns,
-            policy.root_copy_exclude_patterns,
+            excluded,
         )
         copied += copy_matches(
             build_game_dir, install_game_dir, policy.game_copy_patterns
