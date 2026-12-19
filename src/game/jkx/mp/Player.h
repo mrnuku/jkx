@@ -110,6 +110,7 @@ public:
 		return jkx::KnockedDown( predicted.hand );
 	}
 
+	bool WriteInitialIdlePoseJK3( idBitMsg &msg );
 	const char *CheckClientIdleJK3( const char *legs, bool busy, bool melee, int &start );
 	void RequestTaunt( jkx::taunt_t taunt );
 	bool FullBodyTaunt( const char *clip );

@@ -2024,3 +2024,7 @@ On Pit the initial pistol assertion sampled at +4496 simulation milliseconds aft
 Yavin1b on 5FFD651BA177 selected the long saber variation at 26176 ms. Crouch interrupted it and the player returned to standing without an early restart. The pistol variation started at 42960 ms, 5008 ms after the last first-person sample. Both tracks ended at 50410 ms and normal equipment posture resumed. The same strict threshold and channel rules passed the Outcast fixture.
 
 Academy MP `--idle-variation` on 5FFD651BA177 passed with a server and two clients. The server selected BOTH_STAND1IDLE1 at 56944 ms, 5008 ms after the final crouched command. Both peers rendered the original start at 57024 ms. Crouch at 58096 ms interrupted the pose with the observer's final sample at 58144 ms. The largest player baseline used 3171 of 4096 bits.
+
+### Idle on late join
+
+Q4's instance event path does not retain prior idle notifications. At initial reliable delivery after the player spawn messages, send only a same-instance active Academy idle with both channels still on the selected clip. Keep the queue timestamp current and carry the original pose start in the optional initial message. The ordinary live event stays five bytes. Initial delivery uses nine bytes, with no change to the player snapshot. The fixture checks a join 4500 ms into a 7500 ms variation, rejection after interruption, a future timestamp and an older life.

@@ -723,6 +723,23 @@ constexpr bool TestIdlePoseJK3MP( ) {
 
 static_assert( TestIdlePoseJK3MP( ) );
 
+constexpr bool TestInitialIdlePoseJK3MP( ) {
+	jkx::idlePoseJK3MP_t idle;
+	idle.Initial( 0, 3, 1, 9600, 5100 );
+	// The spawn arrives before the first life snapshot. Joining mid-clip
+	// must leave only its original three seconds, not a new 7500 ms.
+	if ( idle.Active( 0, 9600, 7500 ) || !idle.Active( 3, 12599, 7500 ) || idle.Active( 3, 12600, 7500 ) ) {
+		return false;
+	}
+	idle.Queue( 3, 3, 0, 10000 );
+	idle.Initial( 3, 3, 1, 10100, 5100 );
+	idle.Initial( 3, 3, 1, 10300, 10400 );
+	idle.Initial( 3, 2, 1, 10500, 10100 );
+	return !idle.Active( 3, 10600, 7500 ) && idle.start == 10000;
+}
+
+static_assert( TestInitialIdlePoseJK3MP( ) );
+
 constexpr bool TestDeathPoses( ) {
 	jkx::deathPose_t pending;
 	pending.Queue( 2, 2, 26, 10 );
