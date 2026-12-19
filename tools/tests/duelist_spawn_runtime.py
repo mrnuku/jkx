@@ -894,6 +894,12 @@ def main():
             commands.insert(commands.index("waitMsec 3000"), "testWeaponScope weapon_saber")
             commands.extend(["waitMsec 2000", "testMission call reportTurn", "waitMsec 100"])
             commands.insert(commands.index("testWeaponScope weapon_saber"), "testMission call probeCampaignExit")
+            pending = commands.index("testWeaponScope weapon_saber")
+            commands[pending:pending] = [
+                "saveGame guilt_manual", "saveGame quick", "saveGame checkPoint",
+                "testAutoSave guilt_timer", "wait 6", "loadGame guilt_timer", "wait 6",
+                "saveGame guilt_restored",
+            ]
             commands.extend(["testMission call probeCampaignExit", "waitMsec 100"])
     if args.follow_enemy or args.follow_sight:
         commands = ["g_skill 1", "devmap jk2/pit", "waitMsec 400", "notarget",
@@ -2449,6 +2455,10 @@ void killShadow() {
         print("Patrol acquisition on returning saber:", result[0])
         return
     if args.ally_guilt:
+        before, saved, after = log.partition("TEST_AUTOSAVE slot=guilt_timer saved=1")
+        denied = "Can't save during pending guilt death."
+        if not saved or before.count(denied) != 3 or "loadingSaveGame=1" not in after or after.count(denied) != 1:
+            raise RuntimeError("Guilt timer must block manual, quick and checkpoint saves, including after auto restore")
         tasks = re.findall(r"^GUILT_TASK (.+)$", log, re.M)
         if tasks != ["runner started", "child started"]:
             raise RuntimeError(f"Unexpected campaign task execution across friendly retaliation: {tasks}")

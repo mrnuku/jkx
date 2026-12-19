@@ -22129,7 +22129,6 @@ static void UpdateObjectiveNotice( idPlayer &player, bool restart ) {
 void idPlayer::StartGuiltDeathTimer( ) {
 	if ( !EventIsPosted( &EV_Player_GuiltDeath ) ) {
 		PostEventMS( &EV_Player_GuiltDeath, 10001 );
-		gameLocal.sessionCommand = "objectiveFailed";
 	}
 }
 

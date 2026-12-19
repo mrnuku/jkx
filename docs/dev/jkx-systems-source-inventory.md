@@ -847,3 +847,7 @@ Release a0f9c1509, staged DLL SHA-256 `2429BFA5B6B05D6BB26AF4CBAE95C09A570309A4A
 Both SP sequencers replace a receiver's pending work on AFFECT FLUSH (85f5846 Sequencer.cpp around 2104, d71d53e around 2217). In JKX, children created through either interpreter thread constructor inherited cinematic scope and ICARUS membership but lost the receiver. Carry its spawn ID so FlushActorCallbacks finds those children even after reload. Native thread serialization already includes actorOwner, waitingForThread and interruption references. No new save fields.
 
 Release compiled. Queue `jkx_task_restore.py` on Pit and Yavin1b. Verify an independent nested join, a flushed sibling and one delayed runner on each side of a real restore. INSERT, task-specific waits and failure interruptions need separate evidence.
+
+### Manual save gates
+
+Both Raven releases (85f5846 and d71d53e) check GameAllowedToSaveHere for manual saves in server/sv_savegame.cpp. SG_WriteSavegame bypasses this check for autosaves. The live EV_Player_GuiltDeath event now supplies the countdown state before session delivery. The session removes this query flag from travel and save data. Only ST_AUTO bypasses the camera and countdown gates. Real objective failure still occurs at the delayed death. Source and Release compilation reviewed. The Pit ally-guilt fixture checks the manual rejection and autosave continuation.

@@ -1718,9 +1718,17 @@ const idDict &idGameLocal::GetPersistentPlayerInfo( int clientNum ) {
 // jnewquist: Use accessor for static class type 
 	if ( ent && ent->IsType( idPlayer::GetClassType() ) ) {
 // RAVEN END
-		static_cast<idPlayer *>(ent)->SavePersistantInfo();
+		idPlayer *player = static_cast<idPlayer *>( ent );
+		player->SavePersistantInfo( );
 		if ( CampaignTitle( ) != jkx::TITLE_UNSET ) {
 			persistentPlayerInfo[ clientNum ].Set( "mission_title", jkx::GameTitleName( gameTitle ) );
+			if ( player->health > 0 && !player->CanChangeCampaignMap( ) ) {
+				// Raven's GameAllowedToSaveHere rejects player saves during the guilt countdown.
+				// Report the live event to the session without archiving a second timer flag.
+				newInfo = persistentPlayerInfo[ clientNum ];
+				newInfo.SetBool( "pending_guilt_death", true );
+				return newInfo;
+			}
 		}
 	}
 

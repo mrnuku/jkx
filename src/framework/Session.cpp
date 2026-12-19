@@ -9698,6 +9698,24 @@ private:
 
 /*
 ===============
+Session_CopyPersistentPlayerInfo
+===============
+*/
+static void Session_CopyPersistentPlayerInfo( int clientNum, idDict &destination ) {
+	destination = game->GetPersistentPlayerInfo( clientNum );
+	// Only the pending game event should survive a save. Never transfer its query flag.
+	destination.Delete( "pending_guilt_death" );
+}
+
+#ifndef ID_DEDICATED
+static bool Session_PlayerCanResume( ) {
+	const idDict &info = game->GetPersistentPlayerInfo( 0 );
+	return info.GetInt( "health" ) > 0 && !info.GetBool( "pending_guilt_death" );
+}
+#endif
+
+/*
+===============
 idSessionLocal::SaveForSuspension
 
 Android may end a backgrounded app at any time without another call, so
@@ -9719,8 +9737,8 @@ bool idSessionLocal::SaveForSuspension( void ) {
 			|| IsDemoPlaybackActive() || com_editorActive || game == NULL || idAsyncNetwork::IsActive() ) {
 		return false;
 	}
-	if ( game->InCinematic() || objectiveFailed || game->GetPersistentPlayerInfo( 0 ).GetInt( "health" ) <= 0
-			|| Sys_GetDriveFreeSpace( cvarSystem->GetCVarString( "fs_savepath" ) ) < 25 ) {
+	if ( game->InCinematic( ) || objectiveFailed || !Session_PlayerCanResume( ) ||
+		 Sys_GetDriveFreeSpace( cvarSystem->GetCVarString( "fs_savepath" ) ) < 25 ) {
 		common->Printf( "Not saving for the background: the game cannot be saved now\n" );
 		return false;
 	}
@@ -9759,7 +9777,7 @@ bool idSessionLocal::CanSaveForRendererRestart( void ) const {
 			|| com_editorActive || game == NULL || idAsyncNetwork::IsActive() ) {
 		return false;
 	}
-	return !game->InCinematic() && !objectiveFailed && game->GetPersistentPlayerInfo( 0 ).GetInt( "health" ) > 0;
+	return !game->InCinematic( ) && !objectiveFailed && Session_PlayerCanResume( );
 #endif
 }
 
@@ -9845,12 +9863,19 @@ bool idSessionLocal::SaveGame( const char *saveName, saveType_t saveType ) {
 		return false;
 	}
 
-	if ( game->GetPersistentPlayerInfo( 0 ).GetInt( "health" ) <= 0 ) {
+	const idDict &playerInfo = game->GetPersistentPlayerInfo( 0 );
+	if ( playerInfo.GetInt( "health" ) <= 0 ) {
 		MessageBox( MSG_OK, common->GetLanguageDict()->GetString ( "#str_104311" ), common->GetLanguageDict()->GetString ( "#str_104312" ), true );
 		common->Printf( "You must be alive to save the game\n" );
 		return false;
 	}
 
+	// As in SG_WriteSavegame, only automatic level saves bypass the live campaign gate.
+	// Authored target_autosave checkpoints use the ordinary console save path.
+	if ( saveType != ST_AUTO && playerInfo.GetBool( "pending_guilt_death" ) ) {
+		common->Printf( "Can't save during pending guilt death.\n" );
+		return false;
+	}
 	if ( com_saveGameProfile.GetInteger() >= 3 ) profile.Mark( "setup-health" );
 
 	if ( Sys_GetDriveFreeSpace( cvarSystem->GetCVarString( "fs_savepath" ) ) < 25 ) {
@@ -10036,7 +10061,7 @@ bool idSessionLocal::SaveGame( const char *saveName, saveType_t saveType ) {
 	headerWritten = headerWritten && Session_WriteSaveGameString( fileOut, mapSpawnData.serverInfo.GetString( "si_entityFilter" ), MAX_STRING_CHARS, "entity filter", tempGameFile.c_str() );
 
 	for ( i = 0; i < MAX_ASYNC_CLIENTS; i++ ) {
-		mapSpawnData.persistentPlayerInfo[i] = game->GetPersistentPlayerInfo( i );
+		Session_CopyPersistentPlayerInfo( i, mapSpawnData.persistentPlayerInfo[ i ] );
 		headerWritten = headerWritten &&
 			Session_WriteSaveGameDict( fileOut, mapSpawnData.persistentPlayerInfo[i], va( "persistent player info %d", i ), tempGameFile.c_str() );
 	}
@@ -12266,7 +12291,7 @@ void idSessionLocal::RunGameTic() {
 
 			// get current player states
 			for ( int i = 0 ; i < numClients ; i++ ) {
-				mapSpawnData.persistentPlayerInfo[i] = game->GetPersistentPlayerInfo( i );
+				Session_CopyPersistentPlayerInfo( i, mapSpawnData.persistentPlayerInfo[ i ] );
 			}
 			// clear the devmap key on serverinfo, so player spawns
 			// won't get the map testing items
