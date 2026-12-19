@@ -25,14 +25,20 @@
 #endif
 
 void idPlayerView::ShowSecretNotice( ) {
-	secretNoticeUntil = gameLocal.time + 3000;
+	checkpointNotice	= false;
+	campaignNoticeUntil = gameLocal.time + 3000;
 }
 
-void idPlayerView::DrawSecretNotice( ) const {
-	if ( secretNoticeUntil <= gameLocal.time ) {
+void idPlayerView::ShowCheckpointNotice( ) {
+	checkpointNotice	= true;
+	campaignNoticeUntil = gameLocal.time + 3000;
+}
+
+void idPlayerView::DrawCampaignNotice( ) const {
+	if ( campaignNoticeUntil <= gameLocal.time ) {
 		return;
 	}
-	const char		 *text		  = common->GetLocalizedString( "#str_981153" );
+	const char		 *text		  = common->GetLocalizedString( checkpointNotice ? "#str_107656" : "#str_981153" );
 	const idMaterial *font		  = declManager->FindMaterial( "fonts/english/bigchars" );
 	const int		  width		  = int( strlen( text ) ) * BIGCHAR_WIDTH;
 	const bool		  useViewport = renderSystem->GetUseUIViewportFor2D( );
@@ -295,7 +301,7 @@ void idPlayerView::ClearEffects() {
 	FreeShieldShell( );
 	shieldHits[ 0 ].time = -1;
 	shieldHits[ 1 ].time = -1;
-	secretNoticeUntil = 0;
+	campaignNoticeUntil	 = 0;
 	pauseSceneValid = false;
 	ResetRetainedViewEffects();
 	CinematicDepthOfField::Reset();
@@ -876,7 +882,7 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 
 	// Dialogue subtitles sit above the HUD and below debug post-process tests.
 	DrawSubtitles();
-	DrawSecretNotice( );
+	DrawCampaignNotice( );
 
 	// test a single material drawn over everything
 	if ( g_testPostProcess.GetString()[0] ) {

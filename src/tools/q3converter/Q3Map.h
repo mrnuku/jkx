@@ -146,7 +146,7 @@ struct mapScriptRunner_t {
 	char				  saberMenu[ 12 ];
 	char				  weaponMenu[ 12 ];
 	char				  exitFlags[ 12 ];
-	bool  counterCallback;
+	bool				  relayCallback;
 	bool				 cinematicSkip;
 	int					  skipIndex;
 	bool				 crystalCallback;
