@@ -4170,6 +4170,36 @@ void jkxMultiplayerPlayer::SetWeaponReserve( int slot, int amount ) {
 
 #include "DeathDrops.inl"
 
+void jkxMultiplayerPlayer::RemovePowerups( ) {
+	if ( !gameLocal.isServer ) {
+		return;
+	}
+	// Both MP Use_target_remove_powerups handlers return one carried flag
+	// before clearing the powerup array. Clearing first would strand the flag.
+	const bool	 boon	  = HasForceBoon( );
+	int			 returned = -1;
+	rvGameState *state	  = gameLocal.mpGame.GetGameState( );
+	if ( gameLocal.IsFlagGameType( ) && state && state->IsType( rvCTFGameState::GetClassType( ) ) ) {
+		const int flags[] = { POWERUP_CTF_MARINEFLAG, POWERUP_CTF_STROGGFLAG, POWERUP_CTF_ONEFLAG };
+		for ( int flag : flags ) {
+			if ( PowerUpActive( flag ) ) {
+				rvItemCTFFlag::ResetFlag( flag );
+				returned = flag;
+				break;
+			}
+		}
+	}
+	// Boon is tracked alongside native powerups. Holdables, Force ranks
+	// and sustained Force actions have separate owners in both titles.
+	boonUntil = 0;
+	prePower  = 0;
+	ClearPowerUps( );
+	if ( d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_REMOVE_POWERUPS slot=%d time=%d flag=%d boon=%d active=%d powerups=%d\n", entityNumber,
+						  gameLocal.time, returned, int( boon ), int( HasForceBoon( ) ), inventory.powerups );
+	}
+}
+
 void jkxMultiplayerPlayer::TossClientWeapon( const idVec3 &velocity ) {
 	const int slot = GetCurrentWeapon( );
 	if ( !jkx::TossQuantity( slot ) || !( inventory.weapons & ( 1 << slot ) ) ) {

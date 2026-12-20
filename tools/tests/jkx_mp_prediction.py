@@ -113,7 +113,17 @@ def check_fallers(authority, local, first_use):
 def breakable_chain(x, y, z):
     # Join the movers' delayed relay. A pane must forward the original use
     # to the last brush before it vanishes. Keep all three out of the lane.
-    result = ""
+    # Grant a real timed pickup at the start of the chain. Glass forwards
+    # the original player to target_remove_powerups when the first brush opens.
+    result = ('{\n"classname" "world_target"\n"name" "motion_grant"\n'
+              '"source_classname" "target_give"\n"source_targetname" "motion_go"\n'
+              '"source_target" "motion_powerup"\n}\n'
+              '{\n"classname" "arena_pickup"\n"name" "motion_boon"\n'
+              '"source_targetname" "motion_powerup"\n"arena_item" "item_force_boon"\n'
+              '"model" "models/map_objects/mp/force_boon.lwo"\n"spawnflags" "1"\n'
+              f'"origin" "{x-192:g} {y:g} {z+144:g}"\n' + '}\n'
+              '{\n"classname" "world_target"\n"name" "motion_strip"\n'
+              '"source_classname" "target_remove_powerups"\n"source_targetname" "motion_finish"\n}\n')
     for i, (kind, name, source, target, wait, delay) in enumerate((
         ("siege_brush", "motion_brush", "motion_go", "motion_shatter", 208, 0.32),
         ("glass_pane", "motion_pane", "motion_shatter", "motion_finish", 0, 0),
@@ -143,6 +153,10 @@ def check_breakables(authority, client, academy):
             raise RuntimeError(f"Incorrect multiplayer brush delay: {starts}, {opens}")
     if int(starts[1][1]) != int(opens[0][1]):
         raise RuntimeError(f"Glass failed to forward the brush activation immediately: {starts}, {opens}")
+    given = re.findall(r"JKX_PICKUP slot=0 item=item_force_boon .*? time=(\d+)", authority)
+    removed = re.findall(r"JKX_REMOVE_POWERUPS slot=0 time=(\d+) flag=-1 boon=1 active=0 powerups=0", authority)
+    if given != [starts[0][1]] or removed != [opens[0][1]] or "JKX_REMOVE_POWERUPS " in client:
+        raise RuntimeError(f"Incorrect authority-only powerup grant or removal: {given}, {removed}")
     for label, expected in (("before", "0"), ("after", "1")):
         section = client.partition(f"BEGIN_BREAKABLE_{label}\n")[2].partition(f"END_BREAKABLE_{label}\n")[0]
         hidden = re.findall(r"^([01])(?:\.0*)?$", section, re.M)
