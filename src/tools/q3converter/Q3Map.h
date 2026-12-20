@@ -189,15 +189,6 @@ struct mapScriptRunner_t {
 	char				 triggerSound[ 128 ];
 	bool  triggerCallback;
 	bool  emplacedGun;
-	bool				 ceilingTurret;
-	float				 ceilingTurretRadius;
-	float				  turretHealth;
-	float				  turretDamage;
-	float				  turretSplashDamage;
-	float				  turretSplashRadius;
-	bool				  turretPlayerTeam;
-	bool				 ceilingTurretNeutral;
-	bool				  ceilingTurretInverted;
 	float emplacedYaw;
 	int				 emplacedAmmo;
 	mapEmplacedTag_t emplacedSeat;

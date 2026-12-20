@@ -3798,7 +3798,6 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			guardTarget != NULL && ( baseAmbushCrouched || entities.Equal( *guardTarget, "ambush_st1" ) ||
 									 entities.Equal( *guardTarget, "shoot_glass" ) );
 		const bool cockpitKyle = kyle && npcTarget != NULL && entities.Equal( *npcTarget, "cinematic1_kyle" );
-		const bool ceilingTurret = kejimTurretMap && classname != NULL && entities.Equal( *classname, "misc_turret" );
 		const bool emplaced	   = classname != NULL && entities.Equal( *classname, "emplaced_gun" );
 		const entityString_t *keyMessage   = entities.Find( index, "message" );
 		const bool			  carriesKey1  = keyMessage != NULL && entities.Equal( *keyMessage, "key1" );
@@ -3854,13 +3853,13 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !walkwayTrooper && !towerWave && !upperGuard && !warehouseGuard && !generatorGuard && !postSquad &&
 			 !monitorGuard && coreTroop == NULL && !alarmExtra && !rescueGuard && !boothPatrol && !boothOfficer &&
 			 !labMiner && !coolantHurt && !generatorHurt && !walkwayHurt && !hurtBrush && !baseSecurityPanel &&
-			 !baseSecurityOfficer && !emplaced && !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint &&
-			 !cockpitSpeaker && cinematicAudio == NULL && !sourceBeam && !coreBeam && !mouseBolt && !electricalBeam &&
-			 !walkwayTrail && !forceField && !smallShield && !largeShield && !bacta && !goggles && !floorStation &&
-			 !gravityModel && !placedModel && !radarDish && !cargo && !ammoRack && !gunRack && !securityCamera &&
-			 !coolantSteam && hallSteam == NULL && fuelPulse == NULL && fuelSmoke == NULL && !tubeBurst &&
-			 walkwayExplosion == NULL && tubeStage == 0 && beamTrain == NULL && !mouseSpawner && !gonk && !probeDroid &&
-			 !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
+			 !baseSecurityOfficer && !emplaced && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker &&
+			 cinematicAudio == NULL && !sourceBeam && !coreBeam && !mouseBolt && !electricalBeam && !walkwayTrail &&
+			 !forceField && !smallShield && !largeShield && !bacta && !goggles && !floorStation && !gravityModel &&
+			 !placedModel && !radarDish && !cargo && !ammoRack && !gunRack && !securityCamera && !coolantSteam &&
+			 hallSteam == NULL && fuelPulse == NULL && fuelSmoke == NULL && !tubeBurst && walkwayExplosion == NULL &&
+			 tubeStage == 0 && beamTrain == NULL && !mouseSpawner && !gonk && !probeDroid && !scriptedMover &&
+			 !dangerBlock && !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -3900,8 +3899,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 count > ( emplaced || floorStation ? 1000000 : 65536 ) || flags < 0 || flags > 65535 ||
 			 count != float( int( count ) ) || flags != float( int( flags ) ) || runner.delay < 0 ||
 			 runner.delay > ( electricalBeam ? 60000 : ( fuelPulse != NULL ? fuelPulse->delay : 600 ) ) ||
-			 runner.wait < ( relay || trigger || door || npcSource ? -600 : 0 ) ||
-			 runner.wait > ( ceilingTurret ? 60000 : 600 ) ) {
+			 runner.wait < ( relay || trigger || door || npcSource ? -600 : 0 ) || runner.wait > 600 ) {
 			common->Warning( "jkxQ3Convert: deferred %s entity %d with invalid source fields",
 							 relay ? "relay" : "runner", index );
 			if ( relay ) {
@@ -4197,45 +4195,6 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			idStr::Copynz( runner.breakableModel, model, sizeof( runner.breakableModel ) );
 			runners.entries.Append( runner );
 			++usableCount;
-			continue;
-		}
-		if ( ceilingTurret ) {
-			constexpr int		  turretStartOff = 1;
-			constexpr int		  turretUpsideDown = 2;
-			constexpr int		  turretNotEasy	 = 256;
-			const int			  sourceFlags	 = int( flags );
-			const entityString_t *team			 = entities.Find( index, "team" );
-			const bool			  neutralTurret	 = team != NULL && entities.Equal( *team, "neutral" );
-			float				  radius		 = 0;
-			const bool			  supported =
-				( sourceFlags & ~( turretStartOff | turretUpsideDown | turretNotEasy ) ) == 0 && count == 1 &&
-				runner.delay == 0 && runner.scriptTargetName[ 0 ] == '\0' && callback[ 0 ] == '\0' && hasRunnerOrigin &&
-				RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) &&
-				RunnerText( entities, index, "target2", runner.counterTarget2, sizeof( runner.counterTarget2 ) ) &&
-				( team == NULL || neutralTurret || entities.Equal( *team, "enemy" ) ||
-				  entities.Equal( *team, "player" ) ) &&
-				entities.Scalar( index, "dmg", runner.turretDamage, found ) &&
-				entities.Scalar( index, "health", runner.turretHealth, found ) &&
-				entities.Scalar( index, "splashDamage", runner.turretSplashDamage, found ) &&
-				entities.Scalar( index, "splashRadius", runner.turretSplashRadius, found ) &&
-				entities.Scalar( index, "angle", runner.emplacedYaw, found ) && runner.emplacedYaw >= 0 &&
-				runner.emplacedYaw <= 360 && entities.Scalar( index, "radius", radius, found ) && radius >= 0;
-			if ( !supported || fileSystem->ReadFile( "def/base_ceiling_turret.def", NULL ) <= 0 ) {
-				common->Warning( "jkxQ3Convert: deferred Kejim ceiling turret %d (source contract or asset bundle)",
-								 index );
-				continue;
-			}
-			runner.ceilingTurret = true;
-			runner.ceilingTurretRadius	= radius > 0 ? radius : 512;
-			runner.ceilingTurretNeutral = neutralTurret;
-			runner.turretPlayerTeam		 = team != NULL && entities.Equal( *team, "player" );
-			runner.ceilingTurretInverted = ( sourceFlags & turretUpsideDown ) != 0;
-			if ( runner.ceilingTurretInverted ) {
-				runner.origin[ 2 ] -= 22.0f;
-			}
-			runner.inactive				= ( sourceFlags & turretStartOff ) != 0;
-			runner.excludedSkills		= ( sourceFlags & turretNotEasy ) != 0 ? 1 : 0;
-			runners.entries.Append( runner );
 			continue;
 		}
 		if ( emplaced ) {
@@ -9110,6 +9069,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	outputs[ 3 ] =
 		brushWorld ? idStr( "reports/" ) + base + ".residual.lwo" : outputNamespace.Assets( "models" ) + stem + ".lwo";
 	outputs[ 4 ] = idStr( "maps/" ) + base + ".script";
+	settings.campaignModelStem = stem;
 	if ( campaign == NULL && idStr::Icmp( stem, "pit" ) == 0 && idStr::Icmp( outputNamespace.maps, "jk2" ) == 0 ) {
 		settings.jk2TavionDuel		 = true;
 		settings.jk2PlayerDefinition = "player_pit";
@@ -9123,7 +9083,6 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		}
 		settings.jk2PlayerDefinition = campaign->playerDefinition;
 		settings.jk2Campaign		 = !settings.academyScene && !settings.multiplayerArena;
-		settings.campaignModelStem = stem;
 		settings.scriptRunners	   = campaign->entries.Ptr( );
 		settings.railSounds			 = campaign->railSounds;
 		settings.scriptRunnerCount = campaign->entries.Num( );
@@ -11560,6 +11519,11 @@ static bool ExportRackGoods( const char *base, const char *scene, assetSet_t &as
 							 uint64_t memory, uint64_t &work, uint64_t &output, idList<idStr> &owned );
 
 #include "Q3PanelTurret.inl"
+#include "Q3TurretShots.inl"
+
+static bool ExportMapTurrets( const bspView_t &bsp, const char *base, const char *stem, bool multiplayer,
+							  assetSet_t &assets, uint64_t held, uint64_t &work, uint64_t &output,
+							  idList<idStr> &owned );
 
 static bool ExportReplicators( const bspView_t &bsp, const char *base, const char *scene, assetSet_t &assets,
 							   campaignRunners_t &campaign, uint64_t memory, uint64_t &work, uint64_t &output,
@@ -13422,6 +13386,14 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				  ExportPanelTurrets( bsp, retailBase, stem, assets,
 									  baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
 									  remainingWork, remainingOutput, owned ) );
+		}
+		if ( success && modelIndex == 0 && !refreshMap &&
+			 ( emitRunners || outputNamespace.academy || !arena.longName.IsEmpty( ) || campaign.entries.Num( ) > 0 ||
+			   ( !idStr::Icmp( stem, "pit" ) && !idStr::Icmp( outputNamespace.maps, "jk2" ) ) ) ) {
+			success =
+				ExportMapTurrets( bsp, retailBase, stem, !arena.longName.IsEmpty( ), assets,
+								  baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
+								  remainingWork, remainingOutput, owned );
 		}
 		if ( success && ( outputNamespace.academy || !arena.longName.IsEmpty( ) ) && modelIndex == 0 && !refreshMap ) {
 			success =
@@ -18591,6 +18563,8 @@ static void ExportJK2BaseCeilingTurret( const char *base, bool definitionOnly ) 
 	}
 	common->Warning( "jkxQ3Convert: JK2 Base ceiling turret export failed; incomplete owned outputs removed" );
 }
+
+#include "Q3Turret.inl"
 
 static void ExportJK2CrystalBreak( const char *base ) {
 	const idStr effectPath = "effects/jk2/base_crystal_break.fx";
