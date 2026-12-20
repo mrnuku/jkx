@@ -1,3 +1,4 @@
+#include "StormTest.inl"
 #include "src/game/jkx/entity/OutsidePolicy.h"
 
 static_assert( !jkx::WeatherOutside( false, false, false, false ) );

@@ -12,6 +12,7 @@ Worldspawn class.  Each map has one worldspawn which handles global spawnargs.
 #include "awakening/MissionScripts.h"
 #include "jkx/mp/ShaderRemap.inl"
 #include "jkx/entity/Weather.h"
+#include "jkx/jk3sp/entity/Storm.h"
 
 /*
 ================
@@ -22,7 +23,10 @@ Every map should have exactly one worldspawn.
 */
 const idEventDef EV_StartMapScore( "<jkxStartMapScore>", NULL );
 
+const idEventDef EV_RainThink( "<jkxRainThink>", "dd" );
+
 CLASS_DECLARATION( idEntity, idWorldspawn )
+EVENT( EV_RainThink, idWorldspawn::Event_RainThink )
 EVENT( EV_StartMapScore, idWorldspawn::Event_StartScore )
 EVENT( EV_Remove, idWorldspawn::Event_Remove )
 EVENT( EV_SafeRemove, idWorldspawn::Event_Remove )
@@ -43,6 +47,7 @@ void idWorldspawn::Spawn( void ) {
 	gameLocal.world = this;
 	if ( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		PostEventMS( &EV_StartMapScore, 0 );
+		StartStorms( );
 	}
 	// Converted campaign scripts have no network entry point.
 	if ( gameLocal.isMultiplayer && gameLocal.gameTitle != jkx::TITLE_UNSET ) {
