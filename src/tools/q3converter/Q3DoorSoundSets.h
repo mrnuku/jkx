@@ -18,7 +18,7 @@ struct doorSoundSet_t {
 
 class doorSoundLibrary_t {
 public:
-	bool Open( const char *data, int size );
+	bool Open( const char *data, int size, bool lastDefinitionWins = false );
 	const doorSoundSet_t *Find( const char *name ) const;
 
 private:

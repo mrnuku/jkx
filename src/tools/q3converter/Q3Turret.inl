@@ -153,7 +153,7 @@ static bool ExportMapEquipment( const bspView_t &bsp, const char *base, const ch
 			 ( !multiplayer &&
 			   !ExportFlybyMedia( entities, base, stem, assets, held, work, output, owned, campaign ) ) ||
 			 ( !multiplayer && !ExportFlightTracks( entities, stem, assets, work, output, owned ) ) ||
-			 ( multiplayer && !ExportRunnerMedia( entities, assets, stem, volumeCues, work, output, owned ) ) ||
+			 !ExportRunnerMedia( entities, assets, stem, multiplayer, volumeCues, work, output, owned ) ||
 			 !ExportVolumeSounds( entities, assets, stem, multiplayer, volumeCues, campaign.entries, work, output,
 								  owned ) ) {
 			return false;

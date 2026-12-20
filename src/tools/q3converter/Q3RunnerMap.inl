@@ -1,9 +1,18 @@
 // Raven moved the orientation alias from fxTarget to target in Academy.
 // Keep the original target strings too: the server resolves a moving marker
 // at link time. The BSP origin covers point markers removed after spawning.
-static bool WriteArenaEffect( mapWriter_t &out, const mapSettings_t &settings, int i, uint64_t &work ) {
+static bool WriteEffectRunner( mapWriter_t &out, const mapSettings_t &settings, int i, uint64_t &work ) {
 	const entityView_t	 &entities = *settings.entities;
-	const entityString_t *file	   = entities.Find( i, "fxFile" );
+	const bool			  mp	   = settings.multiplayerArena;
+	if ( !mp ) {
+		// Kejim already has dedicated fuel, beam and scripted burst receivers.
+		for ( int j = 0; j < settings.scriptRunnerCount; ++j ) {
+			if ( settings.scriptRunners[ j ].sourceEntity == i ) {
+				return true;
+			}
+		}
+	}
+	const entityString_t *file = entities.Find( i, "fxFile" );
 	if ( !file || !file->length ) {
 		// The scene media pass diagnoses missing fxFile before map output.
 		return true;
@@ -12,11 +21,25 @@ static bool WriteArenaEffect( mapWriter_t &out, const mapSettings_t &settings, i
 	float angles[ 3 ] = { };
 	bool  found;
 	int	  flags;
-	if ( !entities.Vector( i, "origin", origin, found ) || !SourceAngles( entities, i, angles ) ||
-		 !ShooterFlags( entities, i, flags ) ) {
+	if ( !entities.Vector( i, "origin", origin, found ) || !ShooterFlags( entities, i, flags ) ) {
 		return false;
 	}
-	out.Text( "{\n\"classname\" \"arena_fx_runner\"\n\"name\" \"q3_fx_runner_" );
+	if ( mp ) {
+		if ( !SourceAngles( entities, i, angles ) ) {
+			return false;
+		}
+		out.Text( "{\n\"classname\" \"arena_fx_runner\"\n\"name\" \"q3_fx_runner_" );
+	} else {
+		// SP_fx_runner overwrites even authored vector angles. Only a scalar
+		// angle overrides UP, including an explicit yaw of zero.
+		if ( !entities.Scalar( i, "angle", angles[ 1 ], found ) ) {
+			return false;
+		}
+		if ( !found ) {
+			angles[ 0 ] = -90.0f;
+		}
+		out.Text( "{\n\"classname\" \"fx_runner\"\n\"name\" \"q3_fx_" );
+	}
 	out.Integer( i );
 	out.Text( "\"\n\"q3_source_entity\" \"" );
 	out.Integer( i );
@@ -26,8 +49,11 @@ static bool WriteArenaEffect( mapWriter_t &out, const mapSettings_t &settings, i
 	out.VectorKey( "origin", origin );
 	out.VectorKey( "source_angles", angles );
 	const bool academy = settings.academyScene;
-	out.Text( academy ? "\"mins\" \"-32 -32 -32\"\n\"maxs\" \"32 32 32\"\n"
-					  : "\"mins\" \"-8 -8 -8\"\n\"maxs\" \"8 8 8\"\n" );
+	if ( !mp && !out.SkillExclusions( flags >> 8 ) ) {
+		return false;
+	}
+	out.Text( !mp || academy ? "\"mins\" \"-32 -32 -32\"\n\"maxs\" \"32 32 32\"\n"
+							 : "\"mins\" \"-8 -8 -8\"\n\"maxs\" \"8 8 8\"\n" );
 	const char *const pairs[][ 2 ] = { { "classname", "source_classname" },
 									   { "targetname", "source_targetname" },
 									   { "target", "source_target" },
@@ -45,7 +71,7 @@ static bool WriteArenaEffect( mapWriter_t &out, const mapSettings_t &settings, i
 			return false;
 		}
 	}
-	const entityString_t *aim		  = entities.Find( i, academy ? "target" : "fxTarget" );
+	const entityString_t *aim		  = entities.Find( i, !mp || academy ? "target" : "fxTarget" );
 	char				  name[ 256 ] = { };
 	if ( aim && !entities.CopyString( *aim, name, sizeof( name ) ) ) {
 		return false;
@@ -60,7 +86,8 @@ static bool WriteArenaEffect( mapWriter_t &out, const mapSettings_t &settings, i
 		work -= cost;
 		const entityString_t *alias = entities.Find( j, "targetname" );
 		const entityString_t *type	= entities.Find( j, "classname" );
-		if ( needAim && alias && entities.Equal( *alias, name ) ) {
+		if ( needAim && alias && entities.Equal( *alias, name ) &&
+			 ( mp || !type || !entities.Equal( *type, "info_null" ) ) ) {
 			if ( !WriteTargetString( out, entities, j, "origin", "aim_origin" ) ) {
 				return false;
 			}

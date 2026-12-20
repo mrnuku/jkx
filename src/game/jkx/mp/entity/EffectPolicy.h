@@ -19,8 +19,12 @@ struct effectRunnerPolicy_t {
 	const char *fire;
 };
 
+constexpr bool CampaignEffectRunner( gameVariant_t variant ) {
+	return variant == gameVariant_t::JK2SP || variant == gameVariant_t::JK3SP;
+}
+
 constexpr effectRunnerPolicy_t EffectRunnerPolicy( gameVariant_t variant ) {
-	return variant == gameVariant_t::JK3MP
+	return CampaignEffectRunner( variant ) || variant == gameVariant_t::JK3MP
 			   ? effectRunnerPolicy_t{ 400, 200, 200, 32, "source_target", "source_target2" }
 		   : variant == gameVariant_t::JK2MP ? effectRunnerPolicy_t{ 300, 100, 400, 8, "fxTarget", "source_target" }
 											 : effectRunnerPolicy_t{ };
@@ -31,11 +35,12 @@ constexpr bool EffectStarts( int flags ) {
 }
 
 constexpr bool EffectUseReady( gameVariant_t variant, bool named, bool linked ) {
-	return named && ( variant == gameVariant_t::JK2MP || ( variant == gameVariant_t::JK3MP && linked ) );
+	return named && ( variant == gameVariant_t::JK2MP ||
+					  ( ( CampaignEffectRunner( variant ) || variant == gameVariant_t::JK3MP ) && linked ) );
 }
 
 constexpr bool EffectDamage( gameVariant_t variant, int flags ) {
-	return variant == gameVariant_t::JK3MP && ( flags & 4 );
+	return ( CampaignEffectRunner( variant ) || variant == gameVariant_t::JK3MP ) && ( flags & 4 );
 }
 
 constexpr int EffectShotState( int previous ) {

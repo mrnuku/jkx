@@ -46,7 +46,7 @@ static bool ReadDoorWaves( idLexer &lexer, doorSoundSet_t &set ) {
 	return true;
 }
 
-bool doorSoundLibrary_t::Open( const char *data, int size ) {
+bool doorSoundLibrary_t::Open( const char *data, int size, bool lastDefinitionWins ) {
 	sets.Clear( );
 	index.Clear( );
 	if ( size < 0 || size > MAX_DOOR_SOUND_FILE_BYTES || ( data == NULL && size != 0 ) ) {
@@ -88,7 +88,18 @@ bool doorSoundLibrary_t::Open( const char *data, int size ) {
 			idToken name;
 			idToken extra;
 			if ( !lexer.ReadToken( &name ) || name.Length( ) == 0 || name.Length( ) >= 128 ||
-				 lexer.ReadToken( &extra ) || FindIndex( name.c_str( ) ) >= 0 ) {
+				 lexer.ReadToken( &extra ) ) {
+				continue;
+			}
+			const int prior = FindIndex( name.c_str( ) );
+			if ( prior >= 0 ) {
+				// Both SP versions of CSetGroup::AddSet replace the name
+				// lookup. In particular reactor_beam appears twice.
+				if ( lastDefinitionWins ) {
+					sets[ prior ]	   = doorSoundSet_t( );
+					sets[ prior ].name = name;
+					pending			   = prior;
+				}
 				continue;
 			}
 			if ( sets.Num( ) == MAX_DOOR_SOUND_SETS ) {

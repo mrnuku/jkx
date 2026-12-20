@@ -290,8 +290,6 @@ struct mapScriptRunner_t {
 	bool				 fuelSmoke;
 	char				 fuelPulseLoop[ 128 ];
 	float				 aimedEffectAxis[ 9 ];
-	char				  environmentEffect[ 64 ];
-	bool				  effectDamage;
 	bool  scriptedMover;
 	bool				 walkwayRoffBreak;
 	bool				 noDrawBreakable;

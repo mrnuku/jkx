@@ -162,9 +162,9 @@ static bool ExportTargetMusic( const entityView_t &entities, int i, assetSet_t &
 	return true;
 }
 
-// Academy MP fx_runner plays a bmodelSet. A null channel is deliberate:
+// Both campaigns and Academy MP play a bmodelSet. A null channel is deliberate:
 // the stock torches supply only BMS_MID and never make a start/stop sound.
-static bool ExportRunnerSoundSet( const entityView_t &entities, int i, assetSet_t &assets, const idStr &root,
+static bool ExportRunnerSoundSet( const entityView_t &entities, int i, assetSet_t &assets, const idStr &root, bool mp,
 								  doorSoundLibrary_t &library, bool &loaded, idDict &published, idStr &sounds,
 								  idList<mapVolumeCue_t> &cues, uint64_t &work, uint64_t &output,
 								  idList<idStr> &owned ) {
@@ -180,8 +180,8 @@ static bool ExportRunnerSoundSet( const entityView_t &entities, int i, assetSet_
 		idList<unsigned char> bytes;
 		if ( !assets.Find( "sound/sound.txt", source ) || !assets.Read( source, bytes, MAX_DOOR_SOUND_FILE_BYTES ) ||
 			 uint64_t( bytes.Num( ) ) > work ||
-			 !library.Open( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ) ) ) {
-			common->Warning( "jkxQ3Convert: invalid Academy fx_runner sound library" );
+			 !library.Open( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ), !mp ) ) {
+			common->Warning( "jkxQ3Convert: invalid fx_runner sound library" );
 			return false;
 		}
 		work -= uint64_t( bytes.Num( ) );
@@ -246,9 +246,9 @@ static bool ExportVolumeSounds( const entityView_t &entities, assetSet_t &assets
 		if ( !type ) {
 			continue;
 		}
-		if ( mp && academy && entities.Equal( *type, "fx_runner" ) ) {
-			if ( !ExportRunnerSoundSet( entities, i, assets, root, runnerSounds, runnerSoundsLoaded, published, sounds,
-										cues, work, output, owned ) ) {
+		if ( ( !mp || academy ) && entities.Equal( *type, "fx_runner" ) ) {
+			if ( !ExportRunnerSoundSet( entities, i, assets, root, mp, runnerSounds, runnerSoundsLoaded, published,
+										sounds, cues, work, output, owned ) ) {
 				return false;
 			}
 			continue;

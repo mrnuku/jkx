@@ -1,6 +1,6 @@
-// Catalog only the graphs referenced by arena fx_runner entities. An
+// Catalog only the graphs referenced by fx_runner entities. An
 // unsupported declaration can still own targets or deal radius damage.
-static bool ExportRunnerMedia( const entityView_t &entities, assetSet_t &assets, const char *stem,
+static bool ExportRunnerMedia( const entityView_t &entities, assetSet_t &assets, const char *stem, bool multiplayer,
 							   idList<mapVolumeCue_t> &cues, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
 	enum graph_t {
 		PARTICLES,
@@ -8,7 +8,9 @@ static bool ExportRunnerMedia( const entityView_t &entities, assetSet_t &assets,
 		DOME,
 		SHIELD,
 		EXPLOSION,
-		ION
+		ION,
+		ION_EXPLOSION,
+		CAMPAIGN_EFFECT
 	};
 
 	struct entry_t {
@@ -16,6 +18,7 @@ static bool ExportRunnerMedia( const entityView_t &entities, assetSet_t &assets,
 		graph_t		graph;
 		bool		outcast;
 		bool		academy;
+		bool		campaignOnly = false;
 	};
 
 	static const entry_t graphs[]			= { { "env/small_fire", PARTICLES, true, true },
@@ -31,7 +34,26 @@ static bool ExportRunnerMedia( const entityView_t &entities, assetSet_t &assets,
 												{ "env/dome", DOME, false, true },
 												{ "env/red_cyc", SHIELD, false, true },
 												{ "explosions/explosion2", EXPLOSION, false, true },
-												{ "env/ion_cannon", ION, false, true } };
+												{ "env/ion_cannon", ION, false, true },
+												{ "env/fire_wall", CAMPAIGN_EFFECT, false, true, true },
+												{ "env/waterfall_mist", CAMPAIGN_EFFECT, false, true, true },
+												{ "env/waterfall_splash", CAMPAIGN_EFFECT, false, true, true },
+												{ "env/ion_cannon_explosion", ION_EXPLOSION, true, true, true },
+												{ "explosion2", EXPLOSION, true, false, true },
+												{ "volumetric/large_steam", PARTICLES, false, true, true },
+												{ "volumetric/pressurized_steam", PARTICLES, false, true, true },
+												{ "volumetric/steam", PARTICLES, false, true, true },
+												{ "volumetric/dust_cloud", PARTICLES, false, true, true },
+												{ "volumetric/large_fast_steam2", PARTICLES, false, true, true },
+												{ "env/fire", PARTICLES, true, true, true },
+												{ "env/mini_flamejet", PARTICLES, true, true, true },
+												{ "env/mini_flamejet2", PARTICLES, true, false, true },
+												{ "bespin/flamejet", PARTICLES, true, true, true },
+												{ "bespin/dust", PARTICLES, true, true, true },
+												{ "bespin/small_dust", PARTICLES, true, false, true },
+												{ "air_vent_dust", PARTICLES, true, false, true },
+												{ "env/water_mist", PARTICLES, true, true, true },
+												{ "env/coolant", PARTICLES, true, false, true } };
 	const int			 total				= sizeof( graphs ) / sizeof( graphs[ 0 ] );
 	int					 published[ total ] = { };
 	for ( int i = 1; i < entities.Count( ); ++i ) {
@@ -50,6 +72,9 @@ static bool ExportRunnerMedia( const entityView_t &entities, assetSet_t &assets,
 		int index = 0;
 		for ( ; index < total; ++index ) {
 			const entry_t &candidate = graphs[ index ];
+			if ( multiplayer && candidate.campaignOnly ) {
+				continue;
+			}
 			if ( ( outputNamespace.academy ? candidate.academy : candidate.outcast ) && !path.Icmp( candidate.path ) ) {
 				break;
 			}
@@ -60,12 +85,29 @@ static bool ExportRunnerMedia( const entityView_t &entities, assetSet_t &assets,
 			continue;
 		}
 		const entry_t &entry   = graphs[ index ];
-		const idStr	   root	   = idStr( outputNamespace.assets ) + "/" + stem + va( "_runner_%d", index );
+		idStr		   root	   = idStr( outputNamespace.assets ) + "/" + stem + va( "_runner_%d", index );
+		if ( entry.graph == CAMPAIGN_EFFECT ) {
+			// ExportAcademyCampaign already owns these three declarations.
+			root = idStr( outputNamespace.assets ) + "/" + ( entry.path + 4 );
+		}
 		int			  &choices = published[ index ];
 		if ( !choices ) {
 			choices = 1;
 			bool ok = false;
 			switch ( entry.graph ) {
+				case CAMPAIGN_EFFECT:
+					ok = true;
+					break;
+				case ION_EXPLOSION: {
+					idStr materials;
+					idStr sounds;
+					ok = IonExplosionEffect( assets, root, sounds, materials, work, output, owned ) &&
+						 PublishSceneMedia( "materials/" + root + ".mtr", materials.c_str( ), materials.Length( ),
+											output, owned ) &&
+						 PublishSceneMedia( "sound/" + root + ".sndshd", sounds.c_str( ), sounds.Length( ), output,
+											owned );
+					break;
+				}
 				case PARTICLES:
 					ok = ExportRunnerParticles( assets, root, idStr( "effects/" ) + entry.path + ".efx", choices, work,
 												output, owned );
@@ -89,7 +131,7 @@ static bool ExportRunnerMedia( const entityView_t &entities, assetSet_t &assets,
 			}
 		}
 		mapVolumeCue_t cue	 = { };
-		const idStr	   name	 = "effects/" + root;
+		const idStr	   name	 = "effects/" + root + ( entry.graph == ION_EXPLOSION ? "_explode" : "" );
 		const bool	   trace = entry.graph == TRACE_BEAM;
 		if ( cues.Num( ) + 1 + ( choices > 1 ) + trace > 16384 || name.Length( ) >= int( sizeof( cue.shader ) ) ) {
 			return false;

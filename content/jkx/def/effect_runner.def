@@ -1,3 +1,9 @@
+entityDef fx_runner {
+	"spawnclass"	"jkxEffectRunner"
+	"noclipmodel"	"1"
+	"def_splash"	"damage_fx_runner"
+}
+
 entityDef arena_fx_runner {
 	"spawnclass"	"jkxEffectRunner"
 	"networkSync"	"1"

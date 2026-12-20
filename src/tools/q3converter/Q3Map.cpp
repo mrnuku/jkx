@@ -2410,8 +2410,8 @@ static bool WriteWorldTargets( const bspView_t &bsp, mapWriter_t &out, const map
 			}
 			continue;
 		}
-		if ( target && settings.multiplayerArena && entities.Equal( *target, "fx_runner" ) ) {
-			if ( !WriteArenaEffect( out, settings, i, aimWork ) ) {
+		if ( target && entities.Equal( *target, "fx_runner" ) ) {
+			if ( !WriteEffectRunner( out, settings, i, aimWork ) ) {
 				return false;
 			}
 			continue;
@@ -3217,34 +3217,6 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n" );
 			out.VectorKey( "origin", runner.origin );
 			if ( !out.Text( "}\n" ) ) {
-				return false;
-			}
-			continue;
-		}
-		if ( runner.environmentEffect[ 0 ] ) {
-			out.Text( "{\n\"classname\" \"func_fx\"\n\"name\" \"q3_fx_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"source_targetname\" \"" );
-			out.Text( runner.targetName );
-			out.Text( "\"\n\"fx\" \"" );
-			out.Text( runner.environmentEffect );
-			out.Text( "\"\n\"fx_runner\" \"1\"\n\"fuel_pulse\" \"1\"\n\"fuel_delay\" \"200\"\n\"loop\" "
-					  "\"0\"\n\"noclipmodel\" \"1\"\n" );
-			out.Text( runner.inactive ? "\"start_on\" \"0\"\n" : "\"start_on\" \"1\"\n" );
-			if ( !runner.effectDamage ) {
-				out.Text( "\"fuel_visual_only\" \"1\"\n" );
-			}
-			out.VectorKey( "origin", runner.origin );
-			out.Text( "\"rotation\" \"" );
-			for ( int j = 0; j < 9; ++j ) {
-				if ( j ) {
-					out.Text( " " );
-				}
-				out.Scalar( runner.aimedEffectAxis[ j ] );
-			}
-			if ( !out.Text( "\"\n}\n" ) ) {
 				return false;
 			}
 			continue;

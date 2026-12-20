@@ -10739,47 +10739,6 @@ static bool LinkAcademyRunner( campaignRunContext_t &context, campaignRunners_t 
 	return true;
 }
 
-static bool ReadAcademyEffect( const entityView_t &entities, int index, mapScriptRunner_t &runner ) {
-	char name[ 128 ];
-	if ( !RunnerText( entities, index, "fxFile", name, sizeof( name ) ) ) {
-		return false;
-	}
-	idStr effect = name;
-	effect.StripFileExtension( );
-	if ( effect.Icmp( "env/fire_wall" ) && effect.Icmp( "env/waterfall_mist" ) &&
-		 effect.Icmp( "env/waterfall_splash" ) ) {
-		return false;
-	}
-	// The profile covers default SP_fx_runner pulses, including the native 16/5 damage defaults.
-	const char *unsupported[] = { "target",		  "target2",	  "delay",	  "random",
-								  "splashRadius", "splashDamage", "soundset", "angles" };
-	for ( const char *key : unsupported ) {
-		if ( entities.Find( index, key ) ) {
-			return false;
-		}
-	}
-	float flags;
-	float angle;
-	bool  found;
-	if ( !entities.Scalar( index, "spawnflags", flags, found ) ) {
-		return false;
-	}
-	if ( !found ) {
-		flags = 0;
-	}
-	if ( flags < 0 || flags > 5 || flags != int( flags ) || ( int( flags ) & 2 ) ||
-		 !entities.Scalar( index, "angle", angle, found ) ) {
-		return false;
-	}
-	const idMat3 axis = ( found ? idAngles( 0, angle, 0 ) : idAngles( -90, 0, 0 ) ).ToMat3( );
-	memcpy( runner.aimedEffectAxis, axis.ToFloatPtr( ), sizeof( runner.aimedEffectAxis ) );
-	runner.effectDamage = ( int( flags ) & 4 ) != 0;
-	runner.inactive		= ( int( flags ) & 1 ) != 0;
-	effect.StripPath( );
-	idStr::snPrintf( runner.environmentEffect, sizeof( runner.environmentEffect ), "effects/jk3/%s", effect.c_str( ) );
-	return true;
-}
-
 static const char *AcademyCinematicCast( const entityView_t &entities, const entityString_t &type ) {
 	static const struct cast_t {
 		const char *source;
@@ -10921,7 +10880,6 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		const int  goal =
 			multiplayer || entities.Equal( *type, "waypoint_navgoal" ) ? NavGoalSize( entities, *type ) : 0;
 		const bool rosh	  = entities.Equal( *type, "NPC_Rosh_Penin" );
-		const bool fx			= !multiplayer && entities.Equal( *type, "fx_runner" );
 		const bool activate	  = entities.Equal( *type, "target_activate" );
 		const bool changeActive = activate || entities.Equal( *type, "target_deactivate" );
 		const bool checkpoint = entities.Equal( *type, "target_autosave" );
@@ -10937,7 +10895,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		const bool brush		= wall || usable || staticUse || trigger || breakable || door || platform || glass;
 		const bool relay		= arena.siege && entities.Equal( *type, "target_relay" );
 		const bool objective	= arena.siege && entities.Equal( *type, "info_siege_objective" );
-		if ( !worldTarget && !relay && !objective && !cast && !counter && !howler && !trooper && !fx && !brush &&
+		if ( !worldTarget && !relay && !objective && !cast && !counter && !howler && !trooper && !brush &&
 			 !changeActive && !checkpoint && !rosh && !placed && !throwable && !faller && !tag && !exit && !goal &&
 			 !entities.Equal( *type, "target_scriptrunner" ) ) {
 			continue;
@@ -10977,14 +10935,6 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		}
 		if ( throwable && !ReadThrownModel( entities, i, true, runner ) ) {
 			return false;
-		}
-		if ( fx ) {
-			if ( !ReadAcademyEffect( entities, i, runner ) ) {
-				common->Printf( "Academy deferred fx_runner %d\n", i );
-				continue;
-			}
-			campaign.entries.Append( runner );
-			continue;
 		}
 		runner.siegeTarget = ( arena.siege && ( counter || relay || objective ) ) || ( multiplayer && changeActive );
 		if ( relay || objective ) {
