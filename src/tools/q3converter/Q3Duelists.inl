@@ -19,6 +19,12 @@ static bool ReadActorProfile( assetSet_t &assets, const idList<assetReference_t>
 					return false;
 				}
 				value.ToLower( );
+				// NPC_ParseParms permits zero sight. Ignore negative overrides without
+				// erasing an earlier range and leave the map's distanceCull to spawn.
+				if ( !token.Icmp( "visrange" ) && ( !value.IsNumeric( ) || atof( value ) < 0.0 ) ) {
+					lex.SkipRestOfLine( );
+					continue;
+				}
 				if ( !token.Icmp( "saberStyle" ) ) {
 					const int style = idMath::ClampInt( 1, 7, atoi( value ) );
 					profile.SetInt( "saberStylesKnown", profile.GetInt( "saberStylesKnown" ) | ( 1 << style ) );
@@ -89,6 +95,7 @@ static void DuelistDefinition( const char *role, const idStr &mesh, const idDict
 								  { "aggression", "aggression" },
 								  { "evasion", "evasion" },
 								  { "hfov", "fov" },
+								  { "visrange", "vis_range" },
 								  { "yawSpeed", "turn_rate" },
 								  { "snd", "voice_profile" },
 								  { "weapon", "npc_weapon" },
@@ -256,7 +263,7 @@ static void InfantryDefinition( const char *role, const idStr &binding, const id
 								  { "health", "health" },		{ "aim", "aim" },
 								  { "reactions", "reactions" }, { "aggression", "aggression" },
 								  { "evasion", "evasion" },		{ "yawspeed", "turn_rate" },
-								  { "altFire", "alt_fire" } };
+								  { "altFire", "alt_fire" },	{ "visrange", "vis_range" } };
 	for ( const char *( &field )[ 2 ] : fields ) {
 		if ( profile.FindKey( field[ 0 ] ) ) {
 			out += va( "\"%s\" \"%s\"\n", field[ 1 ], profile.GetString( field[ 0 ] ) );

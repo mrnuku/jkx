@@ -64,6 +64,13 @@ static_assert( ShaderStateFixture( ) );
 #include "PlacementTest.inl"
 #include "WallTest.inl"
 #include "EffectRunnerTest.inl"
+#include "src/game/jkx/jk3mp/SnapshotCull.h"
+
+static_assert( jkx::CullSnapshotJK3MP( 6064.0f, 64.0f ) );
+static_assert( !jkx::CullSnapshotJK3MP( 6063.5f, 64.0f ) );
+static_assert( !jkx::CullSnapshotJK3MP( 1100.0f, 80.0f, 1020.25f ) );
+static_assert( jkx::CullSnapshotJK3MP( 1100.25f, 80.0f, 1020.25f ) );
+static_assert( !jkx::CullSnapshotJK3MP( 20000.0f, 1.0f, -1.0f ) );
 #include "PortalTest.inl"
 #include "src/game/jkx/sp/camera/SecurityPolicy.h"
 

@@ -6,6 +6,8 @@
 #include "jkx/mp/Corpse.h"
 #include "jkx/entity/LightSwitch.h"
 #include "jkx/entity/PortalSurface.h"
+#include "jkx/entity/Speaker.h"
+#include "jkx/jk3mp/SnapshotCull.h"
 #include "jkx/mp/entity/EffectRunner.h"
 #include "jkx/weapon/SaberMoveController.h"
 #include "physics/PhysicsTelemetry.h"
@@ -979,10 +981,17 @@ So enemy outlines stay bounded by what the player could actually see.
 ================
 */
 bool idGameLocal::SnapshotExemptFromPVS( const idEntity *ent, bool exemptAllPlayers, int exemptTeam ) const {
-	// Academy broadcasts a linked sky effect after its first use. The
-	// destination is the runner alone, never the entities that activated it.
-	if ( ent && ent->IsType( jkxEffectRunner::Type ) && static_cast<const jkxEffectRunner *>( ent )->Broadcast( ) ) {
-		return true;
+	if ( ent && GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+		// SV_AddEntitiesVisibleFromPoint also sends a sky effect before
+		// first use adds the explicit broadcast flag.
+		if ( ent->IsType( jkxEffectRunner::Type ) && ( static_cast<const jkxEffectRunner *>( ent )->Broadcast( ) ||
+													   ent->spawnArgs.GetBool( "isPortalEnt" ) ) ) {
+			return true;
+		}
+		if ( ent->IsType( jkxSpeaker::Type ) && ( ent->spawnArgs.GetInt( "spawnflags" ) & 4 ) &&
+			 !ent->spawnArgs.GetBool( "speaker_set" ) ) {
+			return true;
+		}
 	}
 	// Academy distributes light styles as global configstrings. A switch
 	// can change lamps in rooms outside the controller's visibility set.
@@ -1008,6 +1017,50 @@ bool idGameLocal::SnapshotExemptFromPVS( const idEntity *ent, bool exemptAllPlay
 	}
 
 	return IsTeamGame() && exemptTeam != TEAM_NONE && other->team == exemptTeam;
+}
+
+static float SnapshotDistanceCull( ) {
+	return gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && gameLocal.world
+			   ? gameLocal.world->spawnArgs.GetFloat( "distanceCull", "6000" )
+			   : -1.0f;
+}
+
+static bool CullSnapshotEntityJK3MP( idEntity &entity, const idVec3 &eye, float distanceCull ) {
+	const idPhysics *physics = entity.GetPhysics( );
+	idBounds		 bounds	 = physics->GetAbsBounds( );
+	// Linked clip boxes already include the one-unit edge expansion used
+	// by SV_LinkEntity. Reconstruct it for markers without a collision hull.
+	if ( !physics->GetNumClipModels( ) ) {
+		const renderEntity_t *model = entity.GetRenderEntity( );
+		if ( !model->bounds.IsCleared( ) && !entity.IsType( jkxPortalSurface::Type ) ) {
+			bounds.FromTransformedBounds( model->bounds, model->origin, model->axis );
+		}
+		bounds.ExpandSelf( 1.0f );
+	}
+	return jkx::CullSnapshotJK3MP( ( eye - bounds.GetCenter( ) ).Length( ), ( bounds[ 1 ] - bounds[ 0 ] ).Length( ),
+								   distanceCull );
+}
+
+static void RemoteSnapshotPVS( pvsHandle_t source, int instance, const idVec3 &eye, float distanceCull,
+							   unsigned int *visible ) {
+	// Each portal gets its own eye and PVS. A simple area union would
+	// measure objects in the remote room from the wrong side of the map.
+	for ( jkxPortalSurface *portal = jkxPortalSurface::NextRemote( NULL ); portal;
+		  portal				   = jkxPortalSurface::NextRemote( portal ) ) {
+		idVec3 origin;
+		if ( portal->GetInstance( ) != instance || !portal->GetPortalOrigin( origin ) ||
+			 !portal->PhysicsTeamInPVS( source ) || CullSnapshotEntityJK3MP( *portal, eye, distanceCull ) ) {
+			continue;
+		}
+		const pvsHandle_t remote = gameLocal.pvs.SetupCurrentPVS( origin );
+		for ( idEntity *entity = gameLocal.spawnedEntities.Next( ); entity; entity = entity->spawnNode.Next( ) ) {
+			if ( entity->GetInstance( ) == instance && entity->PhysicsTeamInPVS( remote ) &&
+				 !CullSnapshotEntityJK3MP( *entity, origin, distanceCull ) ) {
+				visible[ entity->entityNumber >> 5 ] |= 1u << ( entity->entityNumber & 31 );
+			}
+		}
+		gameLocal.pvs.FreeCurrentPVS( remote );
+	}
 }
 
 void idGameLocal::WriteSnapshot( snapshot_t *&clientSnapshot, entityState_t *entityStates[MAX_GENTITIES], int PVS[ENTITY_PVS_SIZE], idMsgQueue &unreliable, int sequence, idBitMsg &msg, int transmitEntity, int transmitEntity2, int instance, bool doPVS, const idBounds &pvs_bounds, int lastSnapshotFrame, bool pvsExemptAllPlayers, int pvsExemptTeam, bool writeEntityInstances ) {
@@ -1048,12 +1101,27 @@ void idGameLocal::WriteSnapshot( snapshot_t *&clientSnapshot, entityState_t *ent
 		}
 	}
 
+	const float	 distanceCull = doPVS ? SnapshotDistanceCull( ) : -1.0f;
+	unsigned int remoteVisible[ ENTITY_PVS_SIZE ];
+	idVec3		 eye;
 	if ( doPVS ) {
 		// get PVS for this player
 		// don't use PVSAreas for networking - PVSAreas depends on animations (and md5 bounds), which are not synchronized
 		numSourceAreas = gameRenderWorld->BoundsInAreas( pvs_bounds, sourceAreas, idEntity::MAX_PVS_AREAS );
 		pvsHandle = gameLocal.pvs.SetupCurrentPVS( sourceAreas, numSourceAreas, PVS_NORMAL );
-		jkxPortalSurface::MergeVisiblePVS( pvsHandle, instance );
+		if ( distanceCull == -1.0f ) {
+			jkxPortalSurface::MergeVisiblePVS( pvsHandle, instance );
+		} else {
+			// ServerWriteSnapshot supplies the followed player first. A
+			// free repeater viewer supplies its position as a point box.
+			const idEntity *viewer =
+				transmitEntity >= 0 && transmitEntity < MAX_CLIENTS ? entities[ transmitEntity ] : NULL;
+			eye = viewer && viewer->IsType( idPlayer::Type )
+					  ? static_cast<const idPlayer *>( viewer )->GetEyePosition( )
+					  : pvs_bounds.GetCenter( );
+			memset( remoteVisible, 0, sizeof( remoteVisible ) );
+			RemoteSnapshotPVS( pvsHandle, instance, eye, distanceCull, remoteVisible );
+		}
 	}
 
 #if ASYNC_WRITE_TAGS
@@ -1089,7 +1157,11 @@ void idGameLocal::WriteSnapshot( snapshot_t *&clientSnapshot, entityState_t *ent
 		}
 
 		// if the entity is not in the player PVS
-		if ( doPVS && !ent->PhysicsTeamInPVS( pvsHandle ) && ent->entityNumber != transmitEntity && ent->entityNumber != transmitEntity2 ) {
+		if ( doPVS && ent->entityNumber != transmitEntity && ent->entityNumber != transmitEntity2 &&
+			 ( distanceCull == -1.0f ||
+			   !( remoteVisible[ ent->entityNumber >> 5 ] & ( 1u << ( ent->entityNumber & 31 ) ) ) ) &&
+			 ( !ent->PhysicsTeamInPVS( pvsHandle ) ||
+			   ( distanceCull != -1.0f && CullSnapshotEntityJK3MP( *ent, eye, distanceCull ) ) ) ) {
 			// A player this recipient may see wherever they are still has to reach
 			// them, or no renderer change could draw an outline for someone the
 			// client was never told about. Everything that survives this is marked
@@ -1202,6 +1274,9 @@ void idGameLocal::WriteSnapshot( snapshot_t *&clientSnapshot, entityState_t *ent
 	// write the PVS to the snapshot
 #if ASYNC_WRITE_PVS
 	if ( doPVS ) {
+		if ( distanceCull != -1.0f ) {
+			jkxPortalSurface::MergeVisiblePVS( pvsHandle, instance );
+		}
 		for ( i = 0; i < idEntity::MAX_PVS_AREAS; i++ ) {
 			if ( i < numSourceAreas ) {
 				msg.WriteLong( sourceAreas[ i ] );
@@ -2396,6 +2471,7 @@ bool idGameLocal::ClientReadSnapshot( int clientNum, int snapshotSequence, const
 	for ( i = 0; i < ENTITY_PVS_SIZE; i++ ) {
 		snapshot->pvs[i] = msg.ReadDeltaLong( clientPVS[clientNum][i] );
 	}
+	const float distanceCull = SnapshotDistanceCull( );
 	if ( msg.IsReadOverflowed() ) {
 		common->Warning( "ClientReadSnapshot: truncated PVS state" );
 		pvs.FreeCurrentPVS( pvsHandle );
@@ -2436,7 +2512,12 @@ bool idGameLocal::ClientReadSnapshot( int clientNum, int snapshotSequence, const
 					// if that happens on map entities, most likely something is wrong
 					// I can see that moving pieces along several PVS could be a legit situation though
 					// this is a band aid, which means something is not done right elsewhere
-					if ( net_warnStale.GetInteger() > 1 || ( net_warnStale.GetInteger() == 1 && !ent->fl.networkStale ) ) {
+					// The received PVS remains authoritative. Far map entities can
+					// legitimately leave it while still in a connected area.
+					if ( ( net_warnStale.GetInteger( ) > 1 ||
+						   ( net_warnStale.GetInteger( ) == 1 && !ent->fl.networkStale ) ) &&
+						 ( !spectated || distanceCull == -1.0f ||
+						   !CullSnapshotEntityJK3MP( *ent, spectated->GetEyePosition( ), distanceCull ) ) ) {
 						common->Warning( "client thinks map entity 0x%x (%s) is stale, sequence 0x%x", ent->entityNumber, ent->name.c_str(), snapshotSequence );
 					}
 				}

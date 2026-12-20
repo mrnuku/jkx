@@ -14,6 +14,7 @@ def roster():
                 "hazardtrooperconcussion": "concussion", "rockettrooper2": "rocket",
                 "rockettrooper2officer": "repeater", "boba_fett": "e11"}
     infantry_models = {}
+    sight_ranges = {}
     actors = {}
     models = set()
     for name, body in re.findall(r"entityDef academy_(\w+)\s*\{([^}]*)\}", profiles):
@@ -22,6 +23,8 @@ def roster():
             continue
         assert name not in actors and fields["npc_type"] == name
         assert fields["inherit"] == "humanoid_death" and fields["title"] == "jk3"
+        if "vis_range" in fields:
+            sight_ranges[name] = float(fields["vis_range"])
         if name in infantry:
             assert fields["spawnclass"] == "jkxStormtrooper"
             assert fields["weapon_attack"] == infantry[name]
@@ -86,6 +89,8 @@ def roster():
                 assert speed == (72 if gait == "walk" else 230)
         actors[name] = fields
     assert infantry_models.keys() == infantry.keys()
+    assert sight_ranges == {"boba_fett": 4096, "tuskensniper": 3000,
+                            "rockettrooper2": 2048, "rockettrooper2officer": 2048}, sight_ranges
     assert infantry_models["tusken"] == infantry_models["tuskensniper"] != infantry_models["noghri"]
     for speaker, count in (("tusken", 31), ("noghri1", 29), ("kothos", 50), ("rosh_boss", 52)):
         profile = (defs / f"jk3_{speaker}_voice.def").read_text()

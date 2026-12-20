@@ -373,6 +373,13 @@ void jkxNPC::Spawn( ) {
 	spawnArgs.SetInt( "respawnTime", gameLocal.time );
 	if ( AcademyBehavior( ) ) {
 		jkx::ClassSetDontFleeJK3( spawnArgs, team == TEAM_MARINE );
+		const int	distanceCull = gameLocal.world && gameLocal.CampaignTitle( ) == jkx::GAME_JK3
+									   ? gameLocal.world->spawnArgs.GetInt( "distanceCull" )
+									   : 0;
+		const float range		 = spawnArgs.GetFloat( "vis_range", spawnArgs.GetString( "visRange", "1024" ) );
+		combat.visRange			 = jkx::InitialVisrangeJK3( range, distanceCull );
+		spawnArgs.SetFloat( "vis_range", combat.visRange );
+		spawnArgs.SetFloat( "visRange", combat.visRange );
 	}
 	if ( AcademyBehavior( ) && !spawnArgs.FindKey( "pilot" ) ) {
 		const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
@@ -2524,8 +2531,12 @@ bool jkxNPC::CheckEnemyStealth( idActor &target ) {
 	if ( distance < ( blade ? 100.0f : 40.0f ) ) {
 		return NoticeEnemy( target, DecisionDelay( 500, 2500 ) );
 	}
-	const float visRange = Max( 1024.0f, spawnArgs.GetFloat( "vis_range", spawnArgs.GetString( "visRange", "1024" ) ) );
-	if ( distance > visRange ) {
+	// Academy uses the NPC's actual visual range, even below MAX_VIEW_DIST.
+	const float visRange =
+		AcademyBehavior( )
+			? combat.visRange
+			: Max( 1024.0f, spawnArgs.GetFloat( "vis_range", spawnArgs.GetString( "visRange", "1024" ) ) );
+	if ( visRange <= 0.0f || distance > visRange ) {
 		return false;
 	}
 	idVec3 top			   = targetOrigin;
@@ -3525,6 +3536,9 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		if ( idStr::Icmp( field, "SET_VISRANGE" ) == 0 ) {
 			combat.visRange = value;
 			spawnArgs.SetFloat( "vis_range", value );
+			if ( AcademyBehavior( ) ) {
+				spawnArgs.SetFloat( "visRange", value );
+			}
 		} else {
 			combat.earRange = value;
 			spawnArgs.SetFloat( "earRange", value );
