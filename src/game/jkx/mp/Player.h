@@ -156,6 +156,7 @@ public:
 	const char *CheckClientIdleJK3( const char *legs, bool busy, bool melee, int &start );
 	void RequestTaunt( jkx::taunt_t taunt );
 	bool FullBodyTaunt( const char *clip );
+	bool UseButtonReadyJK3MP( );
 	const char *ForceHandPose( ) const;
 	const char *JumpPose( int &start, bool &legsOnly );
 

@@ -27,3 +27,14 @@ static constexpr bool CheckTargetCounter( ) {
 		   jkx::ResetCounter( 3, finite ) == 0 && jkx::ResetCounter( 0, infinite ) == 2 && infinite == -1;
 }
 static_assert( CheckTargetCounter( ) );
+
+#include "../../../src/game/jkx/entity/TriggerPolicy.h"
+
+static_assert( jkx::MultiTriggerReady( false, 0, 100, 100, 50, true, 50 ) );
+static_assert( !jkx::MultiTriggerReady( false, 0, 100, 101, 100, false, 0 ) );
+static_assert( jkx::MultiTriggerReady( false, 2048, 100, 101, 100, false, 100 ) );
+static_assert( !jkx::MultiTriggerReady( false, 2048, 100, 101, 100, true, 100 ) );
+static_assert( !jkx::MultiTriggerReady( false, 2048, 100, 101, 99, false, 0 ) );
+static_assert( !jkx::MultiTriggerReady( true, 2048, 100, 101, 100, false, 0 ) );
+static_assert( !jkx::RetireTrigger( false, 0 ) && jkx::RetireTrigger( true, 0 ) );
+static_assert( jkx::RetireTrigger( false, -1 ) && !jkx::RetireTrigger( true, 1 ) );

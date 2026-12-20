@@ -509,6 +509,8 @@ public:
 	// misc
 	virtual void			Teleport( const idVec3 &origin, const idAngles &angles, idEntity *destination );
 	bool					TouchTriggers( const idTypeInfo* ownerType = NULL ) const;
+	bool TouchTriggersLerped( const idVec3 &lastOrigin, bool moved = true ) const;
+	bool TouchTriggersAt( const idTypeInfo *ownerType, const idVec3 &origin, bool *touched ) const;
 	idCurve_Spline<idVec3> *GetSpline( void ) const;
 	virtual void			ShowEditingDialog( void );
 

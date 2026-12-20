@@ -1879,6 +1879,19 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( actorMap, "\"noClient\"" ) == NULL,
 		   "Flagless Base trigger must accept players and NPCs and retain one-shot dispatch" );
 
+	actorTrigger.triggerFlags	  = 2048;
+	actorTrigger.wait			  = 2;
+	actorTrigger.delay			  = 0.25f;
+	actorTrigger.triggerExitDelay = 0.5f;
+	memcpy( actorTrigger.triggerExitTarget, "clear", sizeof( "clear" ) );
+	testFile_t clearOutput;
+	Check( WriteCollisionMap( bsp, 0, clearOutput, settings, report ), "Multiple trigger export failed" );
+	clearOutput.bytes.Append( 0 );
+	const char *clearMap = reinterpret_cast<const char *>( clearOutput.bytes.Ptr( ) );
+	Check( strstr( clearMap, "\"delay\" \"0.25\"\n\"source_spawnflags\" \"2048\"" ) &&
+			   strstr( clearMap, "\"exit_target\" \"clear\"\n\"exit_delay\" \"0.5\"" ),
+		   "Delay, MULTIPLE and clear must coexist" );
+
 	mapScriptRunner_t confirm = { };
 	confirm.sourceEntity	  = 266;
 	confirm.triggerModel	  = 1;

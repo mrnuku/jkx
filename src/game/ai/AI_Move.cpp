@@ -3564,9 +3564,7 @@ void idAI::FlyMove( void ) {
 	BlockedFailSafe();
 
 	idVec3 org = physicsObj.GetOrigin();
-	if ( oldorigin != org ) {
-		TouchTriggers();
-	}
+	TouchTriggersLerped( oldorigin, oldorigin != org );
 
 	if ( DebugFilter(ai_debugMove) ) { // Fly Move
 		gameRenderWorld->DebugLine( colorCyan, oldorigin, physicsObj.GetOrigin(), 4000 );
@@ -3666,9 +3664,7 @@ void idAI::PlaybackMove( void ){
 	move.fl.onGround = physicsObj.OnGround();
 
 	idVec3 org = physicsObj.GetOrigin();
-	if ( oldorigin != org ) {
-		TouchTriggers();
-	}
+	TouchTriggersLerped( oldorigin, oldorigin != org );
 
 	if ( DebugFilter(ai_debugMove) ) { // Playback Move
 		gameRenderWorld->DebugBounds( colorMagenta, physicsObj.GetBounds(), org );
@@ -3811,9 +3807,7 @@ void idAI::SlideMove( void ) {
 	move.fl.onGround = physicsObj.OnGround();
 
 	idVec3 org = physicsObj.GetOrigin();
-	if ( oldorigin != org ) {
-		TouchTriggers();
-	}
+	TouchTriggersLerped( oldorigin, oldorigin != org );
 
 	if ( DebugFilter(ai_debugMove) ) { // SlideMove
 		gameRenderWorld->DebugBounds( colorMagenta, physicsObj.GetBounds(), org, gameLocal.msec );
@@ -4027,9 +4021,7 @@ void idAI::AnimMove( void ) {
 	move.fl.onGround = physicsObj.OnGround();
 
 	const idVec3& org = physicsObj.GetOrigin();
-	if ( oldorigin != org ) {
-		TouchTriggers();
-	}
+	TouchTriggersLerped( oldorigin, oldorigin != org );
 
 	if ( DebugFilter(ai_debugMove) ) { // AnimMove : GREEN / RED Bounds & Move Dest
 		gameRenderWorld->DebugLine(		colorCyan, oldorigin, org, 5000 );
@@ -5844,6 +5836,7 @@ void idAI::RVMasterMove( void ) {
 	//   Now we need to get the instantanious velocity vector, which will
 	//   usually come right from the animation
 	//====================================================================
+	const idVec3 triggerOrigin = physicsObj.GetOrigin( );
 	ApplyDuelistMovement( *this, moveDelta );
 	physicsObj.SetDelta( IsHoldingPosition( ) ? vec3_origin : moveDelta );
 	physicsObj.ForceDeltaMove( move.fl.noGravity );
@@ -5863,12 +5856,7 @@ void idAI::RVMasterMove( void ) {
 
 	// Touch Triggers
 	//----------------
-	if (moveDelta!=vec3_zero ) {
-		if (moveResult!=MM_BLOCKED) {
-			TouchTriggers();
-		}
-	}
-
+	TouchTriggersLerped( triggerOrigin, moveDelta != vec3_zero && moveResult != MM_BLOCKED );
 
 
 	//====================================================================
@@ -6104,9 +6092,7 @@ bool idAI::UpdateJumpPadFlight( void ) {
 
 	move.fl.onGround = physicsObj.OnGround();
 	const idVec3 newOrigin = physicsObj.GetOrigin();
-	if ( newOrigin != oldOrigin ) {
-		TouchTriggers();
-	}
+	TouchTriggersLerped( oldOrigin, newOrigin != oldOrigin );
 
 	// If we just touched down on solid ground clear of the pad after liftoff,
 	// release flight control immediately so pathing resumes on the next think.

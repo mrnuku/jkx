@@ -153,6 +153,7 @@ struct mapScriptRunner_t {
 	bool				 crystalCallback;
 	bool				 crystalPod;
 	bool				 campaignBoundary;
+	int					  triggerFlags;
 	int	  triggerModel;
 	int					 navigationObstacleModel;
 	bool				  toggleFloor;

@@ -14989,6 +14989,7 @@ void idPlayer::Think( void ) {
 	// openQ4: Classic ruleset grappling hook; fixing it before Move lets this frame pull
 	UpdateClassicHook();
 
+	const idVec3 triggerOrigin = GetPhysics( )->GetOrigin( );
 	Move();
 	if ( gameLocal.isMultiplayer ) {
 		ReportVRRoomScaleWalk();
@@ -14996,8 +14997,8 @@ void idPlayer::Think( void ) {
 
 	if ( !g_stopTime.GetBool() ) {
  		if ( !noclip && !spectating && ( health > 0 ) && !IsHidden() ) {
- 			TouchTriggers();
- 		} else if ( spectating && !noclip ) {
+			TouchTriggersLerped( triggerOrigin );
+		} else if ( spectating && !noclip ) {
 			TouchTriggers( &idTrigger_Multi::GetClassType() );
 		}
 

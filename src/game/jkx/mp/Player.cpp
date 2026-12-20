@@ -2189,6 +2189,13 @@ void jkxMultiplayerPlayer::RejectFirstInput( const usercmd_t &cmd ) {
 	}
 }
 
+bool jkxMultiplayerPlayer::UseButtonReadyJK3MP( ) {
+	const char *pose	= animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( );
+	const bool	holding = !idStr::Icmp( pose, "BOTH_BUTTON_HOLD" ) || !idStr::Icmp( pose, "BOTH_CONSOLE1" );
+	return predicted.handUntil <= gameLocal.time && !predicted.gripUntil && !predicted.lightningUntil &&
+		   ( holding || ( !SaberBusy( ) && ( !weapon || weapon->IsReady( ) ) ) );
+}
+
 void jkxMultiplayerPlayer::TryUse( const usercmd_t &cmd ) {
 	const int now = gameLocal.time;
 	if ( !gameLocal.isServer || !jkx::UseReadyMP( now, useDelay, ( cmd.buttons & BUTTON_USE ) != 0 ) ) {
@@ -2204,13 +2211,8 @@ void jkxMultiplayerPlayer::TryUse( const usercmd_t &cmd ) {
 			return;
 		}
 	}
-	if ( academy ) {
-		const char *pose	= animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( );
-		const bool	holding = !idStr::Icmp( pose, "BOTH_BUTTON_HOLD" ) || !idStr::Icmp( pose, "BOTH_CONSOLE1" );
-		if ( IsInVehicle( ) || predicted.handUntil > now || predicted.gripUntil || predicted.lightningUntil ||
-			 ( !holding && ( SaberBusy( ) || ( weapon && !weapon->IsReady( ) ) ) ) ) {
-			return;
-		}
+	if ( academy && ( IsInVehicle( ) || !UseButtonReadyJK3MP( ) ) ) {
+		return;
 	}
 	trace_t		 trace;
 	const idVec3 eye  = CommandEyePosition( );

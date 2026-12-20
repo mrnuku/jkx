@@ -5681,6 +5681,37 @@ idEntity::TouchTriggers
 ============
 */
 bool idEntity::TouchTriggers( const idTypeInfo* ownerType ) const {
+	return TouchTriggersAt( ownerType, GetPhysics( )->GetOrigin( ), NULL );
+}
+
+bool idEntity::TouchTriggersLerped( const idVec3 &lastOrigin, bool moved ) const {
+	if ( gameLocal.isMultiplayer || GetGameTitle( ) == jkx::TITLE_UNSET ) {
+		return moved && TouchTriggers( );
+	}
+	const idVec3 currentOrigin = GetPhysics( )->GetOrigin( );
+	idVec3		 diff		   = currentOrigin - lastOrigin;
+	const float	 dist		   = diff.Normalize( );
+	const float	 step		   = GetPhysics( )->GetBounds( )[ 1 ].y * 0.5f;
+	if ( health <= 0 || step <= 0 || ( GetGameTitle( ) == jkx::GAME_JK3 && dist > 1024 ) ) {
+		return false;
+	}
+
+	// Raven's G_TouchTriggersLerped samples the starting hull and the exact endpoint.
+	// Clip-world query order can change between samples, so remember the entity, not its list slot.
+	bool				  touched[ MAX_GENTITIES ] = { };
+	bool				  hit					   = false;
+	idEntityPtr<idEntity> self( const_cast<idEntity *>( this ) );
+	for ( float curDist = 0; curDist < dist; curDist += step ) {
+		hit |= TouchTriggersAt( NULL, lastOrigin + diff * curDist, touched );
+		if ( !self.GetEntity( ) || GetPhysics( )->GetOrigin( ) != currentOrigin ) {
+			// A target removed or teleported us. The old path no longer applies.
+			return hit;
+		}
+	}
+	return TouchTriggersAt( NULL, currentOrigin, touched ) || hit;
+}
+
+bool idEntity::TouchTriggersAt( const idTypeInfo *ownerType, const idVec3 &origin, bool *touched ) const {
 	int				i, numClipModels, numEntities;
 	idClipModel *	cm;
 	idClipModel *	clipModels[ MAX_GENTITIES ];
@@ -5689,14 +5720,16 @@ bool idEntity::TouchTriggers( const idTypeInfo* ownerType ) const {
 
 // RAVEN BEGIN
 // ddynerman: multiple clip worlds
-	numClipModels = gameLocal.ClipModelsTouchingBounds( this, GetPhysics()->GetAbsBounds(), CONTENTS_TRIGGER, clipModels, MAX_GENTITIES );
-// RAVEN END
+	const idVec3   offset = origin - GetPhysics( )->GetOrigin( );
+	const idBounds bounds = GetPhysics( )->GetAbsBounds( ).Translate( offset );
+	numClipModels = gameLocal.ClipModelsTouchingBounds( this, bounds, CONTENTS_TRIGGER, clipModels, MAX_GENTITIES );
+	// RAVEN END
 	if ( numClipModels <= 0 ) {
 		return 0;
 	}
 
 	memset( &trace, 0, sizeof( trace ) );
-	trace.endpos = GetPhysics()->GetOrigin();
+	trace.endpos  = origin;
 	trace.endAxis = GetPhysics()->GetAxis();
 
 	numEntities = 0;
@@ -5724,20 +5757,33 @@ bool idEntity::TouchTriggers( const idTypeInfo* ownerType ) const {
 
 // RAVEN BEGIN
 // abahr: needed so tram car can has collision model and touch triggers
-		bool triggerHit = useSimpleClip || ( GetPhysics()->ClipContents( cm ) != 0 );
+		if ( touched && touched[ ent->entityNumber ] ) {
+			continue;
+		}
+		bool triggerHit = useSimpleClip;
+		if ( !triggerHit && touched && offset != vec3_origin ) {
+			const idClipModel *body = GetPhysics( )->GetClipModel( );
+			triggerHit = gameLocal.ContentsModel( this, body->GetOrigin( ) + offset, body, body->GetAxis( ), -1,
+												  cm->GetCollisionModel( ), cm->GetOrigin( ), cm->GetAxis( ) ) != 0;
+		} else if ( !triggerHit ) {
+			triggerHit = GetPhysics( )->ClipContents( cm ) != 0;
+		}
 		// openQ4: the SP bounds fallback stays out of MP, where clients predict the
 		// same touches and must match the retail set.
 		if ( !triggerHit && !gameLocal.isMultiplayer && IsType( idPlayer::GetClassType() ) && !ent->IsType( idTrigger_Hurt::GetClassType() ) ) {
 			// x64 can miss some trigger contacts in precise clip tests for player hulls.
 			// Fall back to bounds overlap for non-damaging player triggers to keep trigger/door activation reliable.
 			// Hurt triggers must stay on the retail precise clip path; bounds-only touches can overlap kill volumes.
-			triggerHit = GetPhysics()->GetAbsBounds().IntersectsBounds( cm->GetAbsBounds() );
+			triggerHit = bounds.IntersectsBounds( cm->GetAbsBounds( ) );
 		}
 		if ( !triggerHit ) {
 // RAVEN END
 			continue;
 		}
 
+		if ( touched ) {
+			touched[ ent->entityNumber ] = true;
+		}
 		numEntities++;
 
 		trace.c.contents = cm->GetContents();

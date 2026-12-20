@@ -71,7 +71,7 @@ def run(q4):
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label,
                          ["+set", "win_xpos", "7680", "+set", "win_ypos", "80",
-                          "+exec", "configs/" + cfg.name], 180, visible=True)
+                          "+exec", "configs/" + cfg.name], 180, visible=True, render_api="vulkan")
     finally:
         cfg.unlink()
     for tag, title, names, expected in samples:
