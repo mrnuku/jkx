@@ -1,5 +1,5 @@
 #include "../../Game_local.h"
-#include "../../Projectile.h"
+#include "../sp/entity/BreakableBrush.h"
 #include "Glass.h"
 #include "GlassPolicy.h"
 
@@ -63,15 +63,8 @@ void jkxGlass::Fracture( idEntity *attacker, const idVec3 &direction ) {
 	} else {
 		// Both campaigns detonate sticky missiles instead of leaving them
 		// suspended after the supporting surface disappears.
-		for ( int i = 0; i < gameLocal.num_entities; ++i ) {
-			idEntity *ent = gameLocal.entities[ i ];
-			if ( ent && ent->GetBindMaster( ) == this && ent->IsType( idProjectile::Type ) ) {
-				ent->CancelEvents( &EV_Explode );
-				ent->ProcessEvent( &EV_Explode );
-				if ( !pane.GetEntity( ) ) {
-					return;
-				}
-			}
+		if ( !jkx::CrushStickyMissiles( *this ) ) {
+			return;
 		}
 	}
 	idVec3 normal = direction;
@@ -82,17 +75,20 @@ void jkxGlass::Fracture( idEntity *attacker, const idVec3 &direction ) {
 		StartSound( "snd_break", SND_CHANNEL_ANY, 0, true, NULL );
 	}
 	gameLocal.PlayEffect( spawnArgs, "fx_break", center, normal.ToMat3( ), false, vec3_origin, true );
-	if ( !gameLocal.isMultiplayer ) {
+	const bool		academy = GetGameTitle( ) == jkx::GAME_JK3;
+	const qhandle_t portal =
+		gameLocal.isMultiplayer ? 0 : gameRenderWorld->FindPortal( GetPhysics( )->GetAbsBounds( ) );
+	if ( academy && portal ) {
 		// Academy opens the portal before clearing collision. The native
 		// portal query must still see the full brush bounds.
-		const qhandle_t portal = gameRenderWorld->FindPortal( GetPhysics( )->GetAbsBounds( ) );
-		if ( portal ) {
-			gameLocal.SetPortalState( portal, PS_BLOCK_NONE );
-		}
+		gameLocal.SetPortalState( portal, PS_BLOCK_NONE );
 	}
 	ClearPane( );
 	if ( !gameLocal.isMultiplayer && attacker && target[ 0 ] ) {
 		ActivateNamedTargets( target, GetName( ), attacker );
+	}
+	if ( !academy && portal ) {
+		gameLocal.SetPortalState( portal, PS_BLOCK_NONE );
 	}
 }
 

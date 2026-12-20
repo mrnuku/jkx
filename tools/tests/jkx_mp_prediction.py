@@ -110,6 +110,47 @@ def check_fallers(authority, local, first_use):
     print("Academy fallers", timed, named_children, deadlines)
 
 
+def breakable_chain(x, y, z):
+    # Join the movers' delayed relay. A pane must forward the original use
+    # to the last brush before it vanishes. Keep all three out of the lane.
+    result = ""
+    for i, (kind, name, source, target, wait, delay) in enumerate((
+        ("siege_brush", "motion_brush", "motion_go", "motion_shatter", 208, 0.32),
+        ("glass_pane", "motion_pane", "motion_shatter", "motion_finish", 0, 0),
+        ("siege_brush", "motion_endcap", "motion_finish", "", 80, 0.08),
+    )):
+        result += ('{\n' + f'"classname" "{kind}"\n"name" "{name}"\n'
+                   f'"source_targetname" "{source}"\n"source_target" "{target}"\n'
+                   f'"origin" "{x-96-i*32:g} {y:g} {z+144:g}"\n'
+                   '"mins" "-8 -8 -8"\n"maxs" "8 8 8"\n"solid" "1"\n'
+                   f'"health" "10"\n"wait" "{wait}"\n"delay" "{delay}"\n' + '}\n')
+    return result
+
+
+def breakable_sample(label):
+    commands = [f"echo BEGIN_BREAKABLE_{label}"]
+    commands += [f'script "sys.println($motion_{part}.isHidden())"' for part in ("brush", "pane", "endcap")]
+    return "\n".join(commands + [f"echo END_BREAKABLE_{label}", ""])
+
+
+def check_breakables(authority, client, academy):
+    starts = re.findall(r"JKX_SIEGE_BREAK entity=motion_(\w+) time=(\d+) delay=(\d+)", authority)
+    opens = re.findall(r"JKX_SIEGE_OPEN entity=motion_(\w+) time=(\d+) hidden=1 contents=0", authority)
+    if [name for name, *_ in starts] != ["brush", "endcap"] or [name for name, _ in opens] != ["brush", "endcap"]:
+        raise RuntimeError(f"Incorrect brush to glass to endcap activation: {starts}, {opens}")
+    for (_, start, delay), (_, opened), expected in zip(starts, opens, (320 if academy else 208, 80)):
+        if int(delay) != expected or not expected <= int(opened) - int(start) <= expected + 16:
+            raise RuntimeError(f"Incorrect multiplayer brush delay: {starts}, {opens}")
+    if int(starts[1][1]) != int(opens[0][1]):
+        raise RuntimeError(f"Glass failed to forward the brush activation immediately: {starts}, {opens}")
+    for label, expected in (("before", "0"), ("after", "1")):
+        section = client.partition(f"BEGIN_BREAKABLE_{label}\n")[2].partition(f"END_BREAKABLE_{label}\n")[0]
+        hidden = re.findall(r"^([01])(?:\.0*)?$", section, re.M)
+        if hidden != [expected] * 3:
+            raise RuntimeError(f"Incorrect replicated brush, pane, endcap visibility {label}: {hidden}")
+    print("MP breakable and glass chain", starts, opens)
+
+
 def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars=False, sentry=False, rifle=False, stores=False,
           use_brush=False, fallers=False, world_movers=False):
     entities = re.split(r'(?m)(?=^\{\n"classname" )', source)
@@ -149,6 +190,7 @@ def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars
     if world_movers:
         from jkx_world_movers import arena_movers
         result += arena_movers(x, y, z)
+        result += breakable_chain(x, y, z)
     if fallers:
         result += ('{\n"classname" "world_target"\n"name" "panel_drop"\n"source_classname" "target_relay"\n'
                    '"source_targetname" "panel_use"\n"source_target" "drop_once"\n"wait" "-1"\n}\n'
@@ -2960,7 +3002,7 @@ def run(args):
                 finish = f'waitMsec {6000 if args.fallers else 600}\n'
                 if args.world_movers:
                     from jkx_world_movers import mp_commands
-                    finish = mp_commands()
+                    finish = breakable_sample("before") + mp_commands() + breakable_sample("after")
                 (game / "actions.cfg").write_text(
                     "waitMsec 2000\necho PREDICT_START\nwaitMsec 600\n"
                     'set in_movementProbe _use\nwaitMsec 496\nset in_movementProbe ""\nwaitMsec 400\n'
@@ -4216,7 +4258,9 @@ def run(args):
                 check_fallers(authority, path.read_text(errors="replace"), times[0])
             if args.world_movers:
                 from jkx_world_movers import check as check_movers
-                check_movers(path.read_text(errors="replace"), "motion_", True)
+                client = path.read_text(errors="replace")
+                check_movers(client, "motion_", True)
+                check_breakables(authority, client, args.academy_contact)
             if args.use_brush:
                 grants = [int(value) for value in re.findall(
                     r"JKX_PICKUP slot=0 item=item_shield_lrg_instant .*? time=(\d+)", authority)]
@@ -5136,7 +5180,7 @@ if __name__ == "__main__":
     scenario.add_argument("--use-repeat", action="store_true", help="Check repeated use and release on a Pit server")
     parser.add_argument("--use-brush", action="store_true", help="Aim --use-repeat at a repeatable solid panel")
     parser.add_argument("--fallers", action="store_true", help="Add timed and panel-activated Academy fallers")
-    parser.add_argument("--world-movers", action="store_true", help="Verify replicated platform, button and periodic poses")
+    parser.add_argument("--world-movers", action="store_true", help="Verify replicated mover poses and brush/glass activation")
     scenario.add_argument("--landing", action="store_true", help="Check shallow and ordinary landing channels in Pit")
     scenario.add_argument("--flips", action="store_true")
     scenario.add_argument("--expiry", type=int, choices=(1, 2, 3))

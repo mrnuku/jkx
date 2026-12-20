@@ -3,6 +3,7 @@
 #include "../../entity/ObjectMotion.h"
 #include "../../weapon/SaberBlade.h"
 #include "../../jk3sp/entity/ModelThrow.h"
+#include "BreakableModel.h"
 #include "ObjectImpact.h"
 #include "ThrownModel.h"
 
@@ -70,22 +71,7 @@ void jkxThrownModel::Event_Activate( idEntity *activator ) {
 		ThrowAtTarget4( activator, target );
 		return;
 	}
-	if ( spawnArgs.GetBool( "broken" ) ) {
-		const char *onBroken = spawnArgs.GetString( "source_target3" );
-		if ( *onBroken ) {
-			ActivateNamedTargets( onBroken, GetName( ), activator );
-		}
-		return;
-	}
-	if ( GetGameTitle( ) == jkx::GAME_JK3 && IsHidden( ) ) {
-		Show( );
-		if ( !spawnArgs.GetBool( "solid" ) ) {
-			physicsObj.SetContents( health > 0 ? CONTENTS_PROJECTILECLIP | CONTENTS_RENDERMODEL : 0 );
-		}
-	}
-	if ( !( spawnArgs.GetInt( "source_spawnflags" ) & 64 ) ) {
-		BecomeBroken( activator );
-	}
+	jkx::UseModel( *this, activator );
 }
 
 void jkxThrownModel::ThrowAtTarget4( idEntity *activator, const char *targetName ) {
@@ -241,8 +227,21 @@ void jkxThrownModel::DoImpact( idEntity &other ) {
 	}
 }
 
+void jkxThrownModel::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
+							 float damageScale, int location ) {
+	if ( !jkx::BreakableAttacker( *this, attacker ) ) {
+		return;
+	}
+	// Keep the native moveable's impact credit. idDamagable would send a
+	// second paintarget with the attacker in place of the model activator.
+	lastAttacker = inflictor;
+	idEntity::Damage( inflictor, attacker, dir, damageDefName, damageScale, location );
+}
+
+bool jkxThrownModel::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	return jkx::ModelPain( *this );
+}
+
 void jkxThrownModel::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
-	// The SDK moveable has an empty kill handler. Retain the campaign
-	// breakable owner for target dispatch, model changes and splash.
-	idDamagable::Killed( inflictor, attacker, damage, dir, location );
+	jkx::ModelDie( *this, attacker );
 }
