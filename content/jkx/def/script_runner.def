@@ -399,6 +399,34 @@ entityDef thrown_model {
 	"breakable" "1"
 }
 
+entityDef campaign_key {
+	"spawnclass" "idItem"
+	"inv_carry" "1"
+	"inv_name" "#str_981108"
+	"campaign_pickup" "1"
+	"mins" "-8 -8 0"
+	"maxs" "8 8 16"
+	"triggerbounds" "16 16 16"
+	"respawn" "0"
+}
+
+entityDef campaign_battery {
+	"spawnclass" "idItem"
+	"inv_name" "#str_981152"
+	"campaign_pickup" "1"
+	"battery_pickup" "1000"
+	"triggerbounds" "16 16 16"
+	"respawn" "0"
+}
+
+entityDef campaign_panel {
+	"spawnclass" "idStaticEntity"
+	"solid" "1"
+	"usable" "1"
+	"mins" "-8 -8 -8"
+	"maxs" "8 8 8"
+}
+
 entityDef misc_faller {
 	"spawnclass" "jkxFallerSpawner"
 	"def_faller" "misc_faller_body"

@@ -8764,6 +8764,7 @@ static bool ReadBrushMover( const entityView_t &entities, int i, int modelIndex,
 #include "Q3ArenaBreakable.inl"
 #include "Q3Breakables.inl"
 #include "Q3Stations.inl"
+#include "Q3CampaignInventory.inl"
 
 static bool ReadWorldMovers( const bspView_t &bsp, assetSet_t &assets, const char *scene, bool multiplayer,
 							 campaignRunners_t &campaign, uint64_t &work ) {
@@ -11687,7 +11688,8 @@ static bool ExportPlacedModels( const char *base, const char *scene, assetSet_t 
 		if ( runner.placedSource[ 0 ] == '\0' ) {
 			continue;
 		}
-		if ( runner.floorStation == MAP_FLOOR_STATION_NONE && runner.sourceModelClass[ 0 ] &&
+		if ( !runner.campaignPickup && !runner.campaignCarrier && runner.floorStation == MAP_FLOOR_STATION_NONE &&
+			 runner.sourceModelClass[ 0 ] &&
 			 !ExportBreakableVariants( base, scene, assets, runner, externalMemory, work, output, owned ) ) {
 			return false;
 		}
@@ -13153,7 +13155,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			 ( emitRunners || outputNamespace.academy || !arena.longName.IsEmpty( ) ) &&
 			 ( !ReadStations( bsp, assets, stem, !arena.longName.IsEmpty( ), campaign, remainingWork ) ||
 			   !ReadBreakableModels( bsp, assets, stem, !arena.longName.IsEmpty( ), campaign, remainingWork ) ||
-			   !ReadWorldMovers( bsp, assets, stem, !arena.longName.IsEmpty( ), campaign, remainingWork ) ) ) {
+			   !ReadWorldMovers( bsp, assets, stem, !arena.longName.IsEmpty( ), campaign, remainingWork ) ||
+			   ( arena.longName.IsEmpty( ) && !ReadCampaignKeys( bsp, assets, stem, campaign, remainingWork ) ) ) ) {
 			common->Warning( "jkxQ3Convert: invalid world mover configuration" );
 			return;
 		}

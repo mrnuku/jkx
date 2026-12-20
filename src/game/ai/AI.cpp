@@ -15,6 +15,7 @@ AI.cpp
 #include "../jkx/ai/Jedi.h"
 #include "../jkx/combat/Death.h"
 #include "../jkx/sp/Score.h"
+#include "../jkx/sp/Inventory.h"
 
 #include "AI.h"
 #include "AI_Manager.h"
@@ -2562,6 +2563,20 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 		 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		idDict keyArgs;
 		keyArgs.Set( "classname", keyDrop );
+		if ( *spawnArgs.GetString( "key_model" ) ) {
+			keyArgs.Set( "model", spawnArgs.GetString( "key_model" ) );
+			keyArgs.Set( "snd_acquire", spawnArgs.GetString( "snd_key_pickup" ) );
+		}
+		const char *message = spawnArgs.GetString( "message" );
+		if ( *message ) {
+			jkx::SetKeyIdentity( keyArgs, message, !idStr::Icmp( message, "goodie" ) );
+		}
+		// NPC_Touch leaves the key on the corpse. A disruptor disintegration
+		// instead creates a loose G_DropKey at the last known position.
+		if ( !sniperDamage ) {
+			keyArgs.SetInt( "corpse_key", gameLocal.GetSpawnId( this ) );
+			keyArgs.SetBool( "nodrop", true );
+		}
 		keyArgs.SetVector( "origin", physicsObj.GetOrigin( ) + idVec3( 0.0f, 0.0f, 8.0f ) );
 		idEntity *key = NULL;
 		if ( !gameLocal.SpawnEntityDef( keyArgs, &key ) || key == NULL ) {

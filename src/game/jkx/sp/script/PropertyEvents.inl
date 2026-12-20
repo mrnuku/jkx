@@ -24,6 +24,35 @@ void idEntity::Event_LoopSound( const char *sample ) {
 	idThread::ReturnInt( StartSoundShader( shader, SND_CHANNEL_AMBIENT, SSF_LOOPING, false, NULL ) );
 }
 
+#include "../Inventory.h"
+
+void idEntity::Event_SecurityKey( const char *message ) {
+	if ( gameLocal.CampaignTitle( ) != jkx::GAME_JK3 || !IsType( idActor::Type ) ) {
+		gameLocal.Warning( "JKX SET_SECURITY_KEY requires a campaign actor on '%s'", GetName( ) );
+		return;
+	}
+	if ( !message || !*message || !idStr::Icmp( message, "none" ) || !idStr::Icmp( message, "null" ) ) {
+		// Academy Q3_GiveSecurityKey removes the actor's message, not every key.
+		jkx::SecurityKeyTake( *static_cast<idActor *>( this ), spawnArgs.GetString( "message" ) );
+		return;
+	}
+	if ( IsType( idPlayer::Type ) ) {
+		idDict item;
+		jkx::SetKeyIdentity( item, message, false );
+		static_cast<idPlayer *>( this )->GiveInventoryItem( &item );
+		return;
+	}
+	for ( int i = 0; i < jkx::MAX_SECURITY_KEYS; ++i ) {
+		const idStr slot = va( "security_key_message%d", i );
+		if ( !*spawnArgs.GetString( slot ) ) {
+			char name[ jkx::SECURITY_KEY_BYTES ];
+			idStr::Copynz( name, message, sizeof( name ) );
+			spawnArgs.Set( slot, name );
+			return;
+		}
+	}
+}
+
 void idEntity::Event_Objective( const char *id, int action ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
 	if ( player != NULL && player->SetObjective( id, action ) ) {

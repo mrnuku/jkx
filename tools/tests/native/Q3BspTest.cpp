@@ -7837,6 +7837,8 @@ static int AddCameraFixtureTypedFloat( unsigned char *bytes, int offset, int typ
 	return offset + 12;
 }
 
+#include "IcarusKeyTest.inl"
+
 static void TestIcarusInactive( ) {
 	unsigned char bytes[ 256 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
@@ -9489,6 +9491,7 @@ int main( int argc, char **argv ) {
 	TestIcarusBedDispatch( );
 	TestIcarusLiteralLoop( );
 	TestIcarusInactive( );
+	TestIcarusSecurityKey( );
 	TestIcarusNestedDoorInsert( );
 	TestIcarusActorPatrol( );
 	TestIcarusThreePointPatrol( );

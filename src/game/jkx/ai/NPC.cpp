@@ -3591,6 +3591,12 @@ static bool IsMovingLift( const idDoor *lift ) {
 
 // A scripted NPC must reach the authored touch trigger before this door opens.
 static bool DoorHasApproachTrigger( const idAI &actor, const idDoor &door, const idBounds &approachBounds ) {
+	// Academy navigation checks MOVER_GOODIE before committing to a route.
+	// Only the player receives supply keys from pickups and corpse touches.
+	if ( jkx::CampaignTitle( actor.GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::GAME_JK3 &&
+		 *door.spawnArgs.GetString( "supply_inventory_name" ) && !door.spawnArgs.GetBool( "supply_opened" ) ) {
+		return false;
+	}
 	const char *target = door.spawnArgs.GetString( "source_targetname" );
 	if ( !*target ) {
 		return door.HasDoorTrigger( );

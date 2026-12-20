@@ -320,6 +320,12 @@ struct mapScriptRunner_t {
 	char			 scriptedModelParms[ 2 ][ 64 ];
 	float			 scriptedModelBounds[ 2 ][ 3 ];
 	bool			 baseSecurityPanel;
+	char				  keyMessage[ 128 ];
+	char				  keyPickupSound[ 128 ];
+	char				  keyFailSound[ 128 ];
+	char				  keyPassSound[ 128 ];
+	bool				  campaignPickup;
+	bool				  campaignCarrier;
 	bool				  tripMine;
 	bool				  tripMineStartOn;
 	int					  tripMineFlags;

@@ -1618,6 +1618,7 @@ static bool WriteTargetString( mapWriter_t &out, const entityView_t &entities, i
 }
 
 #include "Q3StationMap.inl"
+#include "Q3CampaignKey.inl"
 
 static bool WriteBreakableModel( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner ) {
 	if ( !idStr::Icmp( runner.sourceModelClass, "misc_replicator_item" ) ) {
@@ -1764,6 +1765,9 @@ static bool WriteMoverKeys( mapWriter_t &out, const mapSettings_t &settings, con
 		out.Integer( i );
 		out.Text( "\"\n" );
 	}
+	if ( runner.doorSupplyKey ) {
+		WriteSupplyGate( out, runner );
+	}
 	if ( !runner.slidingDoor ) {
 		const char *const moverKeys[] = { "speed",		 "dmg",		   "height",	   "phase",		  "lip",
 										  "wait",		 "team",	   "spinangles",   "model2scale", "opentarget",
@@ -1797,7 +1801,7 @@ static bool WriteMoverKeys( mapWriter_t &out, const mapSettings_t &settings, con
 	if ( bits & 2 ) {
 		out.Text( "\"force_activate\" \"1\"\n" );
 	}
-	if ( ( bits & 64 ) && !runner.doorSupplyKey ) {
+	if ( bits & 64 ) {
 		out.Text( "\"player_use_brush\" \"1\"\n\"usable\" \"1\"\n" );
 	}
 	if ( bits & 128 ) {
@@ -2713,6 +2717,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.VectorKey( "source_origin", runner.origin );
 			const float origin[ 3 ] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] - 24.0f };
 			out.VectorKey( "origin", origin );
+			if ( !WriteCampaignCarrier( out, runner ) ) {
+				return false;
+			}
 			const int navParameters =
 				int( hasNavParameter ) + int( hasSecondNavParameter ) + int( hasThirdNavParameter );
 			if ( !WriteCampaignNumericParms( out, runner, navParameters ) || !out.Text( "}\n" ) ) {
@@ -2834,6 +2841,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Scalar( runner.actorYaw );
 			out.Text( "\"\n" );
 			out.VectorKey( "source_origin", runner.origin );
+			if ( !WriteCampaignCarrier( out, runner ) ) {
+				return false;
+			}
 			if ( cinematic3Actor ) {
 				out.Text( "\"source_spawnflags\" \"224\"\n" );
 			}
@@ -2958,6 +2968,12 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			const float baseOrigin[] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] + 16.0f };
 			out.VectorKey( "origin", baseOrigin );
 			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( runner.campaignPickup ) {
+			if ( !WriteCampaignPickup( out, settings, runner ) ) {
 				return false;
 			}
 			continue;
@@ -3918,16 +3934,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					out.Text( "\"\n\"crusher\" \"1" );
 				}
 				out.Text( "\"\n\"no_touch\" \"" );
-				out.Text( runner.doorSupplyKey || ( !runner.doorLocked && ( manual || runner.targetName[ 0 ] != '\0' ) )
-							  ? "1"
-							  : "0" );
-				if ( runner.doorSupplyKey ) {
-					out.Text( "\"\n\"usable\" \"1\"\n\"player_use_brush\" \"1\"\n"
-							  "\"supply_inventory_name\" \"#str_981114\"\n\"snd_supply_fail\" \"" );
-					out.Text( runner.doorSupplySounds[ 0 ] );
-					out.Text( "\"\n\"snd_supply_pass\" \"" );
-					out.Text( runner.doorSupplySounds[ 1 ] );
-				}
+				out.Text( ( !runner.doorLocked && ( manual || runner.targetName[ 0 ] != '\0' ) ) ? "1" : "0" );
 				if ( runner.doorTeam[ 0 ] != '\0' ) {
 					out.Text( "\"\n\"team\" \"" );
 					out.Text( runner.doorTeam );

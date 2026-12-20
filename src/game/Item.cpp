@@ -9,6 +9,7 @@
 #include "Game_local.h"
 #include "jkx/weapon/ArsenalPickupPolicy.h"
 #include "jkx/mp/Player.h"
+#include "jkx/sp/Inventory.h"
 #include "mp/match/MatchDeadline.h"
 #include "jkx/entity/ItemMotion.inl"
 
@@ -582,6 +583,23 @@ idItem::Think
 ================
 */
 void idItem::Think( void ) {
+	if ( !pickedUp && spawnArgs.FindKey( "corpse_key" ) && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
+		idEntityPtr<idEntity> carrier;
+		carrier.SetSpawnId( spawnArgs.GetInt( "corpse_key" ) );
+		idEntity *body = carrier.GetEntity( );
+		if ( body && !body->IsHidden( ) && body->health <= 0 ) {
+			const idBounds &bounds = body->GetPhysics( )->GetAbsBounds( );
+			if ( !bounds.IsCleared( ) ) {
+				SetOrigin( bounds.GetCenter( ) );
+				UpdateTrigger( );
+			}
+		} else {
+			// A scripted removal should not strand a mission key above the ground.
+			spawnArgs.Delete( "corpse_key" );
+			PostEventMS( &EV_DropToFloor, 0 );
+			BecomeInactive( TH_THINK );
+		}
+	}
 	if ( ( thinkFlags & TH_PHYSICS ) || ( !pickedUp && MovingDrop( *this ) ) ) {
 		RunItem( );
 		UpdateTrigger();
@@ -774,6 +792,9 @@ void idItem::Spawn( void ) {
 		PostEventMS( &EV_Touch, 0, ent, NULL );
 	}
 
+	if ( spawnArgs.FindKey( "corpse_key" ) && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
+		BecomeActive( TH_THINK );
+	}
 	if ( spawnArgs.GetBool( "spin" ) || gameLocal.isMultiplayer ) {
 		spin = true;
 		BecomeActive( TH_THINK );
@@ -930,25 +951,25 @@ bool idItem::GiveToPlayer( idPlayer *player, bool updateHud ) {
 		return static_cast<jkxMultiplayerPlayer *>( player )->PickupArenaItem( spawnArgs );
 	}
 
-	const int battery = spawnArgs.GetInt( "battery_pickup" );
-	if ( battery > 0 && !gameLocal.isMultiplayer && gameLocal.world != NULL &&
-		 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
-		const int maximum = 2500;
-		const int charge  = idMath::ClampInt( 0, maximum, player->spawnArgs.GetInt( "battery_charge", "2500" ) );
-		if ( charge == maximum ) {
-			return false;
-		}
-		// Raven Pickup_Battery discards any surplus when the item disappears.
-		// Only a reusable source such as a Gonk keeps charge for the next use.
-		player->spawnArgs.SetInt( "battery_charge", charge + Min( battery, maximum - charge ) );
-		player->spawnArgs.SetInt( "battery_charge_until", gameLocal.time + 3000 );
-		return true;
+	int battery = spawnArgs.GetInt( "battery_pickup" );
+	if ( battery > 0 && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
+		return player->AddBatteries( battery );
 	}
 
 	if ( spawnArgs.GetBool( "inv_carry" ) ) {
-		return player->GiveInventoryItem( &spawnArgs, updateHud );
-	} 
-	
+		if ( spawnArgs.FindKey( "corpse_key" ) && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET &&
+			 ( player->health <= 0 || player != gameLocal.GetLocalPlayer( ) ) ) {
+			return false;
+		}
+		if ( player->GiveInventoryItem( &spawnArgs, updateHud ) ) {
+			return true;
+		}
+		// Pickup_Holdable consumes a loose key even when INV_SecurityKeyGive fails.
+		// NPC_Touch leaves an unclaimed key on its carrier for the next attempt.
+		return gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET && !spawnArgs.FindKey( "corpse_key" ) &&
+			   *jkx::SecurityKeyName( spawnArgs );
+	}
+
 	// Handle the special ammo pickup that gives ammo for the weapon the player currently has
 	if ( spawnArgs.GetBool( "item_currentWeaponAmmo" ) ) {
 		// openQ4: there is no weapon object for the frames between idPlayer::SetWeapon
@@ -1044,8 +1065,8 @@ bool idItem::Pickup( idPlayer *player ) {
 	}
 		
 	// trigger our targets
-	const bool namedDrop = dropped && !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET &&
-						   *spawnArgs.GetString( "source_target" );
+	const bool namedDrop = ( dropped || spawnArgs.GetBool( "campaign_pickup" ) ) && !gameLocal.isMultiplayer &&
+						   GetGameTitle( ) != jkx::TITLE_UNSET && *spawnArgs.GetString( "source_target" );
 	if ( !namedDrop ) {
 		ActivateTargets( player );
 	}

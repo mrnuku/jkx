@@ -10,6 +10,7 @@ Various utility objects and functions.
 #include "Game_local.h"
 #include "mp/match/MatchDeadline.h"
 #include "jkx/jk3mp/Siege.h"
+#include "jkx/sp/Inventory.h"
 #include "jkx/movement/HullClearance.inl"
 
 // RAVEN BEGIN
@@ -2787,26 +2788,31 @@ void idStaticEntity::Event_Activate( idEntity *activator ) {
 		SetModel( next );
 		return;
 	}
-	const char *securityKey = spawnArgs.GetString( "security_key" );
-	if ( securityKey[ 0 ] != '\0' && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 gameLocal.CampaignTitle( ) == jkx::GAME_JK2 ) {
-		if ( !fl.usable || spawnArgs.GetBool( "inactive" ) || activator == NULL ||
-			 !activator->IsType( idPlayer::Type ) ) {
+	if ( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET && *spawnArgs.GetString( "security_key" ) ) {
+		if ( !fl.usable || spawnArgs.GetBool( "security_unlocked" ) || IsUseInactive( ) || usableFiring || !activator ||
+			 !activator->IsType( idActor::Type ) ) {
 			return;
 		}
-		idPlayer   *player		  = static_cast<idPlayer *>( activator );
-		// Raven INV_SecurityKeyCheck and INV_SecurityKeyTake must search past slots
-		// emptied by earlier uses. Look up the requested name across the whole inventory.
-		const char *inventoryName = spawnArgs.GetString( "security_inventory_name" );
-		idDict	   *item		  = inventoryName[ 0 ] != '\0' ? player->FindInventoryItem( inventoryName ) : NULL;
-		if ( item == NULL ) {
-			StartSound( "snd_fail", SND_CHANNEL_ANY, 0, false, NULL );
-			return;
+		idEntityPtr<idStaticEntity> self( this );
+		idEntityPtr<idActor>		actor( static_cast<idActor *>( activator ) );
+		const idStr					message	 = spawnArgs.GetString( "security_key" );
+		const bool					accepted = jkx::SecurityKeyCheck( *actor.GetEntity( ), message );
+		// Raven fires targets before taking the key. A chain can remove either
+		// endpoint, change inventory or lead back to the same panel.
+		usableFiring = true;
+		ActivateNamedTargets( spawnArgs.GetString( accepted ? "source_target" : "source_target2" ), GetName( ),
+							  activator );
+		if ( accepted && actor.GetEntity( ) ) {
+			jkx::SecurityKeyTake( *actor.GetEntity( ), message );
 		}
-		fl.usable = false;
-		player->RemoveInventoryItem( item );
-		StartSound( "snd_pass", SND_CHANNEL_ANY, 0, false, NULL );
-		ActivateNamedTargets( spawnArgs.GetString( "source_target" ), GetName( ), player );
+		if ( self.GetEntity( ) ) {
+			usableFiring = false;
+			StartSound( accepted ? "snd_pass" : "snd_fail", SND_CHANNEL_ANY, 0, false, NULL );
+			if ( accepted ) {
+				fl.usable = false;
+				spawnArgs.SetBool( "security_unlocked", true );
+			}
+		}
 		return;
 	}
 	if ( spawnArgs.GetBool( "player_use_brush" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&

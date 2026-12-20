@@ -929,6 +929,7 @@ public:
 	void					GiveItem( const char *name );
 	
 	// Inventory
+	bool AddBatteries( int &reserve );
 	bool					GiveInventoryItem( idDict *item, bool updateHud = true );
 	void					RemoveInventoryItem( idDict *item );
 	bool					GiveInventoryItem( const char *name );

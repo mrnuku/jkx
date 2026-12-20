@@ -187,8 +187,9 @@ void jkxCinematicSpawner::Event_SpawnAttempt( const char *selected ) {
 	if ( variants > 0 ) {
 		definition = gameLocal.FindEntityDefDict( args.GetString( "classname" ), false );
 	}
-	const char *const behaviorKeys[] = { "awakescript", "lostenemyscript", "fleescript",
-										 "paintarget",	"source_target3",  "opentarget" };
+	const char *const behaviorKeys[] = { "message",		   "def_security_key", "key_model",	 "snd_key_pickup",
+										 "awakescript",	   "lostenemyscript",  "fleescript", "paintarget",
+										 "source_target3", "opentarget" };
 	for ( int i = 0; i < sizeof( behaviorKeys ) / sizeof( behaviorKeys[ 0 ] ); ++i ) {
 		const idKeyValue *key = spawnArgs.FindKey( behaviorKeys[ i ] );
 		if ( key ) {
