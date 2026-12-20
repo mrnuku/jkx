@@ -391,6 +391,7 @@ private:
 	bool				   hasDispenser		 = false;
 	bool				   hasAmmoDispenser		= false;
 	int					   tossableItemDebounce = 0;
+	int					   ammoTimerLife		= 0;
 	void TossAmmoJK3MP( );
 	int					   medSupplyDebounce = 0;
 	int					   isMedHealed		 = 0;
@@ -558,7 +559,8 @@ private:
 		EVENT_BODY_DIE,
 		EVENT_BUTTON_HOLD,
 		EVENT_HAZARD,
-		EVENT_REPAIR_HOLD
+		EVENT_REPAIR_HOLD,
+		EVENT_AMMO_TIMER
 	};
 
 	jkx::damageFeedbackMP_t damageFeedback;

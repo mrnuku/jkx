@@ -462,6 +462,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	hasDispenser								 = false;
 	hasAmmoDispenser							 = false;
 	tossableItemDebounce						 = 0;
+	ammoTimerLife								 = 0;
 	medSupplyDebounce							 = 0;
 	isMedHealed									 = 0;
 	isMedSupplied								 = 0;
@@ -1091,6 +1092,21 @@ void jkxMultiplayerPlayer::SaberClash( const idVec3 &point ) {
 #include "Pose.inl"
 
 bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_AMMO_TIMER ) {
+		if ( gameLocal.isClient && IsLocalClient( ) && GetGameTitle( ) == jkx::GAME_JK3 &&
+			 msg.GetRemainingReadBits( ) == 32 ) {
+			const int life = msg.ReadLong( );
+			if ( life > 0 && life >= predicted.life && life >= ammoTimerLife && time >= 0 &&
+				 time <= idMath::INT_MAX - jkx::TOSS_DEBOUNCE_TIME ) {
+				const int deadline = time + jkx::TOSS_DEBOUNCE_TIME;
+				if ( deadline > gameLocal.time && ( life != ammoTimerLife || deadline > tossableItemDebounce ) ) {
+					ammoTimerLife		 = life;
+					tossableItemDebounce = deadline;
+				}
+			}
+		}
+		return true;
+	}
 	if ( event == EVENT_HAZARD ) {
 		if ( msg.GetRemainingReadBits( ) == 72 ) {
 			const int life	= msg.ReadLong( );

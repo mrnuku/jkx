@@ -51,20 +51,53 @@ static bool RedTeam( int team ) {
 	return team == ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ? 0 : 1 );
 }
 
+static void DrawGenericTimerBar( float height ) {
+	// Released Academy anchors the 10 by 50 bar above the right meter.
+	// OpenJK later moved this towards the bottom edge of the screen.
+	constexpr float	  x		= SCREEN_WIDTH - 10.0f - 53.0f;
+	constexpr float	  y		= SCREEN_HEIGHT - 50.0f - 96.0f;
+	const idMaterial *white = declManager->FindMaterial( "_white" );
+	renderSystem->SetColor( idVec4( 0, 0, 0, 1 ) );
+	renderSystem->DrawStretchPic( x, y, 10, 1, 0, 0, 1, 1, white );
+	renderSystem->DrawStretchPic( x, y + 49, 10, 1, 0, 0, 1, 1, white );
+	renderSystem->DrawStretchPic( x, y, 1, 50, 0, 0, 1, 1, white );
+	renderSystem->DrawStretchPic( x + 9, y, 1, 50, 0, 0, 1, 1, white );
+	if ( height > 1 ) {
+		renderSystem->SetColor( idVec4( 1, 1, 0, 1 ) );
+		renderSystem->DrawStretchPic( x + 1, y + 51 - height, 8, height - 1, 0, 0, 1, 1, white );
+	}
+	if ( height < 50 ) {
+		renderSystem->SetColor( idVec4( 0.5f, 0.5f, 0.5f, 0.1f ) );
+		renderSystem->DrawStretchPic( x + 1, y + 1, 8, 50 - height, 0, 0, 1, 1, white );
+	}
+	renderSystem->SetColor( colorWhite );
+}
+
 void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 	idPlayer *local = gameLocal.GetLocalPlayer( );
 	if ( !local ) {
 		return;
 	}
-	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) && gameLocal.isNewFrame && gameLocal.framenum % 30 == 0 &&
-		 view.IsType( jkxMultiplayerPlayer::Type ) ) {
-		const jkxHudState snapshot( static_cast<const jkxMultiplayerPlayer &>( view ) );
-		gameLocal.Printf( "JKX_MP_HUD local=%d view=%d hp=%d force=%d style=%d clock=%s\n", local->entityNumber,
-						  view.entityNumber, view.health, snapshot.energy, snapshot.style,
-						  hud.GetStateString( "oq4_clock" ) );
-	}
+	const bool trace =
+		cvarSystem->GetCVarBool( "d_predictionLog" ) && gameLocal.isNewFrame && gameLocal.framenum % 30 == 0;
+	const bool academy	= local == &view && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
+	if ( ( trace || academy ) && view.IsType( jkxMultiplayerPlayer::Type ) ) {
+		const jkxHudState snapshot( static_cast<const jkxMultiplayerPlayer &>( view ) );
+		if ( trace ) {
+			gameLocal.Printf( "JKX_MP_HUD local=%d view=%d hp=%d force=%d style=%d clock=%s\n", local->entityNumber,
+							  view.entityNumber, view.health, snapshot.energy, snapshot.style,
+							  hud.GetStateString( "oq4_clock" ) );
+		}
+		if ( academy && snapshot.ammoTimerHeight > 0 ) {
+			DrawGenericTimerBar( snapshot.ammoTimerHeight );
+			if ( trace ) {
+				gameLocal.Printf( "JKX_AMMO_TIMER slot=%d time=%d height=%.2f\n", local->entityNumber, gameLocal.time,
+								  snapshot.ammoTimerHeight );
+			}
+		}
+	}
 	const idVec4 gold( 1, .79f, .24f, 1 );
 	const idVec4 cyan( .48f, .9f, 1, 1 );
 	const int	 state = hud.GetStateInt( "oq4_state" );

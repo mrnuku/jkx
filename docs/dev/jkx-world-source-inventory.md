@@ -4385,3 +4385,9 @@ The Release game module and native saber sweep and combat policy fixtures passed
 Both Raven campaigns and OpenJK g_items.cpp Pickup_Holdable consume a loose security key after pickup eligibility even when INV_SecurityKeyGive cannot find a free slot. Keep the existing target_give team, goal and class gates. NPC pickup and the script SET_SECURITY_KEY event share SecurityKeyGive. The first empty security_key_message slot receives the 24-byte bounded identity, including duplicates. The panel needs only one matching entry. Player inventory and the separate corpse-key transfer keep their existing storage.
 
 CampaignInventoryTest checks holes, duplicates, last slot and exhaustion. Check pickup targets and single removal at a security panel across save and restore with a synthetic target_give chain. No stock chain was found. Generic NPC shield absorption, reserves, other holdables and saber equip still need inventory consumers, so both outcomes remain partial.
+
+### W8 Academy local supply timer
+
+Jedi-Academy d71d53e codemp/game/g_items.c ItemUse_UseDisp emits EV_LOCALTIMER after spawning an ammo pack. The five-second yellow bar uses CG_DrawGenericTimerBar from codemp/cgame/cg_draw.c at 577,334 in the 640 by 480 layout. OpenJK moved that bar to 510,410. The Classic HUD uses the release position.
+
+A listen host reads the toss deadline. The server sends only a remote human supplier the existing reliable entity event envelope with a new appended event ID and a life number. A late event uses the original server timestamp. The local HUD rejects a different life, dead players, spectators, other players and expired intervals. Spawn clears the timer. Existing player snapshots, event numbers and save fields are unchanged. DispenserTest checks the visible height and expiry boundaries. W9 should confirm owner-only presentation over a delayed connection. Mounted resupply remains dependent on MP vehicle occupancy.
