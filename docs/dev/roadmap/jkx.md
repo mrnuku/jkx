@@ -323,6 +323,7 @@ Start from [the four damage paths](../jkx-combat-source-inventory.md#combat-entr
 | C1 | `combat.campaign-team`, `combat.shields`, `combat.siege-heavy-melee` | Check protected targets, self hits, immunity, bypass, shield depletion and Siege permissions. |
 | C2 | `combat.hit-region`, `combat.region-multiplier`, `combat.arm-injury` | Check traced joints, point fallback, bypass and exactly one scaling step. Exercise injury thresholds and reset with the Academy MP option off and on. |
 
+At [combat qualification](../jkx-combat-source-inventory.md#combat-qualification-at-b4ad5bcaf), 14 of 15 outcomes have implementations. Both campaigns cover 4/4 each, Outcast MP covers 2/2 and Academy MP covers 4/5. Academy Siege heavy melee still needs a class grant and a dismemberment consumer. The shipped Wookiee class comments out the grant. Keep this outcome open until the class and damage paths can exercise it.
 
 #### P6–P8 scope at `fc8c2e9a7`
 

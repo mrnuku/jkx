@@ -668,3 +668,20 @@ In SP the actor and player paths apply G_NonLocationSpecificDamage exclusions an
 Academy MP tracks confirmed arm and hand damage separately per side. The optional g_armBreakage switch defaults off. At 80 points the right side takes precedence and staff users are exempt. Injury affects attack speed, saber damage, usable equipment and held powers. The server sends a life-tagged reliable event including initial join state. No field was inserted into the player snapshot. Death suppresses the injury and a new life clears the totals. Animation bindings require an Academy character declaration refresh. Disabled retail bone overrides remain inactive. The independent saber contest rank still depends on a contest resolver.
 
 Both campaign and multiplayer builds retain native collision, hit confirmation and animation ownership. New fixtures exercise directional bins, multipliers, bypass, Rage survival, threshold ordering and stale life rejection. A live match with ordinary contact does not verify arm breakage.
+
+### Combat qualification at b4ad5bcaf
+
+Release game module SHA-256 `cfb0b0ed651c86b4b82a5cadebe70352050ee7c26c8705690f8b049f96da9d1c` matched both DLL outputs under builddir/content/jkx and the staged .install/jkx/game_x64.dll. The initial package still contained the old lightning bypass. Rebuilding jkx-pack explicitly, installing and reading the packaged declaration confirmed its removal before the campaign damage tests. Native player-bindings refreshed the two Jaden pain animations. Maps, collision, saves and lighting were unchanged.
+
+All four variants used the staged runtime, isolated profiles, muted 720p windows and the secondary display. Both native executables passed. Fresh diagnostics reported no errors in the edited translation units. These checks are recorded for this revision separately from baseline certification.
+
+| Block and scope | Input | Observed |
+|---|---|---|
+| combat.shields.sp.1 and sp.2, both campaigns | Pit and Yavin1b, 100 health, 10 incoming with 10 or 80 armor | Health and armor ended at 94/6 and 100/70. One point against 10 armor yielded 99/9. |
+| combat.hit-region.sp.1 and combat.region-multiplier.sp.owner1 | Same 10 point hit with 10 armor at cranium | Both campaigns spent four armor, then doubled six health damage, ending at 88/6. |
+| combat.shields.mp.1 and mp.2, JK2MP | Pit listen server with armor, ordinary hit then baton definition | First hit spent ten armor without health loss. The 22 point declaration split 11/11. The native weapon value differs from Raven's 20. This case checks the split only. |
+| combat.shields.mp.1 and mp.2, JK3MP | Academy contact arena with 25 shields, two clients | An idle hit spent one armor. A 60 point cut spent the other 24 plus 36 health. Both peers reached a minimum of 11 health. |
+| combat.hit-region.mp.1 and combat.arm-injury.mp.1, JK3MP | Listen server, enabled breakage, upper arm then hand | After 25 armor the first hit dealt 79. The next hand point triggered one right-arm event and BOTH_PAIN3. Another point did not repeat the event. Remote injury replay and join during injury were not exercised live. |
+| MP eligibility, JK2MP | Two clients, identical Pit saber contact setup, protection off and extended to 60 seconds | Unprotected health went 100 → 40 → −20. With protection, three 60 point strikes and two idle contacts left both views of the target at 100. |
+
+Reproduce with tools/tests/jkx_campaign_damage.py and tools/tests/jkx_mp_prediction.py using two clients and --contact, then repeat with --protected-contact or --academy-contact. The listen-server joint test uses world damage so it cannot establish the Academy player-versus-player regional multiplier. Its numeric decisions, team policy, droid exceptions and Rage survival have fixture coverage. Companion reactions, the independent saber contest, class grants and region-driven Outcast MP death presentation have no fresh live evidence here.
