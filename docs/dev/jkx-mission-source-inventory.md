@@ -2905,3 +2905,7 @@ Run openq4-q3-bsp-test --academy-model-script with the extracted script root and
 ### W8 Campaign music controller
 
 [World music targets](jkx-world-source-inventory.md#w8-independent-music-requests) extend mission.score-start and mission.music for both campaigns. A map with a literal intro and loop can now expose music_controller to SET_MUSIC_STATE without a dynamic profile. Profile selection preserves the script request. The literal branch skips dynamic exit selection while retaining scheduled channel stops. Existing score saves retain the cue and use the entity dictionary for its mode and mute state. Replay after a mid-fade restore awaits W9.
+
+### W8 flight script qualification
+
+[Native campaign import results](jkx-world-source-inventory.md#w8-flight-receivers-and-production-audio) supersede the earlier X-wing and Byss player binding gaps. Use the RBSP fixture with `--emit-script jk2` or `--emit-script jk3` and an IBI path to inspect generated receiver tasks. That probe uses placeholder cues. The separate staged converter verified the actual sounds. Live cancellation and counter ordering remain W9 checks.

@@ -336,11 +336,13 @@ static bool ExportObjectImpacts( const char *scene, assetSet_t &assets, uint64_t
 static bool ExportFlybyMedia( const entityView_t &entities, const char *base, const char *scene, assetSet_t &assets,
 							  uint64_t held, uint64_t &work, uint64_t &output, idList<idStr> &owned,
 							  campaignRunners_t &campaign ) {
+	bool escort	 = false;
 	bool fighter = false;
 	bool bomber	 = false;
 	bool train	 = false;
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const flybyKind_t kind = FlybyKind( entities, i, outputNamespace.academy );
+		escort |= kind == FLYBY_ESCORT;
 		fighter |= kind == FLYBY_FIGHTER;
 		bomber |= kind == FLYBY_BOMBER;
 	}
@@ -355,12 +357,22 @@ static bool ExportFlybyMedia( const entityView_t &entities, const char *base, co
 		common->Warning( "jkxQ3Convert: could not bind object impacts in '%s'", scene );
 		return false;
 	}
-	if ( !fighter && !bomber && !train ) {
+	if ( !fighter && !bomber && !train && !escort ) {
 		return true;
 	}
 	mapScriptRunner_t pose = { };
 	for ( int axis = 0; axis < 3; ++axis ) {
 		pose.placedScale[ axis ] = 1;
+	}
+	if ( escort ) {
+		const placedMd3Export_t placed = { pose, assets, held + PathMemory( owned ), work, output };
+		const idStr				stem   = idStr( scene ) + "_escort";
+		if ( !ExportStaticMd3( base, "models/map_objects/ships/x_wing.md3", stem, &owned, NULL, &placed ) ) {
+			return false;
+		}
+		if ( !fighter && !bomber && !train ) {
+			return true;
+		}
 	}
 	const idStr				root   = idStr( outputNamespace.assets ) + "/" + scene + "_flyby";
 	flybyMedia_t			media  = { assets, work, output, owned, root, "", "", "" };

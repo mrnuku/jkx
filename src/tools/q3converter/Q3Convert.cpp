@@ -5,6 +5,7 @@
 #include "Q3Md3.h"
 #include "Q3Map.h"
 #include "Q3Flyby.h"
+#include "Q3Wave.h"
 #include "Q3Rotor.h"
 #include "Q3Ghoul.h"
 #include "Q3Rack.h"
@@ -14512,15 +14513,15 @@ static bool WriteExpandedPcm8( const idList<unsigned char> &bytes, idFile &file,
 	const unsigned char *header	  = bytes.Ptr( );
 	const unsigned char	 format[] = { 1, 0, 1, 0 };
 	const unsigned char	 layout[] = { 1, 0, 8, 0 };
-	if ( bytes.Num( ) < 44 || memcmp( header, "RIFF", 4 ) != 0 ||
-		 ReadWaveU32( header + 4 ) != unsigned( bytes.Num( ) - 8 ) || memcmp( header + 8, "WAVEfmt ", 8 ) != 0 ||
+	if ( bytes.Num( ) < 44 || memcmp( header, "RIFF", 4 ) != 0 || memcmp( header + 8, "WAVEfmt ", 8 ) != 0 ||
 		 ReadWaveU32( header + 16 ) != 16 || memcmp( header + 20, format, sizeof( format ) ) != 0 ||
 		 memcmp( header + 32, layout, sizeof( layout ) ) != 0 || memcmp( header + 36, "data", 4 ) != 0 ) {
 		return false;
 	}
 	const unsigned int rate	 = ReadWaveU32( header + 24 );
 	const unsigned int count = ReadWaveU32( header + 40 );
-	if ( rate == 0 || rate > 48000 || ReadWaveU32( header + 28 ) != rate || count > unsigned( bytes.Num( ) - 44 ) ||
+	if ( rate == 0 || rate > 48000 || ReadWaveU32( header + 28 ) != rate ||
+		 !Pcm8Extent( bytes.Num( ), ReadWaveU32( header + 4 ), count, header[ bytes.Num( ) - 1 ] ) ||
 		 44u + uint64_t( count ) * 2 > outputLimit || !WritePcm16Header( file, count * 2, 1, int( rate ) ) ) {
 		return false;
 	}
