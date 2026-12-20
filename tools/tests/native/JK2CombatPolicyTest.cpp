@@ -129,6 +129,20 @@ static_assert( jkx::DoorForceCandidate( true, 750, 1024, 0.6f, 0.6f ) &&
 			   !jkx::DoorForceCandidate( true, 750, 1024, 0.59f, 0.6f ) );
 
 #include "src/game/jkx/entity/BinaryPolicy.h"
+#include "src/game/jkx/entity/DoorPolicy.h"
+
+static_assert( jkx::DoorSecondaryTarget( true, nullptr, "door" )[ 0 ] == 'd' );
+static_assert( jkx::DoorSecondaryTarget( false, nullptr, "door" )[ 0 ] == '\0' );
+static_assert( jkx::DoorSecondaryTarget( true, "lock", "door" )[ 0 ] == 'l' );
+static_assert( jkx::DoorSecondaryTarget( true, "", "door" )[ 0 ] == '\0' );
+static_assert( jkx::DoorTriggerClassSP( false, false, true, false ) );
+static_assert( jkx::DoorTriggerClassSP( false, true, true, false ) );
+static_assert( jkx::DoorTriggerClassSP( true, true, true, false ) );
+static_assert( jkx::DoorTriggerClassSP( true, false, false, true ) );
+static_assert( !jkx::DoorTriggerClassSP( true, true, false, true ) );
+static_assert( !jkx::DoorTriggerClassSP( false, false, false, true ) );
+static_assert( !jkx::DoorTriggerClassSP( true, false, false, false ) );
+
 static_assert( jkx::BinaryReturnTime( true, false, 1000, 320, true ) == 320 );
 static_assert( jkx::BinaryReturnTime( true, false, 1000, 320, false ) == 1000 );
 static_assert( jkx::BinaryReturnTime( false, true, 2000, 0, true ) == -1 );

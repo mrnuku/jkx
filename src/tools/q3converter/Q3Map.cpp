@@ -1840,8 +1840,7 @@ static bool WriteMoverKeys( mapWriter_t &out, const mapSettings_t &settings, con
 	if ( !WriteTargetString( out, entities, i, "spawnflags", "q3_spawnflags" ) ||
 		 !WriteTargetString( out, entities, i, "target2", "door_on_closing" ) ||
 		 !WriteTargetString( out, entities, i, "teamallow", "teamallow" ) ||
-		 !WriteTargetString( out, entities, i, "vehopen", "vehopen" ) ||
-		 !WriteTargetString( out, entities, i, "triggersize", "triggersize" ) ) {
+		 !WriteTargetString( out, entities, i, "vehopen", "vehopen" ) ) {
 		return false;
 	}
 	float flags	 = 0;
@@ -1850,6 +1849,9 @@ static bool WriteMoverKeys( mapWriter_t &out, const mapSettings_t &settings, con
 		 flags < 0 || flags > 65535 || flags != int( flags ) ) {
 		return false;
 	}
+	// Think_SpawnNewDoorTrigger expands the shortest team axis by 120
+	// on each side in all four games. Raven never reads Q4's triggersize.
+	out.Text( "\"triggersize\" \"120\"\n" );
 	// Locked doors need the touch trigger even when targeted. A goodie
 	// requirement alone does not disable automatic approach in SP.
 	const int bits = legacyArena ? 0 : int( flags );
