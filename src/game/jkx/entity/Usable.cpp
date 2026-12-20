@@ -157,7 +157,6 @@ static void WaitReturnSolid( idEntity &brush, idEntity *activator ) {
 	}
 	idEntityPtr<idEntity> self( &brush );
 	if ( !gameLocal.isMultiplayer ) {
-		brush.spawnArgs.SetInt( "usable_activator", activator ? gameLocal.GetSpawnId( activator ) : 0 );
 		FireBrushTarget( brush, "source_target2", activator );
 	} else if ( brush.GetGameTitle( ) == GAME_JK3 ) {
 		// MP never assigns self->activator on this branch.
@@ -223,6 +222,11 @@ static void UseGo( idEntity &brush, idEntity *activator, gameVariant_t variant, 
 			}
 		}
 	} else if ( brush.IsHidden( ) && !brush.spawnArgs.GetBool( "waiting_solid" ) ) {
+		// Academy's pain target can fire while BLOCKCHECK is still waiting
+		// for room. Retain the initiator from use, not the last damage source.
+		if ( !gameLocal.isMultiplayer ) {
+			brush.spawnArgs.SetInt( "usable_activator", activator ? gameLocal.GetSpawnId( activator ) : 0 );
+		}
 		WaitReturnSolid( brush, activator );
 	} else {
 		brush.CancelEvents( &EV_UsableThink );
@@ -260,10 +264,15 @@ bool DamageUsable( idEntity &brush, idEntity *other, idEntity *attacker, bool ki
 	if ( gameLocal.isClient ) {
 		return true;
 	}
+	const gameVariant_t	 variant = GameVariant( brush.GetGameTitle( ), gameLocal.isMultiplayer );
+	const usableDamage_t response =
+		UsableDamage( variant, brush.spawnArgs.GetString( "paintarget" )[ 0 ] != 0, killed );
+	if ( response == usableDamage_t::USE ) {
+		return UseBrush( brush, attacker );
+	}
 	if ( killed ) {
 		brush.fl.takedamage = false;
-	} else if ( !gameLocal.isMultiplayer && brush.GetGameTitle( ) == GAME_JK3 &&
-				brush.spawnArgs.GetString( "paintarget" )[ 0 ] ) {
+	} else if ( response == usableDamage_t::PAIN_TARGET ) {
 		idEntityPtr<idEntity> previous;
 		previous.SetSpawnId( brush.spawnArgs.GetInt( "usable_activator" ) );
 		FireBrushTarget( brush, "paintarget", previous.GetEntity( ) );
@@ -322,6 +331,19 @@ void jkxUsable::Event_Activate( idEntity *activator ) {
 
 void jkxUsable::Event_UsableThink( idEntity *activator ) {
 	jkx::UsableThink( *this, activator );
+}
+
+void jkxUsable::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
+						float damageScale, int location ) {
+	if ( gameLocal.isMultiplayer && jkx::IsUsableBrush( *this ) ) {
+		// InitMover leaves func_usable at POS1. A shot may operate it again
+		// after the wait expires, even when its authored health is just one.
+		if ( fl.takedamage && !gameLocal.isClient && !gameLocal.mpGame.IsGameplayFrozen( ) ) {
+			jkx::DamageUsable( *this, inflictor, attacker, false );
+		}
+		return;
+	}
+	idStaticEntity::Damage( inflictor, attacker, dir, damageDefName, damageScale, location );
 }
 
 bool jkxUsable::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {

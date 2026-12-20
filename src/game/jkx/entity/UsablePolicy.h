@@ -4,6 +4,24 @@
 
 namespace jkx {
 
+enum class usableDamage_t {
+	HEALTH,
+	USE,
+	PAIN_TARGET
+};
+
+constexpr usableDamage_t UsableDamage( gameVariant_t variant, bool paintarget, bool killed ) {
+	// Both MP G_Damage implementations intercept ordinary ET_MOVER hits
+	// before damage. Only glass and breakables set the exemption marker.
+	if ( variant == gameVariant_t::JK2MP || variant == gameVariant_t::JK3MP ) {
+		return usableDamage_t::USE;
+	}
+	if ( variant == gameVariant_t::JK3SP && paintarget && !killed ) {
+		return usableDamage_t::PAIN_TARGET;
+	}
+	return usableDamage_t::HEALTH;
+}
+
 // Outcast MP's SP_func_static leaves InitMover's binary use in place.
 // Both endpoints coincide, so its duration is the one millisecond minimum.
 enum class staticMove_t {
