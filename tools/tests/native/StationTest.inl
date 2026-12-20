@@ -59,3 +59,21 @@ constexpr bool CheckAmmoFloorJK3MP( ) {
 }
 
 static_assert( CheckAmmoFloorJK3MP( ) );
+
+constexpr bool CheckDoubleStationJK3MP( ) {
+	jkx::stationAmmo_t state{ 12 };
+	state.doubleAmmo = true;
+	if ( jkx::StationAmmoJK3MP( state, 500, 300, true, false, false ) != 515 || state.charge != 9 || state.stop ||
+		 jkx::StationAmmoJK3MP( state, 598, 300, true, false, false ) != 600 || state.charge != 6 ||
+		 jkx::StationAmmoJK3MP( state, 10, 25, true, false, true ) != 10 || state.charge != 6 ||
+		 jkx::StationAmmoJK3MP( state, 19, 10, true, false, false ) != 20 || state.charge != 5 ) {
+		return false;
+	}
+	jkx::stationAmmo_t wall{ 1 };
+	wall.doubleAmmo = true;
+	return jkx::StationAmmoJK3MP( wall, 300, 300, false, false, false ) == 300 && wall.stop &&
+		   jkx::StationAmmoJK3MP( wall, 550, 300, false, false, false ) == 550 &&
+		   jkx::StationAmmoJK3MP( state, 800, 800, true, false, false ) == 840 && state.stop && !state.charge;
+}
+
+static_assert( CheckDoubleStationJK3MP( ) );

@@ -72,6 +72,8 @@ static void GrantSiegeWeapons( idDict &args, const siegeLoadout_t &loadout ) {
 	args.SetInt( "ammo_thermal", kit.thermal );
 	args.SetInt( "ammo_tripmine", kit.tripmine );
 	args.SetInt( "ammo_detpack", kit.detpack );
+	// The station also iterates the emplaced pool, even without a gun.
+	args.SetInt( "ammo_emplaced", 0 );
 	args.SetBool( "siege_double_ammo", kit.doubleAmmo );
 }
 } // namespace jkx

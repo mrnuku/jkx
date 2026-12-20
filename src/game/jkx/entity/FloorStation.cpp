@@ -251,6 +251,8 @@ static void GiveStationAmmoJK2MP( idPlayer &player, int packet ) {
 static void GiveStationAmmoJK3MP( idPlayer &player, jkx::stationAmmo_t &state, bool floorUnit, bool noDrain ) {
 	// Follow ammoData order, including AMMO_EMPLACED. Its reserve still
 	// affects converter drain even when no mounted weapon is equipped.
+	const bool siege  = jkx::SiegeJK3MP( );
+	state.doubleAmmo  = siege && player.spawnArgs.GetBool( "siege_double_ammo" );
 	const int slots[] = { 1, 3, 5, 8, 0, 9, 10, 11 };
 	for ( int slot : slots ) {
 		const bool	native	= slot == 1 || slot == 8;
@@ -263,8 +265,7 @@ static void GiveStationAmmoJK3MP( idPlayer &player, jkx::stationAmmo_t &state, b
 		const int	maximum = slot == 0	  ? 800
 							  : slot == 1 ? 300
 										  : jkx::ArenaAmmoLimit( slot, ArsenalPickupPolicy( slot )->maximum );
-		const int	amount =
-			jkx::StationAmmoJK3MP( state, current, maximum, floorUnit, noDrain, slot == 8 && jkx::SiegeJK3MP( ) );
+		const int	amount	= jkx::StationAmmoJK3MP( state, current, maximum, floorUnit, noDrain, slot == 8 && siege );
 		if ( native ) {
 			player.inventory.ammo[ index ] = amount;
 		} else {

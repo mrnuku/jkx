@@ -87,23 +87,27 @@ constexpr int StationAmmoJK2MP( int current, int packet, int wireLimit ) {
 struct stationAmmo_t {
 	int	 charge;
 	bool gaveSome = false;
+	bool doubleAmmo = false;
 	bool stop	  = true;
 };
 
 constexpr int StationAmmoJK3MP( stationAmmo_t &state, int current, int maximum, bool floorUnit, bool noDrain,
 								bool siegeRocket ) {
+	// EF_DOUBLE_AMMO raises the generic unit's ceiling, never its
+	// five-percent packet size or the charge paid for that packet.
+	const int capacity = floorUnit && state.doubleAmmo ? maximum * 2 : maximum;
 	const int fraction = maximum / ( floorUnit ? 20 : 10 );
 	const int add	   = fraction > 0 ? fraction : 1;
 	// Only the generic floor unit has Raven's ten-rocket Siege limit.
 	// The model converter always fills to ammoData[i].max.
 	const bool limitRockets = floorUnit && siegeRocket;
-	if ( current >= 0 && current < maximum ) {
+	if ( current >= 0 && current < capacity ) {
 		state.gaveSome = !limitRockets || current < 10;
 		current += add;
 		if ( limitRockets && current >= 10 ) {
 			current = 10;
-		} else if ( current >= maximum ) {
-			current = maximum;
+		} else if ( current >= capacity ) {
+			current = capacity;
 		} else {
 			state.stop = false;
 		}
