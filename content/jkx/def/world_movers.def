@@ -10,6 +10,12 @@ entityDef world_periodic {
 	"editor_color" "0 0.5 0.8"
 }
 
+entityDef asteroid_field {
+	"spawnclass" "jkxAsteroidField"
+	"networkSync" "0"
+	"noclipmodel" "1"
+}
+
 entityDef damage_rotating_touch {
 	"damage" "10000"
 	"knockback" "0"

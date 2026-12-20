@@ -49,6 +49,33 @@ void jkxPeriodicMover::Spawn( ) {
 	}
 }
 
+void jkxPeriodicMover::LaunchAsteroid( const idVec3 &start, const idVec3 &end, int duration, const idAngles &angles,
+									   const idAngles &spin ) {
+	if ( gameLocal.isClient || !gameLocal.isMultiplayer || GetGameTitle( ) != jkx::GAME_JK3 ) {
+		return;
+	}
+	if ( duration <= 0 ) {
+		PostEventMS( &EV_Remove, 0 );
+		return;
+	}
+	asteroid		= true;
+	fl.neverDormant = true;
+	// Q3_Lerp2Origin starts a new mover with alt_fire clear. SetMoverState
+	// therefore selects TR_NONLINEAR_STOP, a single quarter sine without
+	// the repetition of a bobber. The independent spin never slows down.
+	physicsObj.SetOrigin( start );
+	physicsObj.SetLinearExtrapolation( EXTRAPOLATION_DECELSINE, gameLocal.time, duration, start,
+									   ( end - start ) * jkx::SineScale( duration, idMath::SQRT_1OVER2 ), vec3_origin );
+	// Discard the template's level-relative rotation before linking the initial pose.
+	physicsObj.SetAngularExtrapolation( EXTRAPOLATION_NONE, gameLocal.time, 0, angles, ang_zero, ang_zero );
+	physicsObj.SetAxis( angles.ToMat3( ) );
+	physicsObj.SetAngularExtrapolation( extrapolation_t( EXTRAPOLATION_LINEAR | EXTRAPOLATION_NOSTOP ), gameLocal.time,
+										0, angles, spin, ang_zero );
+	UpdateVisuals( );
+	// The field frees a clone at its original deadline even after blocked moves.
+	PostEventMS( &EV_Remove, duration );
+}
+
 void jkxPeriodicMover::Rotate( bool moving ) {
 	idAngles delta;
 	if ( !gameLocal.isMultiplayer || GetGameTitle( ) != jkx::GAME_JK3 ||
@@ -182,7 +209,18 @@ bool jkxPeriodicMover::CrushBlocker( idEntity *obstacle ) {
 }
 
 void jkxPeriodicMover::Event_TeamBlocked( idEntity *part, idEntity *obstacle ) {
-	// G_MoverTeam rolls back the move but installs no blocked callback.
+	// Ordinary periodic movers have no blocked callback. Q3_Lerp2Origin
+	// installs Blocked_Mover on a damaging asteroid after the team rollback.
+	if ( !asteroid || !damage || !obstacle || obstacle == gameLocal.world || gameLocal.isClient ) {
+		return;
+	}
+	// Never free a connected client. Native bodies are independent entities
+	// and drop through the non-client path. Items stay available for pickup.
+	if ( !obstacle->IsType( idItem::Type ) && !obstacle->IsType( idActor::Type ) ) {
+		obstacle->PostEventMS( &EV_Remove, 0 );
+		return;
+	}
+	obstacle->Damage( this, this, vec3_origin, "damage_mover_crush", damage, INVALID_JOINT );
 }
 
 void jkxPeriodicMover::Event_PartBlocked( idEntity *obstacle ) {

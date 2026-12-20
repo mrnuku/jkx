@@ -461,6 +461,7 @@ struct mapSettings_t {
 	const char		   *materialPrefix	  = "textures/jk2/collision";
 	const char		  *renderModel	  = NULL;
 	const char		   *campaignModelStem = NULL;
+	idFile			   *asteroidDefs	  = NULL;
 	const entityView_t *entities	   = NULL;
 	// Borrowed native poses, in strictly increasing source-entity order.
 	const struct mapStart_t *starts		= NULL;
