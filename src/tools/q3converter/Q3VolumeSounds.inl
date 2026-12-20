@@ -14,11 +14,27 @@ static bool ExportSpeakerNoise( const entityView_t &entities, int i, assetSet_t 
 		 ( !entities.Scalar( i, "sounds", count, found ) || count < 0 || count > 256 || int( count ) != count ) ) {
 		return false;
 	}
-	if ( !RunnerText( entities, i, count ? "paintarget" : "noise", noise, sizeof( noise ) ) ) {
+	if ( !entities.CopyAssetPath( i, count ? "paintarget" : "noise", noise, sizeof( noise ) ) ) {
 		return false;
 	}
 	if ( !*noise ) {
 		common->Warning( "jkxQ3Convert: target_speaker %d lacks a sample", i );
+		return true;
+	}
+	if ( mp && *noise == '*' ) {
+		const char *voice = SpeakerVoice( noise, outputNamespace.academy );
+		if ( !voice ) {
+			common->Warning( "jkxQ3Convert: unsupported custom speaker %d '%s'", i, noise );
+			return true;
+		}
+		if ( cues.Num( ) >= 16384 ) {
+			return false;
+		}
+		mapVolumeCue_t cue = { };
+		cue.sourceEntity   = i;
+		cue.key			   = "speaker_voice";
+		idStr::Copynz( cue.shader, voice, sizeof( cue.shader ) );
+		cues.Append( cue );
 		return true;
 	}
 	// The paintarget template comes from a map. Substitute one decimal
@@ -31,7 +47,6 @@ static bool ExportSpeakerNoise( const entityView_t &entities, int i, assetSet_t 
 	const int start = cues.Num( );
 	for ( int j = 1; j <= ( count ? int( count ) : 1 ); ++j ) {
 		idStr member = noise;
-		member.BackSlashesToSlashes( );
 		if ( count ) {
 			member.Replace( "%d", va( "%d", j ) );
 		}

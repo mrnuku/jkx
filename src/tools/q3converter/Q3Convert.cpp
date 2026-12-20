@@ -6,6 +6,7 @@
 #include "Q3Map.h"
 #include "Q3Rack.h"
 #include "Q3GametypeItem.h"
+#include "Q3Speaker.h"
 #include "Q3ArsenalPickups.h"
 #include "Q3Proc.h"
 #include "Q3Lights.h"
@@ -26907,6 +26908,13 @@ static bool ExportBotVoice( assetSet_t &assets, const idDict &entry, idStr &defs
 						return false;
 					}
 					samples.Append( wave );
+				}
+				// Explicit speaker requests address a numbered death or choke
+				// directly. Keep the existing random group for ordinary events.
+				if ( !cue.duel && cue.count > 1 ) {
+					const idStr single = va( "%smp/voice/%s/%s", outputNamespace.assets, name, leaf.c_str( ) );
+					defs += va( "\"snd_%s\" \"%s\"\n", leaf.c_str( ), single.c_str( ) );
+					shaders += "\"" + single + "\"\n{\nminDistance 80\nmaxDistance 1200\nvolumeDb 0\n" + wave + "\n}\n";
 				}
 				if ( cue.duel ) {
 					// Keep an absent numbered slot absent. EV_TAUNT retries

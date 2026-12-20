@@ -670,6 +670,11 @@ static void TestEntities( ) {
 	Check( key != NULL && entities.CopyString( *key, value, sizeof( value ) ) &&
 			   strcmp( value, "scripts\\test\\start" ) == 0,
 		   "source backslashes interpreted as escapes" );
+	Check( entities.CopyAssetPath( 1, "spawnscript", value, sizeof( value ) ) &&
+			   !strcmp( value, "scripts/test/start" ) && !entities.CopyAssetPath( 1, "spawnscript", value, 4 ) &&
+			   !entities.CopyAssetPath( 1, "message", value, sizeof( value ) ) &&
+			   entities.CopyAssetPath( 1, "absent", value, sizeof( value ) ) && !*value,
+		   "asset key normalization or validation" );
 	float origin[ 3 ] = { 0, 0, 0 };
 	bool  found;
 	Check( entities.Vector( 1, "origin", origin, found ) && found && origin[ 0 ] == 1 && origin[ 1 ] == -2.5f &&
@@ -1271,6 +1276,7 @@ static void TestCoreShieldBevels( ) {
 		   "canonical shield accepted an oppositely oriented constraint" );
 }
 
+#include "src/tools/q3converter/Q3Speaker.h"
 #include "Q3VolumeTest.inl"
 
 static void TestBaseCoolantHurt( ) {
