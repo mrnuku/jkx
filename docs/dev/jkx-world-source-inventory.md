@@ -3658,3 +3658,7 @@ The Kejim Base cutter has USE_MODEL and USE_NOT_BREAK set. In both campaigns g_b
 ### W8 arena shader rendering
 
 Both MP variants need a draw-time substitution for Raven's shader-state updates. The render world now resolves one destination after skin selection and uses its activation time in seconds for material evaluation. Reset clears the world's table, including reused map loads. Collision, traces and source declarations retain their original materials. Renderer contracts and Release compilation passed. The new rendererMaterialRemapSelfTest exercises one-hop resolution, time offsets and world isolation in the W9 Vulkan batch. Activation and late join remain separate checks.
+
+### W8 arena shader conversion
+
+The MP scene pass collects targetShaderName and targetShaderNewName after material export. It associates each source entity with its scene declarations, including multiple aliases, and exports destinations referenced only by an activator. Standalone triggers retain their source ID. Neither campaign imports this table. The importer diagnoses missing scene bindings, including model-only sources that still need model exporter aliases. None of the 19 Outcast or 23 Academy MP BSPs supplied an authored pair. The native volume fixture covers MP relay emission, deduplication, malformed names and SP exclusion. Replication is checked separately.

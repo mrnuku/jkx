@@ -2599,6 +2599,16 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		return false;
 	}
 	if ( settings.multiplayerArena ) {
+		if ( modelIndex == 0 && settings.remaps ) {
+			for ( int i = 0; i < settings.remaps->Num( ); ++i ) {
+				const mapRemap_t &row = ( *settings.remaps )[ i ];
+				out.Text( "\"remap_" );
+				out.Integer( row.sourceEntity );
+				out.Text( "\" \"" );
+				out.Text( row.value );
+				out.Text( "\"\n" );
+			}
+		}
 		if ( settings.academyScene && settings.campaignModelStem && *settings.campaignModelStem &&
 			 settings.assetNamespace ) {
 			// A class loadout can deploy an E-Web even on a map without pickups.
@@ -4238,6 +4248,11 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			out.Text( spawn );
 			out.Integer( runner.sourceEntity );
+			if ( settings.multiplayerArena && settings.entities &&
+				 HasShaderRemap( *settings.entities, runner.sourceEntity ) ) {
+				out.Text( "\"\n\"q3_source_entity\" \"" );
+				out.Integer( runner.sourceEntity );
+			}
 			const bool editable		= settings.entityTextureMatrix != NULL && !placedBrushMover;
 			const bool hasCollision = model.brushCount > 0 && !runner.hologram;
 			const bool thinProxy	= runner.breakableThin && !hasCollision;
