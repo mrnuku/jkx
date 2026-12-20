@@ -11829,6 +11829,11 @@ player; Quake 3 dropped it. Bound to the head joint so it follows the swimmer.
 ==============
 */
 void idPlayer::SetLiquidBubbles( bool active, const char *liquid ) {
+	// Academy CG_BreathPuffs owns both cold breath and submerged bubbles.
+	// A second head loop would ignore the map mode and first-person gate.
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3SP && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		return;
+	}
 	const idDict *liquidDict = GetLiquidPresentationDict();
 	if ( !liquidDict ) {
 		return;

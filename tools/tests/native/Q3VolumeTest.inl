@@ -120,6 +120,10 @@ static bool WeatherKey( const char *map, int index, const char *suffix, const ch
 }
 
 static void TestWeather( const char *map, int first, bool academy, bool mp ) {
+	Check( SwitchKey( map, "\"breath\" \"3\"" ) == ( academy && !mp ) &&
+			   SwitchKey( map, "\"fx_breath\" \"effects/fixture/breath\"" ) == ( academy && !mp ) &&
+			   SwitchKey( map, "\"fx_waterbreath\" \"effects/fixture/waterbreath\"" ) == ( academy && !mp ),
+		   "Academy campaign breath mode or effect bindings crossed title/mode" );
 	Check( SwitchKey( map, "\"mtr_haze\" \"fixture/haze\"" ) == !mp &&
 			   SwitchKey( map, "\"fx_saber_fizz\" \"effects/fixture/saber_fizz\"" ) == !mp &&
 			   SwitchKey( map, "\"fx_acid_fizz\" \"effects/fixture/acid_fizz\"" ) == academy &&
@@ -161,7 +165,7 @@ static void TestWeather( const char *map, int first, bool academy, bool mp ) {
 // target marker can serve multiple independently linked receivers.
 static void TestMapVolumes( fixture_t &fixture ) {
 	const char source[] =
-		"{ classname worldspawn clearstats 0 ls_12r az ls_12g za ls_12b mm ls_0r az ls_32r za }\n"
+		"{ classname worldspawn breath 3 clearstats 0 ls_12r az ls_12g za ls_12b mm ls_0r az ls_32r za }\n"
 		"{ classname trigger_hurt model *1 targetname c_hurt wait 1 dmg 3 }\n"
 		"{ classname trigger_hurt model *2 targetname gen_hurt spawnflags 2 wait 0.5 dmg 25 }\n"
 		"{ classname trigger_hurt model *1 targetname ww_death spawnflags 9 dmg 10000 }\n"
@@ -289,6 +293,8 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		settings.weatherMedia[ WEATHER_THUNDER_CLOSE2 ] = "sound/fixture/close2";
 		settings.weatherMedia[ WEATHER_SABER_FIZZ ]		= "effects/fixture/saber_fizz";
 		settings.weatherMedia[ WEATHER_ACID_FIZZ ]		= "effects/fixture/acid_fizz";
+		settings.weatherMedia[ WEATHER_BREATH ]			= "effects/fixture/breath";
+		settings.weatherMedia[ WEATHER_WATERBREATH ]	= "effects/fixture/waterbreath";
 		mapFog_t fogs[ 3 ]								= { };
 		for ( int i = 0; i < 3; ++i ) {
 			fogs[ i ].sourceFog = i + 1;

@@ -6542,3 +6542,9 @@ The collision surface carries the original metal-step flag independently of the 
 ### W8 numbered speaker voices
 
 [Speaker asset paths](jkx-world-source-inventory.md#w8-speaker-asset-paths) documents the MP custom sound mapping. ExportBotVoice keeps randomized groups for gameplay and publishes the individual death and choke samples under separate keys for explicit target_speaker requests. No live match coverage is claimed.
+
+### W8 timed actor breath
+
+Academy SP d71d53e CG_BreathPuffs and OpenJK require third-person rendering, a live visible actor, the eye attachment and a separate head-front attachment. The converter found rigid *head_front tags on 53 of 77 stock player meshes. Missing tags suppress emission. The head sample rejects slime and lava. Mode 1 prefers bubbles underwater, 2 forces cold, and 3 emits bubbles only. An idle puff waits 3000 ms. Voiced syllables advance a longer pending wait and use 300 ms. Spawn arguments retain the next deadline. Academy SP bypasses the Q4 liquid loop, superseding the earlier native subset.
+
+Native BSE uses grouped bubble delays and linear cold size growth without the randomized size clamp. These are visual differences. StormTest checks camera, speech and liquid decisions. W9 should check tagged and untagged actors, speech onset, third-person transitions, underwater placement and save continuation after fresh conversion.

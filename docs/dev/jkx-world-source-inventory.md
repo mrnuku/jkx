@@ -3755,3 +3755,9 @@ Only Academy SP d71d53e code/game/g_spawn.cpp SP_worldspawn and its OpenJK count
 Raven d71d53e code/game/bg_panimate.cpp TorsoAgainstWindTest and OpenJK gate the torso pose on a gameplay gust, exterior exposure and facing into the wind. The [player review](jkx-player-source-inventory.md#w8-wind-pose) supersedes the earlier missing consumer. Neither Outcast nor the arena variants use this test. The Academy renderer computes gusts from authored weather zones independently of vegetation.
 
 PM_WalkMove is called only with pml.walking set. Negative gravity and successful jumps clear it and immediately leave the walk path. The later acceleration multiplier requires !pml.walking. Retain the native acceleration path for ordinary walking. The Academy cloud layer still requires the source archive to supply gfx/world/bhaze. Validate a supplying archive separately from stock weather.
+
+### W8 Academy breath defaults
+
+Academy SP d71d53e SP_worldspawn and OpenJK initialize cg_drawBreath from the world, defaulting to zero. Restore resets that map default. The native converter preserves breath, imports misc/breath and imports misc/waterbreath for maps with water. The weather binding test exercises mode 3 in all four exports. JK3MP enableBreath has no corresponding CG_BreathPuffs consumer. No Outcast equivalent. See [timed actor breath](jkx-presentation-source-inventory.md#w8-timed-actor-breath). Other world defaults, including ambient sets, remain under review.
+
+Batch evidence for tier overrides, gust poses and breath: the Release client, dedicated server and game module compiled with fresh resolver diagnostics. Native BSP and material fixtures, 12 archive checks, combat policies, saber sweep, MP client options and renderer contracts passed. The actor bindings and map declarations require fresh native conversion before the W9 staged Vulkan checks. No campaign maps were regenerated in this batch.
