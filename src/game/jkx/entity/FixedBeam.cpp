@@ -1,14 +1,41 @@
 #include "../../Game_local.h"
-#include "../../ai/AI.h"
 #include "FixedBeam.h"
 #include "MovingBeamTarget.h"
+#include "TargetBeam.h"
+#include "../OutcastRandom.h"
+#include "../../Target.h"
 
 
 CLASS_DECLARATION( idBeam, jkxFixedBeam )
 EVENT( EV_Activate, jkxFixedBeam::Event_Toggle )
 END_CLASS
 
+bool jkxFixedBeam::IsTargetBeam( ) const {
+	// Legacy exports share this native renderer with three fx_runner
+	// paths. Those are visual arcs, not fx_target_beam entities.
+	return !spawnArgs.GetBool( "mouse_bolt" ) && !spawnArgs.GetBool( "beam_visual_trace" ) &&
+		   !spawnArgs.GetBool( "beam_electrical" );
+}
+
 void jkxFixedBeam::Spawn( ) {
+	if ( IsTargetBeam( ) ) {
+		if ( jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::TITLE_UNSET ||
+			 TargetExcludedOnSkill( spawnArgs ) ) {
+			PostEventMS( &EV_Remove, 0 );
+			return;
+		}
+		if ( !spawnArgs.FindKey( "spawnflags" ) && spawnArgs.FindKey( "beam_wait_ms" ) ) {
+			// Pre-generic Kejim exports accepted STARTOFF exclusively.
+			spawnArgs.SetInt( "spawnflags", spawnArgs.GetBool( "beam_start_on" ) ? 0 : 1 );
+		}
+		fl.neverDormant = true;
+		cinematic		= true;
+		damageOwner		= this;
+		spawnArgs.SetBool( "beam_link_pending", true );
+		nextFire = jkx::TargetBeamNextThink( gameLocal.time, false );
+		BecomeActive( TH_THINK );
+		return;
+	}
 	enabled		 = spawnArgs.GetBool( "beam_start_on" );
 	nextFire	 = gameLocal.time + spawnArgs.GetInt( "beam_wait_ms" );
 	visibleUntil = 0;
@@ -37,6 +64,10 @@ void jkxFixedBeam::Restore( idRestoreGame *savefile ) {
 }
 
 void jkxFixedBeam::Event_Toggle( idEntity *activator ) {
+	if ( IsTargetBeam( ) ) {
+		UseTargetBeam( activator );
+		return;
+	}
 	if ( gameLocal.isMultiplayer || gameLocal.world == NULL || gameLocal.gameTitle != jkx::GAME_JK2 ) {
 		return;
 	}
@@ -52,7 +83,157 @@ void jkxFixedBeam::Event_Toggle( idEntity *activator ) {
 	}
 }
 
+static idVec3 BeamOrigin( idEntity &target ) {
+	if ( target.IsType( jkxMovingBeamTarget::Type ) ) {
+		return static_cast<jkxMovingBeamTarget &>( target ).BeamOrigin( );
+	}
+	idVec3 origin = target.GetPhysics( )->GetOrigin( );
+	if ( target.IsType( idActor::Type ) ) {
+		origin.z += 24.0f;
+	}
+	return origin;
+}
+
+void jkxFixedBeam::LinkTargetBeam( ) {
+	const char *alias	 = spawnArgs.GetString( "beam_target_alias" );
+	const char *name	 = spawnArgs.GetString( "source_target" );
+	idEntity   *endpoint = NULL;
+	if ( *alias ) {
+		endpoint = gameLocal.FindEntity( va( "q3_beam_target_%s", alias ) );
+	} else if ( *name ) {
+		// G_Find chooses the first targetname in entity order.
+		for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
+			idEntity *other = gameLocal.entities[ i ];
+			if ( other && !idStr::Icmp( name, other->spawnArgs.GetString( "source_targetname" ) ) ) {
+				endpoint = other;
+				break;
+			}
+		}
+	}
+	idVec3 point;
+	if ( endpoint ) {
+		point = BeamOrigin( *endpoint );
+		// info_null survives startup linking but is deliberately removed.
+		if ( idStr::Icmp( endpoint->spawnArgs.GetString( "source_class" ), "info_null" ) ) {
+			spawnArgs.SetInt( "beam_enemy", gameLocal.GetSpawnId( endpoint ) );
+		}
+	} else if ( !spawnArgs.GetVector( "beam_endpoint", NULL, point ) ) {
+		gameLocal.Warning( "JKX_BEAM_TARGET_MISSING '%s' on '%s'", *alias ? alias : name, GetName( ) );
+		PostEventMS( &EV_Remove, 0 );
+		return;
+	}
+	SetBeamTarget( point );
+	spawnArgs.Delete( "beam_link_pending" );
+	spawnArgs.SetInt( "attackDebounceTime", gameLocal.time );
+	enabled	 = jkx::TargetBeamAutomatic( spawnArgs.GetInt( "spawnflags" ) );
+	nextFire = jkx::TargetBeamNextThink( gameLocal.time, false );
+}
+
+void jkxFixedBeam::UseTargetBeam( idEntity *activator ) {
+	if ( IsUseInactive( ) || !jkx::TargetBeamCanUse( spawnArgs.GetBool( "beam_link_pending" ),
+													 spawnArgs.GetBool( "beam_use_disabled" ) ) ) {
+		return;
+	}
+	if ( spawnArgs.GetInt( "spawnflags" ) & 8 ) {
+		// Raven fires before assigning the activator, so a one-shot hit
+		// credits the previous user, initially the beam itself.
+		FireTargetBeam( );
+		enabled = false;
+	} else {
+		enabled = !enabled;
+		if ( enabled ) {
+			nextFire = jkx::TargetBeamNextThink( gameLocal.time, true );
+		}
+	}
+	damageOwner = activator;
+	BecomeActive( TH_THINK );
+}
+
+void jkxFixedBeam::ThinkTargetBeam( ) {
+	const int now = gameLocal.time;
+	if ( now >= nextFire ) {
+		if ( spawnArgs.GetBool( "beam_link_pending" ) ) {
+			LinkTargetBeam( );
+		} else if ( enabled ) {
+			nextFire = jkx::TargetBeamNextThink( now, false );
+			if ( spawnArgs.GetInt( "attackDebounceTime" ) <= now ) {
+				const float wait = spawnArgs.FindKey( "beam_wait_ms" ) ? spawnArgs.GetFloat( "beam_wait_ms" )
+																	   : spawnArgs.GetFloat( "wait" ) * 1000.0f;
+				if ( wait < 0.0f ) {
+					// Negative wait removes Use, not the recurring think.
+					spawnArgs.SetBool( "beam_use_disabled", true );
+				} else {
+					const int jitter = spawnArgs.FindKey( "beam_random_ms" )
+										   ? spawnArgs.GetInt( "beam_random_ms" )
+										   : int( spawnArgs.GetFloat( "random" ) * 1000.0f );
+					const int draw	 = jk2::RandomInteger( gameLocal.random, jitter * 2 + 1 ) - jitter;
+					spawnArgs.SetInt( "attackDebounceTime", jkx::TargetBeamDebounce( now, wait, draw ) );
+				}
+				// Both games draw this second deadline even though the next
+				// pulse only checks attackDebounceTime.
+				const float speed  = Max( spawnArgs.GetFloat( "speed" ) * 1000.0f, float( jkx::TARGET_FRAME_TIME ) );
+				const int	offset = jk2::RandomInteger( gameLocal.random, 1001 ) - 500;
+				spawnArgs.SetInt( "painDebounceTime", int( now + speed + offset ) );
+				FireTargetBeam( );
+			}
+		}
+	}
+	if ( !IsHidden( ) && now >= visibleUntil ) {
+		Hide( );
+	}
+	if ( !enabled && !spawnArgs.GetBool( "beam_link_pending" ) && IsHidden( ) ) {
+		BecomeInactive( TH_THINK );
+	}
+}
+
+void jkxFixedBeam::FireTargetBeam( ) {
+	const int	 flags = spawnArgs.GetInt( "spawnflags" );
+	const idVec3 start = GetPhysics( )->GetOrigin( );
+	// The rendered end doubles as Raven's origin2. A closed beam that
+	// loses its target traces to the last impact, not the original marker.
+	idVec3 point( renderEntity.shaderParms[ SHADERPARM_BEAM_END_X ], renderEntity.shaderParms[ SHADERPARM_BEAM_END_Y ],
+				  renderEntity.shaderParms[ SHADERPARM_BEAM_END_Z ] );
+	idEntityPtr<idEntity> endpoint;
+	if ( spawnArgs.FindKey( "beam_enemy" ) && endpoint.SetSpawnId( spawnArgs.GetInt( "beam_enemy" ) ) &&
+		 endpoint.GetEntity( ) ) {
+		point = BeamOrigin( *endpoint.GetEntity( ) );
+	}
+	idVec3 dir = point - start;
+	dir.Normalize( );
+	trace_t trace;
+	gameLocal.TracePoint( this, trace, start, point, MASK_SHOT_BOUNDINGBOX | CONTENTS_PROJECTILECLIP, this );
+	// OPEN only changes where we draw. Damage still stops at the first hit.
+	const bool	 open	= jkx::TargetBeamOpen( flags );
+	const idVec3 end	= open ? point : trace.endpos;
+	const int	 damage = spawnArgs.GetInt( "damage", spawnArgs.GetString( "beam_damage", "0" ) );
+	if ( damage > 0 && trace.fraction < 1.0f && trace.c.entityNum >= 0 && trace.c.entityNum < ENTITYNUM_WORLD ) {
+		idEntity *victim = gameLocal.entities[ trace.c.entityNum ];
+		if ( victim && victim->fl.takedamage ) {
+			victim->Damage( this, damageOwner.GetEntity( ), dir, jkx::TargetBeamDamage( flags ), float( damage ),
+							INVALID_JOINT );
+		}
+	}
+	SetBeamTarget( end );
+	if ( *spawnArgs.GetString( "fx_beam" ) ) {
+		gameLocal.PlayEffect( spawnArgs, "fx_beam", start, dir == vec3_zero ? mat3_identity : ( -dir ).ToMat3( ), false,
+							  end );
+	} else if ( *spawnArgs.GetString( "shader" ) ) {
+		Show( );
+		visibleUntil = gameLocal.time + spawnArgs.GetInt( "beam_duration_ms", "70" );
+	}
+	if ( !( flags & 16 ) && *spawnArgs.GetString( "fx_beam_impact" ) ) {
+		const idVec3 normal = open ? -dir : ( trace.fraction < 1.0f ? trace.c.normal : vec3_zero );
+		gameLocal.PlayEffect( spawnArgs, "fx_beam_impact", end, normal == vec3_zero ? mat3_identity : normal.ToMat3( ),
+							  false );
+	}
+}
+
 void jkxFixedBeam::Think( ) {
+	if ( IsTargetBeam( ) ) {
+		ThinkTargetBeam( );
+		idBeam::Think( );
+		return;
+	}
 	if ( spawnArgs.GetBool( "mouse_bolt" ) ) {
 		const int now = gameLocal.time;
 		if ( enabled && now >= nextFire ) {
@@ -91,20 +272,6 @@ void jkxFixedBeam::Think( ) {
 	if ( enabled && gameLocal.time >= nextFire ) {
 		const idVec3 start = GetPhysics( )->GetOrigin( );
 		idVec3		 end   = spawnArgs.GetVector( "beam_endpoint" );
-		const char	*alias = spawnArgs.GetString( "beam_target_alias" );
-		if ( alias[ 0 ] != '\0' ) {
-			const idEntity *endpoint = gameLocal.FindEntity( va( "q3_beam_target_%s", alias ) );
-			if ( endpoint == NULL || !endpoint->IsType( jkxMovingBeamTarget::GetClassType( ) ) ) {
-				gameLocal.Warning( "JKX_BEAM_TARGET_MISSING '%s' on '%s'", alias, GetName( ) );
-				enabled		= false;
-				damageOwner = NULL;
-				Hide( );
-				BecomeInactive( TH_THINK );
-				idBeam::Think( );
-				return;
-			}
-			end = static_cast<const jkxMovingBeamTarget *>( endpoint )->BeamOrigin( );
-		}
 		trace_t trace;
 		// Raven's electrical arcs trace solid geometry. The generator's shot hull must not clip its own sparks.
 		int mask = MASK_SHOT_BOUNDINGBOX | CONTENTS_PROJECTILECLIP;

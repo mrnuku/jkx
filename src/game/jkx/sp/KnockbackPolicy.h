@@ -26,7 +26,7 @@ inline impulseMode_t ImpulseMode( gameTitle_t title, const char *name, bool radi
 		return impulseMode_t::EXTRA;
 	}
 	if ( !strcmp( name, "thermal_damage" ) || !strcmp( name, "flechette_grenade_damage" ) ||
-		 !strcmp( name, "damage_force_lightning" ) ) {
+		 !strcmp( name, "damage_force_lightning" ) || !strcmp( name, "damage_target_beam" ) ) {
 		return impulseMode_t::DIRECT;
 	}
 	static const char *const death[] = { "damage_e11_player",
