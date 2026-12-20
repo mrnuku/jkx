@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
-#include "../jk3mp/Siege.h"
 #include "../jk3mp/BrushDamage.h"
+#include "Breakable.h"
+#include "BrushExplosion.h"
 #include "SiegeBrush.h"
 
 static const idEventDef EV_SiegeBrushDie( "<siegeBrushDie>", "E" );
@@ -11,63 +12,75 @@ EVENT( EV_SiegeBrushDie, jkxSiegeBrush::Event_DieGo )
 END_CLASS
 
 void jkxSiegeBrush::Spawn( ) {
-	health		  = spawnArgs.GetInt( "health" );
-	fl.takedamage = health > 0;
+	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
+	const int  flags   = spawnArgs.GetInt( "q3_spawnflags" );
+	health			   = spawnArgs.GetInt( "health" );
+	fl.takedamage	   = jkx::BrushTakesDamage( academy, flags, health );
+	fl.usable		   = jkx::BrushPlayerUse( academy, flags );
 }
 
 void jkxSiegeBrush::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
 							float damageScale, int location ) {
-	if ( gameLocal.isClient || !fl.takedamage || !jkx::SiegeJK3MP( ) ) {
+	if ( gameLocal.isClient || !fl.takedamage || !gameLocal.isMultiplayer ) {
 		return;
 	}
-	if ( attacker && attacker->IsType( idPlayer::Type ) ) {
-		const int side = static_cast<idPlayer *>( attacker )->team == TEAM_MARINE ? 1 : 2;
-		if ( spawnArgs.GetInt( "teamnodmg" ) == side ) {
-			return;
-		}
+	if ( GetGameTitle( ) == jkx::GAME_JK2 ) {
+		idEntity::Damage( inflictor, attacker, dir, damageDefName, damageScale, location );
+		return;
 	}
-	if ( !jkx::BrushDamageAllowed( damageDefName, !idStr::Icmp( spawnArgs.GetString( "damage_filter" ), "heavy" ) ) ) {
+	if ( jkx::ProtectedBrush( *this, attacker ) ) {
+		return;
+	}
+	const char *filter = spawnArgs.GetString( "damage_filter" );
+	if ( !idStr::Icmp( filter, "saber" ) && idStr::Icmp( damageDefName, "damage_saber_brush" ) &&
+		 idStr::Icmp( damageDefName, "damage_saber_1" ) && idStr::Icmp( damageDefName, "damage_saber_2" ) &&
+		 idStr::Icmp( damageDefName, "damage_saber_3" ) ) {
+		return;
+	}
+	if ( !jkx::BrushDamageAllowed( damageDefName, !idStr::Icmp( filter, "heavy" ) ) ) {
 		return;
 	}
 	idEntity::Damage( inflictor, attacker, dir, damageDefName, damageScale, location );
 }
 
 bool jkxSiegeBrush::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
-	return jkx::BrushPain( *this, attacker, painDebounceTime );
+	return GetGameTitle( ) == jkx::GAME_JK3 && jkx::BrushPain( *this, attacker, painDebounceTime );
 }
 
 void jkxSiegeBrush::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
-	Die( attacker );
+	Die( attacker, false );
 }
 
 void jkxSiegeBrush::Event_Use( idEntity *activator ) {
-	if ( gameLocal.isClient || !jkx::SiegeJK3MP( ) || dying ) {
+	if ( gameLocal.isClient || !gameLocal.isMultiplayer || IsHidden( ) || IsUseInactive( ) ) {
 		return;
 	}
-	if ( spawnArgs.GetBool( "use_not_break" ) ) {
+	if ( GetGameTitle( ) == jkx::GAME_JK3 && spawnArgs.GetBool( "use_not_break" ) ) {
 		const char *target = spawnArgs.GetString( "source_target" );
 		if ( target[ 0 ] ) {
 			ActivateNamedTargets( target, GetName( ), activator );
 		}
 		return;
 	}
-	Die( activator );
+	Die( activator, true );
 }
 
-void jkxSiegeBrush::Die( idEntity *attacker ) {
-	if ( dying ) {
-		return;
-	}
+void jkxSiegeBrush::Die( idEntity *attacker, bool used ) {
+	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
+	// A second use replaces the pending think and the target activator.
+	CancelEvents( &EV_SiegeBrushDie );
 	// Raven funcBBrushDie stops further damage before scheduling the break.
 	// A neighboring blast during the delay must not restart the chain reaction.
-	dying			= true;
-	fl.takedamage	= false;
-	const int delay = SEC2MS( spawnArgs.GetFloat( "delay" ) );
+	if ( academy || !used ) {
+		fl.takedamage = false;
+	}
+	const int delay =
+		jkx::BrushBreakDelay( academy, used, spawnArgs.GetFloat( "wait" ), spawnArgs.GetFloat( "delay" ) );
 	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 		gameLocal.Printf( "JKX_SIEGE_BREAK entity=%s time=%d delay=%d\n", GetName( ), gameLocal.time, delay );
 	}
-	if ( delay ) {
-		PostEventMS( &EV_SiegeBrushDie, delay, attacker );
+	if ( delay > 0 || ( !academy && used ) ) {
+		PostEventMS( &EV_SiegeBrushDie, Max( 0, delay ), attacker );
 	} else {
 		Event_DieGo( attacker );
 	}
@@ -75,20 +88,42 @@ void jkxSiegeBrush::Die( idEntity *attacker ) {
 
 void jkxSiegeBrush::SetBroken( ) {
 	fl.takedamage = false;
+	fl.usable	  = false;
 	GetPhysics( )->SetContents( 0 );
 	GetPhysics( )->DisableClip( );
 	Hide( );
 }
 
 void jkxSiegeBrush::Event_DieGo( idEntity *attacker ) {
-	SetBroken( );
+	const bool	 academy = GetGameTitle( ) == jkx::GAME_JK3;
+	const idVec3 origin	 = GetPhysics( )->GetAbsBounds( ).GetCenter( );
+	fl.takedamage		 = false;
+	if ( academy ) {
+		// Academy clears contents before target activation so debris can escape.
+		SetBroken( );
+	}
+	const char *target = spawnArgs.GetString( "source_target" );
+	if ( target[ 0 ] && ( !academy || attacker ) ) {
+		idEntityPtr<idEntity> source( this );
+		ActivateNamedTargets( target, GetName( ), attacker );
+		if ( !source.GetEntity( ) ) {
+			return;
+		}
+	}
+	if ( !academy ) {
+		CancelEvents( &EV_SiegeBrushDie );
+		SetBroken( );
+	}
 	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 		gameLocal.Printf( "JKX_SIEGE_OPEN entity=%s time=%d hidden=%d contents=%d\n", GetName( ), gameLocal.time,
 						  IsHidden( ), GetPhysics( )->GetContents( ) );
 	}
-	const char *target = spawnArgs.GetString( "source_target" );
-	if ( target[ 0 ] && attacker ) {
-		ActivateNamedTargets( target, GetName( ), attacker );
+	if ( spawnArgs.GetFloat( "splashRadius" ) > 0 && spawnArgs.GetFloat( "splashDamage" ) > 0 ) {
+		jkx::BrushSplash( *this, origin );
+		StartSound( "snd_explode", SND_CHANNEL_BODY, 0, false, NULL );
+	}
+	if ( !academy ) {
+		StartSound( "snd_break", SND_CHANNEL_WEAPON, 0, false, NULL );
 	}
 }
 

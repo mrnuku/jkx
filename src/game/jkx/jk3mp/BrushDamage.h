@@ -1,6 +1,22 @@
 #pragma once
 
+#include "BrushPolicy.h"
+#include "Siege.h"
+
 namespace jkx {
+inline bool ProtectedBrush( const idEntity &brush, const idEntity *attacker ) {
+	const int protectedTeam = brush.spawnArgs.GetInt( "teamnodmg" );
+	if ( !attacker || !protectedTeam ) {
+		return false;
+	}
+	// Raven G_Damage also protects objectives from another brush on the
+	// same side. Use the attacking brush's protected team, not teamowner.
+	const int side = attacker->IsType( idPlayer::Type )
+						 ? ( static_cast<const idPlayer *>( attacker )->team == TEAM_MARINE ? 1 : 2 )
+						 : attacker->spawnArgs.GetInt( "teamnodmg" );
+	return BrushTeamProtected( SiegeJK3MP( ), cvarSystem->GetCVarBool( "g_ff_objectives" ), protectedTeam, side );
+}
+
 inline bool BrushDamageAllowed( const char *name, bool heavy ) {
 	const char *const excluded[] = { "damage_bryar_player", "damage_bryar_imperial", "demp2_damage",
 									 "demp2_pulse_damage", "damage_arena_punch" };
