@@ -1,0 +1,191 @@
+#include "Q3TurretKind.inl"
+
+static bool FindMapTurrets( const bspView_t &bsp, bool multiplayer, uint64_t held, uint64_t &work, bool *needed ) {
+	entityView_t	 entities;
+	entitySettings_t limits;
+	if ( held >= limits.limits.memoryLimit || held < uint64_t( bsp.FileBytes( ) ) ) {
+		return false;
+	}
+	limits.limits.memoryLimit -= size_t( held - uint64_t( bsp.FileBytes( ) ) );
+	limits.limits.maximumReferences = work;
+	if ( !entities.Open( bsp, limits ) ) {
+		return false;
+	}
+	work -= entities.Diagnostic( ).references;
+	for ( int i = 1; i < entities.Count( ); ++i ) {
+		mapTurret_t kind;
+		int			flags;
+		if ( !MapTurret( entities, i, outputNamespace.academy, multiplayer, kind, flags ) ) {
+			return false;
+		}
+		needed[ kind ] = true;
+	}
+	return true;
+}
+
+static bool TurretSound( assetSet_t &assets, const idStr &name, const char *member, bool loop, idStr &sounds,
+						 uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+	assetReference_t source;
+	const idStr		 shader = "sound/" + name;
+	const idStr		 sample = shader + ".wav";
+	if ( !ResolveIcarusSound( assets, member, source ) ||
+		 !ExportResolvedSound( assets, source, sample, 1024u * 1024u, &output, &work ) ) {
+		common->Warning( "jkxQ3Convert: missing turret sound '%s'", member );
+		return false;
+	}
+	owned.Append( sample );
+	sounds += shader + "\n{\n";
+	if ( loop ) {
+		sounds += "looping\nnoRandomStart\n";
+	}
+	sounds += sample + "\n}\n";
+	return true;
+}
+
+static void TurretAttachment( idStr &def, const skeletalAttachment_t &attachment, int index, bool turbo ) {
+	// ReadSkeletalAttachment already transforms Ghoul2's -Y into local X.
+	// MP's GetBoltMatrix applies the same quarter turn before reading +/-X.
+	const idVec3 forward = attachment.angles.ToMat3( )[ 0 ] * ( turbo ? 1.0f : -1.0f );
+	const idStr	 key	 = index ? "turret_muzzle2" : "turret_muzzle";
+	def += "\"" + key + "_joint\" \"" + attachment.joint + "\"\n";
+	def += "\"" + key + "_offset\" \"" + attachment.offset.ToString( 9 ) + "\"\n";
+	def += "\"" + key + "_direction\" \"" + forward.ToString( 9 ) + "\"\n";
+}
+
+static bool ExportTurretRig( const char *base, const char *scene, mapTurret_t kind, uint64_t &work, uint64_t &output,
+							 idList<idStr> &owned ) {
+	const bool			 turbo		 = kind == TURRET_TURBO;
+	const bool			 ns			 = kind == TURRET_NS;
+	const char			*mesh		 = turbo ? "models/map_objects/wedge/laser_cannon_model.glm"
+									   : ns	 ? "models/map_objects/nar_shaddar/turret/turret.glm"
+											 : "models/map_objects/imp_mine/turret_canon.glm";
+	const char			*skeleton	 = turbo ? "models/map_objects/wedge/laser_cannon.gla"
+									   : ns	 ? "models/map_objects/nar_shaddar/turret/turret.gla"
+											 : "models/map_objects/imp_mine/turret_cannon.gla";
+	const char			*glow		 = turbo ? NULL : "models/map_objects/imp_mine/turret_cannon_base";
+	const idStr			 stem		 = idStr( scene ) + TurretSuffix( kind );
+	const idStr			 name		 = idStr( outputNamespace.assets ) + "_" + stem;
+	const idStr			 path		 = outputNamespace.Assets( "models" ) + stem;
+	const int			 first		 = owned.Num( );
+	skeletalAttachment_t muzzle[ 2 ] = { };
+	muzzle[ 0 ].tagName				 = turbo ? "*muzzle1" : ns ? "*flash02" : "*flash03";
+	muzzle[ 1 ].tagName				 = "*muzzle2";
+	ExportSkeletal( base, mesh, skeleton, stem, NULL, NULL, "-", 0.0f, false, &owned, muzzle, NULL, glow,
+					turbo ? 2 : 1 );
+	if ( owned.Num( ) == first ) {
+		// Academy retains SP_misc_ns_turret but ships neither NS model.
+		// A map using it needs its own GLM and GLA in the selected archives.
+		common->Warning( "jkxQ3Convert: turret needs '%s', '%s' and attachment '%s'", mesh, skeleton,
+						 muzzle[ 0 ].tagName );
+		return false;
+	}
+	idStr def = "model " + name + "_model\n{\nmesh " + path + ".md5mesh\n";
+	// TurboLaser_SetBoneAnim uses the ranges 4..5, 0..1 and 2..3 with
+	// an exclusive end. The controller owns the blend between poses.
+	const char *const poses[]  = { "idle", "fire1", "fire2" };
+	const int		  frames[] = { turbo ? 4 : 0, 0, 2 };
+	for ( int i = 0; i < ( turbo ? 3 : 1 ); ++i ) {
+		const int	before	 = owned.Num( );
+		const int	clip[]	 = { frames[ i ], 1, 20 };
+		const idStr clipName = stem + "_" + poses[ i ];
+		ExportSkeletal( base, mesh, skeleton, clipName, clip, NULL, NULL, 0.0f, false, &owned );
+		if ( owned.Num( ) == before ) {
+			return false;
+		}
+		def += idStr( "anim " ) + poses[ i ] + " " + path + "_" + poses[ i ] + ".md5anim\n";
+	}
+	for ( int i = first; i < owned.Num( ); ++i ) {
+		const int length = fileSystem->ReadFile( owned[ i ], NULL );
+		if ( length <= 0 || uint64_t( length ) > output || uint64_t( length ) > work ) {
+			return false;
+		}
+		output -= uint64_t( length );
+		work -= uint64_t( length );
+	}
+	def += "}\nentityDef " + name + "_binding\n{\n\"model\" \"" + name + "_model\"\n";
+	def += turbo ? "\"turret_pitch_joint\" \"pitch\"\n" : "\"turret_pitch_joint\" \"Bone_body\"\n";
+	TurretAttachment( def, muzzle[ 0 ], 0, turbo );
+	if ( turbo ) {
+		TurretAttachment( def, muzzle[ 1 ], 1, true );
+	} else {
+		// Both SP turret variants deliberately reference the mine's wreck.
+		def += "\"turret_damaged_model\" \"" + outputNamespace.Assets( "models" ) + scene + "_turret_damage.lwo\"\n";
+	}
+	def += "}\n";
+	return PublishSceneMedia( "def/" + name + ".def", def.c_str( ), def.Length( ), output, owned );
+}
+
+static bool ExportMapTurrets( const bspView_t &bsp, const char *base, const char *stem, bool multiplayer,
+							  assetSet_t &assets, uint64_t held, uint64_t &work, uint64_t &output,
+							  idList<idStr> &owned ) {
+	if ( multiplayer && !outputNamespace.academy ) {
+		return true;
+	}
+	bool needed[ TURRET_COUNT ] = { };
+	if ( !FindMapTurrets( bsp, multiplayer, held + assets.MemoryBytes( ) + PathMemory( owned ), work, needed ) ) {
+		return false;
+	}
+	const bool normal = needed[ TURRET_CEILING ] || needed[ TURRET_NS ];
+	const bool turbo  = needed[ TURRET_TURBO ];
+	const bool hoth	  = needed[ TURRET_HOTH ];
+	if ( !normal && !turbo && !hoth ) {
+		return true;
+	}
+	const idStr		  root = idStr( outputNamespace.assets ) + "/" + stem;
+	idStr			  sounds;
+	mapScriptRunner_t pose = { };
+	for ( int axis = 0; axis < 3; ++axis ) {
+		pose.placedScale[ axis ] = 1.0f;
+	}
+	if ( normal ) {
+		const placedMd3Export_t placed = { pose, assets, held + PathMemory( owned ), work, output };
+		if ( !ExportStaticMd3( base, "models/map_objects/imp_mine/turret_damage.md3", idStr( stem ) + "_turret_damage",
+							   &owned, "models/map_objects/imp_mine/turret_cannon_base", &placed ) ) {
+			return false;
+		}
+		const char *const cues[] = { "startup", "shutdown", "ping", "move" };
+		for ( const char *cue : cues ) {
+			const bool	loop   = !idStr::Cmp( cue, "move" );
+			const idStr source = idStr( "sound/chars/turret/" ) + cue + ( loop ? ".wav" : ".mp3" );
+			if ( !TurretSound( assets, root + "_turret_" + cue, source, loop, sounds, work, output, owned ) ) {
+				return false;
+			}
+		}
+		// The ordinary gun gets its fire sound from the blaster muzzle
+		// effect. Resolve the authored WAV name through retail MP3 lookup.
+		idList<idStr> shaders;
+		idList<idStr> samples;
+		if ( !PanelEffectMedia( assets, "effects/blaster/muzzle_flash.efx", shaders, samples, work ) ||
+			 samples.Num( ) != 1 ||
+			 !TurretSound( assets, root + "_turret_fire", samples[ 0 ], false, sounds, work, output, owned ) ) {
+			return false;
+		}
+	}
+	if ( hoth ) {
+		const char *const parts[] = { "_base", "_bottom", "_top", "_top_new" };
+		for ( const char *part : parts ) {
+			const placedMd3Export_t placed = { pose, assets, held + PathMemory( owned ), work, output };
+			const idStr				source = idStr( "models/map_objects/hoth/turret" ) + part + ".md3";
+			if ( !ExportStaticMd3( base, source, idStr( stem ) + "_turret_hoth" + part, &owned, NULL, &placed ) ) {
+				return false;
+			}
+		}
+		if ( !TurretSound( assets, root + "_turret_hoth_move", "sound/vehicles/weapons/hoth_turret/turn.wav", true,
+						   sounds, work, output, owned ) ) {
+			return false;
+		}
+	}
+	if ( turbo && !TurretSound( assets, root + "_turret_turbo_move", "sound/vehicles/weapons/turbolaser/turn.wav", true,
+								sounds, work, output, owned ) ) {
+		return false;
+	}
+	const mapTurret_t rigs[] = { TURRET_CEILING, TURRET_NS, TURRET_TURBO };
+	for ( mapTurret_t rig : rigs ) {
+		if ( needed[ rig ] && !ExportTurretRig( base, stem, rig, work, output, owned ) ) {
+			return false;
+		}
+	}
+	const idStr soundPath = idStr( "sound/" ) + outputNamespace.assets + "_" + stem + "_turrets.sndshd";
+	return PublishSceneMedia( soundPath, sounds.c_str( ), sounds.Length( ), output, owned ) &&
+		   ExportTurretShots( assets, stem, multiplayer, turbo, hoth, work, output, owned );
+}

@@ -1866,6 +1866,7 @@ static bool WriteTrainCorners( mapWriter_t &out, const entityView_t &entities ) 
 
 #include "Q3Shooters.inl"
 #include "Q3PanelMap.inl"
+#include "Q3TurretMap.inl"
 
 static bool WriteWorldTargets( mapWriter_t &out, const mapSettings_t &settings ) {
 	if ( !settings.entities ||
@@ -1874,7 +1875,7 @@ static bool WriteWorldTargets( mapWriter_t &out, const mapSettings_t &settings )
 	}
 	const entityView_t &entities = *settings.entities;
 	if ( !WriteTrainCorners( out, entities ) || !WriteShooters( out, settings ) ||
-		 !WritePanelTurrets( out, settings ) ) {
+		 !WritePanelTurrets( out, settings ) || !WriteMapTurrets( out, settings ) ) {
 		return false;
 	}
 	for ( int i = 1; i < entities.Count( ); ++i ) {
@@ -2451,75 +2452,6 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.VectorKey( "origin", runner.origin );
 			out.VectorKey( "mins", model.minimum );
 			out.VectorKey( "maxs", model.maximum );
-			out.Text( "}\n" );
-			continue;
-		}
-		if ( runner.ceilingTurret ) {
-			out.Text( "{\n\"classname\" \"ceiling_turret\"\n\"name\" \"q3_ceiling_turret_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"source_targetname\" \"" );
-			out.Text( runner.targetName );
-			out.Text( "\"\n\"turret_start_off\" \"" );
-			out.Text( runner.inactive ? "1" : "0" );
-			out.Text( "\"\n\"angle\" \"" );
-			out.Scalar( runner.emplacedYaw );
-			out.Text( "\"\n\"turret_radius\" \"" );
-			out.Scalar( runner.ceilingTurretRadius );
-			if ( runner.ceilingTurretInverted ) {
-				out.Text( "\"\n\"rotation\" \"" );
-				const double yaw	  = runner.emplacedYaw * 0.017453292519943295;
-				const float	 c		  = float( cos( yaw ) );
-				const float	 s		  = float( sin( yaw ) );
-				const float	 matrix[] = { c, s, 0, s, -c, 0, 0, 0, -1 };
-				for ( int component = 0; component < 9; ++component ) {
-					if ( component != 0 ) {
-						out.Text( " " );
-					}
-					out.Scalar( matrix[ component ] );
-				}
-				out.Text( "\"\n\"turret_invert_pitch\" \"0" );
-			}
-			if ( runner.excludedSkills != 0 ) {
-				out.Text( "\"\n\"spawn_excluded_skills\" \"" );
-				out.Integer( runner.excludedSkills );
-			}
-			if ( runner.ceilingTurretNeutral ) {
-				out.Text( "\"\n\"turret_protected_team\" \"-1" );
-			} else if ( runner.turretPlayerTeam ) {
-				out.Text( "\"\n\"turret_protected_team\" \"0" );
-			}
-			if ( runner.wait > 0 ) {
-				out.Text( "\"\n\"turret_wait_ms\" \"" );
-				out.Scalar( runner.wait );
-			}
-			if ( runner.turretHealth > 0 ) {
-				out.Text( "\"\n\"health\" \"" );
-				out.Scalar( runner.turretHealth );
-			}
-			if ( runner.turretDamage != 0 ) {
-				out.Text( "\"\n\"turret_damage\" \"" );
-				out.Scalar( runner.turretDamage );
-			}
-			if ( runner.turretSplashDamage != 0 ) {
-				out.Text( "\"\n\"splashDamage\" \"" );
-				out.Scalar( runner.turretSplashDamage );
-			}
-			if ( runner.turretSplashRadius != 0 ) {
-				out.Text( "\"\n\"splashRadius\" \"" );
-				out.Scalar( runner.turretSplashRadius );
-			}
-			if ( runner.relayTarget[ 0 ] ) {
-				out.Text( "\"\n\"source_target\" \"" );
-				out.Text( runner.relayTarget );
-			}
-			if ( runner.counterTarget2[ 0 ] ) {
-				out.Text( "\"\n\"source_target2\" \"" );
-				out.Text( runner.counterTarget2 );
-			}
-			out.Text( "\"\n" );
-			out.VectorKey( "origin", runner.origin );
 			out.Text( "}\n" );
 			continue;
 		}
@@ -3993,6 +3925,12 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 						}
 					}
 					if ( runner.siegeBrush && settings.academyScene ) {
+						out.Text( "\"\n" );
+						if ( !WriteTargetString( out, *settings.entities, runner.sourceEntity, "NPC_targetname",
+												 "npc_targetname" ) ) {
+							return false;
+						}
+						out.Text( "\"source_classname\" \"func_breakable" );
 						const char *key =
 							settings.entities->Find( runner.sourceEntity, "teamuser" ) ? "teamuser" : "alliedteam";
 						if ( !settings.entities->Scalar( runner.sourceEntity, key, value, found ) ) {

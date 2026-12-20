@@ -1727,85 +1727,59 @@ static void TestBaseCoolantHurt( ) {
 			   "Academy train delay, first corner or crush flag changed" );
 	}
 
-	mapScriptRunner_t turrets[ 7 ] = { };
-	turrets[ 0 ].sourceEntity	   = 1514;
-	turrets[ 1 ].sourceEntity	   = 1528;
-	turrets[ 2 ].sourceEntity	   = 631;
-	for ( int i = 0; i < 3; ++i ) {
-		mapScriptRunner_t &turret  = turrets[ i ];
-		turret.ceilingTurret	   = true;
-		turret.inactive			   = true;
-		turret.ceilingTurretRadius = i == 2 ? 825 : 1024;
-		turret.emplacedYaw		   = i == 1 ? 270 : 90;
+	{
+		// Import the mapper keys directly. The lens remains a separate runner
+		// and shares its activation alias with the security gun.
+		const char source[] =
+			"{ classname worldspawn }\n"
+			"{ classname misc_turret targetname danger_turret_2 spawnflags 1 angle 90 radius 1024 }\n"
+			"{ classname misc_turret targetname danger_turret_3 spawnflags 1 angle 270 radius 1024 }\n"
+			"{ classname misc_turret targetname turret2 spawnflags 1 angle 90 radius 825 }\n"
+			"{ classname misc_turret team neutral angle 315 radius 1024 }\n"
+			"{ classname misc_turret targetname hall_turret angle 180 radius 512 }\n"
+			"{ classname misc_turret targetname sec3_turrets angle 45 radius 512 spawnflags 256 health 120 "
+			"dmg 9 splashDamage 15 splashRadius 40 wait 350 target on_destroy target2 on_acquire }\n";
+		idList<unsigned char> bytes = EntityFixture( source, sizeof( source ) );
+		bspView_t			  sourceBsp;
+		entityView_t		  entities;
+		Check( sourceBsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( sourceBsp ), "Kejim turret entities" );
+		mapScriptRunner_t postLens = { };
+		postLens.sourceEntity	   = 167;
+		postLens.usableModel	   = mover.usableModel;
+		postLens.shaderFrames	   = true;
+		memcpy( postLens.targetName, "sec3_turrets", sizeof( "sec3_turrets" ) );
+		mapSettings_t converted		= settings;
+		converted.entities			= &entities;
+		converted.campaignModelStem = "fixture";
+		converted.assetNamespace	= "jk2";
+		converted.jk2Campaign		= true;
+		converted.scriptRunners		= &postLens;
+		converted.scriptRunnerCount = 1;
+		testFile_t turretOutput;
+		Check( WriteCollisionMap( bsp, 0, turretOutput, converted, report ), "Base ceiling turret map export failed" );
+		turretOutput.bytes.Append( 0 );
+		const char *text  = reinterpret_cast<const char *>( turretOutput.bytes.Ptr( ) );
+		const char *first = strstr( text, "\"name\" \"q3_ceiling_turret_1\"" );
+		const char *last  = strstr( text, "\"name\" \"q3_ceiling_turret_6\"" );
+		Check( first && last && !strstr( first + 1, "\"name\" \"q3_ceiling_turret_1\"" ) &&
+				   strstr( first, "\"source_targetname\" \"danger_turret_2\"" ) &&
+				   strstr( first, "\"spawnflags\" \"1\"" ) &&
+				   strstr( first, "\"source_targetname\" \"danger_turret_3\"" ) &&
+				   strstr( first, "\"source_angles\" \"0 270 0\"" ) && strstr( first, "\"radius\" \"1024\"" ) &&
+				   strstr( first, "\"source_targetname\" \"turret2\"" ) && strstr( first, "\"radius\" \"825\"" ) &&
+				   strstr( first, "\"source_angles\" \"0 315 0\"" ) &&
+				   strstr( first, "\"turret_protected_team\" \"-1\"" ) &&
+				   strstr( first, "\"source_targetname\" \"hall_turret\"" ),
+			   "Kejim Base turret alias, activation, orientation, radius or neutral team" );
+		Check(
+			last && strstr( last, "\"source_targetname\" \"sec3_turrets\"" ) && strstr( last, "\"not_easy\" \"1\"" ) &&
+				strstr( last, "\"wait\" \"350\"" ) && strstr( last, "\"damage\" \"9\"" ) &&
+				strstr( last, "\"health\" \"120\"" ) && strstr( last, "\"splashDamage\" \"15\"" ) &&
+				strstr( last, "\"splashRadius\" \"40\"" ) && strstr( last, "\"source_target\" \"on_destroy\"" ) &&
+				strstr( last, "\"source_target2\" \"on_acquire\"" ) && strstr( text, "\"name\" \"q3_usable_167\"" ) &&
+				strstr( text, "\"anim_end\" \"0\"\n\"source_targetname\" \"sec3_turrets\"" ),
+			"Kejim Post turret overrides, skill exclusion or second alias recipient" );
 	}
-	memcpy( turrets[ 0 ].targetName, "danger_turret_2", sizeof( "danger_turret_2" ) );
-	memcpy( turrets[ 1 ].targetName, "danger_turret_3", sizeof( "danger_turret_3" ) );
-	memcpy( turrets[ 2 ].targetName, "turret2", sizeof( "turret2" ) );
-	turrets[ 3 ].sourceEntity		  = 1511;
-	turrets[ 3 ].ceilingTurret		  = true;
-	turrets[ 3 ].ceilingTurretNeutral = true;
-	turrets[ 3 ].ceilingTurretRadius  = 1024;
-	turrets[ 3 ].emplacedYaw		  = 315;
-	mapScriptRunner_t &hallTurret	  = turrets[ 4 ];
-	hallTurret.sourceEntity			  = 268;
-	hallTurret.ceilingTurret		  = true;
-	hallTurret.ceilingTurretRadius	  = 512;
-	hallTurret.emplacedYaw			  = 180;
-	memcpy( hallTurret.targetName, "hall_turret", sizeof( "hall_turret" ) );
-	mapScriptRunner_t &postTurret  = turrets[ 5 ];
-	postTurret.sourceEntity		   = 275;
-	postTurret.ceilingTurret	   = true;
-	postTurret.ceilingTurretRadius = 512;
-	postTurret.emplacedYaw		   = 45;
-	postTurret.excludedSkills	   = 1;
-	postTurret.turretDamage		   = 9;
-	postTurret.turretHealth		   = 120;
-	postTurret.turretSplashDamage  = 15;
-	postTurret.turretSplashRadius  = 40;
-	postTurret.wait				   = 350;
-	memcpy( postTurret.relayTarget, "on_destroy", sizeof( "on_destroy" ) );
-	memcpy( postTurret.counterTarget2, "on_acquire", sizeof( "on_acquire" ) );
-	memcpy( postTurret.targetName, "sec3_turrets", sizeof( "sec3_turrets" ) );
-	mapScriptRunner_t &postLens = turrets[ 6 ];
-	postLens.sourceEntity		= 167;
-	postLens.usableModel		= mover.usableModel;
-	postLens.shaderFrames		= true;
-	memcpy( postLens.targetName, "sec3_turrets", sizeof( "sec3_turrets" ) );
-	settings.scriptRunners	   = turrets;
-	settings.scriptRunnerCount = 7;
-	testFile_t turretOutput;
-	Check( WriteCollisionMap( bsp, 0, turretOutput, settings, report ), "Base ceiling turret map export failed" );
-	turretOutput.bytes.Append( 0 );
-	const char *turretMap = reinterpret_cast<const char *>( turretOutput.bytes.Ptr( ) );
-	Check( strstr( turretMap, "\"turret_wait_ms\" \"350\"\n\"health\" \"120\"\n\"turret_damage\" \"9\"\n"
-							  "\"splashDamage\" \"15\"\n\"splashRadius\" \"40\"\n\"source_target\" \"on_destroy\"\n"
-							  "\"source_target2\" \"on_acquire\"" ) != NULL,
-		   "Lost ceiling turret mapper overrides" );
-	Check( strstr( turretMap, "\"classname\" \"ceiling_turret\"\n\"name\" \"q3_ceiling_turret_1514\"" ) != NULL &&
-			   strstr( turretMap,
-					   "\"source_targetname\" \"danger_turret_2\"\n\"turret_start_off\" \"1\"\n\"angle\" \"90\"" ) !=
-				   NULL &&
-			   strstr( turretMap, "\"classname\" \"ceiling_turret\"\n\"name\" \"q3_ceiling_turret_1528\"" ) != NULL &&
-			   strstr( turretMap, "\"source_targetname\" \"danger_turret_3\"\n\"turret_start_off\" "
-								  "\"1\"\n\"angle\" \"270\"\n\"turret_radius\" \"1024\"" ) != NULL,
-		   "Base ceiling turret groups lost original aliases, start state, radius or orientation" );
-	Check( strstr( turretMap, "\"classname\" \"ceiling_turret\"\n\"name\" \"q3_ceiling_turret_631\"" ) != NULL &&
-			   strstr( turretMap, "\"source_targetname\" \"turret2\"\n\"turret_start_off\" \"1\"\n"
-								  "\"angle\" \"90\"\n\"turret_radius\" \"825\"" ) != NULL,
-		   "Base passage turret lost its delayed relay alias or authored radius" );
-	Check( strstr( turretMap, "\"name\" \"q3_ceiling_turret_1511\"" ) != NULL &&
-			   strstr( turretMap, "\"source_targetname\" \"\"\n\"turret_start_off\" \"0\"\n"
-								  "\"angle\" \"315\"\n\"turret_radius\" \"1024\"\n"
-								  "\"turret_protected_team\" \"-1\"" ) != NULL,
-		   "Base neutral turret lost its initial state or neutral target policy" );
-	Check( strstr( turretMap, "\"name\" \"q3_ceiling_turret_268\"" ) != NULL &&
-			   strstr( turretMap, "\"source_targetname\" \"hall_turret\"\n\"turret_start_off\" \"0\"" ) != NULL,
-		   "Base hall turret lost its initial state or switch alias" );
-	Check( strstr( turretMap, "\"name\" \"q3_ceiling_turret_275\"" ) != NULL &&
-			   strstr( turretMap, "\"turret_radius\" \"512\"\n\"spawn_excluded_skills\" \"1\"" ) != NULL &&
-			   strstr( turretMap, "\"name\" \"q3_usable_167\"" ) != NULL &&
-			   strstr( turretMap, "\"anim_end\" \"0\"\n\"source_targetname\" \"sec3_turrets\"" ) != NULL,
-		   "Post turret lost its skill exclusion or displaced a separate alias recipient" );
 	settings.scriptRunnerCount = 1;
 
 	mapScriptRunner_t crystalGuard		  = { };
@@ -9416,6 +9390,7 @@ static void TestJKXArsenalPickupPolicy( ) {
 
 #include "Q3ShootersTest.inl"
 #include "Q3PanelTest.inl"
+#include "Q3TurretTest.inl"
 
 int main( int argc, char **argv ) {
 	if ( argc == 4 && strcmp( argv[ 1 ], "--glm" ) == 0 ) {
@@ -9579,6 +9554,7 @@ int main( int argc, char **argv ) {
 	TestRackMap( );
 	TestShooters( );
 	TestPanelTurrets( );
+	TestMapTurrets( );
 	TestCargoMap( );
 	TestStructuralMap( );
 	TestJKXArsenalPickupPolicy( );
