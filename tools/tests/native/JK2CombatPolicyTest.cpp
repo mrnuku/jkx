@@ -3,6 +3,8 @@
 #include "HullClearanceTest.inl"
 #include "PlacementTest.inl"
 #include "WallTest.inl"
+#include "SpotlightTest.inl"
+#include "BeaconTest.inl"
 #include "IonCannonTest.inl"
 #include "LaserArmTest.inl"
 #include "WelderTest.inl"

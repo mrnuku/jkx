@@ -9173,6 +9173,39 @@ static void TestGlaView( ) {
 	Check( !view.Open( data, sizeof( data ) ), "GLA invalid compressed quaternion accepted" );
 }
 
+static int InspectMd3( const char *path, const char *tag ) {
+	FILE *file = fopen( path, "rb" );
+	if ( !file ) {
+		return 2;
+	}
+	const int			  limit = 64 * 1024 * 1024;
+	idList<unsigned char> bytes;
+	bytes.SetNum( limit + 1 );
+	const int  length = int( fread( bytes.Ptr( ), 1, size_t( bytes.Num( ) ), file ) );
+	const bool failed = ferror( file ) != 0;
+	fclose( file );
+	bspSettings_t		  limits;
+	idList<surfaceMesh_t> meshes;
+	int					  frames = 0;
+	if ( failed || length > limit || !ReadStaticMd3( bytes.Ptr( ), length, limits, meshes, &frames ) ) {
+		fprintf( stderr, "Invalid MD3 model or frame set\n" );
+		return 1;
+	}
+	printf( "MD3: %d surfaces, %d frames\n", meshes.Num( ), frames );
+	if ( tag ) {
+		idList<md3TagPose_t> poses;
+		if ( !ReadMd3TagTrack( bytes.Ptr( ), length, tag, false, limits, poses ) || poses.Num( ) != frames ||
+			 frames < 1 ) {
+			fprintf( stderr, "Missing or incomplete tag track %s\n", tag );
+			return 1;
+		}
+		const md3TagPose_t &first = poses[ 0 ];
+		printf( "%s: origin %g %g %g, forward %g %g %g\n", tag, first.origin[ 0 ], first.origin[ 1 ], first.origin[ 2 ],
+				first.axis[ 0 ][ 0 ], first.axis[ 0 ][ 1 ], first.axis[ 0 ][ 2 ] );
+	}
+	return 0;
+}
+
 static int InspectGla( const char *name, const char *meshName = NULL ) {
 	const int			  limit = 64 * 1024 * 1024;
 	glaView_t view;
@@ -9371,6 +9404,9 @@ static void TestJKXArsenalPickupPolicy( ) {
 #include "Q3EmplacedTest.inl"
 
 int main( int argc, char **argv ) {
+	if ( ( argc == 3 || argc == 4 ) && strcmp( argv[ 1 ], "--md3" ) == 0 ) {
+		return InspectMd3( argv[ 2 ], argc == 4 ? argv[ 3 ] : NULL );
+	}
 	if ( argc == 4 && strcmp( argv[ 1 ], "--glm" ) == 0 ) {
 		return InspectGla( argv[ 2 ], argv[ 3 ] );
 	}

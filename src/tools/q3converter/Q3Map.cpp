@@ -2275,7 +2275,7 @@ static bool WriteWorldTargets( const bspView_t &bsp, mapWriter_t &out, const map
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const entityString_t *target = entities.Find( i, "classname" );
 		if ( target && !settings.multiplayerArena ) {
-			const char *machine = CampaignMachine( entities, *target );
+			const char *machine = CampaignMachine( entities, *target, settings.academyScene );
 			if ( machine ) {
 				if ( !WriteCampaignMachine( out, settings, i, machine, aimWork ) ) {
 					return false;
