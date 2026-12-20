@@ -11,6 +11,7 @@
 #include "mp/match/MatchDeadline.h"
 #include "Projectile.h"
 #include "jkx/weapon/Blaster.h"
+#include "jkx/entity/IonCannon.h"
 #include "jkx/entity/Push.h"
 #include "jkx/mp/Player.h"
 #include "jkx/mp/DamageContact.h"
@@ -1187,12 +1188,19 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 	const bool sentryShield = jk2 && canDamage && ent->health > 0 && ent->spawnArgs.GetBool( "sentry_shielded" ) &&
 							  spawnArgs.GetBool( "shield_reflectable" );
 	const bool lightBolt	= IsType( jkxBoltProjectile::GetClassType( ) );
-	if ( ( sentryShield || ( forceField && lightBolt ) ) && spawnArgs.GetString( "def_splash_damage" )[ 0 ] == '\0' ) {
+	// G_MissileImpact checks the shielded ion cannon after the heavy-weapon
+	// exception, so even explosive shots reflect here.
+	const bool ionShield = jk2 && ent->IsType( jkxIonCannon::Type ) &&
+						   static_cast<jkxIonCannon *>( ent )->Shielded( ) &&
+						   static_cast<jkxIonCannon *>( ent )->HitShield( spawnArgs );
+	if ( ionShield || ( ( sentryShield || ( forceField && lightBolt ) ) &&
+						spawnArgs.GetString( "def_splash_damage" )[ 0 ] == '\0' ) ) {
 		const int	 reflections  = spawnArgs.GetInt( "shield_reflections" );
 		const idVec3 normal		  = collision.c.normal;
 		const float	 normalLength = normal.LengthSqr( );
 		const float	 approach	  = velocity * normal;
-		if ( reflections < 0 || ( reflections >= 16 && !( forceField && jk2::UsesBlasterImpact( this ) ) ) ||
+		if ( reflections < 0 ||
+			 ( reflections >= 16 && !ionShield && !( forceField && jk2::UsesBlasterImpact( this ) ) ) ||
 			 !( normalLength >= 0.99f && normalLength <= 1.01f ) ||
 			 !( approach < 0.0f && velocity.LengthSqr( ) < idMath::INFINITY ) ) {
 			Fizzle( );

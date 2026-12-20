@@ -1,0 +1,12 @@
+entityDef ion_cannon {
+	"spawnclass" "jkxIonCannon"
+	"noclipmodel" "1"
+	"def_splash" "damage_ion_cannon"
+}
+
+entityDef damage_ion_cannon {
+	"damage" "1"
+	"scaleEntityDamage" "1"
+	"noDifficultyScale" "1"
+	"noDynamicProtection" "1"
+}

@@ -1,0 +1,23 @@
+entityDef welder {
+	"spawnclass" "jkxWelder"
+	"scripted_mover" "1"
+	"solid" "0"
+	"nopush" "1"
+	"mins" "336 -16 0"
+	"maxs" "368 16 32"
+}
+
+entityDef welder_arm {
+	"spawnclass" "idAnimatedEntity"
+	"noclipmodel" "1"
+	"solid" "0"
+}
+
+entityDef damage_welder {
+	"damage" "10"
+	"radius" "45"
+	"fixedBurst" "1"
+	"noDifficultyScale" "1"
+	"noDynamicProtection" "1"
+	"scaleEntityDamage" "1"
+}
