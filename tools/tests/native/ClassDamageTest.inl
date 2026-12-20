@@ -1,5 +1,11 @@
 #include "../../../src/game/jkx/sp/ClassDamage.h"
 
+static_assert( jkx::ArmorPickupAmount( 95, 100, 25 ) == 5 );
+static_assert( jkx::ArmorPickupAmount( 100, 100, 50 ) == 0 );
+static_assert( jkx::ArmorPickupAmount( 110, 100, 50 ) == 0 );
+static_assert( jkx::ArmorPickupAmount( 0, 100, 50 ) == 50 );
+static_assert( jkx::ArmorPickupAmount( 0, 0, 25 ) == 0 );
+
 static_assert( jkx::DroidDamage( jkx::GAME_JK2, 15, true, false, false ) == 30 );
 static_assert( jkx::DroidDamage( jkx::GAME_JK3, 15, true, false, false ) == 105 );
 static_assert( jkx::DroidDamage( jkx::GAME_JK2, 15, false, true, false ) == 75 );

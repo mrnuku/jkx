@@ -3479,6 +3479,7 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 		damage			  = npc.ClassDamage( damage, *damageDef, damageDefName );
 		damage			  = jkx::ForceDamage( *this, attacker, *damageDef, damage );
 		impulse			  = jkx::DamageImpulse( *this, inflictor, attacker, *damageDef, dir, damage );
+		damage			  = jkx::CheckArmorNPC( *this, *damageDef, damage );
 		if ( acid ) {
 			jkx::AcidDamage( *this );
 		}

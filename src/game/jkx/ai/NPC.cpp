@@ -17,6 +17,7 @@
 #include "../jk3sp/ai/Spawn.h"
 #include "Stormtrooper.h"
 #include "GroundDroid.h"
+#include "GalakMech.h"
 #include "Gonk.h"
 #include "MouseDroid.h"
 #include "ImperialProbe.h"
@@ -4525,6 +4526,25 @@ bool jkxNPC::EquipPickupWeapon( jkx::weapon_t weapon ) {
 	return true;
 }
 
+// The converted carry items use the same inv_* identities as the player
+// inventory. Keep separate stacks on the receiving actor, not the local client.
+static const char *NPCHoldableCounter( const idDict &item ) {
+	const char *source = item.GetString( "source_classname", item.GetString( "classname" ) );
+	if ( item.GetBool( "inv_bacta" ) || !idStr::Icmp( source, "item_bacta" ) ) {
+		return "bacta_count";
+	}
+	if ( !idStr::Icmp( item.GetString( "inv_name" ), "#str_981128" ) || !idStr::Icmp( source, "item_la_goggles" ) ) {
+		return "goggles_count";
+	}
+	if ( item.GetBool( "inv_binoculars" ) || !idStr::Icmp( source, "item_binoculars" ) ) {
+		return "binoculars_count";
+	}
+	if ( item.GetBool( "inv_sentry" ) || !idStr::Icmp( source, "item_sentry_gun" ) ) {
+		return "sentry_count";
+	}
+	return !idStr::Icmp( source, "item_seeker" ) ? "seeker_count" : NULL;
+}
+
 bool jkxNPC::PickupTargetItem( idItem &item, int flags ) {
 	const bool academy = AcademyBehavior( );
 	const bool dropped = EligibleDrop( item ) && CanRecoverWeapon( );
@@ -4534,11 +4554,34 @@ bool jkxNPC::PickupTargetItem( idItem &item, int flags ) {
 		return false;
 	}
 	const int amount = item.spawnArgs.GetInt( "inv_health" );
+	const int	armorQuantity = item.spawnArgs.GetInt( "inv_armor" );
 	const char *key	   = jkx::SecurityKeyName( item.spawnArgs );
-	if ( *key && !item.spawnArgs.FindKey( "corpse_key" ) ) {
+	const bool	goodie		  = jkx::GoodieKey( item.spawnArgs );
+	const char *counter		  = goodie ? "goodie_key_count" : NPCHoldableCounter( item.spawnArgs );
+	if ( counter ) {
+		const int count = spawnArgs.GetInt( counter );
+		if ( !jkx::CanTakeHoldableNPCSP( count, goodie, item.spawnArgs.FindKey( "corpse_key" ) != NULL ) ) {
+			return false;
+		}
+		// Pickup_Holdable adds one per pickup regardless of the entity's count.
+		spawnArgs.SetInt( counter, count + 1 );
+	} else if ( *key && !item.spawnArgs.FindKey( "corpse_key" ) ) {
 		// Pickup_Holdable consumes the loose item and fires its targets
 		// even when all five security key slots are occupied.
 		jkx::SecurityKeyGive( *this, key );
+	} else if ( armorQuantity > 0 ) {
+		// CheckArmor gives mechanical shields their own damage and recharge rules.
+		const char *kind = spawnArgs.GetString( "npc_class" );
+		if ( IsType( jkxGalakMech::Type ) || !idStr::Icmp( kind, "galakmech" ) || !idStr::Icmp( kind, "galak_mech" ) ||
+			 ( academy && ( !idStr::Icmp( kind, "assassin_droid" ) || !idStr::Icmp( kind, "vehicle" ) ) ) ) {
+			return false;
+		}
+		const int armor = spawnArgs.GetInt( "npc_shield" );
+		const int added = jkx::ArmorPickupAmount( armor, spawnArgs.GetInt( "health" ), armorQuantity );
+		if ( !added ) {
+			return false;
+		}
+		spawnArgs.SetInt( "npc_shield", armor + added );
 	} else if ( amount > 0 ) {
 		const int  maximum = spawnArgs.GetInt( "health" );
 		const bool rage	   = gameLocal.time < spawnArgs.GetInt( "force_rage_until" );
