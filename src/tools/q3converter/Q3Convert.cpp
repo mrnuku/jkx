@@ -3054,6 +3054,20 @@ static bool InteractiveStatic( const entityView_t &entities, int i ) {
 			 entities.Find( i, "usescript" ) || entities.Find( i, "target" ) || entities.Find( i, "spawnflags" ) );
 }
 
+static bool ReadWall( float flags, mapScriptRunner_t &runner ) {
+	if ( flags < 0 || flags > 65535 || flags != int( flags ) ) {
+		return false;
+	}
+	// Capture the original collision mask at spawn before START_OFF hides
+	// the mover. INACTIVE is a separate restriction on activation.
+	runner.wallBrush	  = true;
+	runner.worldBrush	  = true;
+	runner.brushFlags	  = int( flags );
+	runner.inactive		  = false;
+	runner.playerUseBrush = ( runner.brushFlags & 64 ) != 0;
+	return true;
+}
+
 static bool ReadBrushUse( const entityView_t &entities, int i, bool isStatic, float flags, mapScriptRunner_t &runner ) {
 	float health = 0;
 	float frame	 = 0;
@@ -3483,8 +3497,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool			  coreField	 = wallTarget != NULL && entities.Equal( *wallTarget, "core_control_shield" );
 		const bool generatorField		 = wallTarget != NULL && entities.Equal( *wallTarget, "generator_force_field" );
 		const bool exitField			 = wallTarget != NULL && entities.Equal( *wallTarget, "exit_force_field" );
-		const bool forceField			 = ( exitField || coreField || generatorField ) && classname != NULL &&
-										   entities.Equal( *classname, "func_wall" );
+		const bool			  wall					= classname && entities.Equal( *classname, "func_wall" );
+		const bool			  forceField	= wall && firstWalkwayPost && ( exitField || coreField || generatorField );
 		const bool			  door	  = classname != NULL && entities.Equal( *classname, "func_door" );
 		const bool			  breakable = classname != NULL && entities.Equal( *classname, "func_breakable" );
 		const int			  doorCrusher = 4;
@@ -3759,7 +3773,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !monitorGuard && coreTroop == NULL && !alarmExtra && !rescueGuard && !boothPatrol && !boothOfficer &&
 			 !labMiner && !baseSecurityPanel && !baseSecurityOfficer && !refTag && !cameraTrackCorner && !lookPoint &&
 			 !cockpitSpeaker && cinematicAudio == NULL && !sourceBeam && !coreBeam && !mouseBolt && !electricalBeam &&
-			 !walkwayTrail && !forceField && !smallShield && !largeShield && !bacta && !goggles && !floorStation &&
+			 !walkwayTrail && !wall && !smallShield && !largeShield && !bacta && !goggles && !floorStation &&
 			 !gravityModel && !placedModel && !radarDish && !cargo && !ammoRack && !gunRack && !securityCamera &&
 			 !coolantSteam && hallSteam == NULL && fuelPulse == NULL && fuelSmoke == NULL && !tubeBurst &&
 			 walkwayExplosion == NULL && tubeStage == 0 && beamTrain == NULL && !mouseSpawner && !gonk && !probeDroid &&
@@ -6243,7 +6257,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			++usableCount;
 			continue;
 		}
-		if ( staticUse || usable || door || breakable || scriptedMover || forceField ) {
+		if ( staticUse || usable || door || breakable || scriptedMover || wall ) {
 			const char *scriptTarget = runner.scriptTargetName;
 			const bool	towerPedestal	  = scriptedMover && index == 86 && strcmp( scriptTarget, "tower" ) == 0;
 			const bool	towerElevator	  = scriptedMover && index == 378 && strcmp( scriptTarget, "elevator" ) == 0;
@@ -6310,17 +6324,17 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			const int  supplyFlags = 32 | 64; // Raven GOODIE and PLAYER_USE.
 			const bool supplyDoor  = door && supplyIndex != 0 && flags == supplyFlags;
 			constexpr int startOffForceField = 1 | 16;
-			const int	  usableFlags		 = staticUse ? 65535 : ( usable ? 255 : 1 );
+			const int	  usableFlags		 = ( staticUse || wall ) ? 65535 : ( usable ? 255 : 1 );
 			char modelName[ 32 ];
 			if ( ( int( flags ) &
 				   ~( door ? doorStartOpen | doorCrusher | doorLocked | doorToggle | ( supplyDoor ? supplyFlags : 0 )
 						   : ( breakable	? breakableFlags
 							   : towerMover ? sourceCrusherFlag
 											: usableFlags ) ) ) != 0 ||
-				 ( !door && !usable && !staticUse && callback[ 0 ] != '\0' ) ||
-				 ( !scriptedMover && !hologram && !walkwayHall2b && !staticUse &&
+				 ( !door && !usable && !staticUse && !wall && callback[ 0 ] != '\0' ) ||
+				 ( !scriptedMover && !hologram && !walkwayHall2b && !staticUse && !wall &&
 				   ( runner.origin[ 0 ] != 0 || runner.origin[ 1 ] != 0 || runner.origin[ 2 ] != 0 ) ) ||
-				 ( !breakable && !usable && !staticUse && entities.Find( index, "health" ) != NULL ) ||
+				 ( !breakable && !usable && !staticUse && !wall && entities.Find( index, "health" ) != NULL ) ||
 				 !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ) {
 				common->Warning( "jkxQ3Convert: deferred usable entity %d (unsupported source fields)", index );
 				continue;
@@ -6330,10 +6344,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			bspModel_t model;
 			if ( modelIndex <= 0 || modelIndex >= bsp.RecordCount( LUMP_MODELS ) || *end != '\0' ||
 				 !bsp.ReadModel( int( modelIndex ), model ) ||
-				 ( !examinerMover && !radarDishClip && !comboSwitch && !usable && !staticUse &&
+				 ( !examinerMover && !radarDishClip && !comboSwitch && !usable && !staticUse && !wall &&
 				   model.surfaceCount <= 0 && !( walkwayFloor && walkway->surfaceCount == 0 ) &&
 				   !( brokenPipes && index == 13 ) ) ||
-				 ( model.brushCount == 0 && !usable && !staticUse && !hallwaySkin && !thinBreakable ) ) {
+				 ( model.brushCount == 0 && !usable && !staticUse && !wall && !hallwaySkin && !thinBreakable ) ) {
 				common->Warning( "jkxQ3Convert: deferred usable entity %d (invalid brush model)", index );
 				continue;
 			}
@@ -6528,7 +6542,6 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 					common->Warning( "jkxQ3Convert: invalid Post force field %d", index );
 					return false;
 				}
-				runner.inactive = ( int( flags ) & 1 ) != 0;
 				runner.projectileShield = true;
 				if ( coreField ) {
 					bspBrush_t brush;
@@ -6541,9 +6554,6 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 					}
 					runner.canonicalCoreShield = true;
 				}
-				runners.entries.Append( runner );
-				++usableCount;
-				continue;
 			}
 			if ( cratePart ) {
 				const int	crate = crateOffset / 6 + 1;
@@ -6679,7 +6689,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			runner.collisionOnlyMover = radarDishClip;
 			// The authored chamber script reveals its digit controls after lowering the core.
 			runner.inactive = runner.aimUse || ( int( flags ) & 1 ) != 0;
-			if ( usable || staticUse ) {
+			if ( wall ) {
+				if ( !ReadWall( flags, runner ) ) {
+					return false;
+				}
+			} else if ( usable || staticUse ) {
 				if ( !ReadBrushUse( entities, index, staticUse, flags, runner ) ) {
 					common->Warning( "jkxQ3Convert: invalid brush use fields at %d", index );
 					return false;
@@ -6891,7 +6905,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 					}
 				}
 			}
-			if ( ( !door && !usable && !staticUse ) || callback[ 0 ] == '\0' ) {
+			if ( ( !door && !usable && !staticUse && !wall ) || callback[ 0 ] == '\0' ) {
 				runners.entries.Append( runner );
 				++usableCount;
 				continue;
@@ -10814,7 +10828,8 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		const bool door			= entities.Equal( *type, "func_door" );
 		const bool platform		= multiplayer && entities.Equal( *type, "func_plat" );
 		const bool glass		= entities.Equal( *type, "func_glass" );
-		const bool brush		= usable || staticUse || trigger || breakable || door || platform || glass;
+		const bool wall			= entities.Equal( *type, "func_wall" );
+		const bool brush		= wall || usable || staticUse || trigger || breakable || door || platform || glass;
 		const bool relay		= arena.siege && entities.Equal( *type, "target_relay" );
 		const bool objective	= arena.siege && entities.Equal( *type, "info_siege_objective" );
 		if ( !worldTarget && !relay && !objective && !cast && !counter && !howler && !trooper && !fx && !brush &&
@@ -11006,7 +11021,8 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			} else {
 				runner.usableModel	 = modelIndex;
 				runner.scriptedMover = mover || ( usable && runner.scriptTargetName[ 0 ] );
-				if ( ( usable || staticUse ) && !ReadBrushUse( entities, i, staticUse, flags, runner ) ) {
+				if ( ( wall && !ReadWall( flags, runner ) ) ||
+					 ( ( usable || staticUse ) && !ReadBrushUse( entities, i, staticUse, flags, runner ) ) ) {
 					return false;
 				}
 				// STARTOFF | BLOCKCHECK collision brushes become walkable when enabled.

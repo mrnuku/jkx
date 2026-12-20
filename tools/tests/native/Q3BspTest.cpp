@@ -1971,6 +1971,30 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( receiverText, "\"health\" \"40\"" ) &&
 			   strstr( receiverText, "\"function\" \"icarus_runner_83\"" ),
 		   "Usable receiver lost outputs, health, flags or callback" );
+	for ( int variant = 0; variant < 3; ++variant ) {
+		mapScriptRunner_t wall		  = { };
+		wall.sourceEntity			  = 102;
+		wall.worldBrush				  = true;
+		wall.wallBrush				  = true;
+		wall.playerUseBrush			  = true;
+		wall.usableModel			  = 1;
+		wall.brushFlags				  = 65;
+		wall.origin[ 1 ]			  = 48;
+		mapSettings_t wallSettings	  = settings;
+		wallSettings.jk2Campaign	  = variant == 0;
+		wallSettings.academyScene	  = variant != 0;
+		wallSettings.multiplayerArena = variant == 2;
+		wallSettings.scriptRunners	  = &wall;
+		testFile_t wallOutput;
+		Check( WriteCollisionMap( bsp, 0, wallOutput, wallSettings, report ), "Wall conversion failed" );
+		wallOutput.bytes.Append( 0 );
+		const char *wallText = reinterpret_cast<const char *>( wallOutput.bytes.Ptr( ) );
+		Check( strstr( wallText, "\"source_classname\" \"func_wall\"\n\"source_spawnflags\" \"65\"" ) &&
+				   strstr( wallText, "\"player_use_brush\" \"1\"" ) && strstr( wallText, "\"hide\" \"0\"" ) &&
+				   strstr( wallText, "\"origin\" \"0 48 0\"" ) &&
+				   ( strstr( wallText, "\"KeepContents\" \"1\"" ) != NULL ) == ( variant == 1 ),
+			   "Wall start-off discarded original contents or pivot" );
+	}
 	receiver.staticBrush   = true;
 	receiver.brushFlags	   = 16;
 	receiver.scriptedMover = true;

@@ -2,6 +2,7 @@
 #include "AccuracyTest.inl"
 #include "HullClearanceTest.inl"
 #include "PlacementTest.inl"
+#include "WallTest.inl"
 #include "BodyQueueTest.inl"
 #include "TrainTest.inl"
 #include "RailTest.inl"

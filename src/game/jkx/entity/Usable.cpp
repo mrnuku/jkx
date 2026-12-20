@@ -15,6 +15,10 @@ static bool IsUsableBrush( const idEntity &brush ) {
 	return !idStr::Icmp( brush.spawnArgs.GetString( "source_classname" ), "func_usable" );
 }
 
+static bool IsWall( const idEntity &brush, gameVariant_t variant ) {
+	return WallRegistered( variant ) && !idStr::Icmp( brush.spawnArgs.GetString( "source_classname" ), "func_wall" );
+}
+
 bool IsRemovableUsable( const idEntity &brush ) {
 	return IsUsableBrush( brush ) &&
 		   RemovableUsable( GameVariant( brush.GetGameTitle( ), gameLocal.isMultiplayer ),
@@ -30,9 +34,11 @@ static void SetBrushUse( idEntity &brush, bool enabled ) {
 void SpawnUsable( idEntity &brush ) {
 	const gameVariant_t variant = GameVariant( brush.GetGameTitle( ), gameLocal.isMultiplayer );
 	const bool			usable	= IsUsableBrush( brush );
+	const bool			wall	= IsWall( brush, variant );
 	if ( variant == gameVariant_t::NONE ||
-		 ( !usable && ( variant == gameVariant_t::JK2MP ||
-						idStr::Icmp( brush.spawnArgs.GetString( "source_classname" ), "func_static" ) ) ) ) {
+		 ( !wall && !usable &&
+		   ( variant == gameVariant_t::JK2MP ||
+			 idStr::Icmp( brush.spawnArgs.GetString( "source_classname" ), "func_static" ) ) ) ) {
 		return;
 	}
 	const int flags = brush.spawnArgs.GetInt( "source_spawnflags" );
@@ -40,6 +46,16 @@ void SpawnUsable( idEntity &brush ) {
 		brush.SetInactive( true );
 	}
 	SetBrushUse( brush, UsableByPlayer( variant, usable, flags, false ) );
+	if ( wall ) {
+		if ( variant == gameVariant_t::JK3SP ) {
+			brush.spawnArgs.SetInt( "wall_contents", brush.GetPhysics( )->GetContents( ) );
+			brush.spawnArgs.SetInt( "count", ( flags & 1 ) ? 0 : 1 );
+		}
+		if ( flags & 1 ) {
+			brush.Hide( );
+		}
+		return;
+	}
 	if ( usable ) {
 		brush.health		= brush.spawnArgs.GetInt( "health" );
 		brush.fl.takedamage = brush.health > 0;
@@ -133,13 +149,37 @@ static bool BodyInside( idEntity &brush ) {
 static void AdjustUsablePortal( idEntity &brush, bool open ) {
 	// STARTOFF brushes do not own an area portal. Academy opens the
 	// portal before removing contents so the opaque brush still exists.
-	if ( gameLocal.isMultiplayer || ( brush.spawnArgs.GetInt( "source_spawnflags" ) & 1 ) ) {
+	const bool wall = IsWall( brush, GameVariant( brush.GetGameTitle( ), gameLocal.isMultiplayer ) );
+	if ( !BrushControlsPortal( gameLocal.isMultiplayer, wall, brush.spawnArgs.GetInt( "source_spawnflags" ) ) ) {
 		return;
 	}
 	const qhandle_t portal = gameRenderWorld->FindPortal( brush.GetPhysics( )->GetAbsBounds( ) );
 	if ( portal ) {
 		gameLocal.SetPortalState( portal, open ? PS_BLOCK_NONE : PS_BLOCK_ALL );
 	}
+}
+
+static void UseWall( idEntity &brush, gameVariant_t variant ) {
+	const bool		   solid  = ( brush.GetPhysics( )->GetContents( ) & CONTENTS_SOLID ) != 0;
+	const wallChange_t change = WallChange( variant, solid, brush.spawnArgs.GetInt( "count" ) );
+	if ( change == wallChange_t::Hide ) {
+		if ( variant == gameVariant_t::JK3SP ) {
+			AdjustUsablePortal( brush, true );
+			brush.Hide( );
+			brush.spawnArgs.SetInt( "count", 0 );
+		} else {
+			brush.Hide( );
+			AdjustUsablePortal( brush, true );
+		}
+		return;
+	}
+	// use_wall reappears immediately, even over an occupant. It has no
+	// BLOCKCHECK retry, killbox, or ordinary target dispatch.
+	if ( change == wallChange_t::Restore ) {
+		brush.spawnArgs.SetInt( "count", 1 );
+	}
+	brush.Show( );
+	AdjustUsablePortal( brush, false );
 }
 
 static void WaitReturnSolid( idEntity &brush, idEntity *activator ) {
@@ -181,7 +221,8 @@ void UsableThink( idEntity &brush, idEntity *activator ) {
 }
 
 static void UseGo( idEntity &brush, idEntity *activator, gameVariant_t variant, bool usable ) {
-	if ( !gameLocal.isMultiplayer ) {
+	const bool wall = IsWall( brush, variant );
+	if ( !gameLocal.isMultiplayer || wall ) {
 		const char *callback =
 			brush.spawnArgs.GetString( "function", brush.spawnArgs.GetString( "mover_use_function" ) );
 		if ( callback[ 0 ] ) {
@@ -190,6 +231,10 @@ static void UseGo( idEntity &brush, idEntity *activator, gameVariant_t variant, 
 				RunTargetScript( function, &brush, callback, brush );
 			}
 		}
+	}
+	if ( wall ) {
+		UseWall( brush, variant );
+		return;
 	}
 	const int flags	   = brush.spawnArgs.GetInt( "source_spawnflags" );
 	const int endFrame = brush.spawnArgs.GetInt( "anim_end" );
@@ -241,7 +286,8 @@ bool UseBrush( idEntity &brush, idEntity *activator ) {
 	const gameVariant_t variant = GameVariant( brush.GetGameTitle( ), gameLocal.isMultiplayer );
 	const bool			usable	= IsUsableBrush( brush );
 	if ( variant == gameVariant_t::NONE ||
-		 ( !usable && idStr::Icmp( brush.spawnArgs.GetString( "source_classname" ), "func_static" ) ) ) {
+		 ( !usable && !IsWall( brush, variant ) &&
+		   idStr::Icmp( brush.spawnArgs.GetString( "source_classname" ), "func_static" ) ) ) {
 		return false;
 	}
 	if ( gameLocal.isClient || brush.IsUseInactive( ) || brush.spawnArgs.GetBool( "use_disabled" ) ||
@@ -292,8 +338,10 @@ jkxUsable::~jkxUsable( ) {
 }
 
 void jkxUsable::SetBlocked( bool blocked ) {
-	if ( blocked && obstacle < 0 && !gameLocal.isClient && jkx::IsRemovableUsable( *this ) ) {
-		// Hold affected native AAS links only while the named brush blocks
+	const jkx::gameVariant_t variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
+	const bool				 wall	 = variant == jkx::gameVariant_t::JK3SP && jkx::IsWall( *this, variant );
+	if ( blocked && obstacle < 0 && !gameLocal.isClient && ( wall || jkx::IsRemovableUsable( *this ) ) ) {
+		// Hold affected native AAS links only while the brush blocks
 		// travel. Never store routing handles across a map reload.
 		obstacle = gameLocal.AddAASObstacle( GetPhysics( )->GetAbsBounds( ) );
 	} else if ( !blocked && obstacle >= 0 ) {
@@ -322,6 +370,11 @@ void jkxUsable::Hide( ) {
 
 void jkxUsable::Show( ) {
 	idStaticEntity::Show( );
+	const jkx::gameVariant_t variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
+	if ( jkx::IsWall( *this, variant ) ) {
+		GetPhysics( )->SetContents( variant == jkx::gameVariant_t::JK3SP ? spawnArgs.GetInt( "wall_contents" )
+																		 : CONTENTS_SOLID );
+	}
 	SetBlocked( GetPhysics( )->GetContents( ) != 0 );
 }
 

@@ -4047,7 +4047,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				} else {
 					out.Text( "\"\n\"source_classname\" \"" );
 				}
-				out.Text( runner.staticBrush ? "func_static" : "func_usable" );
+				out.Text( runner.wallBrush ? "func_wall" : runner.staticBrush ? "func_static" : "func_usable" );
 				out.Text( "\"\n\"source_spawnflags\" \"" );
 				out.Integer( runner.brushFlags );
 				out.Text( "\"\n\"source_target\" \"" );
@@ -4086,6 +4086,17 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n" );
 			if ( runner.forceVisible ) {
 				out.Text( "\"forcevisible\" \"1\"\n" );
+			}
+			if ( runner.wallBrush ) {
+				if ( settings.academyScene && !settings.multiplayerArena ) {
+					out.Text( "\"KeepContents\" \"1\"\n" );
+				}
+				if ( runner.playerUseBrush ) {
+					out.Text( "\"player_use_brush\" \"1\"\n" );
+				}
+				if ( !settings.multiplayerArena && !out.SkillExclusions( runner.brushFlags >> 8 ) ) {
+					return false;
+				}
 			}
 			out.Text( "\"bmodel\" \"1\"\n" );
 			if ( runner.aimUse ) {
