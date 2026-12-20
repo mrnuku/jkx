@@ -14,6 +14,7 @@
 #include "jkx/gamesys/Character.h"
 #include "jkx/jk3sp/script/Campaign.h"
 #include "jkx/vehicle/Mount.h"
+#include "jkx/vehicle/EmplacedControl.h"
 #include "jkx/jk3sp/MovementReset.h"
 #include "jkx/sp/Roll.h"
 #include "jkx/sp/Commands.h"
@@ -11649,15 +11650,22 @@ void idPlayer::UpdateViewAngles( void ) {
 
 	const rvVehicle *mounted = vehicleController.GetVehicle( );
 	if ( mounted != NULL && mounted->IsType( jkxEmplaced::Type ) && IsJK2ForceWorld( ) ) {
-		const float turnRate =
-			idMath::ClampFloat( 1.0f, 720.0f, mounted->spawnArgs.GetFloat( "emplaced_turn_rate", "180" ) );
-		const float maximumTurn = turnRate * MS2SEC( gameLocal.GetMSec( ) );
-		const float yawDelta	= idMath::AngleDelta( viewAngles.yaw, previous.yaw );
-		viewAngles.yaw =
-			idMath::AngleNormalize180( previous.yaw + idMath::ClampFloat( -maximumTurn, maximumTurn, yawDelta ) );
-		const float pitchDelta = idMath::ClampFloat( -35.0f, 30.0f, viewAngles.pitch ) - previous.pitch;
-		viewAngles.pitch	   = idMath::ClampFloat(
-			-35.0f, 30.0f, previous.pitch + idMath::ClampFloat( -maximumTurn, maximumTurn, pitchDelta ) );
+		const jkxEmplaced *gun = static_cast<const jkxEmplaced *>( mounted );
+		if ( gun->GetGameTitle( ) == jkx::GAME_JK3 ) {
+			// Academy PM_UpdateViewAngles leaves yaw free on the E-Web.
+			viewAngles.pitch = gun->EWeb( ) ? idMath::ClampFloat( -15.0f, 10.0f, viewAngles.pitch )
+											: idMath::ClampFloat( -35.0f, 30.0f, viewAngles.pitch );
+		} else {
+			const float turnRate =
+				idMath::ClampFloat( 1.0f, 720.0f, mounted->spawnArgs.GetFloat( "emplaced_turn_rate", "180" ) );
+			const float maximumTurn = turnRate * MS2SEC( gameLocal.GetMSec( ) );
+			const float yawDelta	= idMath::AngleDelta( viewAngles.yaw, previous.yaw );
+			viewAngles.yaw =
+				idMath::AngleNormalize180( previous.yaw + idMath::ClampFloat( -maximumTurn, maximumTurn, yawDelta ) );
+			const float pitchDelta = idMath::ClampFloat( -35.0f, 30.0f, viewAngles.pitch ) - previous.pitch;
+			viewAngles.pitch	   = idMath::ClampFloat(
+				-35.0f, 30.0f, previous.pitch + idMath::ClampFloat( -maximumTurn, maximumTurn, pitchDelta ) );
+		}
 		viewAngles.roll = 0.0f;
 	}
 
@@ -12424,6 +12432,12 @@ bool idPlayer::ExitVehicle ( bool force ) {
 	const char *restoreWeapon = mobile ? mobile->ExitWeapon( ) : NULL;
 	if ( !idActor::ExitVehicle ( force ) ) {
 		return false;
+	}
+	if ( mountedActor && !mobile ) {
+		oldFlags = usercmd.flags;
+		if ( health > 0 && mounted->GetGameTitle( ) == jkx::GAME_JK3 && physicsObj.GetKnockBack( ) < 100 ) {
+			physicsObj.SetKnockBack( 100 );
+		}
 	}
 	if ( mobile ) {
 		// Seat input bypasses EvaluateControls. Consume its final sequence before returning on foot.
@@ -14956,6 +14970,23 @@ void idPlayer::Think( void ) {
 
 	}
 
+	if ( IsInVehicle( ) && IsJK2ForceWorld( ) && vehicleController.GetVehicle( )->IsType( jkxEmplaced::Type ) ) {
+		jkxEmplaced *gun	 = static_cast<jkxEmplaced *>( vehicleController.GetVehicle( ) );
+		const bool	 academy = gun->GetGameTitle( ) == jkx::GAME_JK3;
+		const bool leave = jkx::ExitEmplacedWeapon( academy, gun->CanDismount( ), ( usercmd.buttons & BUTTON_USE ) != 0,
+													usercmd.forwardmove, usercmd.upmove );
+		if ( leave && !ExitVehicle( false ) && gun->EWeb( ) ) {
+			// Failed clearance adds another half second before the ordinary debounce.
+			gun->spawnArgs.SetInt( "emplaced_delay", gameLocal.time + 500 );
+		}
+		// RunEmplacedWeapon consumes jump before Q4 can queue its delayed eject.
+		usercmd.upmove = 0;
+		usercmd.buttons &= leave ? 0 : ( BUTTON_ATTACK | BUTTON_ZOOM );
+		if ( IsInVehicle( ) ) {
+			usercmd.forwardmove = 0;
+			usercmd.rightmove	= 0;
+		}
+	}
 	if ( IsInVehicle ( ) ) {
 		const rvVehicle *mounted = vehicleController.GetVehicle( );
 		if ( UsesCampaignSeat( mounted ) && IsJK2ForceWorld( ) ) {
@@ -16238,7 +16269,11 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 
 	if ( IsJK2ForceWorld( ) && !noclip && !spectating && !gameLocal.inCinematic ) {
 		rvVehicle *mounted = vehicleController.GetVehicle( );
-		if ( mounted != NULL && mounted->IsType( jkxEmplaced::Type ) ) {
+		// G_Damage redirects only to a vulnerable chair. The E-Web operator
+		// stays exposed, as does a player behind an invulnerable gun.
+		if ( mounted != NULL && mounted->IsType( jkxEmplaced::Type ) &&
+			 jkx::EmplacedAbsorbsDamage( static_cast<const jkxEmplaced *>( mounted )->EWeb( ),
+										 mounted->fl.takedamage ) ) {
 			mounted->Damage( inflictor, attacker, dir, damageDefName, damageScale, INVALID_JOINT );
 			return;
 		}

@@ -7,6 +7,7 @@ public:
 	CLASS_PROTOTYPE( jkxWeaponEmplaced );
 
 	void Spawn( );
+	void Load( idActor &driver );
 	void RunPostPhysics( ) override;
 	bool Fire( ) override;
 	bool GetNominalShotRay( idVec3 &muzzle, idVec3 &forward ) const;

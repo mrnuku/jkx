@@ -3377,3 +3377,11 @@ Release BSP fixtures exercise authored fields, team keys, aliases, skill gates, 
 ### W6 turbo audio
 
 Academy SP turret_turnoff still emits shutdown on maps with only turbo guns. The native exporter now includes the cue in that case. The arena muzzle effect supplies its own firing audio. ArenaTurret::Fire and TurnOff request separate cues only on ordinary G2 guns. Native BSP tests passed with explicit campaign and arena cue assertions. Live playback remains in W9.
+
+### W6 campaign operators
+
+Outcast 85f5846 game/g_weapon.cpp emplaced_gun_use and game/g_active.cpp RunEmplacedWeapon and ExitEmplacedWeapon correspond to Academy d71d53e code/game/g_emplaced.cpp lines 517–665 and 893–1140. OpenJK retains the use and backward exit checks, strict delay + 500 ms and Academy jump exit. The alternate standing E-Web checks facing even without flag 2. Flag 4 reverses vulnerability. Academy bg_pangles.cpp narrows pitch from −35/+30 to −15/+10. The seat owns fire while mounted. Academy E-Web clearance checks move out in four-unit increments with a vertical hull sweep. Q4 retains driver identity, chair exit clearance, event scheduling and hand weapon ownership. The original placeholder is represented by a native exit test and does not reserve floor space. A failed E-Web probe retains the occupant and adds 500 ms before the usual debounce.
+
+The player now consumes exit before VehiclePosition can queue a delayed jump. Both G_Damage implementations redirect only through a vulnerable chair. Academy excludes E-Web users. The SDK keeps player damage, knockback and the unoccupied gun separate. See also [mounted fire](jkx-npc-source-inventory.md#w6-mounted-fire). The earlier 7c0f2a830 seat guard still owns vacancy and health eligibility. MP uses independent rules.
+
+Compile-time checks cover use thresholds, facing, ammunition, exit radius, pitch-independent exit input and vulnerability. Native Academy placement follows in the converter stage. W9 must check control transfer, muzzle and stance alignment, no delayed exit or weapon change, obstruction recovery, damage while operating and save restoration. Recheck Kejim with the existing chair and compare a placed Academy E-Web to its scripted operator. Weapon cadence and damage scoring remain separate A8 decisions.

@@ -1,0 +1,36 @@
+#pragma once
+
+namespace jkx {
+
+constexpr bool EmplacedUseReady( int now, int delay ) {
+	return delay + 500 < now;
+}
+
+constexpr bool EmplacedFacing( bool eweb, bool player, bool crouched, int flags, float dot ) {
+	// eweb_can_be_used flattens both view vectors without normalizing them.
+	// Only the chair makes the facing test optional.
+	return eweb ? !crouched && ( !player || dot >= 0.75f ) : !( flags & 2 ) || dot >= 0.0f;
+}
+
+constexpr bool EmplacedVulnerable( bool eweb, int flags ) {
+	// Bit 4 means VULNERABLE on a chair but INVULNERABLE on the E-Web.
+	return eweb != ( ( flags & 4 ) != 0 );
+}
+
+constexpr bool EmplacedUseScript( bool academy, bool player, int flags ) {
+	return academy && ( player || !( flags & 8 ) );
+}
+
+constexpr int EmplacedAmmo( int current, int count ) {
+	return count >= 999 - current ? 999 : count <= -current ? 0 : current + count;
+}
+
+constexpr int EmplacedBlastDelay( bool eweb ) {
+	return eweb ? 0 : 3000;
+}
+
+constexpr int EmplacedBarrel( bool eweb, int index ) {
+	return eweb ? 0 : index & 1;
+}
+
+} // namespace jkx
