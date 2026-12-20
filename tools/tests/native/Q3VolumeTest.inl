@@ -36,7 +36,9 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		"{ classname target_speaker soundSet birds }\n"
 		"{ classname target_speaker sounds 2 paintarget sound/call%d.wav }\n"
 		"{ classname target_play_music music kor_lite targetname music1 }\n"
-		"{ classname target_speaker noise *death3.wav spawnflags 4 }\n";
+		"{ classname target_speaker noise *death3.wav spawnflags 4 }\n"
+		"{ classname target_laser angle 37 dmg 27 target eye targetname aim spawnflags 1 }\n"
+		"{ classname misc_camera targetname eye origin \"18 19 20\" }\n";
 	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
 	idList<unsigned char> bytes = fixture.Build( );
 	bspView_t			  bsp;
@@ -164,6 +166,10 @@ static void TestMapVolumes( fixture_t &fixture ) {
 				   ( strstr( map, "\"source_targetJump\" \"upper\"" ) != NULL ) == nodes &&
 				   ( strstr( map, "\"source_angles\" \"0 170 0\"" ) != NULL ) == nodes,
 			   "NPC edge or waypoint import crossed variant dispatch" );
+		Check( strstr( map, "\"classname\" \"target_laser\"" ) && strstr( map, "\"source_target\" \"eye\"" ) &&
+				   strstr( map, "\"dmg\" \"27\"" ) && strstr( map, "\"source_angles\" \"0 37 0\"" ) &&
+				   ( strstr( map, "\"laser_aim\" \"18 19 20\"" ) != NULL ) == !mp,
+			   "laser angle, damage or campaign camera destination lost" );
 		const char *jump = strstr( map, "\"name\" \"q3_destination_8\"" );
 		Check( strstr( map, "\"classname\" \"world_push\"" ) && strstr( map, "\"classname\" \"target_push\"" ) &&
 				   strstr( map, "\"source_angles\" \"0 -1 0\"" ) && strstr( map, "\"wait\" \"-1\"" ) &&

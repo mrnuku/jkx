@@ -1983,6 +1983,65 @@ static bool WriteSpeaker( mapWriter_t &out, const mapSettings_t &settings, int i
 	return true;
 }
 
+// Only retain fixed point destinations. Movers and damageable targets must
+// continue to supply their live bounds, including after destruction.
+static bool WritePointAim( mapWriter_t &out, const entityView_t &entities, int i, const char *type, const char *key,
+						   uint64_t &work ) {
+	const entityString_t *target = entities.Find( i, "target" );
+	if ( !target ) {
+		return true;
+	}
+	char name[ 256 ];
+	if ( !entities.CopyString( *target, name, sizeof( name ) ) ) {
+		return false;
+	}
+	for ( int j = 1; j < entities.Count( ); ++j ) {
+		const uint64_t cost = uint64_t( entities.Entity( j )->pairCount ) + 1;
+		if ( cost > work ) {
+			return false;
+		}
+		work -= cost;
+		const entityString_t *alias = entities.Find( j, "targetname" );
+		if ( !alias || !entities.Equal( *alias, name ) ) {
+			continue;
+		}
+		const entityString_t *kind = entities.Find( j, "classname" );
+		if ( kind && entities.Equal( *kind, type ) ) {
+			return WriteTargetString( out, entities, j, "origin", key );
+		}
+		break;
+	}
+	return true;
+}
+
+static bool WriteLaser( mapWriter_t &out, const mapSettings_t &settings, int i, uint64_t &work ) {
+	const entityView_t &entities	= *settings.entities;
+	float				origin[ 3 ] = { };
+	float				angles[ 3 ] = { };
+	bool				found;
+	int					flags;
+	if ( !entities.Vector( i, "origin", origin, found ) || !SourceAngles( entities, i, angles ) ||
+		 !ShooterFlags( entities, i, flags ) ) {
+		return false;
+	}
+	out.Text( "{\n\"classname\" \"target_laser\"\n\"name\" \"q3_laser_" );
+	out.Integer( i );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( i );
+	out.Text( "\"\n\"source_classname\" \"target_laser\"\n" );
+	out.VectorKey( "origin", origin );
+	out.VectorKey( "source_angles", angles );
+	return WriteTargetString( out, entities, i, "target", "source_target" ) &&
+		   WriteTargetString( out, entities, i, "targetname", "source_targetname" ) &&
+		   WriteTargetString( out, entities, i, "script_targetname", "source_script_targetname" ) &&
+		   WriteTargetString( out, entities, i, "spawnflags", "spawnflags" ) &&
+		   WriteTargetString( out, entities, i, "dmg", "dmg" ) &&
+		   ( settings.multiplayerArena ||
+			 ( WritePointAim( out, entities, i, "misc_camera", "laser_aim", work ) &&
+			   WriteWorldUseCallback( out, settings, i ) && out.SkillExclusions( flags >> 8 ) ) ) &&
+		   out.Text( "}\n" );
+}
+
 static bool WriteScreenShake( mapWriter_t &out, const entityView_t &entities, int i ) {
 	float origin[ 3 ] = { };
 	bool  found;
@@ -2013,6 +2072,7 @@ static bool WriteWorldTargets( const bspView_t &bsp, mapWriter_t &out, const map
 	}
 	const entityView_t &entities = *settings.entities;
 	idList<int>			markerUsers;
+	uint64_t			aimWork = settings.geometry.limits.maximumReferences;
 	if ( !WriteNavigationPoints( out, settings ) || !WriteTrainCorners( out, entities ) ||
 		 !WriteShooters( out, settings, markerUsers ) || !WriteVolumes( bsp, out, settings, report, markerUsers ) ||
 		 !WritePanelTurrets( out, settings ) || !WriteMapTurrets( out, settings ) ||
@@ -2024,6 +2084,12 @@ static bool WriteWorldTargets( const bspView_t &bsp, mapWriter_t &out, const map
 		if ( target && ( !settings.multiplayerArena || settings.academyScene ) &&
 			 entities.Equal( *target, "target_play_music" ) ) {
 			if ( !WriteTargetMusic( out, settings, i ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( target && entities.Equal( *target, "target_laser" ) ) {
+			if ( !WriteLaser( out, settings, i, aimWork ) ) {
 				return false;
 			}
 			continue;

@@ -3524,7 +3524,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			( classname &&
 			  ( entities.Equal( *classname, "shooter_plasma" ) || entities.Equal( *classname, "emplaced_gun" ) ||
 				entities.Equal( *classname, "target_push" ) || entities.Equal( *classname, "trigger_hurt" ) ||
-				( ( entities.Equal( *classname, "target_speaker" ) ||
+				( ( entities.Equal( *classname, "target_speaker" ) || entities.Equal( *classname, "target_laser" ) ||
 					entities.Equal( *classname, "target_play_music" ) ) &&
 				  entities.Find( index, "usescript" ) ) ) );
 		if ( worldTarget && !entities.Find( index, "usescript" ) ) {
@@ -10810,7 +10810,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				( entities.Equal( *type, "shooter_plasma" ) || entities.Equal( *type, "emplaced_gun" ) ||
 				  entities.Equal( *type, "emplaced_eweb" ) || entities.Equal( *type, "target_push" ) ||
 				  entities.Equal( *type, "trigger_hurt" ) || entities.Equal( *type, "target_speaker" ) ||
-				  entities.Equal( *type, "target_play_music" ) ) ) );
+				  entities.Equal( *type, "target_laser" ) || entities.Equal( *type, "target_play_music" ) ) ) );
 		if ( worldTarget && ( multiplayer || !entities.Find( i, "usescript" ) ) ) {
 			continue;
 		}

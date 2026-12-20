@@ -1,0 +1,12 @@
+jkx/laser/red {
+	translucent
+	noShadows
+	twoSided
+	{
+		blend add
+		map _white
+		red 1
+		green 0
+		blue 0
+	}
+}
