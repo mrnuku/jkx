@@ -5773,6 +5773,10 @@ idPlat::SpawnPlatTrigger
 ===============
 */
 void idPlat::SpawnPlatTrigger( idVec3 &pos ) {
+	trigger = CreatePlatTrigger( );
+}
+
+idClipModel *idMover_Binary::CreatePlatTrigger( ) {
 	idBounds		bounds;
 	idVec3			tmin;
 	idVec3			tmax;
@@ -5802,9 +5806,9 @@ void idPlat::SpawnPlatTrigger( idVec3 &pos ) {
 // mwhitlock: Dynamic memory consolidation
 	RV_PUSH_HEAP_MEM(this);
 // RAVEN END
-	trigger = new idClipModel( idTraceModel( idBounds( tmin, tmax ) ) );
-// RAVEN BEGIN
-// mwhitlock: Dynamic memory consolidation
+	idClipModel *trigger = new idClipModel( idTraceModel( idBounds( tmin, tmax ) ) );
+	// RAVEN BEGIN
+	// mwhitlock: Dynamic memory consolidation
 	RV_POP_HEAP();
 // RAVEN END
 // RAVEN BEGIN
@@ -5812,6 +5816,7 @@ void idPlat::SpawnPlatTrigger( idVec3 &pos ) {
 	trigger->Link( this, 255, GetPhysics()->GetOrigin(), mat3_identity );
 // RAVEN END
 	trigger->SetContents( CONTENTS_TRIGGER );
+	return trigger;
 }
 
 /*
