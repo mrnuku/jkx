@@ -25,6 +25,8 @@
 #include "jkx/mp/Player.h"
 #include "jkx/mp/PlayerDefinition.h"
 #include "jkx/mp/Armor.h"
+#include "jkx/mp/Damage.h"
+#include "jkx/jk3mp/Siege.h"
 #include "jkx/mp/Seeing.h"
 #include "jkx/mp/TeamForce.h"
 #include "jkx/gamesys/ForceBindings.h"
@@ -15852,15 +15854,15 @@ void idPlayer::CalcDamagePoints( idEntity *inflictor, idEntity *attacker, const 
 	}
 	damage = jkx::ForceDamage( *this, attacker, *damageDef, damage );
 	// save some from armor
-	if ( damageDef->GetBool( "noArmor" ) ) {
+	if ( IsType( jkxMultiplayerPlayer::Type ) ) {
+		const jkx::damageFlagsMP_t flags	= jkx::DamageFlagsMP( *damageDef, inflictor );
+		damage								= jkx::SelfDamageMP( damage, attacker == this, jkx::SiegeJK3MP( ) );
+		const int				  available = damageDef->GetBool( "noArmor" ) ? 0 : inventory.armor;
+		const jkx::shieldDamage_t split = jkx::CheckArmorMP( damage, available, flags.halfAbsorb, flags.halfReduction );
+		damage							= jkx::HealthDamageMP( split.healthDamage, flags.demp );
+		armorSave						= split.shieldSpent;
+	} else if ( damageDef->GetBool( "noArmor" ) ) {
 		armorSave = 0;
-	} else if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
-		const bool				  halfAbsorb = !idStr::Icmp( damageDef->GetString( "classname" ), "damage_baton" );
-		// Raven MP CheckArmor distinguishes half absorption from the sniper discount.
-		// The latter spends less armor after clamping without reducing the protection.
-		const jkx::shieldDamage_t split		 = jkx::CheckArmorMP( damage, inventory.armor, halfAbsorb, false );
-		damage								 = split.healthDamage;
-		armorSave							 = split.shieldSpent;
 	} else if ( UsesJediMovementBounds( ) ) {
 		// Raven SP CheckArmor uses half of maximum health as the shield threshold.
 		// Its one-point case spends a shield point but returns zero protection to G_Damage.

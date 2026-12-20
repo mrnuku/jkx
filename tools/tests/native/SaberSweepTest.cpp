@@ -1,6 +1,7 @@
 #include "../../../src/game/jkx/jk3sp/weapon/SaberCombat.h"
 #include "../../../src/game/jkx/jk3mp/SaberAttack.h"
 #include "../../../src/game/jkx/jk3mp/SaberContact.h"
+#include "../../../src/game/jkx/mp/Armor.h"
 #include "../../../src/game/jkx/weapon/SaberLock.h"
 
 #include "../../../src/idlib/math/RandomInteger.h"
@@ -68,6 +69,30 @@ struct tracer_t {
 		return rays < stopAfter;
 	}
 };
+
+static bool CheckShieldSequence( ) {
+	// Both campaigns select full protection from the pre-hit shield count.
+	// Crossing half of an odd maximum changes only the following hit.
+	const jkx::shieldDamage_t full = jkx::SplitShieldDamage( 7, 57, 101 );
+	const jkx::shieldDamage_t low  = jkx::SplitShieldDamage( 7, 57 - full.shieldSpent, 101 );
+	const jkx::shieldDamage_t chip = jkx::SplitShieldDamage( 1, 50 - low.shieldSpent, 101 );
+	if ( full.healthDamage != 0 || full.shieldSpent != 7 || low.healthDamage != 4 || low.shieldSpent != 3 ||
+		 chip.healthDamage != 1 || chip.shieldSpent != 1 ) {
+		return false;
+	}
+
+	// MP direct-hit absorption rounds up. The next ordinary hit can spend the
+	// last point, unlike a campaign's one-point hit that also removes health.
+	const jkx::shieldDamage_t direct   = jkx::CheckArmorMP( 7, 5, true, false );
+	const jkx::shieldDamage_t next	   = jkx::CheckArmorMP( 1, 5 - direct.shieldSpent, false, false );
+	const jkx::shieldDamage_t depleted = jkx::CheckArmorMP( 7, 5 - direct.shieldSpent - next.shieldSpent, true, false );
+	// Half reduction is a separate flag and applies *after* limiting protection
+	// to available armor. Neither game's shipped sniper requests it.
+	const jkx::shieldDamage_t limited = jkx::CheckArmorMP( 9, 3, true, true );
+	return direct.healthDamage == 3 && direct.shieldSpent == 4 && next.healthDamage == 0 && next.shieldSpent == 1 &&
+		   depleted.healthDamage == 7 && depleted.shieldSpent == 0 && limited.healthDamage == 6 &&
+		   limited.shieldSpent == 1;
+}
 
 static bool CheckBoundsDamage( ) {
 	return jkx::SaberBoundsDamage( 2, 20, 0.75f, false, true ) == 10 &&
@@ -253,6 +278,9 @@ static_assert( !jkx::SaberBladeEffectsJK3( 1, true ) && !jkx::SaberBladeEffectsJ
 static_assert( jkx::SaberBladeEffectsJK3( 1, false ) );
 
 int main( ) {
+	if ( !CheckShieldSequence( ) ) {
+		return 149;
+	}
 	const idVec3 stationary = { 0, 0, 0 };
 	const idVec3 heading	= { 0, -4, 0 };
 	if ( jkx::BoltFlightDirection( { 2, 0, 0 }, heading ).x != 1.0f ||

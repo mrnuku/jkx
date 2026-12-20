@@ -23,6 +23,7 @@
 #include "../weapon/DeployedCharge.h"
 #include "../weapon/ThermalProjectile.h"
 #include "Player.h"
+#include "Damage.h"
 #include "PlayerDefinition.h"
 #include "ForceLoadout.h"
 #include "Seeing.h"
@@ -2714,6 +2715,19 @@ idVec3 jkxMultiplayerPlayer::CommandEyePosition( ) const {
 	// idPlayer::GetEyePosition includes the smoothed render origin on the client.
 	// A replayed command must use the current physics tick on both peers.
 	return GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetGravityNormal( ) * EyeHeight( );
+}
+
+jkx::damageFlagsMP_t jkx::DamageFlagsMP( const idDict &damageDef, const idEntity *inflictor ) {
+	const char *name = damageDef.GetString( "classname" );
+	// G_MissileImpact requests half absorption for direct hits. The
+	// rocket shares a damageDef with its splash, sent only after Explode.
+	const bool rocket = !idStr::Icmp( name, "rocket_damage" ) && inflictor && inflictor->IsType( idProjectile::Type ) &&
+						static_cast<const idProjectile *>( inflictor )->IsMovingMissile( );
+	const bool halfAbsorb = rocket || !idStr::Icmp( name, "damage_baton" ) ||
+							!idStr::Icmp( name, "bowcaster_damage" ) || !idStr::Icmp( name, "flechette_pellet_damage" );
+	const bool demp		  = !idStr::Icmp( name, "demp2_damage" ) || !idStr::Icmp( name, "demp2_pulse_damage" );
+	// Neither MP game actually passes DAMAGE_HALF_ARMOR_REDUCTION on sniper hits.
+	return { halfAbsorb, false, demp };
 }
 
 // Power Duel has partners even though Q4 runs it as a non-team tournament.

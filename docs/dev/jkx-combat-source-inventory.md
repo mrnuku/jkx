@@ -637,3 +637,11 @@ C0 baseline at `52c844f67`. Compare Raven Outcast `85f5846` (`code` and `CODE-mp
 | Academy MP | G_LocationBasedDamageModifier precedes armor. G_HeavyMelee depends on Siege class flags. G_BreakArm requires optional cumulative injury. | Check the hit point at the caller, active class at the server and remote presentation after injury and death. |
 
 Native Q4 owns collision results, authoritative player entry, movement impulses and replication. JKX determines which retail rules apply. Qualification must distinguish a rejected hit, a hit absorbed in full and a hit that spends shields while still damaging health.
+
+### Shield transaction
+
+The campaign lightning definition now follows the zero damage flags in Raven and OpenJK Lightning rather than forcing an armor bypass. A low-shield one-point hit spends one shield and still costs one health. This is separate from the shield flash. Grip and drain retain their own flags.
+
+In both MP releases the self-hit adjustment comes before CheckArmor and leaves the original push intact. The direct baton, bowcaster, flechette pellet and moving rocket request half absorption. An exploded rocket does not. Neither shipped sniper requests the commented armor discount. DEMP2 spends shields before reducing the remaining positive health cost to a third with a minimum of one. The native MP player type now selects this calculation in both games. [DamageFlagsMP](../../src/game/jkx/mp/Player.cpp "jkx::DamageFlagsMP") identifies the direct-hit exceptions. The player damage preview remains free of inventory writes. No change to hit classification in this batch.
+
+Release compilation covered the new shield sequences in SaberSweepTest and the self-hit and DEMP assertions in JK2CombatPolicyTest. Runtime qualification pending.
