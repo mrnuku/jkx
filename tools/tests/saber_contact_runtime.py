@@ -580,8 +580,9 @@ def check_maglock_release(root, profile, q4, native_run):
     script = game / "maps/jk2/pit.script"
     commands = ["devmap jk2/pit", "wait 90", "remove tavion",
                 'spawn func_door name lock_door origin "352 -1080 230" mins "-2 -80 -40" maxs "2 80 40" no_touch 1',
-                'spawn misc_maglock name front_lock origin "340 -1078 232" angle 0',
-                'spawn misc_maglock name second_lock origin "340 -1150 232" angle 0',
+                'spawn world_target name lock_counter source_classname target_counter source_targetname lock_hits count 10',
+                'spawn misc_maglock name front_lock origin "340 -1078 232" angle 0 source_target lock_hits',
+                'spawn misc_maglock name second_lock origin "340 -1150 232" angle 0 source_target lock_hits',
                 "wait 45", "testMission front_lock", "testMission second_lock", "testMission call checkDoor",
                 "damage front_lock 100 damage_railgun", "testMission front_lock",
                 "give all", "testWeaponScope weapon_saber", "wait 50", "openq4_testInput 1600 attack",
@@ -611,7 +612,8 @@ def check_maglock_release(root, profile, q4, native_run):
     script.parent.mkdir(parents=True, exist_ok=True)
     with script.open("x", encoding="ascii") as stream:
         stream.write('''void checkDoor() {
-    sys.println("MAGLOCK_DOOR count=" + $lock_door.getIntKey("lockCount") + " locked=" + $lock_door.getIntKey("locked"));
+    sys.println("MAGLOCK_DOOR count=" + $lock_door.getIntKey("lockCount") + " inactive=" + $lock_door.getIntKey("inactive"));
+    sys.println("MAGLOCK_REMAINING " + $lock_counter.getIntKey("counter_remaining"));
 }
 void checkPair() {
     sys.println("MAGLOCK_TRIGGER count=" + $pair_trigger.getIntKey("lockCount") + " inactive=" + $pair_trigger.getIntKey("inactive"));
@@ -630,8 +632,12 @@ void checkPair() {
     finally:
         script.unlink()
     trace = (game / f"logs/{label}.log").read_text(errors="replace")
-    states = re.findall(r"^MAGLOCK_DOOR count=(\d+) locked=(\d+)", trace, re.M)
-    print("Door lock count and locked state across blade hit, final release and reload:", states)
+    states = re.findall(r"^MAGLOCK_DOOR count=(\d+) inactive=(\d+)", trace, re.M)
+    # maglock_die uses the attacker, then WP_Explode uses the linked receiver.
+    # Reload restores the counter without replaying the first lock's explosion.
+    activations = re.findall(r"^MAGLOCK_REMAINING (\d+)", trace, re.M)
+    assert activations == ["10", "8", "6", "8", "6"], activations
+    print("Door lock count and inactive state across blade hit, final release and reload:", states)
     assert states == [("2", "1"), ("1", "1"), ("0", "0"), ("1", "1"), ("0", "0")], states
     assert re.findall(r"^testMission: name=front_lock health=(\d+)", trace, re.M) == ["10", "10"]
     strike = re.search(r"^JKX_DUELIST_HIT player1 front_lock (-?\d+) t=\d+ damage=(\d+) .*? total=([\d.]+) ", trace, re.M)

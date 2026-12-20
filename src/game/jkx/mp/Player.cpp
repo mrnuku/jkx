@@ -22,6 +22,7 @@
 #include "../weapon/ForcePresentation.h"
 #include "../ai/ActorShock.h"
 #include "../ai/PortableSentry.h"
+#include "../entity/Maglock.h"
 #include "../weapon/Weapon.h"
 #include "../weapon/WeaponBryar.h"
 #include "../weapon/WeaponMelee.h"
@@ -2151,6 +2152,42 @@ bool jkxMultiplayerPlayer::BlockThrownSaber( const idVec3 &point ) {
 	return move != jkx::LS_NONE && static_cast<jkxWeaponSaber *>( weapon )->PlayBladeReaction( move );
 }
 
+static jkxMaglock *ThrownSaberLockJK3( idPlayer &owner, const idVec3 &position, float radius, trace_t &contact ) {
+	idEntity *nearby[ MAX_GENTITIES ];
+	const int count = gameLocal.EntitiesTouchingBounds( &owner, idBounds( position ).Expand( radius ), CONTENTS_CORPSE,
+														nearby, MAX_GENTITIES );
+	jkxMaglock *first = NULL;
+	for ( int i = 0; i < count; ++i ) {
+		idEntity &target = *nearby[ i ];
+		// CheckThrownSaberDamaged requires a living non-client even though
+		// CheckSaberDamage can still strike a depleted lock with a held blade.
+		if ( !target.IsType( jkxMaglock::Type ) || !target.fl.takedamage || target.health <= 0 ||
+			 target.GetInstance( ) != owner.GetInstance( ) ||
+			 ( first && target.entityNumber >= first->entityNumber ) ) {
+			continue;
+		}
+		const idVec3 &origin = target.GetPhysics( )->GetOrigin( );
+		if ( ( origin - position ).Length( ) >= radius ) {
+			continue;
+		}
+		const pvsHandle_t pvs	  = gameLocal.pvs.SetupCurrentPVS( position );
+		const bool		  visible = gameLocal.pvs.InCurrentPVS( pvs, origin );
+		gameLocal.pvs.FreeCurrentPVS( pvs );
+		if ( !visible ) {
+			continue;
+		}
+		trace_t sight;
+		gameLocal.TracePoint( &owner, sight, position, origin, MASK_SHOT_BOUNDINGBOX | CONTENTS_CORPSE, &owner );
+		if ( sight.fraction == 1 || sight.c.entityNum == target.entityNumber ) {
+			// Raven walks entity numbers, not distance order. The first hit
+			// consumes the wound deadline for every remaining candidate.
+			first	= static_cast<jkxMaglock *>( &target );
+			contact = sight;
+		}
+	}
+	return first;
+}
+
 void jkxMultiplayerPlayer::CheckThrownSaberDamage( int touched, float distance ) {
 	jkx::saberFlight_t &flight = predicted.flight;
 	// Raven's saberCheckRadiusDamage uses proximity for the thrown saber.
@@ -2204,6 +2241,33 @@ void jkxMultiplayerPlayer::CheckThrownSaberDamage( int touched, float distance )
 							  gameLocal.time, i, block, target->health );
 		}
 		return;
+	}
+	if ( GetGameTitle( ) != jkx::GAME_JK3 ) {
+		return;
+	}
+	trace_t		hit;
+	jkxMaglock *lock = ThrownSaberLockJK3( *this, flight.position, radius, hit );
+	if ( !lock ) {
+		return;
+	}
+	if ( gameLocal.isClient ) {
+		predictedTurnTime	  = gameLocal.time;
+		predictedTurnPosition = flight.position;
+	} else {
+		saberAttackWound = gameLocal.time + 500;
+	}
+	if ( !flight.returning ) {
+		flight.BeginReturn( gameLocal.time );
+	}
+	if ( gameLocal.isServer ) {
+		idVec3 direction = hit.endpos - lock->GetPhysics( )->GetOrigin( );
+		direction.Normalize( );
+		const idDecl *sparks = declManager->FindType( DECL_EFFECT, "effects/saber_entity_sparks", false );
+		if ( sparks ) {
+			const idVec3 normal = hit.fraction == 1 ? idVec3( 0, 1, 0 ) : hit.c.normal;
+			gameLocal.PlayEffect( sparks, hit.endpos, normal.ToMat3( ), false, vec3_origin, true, false, EC_IMPACT );
+		}
+		lock->Damage( this, this, direction, "damage_saber_brush", 5.0f, INVALID_JOINT );
 	}
 }
 

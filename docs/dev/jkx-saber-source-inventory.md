@@ -4788,3 +4788,9 @@ The old mixed and grazing launches missed the antenna on 5EFBEBBFD651. A prior p
 ### W8 saber precipitation
 
 Raven 85f5846 WP_SaberDamageTrace in Outcast rolls length against 500 outdoors in rain. Academy d71d53e and OpenJK use mean precipitation gravity and WP_SabersDamageTrace suppresses extra effects on secondary broad, sai and claw blades. SubmitBlade calls SaberRainFizz only on a due SP sweep with a prior pose, after player or Jedi liquid handling. Use the actual clipped blade segment and the upward G_PlayEffect orientation. Mixed actors retain their equipment filter. MP has no corresponding roll. Check rain, snow, interior and one-unit blade cases with effects bound during W9.
+
+### W8 Academy arena maglock contact
+
+Academy d71d53e codemp/game/w_saber.c:3887, 4187 and 5595–5649 distinguish held and thrown blades. OpenJK 260c59c2 retains the distinction at 4152, 4533 and 5989–6045. [ArenaMaglock](../../src/game/jkx/weapon/SaberMoveController.cpp "ArenaMaglock") preserves held contact after depletion. The arena path applies ray damage and limb impairment before the wound deadline. Campaign face tests stay separate.
+
+[ThrownSaberLockJK3](../../src/game/jkx/mp/Player.cpp "ThrownSaberLockJK3") checks active locks after player candidates in entity order with radius, PVS and sight checks. A successful throw requests return, deals five points on the server and sets a 500 ms wound deadline. The lock snapshot keeps prediction independent of the receiver. Check repeated held hits and rejection of a second throw after depletion in W9. Projectile shield reflection belongs to weapon response.
