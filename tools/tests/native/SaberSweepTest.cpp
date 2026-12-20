@@ -310,6 +310,19 @@ static_assert( jkx::BodyDragAction( 64.01f ) == jkx::DRAG_RELEASE );
 #include "ClassDamageTest.inl"
 #include "LocationDamageTest.inl"
 #include "LedgeDiveTest.inl"
+#include "../../../src/game/jkx/sp/PlayerPain.h"
+static_assert( jkx::PlayerPainPose( true, true, false, false, true, false, 5, 5 ) );
+static_assert( !jkx::PlayerPainPose( false, true, false, false, true, false, 5, 5 ) );
+static_assert( !jkx::PlayerPainPose( true, true, true, false, true, false, 5, 6 ) );
+static_assert( jkx::PlayerPainPose( false, false, true, true, false, false, 1, 10 ) );
+static_assert( jkx::PlayerPainPose( false, false, true, false, false, true, 0, 0 ) );
+static_assert( !jkx::PlayerPainPose( true, true, true, false, false, false, 99, 0 ) );
+static_assert( !jkx::PlayerPainLock( false, true, 30, false ) && jkx::PlayerPainLock( false, true, 31, false ) );
+static_assert( !jkx::PlayerPainLock( false, false, 11, true ) && jkx::PlayerPainLock( true, false, 11, true ) );
+static_assert( !jkx::PlayerPainLock( true, false, 10, true ) && !jkx::PlayerPainLock( true, false, 31, false ) );
+static_assert( jkx::PlayerPainTier( 24 ) == 0 && jkx::PlayerPainTier( 25 ) == 1 && jkx::PlayerPainTier( 50 ) == 2 &&
+			   jkx::PlayerPainTier( 75 ) == 3 );
+#include "PainPoseTest.inl"
 #include "../../../src/game/jkx/sp/KnockbackPolicy.h"
 static_assert( jkx::KnockbackStrength( 60, jkx::impulseMode_t::DIRECT ) == 120 );
 static_assert( jkx::KnockbackStrength( 4, jkx::impulseMode_t::EXTRA ) == 16 );
@@ -457,7 +470,13 @@ int main( ) {
 	static_assert( jkx::HeldMoveAllowedMP( jkx::LS_JUMPATTACK_DUAL, 6, true ) );
 	static_assert( !jkx::HeldMoveAllowedMP( jkx::LS_JUMPATTACK_DUAL, 6, false ) );
 	static_assert( !jkx::HeldMoveAllowedMP( jkx::LS_JUMPATTACK_DUAL, 3, true ) );
-	static_assert( jkx::SaberTraceDamageJK3MP( jkx::LS_JUMPATTACK_DUAL, 6, 1000, 0, 2000, 0, 0 ) == 90 );
+	// With d_saberSPStyleDamage 0 the common special pass ramps again at peak + 5.
+	static_assert( jkx::SaberTraceDamageJK3MP( jkx::LS_JUMPATTACK_DUAL, 6, 1000, 0, 2000, 0, 0 ) == 95 );
+	static_assert( jkx::SaberTraceDamageJK3MP( jkx::LS_BUTTERFLY_LEFT, 7, 500, 0, 2000, 0, 0 ) == 25 );
+	static_assert( jkx::SaberPowerJK3MP( jkx::LS_JUMPATTACK_DUAL, 6, 399, 1500 ) == 0 );
+	static_assert( jkx::SaberPowerJK3MP( jkx::LS_JUMPATTACK_DUAL, 6, 400, 1500 ) == 3 );
+	static_assert( jkx::SaberPowerJK3MP( jkx::LS_JUMPATTACK_DUAL, 6, 1099, 900 ) == 0 );
+	static_assert( jkx::SaberPowerJK3MP( jkx::LS_JUMPATTACK_DUAL, 6, 1100, 900 ) == 3 );
 	static_assert( jkx::FixMins( 1.0f, 0.0f, 0 ) == jkx::fixMins_t::Expand );
 	static_assert( jkx::FixMins( 0.5f, 1.0f, 201 ) == jkx::fixMins_t::Lift );
 	static_assert( jkx::FixMins( 0.5f, 0.5f, 201 ) == jkx::fixMins_t::Retry );

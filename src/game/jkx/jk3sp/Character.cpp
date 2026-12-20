@@ -76,15 +76,11 @@ void characterSelection_t::Apply( idEntity &actor ) const {
 	args.SetBool( "terrain_foot_placement", !cinematic );
 	const idDict *sounds = gameLocal.FindEntityDefDict( "voice_" + voice, false );
 	if ( sounds ) {
-		const char *keys[][ 2 ] = { { "death", "snd_death" },
-									{ "jump", "snd_jump" },
-									{ "land", "snd_land_soft" },
-									{ "land", "snd_land_hard" },
-									{ "pain25", "snd_pain_low_health" },
-									{ "pain25", "snd_pain_huge" },
-									{ "pain50", "snd_pain_large" },
-									{ "pain75", "snd_pain_medium" },
-									{ "pain100", "snd_pain_small" } };
+		const char *keys[][ 2 ] = { { "death", "snd_death" },		 { "choke", "snd_choke" },
+									{ "jump", "snd_jump" },			 { "land", "snd_land_soft" },
+									{ "land", "snd_land_hard" },	 { "pain25", "snd_pain_low_health" },
+									{ "pain25", "snd_pain_huge" },	 { "pain50", "snd_pain_large" },
+									{ "pain75", "snd_pain_medium" }, { "pain100", "snd_pain_small" } };
 		for ( const char *const( &key )[ 2 ] : keys ) {
 			if ( sounds->FindKey( key[ 0 ] ) ) {
 				args.Set( key[ 1 ], sounds->GetString( key[ 0 ] ) );

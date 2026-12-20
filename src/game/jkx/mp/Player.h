@@ -5,6 +5,7 @@
 #include "Pose.h"
 #include "MovementSpeed.h"
 #include "DeathPose.h"
+#include "Pain.h"
 #include "../jk3mp/Arm.h"
 #include "../jk3mp/Idle.h"
 #include "../jk3mp/PowerDuel.h"
@@ -113,6 +114,9 @@ public:
 	jkxBoltPrediction predictedBolts;
 	void Present( ) override;
 	void SpawnToPoint( const idVec3 &origin, const idAngles &angles ) override;
+	void RecordPainMP( int damage, int armorSave, const char *damageDefName );
+	void DamageFeedbackMP( );
+	bool Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 	void Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 	void SaberClash( const idVec3 &point );
 	void StartFallingToDeath( );
@@ -189,13 +193,11 @@ public:
 		replayTime = -1;
 	}
 
-	int SaberTraceDamage( jkx::saberMoveName_t move, int style, int start, int end, const idVec3 &base,
-						  const idVec3 &tip, const idVec3 &previousBase, const idVec3 &previousTip ) {
-		const int damage =
+	float SaberTraceDamage( jkx::saberMoveName_t move, int style, int start, int end, int power, const idVec3 &base,
+							const idVec3 &tip, const idVec3 &previousBase, const idVec3 &previousTip ) {
+		const float damage =
 			gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP
-				? jkx::InjuredSaberDamageJK3MP( jkx::SaberTraceDamageJK3MP( move, style, gameLocal.time, start, end,
-																			saberAttackWound, saberIdleWound ),
-												BrokenLimbsAtJK3( gameLocal.time ) )
+				? SaberTraceJK3( move, style, gameLocal.time, start, end, power )
 				: jkx::SaberTraceDamage( move, style, gameLocal.time, saberAttackWound, saberIdleWound );
 		if ( gameLocal.isClient && IsLocalClient( ) ) {
 			if ( pendingTraces.Num( ) == pendingTraces.Max( ) ) {
@@ -208,8 +210,10 @@ public:
 											 previousTip,
 											 start,
 											 end,
-											 damage > 5 && !( usercmd.buttons & BUTTON_ATTACK ),
-											 damage };
+											 power,
+											 damage > ( GetGameTitle( ) == jkx::GAME_JK3 ? 1 : 5 ) &&
+												 !( usercmd.buttons & BUTTON_ATTACK ),
+											 int( damage ) };
 			pendingTraces.Append( command );
 		}
 		return damage;
@@ -225,7 +229,8 @@ public:
 			saberBlockTime = jkx::SaberBlockUntil( gameLocal.time, ForceRank( "saber_defense" ) );
 		}
 		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
-			jkx::RecordSaberWoundJK3MP( gameLocal.time, contact, saberIdleWound, saberAttackWound );
+			jkx::RecordSaberWoundJK3MP( gameLocal.time, contact, saberIdleWound, saberAttackWound,
+										jkx::SaberDamageModeJK3MP( ) );
 		} else {
 			saberAttackWound = jkx::SaberWoundUntil( gameLocal.time, contact != jkx::saberContact_t::HIT );
 		}
@@ -236,7 +241,8 @@ public:
 			return false;
 		}
 		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
-			jkx::RecordSaberWoundJK3MP( gameLocal.time, jkx::saberContact_t::CLASH, saberIdleWound, saberAttackWound );
+			jkx::RecordSaberWoundJK3MP( gameLocal.time, jkx::saberContact_t::CLASH, saberIdleWound, saberAttackWound,
+										jkx::SaberDamageModeJK3MP( ) );
 		} else {
 			saberAttackWound = jkx::SaberWoundUntil( gameLocal.time, true );
 		}
@@ -446,11 +452,13 @@ private:
 		idVec3 previousTip;
 		int	   strikeStart;
 		int	   strikeEnd;
+		int	   power;
 		bool   releasedCut;
 		int	   replayDamage = 0;
 		float  bodyFraction = 1.0f;
 	};
 
+	float SaberTraceJK3( jkx::saberMoveName_t move, int style, int time, int start, int end, int power ) const;
 	void ReplaySaberWounds( );
 	int snapshotIdleWound	= 0;
 	int snapshotAttackWound = 0;
@@ -473,8 +481,15 @@ private:
 		EVENT_SPEED_JUMP,
 		EVENT_LOOK_TARGET,
 		EVENT_INITIAL_DEATH_POSE,
-		EVENT_ARM_INJURY
+		EVENT_ARM_INJURY,
+		EVENT_PAIN_MP
 	};
+
+	jkx::damageFeedbackMP_t damageFeedback;
+	jkx::painEventMP_t		painEvent;
+	int						localHealthLoss = 0;
+	bool UsesLocalPainMP( ) const;
+	void PainEventMP( int remaining );
 
 	jkx::lookTargetJK3MP_t lookTarget;
 	jkx::armDamageJK3MP_t  armDamage;

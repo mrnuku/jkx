@@ -36,7 +36,8 @@ public:
 	bool CanGuardHeldBlade( ) const;
 	bool HoldingGuard( ) const;
 	bool PlayParryKnockdown( );
-	int ReactToSaberWound( int damage, int priorDebounce );
+	static int PlayerPain( idPlayer &player, const char *damageDefName, int damage, int priorDebounce );
+	static void PlayerPainEvent( idPlayer &player, int health );
 	bool PlayThrowReaction( const char *clip );
 	bool PlayBladeReaction( jkx::saberMoveName_t move );
 	bool PlayGuard( const char *clip, bool broken );

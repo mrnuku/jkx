@@ -1,5 +1,6 @@
 """Run isolated native loopback sessions on Pit fixtures and staged Academy arenas."""
 import argparse
+import math
 import os
 from pathlib import Path
 import re
@@ -2590,6 +2591,7 @@ def run(args):
                 shutil.move(file, directory / file.name)
         rank = (2 if args.guard == "mutual" or args.bacta else 0) or args.throw_guard or (3 if args.disarm or args.getup else 0) or (2 if args.escape or args.reciprocal else 0) or args.grip or args.lightning or args.expiry or args.recovery or args.mobility or args.trick or args.push or args.pull or (3 if args.lock == "push" else 0)
         server, log = launch(args, "server", dict(net_port=28990, d_predictionForceRank=rank, com_showAsyncStats=1,
+                             d_saberSPStyleDamage=args.saber_damage_mode,
                                           d_rejectFirstForceImpulse=int(args.reject), d_rejectFirstInput=int(args.reject_input or args.reject_saber or args.sentry == "reject"),
                              d_saberBattleLog=int(args.contact or args.idle_blade or bool(args.guard) or bool(args.lock)), net_serverDedicated=1, si_pure=0,
                              si_maxPlayers=4, si_countDown=4, si_mapCycle=arena_name, g_mapRotation=0, g_mapQueue=0, g_mapPick=0,
@@ -4748,11 +4750,19 @@ def run(args):
             hits = [tuple(map(int, hit)) for hit in re.findall(
                 rf"SABER_PLAYER_PASS t=(\d+) attacker=player2 armed=0 incoming=(\d+) move=(\d+) style={style} trace=(\d+)", data)]
             attacker = (OUT / "client2/jkx/logs/prediction.log").read_text(errors="replace")
+            swept = args.academy_contact and args.saber_damage_mode != 0
+            if args.academy_contact and args.idle_blade and args.saber_damage_mode == 1:
+                if (not health or not observed or min(health) < 100 or min(observed) < 100
+                        or "JKX_REMOTE slot=1 " not in remote or "SABER_PLAYER_PASS " in data
+                        or "attacker:player2 " in data):
+                    raise RuntimeError(f"Expected no ready-blade damage in Academy mode one {hits}")
+                print("Academy mode one ready blade remained harmless")
+                return
             if (not health or not observed or not hits or min(observed) != min(health)
                     or "SABER_PLAYER_PASS " in remote or "SABER_PLAYER_PASS " in attacker):
                 raise RuntimeError(f"Missing or client-generated damage {hits}")
             if args.protected_contact:
-                if not any(damage > 5 for _, damage, _, _ in hits) or set(health) != {100} or set(observed) != {100}:
+                if not any(damage > (1 if args.academy_contact else 5) for _, damage, _, _ in hits) or set(health) != {100} or set(observed) != {100}:
                     raise RuntimeError(f"Expected protected contact, got {hits} at {set(health)} and {set(observed)}")
                 print("Protected saber contacts", hits, "server and client health 100")
                 return
@@ -4774,23 +4784,41 @@ def run(args):
             expected = [health[0]]
             idle_damage, idle_delay = (1, 350) if args.academy_contact else (5, 200)
             last_hit = last_idle = -1000
+            totals = {}
+            if swept:
+                for t, rate, length, fraction, raw, amount in re.findall(
+                        r"JKX_SABER_RAY t=(\d+) attacker=player2 target=player1 rate=([\d.]+) length=([\d.]+) "
+                        r"fraction=([\d.]+) trace=(\d+) damage=(\d+)", data):
+                    value = float(rate) * float(length) * (1 - float(fraction)) * 0.1 * 0.33
+                    if float(rate) == 1:
+                        value = 1
+                    if not math.ceil(value - 1e-5) <= int(raw) <= math.ceil(value + 1e-5):
+                        raise RuntimeError(f"Incorrect Academy ray at {t} expected {value}, got {raw}")
+                    if int(amount) != int(raw) * 3 // 2:
+                        raise RuntimeError(f"Incorrect unarmed defender scaling at {t}: {raw} to {amount}")
+                    totals[int(t)] = totals.get(int(t), 0) + int(amount)
             strikes = {tuple(map(int, row)) for row in re.findall(
                 rf"JKX_CUT slot=1 frame=\d+ move=(\d+) start=(\d+) end=(\d+) phase=2 style={style} ", data)}
             for time_ms, damage, move, trace in hits:
-                if args.paired_contact and damage != idle_damage:
+                if swept:
+                    if totals.get(time_ms) != damage:
+                        raise RuntimeError(f"Incorrect Academy sweep {totals} vs {hits}")
+                elif args.paired_contact and damage != idle_damage:
                     start, end = next((a, b) for m, a, b in strikes if m == move and a <= time_ms <= b)
                     ramp = max(2, 140 * min(time_ms - start, end - time_ms) // (end - start))
-                    if abs(damage - ramp) > 1 or damage != trace:
+                    if abs(trace - ramp) > 1 or damage != trace * 3 // 2:
                         raise RuntimeError(f"Incorrect paired ramp {ramp} for {hits}")
-                elif damage != trace or damage not in (idle_damage, 60):
+                elif damage != (trace * 3 // 2 if args.academy_contact else trace) or trace not in (idle_damage, 60):
                     raise RuntimeError(f"Incorrect medium damage {hits}")
-                if damage == idle_damage:
+                if trace == idle_damage:
                     if time_ms <= last_idle + idle_delay:
                         raise RuntimeError(f"Idle deadline {hits}")
                     last_idle = time_ms
-                elif time_ms <= last_hit + 100:
+                elif not swept and time_ms <= last_hit + 100:
                     raise RuntimeError(f"Attack deadline {hits}")
                 last_hit = time_ms
+                if args.academy_contact:
+                    last_idle = time_ms
                 expected.append(expected[-1] - damage)
             changes = [hp for i, hp in enumerate(health) if not i or hp != health[i - 1]]
             if not args.academy_contact and changes[:len(expected)] != expected:
@@ -4838,6 +4866,8 @@ if __name__ == "__main__":
     scenario.add_argument("--guard", choices=("held", "release", "approach", "mutual"))
     parser.add_argument("--paired-contact", choices=("dual", "staff"))
     parser.add_argument("--academy-contact", action="store_true", help="Run the Pit contact fixture with Academy FFA gear")
+    parser.add_argument("--saber-damage-mode", type=int, choices=(0, 1, 2), default=1,
+                        help="Academy saber damage policy, timed ramp (0), swept (1), swept plus idle (2)")
     scenario.add_argument("--contact", action="store_true")
     parser.add_argument("--protected-contact", action="store_true",
                         help="Check server and client health under spawn protection in Outcast contact")

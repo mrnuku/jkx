@@ -2924,8 +2924,11 @@ void idEntity::StopSound( const s_channelType channel, bool broadcast ) {
 		return;
 	}
 
-	if ( gameLocal.isServer && !broadcast && gameLocal.isMultiplayer &&
-		!gameLocal.inFrameCommandPresentation && IsType( idAI::GetClassType() ) ) {
+	if ( ( channel == SND_CHANNEL_VOICE || channel == SND_CHANNEL_ANY ) && spawnArgs.FindKey( "voiceTaskUntil" ) ) {
+		spawnArgs.Delete( "voiceTaskUntil" );
+	}
+	if ( gameLocal.isServer && !broadcast && gameLocal.isMultiplayer && !gameLocal.inFrameCommandPresentation &&
+		 IsType( idAI::GetClassType( ) ) ) {
 		broadcast = static_cast< idAI * >( this )->HordeShouldBroadcastStopSound( channel );
 	}
 
@@ -6347,6 +6350,10 @@ void idEntity::Event_StartSoundShader( const char *soundName, int channel ) {
 	const s_channelType soundChannel = static_cast<s_channelType>( channel );
 	int					length		 = 0;
 	StartSoundShader( shader, soundChannel, convertedVoice ? SSF_IS_VO | SSF_NO_OCCLUSION : 0, false, &length );
+	// The translated voice task owns this channel until its actual sample ends.
+	if ( convertedVoice && IsType( idPlayer::Type ) ) {
+		spawnArgs.SetInt( "voiceTaskUntil", gameLocal.time + Max( 0, length ) );
+	}
 
 	// An implicit converted shader represents Raven's ordinary CHAN_VOICE.
 	// Raven's mixer gives it 256 * 3 full-volume units, then falls off over

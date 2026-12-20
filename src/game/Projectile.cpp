@@ -1398,11 +1398,16 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 				}
 			}	
 // RAVEN END
-			if ( jk2::UsesBlasterImpact( this ) && ent->IsType( idActor::Type ) ) {
-				static_cast<jkxBoltProjectile *>( this )->LocateBlasterImpact( *static_cast<idActor *>( ent ),
-																			   collision, dir );
+			jkxBoltProjectile *bolt = jk2::UsesBlasterImpact( this ) && ent->IsType( idActor::Type )
+										  ? static_cast<jkxBoltProjectile *>( this )
+										  : NULL;
+			if ( bolt ) {
+				bolt->LocateBlasterImpact( *static_cast<idActor *>( ent ), collision, dir );
 			}
 			jkx::DamageAtContactMP( *ent, this, owner, dir, damageDefName, damagePower, hitJoint, collision.endpos );
+			if ( bolt ) {
+				bolt->ClearImpactRegion( );
+			}
 			if ( deferDeathImpulse && ent->health <= 0 && impactDamageDef && !actorImpulse ) {
 				ent->ApplyImpulse( this, collision.c.id, collision.endpos, dir, impactDamageDef );
 			}

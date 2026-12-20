@@ -329,6 +329,7 @@ static_assert( jkx::ClientSoundChange( jkx::clientSound_t::FRY, jkx::clientSound
 #include "src/game/jkx/mp/ForceLoadout.h"
 #include "src/game/jkx/mp/Armor.h"
 #include "src/game/jkx/mp/Damage.h"
+#include "src/game/jkx/mp/Pain.h"
 #include "src/game/jkx/mp/TeamForce.h"
 #include "src/game/jkx/mp/Use.h"
 
@@ -1402,6 +1403,39 @@ static constexpr bool ArmDamageJK3MP( ) {
 }
 
 static_assert( ArmDamageJK3MP( ) );
+
+static constexpr bool PainFeedbackMP( ) {
+	jkx::painEventMP_t client;
+	if ( client.Accept( 499 ) || !client.Accept( 500 ) || !client.direction || client.Accept( 999 ) ||
+		 !client.Accept( 1000 ) || client.direction ) {
+		return false;
+	}
+	jkx::damageFeedbackMP_t server;
+	server.Add( 0, 9, 600, false );
+	if ( server.Feedback( 600, true, false ) || server.count != 9 ) {
+		return false;
+	}
+	server.Add( 1, 0, 616, false );
+	if ( !server.Feedback( 616, true, false ) || server.count || server.debounce != 1316 ) {
+		return false;
+	}
+	server.Add( 20, 0, 1316, false );
+	if ( server.Feedback( 1316, true, false ) || server.count ) {
+		return false;
+	}
+	server.Add( 1, 0, 1317, false );
+	if ( !server.Feedback( 1317, false, false ) || server.twitch.direction ) {
+		return false;
+	}
+	server.Add( 10, 0, 2200, true );
+	return !server.Feedback( 2200, true, false ) && !server.count && server.debounce == 2400;
+}
+
+static_assert( PainFeedbackMP( ) );
+static_assert( jkx::PainBandMP( 24 ) == 25 && jkx::PainBandMP( 25 ) == 50 && jkx::PainBandMP( 49 ) == 50 );
+static_assert( jkx::PainBandMP( 50 ) == 75 && jkx::PainBandMP( 74 ) == 75 && jkx::PainBandMP( 75 ) == 100 );
+static_assert( !jkx::LocalPainMP( true, false, true ) && jkx::LocalPainMP( true, true, true ) );
+static_assert( jkx::LocalPainMP( false, false, true ) && !jkx::LocalPainMP( false, true, false ) );
 static_assert( jkx::DamageImpulseMP( false, 245, false, true, 0.0f ).amount == 200 );
 static_assert( jkx::DamageImpulseMP( false, 35, false, true, 0.0f ).scale == 1.0f );
 static_assert( jkx::DamageImpulseMP( true, 80, false, false, 0.0f ).lock );
@@ -4000,9 +4034,20 @@ static_assert( jkx::SaberTraceDamageJK3MP( jkx::LS_A_T2B, 7, 399, 100, 400, 0, 3
 static_assert( jkx::SaberTraceDamageJK3MP( jkx::LS_A_BACK, 6, 250, 100, 400, 0, 350 ) == 90 );
 static_assert( jkx::SaberTraceDamageJK3MP( jkx::LS_A_T2B, 3, 250, 100, 400, 0, 350 ) == 120 );
 static_assert( jkx::SaberTraceDamageJK3MP( jkx::LS_A_T2B, 3, 175, 100, 400, 0, 350 ) == 60 );
-static_assert( jkx::SaberBodyDamageJK3MP( jkx::LS_A_T2B, 35, true ) == 24 );
-static_assert( jkx::SaberBodyDamageJK3MP( jkx::LS_A_T2B, 60, true ) == 30 );
-static_assert( jkx::SaberBodyDamageJK3MP( jkx::LS_A_T2B, 60, false ) == 60 );
+static_assert( jkx::SaberBodyDamageJK3MP( jkx::LS_A_T2B, 35, true, false, 0 ) == 24 );
+static_assert( jkx::SaberBodyDamageJK3MP( jkx::LS_A_T2B, 60, true, false, 0 ) == 30 );
+static_assert( jkx::SaberBodyDamageJK3MP( jkx::LS_A_T2B, 60, false, false, 0 ) == 90 );
+static_assert( jkx::SaberBodyDamageJK3MP( jkx::LS_A_T2B, 60, true, true, 0 ) == 60 );
+static_assert( jkx::SaberBodyDamageJK3MP( jkx::LS_A_T2B, 10, true, false, 1 ) == 10 );
+static_assert( jkx::SaberBodyDamageJK3MP( jkx::LS_A_T2B, 3, false, false, 1 ) == 4 );
+static_assert( jkx::SaberPowerJK3MP( jkx::LS_A_FLIP_SLASH, 2, 600, 1000 ) == 0 );
+static_assert( jkx::SaberPowerJK3MP( jkx::LS_A_FLIP_SLASH, 2, 600, 1001 ) == 3 );
+static_assert( jkx::SaberRateJK3MP( jkx::LS_A_T2B, 1, 2, true, 10, 0, 0 ) == 5.0f );
+static_assert( jkx::SaberRateJK3MP( jkx::LS_A_T2B, 1, 2, false, 10, 0, 0 ) == 10.0f );
+static_assert( jkx::SaberRateJK3MP( jkx::LS_READY, 1, 0, false, 10, 0, 0 ) == 0.0f );
+static_assert( jkx::SaberRateJK3MP( jkx::LS_READY, 2, 0, false, 10, 0, 0 ) == 1.0f );
+static_assert( jkx::SaberRateJK3MP( jkx::LS_R_T2B, 1, 0, false, 10, 0, 0 ) == 1.0f );
+static_assert( jkx::SaberRayDamageJK3MP( 10.0f, 20.0f, 0.5f ) == jkx::SaberRayDamageJK3MP( 5.0f, 20.0f, 1.0f ) );
 
 static_assert( jkx::SaberTraceDamageJK3MP( jkx::LS_A_FLIP_STAB, 2, 250, 100, 400, 0, 0 ) == 85 );
 static_assert( jkx::SaberTraceDamageJK3MP( jkx::LS_A_FLIP_STAB, 2, 280, 100, 400, 0, 0 ) == 2 );
@@ -4011,11 +4056,15 @@ static_assert( jkx::SaberTraceDamageJK3MP( jkx::LS_A_LUNGE, 1, 280, 100, 400, 0,
 constexpr bool AcademyWoundRecovery( ) {
 	int idle   = 0;
 	int attack = 0;
-	jkx::RecordSaberWoundJK3MP( 50, jkx::saberContact_t::MISS, idle, attack );
+	jkx::RecordSaberWoundJK3MP( 50, jkx::saberContact_t::MISS, idle, attack, 0 );
 	if ( idle || attack ) {
 		return false;
 	}
-	jkx::RecordSaberWoundJK3MP( 100, jkx::saberContact_t::HIT, idle, attack );
+	jkx::RecordSaberWoundJK3MP( 100, jkx::saberContact_t::HIT, idle, attack, 1 );
+	if ( idle != 450 || attack != 0 ) {
+		return false;
+	}
+	jkx::RecordSaberWoundJK3MP( 100, jkx::saberContact_t::HIT, idle, attack, 0 );
 	return idle == 450 && attack == 200 &&
 		   !jkx::SaberTraceDamageJK3MP( jkx::LS_A_T2B, 2, 200, 100, 400, attack, idle ) &&
 		   jkx::SaberTraceDamageJK3MP( jkx::LS_A_T2B, 2, 201, 100, 400, attack, idle ) == 60;

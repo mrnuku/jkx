@@ -15,6 +15,7 @@
 #include "jkx/sp/Damage.h"
 #include "jkx/sp/Knockback.h"
 #include "jkx/combat/LedgeDive.h"
+#include "jkx/combat/Pain.h"
 #include "Target.h"
 #include "jkx/force/Powers.h"
 #include "jkx/weapon/ForcePresentation.h"
@@ -3567,7 +3568,10 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 			}
 		} else {
 			painType = damageDef->GetString ( "pain" );
-			Pain( inflictor, attacker, damage, dir, location );
+			if ( Pain( inflictor, attacker, damage, dir, location ) && campaignNPC ) {
+				jkx::ChoosePainAnimation( *this, painAnim, damageDefName,
+										  jkx::PainLocation( *this, inflictor, location ) );
+			}
 		}
 	} else {
 		// don't accumulate knockback
@@ -3770,7 +3774,9 @@ bool idActor::Pain( idEntity *inflictor, idEntity *attacker, int damage, const i
 	// don't play pain sounds more than necessary
 	pain_debounce_time = gameLocal.time + pain_delay;
 
-	PlayPainSound( damage );
+	if ( gameLocal.isMultiplayer || GetGameTitle( ) == jkx::TITLE_UNSET || !IsType( idPlayer::Type ) ) {
+		PlayPainSound( damage );
+	}
 
 	if ( disablePain || ( gameLocal.time < painTime ) ) {
 		// don't play a pain anim

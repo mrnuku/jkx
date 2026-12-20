@@ -116,7 +116,7 @@ void jkxJedi::ScepterDamageJK3( bool slam ) {
 			victim->GetPhysics( )->SetLinearVelocity( -socket[ 0 ] *
 													  ( 50.0f + gameLocal.random.RandomFloat( ) * 30.0f ) );
 			if ( !JediRandomInt( 3 ) ) {
-				StaffKnockdown( *static_cast<idActor *>( victim ), -socket[ 0 ] );
+				StaffKnockdown( *static_cast<idActor *>( victim ), -socket[ 0 ], false, 300.0f, this );
 			}
 		}
 		return;
@@ -145,7 +145,7 @@ void jkxJedi::ScepterDamageJK3( bool slam ) {
 		const bool knock = distance < 150 || victim->GetPhysics( )->HasGroundContacts( );
 		victim->GetPhysics( )->SetLinearVelocity( dir * strength );
 		if ( knock && victim->health > 0 ) {
-			StaffKnockdown( *static_cast<idActor *>( victim ), dir );
+			StaffKnockdown( *static_cast<idActor *>( victim ), dir, false, 300.0f, this );
 		}
 	}
 }

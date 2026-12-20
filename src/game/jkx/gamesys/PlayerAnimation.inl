@@ -194,6 +194,7 @@ const char *idPlayer::UpdateForcePose( bool handsFree ) {
 	const char		  *active	 = spawnArgs.GetString( "force_pose_active" );
 	const bool		   ownsTorso = !idStr::Cmp( active, torsoPose->AnimFullName( ) );
 	const bool		   blocked	 = torsoAnim.Disabled( ) || spawnArgs.GetBool( "script_player_locked" ) ||
+								   gameLocal.time < spawnArgs.GetInt( "saberPainUntil" ) ||
 								   gameLocal.time < spawnArgs.GetInt( "sonicPainUntil" ) ||
 								   gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ||
 								   gameLocal.time < spawnArgs.GetInt( "gripTorsoUntil" );
@@ -547,6 +548,7 @@ void idPlayer::UpdateAnimState( ) {
 		const bool busy = leaning || !script.Done( ) || firing || legTransition || usePose || gameLocal.inCinematic ||
 						  gameLocal.GetCamera( ) || privateCameraView || IsInVehicle( ) || spectating ||
 						  legsAnim.Disabled( ) || torsoAnim.Disabled( ) ||
+						  gameLocal.time < spawnArgs.GetInt( "saberPainUntil" ) ||
 						  gameLocal.time < spawnArgs.GetInt( "sonicPainUntil" ) ||
 						  gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ||
 						  gameLocal.time < spawnArgs.GetInt( "gripTorsoUntil" ) ||
@@ -617,6 +619,10 @@ void idPlayer::UpdateAnimState( ) {
 				}
 				spawnArgs.Delete( "saberThrowLegEnd" );
 			}
+		}
+		if ( !networkPlayer && gameLocal.time < spawnArgs.GetInt( "saberPainUntil" ) &&
+			 !idStr::Icmpn( animator.CurrentAnim( channel )->AnimFullName( ), "BOTH_PAIN", 9 ) ) {
+			continue;
 		}
 		if ( gameLocal.time < spawnArgs.GetInt( "sonicPainUntil" ) &&
 			 !idStr::Icmpn( animator.CurrentAnim( channel )->AnimFullName( ), "BOTH_SONICPAIN_", 15 ) ) {

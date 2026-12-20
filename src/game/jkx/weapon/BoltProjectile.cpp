@@ -240,7 +240,7 @@ void jkxBoltProjectile::Launch( const idVec3 &start, const idVec3 &direction, co
 }
 
 void jkxBoltProjectile::LocateBlasterImpact( idActor &actor, const trace_t &collision, const idVec3 &direction ) {
-	impactQuarters = -1;
+	ClearImpactRegion( );
 	if ( actor.GetModelDefHandle( ) < 0 || actor.GetAnimator( )->GetJointHandle( "cranium" ) == INVALID_JOINT ||
 		 collision.c.id >= 0 ) {
 		return;
@@ -253,12 +253,12 @@ void jkxBoltProjectile::LocateBlasterImpact( idActor &actor, const trace_t &coll
 		 !hit.surfaceName ) {
 		return;
 	}
-	impactQuarters = jkx::HumanoidHitWeight( actor, hit.surfaceName, hit.point, false ).damageQuarters;
+	impactRegion = jkx::HumanoidHitWeight( actor, hit.surfaceName, hit.point, false ).location;
 }
 
 int jkxBoltProjectile::BlasterDamage( int damage, const idAnimator &animator, int joint ) const {
-	if ( impactQuarters >= 0 ) {
-		return ( damage * impactQuarters + 3 ) / 4;
+	if ( impactRegion >= 0 ) {
+		return ( damage * jkx::HitWeight( ImpactRegion( ) ).damageQuarters + 3 ) / 4;
 	}
 	// Older converted meshes retain joint weights but have no authored surface names.
 	const idDeclModelDef *model = animator.ModelDef( );

@@ -6141,7 +6141,16 @@ TIME_THIS_SCOPE("idGameLocal::RunFrame - gameDebug.BeginFrame()");
 
 		// do multiplayer related stuff
 		if ( isMultiplayer ) {
-			mpGame.Run();
+			// Raven batches health and armor loss once per player at the end of the frame.
+			if ( isServer ) {
+				for ( int i = 0; i < numClients; ++i ) {
+					idPlayer *player = GetClientByNum( i );
+					if ( player && player->IsType( jkxMultiplayerPlayer::Type ) ) {
+						static_cast<jkxMultiplayerPlayer *>( player )->DamageFeedbackMP( );
+					}
+				}
+			}
+			mpGame.Run( );
 			CheckAutoExecAfterMapLoad();
 		}
 

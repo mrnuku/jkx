@@ -56,7 +56,7 @@ The SP overlap review uses live clangd ranges at `bcf6d40f1` on 2026-12-18. Each
 
 - Both jump paths can commit a wall pose and tangent facing. Academy checks `CheckJumpJK3` first. The separate slow-fall comparison has Academy scope. The shared write does not establish a multiplayer gravity cutoff.
 - The player heal tick handles reserve exhaustion in both campaigns. Academy selects its own award amount. Speed activation shares a deadline path with an Academy-only cancellation branch.
-- The wound reaction in `ReactToSaberWound` rejects MP. By contrast, the blade trace and damage application reach the same cut-plane and location accumulation helpers after opponent filtering in both modes.
+- The wound reaction in `PlayerPain` rejects MP. By contrast, the blade trace and damage application reach the same cut-plane and location accumulation helpers after opponent filtering in both modes.
 
 ## Campaign services
 
