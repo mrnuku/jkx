@@ -1971,6 +1971,26 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( actorMap, "\"noClient\"" ) == NULL,
 		   "Flagless Base trigger must accept players and NPCs and retain one-shot dispatch" );
 
+	const char			  ambientText[] = "{ classname worldspawn } { classname trigger_once soundSet forest }";
+	idList<unsigned char> ambientBytes	= EntityFixture( ambientText, sizeof( ambientText ) );
+	bspView_t			  ambientBsp;
+	entityView_t		  ambientEntities;
+	Check( ambientBsp.Open( ambientBytes.Ptr( ), ambientBytes.Num( ) ) && ambientEntities.Open( ambientBsp ),
+		   "ambient switch entities" );
+	const entityView_t *priorEntities = settings.entities;
+	settings.entities				  = &ambientEntities;
+	actorTrigger.sourceEntity		  = 1;
+	actorTrigger.relayTarget[ 0 ]	  = '\0';
+	testFile_t ambientOutput;
+	Check( WriteCollisionMap( bsp, 0, ambientOutput, settings, report ), "ambient trigger map export" );
+	ambientOutput.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( ambientOutput.bytes.Ptr( ) ), "\"source_soundset\" \"forest\"" ) !=
+			   NULL,
+		   "trigger lost global ambient switch" );
+	settings.entities		  = priorEntities;
+	actorTrigger.sourceEntity = 41;
+	memcpy( actorTrigger.relayTarget, "cinematic2_spawner", sizeof( "cinematic2_spawner" ) );
+
 	actorTrigger.triggerFlags	  = 2048;
 	actorTrigger.wait			  = 2;
 	actorTrigger.delay			  = 0.25f;

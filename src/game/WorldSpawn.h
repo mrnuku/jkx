@@ -1,6 +1,7 @@
 
 #ifndef __GAME_WORLDSPAWN_H__
 #define __GAME_WORLDSPAWN_H__
+#include "jkx/entity/AmbientSet.h"
 #include "jkx/entity/Outside.h"
 
 class jkxWeather;
@@ -14,8 +15,11 @@ class jkxWeather;
 */
 
 class idWorldspawn : public idEntity {
+	friend class jkxAmbientSet;
+
 public:
 	CLASS_PROTOTYPE( idWorldspawn );
+	jkxAmbientSet ambientSet;
 	jkxOutside	outside;
 	jkxWeather *weather			   = NULL;
 	bool		weatherInitialized = false;
@@ -25,19 +29,24 @@ public:
 	void Spawn( void );
 
 	enum {
-		EVENT_SHADER_REMAP = idEntity::EVENT_MAXEVENTS
+		EVENT_SHADER_REMAP = idEntity::EVENT_MAXEVENTS,
+		EVENT_AMBIENT_SET
 	};
 
-					bool ClientReceiveEvent( int event, int time, const idBitMsg &msg ) override;
+	void SetAmbientSet( const char *name );
+	void SendAmbientSet( const idMessageSender &sender ) const;
+	void ReceiveAmbientSet( const idBitMsg &msg );
 
-					void Save( idSaveGame *savefile ) const;
-					void Restore( idRestoreGame *savefile );
+	bool ClientReceiveEvent( int event, int time, const idBitMsg &msg ) override;
 
-				private:
-					void StartStorms( );
-					void Event_RainThink( int source, int count );
-					void Event_StartScore( );
-					void Event_Remove( void );
+	void Save( idSaveGame *savefile ) const;
+	void Restore( idRestoreGame *savefile );
+
+private:
+	void StartStorms( );
+	void Event_RainThink( int source, int count );
+	void Event_StartScore( );
+	void Event_Remove( void );
 };
 
 #endif /* !__GAME_WORLDSPAWN_H__ */

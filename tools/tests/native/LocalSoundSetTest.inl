@@ -1,4 +1,5 @@
 #include "src/game/jkx/entity/LocalSoundSet.h"
+#include "src/game/jkx/entity/AmbientSetPolicy.h"
 
 namespace {
 
@@ -15,6 +16,23 @@ struct localSetDraw_t {
 		return high ? upper : low;
 	}
 };
+
+constexpr bool AmbientFrameChecks( ) {
+	for ( int elapsed = -1; elapsed <= 1001; ++elapsed ) {
+		if ( jkx::AmbientFadeVolume( elapsed, false ) + jkx::AmbientFadeVolume( elapsed, true ) != 255 ) {
+			return false;
+		}
+	}
+	jkx::localSoundSet_t set;
+	set.count						   = 3;
+	localSetDraw_t				 upper = { true };
+	const jkx::localSoundFrame_t due   = jkx::PlayAmbientSet( set, 127, 25030, 30, upper );
+	return jkx::AmbientFadeVolume( 0, false ) == 0 && jkx::AmbientFadeVolume( 500, true ) == 128 &&
+		   jkx::AmbientFadeVolume( 1000, true ) == 0 && due.wave == 2 && due.waveVolume == 127 &&
+		   due.loopVolume == 127 && due.lastTime == 25030 && upper.calls == 3;
+}
+
+static_assert( AmbientFrameChecks( ) );
 
 constexpr bool LocalSetFrameChecks( ) {
 	jkx::localSoundSet_t		 set;

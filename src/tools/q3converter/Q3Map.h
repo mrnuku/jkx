@@ -395,7 +395,7 @@ class brushSiblingIndex_t;
 
 struct mapVolumeCue_t {
 	int			sourceEntity;
-	const char *key;
+	idStr		key;
 	char		shader[ 256 ];
 };
 

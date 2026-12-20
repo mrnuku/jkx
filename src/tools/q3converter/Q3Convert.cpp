@@ -1566,7 +1566,20 @@ static bool ExportJK2SceneCaptions( assetSet_t &assets, const char *sourceBsp, c
 									const idList<icarusSoundEntry_t> &sounds, idStrList &owned );
 static bool PublishGeneratedFile( const idStr &output, const void *data, int length );
 
+// AS_ParseFile registers each bank in this order in one name table.
+enum class ambientBank_t {
+	GENERAL,
+	LOCAL,
+	BMODEL
+};
+
+static bool HasAmbientSet( const entityView_t &entities, int i ) {
+	const entityString_t *name = entities.Find( i, "soundSet" );
+	return name && name->length;
+}
+
 struct localSoundSet_t {
+	ambientBank_t bank = ambientBank_t::LOCAL;
 	idStr	  name;
 	idStr	  loop;
 	idStrList oneShots;
@@ -1579,12 +1592,14 @@ struct localSoundSet_t {
 	bool	  exported		= false;
 };
 
-static bool ReadLocalSoundSets( assetSet_t &assets, idList<localSoundSet_t> &sets ) {
+static bool ReadAmbientSoundSets( assetSet_t &assets, idList<localSoundSet_t> &sets, bool localOnly, uint64_t &work ) {
 	assetReference_t	  source;
 	idList<unsigned char> bytes;
-	if ( !assets.Find( "sound/sound.txt", source ) || !assets.Read( source, bytes, 1024u * 1024u ) || !bytes.Num( ) ) {
+	if ( !assets.Find( "sound/sound.txt", source ) || !assets.Read( source, bytes, 1024u * 1024u ) || !bytes.Num( ) ||
+		 uint64_t( bytes.Num( ) ) > work ) {
 		return false;
 	}
+	work -= uint64_t( bytes.Num( ) );
 	bytes.Append( 0 );
 	idLexer lexer( LEXFL_ALLOWPATHNAMES | LEXFL_NOFATALERRORS );
 	if ( !lexer.LoadMemory( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ) - 1, source.name ) ) {
@@ -1593,9 +1608,11 @@ static bool ReadLocalSoundSets( assetSet_t &assets, idList<localSoundSet_t> &set
 	localSoundSet_t *set = NULL;
 	idToken			 key;
 	while ( lexer.ReadToken( &key ) ) {
-		if ( key.Icmp( "generalSet" ) == 0 || key.Icmp( "bmodelSet" ) == 0 ) {
+		const bool general = !key.Icmp( "generalSet" );
+		const bool bmodel  = !key.Icmp( "bmodelSet" );
+		if ( localOnly && ( general || bmodel ) ) {
 			set = NULL;
-		} else if ( key.Icmp( "localSet" ) == 0 ) {
+		} else if ( general || bmodel || !key.Icmp( "localSet" ) ) {
 			idToken name;
 			if ( sets.Num( ) >= 512 || !lexer.ReadTokenOnLine( &name ) ||
 				 !idGameDirPolicy::IsPortableSegment( name ) ) {
@@ -1603,8 +1620,12 @@ static bool ReadLocalSoundSets( assetSet_t &assets, idList<localSoundSet_t> &set
 			}
 			set		  = &sets.Alloc( );
 			set->name = name;
+			set->bank = general ? ambientBank_t::GENERAL : bmodel ? ambientBank_t::BMODEL : ambientBank_t::LOCAL;
 		} else if ( set != NULL ) {
-			if ( key.Icmp( "subWaves" ) == 0 || key.Icmp( "loopedWave" ) == 0 ) {
+			if ( !localOnly && key == ";" ) {
+				set = NULL;
+			} else if ( !key.Icmp( "subWaves" ) ||
+						( set->bank != ambientBank_t::BMODEL && !key.Icmp( "loopedWave" ) ) ) {
 				idToken sample;
 				if ( !lexer.ReadTokenOnLine( &sample ) ) {
 					return false;
@@ -1615,20 +1636,26 @@ static bool ReadLocalSoundSets( assetSet_t &assets, idList<localSoundSet_t> &set
 					const idStr directory = idStr( "sound/" ) + sample + "/";
 					while ( lexer.ReadTokenOnLine( &sample ) && sample != ";" ) {
 						if ( set->oneShots.Num( ) >= 8 ) {
-							common->Warning( "jkxQ3Convert: excess local waves on %s", set->name.c_str( ) );
+							common->Warning( "jkxQ3Convert: excess ambient waves on %s", set->name.c_str( ) );
 							break;
 						}
 						set->oneShots.Append( directory + sample );
 					}
 				}
-			} else if ( key.Icmp( "radius" ) == 0 ) {
+			} else if ( set->bank == ambientBank_t::LOCAL && key.Icmp( "radius" ) == 0 ) {
 				set->radius = lexer.ParseInt( );
-			} else if ( key.Icmp( "timeBetweenWaves" ) == 0 ) {
+			} else if ( set->bank != ambientBank_t::BMODEL && !key.Icmp( "timeBetweenWaves" ) ) {
 				set->minimumWait = lexer.ParseInt( );
 				set->maximumWait = lexer.ParseInt( );
-			} else if ( key.Icmp( "volRange" ) == 0 ) {
+				if ( set->minimumWait > set->maximumWait ) {
+					SwapValues( set->minimumWait, set->maximumWait );
+				}
+			} else if ( set->bank != ambientBank_t::BMODEL && !key.Icmp( "volRange" ) ) {
 				set->minimumVolume = lexer.ParseInt( );
 				set->maximumVolume = lexer.ParseInt( );
+				if ( set->minimumVolume > set->maximumVolume ) {
+					SwapValues( set->minimumVolume, set->maximumVolume );
+				}
 			}
 		}
 		lexer.SkipRestOfLine( );
@@ -1696,7 +1723,7 @@ static bool ExportLocalAmbience( const bspView_t &bsp, assetSet_t &assets, const
 			continue;
 		}
 		if ( !loadedSets ) {
-			if ( !ReadLocalSoundSets( assets, sets ) ) {
+			if ( !ReadAmbientSoundSets( assets, sets, true, work ) ) {
 				common->Warning( "jkxQ3Convert: cannot read retail local ambient sound sets" );
 				return false;
 			}
@@ -6988,10 +7015,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 					 !entities.Scalar( index, "speed", runner.triggerExitDelay, found ) ||
 					 runner.triggerExitDelay < 0 || runner.triggerExitDelay > 600 ) ) ||
 				 !RunnerText( entities, index, "noise", noise, sizeof( noise ) ) ||
-				 entities.Find( index, "soundSet" ) != NULL || entities.Find( index, "team" ) != NULL ||
-				 runner.origin[ 0 ] != 0 || runner.origin[ 1 ] != 0 || runner.origin[ 2 ] != 0 ||
+				 entities.Find( index, "team" ) != NULL || runner.origin[ 0 ] != 0 || runner.origin[ 1 ] != 0 ||
+				 runner.origin[ 2 ] != 0 ||
 				 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
-				 ( runner.relayTarget[ 0 ] == '\0' && callback[ 0 ] == '\0' && noise[ 0 ] == '\0' ) ||
+				 ( runner.relayTarget[ 0 ] == '\0' && callback[ 0 ] == '\0' && noise[ 0 ] == '\0' &&
+				   !HasAmbientSet( entities, index ) ) ||
 				 !entities.Scalar( index, "random", runner.triggerRandom, found ) || runner.triggerRandom < 0 ||
 				 ( runner.triggerRandom > 0 && runner.triggerRandom >= runner.wait ) ||
 				 !entities.Scalar( index, "angle", runner.triggerYaw, found ) ||
@@ -11050,7 +11078,8 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			} else if ( trigger ) {
 				if ( flags < 0 || flags > 65535 || flags != int( flags ) ||
 					 ( int( flags ) & ~( 1 | 2 | 4 | 16 | 128 | 2048 ) ) ||
-					 ( !runner.relayTarget[ 0 ] && !( multiplayer && HasShaderRemap( entities, i ) ) ) ) {
+					 ( !runner.relayTarget[ 0 ] && !HasAmbientSet( entities, i ) &&
+					   !( multiplayer && HasShaderRemap( entities, i ) ) ) ) {
 					continue;
 				}
 				runner.triggerModel = modelIndex;

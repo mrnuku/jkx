@@ -535,6 +535,11 @@ void idTrigger_Multi::MultiTriggerRun( idEntity *activator ) {
 			return;
 		}
 	}
+	// multi_trigger_run changes the ambient set after BSET_USE and
+	// before dispatching targets, including delayed and one-shot uses.
+	if ( !outcastMP && gameLocal.world ) {
+		gameLocal.world->SetAmbientSet( spawnArgs.GetString( "source_soundset" ) );
+	}
 	const char *target = spawnArgs.GetString( "source_target" );
 	if ( *target ) {
 		ActivateNamedTargets( target, GetName( ), source.GetEntity( ) );

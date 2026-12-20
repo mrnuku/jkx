@@ -385,6 +385,13 @@ static bool WriteCampaignBrushes( const bspView_t &bsp, const bspModel_t &model,
 	return report.error == MAP_OK;
 }
 
+} // namespace
+
+static bool WriteTargetString( mapWriter_t &out, const entityView_t &entities, int i, const char *source,
+							   const char *dest, bool academyPrint );
+
+namespace {
+
 static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t &trigger, mapWriter_t &out,
 								  const mapSettings_t &settings, mapReport_t &report ) {
 	bspModel_t model;
@@ -443,6 +450,11 @@ static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t 
 	out.Text( "\"\n\"delay\" \"" );
 	out.Scalar( trigger.delay );
 	out.Text( "\"\n" );
+	if ( settings.entities && ( !settings.multiplayerArena || settings.academyScene ) &&
+		 !WriteTargetString( out, *settings.entities, trigger.sourceEntity, "soundSet", "source_soundset", false ) ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
 	if ( trigger.triggerFlags ) {
 		out.Text( "\"source_spawnflags\" \"" );
 		out.Integer( trigger.triggerFlags );
@@ -2653,6 +2665,24 @@ bool ReadPlacedTransform( const entityView_t &entities, int index, mapScriptRunn
 	return !academyStatic || entities.Scalar( index, "zoffset", runner.placedCullOffset, found );
 }
 
+static void WriteAmbientSets( mapWriter_t &out, const mapSettings_t &settings, int modelIndex ) {
+	if ( modelIndex != 0 || !settings.volumeCues ||
+		 ( !settings.academyScene &&
+		   ( settings.multiplayerArena || !( settings.jk2Campaign || settings.jk2TavionDuel ) ) ) ) {
+		return;
+	}
+	for ( int i = 0; i < settings.volumeCues->Num( ); ++i ) {
+		const mapVolumeCue_t &cue = ( *settings.volumeCues )[ i ];
+		if ( cue.sourceEntity == 0 && !idStr::Icmpn( cue.key, "ambient_", 8 ) ) {
+			out.Text( "\"" );
+			out.Text( cue.key );
+			out.Text( "\" \"" );
+			out.Text( cue.shader );
+			out.Text( "\"\n" );
+		}
+	}
+}
+
 static bool WriteLevelMusic( mapWriter_t &out, const mapSettings_t &settings, int modelIndex ) {
 	if ( modelIndex != 0 || !settings.entities ||
 		 !( settings.multiplayerArena || settings.jk2Campaign || settings.jk2TavionDuel || settings.academyScene ) ) {
@@ -2822,6 +2852,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		}
 		out.Text( settings.academyScene ? "\"title\" \"jk3\"\n\"player\" \"player_jaden\"\n" : "\"title\" \"jk2\"\n" );
 	}
+	WriteAmbientSets( out, settings, modelIndex );
 	if ( !WriteDistanceCull( out, settings, modelIndex ) || !WriteLevelMusic( out, settings, modelIndex ) ) {
 		report.error = MAP_BAD_INPUT;
 		return false;

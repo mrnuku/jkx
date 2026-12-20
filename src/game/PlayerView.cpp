@@ -1657,6 +1657,15 @@ void idPlayerView::RenderPlayerView( idUserInterface *hud, bool menuPaused ) {
 	}
 	const int eyeLiquidContents = LiquidAtEye( &liquidView );
 
+	// One global ambient mix per listener, including stereo and remote cameras.
+	idWorldspawn *world = gameLocal.world;
+	if ( world &&
+		 ( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET || gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) ) {
+		const idDict &args = world->spawnArgs;
+		world->ambientSet.Update( *world,
+								  args.GetString( "ambient_current", args.GetString( "ambient_default", "default" ) ) );
+	}
+
 	if ( vrStereo ) {
 		pauseSceneValid = false;
 		LiquidOverlay( eyeLiquidContents, false );

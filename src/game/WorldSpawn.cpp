@@ -89,6 +89,62 @@ void idWorldspawn::Spawn( void ) {
 	}
 }
 
+void idWorldspawn::SetAmbientSet( const char *name ) {
+	if ( !name || !*name || gameLocal.isClient || gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ||
+		 gameLocal.gameTitle == jkx::TITLE_UNSET ||
+		 !idStr::Cmp( name, spawnArgs.GetString( "ambient_current", spawnArgs.GetString( "ambient_default" ) ) ) ) {
+		return;
+	}
+	if ( gameLocal.isMultiplayer && idStr::Length( name ) >= MAX_EVENT_PARAM_SIZE ) {
+		gameLocal.Warning( "Ambient sound set exceeds multiplayer event capacity" );
+		return;
+	}
+	// The selection is a global configstring, independent of the trigger's
+	// activator and visibility. Campaign saves already retain world spawnArgs.
+	spawnArgs.Set( "ambient_current", name );
+	if ( gameLocal.isServer && gameLocal.isMultiplayer ) {
+		SendAmbientSet( serverReliableSender.To( -1 ) );
+	}
+}
+
+void idWorldspawn::SendAmbientSet( const idMessageSender &sender ) const {
+	if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP ) {
+		return;
+	}
+	// A joining client already has the map default. Only replay the latest
+	// selection, even if the trigger that changed it has since been removed.
+	const char *name   = spawnArgs.GetString( "ambient_current" );
+	const int	length = idStr::Length( name );
+	if ( !length || length >= MAX_EVENT_PARAM_SIZE ) {
+		return;
+	}
+	byte	 buffer[ MAX_GAME_MESSAGE_SIZE ];
+	idBitMsg msg;
+	msg.Init( buffer, sizeof( buffer ) );
+	msg.BeginWriting( );
+	msg.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
+	msg.WriteBits( gameLocal.GetSpawnId( this ), 32 );
+	msg.WriteByte( EVENT_AMBIENT_SET );
+	msg.WriteLong( gameLocal.time );
+	msg.WriteBits( length, idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
+	msg.WriteData( name, length );
+	sender.Send( msg );
+}
+
+void idWorldspawn::ReceiveAmbientSet( const idBitMsg &msg ) {
+	if ( !gameLocal.isClient || gameLocal.world != this || gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP ) {
+		return;
+	}
+	const int length = msg.GetRemainingData( );
+	char	  name[ MAX_EVENT_PARAM_SIZE ];
+	if ( length > 0 && length < MAX_EVENT_PARAM_SIZE && msg.ReadData( name, length ) == length ) {
+		name[ length ] = '\0';
+		if ( idStr::Length( name ) == length ) {
+			spawnArgs.Set( "ambient_current", name );
+		}
+	}
+}
+
 /*
 =================
 idWorldspawn::Save
