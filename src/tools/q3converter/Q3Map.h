@@ -316,6 +316,10 @@ struct mapScriptRunner_t {
 	bool			 baseSecurityPanel;
 	bool				  tripMine;
 	bool				  tripMineStartOn;
+	int					  tripMineFlags;
+	bool				  plantedBomb;
+	bool				  omitHazard;
+	char				  bombRunSound[ 128 ];
 	mapPickupKind_t		 pickupKind;
 	int					  pickupCount;
 	bool				  pickupSuspended;
@@ -344,7 +348,10 @@ struct mapScriptRunner_t {
 	bool				  breakableThin;
 	bool				  maglock;
 	bool				  gasTank;
-	bool				  gasTankLargeBlast;
+	int					  gasDamage;
+	int					  gasRadius;
+	char				  gasEffect[ 160 ];
+	char				  gasFlame[ 160 ];
 	bool				  siegeBrush;
 	bool				  useNotBreak;
 	int					  teamNoDamage;
@@ -355,6 +362,8 @@ struct mapScriptRunner_t {
 	bool				  breakableSaberOnly;
 	int					 aimPropModel;
 	int	  breakableHealth;
+	int					  breakableSplashDamage;
+	int					  breakableSplashRadius;
 	char			 breakableSound[ 128 ];
 	char				 breakableModel[ 128 ];
 	bool				  breakableUsesAuthoredBounds;

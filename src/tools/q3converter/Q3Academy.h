@@ -18,5 +18,6 @@ bool AcademyBladeTag( assetSet_t &assets, const char *path, int blade, idStr &ou
 bool ExportGalakMech( assetSet_t &assets );
 bool ExportLegacyWalker( assetSet_t &assets );
 bool ExportMovementMedia( assetSet_t &assets, bool academy );
+bool BuildGasTankEffects( assetSet_t &assets, const idStr &root, idDict &images, idStr &materials, idStr &effects );
 bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args );
 }

@@ -2976,7 +2976,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		}
 		const bool placedBrushMover =
 			runner.placedSource[ 0 ] != '\0' && runner.scriptedMover && runner.usableModel > 0;
-		if ( runner.placedSource[ 0 ] != '\0' && !runner.gasTank && !placedBrushMover ) {
+		if ( runner.placedSource[ 0 ] != '\0' && !runner.gasTank && !runner.plantedBomb && !placedBrushMover ) {
 			if ( runner.placedModel[ 0 ] == '\0' ) {
 				report.error = MAP_BAD_INPUT;
 				return false;
@@ -3253,8 +3253,42 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			continue;
 		}
+		if ( runner.omitHazard ) {
+			continue;
+		}
+		if ( runner.plantedBomb ) {
+			if ( !runner.placedModel[ 0 ] || runner.modelFrames < 1 ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			out.Text( "{\n\"classname\" \"planted_bomb\"\n\"name\" \"q3_planted_bomb_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"model\" \"" );
+			out.Text( runner.placedModel );
+			out.Text( "\"\n\"model_frames\" \"" );
+			out.Integer( runner.modelFrames );
+			out.Text( "\"\n\"source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"source_target\" \"" );
+			out.Text( runner.relayTarget );
+			out.Text( "\"\n\"snd_run\" \"" );
+			out.Text( runner.bombRunSound );
+			out.Text( "\"\n\"snd_disarm\" \"" );
+			out.Text( runner.breakableSound );
+			out.Text( "\"\n\"forcevisible\" \"" );
+			out.Integer( runner.forceVisible ? 1 : 0 );
+			out.Text( "\"\n\"angle\" \"" );
+			out.Scalar( runner.actorYaw );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			out.Text( "}\n" );
+			continue;
+		}
 		if ( runner.tripMine ) {
-			out.Text( "{\n\"classname\" \"base_tripmine\"\n\"name\" \"q3_tripmine_" );
+			out.Text( settings.academyScene ? "{\n\"classname\" \"academy_tripmine\"\n\"name\" \"q3_tripmine_"
+											: "{\n\"classname\" \"base_tripmine\"\n\"name\" \"q3_tripmine_" );
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n\"q3_source_entity\" \"" );
 			out.Integer( runner.sourceEntity );
@@ -3264,11 +3298,14 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( runner.relayTarget );
 			out.Text( "\"\n\"tripmine_start_on\" \"" );
 			out.Integer( runner.tripMineStartOn ? 1 : 0 );
+			out.Text( "\"\n\"source_spawnflags\" \"" );
+			out.Integer( runner.tripMineFlags );
 			out.Text( "\"\n\"angle\" \"" );
 			out.Scalar( runner.actorYaw );
 			out.Text( "\"\n\"source_delay\" \"" );
 			out.Scalar( runner.delay );
 			out.Text( "\"\n" );
+			out.VectorKey( "tripmine_angles", runner.placedAngles );
 			out.VectorKey( "origin", runner.origin );
 			out.Text( "}\n" );
 			continue;
@@ -3506,7 +3543,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				report.error = MAP_BAD_INPUT;
 				return false;
 			}
-			out.Text( "{\n\"classname\" \"breakable\"\n\"name\" \"q3_breakable_" );
+			out.Text( runner.gasTank ? "{\n\"classname\" \"gas_tank\"\n\"name\" \"q3_breakable_"
+									 : "{\n\"classname\" \"breakable\"\n\"name\" \"q3_breakable_" );
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n\"q3_source_entity\" \"" );
 			out.Integer( runner.sourceEntity );
@@ -3517,7 +3555,14 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( runner.breakableWreck );
 			}
 			if ( runner.gasTank ) {
-				out.Text( "\"\n\"source_class\" \"misc_gas_tank" );
+				out.Text( "\"\n\"source_class\" \"misc_gas_tank\"\n\"splashRadius\" \"" );
+				out.Integer( runner.gasRadius );
+				out.Text( "\"\n\"splashDamage\" \"" );
+				out.Integer( runner.gasDamage );
+				out.Text( "\"\n\"fx_gas\" \"" );
+				out.Text( runner.gasEffect );
+				out.Text( "\"\n\"fx_flame\" \"" );
+				out.Text( runner.gasFlame );
 			}
 			if ( runner.targetName[ 0 ] != '\0' ) {
 				out.Text( "\"\n\"source_targetname\" \"" );
@@ -3529,9 +3574,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n\"solid\" \"1\"\n\"breakable\" \"1\"\n\"health\" \"" );
 			out.Integer( runner.breakableHealth );
 			out.Text( "\"\n\"breakable_splash\" \"" );
-			out.Text( runner.breakableUsesAuthoredBounds ? ""
-					  : runner.gasTank ? ( runner.gasTankLargeBlast ? "damage_gas_tank_large" : "damage_gas_tank" )
-									   : "damage_bridge_crate" );
+			out.Text( runner.breakableUsesAuthoredBounds || runner.gasTank ? "" : "damage_bridge_crate" );
 			out.Text( "\"\n\"fx_break\" \"effects/explosions/surface/medium.fx" );
 			out.Text( "\"\n\"source_target\" \"" );
 			out.Text( runner.relayTarget );
@@ -3631,6 +3674,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				spawn = "{\n\"classname\" \"func_door\"\n\"name\" \"q3_door_";
 			} else if ( runner.scriptedMover ) {
 				spawn = "{\n\"classname\" \"func_mover\"\n\"name\" \"q3_mover_";
+			} else if ( runner.breakableGlass ) {
+				spawn = "{\n\"classname\" \"glass_pane\"\n\"name\" \"q3_breakable_";
 			} else if ( runner.siegeBrush ) {
 				spawn = "{\n\"classname\" \"siege_brush\"\n\"name\" \"q3_breakable_";
 			} else if ( runner.breakable ) {
@@ -3837,8 +3882,30 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 						out.Text( "\"\n\"q3_material\" \"" );
 						out.Scalar( value );
 					}
+					if ( runner.siegeBrush && settings.academyScene ) {
+						const char *key =
+							settings.entities->Find( runner.sourceEntity, "teamuser" ) ? "teamuser" : "alliedteam";
+						if ( !settings.entities->Scalar( runner.sourceEntity, key, value, found ) ) {
+							report.error = MAP_BAD_INPUT;
+							return false;
+						}
+						if ( found ) {
+							out.Text( "\"\n\"alliedTeam\" \"" );
+							out.Scalar( value );
+						}
+					}
 				}
 				if ( runner.siegeBrush ) {
+					if ( runner.breakableSplashDamage > 0 ) {
+						out.Text( "\"\n\"splashDamage\" \"" );
+						out.Integer( runner.breakableSplashDamage );
+						out.Text( "\"\n\"splashRadius\" \"" );
+						out.Integer( runner.breakableSplashRadius );
+						if ( runner.triggerSound[ 0 ] ) {
+							out.Text( "\"\n\"snd_explode\" \"" );
+							out.Text( runner.triggerSound );
+						}
+					}
 					out.Text( "\"\n\"teamnodmg\" \"" );
 					out.Integer( runner.teamNoDamage );
 					out.Text( "\"\n\"teamowner\" \"" );
@@ -3876,6 +3943,25 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 						out.Text( "\"\n\"fx_break\" \"effects/explosions/surface/medium.fx" );
 					}
 				} else if ( runner.breakableGlass ) {
+					if ( runner.usableCallback ) {
+						out.Text( settings.academyScene ? "\"\n\"function\" \"jk3::icarus_runner_"
+														: "\"\n\"function\" \"icarus_runner_" );
+						out.Integer( runner.sourceEntity );
+					}
+					if ( runner.inactive ) {
+						out.Text( "\"\n\"inactive\" \"1" );
+					}
+					if ( runner.playerUseBrush ) {
+						out.Text( "\"\n\"usable\" \"1\"\n\"player_use_brush\" \"1" );
+					}
+					if ( settings.multiplayerArena && settings.entities ) {
+						out.Text( "\"\n" );
+						if ( !WriteTargetString( out, *settings.entities, runner.sourceEntity, "maxshards",
+												 "maxshards" ) ) {
+							return false;
+						}
+						out.Text( "\"source_classname\" \"func_glass" );
+					}
 					out.Text( "\"\n\"breakable_glass\" \"1\"\n\"fx_break\" \"effects/ambient/glass_shatter.fx" );
 				} else if ( runner.breakableThin ) {
 					out.Text( "\"\n\"fx_break\" \"effects/jk2/bryar_impact.fx" );
