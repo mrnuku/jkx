@@ -14,6 +14,7 @@ private:
 	bool UseBehavior( );
 	void UseAction( const char *type, idEntity *activator );
 	void UseCounter( idEntity *activator, int flags );
+	void ChangeParms( idEntity &activator, bool spawning );
 	void UseRelay( idEntity *activator, int flags );
 	void FireRelay( idEntity *activator, int flags );
 	void FireTimer( idEntity *activator );

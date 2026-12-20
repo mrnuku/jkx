@@ -55,10 +55,20 @@ def run(q4):
         spawn("penalty", "target_score", "count -3")
         spawn("give", "target_give", f"source_target {title}_supply")
         spawn("untouched", "target_counter", f"source_targetname {title}_supply count 10")
+        # Both SP versions run Q3_SetParm at spawn as well as on activation.
+        # +3 is already a positive literal at use, but -2 still decrements twice.
+        spawn("seed", "target_change_parm", "source_parm1 11 source_parm2 99 source_parm4 retained")
+        spawn("change", "target_change_parm",
+              f'source_target {title}_supply source_parm1 "-2" source_parm2 "+3" '
+              f'source_parm3 "+0" source_parm16 {"x" * 70}')
+        commands += [f"trigger {title}_seed", f"trigger {title}_change", f"trigger {title}_change",
+                     f"echo BEGIN_PARAMS_{title}", "listSpawnArgs player1", f"echo END_PARAMS_{title}"]
         commands.append(f'spawn target_setkeyval name {title}_empty target player1 keyval "ammo_thermal;0"')
         for item in (1, 2):
             commands.append(f"spawn source_ammo_thermal name {title}_grant{item} source_targetname {title}_supply "
                             f"q3_source_entity 990{item} start_off 1 count 1")
+        commands.append(f"spawn source_ammo_thermal name {title}_npc_grant source_targetname {title}_supply "
+                        f"title {title} q3_source_entity 9903 start_off 1 spawnflags 4 count 1")
         commands += ["wait 3", f"trigger {title}_empty", f"echo BEGIN_ACTION_{title}", "npc score player1",
                      f"trigger {title}_credit", "npc score player1", f"trigger {title}_penalty", "npc score player1",
                      f"trigger {title}_give", "wait 2", f"trigger {title}_give", f"echo END_ACTION_{title}"]
@@ -81,15 +91,20 @@ def run(q4):
         if len(counts) != len(names) or result != expected:
             raise RuntimeError(f"{title} {names} expected {expected}, got {counts}, see {label}.log")
     for title in ("jk2", "jk3"):
+        params = log.partition(f"BEGIN_PARAMS_{title}\n")[2].partition(f"END_PARAMS_{title}\n")[0]
+        fields = dict(re.findall(r'"source_parm(\d+)"\s+(?:\^\d)?"([^"]*)"', params))
+        expected = {"1": "7.000000", "2": "3.000000", "3": "+0", "4": "retained", "16": "x" * 63}
+        if any(fields.get(slot) != value for slot, value in expected.items()):
+            raise RuntimeError(f"{title} activator parameter copy failed: {fields}")
         section = log.partition(f"BEGIN_ACTION_{title}\n")[2].partition(f"END_ACTION_{title}\n")[0]
         scores = [int(value) for value in re.findall(r"^player1: (-?\d+)\s*$", section, re.M)]
         if len(scores) != 3 or scores[1:] != [scores[0] + 1, scores[0] - 2]:
             raise RuntimeError(f"{title} missing default or signed score, got {scores}")
-        grants = re.findall(r"JKX_ARSENAL_PICKUP source=(990[12]) slot=9 ammo_only=1 granted=\d before=(\d+) after=(\d+)",
+        grants = re.findall(r"JKX_ARSENAL_PICKUP source=(990[123]) slot=9 ammo_only=1 granted=\d before=(\d+) after=(\d+)",
                             section)
         if grants != [("9901", "0", "1"), ("9902", "1", "2"), ("9901", "2", "3"), ("9902", "3", "4")]:
             raise RuntimeError(f"{title} hidden pickups must grant in entity order on both activations, got {grants}")
-    print("Both SP target variants passed delayed, automatic, timer, counter, random, score and give checks on Pit")
+    print("Both SP target variants passed delay, automatic, timer, counter, random, score, give and parameter checks on Pit")
 
 
 if __name__ == "__main__":

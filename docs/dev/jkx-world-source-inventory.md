@@ -3079,3 +3079,11 @@ W1 compares 85f5846 and d71d53e game/g_trigger.cpp, their g_spawn.cpp dispatch a
 The older escape finding treated this as a Siege target. Academy d71d53e codemp/game/g_misc.c frees target_escapetrig outside GT_SINGLE_PLAYER. Even a solo FFA server must omit it. JK3MP game modes own the missing GT_SINGLE_PLAYER timer and end-of-round path. When available, verify the default 60000 ms window, 100 survivor points, 500 additional activator points and one exit. This remains unimplemented.
 
 Native Q3BspTest checks all four conversion paths. CampaignTriggerTest checks distance and visibility boundaries. W9 must check PVS, obstacles, sight changes, reactivation and single delivery in the staged runtime.
+
+### Parameter copies and targeted pickups
+
+W1 revisits b01bfa7a2 against 85f5846 and d71d53e g_target, g_items and the two campaign Q3_Interface implementations, also checked in OpenJK 260c59c2. The earlier discovery text suggested parameter targets continued the chain. Both [campaign callbacks](../../src/game/jkx/entity/WorldTarget.cpp "jkxWorldTarget::ChangeParms") stop after applying nonempty slots to the activator. G_ParseField and target_change_parm_use each call Q3_SetParm. A positive signed counter is already formatted at spawn. A negative stored number still applies a decrement at use. Sparse slots retain strings and the retail field limit.
+
+For a player, [linked item delivery](../../src/game/jkx/entity/TargetActions.inl "UseTargetGive") checks movement delay, held and down states, player exclusion and Academy use input. MP Touch_Item rejects hidden and placeholder items. Normal activation separately releases a named arena pickup through idItem::Event_Trigger and native respawn. A refused direct grant still unlinks the item. Existing Q4 pickup policy keeps final inventory acceptance. The NPC inventory owner still needs non-player pickup eligibility and equivalent grant handling. Test NPC pickup, refusal and unlink independently of the player. Academy SP pickup import also depends on the arsenal batch for unsupported item definitions.
+
+Native JK2CombatPolicyTest covers the gates. W9 runs jkx_world_targets.py on both SP variants and checks hidden, exposed and refused MP pickup delivery. No new runtime verification assigned.

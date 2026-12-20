@@ -1385,6 +1385,17 @@ idItem::Event_Trigger
 ================
 */
 void idItem::Event_Trigger( idEntity *activator ) {
+	// Both MP Use_Item implementations respawn a targeted pickup in the world.
+	// Use_Target_Give performs its own touch and never calls this release.
+	if ( gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET && spawnArgs.GetBool( "triggerFirst" ) &&
+		 *spawnArgs.GetString( "arena_item" ) && *spawnArgs.GetString( "source_targetname" ) ) {
+		if ( !gameLocal.isClient ) {
+			canPickUp = true;
+			Show( );
+			Event_Respawn( );
+		}
+		return;
+	}
 	if ( spawnArgs.GetBool( "show_on_release" ) && spawnArgs.GetBool( "triggerFirst" ) ) {
 		if ( !canPickUp ) {
 			canPickUp = true;
