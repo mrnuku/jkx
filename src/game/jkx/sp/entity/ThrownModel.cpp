@@ -11,6 +11,7 @@
 CLASS_DECLARATION( idMoveable, jkxThrownModel )
 EVENT( EV_Activate, jkxThrownModel::Event_Activate )
 EVENT( EV_SetUseScript, jkxThrownModel::Event_SetUseScript )
+EVENT( EV_SetLinearVelocity, jkxThrownModel::Event_SetLinearVelocity )
 END_CLASS
 
 namespace jkx {
@@ -92,7 +93,7 @@ void jkxThrownModel::Spawn( ) {
 		gameLocal.TraceBounds( this, trace, top, bottom, bounds, MASK_MONSTERSOLID, this );
 		if ( trace.fraction > 0.0f && trace.fraction < 1.0f ) {
 			physicsObj.SetOrigin( trace.endpos );
-			if ( g_gravity.GetFloat( ) > 0.0f && trace.c.normal.z >= 0.7f ) {
+			if ( jkx::ObjectFloor( g_gravity.GetFloat( ), trace.c.normal.z ) ) {
 				Settle( trace.c.normal );
 			} else {
 				physicsObj.Activate( );
@@ -100,17 +101,69 @@ void jkxThrownModel::Spawn( ) {
 		} else {
 			physicsObj.Activate( );
 		}
-		if ( !g_gravity.GetFloat( ) ) {
-			physicsObj.SetLinearVelocity( idVec3( 0, 0, 100 ) );
-		}
 	}
 	if ( mass > 0.0f ) {
 		physicsObj.SetMass( mass );
 	}
 	physicsObj.SetFriction( 0, 0, 0 );
+	if ( spawnArgs.GetFloat( "source_gravity" ) ) {
+		// Momentum depends on the final model mass. Only lift after SetMass.
+		const float gravity = g_gravity.GetFloat( );
+		if ( !gravity ) {
+			Event_SetLinearVelocity( idVec3( 0, 0, jkx::ObjectLift( gravity, true ) ) );
+		} else {
+			RememberTrajectory( vec3_origin );
+		}
+	}
 	if ( academy && ( flags & 4096 ) ) {
 		Hide( );
 		physicsObj.SetClipMask( 0 );
+	}
+}
+
+void jkxThrownModel::ChangeGravity( const idVec3 &gravity ) {
+	const bool stationary = physicsObj.IsAtRest( );
+	physicsObj.SetGravity( gravity );
+	if ( spawnArgs.GetBool( "broken" ) || ( stationary && !spawnArgs.GetFloat( "source_gravity" ) ) ) {
+		return;
+	}
+	if ( stationary && gravity.z >= 0.0f ) {
+		Event_SetLinearVelocity( idVec3( 0, 0, jkx::ObjectLift( -gravity.z, stationary ) ) );
+	}
+	if ( gravity.z >= 0.0f ) {
+		spawnArgs.SetInt( "object_next_step", gameLocal.time + 100 );
+	}
+}
+
+void jkxThrownModel::RememberTrajectory( const idVec3 &velocity ) {
+	// Contact damage uses the launch delta, not the gravity-advanced speed
+	// or the relative velocity of a rotating surface. Keep it at the same
+	// save boundary as the existing throw owner and push timer.
+	spawnArgs.Set( "object_delta", va( "%.9g %.9g %.9g", velocity.x, velocity.y, velocity.z ) );
+	if ( physicsObj.GetGravity( ).z >= 0.0f && spawnArgs.GetInt( "object_next_step" ) <= gameLocal.time ) {
+		spawnArgs.SetInt( "object_next_step", gameLocal.time + 100 );
+	}
+}
+
+idVec3 jkxThrownModel::Trajectory( ) const {
+	idVec3 velocity;
+	if ( spawnArgs.GetVector( "object_delta", NULL, velocity ) ) {
+		return velocity;
+	}
+	return physicsObj.GetLinearVelocity( );
+}
+
+void jkxThrownModel::Event_SetLinearVelocity( const idVec3 &velocity ) {
+	physicsObj.SetLinearVelocity( velocity );
+	RememberTrajectory( velocity );
+}
+
+void jkxThrownModel::ApplyImpulse( idEntity *ent, int id, const idVec3 &point, const idVec3 &impulse, bool splash ) {
+	const idVec3 before = physicsObj.GetLinearVelocity( );
+	idMoveable::ApplyImpulse( ent, id, point, impulse, splash );
+	const idVec3 after = physicsObj.GetLinearVelocity( );
+	if ( before != after ) {
+		RememberTrajectory( after );
 	}
 }
 
@@ -154,12 +207,12 @@ void jkxThrownModel::ThrowAtTarget4( idEntity *activator, const char *targetName
 	const float	 mass		 = spawnArgs.GetFloat( "mass" );
 	const float	 scale		 = g_knockback.GetFloat( );
 	const bool	 gravity	 = g_gravity.GetFloat( ) > 0.0f;
-	const idVec3 prior		 = physicsObj.GetLinearVelocity( );
+	const idVec3 prior		 = Trajectory( );
 	idVec3		 velocity	 = prior + pushDir * jkx::ThrowHorizontalJK3( knockback, scale, mass, gravity );
 	if ( gravity ) {
 		velocity.z = jkx::ThrowVerticalJK3( prior.z, pushDir.z, knockback, scale, mass );
 	}
-	physicsObj.SetLinearVelocity( velocity );
+	Event_SetLinearVelocity( velocity );
 	if ( !spawnArgs.GetFloat( "source_gravity" ) ) {
 		// G_RunObject owns spin on gravity models. Otherwise Raven adds yaw
 		// alone because rolling changes the apparent center of rotation.
@@ -185,7 +238,6 @@ bool jkxThrownModel::Collide( const trace_t &collision, const idVec3 &velocity )
 		impactNormal   = collision.c.normal;
 		impactEnd	   = collision.endpos;
 		impactFraction = collision.fraction;
-		impactVelocity = velocity;
 		impactTarget   = collision.c.entityNum >= 0 && collision.c.entityNum < ENTITYNUM_NONE
 							 ? gameLocal.entities[ collision.c.entityNum ]
 							 : NULL;
@@ -199,6 +251,7 @@ void jkxThrownModel::Settle( const idVec3 &normal ) {
 	physicsObj.SetAxis( angles.ToMat3( ) );
 	physicsObj.EvaluateContacts( );
 	physicsObj.PutToRest( );
+	RememberTrajectory( vec3_origin );
 	UpdateVisuals( );
 	if ( developer.GetBool( ) ) {
 		gameLocal.Printf( "JKX_MODEL_REST model=%s origin=%s angles=%s mass=%.2f\n", GetName( ),
@@ -207,22 +260,60 @@ void jkxThrownModel::Settle( const idVec3 &normal ) {
 	}
 }
 
+void jkxThrownModel::FreeFlight( ) {
+	const float gravity = -physicsObj.GetGravity( ).z;
+	if ( gravity > 0.0f ) {
+		return;
+	}
+	const int step = spawnArgs.GetInt( "object_next_step" );
+	if ( step > gameLocal.time ) {
+		return;
+	}
+	// Raven damps once per FRAMETIME, not at the native renderer cadence.
+	spawnArgs.SetInt( "object_next_step", step > 0 && step + 100 > gameLocal.time ? step + 100 : gameLocal.time + 100 );
+	if ( jkx::ObjectDrift( gravity, physicsObj.GetAngularVelocity( ) == vec3_origin ) ) {
+		physicsObj.SetAngularVelocity( jkx::ObjectAngularVelocity( gameLocal.random ) );
+	}
+	if ( !gravity ) {
+		Event_SetLinearVelocity( physicsObj.GetLinearVelocity( ) * jkx::ObjectFriction( gravity ) );
+	}
+}
+
 void jkxThrownModel::Think( ) {
 	impactNormal.Zero( );
 	const idVec3 oldOrigin = physicsObj.GetOrigin( );
-	// The SDK callback supplies relative contact velocity for damage and
-	// bounce. Keep the object's own incoming trajectory for the kick effect.
 	const idVec3 incoming = physicsObj.GetLinearVelocity( );
+	const idVec3 spin	   = physicsObj.GetAngularVelocity( );
 	idMoveable::Think( );
-	jkxPush::MoverTouchPushTriggers( *this, oldOrigin );
-	if ( impactNormal == vec3_origin || spawnArgs.GetBool( "broken" ) ) {
+	if ( spawnArgs.GetBool( "broken" ) ) {
+		return;
+	}
+	idVec3 delta = Trajectory( );
+	if ( impactNormal != vec3_origin ) {
+		// Native contact impulses include the other body's motion and this
+		// model's angular velocity. Raven tests pads against trDelta first.
+		physicsObj.SetLinearVelocity( delta );
+		physicsObj.SetAngularVelocity( spin );
+	}
+	// Gravity alone can move a model with zero trDelta. Raven excludes
+	// that case from the mover's push-trigger pass.
+	const bool pushed = delta != vec3_origin && jkxPush::MoverTouchPushTriggers( *this, oldOrigin );
+	if ( pushed ) {
+		delta = physicsObj.GetLinearVelocity( );
+		RememberTrajectory( delta );
+	}
+	if ( impactNormal == vec3_origin ) {
+		if ( physicsObj.GetOrigin( ) != oldOrigin ) {
+			FreeFlight( );
+		}
 		return;
 	}
 	idEntityPtr<jkxThrownModel> self( this );
-	jkx::ObjectImpact( *this, impactTarget.GetEntity( ), impactEnd, impactNormal, incoming, impactFraction,
+	jkx::ObjectImpact( *this, impactTarget.GetEntity( ), impactEnd, impactNormal, delta, impactFraction,
 					   impactEnd != oldOrigin );
-	if ( impactTarget.GetEntity( ) ) {
-		DoImpact( *impactTarget.GetEntity( ) );
+	idEntity *other = impactTarget.GetEntity( );
+	if ( other ) {
+		DoImpact( *other );
 	}
 	if ( !self.GetEntity( ) || spawnArgs.GetBool( "broken" ) ) {
 		return;
@@ -233,18 +324,34 @@ void jkxThrownModel::Think( ) {
 		jkx::ObjectSound( *this, "snd_object_break" );
 		return;
 	}
-	if ( g_gravity.GetFloat( ) > 0.0f && impactNormal.z >= 0.7f ) {
+	const float gravity = -physicsObj.GetGravity( ).z;
+	if ( jkx::ObjectFloor( gravity, impactNormal.z ) ) {
 		Settle( impactNormal );
+	} else if ( impactFraction <= 0.0f ) {
+		// No progress against a steep face. Restart from the contact with
+		// no linear delta, leaving gravity to pull the model free.
+		Event_SetLinearVelocity( vec3_origin );
 	} else {
-		const float	 dot	= impactVelocity * impactNormal;
+		// G_BounceObject samples at hitTime. A pad has already reset the
+		// trajectory at the end of this frame, so evaluate it backwards.
+		const int	 step = gameLocal.time - gameLocal.previousTime;
+		const int	 hit  = int( step * impactFraction );
+		const idVec3 speed =
+			( pushed ? delta : incoming ) + physicsObj.GetGravity( ) * MS2SEC( hit - ( pushed ? step : 0 ) );
+		const float	 dot	= speed * impactNormal;
 		const float	 factor = jkx::ObjectBounceFactor( spawnArgs.GetFloat( "mass" ) );
-		const idVec3 bounce = impactVelocity - impactNormal * ( 2.0f * dot * factor );
-		physicsObj.SetLinearVelocity( bounce * 0.5f );
+		const idVec3 bounce = ( speed - impactNormal * ( 2.0f * dot * factor ) ) * 0.5f;
+		if ( jkx::ObjectCeilingStop( gravity, impactNormal.z, bounce.z ) ) {
+			physicsObj.SetAngularVelocity( vec3_origin );
+		}
+		Event_SetLinearVelocity( bounce );
 	}
 }
 
 void jkxThrownModel::DoImpact( idEntity &other ) {
-	jkx::DoObjectImpact( *this, other, impactVelocity, impactHurt );
+	if ( jkx::ObjectImpactContact( impactFraction, other.fl.takedamage ) ) {
+		jkx::DoObjectImpact( *this, other, Trajectory( ), impactHurt );
+	}
 }
 
 void jkx::DoObjectImpact( idEntity &object, idEntity &other, const idVec3 &trajectory, bool damageSelf ) {

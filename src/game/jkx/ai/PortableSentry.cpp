@@ -3,8 +3,10 @@
 #include "SentryClock.h"
 #include "../entity/ObjectDeath.h"
 #include "../entity/ObjectMotion.h"
+#include "../entity/Push.h"
 #include "../../Projectile.h"
 #include "../mp/Player.h"
+#include "../mp/ObjectTrajectory.h"
 
 CLASS_DECLARATION( idAnimatedEntity, jkxPortableSentry )
 EVENT( EV_Activate, jkxPortableSentry::Event_Activate )
@@ -100,7 +102,11 @@ void jkxPortableSentry::Spawn( ) {
 		body.SetSelf( this );
 		body.SetClipModel( new idClipModel( idTraceModel( bounds ) ), 1.0f );
 		body.SetOrigin( GetPhysics( )->GetOrigin( ) );
-		body.SetGravity( gameLocal.GetGravity( ) );
+		// ItemUse_Sentry starts in TR_GRAVITY. Unlike a dropped pickup,
+		// the sentry never receives an item bounce coefficient.
+		body.SetGravity( idVec3( 0, 0, -jkx::objectGravityMP ) );
+		body.SetBouncyness( 0.0f );
+		body.SetFriction( 0.0f, 0.0f, 0.0f );
 		body.SetClipMask( MASK_SOLID );
 		body.SetContents( CONTENTS_SOLID );
 		SetPhysics( &body );
@@ -357,9 +363,35 @@ void jkxPortableSentry::CheckSupportMP( ) {
 		return;
 	}
 	const float elapsed = MS2SEC( gameLocal.time - gameLocal.previousTime );
+	const float gravity = -gameLocal.GetGravity( ).z;
+	const float lift	= jkx::ObjectLift( gravity, true );
+	const float travel	= jkx::ObjectTravelMP( lift, elapsed );
+	if ( travel == 0.0f ) {
+		return;
+	}
+	const idVec3 oldOrigin = body.GetOrigin( );
 	trace_t		trace;
-	body.ClipTranslation( trace, body.GetGravity( ) * ( 0.5f * elapsed * elapsed ), NULL );
-	if ( trace.fraction == 1.0f || trace.c.normal.z < 0.7f || body.GetGravity( ).z >= 0.0f ) {
+	body.ClipTranslation( trace, idVec3( 0, 0, travel ), NULL );
+	if ( trace.fraction > 0.0f ) {
+		body.SetOrigin( trace.endpos );
+		UpdateVisuals( );
+	}
+	if ( lift ) {
+		// Only the lift supplies a nonzero trDelta at rest. A linear
+		// Academy push can replace it before the clear-flight damping.
+		body.SetLinearVelocity( idVec3( 0, 0, lift ) );
+		jkxPush::MoverTouchPushTriggers( *this, oldOrigin );
+	}
+	const bool clear = trace.fraction == 1.0f;
+	if ( !jkx::ObjectStopsMP( gravity, trace.fraction, clear ? 0.0f : trace.c.normal.z ) ) {
+		// G_RunItem already moved the gun before pas_fire. Only this
+		// extra, unobstructed sweep starts a spin and damps the lift.
+		if ( clear && jkx::ObjectDrift( gravity, true ) ) {
+			body.SetAngularVelocity( jkx::ObjectAngularVelocity( gameLocal.random ) );
+		}
+		if ( lift && clear ) {
+			body.SetLinearVelocity( body.GetLinearVelocity( ) * jkx::ObjectFriction( gravity ) );
+		}
 		body.Activate( );
 		return;
 	}
@@ -368,9 +400,6 @@ void jkxPortableSentry::CheckSupportMP( ) {
 	// through it. The rigid-body snapshot carries the base tilt separately
 	// from the turret's tracking joints.
 	const idAngles angles = jkx::PitchRollForSlope( trace.c.normal, body.GetAxis( ).ToAngles( ) );
-	if ( trace.fraction > 0.0f ) {
-		body.SetOrigin( trace.endpos );
-	}
 	body.SetAxis( angles.ToMat3( ) );
 	body.PutToRest( );
 	UpdateVisuals( );
@@ -481,10 +510,12 @@ void jkxPortableSentry::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 
 void jkxPortableSentry::Think( ) {
 	if ( gameLocal.isMultiplayer ) {
+		RunPhysics( );
 		if ( !gameLocal.isClient && !removing ) {
 			ThinkMP( );
 		}
-		idAnimatedEntity::Think( );
+		UpdateAnimation( );
+		Present( );
 		return;
 	}
 	if ( toppleAt >= 0 ) {

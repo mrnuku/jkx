@@ -1,5 +1,4 @@
 #include "../../../Game_local.h"
-#include "../../OutcastRandom.h"
 #include "../../entity/ObjectMotion.h"
 #include "../../entity/Push.h"
 #include "FlybyAttackPolicy.h"
@@ -134,14 +133,12 @@ void jkxTieBomb::Event_RunObject( int deadline ) {
 		TouchTieBomb( trace );
 		return;
 	}
-	if ( gravity.z >= 0.0f && !spinTime ) {
-		spin.yaw   = jk2::RandomFloat( gameLocal.random, -300, 300 );
-		spin.pitch = jk2::RandomFloat( gameLocal.random, -10, 10 );
-		spin.roll  = jk2::RandomFloat( gameLocal.random, -10, 10 );
+	if ( jkx::ObjectDrift( -gravity.z, !spinTime ) ) {
+		spin	   = jkx::ObjectSpin( gameLocal.random );
 		spinTime   = deadline;
 	}
 	if ( gravity == vec3_zero ) {
-		body.SetLinearVelocity( body.GetLinearVelocity( ) * 0.975f );
+		body.SetLinearVelocity( body.GetLinearVelocity( ) * jkx::ObjectFriction( -gravity.z ) );
 		BecomeInactive( TH_PHYSICS );
 		trBase = body.GetOrigin( );
 		trTime = deadline;
