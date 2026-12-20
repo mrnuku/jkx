@@ -34,6 +34,8 @@ public:
 					void Restore( idRestoreGame *savefile );
 
 				private:
+					void StartStorms( );
+					void Event_RainThink( int source, int count );
 					void Event_StartScore( );
 					void Event_Remove( void );
 };

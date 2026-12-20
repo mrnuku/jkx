@@ -3717,3 +3717,11 @@ Academy g_main.cpp and OpenJK retain the outdoor shake check before entity simul
 The SP fx_cloudlayer import resolves both gfx2.shader haze variants from the source title. Outcast provides bhaze. Academy lacks that image and the cached haze effect, so conversion diagnoses the missing input and leaves the layer unbound. Verify with a supplying archive and a stock Academy import.
 
 Academy SP rain with lightning or heavy fog imports four positional and two close thunder cues and the huge_lightning and small_explode templates. Native BSE supplies line jitter and particle envelopes. Exact EFX spark bounce remains a presentation difference. The last global BSP fog supplies the flash target per R_LoadFogs, excluding local brush fog. Q3VolumeTest checks campaign and MP binding boundaries. Live media playback awaits W9.
+
+### W8 Academy storm scheduling
+
+Academy SP d71d53e and OpenJK g_fx.cpp SP_CreateRain and fx_rain_think agree on the initial 4–8 second delay, outdoor gate, independent strike and flicker draws, short-circuit sound roll and count-down cadence. Preserve the overwritten strike delay draw and the final 1–12 second pause. Native world events retain each source, due time and remaining flashes through the save queue. The original fog color lives in saved spawn arguments. A downward native trace supplies the bolt and impact endpoints. No storm event runs in MP or Outcast.
+
+StormTest checks inclusive ranges and the flash sequence. W9 should save mid-flash, verify a single resumed sequence, and check exterior strikes, indoor suppression and global fog restoration. No live verification claimed. The earlier puff note is superseded. WF_PUFFING alone has no saber consumer in the pinned game. Trace precipitation fizz, acid exposure and gust reactions separately through saber, damage and movement.
+
+Batch check across W8 cloud, import and storm changes: Release game, client and dedicated builds passed. Native BSP and material fixtures, 12 archive checks, combat policy including cloud, shake and pulse assertions, saber sweep, MP options and renderer contracts passed. The isolated rail fixture now requests two cloud layers. Its Vulkan run remains pending.
