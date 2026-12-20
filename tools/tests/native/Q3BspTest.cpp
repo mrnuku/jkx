@@ -1269,6 +1269,8 @@ static void TestCoreShieldBevels( ) {
 		   "canonical shield accepted an oppositely oriented constraint" );
 }
 
+#include "Q3VolumeTest.inl"
+
 static void TestBaseCoolantHurt( ) {
 	fixture_t	   fixture;
 	unsigned char *planes = fixture.Allocate( LUMP_PLANES, 12 * 16 );
@@ -1289,85 +1291,13 @@ static void TestBaseCoolantHurt( ) {
 	PutInt( models + 40 + 36, 1 );
 	PutInt( models + 80 + 32, 1 );
 	PutInt( models + 80 + 36, 1 );
+	TestMapVolumes( fixture );
 	idList<unsigned char> bytes = fixture.Build( );
 	bspView_t			  bsp;
 	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "Base coolant fixture source rejected" );
-	mapScriptRunner_t hazard  = { };
-	hazard.sourceEntity		  = 133;
-	hazard.triggerHurtDamage  = 3;
-	hazard.triggerModel		  = 1;
-	hazard.wait				  = 1.0f;
-	memcpy( hazard.targetName, "c_hurt", sizeof( "c_hurt" ) );
 	mapSettings_t settings;
-	settings.jk2Campaign	   = true;
-	settings.scriptRunners	   = &hazard;
-	settings.scriptRunnerCount = 1;
-	testFile_t	output;
+	settings.jk2Campaign = true;
 	mapReport_t report;
-	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "Base coolant hazard map export failed" );
-	output.bytes.Append( 0 );
-	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	Check( strstr( map, "\"classname\" \"trigger_hurt\"\n\"name\" \"q3_trigger_133\"" ) != NULL &&
-			   strstr( map, "\"source_targetname\" \"c_hurt\"" ) != NULL &&
-			   strstr( map, "\"on\" \"1\"\n\"delay\" \"1\"\n\"def_damage\" \"damage_coolant\"" ) != NULL &&
-			   strstr( map, "\"textures/common/trigmulti\"" ) != NULL,
-		   "Base coolant hazard must keep its alias, one-second damage interval and source brush" );
-
-	hazard.sourceEntity			 = 648;
-	hazard.triggerHurtDamage	 = 25;
-	hazard.triggerHurtPlayerOnly = true;
-	hazard.wait					 = 0.5f;
-	memcpy( hazard.targetName, "gen_hurt", sizeof( "gen_hurt" ) );
-	testFile_t generatorOutput;
-	Check( WriteCollisionMap( bsp, 0, generatorOutput, settings, report ), "Base generator hazard map export failed" );
-	generatorOutput.bytes.Append( 0 );
-	const char *generatorMap = reinterpret_cast<const char *>( generatorOutput.bytes.Ptr( ) );
-	Check( strstr( generatorMap, "\"source_targetname\" \"gen_hurt\"" ) != NULL &&
-			   strstr( generatorMap,
-					   "\"delay\" \"0.5\"\n\"playerOnly\" \"1\"\n\"def_damage\" \"damage_generator_25\"" ) != NULL,
-		   "Base generator hazard must retain its damage, cooldown and player-only filtering" );
-
-	Check( strstr( map, "walkway_hurt" ) == NULL && strstr( generatorMap, "walkway_hurt" ) == NULL &&
-			   strstr( generatorMap, "\"on\" \"1\"" ) != NULL,
-		   "ordinary coolant or generator acquired the walkway-specific mode" );
-
-	mapScriptRunner_t walkway[ 2 ] = { };
-	for ( int i = 0; i < 2; ++i ) {
-		walkway[ i ].sourceEntity	   = i == 0 ? 19 : 33;
-		walkway[ i ].triggerModel	   = i + 1;
-		walkway[ i ].triggerHurtDamage = 10000;
-		walkway[ i ].walkwayHurt	   = true;
-		memcpy( walkway[ i ].targetName, "ww_death", sizeof( "ww_death" ) );
-	}
-	settings.scriptRunners	   = walkway;
-	settings.scriptRunnerCount = 2;
-	testFile_t walkwayOutput;
-	Check( WriteCollisionMap( bsp, 0, walkwayOutput, settings, report ), "Post walkway hazard map export failed" );
-	walkwayOutput.bytes.Append( 0 );
-	const char *walkwayMap	= reinterpret_cast<const char *>( walkwayOutput.bytes.Ptr( ) );
-	const char *first		= strstr( walkwayMap, "\"classname\" \"trigger_hurt\"\n\"name\" \"q3_trigger_19\"\n"
-												  "\"model\" \"q3_trigger_19\"\n\"brush_trigger\" \"1\"\n"
-												  "\"q3_source_entity\" \"19\"\n" );
-	const char *second		= strstr( walkwayMap, "\"classname\" \"trigger_hurt\"\n\"name\" \"q3_trigger_33\"\n"
-												  "\"model\" \"q3_trigger_33\"\n\"brush_trigger\" \"1\"\n"
-												  "\"q3_source_entity\" \"33\"\n" );
-	const char *policy		= "\"source_targetname\" \"ww_death\"\n\"source_script_targetname\" \"\"\n"
-							  "\"coolant_hurt\" \"1\"\n\"walkway_hurt\" \"1\"\n\"on\" \"0\"\n"
-							  "\"delay\" \"0\"\n\"def_damage\" \"damage_walkway\"\n";
-	const char *firstPolicy = first != NULL ? strstr( first, policy ) : NULL;
-	const char *firstPlane	= first != NULL ? strstr( first, "( 1 0 0 -16 )" ) : NULL;
-	Check( first != NULL && second != NULL && first < second && firstPolicy != NULL && firstPolicy < second &&
-			   firstPlane != NULL && firstPlane < second && strstr( second, policy ) != NULL &&
-			   strstr( second, "( 1 0 0 -48 )" ) != NULL && strstr( second, "textures/common/trigmulti" ) != NULL &&
-			   strstr( first, "\"playerOnly\"" ) == NULL,
-		   "walkway hazards lost their distinct source brushes, start-off state or protection-bypass damage" );
-	walkway[ 1 ].triggerHurtPlayerOnly = true;
-	testFile_t invalidWalkway;
-	Check( !WriteCollisionMap( bsp, 0, invalidWalkway, settings, report ) && report.error == MAP_BAD_INPUT,
-		   "walkway hazard accepted a player-only restriction absent from the source" );
-	settings.scriptRunners	   = &hazard;
-	settings.scriptRunnerCount = 1;
-
 	bspModel_t skyWorld;
 	Check( bsp.ReadModel( 0, skyWorld ), "read sky world bounds" );
 	surfaceMesh_t sky;
@@ -1449,6 +1379,7 @@ static void TestBaseCoolantHurt( ) {
 		   "moving emitter lost its local apex offset, target or color" );
 	settings.campaignModelStem	= "fixture";
 	settings.scriptRunners		= &mover;
+	settings.scriptRunnerCount	= 1;
 	settings.surfaceLightPrefix = "lights/jk2/fixture";
 	settings.surfaceLights		= &light;
 	settings.surfaceLightCount	= 1;

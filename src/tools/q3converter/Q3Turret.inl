@@ -1,18 +1,6 @@
 #include "Q3TurretKind.inl"
 
-static bool FindMapTurrets( const bspView_t &bsp, bool multiplayer, uint64_t held, uint64_t &work, bool *needed,
-							bool &chair, bool &web ) {
-	entityView_t	 entities;
-	entitySettings_t limits;
-	if ( held >= limits.limits.memoryLimit || held < uint64_t( bsp.FileBytes( ) ) ) {
-		return false;
-	}
-	limits.limits.memoryLimit -= size_t( held - uint64_t( bsp.FileBytes( ) ) );
-	limits.limits.maximumReferences = work;
-	if ( !entities.Open( bsp, limits ) ) {
-		return false;
-	}
-	work -= entities.Diagnostic( ).references;
+static bool FindMapTurrets( const entityView_t &entities, bool multiplayer, bool *needed, bool &chair, bool &web ) {
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		mapTurret_t kind;
 		int			flags;
@@ -123,15 +111,33 @@ static bool ExportTurretRig( const char *base, const char *scene, mapTurret_t ki
 
 #include "Q3Emplaced.inl"
 
-static bool ExportMapTurrets( const bspView_t &bsp, const char *base, const char *stem, bool multiplayer,
-							  assetSet_t &assets, uint64_t held, uint64_t &work, uint64_t &output,
-							  idList<idStr> &owned ) {
+#include "Q3VolumeSounds.inl"
+
+static bool ExportMapEquipment( const bspView_t &bsp, const char *base, const char *stem, bool multiplayer,
+								assetSet_t &assets, idList<mapVolumeCue_t> &volumeCues, uint64_t held, uint64_t &work,
+								uint64_t &output, idList<idStr> &owned ) {
 	bool needed[ TURRET_COUNT ] = { };
 	bool chair					= false;
 	bool web					= multiplayer && outputNamespace.academy;
-	if ( !FindMapTurrets( bsp, multiplayer, held + assets.MemoryBytes( ) + PathMemory( owned ), work, needed, chair,
-						  web ) ||
-		 ( chair && !ExportEmplaced( base, stem, false, multiplayer, assets, work, output, owned ) ) ||
+	{
+		entityView_t	 entities;
+		entitySettings_t limits;
+		const uint64_t	 resident = held + assets.MemoryBytes( ) + PathMemory( owned );
+		if ( resident >= limits.limits.memoryLimit || resident < uint64_t( bsp.FileBytes( ) ) ) {
+			return false;
+		}
+		limits.limits.memoryLimit -= size_t( resident - uint64_t( bsp.FileBytes( ) ) );
+		limits.limits.maximumReferences = work;
+		if ( !entities.Open( bsp, limits ) ) {
+			return false;
+		}
+		work -= entities.Diagnostic( ).references;
+		if ( !FindMapTurrets( entities, multiplayer, needed, chair, web ) ||
+			 !ExportVolumeSounds( entities, assets, stem, multiplayer, volumeCues, work, output, owned ) ) {
+			return false;
+		}
+	}
+	if ( ( chair && !ExportEmplaced( base, stem, false, multiplayer, assets, work, output, owned ) ) ||
 		 ( web && !ExportEmplaced( base, stem, true, multiplayer, assets, work, output, owned ) ) ) {
 		return false;
 	}

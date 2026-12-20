@@ -1400,21 +1400,6 @@ static void ExtractArchive( const idCmdArgs &args ) {
 		archive.DuplicateCount( ) );
 }
 
-static bool ModelIndex( const char *text, int count, int &value ) {
-	value = 0;
-	if ( text == NULL || text[ 0 ] == '\0' ) {
-		return false;
-	}
-	for ( int i = 0; text[ i ] != '\0'; ++i ) {
-		const int digit = text[ i ] - '0';
-		if ( digit < 0 || digit > 9 || value > ( 0x7fffffff - digit ) / 10 ) {
-			return false;
-		}
-		value = value * 10 + digit;
-	}
-	return value < count;
-}
-
 struct cinematicAudioSource_t {
 	int			entity;
 	const char *classname;
@@ -2554,6 +2539,13 @@ static bool CheckFirstWalkwayClosure( const entityView_t &entities, const campai
 		{ 1837, "bridge_death_fx2" },
 	};
 	for ( const requiredWalkwayReceiver_t &expected : required ) {
+		// Hazard brushes now come directly from the BSP entity table.
+		// Retain the walkway closure check without a second scripted receiver.
+		const entityString_t *type = entities.Find( expected.sourceEntity, "classname" );
+		const entityString_t *name = entities.Find( expected.sourceEntity, "targetname" );
+		if ( type && name && entities.Equal( *type, "trigger_hurt" ) && entities.Equal( *name, expected.alias ) ) {
+			continue;
+		}
 		if ( FirstWalkwayReceiver( runners, expected.sourceEntity, expected.alias ) == NULL ) {
 			common->Warning( "jkxQ3Convert: first walkway missing receiver %d '%s'", expected.sourceEntity,
 							 expected.alias );
@@ -3499,9 +3491,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const int			  doorToggle  = 8;
 		const int			  doorStartOpen = 1;
 		const int			  doorLocked  = 16;
-		const bool			  worldTarget	= WorldTargetClass( entities, index, false, false ) != NULL ||
-											  ( classname && ( entities.Equal( *classname, "shooter_plasma" ) ||
-															   entities.Equal( *classname, "emplaced_gun" ) ) );
+		const bool			  worldTarget =
+			WorldTargetClass( entities, index, false, false ) != NULL ||
+			( classname &&
+			  ( entities.Equal( *classname, "shooter_plasma" ) || entities.Equal( *classname, "emplaced_gun" ) ||
+				entities.Equal( *classname, "target_push" ) || entities.Equal( *classname, "trigger_hurt" ) ) );
 		if ( worldTarget && !entities.Find( index, "usescript" ) ) {
 			continue;
 		}
@@ -3739,15 +3733,6 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				additionalKey = 4;
 			}
 		}
-		const int  hurtFalling		= 32;
-		const int  hurtNoProtection = 8;
-		const bool hurtBrush		= classname != NULL && entities.Equal( *classname, "trigger_hurt" );
-		const bool sourceHurt		= hurtBrush && pointName != NULL;
-		const bool coolantHurt = sourceHurt && entities.Equal( *pointName, "c_hurt" );
-		const bool walkwayHurt =
-			sourceHurt && ( index == 19 || index == 33 ) && entities.Equal( *pointName, "ww_death" );
-		const bool generatorHurt =
-			sourceHurt && entities.Equal( *pointName, "gen_hurt" ) && ( index == 238 || index == 648 || index == 1054 );
 		const bool sourceGlass	= classname != NULL && entities.Equal( *classname, "func_glass" );
 		const bool location		= classname != NULL && entities.Equal( *classname, "trigger_location" );
 		const bool tripMine		= classname != NULL && entities.Equal( *classname, "misc_trip_mine" );
@@ -3772,14 +3757,13 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !turretRunner && !podGuard && !coolantGuard && !catwalkGuard && !elevatorGuard && deathDonor == NULL &&
 			 !walkwayTrooper && !towerWave && !upperGuard && !warehouseGuard && !generatorGuard && !postSquad &&
 			 !monitorGuard && coreTroop == NULL && !alarmExtra && !rescueGuard && !boothPatrol && !boothOfficer &&
-			 !labMiner && !coolantHurt && !generatorHurt && !walkwayHurt && !hurtBrush && !baseSecurityPanel &&
-			 !baseSecurityOfficer && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker &&
-			 cinematicAudio == NULL && !sourceBeam && !coreBeam && !mouseBolt && !electricalBeam && !walkwayTrail &&
-			 !forceField && !smallShield && !largeShield && !bacta && !goggles && !floorStation && !gravityModel &&
-			 !placedModel && !radarDish && !cargo && !ammoRack && !gunRack && !securityCamera && !coolantSteam &&
-			 hallSteam == NULL && fuelPulse == NULL && fuelSmoke == NULL && !tubeBurst && walkwayExplosion == NULL &&
-			 tubeStage == 0 && beamTrain == NULL && !mouseSpawner && !gonk && !probeDroid && !scriptedMover &&
-			 !dangerBlock && !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
+			 !labMiner && !baseSecurityPanel && !baseSecurityOfficer && !refTag && !cameraTrackCorner && !lookPoint &&
+			 !cockpitSpeaker && cinematicAudio == NULL && !sourceBeam && !coreBeam && !mouseBolt && !electricalBeam &&
+			 !walkwayTrail && !forceField && !smallShield && !largeShield && !bacta && !goggles && !floorStation &&
+			 !gravityModel && !placedModel && !radarDish && !cargo && !ammoRack && !gunRack && !securityCamera &&
+			 !coolantSteam && hallSteam == NULL && fuelPulse == NULL && fuelSmoke == NULL && !tubeBurst &&
+			 walkwayExplosion == NULL && tubeStage == 0 && beamTrain == NULL && !mouseSpawner && !gonk && !probeDroid &&
+			 !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -6914,81 +6898,6 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			}
 			runner.usableCallback = true;
 		}
-		if ( hurtBrush && ( int( flags ) & hurtFalling ) != 0 ) {
-			char	   modelName[ 32 ];
-			int		   modelIndex;
-			float	   damage;
-			bspModel_t model;
-			if ( ( int( flags ) & ~( hurtFalling | hurtNoProtection ) ) != 0 || runner.delay != 0 ||
-				 !entities.Scalar( index, "dmg", damage, found ) || !found || damage != 10000 ||
-				 !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ||
-				 !ModelIndex( modelName + 1, bsp.RecordCount( LUMP_MODELS ), modelIndex ) || modelIndex == 0 ||
-				 !bsp.ReadModel( modelIndex, model ) || model.surfaceCount != 0 || model.brushCount <= 0 ) {
-				common->Warning( "jkxQ3Convert: deferred falling-death trigger %d (unsupported source fields)", index );
-				continue;
-			}
-			runner.triggerModel			  = modelIndex;
-			runner.triggerHurtDamage	  = int( damage );
-			campaignSoundContext_t sounds = { assets, sceneStem, runners.sounds };
-			if ( !CollectCampaignAudio( sounds, "sound/chars/kyle/misc/falling1.mp3", ICARUS_SOUND_DEFAULT, false,
-										runner.triggerSound ) ) {
-				common->Warning( "jkxQ3Convert: missing Kyle falling scream on trigger %d", index );
-			}
-			runner.triggerFalling			  = true;
-			runner.triggerFallingNoProtection = ( int( flags ) & hurtNoProtection ) != 0;
-			runners.entries.Append( runner );
-			++triggerCount;
-			continue;
-		}
-		if ( walkwayHurt ) {
-			const int  modelIndex = index == 19 ? 9 : 11;
-			bspModel_t model;
-			float	   damage;
-			if ( flags != 9 || entities.Entity( index )->pairCount != 5 || runner.wait != 0 || runner.delay != 0 ||
-				 !MatchPostDeathDonorField( entities, index, "model", index == 19 ? "*9" : "*11" ) ||
-				 !entities.Scalar( index, "dmg", damage, found ) || !found || damage != 10000 ||
-				 !bsp.ReadModel( modelIndex, model ) || model.surfaceCount != 0 || model.brushCount != 1 ||
-				 model.firstBrush != ( index == 19 ? 6144 : 6146 ) ) {
-				common->Warning( "jkxQ3Convert: invalid Post first walkway hurt volume %d", index );
-				return false;
-			}
-			runner.triggerModel		 = modelIndex;
-			runner.triggerHurtDamage = 10000;
-			runner.walkwayHurt		 = true;
-			runners.entries.Append( runner );
-			++triggerCount;
-			continue;
-		}
-		if ( coolantHurt || generatorHurt ) {
-			char  modelName[ 32 ];
-			float damage = 0.0f;
-			const int	expectedDamage = coolantHurt ? 3 : ( index == 238 ? 20 : ( index == 648 ? 25 : 2 ) );
-			const float expectedWait   = generatorHurt && index == 648 ? 0.5f : 1.0f;
-			const int	expectedFlags  = generatorHurt ? 2 : 0; // Raven PLAYER_ONLY.
-			if ( flags != expectedFlags || runner.delay != 0 || runner.wait != expectedWait || callback[ 0 ] != '\0' ||
-				 runner.scriptTargetName[ 0 ] != '\0' || entities.Find( index, "origin" ) != NULL ||
-				 entities.Find( index, "target" ) != NULL || entities.Find( index, "noise" ) != NULL ||
-				 entities.Find( index, "NPC_targetname" ) != NULL || !entities.Scalar( index, "dmg", damage, found ) ||
-				 !found || damage != expectedDamage ||
-				 !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ) {
-				common->Warning( "jkxQ3Convert: deferred campaign hazard %d (unsupported source fields)", index );
-				continue;
-			}
-			char	  *end;
-			const long modelIndex = strtol( modelName + 1, &end, 10 );
-			bspModel_t model;
-			if ( modelIndex <= 0 || modelIndex >= bsp.RecordCount( LUMP_MODELS ) || *end != '\0' ||
-				 !bsp.ReadModel( int( modelIndex ), model ) || model.brushCount <= 0 ) {
-				common->Warning( "jkxQ3Convert: deferred campaign hazard %d (invalid brush model)", index );
-				continue;
-			}
-			runner.triggerModel		  = int( modelIndex );
-			runner.triggerHurtDamage	 = expectedDamage;
-			runner.triggerHurtPlayerOnly = generatorHurt;
-			runners.entries.Append( runner );
-			++triggerCount;
-			continue;
-		}
 		if ( trigger ) {
 			const int  playerOnly	= 1;
 			const int  facing		= 2;
@@ -8835,7 +8744,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 					   const worldTriangleTrace_t *worldTriangles = NULL, bool skipProvisionalRamps = false,
 					   bool brushWorld = false, const idStr *bakedEntities = NULL, const arena_t *arena = NULL,
 					   const bool *terrainBlends = NULL, bool hasSceneSky = false,
-					   const idList<int> *bakedSurfaces = NULL ) {
+					   const idList<int> *bakedSurfaces = NULL, const idList<mapVolumeCue_t> *volumeCues = NULL ) {
 	entitySettings_t entitySettings;
 	entitySettings.limits.maximumReferences = remainingWork;
 	if ( brushWorld ) {
@@ -8969,6 +8878,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		brushWorld ? idStr( "reports/" ) + base + ".residual.lwo" : outputNamespace.Assets( "models" ) + stem + ".lwo";
 	outputs[ 4 ] = idStr( "maps/" ) + base + ".script";
 	settings.campaignModelStem = stem;
+	settings.volumeCues		   = volumeCues;
 	if ( campaign == NULL && idStr::Icmp( stem, "pit" ) == 0 && idStr::Icmp( outputNamespace.maps, "jk2" ) == 0 ) {
 		settings.jk2TavionDuel		 = true;
 		settings.jk2PlayerDefinition = "player_pit";
@@ -10852,11 +10762,13 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			}
 		}
 		const bool counter	   = arena.siege && entities.Equal( *type, "target_counter" );
-		const bool worldTarget = !counter && !( arena.siege && entities.Equal( *type, "target_relay" ) ) &&
-								 ( WorldTargetClass( entities, i, true, multiplayer ) != NULL ||
-								   ( !multiplayer && ( entities.Equal( *type, "shooter_plasma" ) ||
-													   entities.Equal( *type, "emplaced_gun" ) ||
-													   entities.Equal( *type, "emplaced_eweb" ) ) ) );
+		const bool worldTarget =
+			!counter && !( arena.siege && entities.Equal( *type, "target_relay" ) ) &&
+			( WorldTargetClass( entities, i, true, multiplayer ) != NULL ||
+			  ( !multiplayer &&
+				( entities.Equal( *type, "shooter_plasma" ) || entities.Equal( *type, "emplaced_gun" ) ||
+				  entities.Equal( *type, "emplaced_eweb" ) || entities.Equal( *type, "target_push" ) ||
+				  entities.Equal( *type, "trigger_hurt" ) ) ) );
 		if ( worldTarget && ( multiplayer || !entities.Find( i, "usescript" ) ) ) {
 			continue;
 		}
@@ -10898,11 +10810,10 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		const bool staticUse	= InteractiveStatic( entities, i );
 		const bool mover		= staticUse && entities.Find( i, "script_targetname" );
 		const bool breakable	= !multiplayer && entities.Equal( *type, "func_breakable" );
-		const bool hurt		  = entities.Equal( *type, "trigger_hurt" );
 		const bool door			= entities.Equal( *type, "func_door" );
 		const bool platform		= multiplayer && entities.Equal( *type, "func_plat" );
 		const bool glass		= entities.Equal( *type, "func_glass" );
-		const bool brush		= usable || staticUse || trigger || breakable || hurt || door || platform || glass;
+		const bool brush		= usable || staticUse || trigger || breakable || door || platform || glass;
 		const bool relay		= arena.siege && entities.Equal( *type, "target_relay" );
 		const bool objective	= arena.siege && entities.Equal( *type, "info_siege_objective" );
 		if ( !worldTarget && !relay && !objective && !cast && !counter && !howler && !trooper && !fx && !brush &&
@@ -10922,7 +10833,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			runner.forceVisible = found && forceVisible != 0;
 		}
 		if ( campaign.entries.Num( ) >= 4096 || !entities.Vector( i, "origin", runner.origin, found ) ||
-			 ( !brush && !found ) ||
+			 ( !brush && !found && !( worldTarget && entities.Equal( *type, "trigger_hurt" ) ) ) ||
 			 !RunnerText( entities, i, "targetname", runner.targetName, sizeof( runner.targetName ) ) ||
 			 !RunnerText( entities, i, "script_targetname", runner.scriptTargetName,
 						  sizeof( runner.scriptTargetName ) ) ) {
@@ -11091,21 +11002,6 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				if ( entities.Equal( *type, "trigger_once" ) ) {
 					runner.wait = -1;
 				}
-			} else if ( hurt ) {
-				float damage;
-				if ( !entities.Scalar( i, "dmg", damage, found ) || !found ) {
-					continue;
-				}
-				if ( multiplayer && flags == 0 && damage == -1 ) {
-					runner.triggerFalling	 = true;
-					runner.triggerHurtDamage = 9999;
-				} else if ( flags == 9 && damage == 5000 ) {
-					runner.triggerHurtDamage = int( damage );
-					runner.inactive			 = true;
-				} else {
-					continue;
-				}
-				runner.triggerModel = modelIndex;
 			} else {
 				runner.usableModel	 = modelIndex;
 				runner.scriptedMover = mover || ( usable && runner.scriptTargetName[ 0 ] );
@@ -11422,9 +11318,9 @@ static bool ExportRackGoods( const char *base, const char *scene, assetSet_t &as
 #include "Q3PanelTurret.inl"
 #include "Q3TurretShots.inl"
 
-static bool ExportMapTurrets( const bspView_t &bsp, const char *base, const char *stem, bool multiplayer,
-							  assetSet_t &assets, uint64_t held, uint64_t &work, uint64_t &output,
-							  idList<idStr> &owned );
+static bool ExportMapEquipment( const bspView_t &bsp, const char *base, const char *stem, bool multiplayer,
+								assetSet_t &assets, idList<mapVolumeCue_t> &volumeCues, uint64_t held, uint64_t &work,
+								uint64_t &output, idList<idStr> &owned );
 
 static bool ExportReplicators( const bspView_t &bsp, const char *base, const char *scene, assetSet_t &assets,
 							   campaignRunners_t &campaign, uint64_t memory, uint64_t &work, uint64_t &output,
@@ -12916,6 +12812,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	idList<surfaceRectangleMask_t> rectangleMasks;
 	int							   rectangleLightCount = 0;
 	campaignRunners_t		  campaign;
+	idList<mapVolumeCue_t>		   volumeCues;
 	if ( emitSurfaces ) {
 		emissions.SetNum( shaderCount );
 		if ( refreshMap == NULL ) {
@@ -13292,9 +13189,9 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			 ( emitRunners || outputNamespace.academy || !arena.longName.IsEmpty( ) || campaign.entries.Num( ) > 0 ||
 			   ( !idStr::Icmp( stem, "pit" ) && !idStr::Icmp( outputNamespace.maps, "jk2" ) ) ) ) {
 			success =
-				ExportMapTurrets( bsp, retailBase, stem, !arena.longName.IsEmpty( ), assets,
-								  baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
-								  remainingWork, remainingOutput, owned );
+				ExportMapEquipment( bsp, retailBase, stem, !arena.longName.IsEmpty( ), assets, volumeCues,
+									baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
+									remainingWork, remainingOutput, owned );
 		}
 		if ( success && ( outputNamespace.academy || !arena.longName.IsEmpty( ) ) && modelIndex == 0 && !refreshMap ) {
 			success =
@@ -13952,7 +13849,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 						   ( emitRunners || outputNamespace.academy || campaign.entries.Num( ) > 0 ) ? &campaign : NULL,
 						   projectorProc != NULL ? &projectorAreas : NULL, projectorMapCRC, inlineWorld, bakeOnlyPoints,
 						   triangleTrace, skipProvisionalRamps, brushWorld, &bakedEntities, isArena ? &arena : NULL,
-						   terrainBlends.Ptr( ), hasSceneSky, &bakedSurfaces );
+						   terrainBlends.Ptr( ), hasSceneSky, &bakedSurfaces, &volumeCues );
 		}
 	}
 	if ( !success ) {
