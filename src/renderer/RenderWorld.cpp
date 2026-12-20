@@ -2813,6 +2813,89 @@ void idRenderWorldLocal::FreeInteractions() {
 	}
 }
 
+// Raven's remap points directly at a replacement. A second mapping for
+// that replacement does not make the first mapping transitive.
+const idMaterial *idRenderWorldLocal::RemapMaterial( const idMaterial *material ) const {
+	if ( !materialRemaps.Num( ) || !material || !material->base || !material->IsDrawn( ) ) {
+		return material;
+	}
+	const int index = material->Index( );
+	if ( index >= 0 && index < materialRemaps.Num( ) && materialRemaps[ index ].destination ) {
+		return materialRemaps[ index ].destination;
+	}
+	return material;
+}
+
+float idRenderWorldLocal::MaterialTimeOffset( const idMaterial *material ) const {
+	if ( !materialRemaps.Num( ) || !material || !material->base ) {
+		return 0.0f;
+	}
+	const int index = material->Index( );
+	return index >= 0 && index < materialRemaps.Num( ) ? materialRemaps[ index ].timeOffset : 0.0f;
+}
+
+void idRenderWorldLocal::SetMaterialRemap( const idMaterial *source, const idMaterial *destination, float timeOffset ) {
+	if ( !source ) {
+		if ( !materialRemaps.Num( ) ) {
+			return;
+		}
+		R_RenderThread_Sync( "world" );
+		materialRemaps.Clear( );
+	} else {
+		if ( !destination ) {
+			destination = source;
+		}
+		if ( !source->base || !destination->base || source->Index( ) < 0 || destination->Index( ) < 0 ) {
+			return;
+		}
+		const bool changed = RemapMaterial( source ) != destination;
+		if ( !changed && MaterialTimeOffset( destination ) == timeOffset ) {
+			return;
+		}
+		R_RenderThread_Sync( "world" );
+		const materialRemap_t empty = { NULL, 0.0f };
+		// AssureSize also shrinks Num() when a later remap has lower decl indices.
+		const int required = Max( source->Index( ), destination->Index( ) ) + 1;
+		if ( required > materialRemaps.Num( ) ) {
+			materialRemaps.AssureSize( required, empty );
+		}
+		materialRemaps[ source->Index( ) ].destination = source == destination ? NULL : destination;
+		// All sources that resolve to this destination share its animation clock.
+		materialRemaps[ destination->Index( ) ].timeOffset = timeOffset;
+		if ( !changed ) {
+			return;
+		}
+	}
+
+	// Keep the interaction links, including noDynamicInteractions pairs
+	// established at map load. Previously empty pairs may now receive light.
+	for ( int i = 0; i < entityDefs.Num( ); ++i ) {
+		idRenderEntityLocal *def = entityDefs[ i ];
+		if ( !def ) {
+			continue;
+		}
+		const idRenderModel *model = def->parms.hModel;
+		if ( source && model && model->IsDynamicModel( ) == DM_STATIC ) {
+			bool affected = false;
+			for ( int j = 0; j < model->NumSurfaces( ); ++j ) {
+				const modelSurface_t *surface = model->Surface( j );
+				if ( surface && R_RemapShaderBySkin( surface->shader, def->parms.customSkin,
+													 def->parms.customShader ) == source ) {
+					affected = true;
+					break;
+				}
+			}
+			if ( !affected ) {
+				continue;
+			}
+		}
+		def->stencilReceiverGeneration = -1;
+		for ( idInteraction *interaction = def->firstInteraction; interaction; interaction = interaction->entityNext ) {
+			interaction->FreeSurfaces( );
+		}
+	}
+}
+
 /*
 ==================
 PushPolytopeIntoTree

@@ -1511,6 +1511,7 @@ idRenderWorldLocal::FreeWorld
 */
 void idRenderWorldLocal::FreeWorld() {
 	R_RenderThread_Sync( "world" );
+	materialRemaps.Clear( );
 #ifdef OPENQ4_RENDERER_VK_MODULE
 	extern void VK_RayTracing_OnWorldChanged( void );
 	VK_RayTracing_OnWorldChanged();
@@ -2344,6 +2345,8 @@ is still useful for displaying a bare model
 */
 bool idRenderWorldLocal::InitFromMap( const char *name ) {
 	R_RenderThread_Sync( "world" );
+	// The same-map fast path retains the proc and never calls FreeWorld.
+	materialRemaps.Clear( );
 	R_CancelLightSweep( this );
 	Lexer *			src;
 	idToken			token;

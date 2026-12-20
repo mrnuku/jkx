@@ -157,6 +157,9 @@ static void R_RT_AppendEntitySurfaces( const viewDef_t *viewDef, rtSceneSet_t *s
 		}
 
 		const idMaterial *shader = R_RemapShaderBySkin( ms->shader, def->parms.customSkin, def->parms.customShader );
+		if ( def->world ) {
+			shader = def->world->RemapMaterial( shader );
+		}
 		R_GlobalShaderOverride( &shader );
 		if ( shader == NULL ) {
 			continue;

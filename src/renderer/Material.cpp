@@ -5004,6 +5004,9 @@ void idMaterial::EvaluateRegisters( float *registers, const float shaderParms[MA
 
 	// copy the local and global parameters
 	registers[EXP_REG_TIME] = view->floatTime;
+	if ( view->renderWorld ) {
+		registers[ EXP_REG_TIME ] -= view->renderWorld->MaterialTimeOffset( this );
+	}
 	registers[EXP_REG_PARM0] = shaderParms[0];
 	registers[EXP_REG_PARM1] = shaderParms[1];
 	registers[EXP_REG_PARM2] = shaderParms[2];
