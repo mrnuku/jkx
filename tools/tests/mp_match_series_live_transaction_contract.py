@@ -513,10 +513,17 @@ def map_shutdown_contract(multiplayer: str) -> None:
 #include <string>
 #include <cstdio>
 enum { GAMESTATE_UNINITIALIZED, GAMESTATE_ACTIVE, GAMESTATE_SHUTDOWN, GAMESTATE_NOMAP, MAX_CLIENTS=32 };
-namespace jk2 { void ClearAlertEvents(){} void ClearSquads(){} }
-struct { bool IsEmpty() const {return true;} const char* c_str() const {return "";} void Clear(){} } gravityBeforeOutcastMap;
-struct { void SetString(const char*){} } g_gravity;
-struct { void MapShutdown(){} } gameCameraRig;
+namespace jk2 { void ClearSquads(){} }
+namespace jkx { enum { TITLE_UNSET }; void ClearAlertEvents(){} }
+namespace jkxCampaign { void FreePortrait(){} }
+struct GravityText : std::string {
+    using std::string::operator=;
+    void Clear(){clear();}
+} gravityBeforeMap;
+struct GravitySetting {
+    std::string value;
+    void SetString(const char* text){value=text;}
+} campaignGravity, arenaGravity, *mapGravityCvar;
 struct Passive {
     void OnMapShutdown(){} void ShutdownSpecialEffects(){} void ShutdownPlaybacks(){}
     void Shutdown(){} void ShutdownInstances(){} void Clear(){} void Restart(){}
@@ -557,6 +564,7 @@ struct idMultiplayerGame {
 };
 struct idGameLocal {
     bool isServer=false, isMultiplayer=false, inCinematic=false, entitiesAlive=true, classicRuleset=false;
+    int gameTitle=1;
     int gamestate=GAMESTATE_ACTIVE, clientInstanceFirstFreeIndex=0, warnings=0;
     void *camera=nullptr, *portalSky=nullptr, *gameRenderWorld=nullptr;
     void *demo_hud=nullptr, *demo_mphud=nullptr;
@@ -610,7 +618,13 @@ int main() {
         gameLocal.mpGame.succeeds=(mask&8)!=0;
         const int expected=(mask&7)==7 ? 1:0;
         const int databaseShutdowns=mpMapHost.shutdowns;
+        campaignGravity.value=arenaGravity.value="625";
+        gravityBeforeMap="800";
+        mapGravityCvar=gameLocal.isMultiplayer ? &arenaGravity : &campaignGravity;
         gameLocal.MapShutdown();
+        assert(gameLocal.gameTitle==jkx::TITLE_UNSET && !mapGravityCvar && gravityBeforeMap.empty());
+        assert(campaignGravity.value==(gameLocal.isMultiplayer ? "625" : "800"));
+        assert(arenaGravity.value==(gameLocal.isMultiplayer ? "800" : "625"));
         assert(gameLocal.mpGame.seals==expected);
         assert(mpMapHost.shutdowns==databaseShutdowns+((mask&3)==3 ? 1:0));
         assert(gameLocal.shutdownMapsEnded==((mask&3)==3 ? 1:0));
