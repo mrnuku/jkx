@@ -4,6 +4,8 @@
 #include "../gamesys/Animation.h"
 #include "../entity/ItemMotion.h"
 #include "../entity/SeveredLimb.h"
+#include "../entity/Usable.h"
+#include "../entity/UsablePolicy.h"
 #include "../gamesys/Footstep.h"
 #include "../gamesys/Idle.h"
 #include "../movement/Gait.h"
@@ -2366,7 +2368,9 @@ void jkxMultiplayerPlayer::TryUse( const usercmd_t &cmd ) {
 		number >= ( academy ? 0 : 1 ) && number < ENTITYNUM_MAX_NORMAL ? gameLocal.entities[ number ] : NULL;
 	const int  side = team == TEAM_MARINE ? 1 : 2;
 	const bool valid =
-		target && target->GetInstance( ) == GetInstance( ) && !target->IsHidden( ) &&
+		target && target->GetInstance( ) == GetInstance( ) &&
+		jkx::CanUseBrushMP( academy && target->IsType( jkxUsable::Type ), target->IsHidden( ),
+							target->spawnArgs.GetBool( "use_disabled" ) ) &&
 		target->RespondsTo( EV_Activate ) &&
 		jkx::ValidUseTargetMP( academy, target->fl.usable, target->IsUseInactive( ), siege,
 							   target->spawnArgs.GetInt( "alliedTeam" ), side, g_ff_objectives.GetBool( ) );

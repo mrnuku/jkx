@@ -68,6 +68,18 @@ constexpr bool UsableShader( gameVariant_t variant, int endFrame ) {
 	return variant != gameVariant_t::JK2MP && endFrame > 0;
 }
 
+constexpr bool UsableReturnsSolid( gameVariant_t variant, int count, bool hidden, bool waiting ) {
+	// Academy MP scripts can independently hide a solid brush or reveal
+	// an absent one. func_usable_use latches count before the BLOCKCHECK.
+	return variant == gameVariant_t::JK3MP ? !count : hidden && !waiting;
+}
+
+constexpr bool CanUseBrushMP( bool academyBrush, bool hidden, bool useDisabled ) {
+	// A trace already hit the physical brush. SVF_NOCLIENT affects
+	// visibility, while ALWAYS_ON clears the use function itself.
+	return academyBrush ? !useDisabled : !hidden;
+}
+
 constexpr bool RemovableUsable( gameVariant_t variant, int flags, int endFrame, bool named ) {
 	return variant != gameVariant_t::NONE && variant != gameVariant_t::JK2MP && named &&
 		   !UsableShader( variant, endFrame ) && !( flags & 8 );

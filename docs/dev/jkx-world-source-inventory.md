@@ -4004,3 +4004,11 @@ Raven 85f5846 and d71d53e8 Use_Target_Give run Touch_Item on linked items before
 The shared actor checks feed player pickup or [PickupTargetItem](../../src/game/jkx/ai/NPC.cpp "jkxNPC::PickupTargetItem"). NPCs accept health up to their maximum and equip supported weapons when unarmed. Accepted grants use the item's feedback target. The dropped-weapon and named paths share attachment execution. Multiplayer retains player pickup and its existing hidden-item rule.
 
 Release builds, native command policy assertions and the synthetic RBSP team and spawnflag fixture passed. The archive scan found no target_give in 102 BSPs. W9 needs a synthetic NPC activation, an ineligible recipient and an ordered repeat activation. A1 and A7 must provide NPC inventory and consumption for reserves, ammo, shields and holdables. Verify no replacement of the active gun when a second is granted. Saber pickup still needs equipment validation with the saber owner. These branches keep both SP outcomes partial.
+
+### W8 arena use authority
+
+Academy MP calls BSET_USE before the receiver action in Raven d71d53e8 codemp/game/g_target.c, g_trigger.c (func_timer) and g_mover.c (static, usable and wall). Compare g_ICARUScb.c 4462 and 3626 with OpenJK 260c59c2 5589 and 4334. Both retain separate interaction permission and visual state, as do the SP adapters in JK2 Q3_Interface.cpp 5958/4618 and JK3 6053/4714. JK2MP shares the interaction trace only.
+
+JKX extends the callback path from 931dac4b5 and b01bfa7a2 to marked Academy arenas on the server. An interrupted receiver resumes after its nested task, following the sequencer return path. A one-shot relay keeps its receiver across waits. The visibility setter bypasses the physical toggle. A revealed, physically disabled brush needs an instance-scoped reliable clip override, including initial state on join. Existing snapshot fields stay intact.
+
+The Release build and combat-policy fixture cover authority and brush eligibility. W9 must check callback reentry, removal during a wait, direct use of hidden solids, late join, reveal and re-enable ordering on two clients and unchanged JK2MP behavior. Native callback publication follows separately.

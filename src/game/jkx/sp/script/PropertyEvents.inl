@@ -1,5 +1,12 @@
 #include "../Spawn.h"
 #include "../../entity/Placement.h"
+#include "../../entity/TargetActions.h"
+#include "../../entity/Usable.h"
+
+static bool CanSetUseProperty( const idEntity &receiver ) {
+	return gameLocal.world && jkx::TargetScriptAuthority( gameLocal.GameVariant( ), gameLocal.isClient ) &&
+		   ( !gameLocal.isMultiplayer || receiver.GetGameTitle( ) == jkx::GAME_JK3 );
+}
 
 void idEntity::Event_GetCount( ) {
 	if ( !gameLocal.world || gameLocal.isMultiplayer || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
@@ -40,8 +47,7 @@ void idEntity::Event_SetActorUnsupported( const char *field, float value ) {
 		}
 	}
 	// Q3_SetPlayerUsable applies to arbitrary receivers, including useable brushes.
-	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET &&
-		 !idStr::Icmp( field, "SET_PLAYER_USABLE" ) && ( value == 0 || value == 1 ) ) {
+	if ( !idStr::Icmp( field, "SET_PLAYER_USABLE" ) && ( value == 0 || value == 1 ) && CanSetUseProperty( *this ) ) {
 		fl.usable = value != 0;
 		idThread::ReturnInt( 1 );
 		return;
@@ -318,10 +324,14 @@ void idEntity::Event_MakeNonSolid( ) {
 }
 
 void idEntity::Event_SetBrushVisible( float value ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ||
-		 ( value != 0 && value != 1 ) ) {
+	if ( !CanSetUseProperty( *this ) || ( value != 0 && value != 1 ) ) {
 		gameLocal.Warning( "JKX_BRUSH_VISIBILITY_INVALID on '%s' (value %g)", GetName( ), value );
 		idThread::ReturnInt( 0 );
+		return;
+	}
+	if ( gameLocal.isMultiplayer ) {
+		jkx::SetUsableVisibleJK3MP( *this, value != 0 );
+		idThread::ReturnInt( 1 );
 		return;
 	}
 	// A converted digit starts as a hidden idStaticEntity with no clip.

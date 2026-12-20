@@ -1,6 +1,8 @@
+#include "../../entity/TargetActions.h"
+
 void idEntity::Event_UseNamedTarget( const char *target, const char *source ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
-		gameLocal.Error( "JKX authored USE requires JK2 single-player" );
+	if ( !gameLocal.world || !jkx::TargetScriptAuthority( gameLocal.GameVariant( ), gameLocal.isClient ) ) {
+		gameLocal.Error( "JKX authored USE requires a campaign or Academy arena server" );
 		return;
 	}
 	ActivateNamedTargets( target, source, this );

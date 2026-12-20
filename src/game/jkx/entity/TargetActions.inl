@@ -193,12 +193,12 @@ void jkxWorldTarget::UseAction( const char *type, idEntity *activator ) {
 		}
 	} else if ( !idStr::Icmp( type, "target_give" ) ) {
 		if ( activator && activator->IsType( idActor::Type ) && spawnArgs.GetString( "source_target" )[ 0 ] &&
-			 UseBehavior( ) ) {
+			 ( gameLocal.isMultiplayer || UseBehavior( ) ) ) {
 			const idStr target = spawnArgs.GetString( "source_target" );
 			jkx::UseTargetGive( target, GetInstance( ), user.GetEntity( ) );
 		}
 	} else if ( !idStr::Icmp( type, "target_score" ) ) {
-		if ( UseBehavior( ) ) {
+		if ( gameLocal.isMultiplayer || UseBehavior( ) ) {
 			jkx::UseTargetScore( user.GetEntity( ), spawnArgs.GetInt( "count" ) );
 		}
 	} else if ( !idStr::Icmp( type, "target_print" ) ) {
