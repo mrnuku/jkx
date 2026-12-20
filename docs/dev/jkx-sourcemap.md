@@ -67,7 +67,7 @@ Only source-identified outcomes enter this table. It includes both native-first 
 
 | Variant | Sourced outcomes | Implemented | Partial | Missing | Blocked | Inactive | Open |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| JK2SP | 507 | 148 | 236 | 104 | 0 | 19 | 0 |
+| JK2SP | 507 | 149 | 235 | 104 | 0 | 19 | 0 |
 | JK2MP | 336 | 81 | 172 | 75 | 1 | 7 | 0 |
 | JK3SP | 663 | 166 | 287 | 189 | 1 | 20 | 0 |
 | JK3MP | 673 | 102 | 217 | 329 | 4 | 21 | 0 |
@@ -91,7 +91,7 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 |---|---:|---:|---:|---:|
 | Player | 97.1% · 93.2% · 0.0% | 99.0% · 89.3% · 0.0% | 98.3% · 90.0% · 0.0% | 99.7% · 74.3% · 0.0% |
 | Combat | 100.0% · 95.5% · 0.0% | 96.4% · 90.0% · 0.0% | 100.0% · 96.0% · 0.0% | 97.7% · 91.3% · 0.0% |
-| World | 100.0% · 91.9% · 0.0% | 100.0% · 91.7% · 0.0% | 100.0% · 85.1% · 0.0% | 100.0% · 79.8% · 0.0% |
+| World | 100.0% · 92.7% · 0.0% | 100.0% · 91.7% · 0.0% | 100.0% · 85.1% · 0.0% | 100.0% · 79.8% · 0.0% |
 | Presentation | 98.7% · 11.5% · 0.0% | 91.4% · 6.6% · 0.0% | 98.8% · 10.4% · 0.0% | 96.0% · 4.3% · 0.0% |
 | Systems | 99.3% · 66.7% · 0.0% | 96.8% · 43.8% · 0.0% | 99.7% · 63.0% · 0.0% | 98.1% · 30.0% · 0.0% |
 | Npc | 99.9% · 32.1% · 0.0% | N/A · 33.3% · 0.0% | 99.7% · 22.4% · 0.0% | 99.7% · 0.0% · N/A |
@@ -104,7 +104,7 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 | Modes | 60.0% · 0.0% · N/A | 100.0% · 7.1% · 0.0% | 60.0% · 0.0% · N/A | 100.0% · 13.8% · 0.0% |
 | Bots | N/A · N/A · N/A | 99.7% · 27.5% · 0.0% | N/A · N/A · N/A | 99.7% · 18.6% · 0.0% |
 | Vehicle | 100.0% · 20.0% · 0.0% | N/A · 0.0% · N/A | 97.9% · 21.9% · 0.0% | 98.7% · 0.0% · N/A |
-| All | 99.4% · 50.4% · 0.0% | 97.1% · 38.6% · 0.0% | 99.4% · 40.8% · 0.0% | 98.8% · 20.1% · 0.0% |
+| All | 99.4% · 50.5% · 0.0% | 97.1% · 38.6% · 0.0% | 99.4% · 40.8% · 0.0% | 98.8% · 20.1% · 0.0% |
 
 ## JKX reverse discovery
 
@@ -170,7 +170,7 @@ Each cell shows raw citations · reviewed / eligible definitions by primary sour
 |---|---:|---:|---:|---:|---:|
 | [Player](jkx-player-source-inventory.md) | 79 | 161 · 99/243 · 54/58 | 82 · 65/203 · 48.33/54 | 154 · 103/361 · 67/75 | 89 · 79/341 · 50.33/68 |
 | [Combat](jkx-combat-source-inventory.md) | 28 | 25 · 14/42 · 20/21 | 14 · 10/28 · 17/19 | 25 · 15/46 · 23/24 | 17 · 14/43 · 20/22 |
-| [World](jkx-world-source-inventory.md) | 144 | 138 · 73/291 · 111/121 | 124 · 44/160 · 64/70 | 144 · 76/340 · 118/139 | 131 · 62/280 · 85.5/107 |
+| [World](jkx-world-source-inventory.md) | 144 | 138 · 73/291 · 112/121 | 124 · 44/160 · 64/70 | 144 · 76/340 · 118/139 | 131 · 62/280 · 85.5/107 |
 | [Presentation](jkx-presentation-source-inventory.md) | 276 | 271 · 70/818 · 19/173 | 232 · 82/687 · 12.5/194 | 271 · 76/897 · 19.5/192 | 234 · 79/875 · 8.83/230 |
 | [Systems](jkx-systems-source-inventory.md) | 26 | 79 · 16/297 · 18/27 | 50 · 13/1060 · 6/15 | 115 · 16/778 · 17/27 | 60 · 28/1272 · 5.5/19 |
 | [Npc](jkx-npc-source-inventory.md) | 242 | 603 · 123/703 · 58.17/186 | 0 · N/A · 1/3 | 543 · 156/907 · 50.67/240 | 609 · 177/726 · 0/197 |
@@ -211,7 +211,7 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 
 | Variant | Budget | Implemented | Partial | Missing | Blocked | Inactive | Open | Recorded | Verified | Failed | Stale |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| JK2SP | 933 | 464.5 | 320 | 129.5 | 0 | 19 | 0 | 69.5 | 0 | 0 | 0 |
+| JK2SP | 933 | 465.5 | 319 | 129.5 | 0 | 19 | 0 | 69.5 | 0 | 0 | 0 |
 | JK2MP | 643 | 244.33 | 282 | 106 | 1 | 9.67 | 0 | 73.83 | 0 | 0 | 0 |
 | JK3SP | 1166 | 461.61 | 450.06 | 232.33 | 1 | 21 | 0 | 62.43 | 0 | 0 | 0 |
 | JK3MP | 1180 | 232 | 391.67 | 528.67 | 4 | 23.67 | 0 | 60.17 | 0 | 0 | 0 |
@@ -224,7 +224,7 @@ These are unweighted counts of individual JK2SP outcomes. Open means the compari
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Player | 55 | 3 | 0 | 0 | 1 | 0 | 9 | 0 |
 | Combat | 21 | 1 | 0 | 0 | 0 | 0 | 8 | 0 |
-| World | 114 | 5 | 0 | 0 | 5 | 0 | 2 | 0 |
+| World | 115 | 4 | 0 | 0 | 5 | 0 | 2 | 0 |
 | Presentation | 20 | 111 | 40 | 0 | 3 | 0 | 2 | 0 |
 | Systems | 18 | 7 | 2 | 0 | 0 | 0 | 2 | 0 |
 | Npc | 61 | 64 | 55 | 0 | 10 | 0 | 13 | 0 |
@@ -236,7 +236,7 @@ These are unweighted counts of individual JK2SP outcomes. Open means the compari
 | Network | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Modes | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Vehicle | 1 | 3 | 1 | 0 | 0 | 0 | 0 | 0 |
-| Total | 479 | 322 | 130 | 0 | 19 | 0 | 67 | 0 |
+| Total | 480 | 321 | 130 | 0 | 19 | 0 | 67 | 0 |
 
 ## Outcast MP outcome audit
 

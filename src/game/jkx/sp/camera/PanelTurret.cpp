@@ -133,8 +133,9 @@ void jkxPanelTurret::UpdateCommand( idPlayer &player, const usercmd_t &cmd ) {
 	UpdateVisuals( );
 	const bool academy	= GetGameTitle( ) == jkx::GAME_JK3;
 	const bool movement = cmd.forwardmove || cmd.rightmove || cmd.upmove;
-	// JKX currently exposes no manual BUTTON_BLOCKING command.
-	if ( jkx::PanelExit( academy, time, spawnArgs.GetInt( "panel_use_until" ), cmd.buttons & BUTTON_USE, false,
+	// Outcast checks the held block command even with automatic saber defense.
+	const bool blocking = ( cmd.flags & UCF_SABER_BLOCK ) != 0;
+	if ( jkx::PanelExit( academy, time, spawnArgs.GetInt( "panel_use_until" ), cmd.buttons & BUTTON_USE, blocking,
 						 movement ) ) {
 		spawnArgs.SetInt( "panel_use_until", time + jkx::PANEL_USE_DELAY );
 		idEntityPtr<idEntity> self( this );
