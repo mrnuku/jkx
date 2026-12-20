@@ -248,7 +248,7 @@ void jkxBreakableModel::Spawn( ) {
 		spawnArgs.SetBool( "player_use_brush", true );
 	}
 	fl.takedamage	 = health > 0;
-	const bool solid = cargo || barrel || ( flags & 1 );
+	const bool solid = cargo || barrel || jkx::ModelClass( *this, "misc_exploding_crate" ) || ( flags & 1 );
 	GetPhysics( )->SetContents( solid		 ? CONTENTS_SOLID
 								: health > 0 ? CONTENTS_PROJECTILECLIP | CONTENTS_RENDERMODEL
 											 : 0 );

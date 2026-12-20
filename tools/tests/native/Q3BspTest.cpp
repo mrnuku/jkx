@@ -3076,14 +3076,37 @@ static void TestCargoMap( ) {
 	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "cargo export failed" );
 	output.bytes.Append( 0 );
 	const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	Check( strstr( text, "\"classname\" \"cargo\"\n\"name\" \"q3_cargo_1640\"" ) != NULL &&
-			   strstr( text, "\"source_target\" \"q3_cargo_release_1640\"" ) != NULL &&
+	Check( strstr( text, "\"classname\" \"breakable_model\"\n\"name\" \"q3_cargo_1640\"" ) != NULL &&
+			   strstr( text, "\"source_spawnflags\" \"8\"" ) != NULL &&
 			   strstr( text, "\"maxs\" \"0 0 73\"\n\"not_medium\" \"1\"\n\"not_hard\" \"1\"" ) != NULL &&
-			   strstr( text, "\"classname\" \"cargo_battery\"\n\"name\" \"q3_cargo_drop_1640_3\"" ) != NULL &&
-			   strstr( text, "\"source_targetname\" \"q3_cargo_release_1640\"\n\"start_off\" \"1\"" ) != NULL &&
-			   strstr( text, "\"origin\" \"16 -16 16\"\n\"not_medium\" \"1\"\n\"not_hard\" \"1\"" ) != NULL &&
-			   strstr( text, "q3_cargo_drop_1640_0" ) == NULL,
-		   "cargo hull, release alias, skill exclusions or battery position changed" );
+			   strstr( text, "\"def_batteries\" \"cargo_battery\"" ) != NULL &&
+			   strstr( text, "q3_cargo_drop_" ) == NULL,
+		   "cargo must declare a battery without preplacing a pickup" );
+	cargo.cargo				= false;
+	cargo.cargoDrops		= 0;
+	cargo.modelFlags		= 97;
+	cargo.replacementMask	= 3;
+	cargo.placedAngles[ 1 ] = 45;
+	memcpy( cargo.sourceModelClass, "misc_model_breakable", sizeof( "misc_model_breakable" ) );
+	memcpy( cargo.replacementStem, "models/jk3/switch_", sizeof( "models/jk3/switch_" ) );
+	settings.jk2Campaign  = false;
+	settings.academyScene = true;
+	testFile_t campaign;
+	Check( WriteCollisionMap( bsp, 0, campaign, settings, report ), "campaign model export failed" );
+	campaign.bytes.Append( 0 );
+	text = reinterpret_cast<const char *>( campaign.bytes.Ptr( ) );
+	Check( strstr( text, "\"model_use\" \"models/jk3/switch_1.lwo\"" ) &&
+			   strstr( text, "\"model_broken\" \"models/jk3/switch_0.lwo\"" ) &&
+			   strstr( text, "\"angles\" \"0 45 0\"" ),
+		   "missing campaign model variants or rotation" );
+	settings.multiplayerArena = true;
+	testFile_t arena;
+	Check( WriteCollisionMap( bsp, 0, arena, settings, report ), "arena model export failed" );
+	arena.bytes.Append( 0 );
+	text = reinterpret_cast<const char *>( arena.bytes.Ptr( ) );
+	Check( strstr( text, "\"classname\" \"arena_model\"" ) && strstr( text, "\"q3_spawnflags\" \"97\"" ) &&
+			   !strstr( text, "\"model_use\"" ) && !strstr( text, "\"model_broken\"" ),
+		   "arena inherited campaign damage states" );
 }
 
 static void TestStructuralMap( ) {
