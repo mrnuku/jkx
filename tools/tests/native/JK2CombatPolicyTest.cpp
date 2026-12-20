@@ -4,7 +4,9 @@
 #include "BodyQueueTest.inl"
 #include "TrainTest.inl"
 #include "RailTest.inl"
+#include "MPBreakableTest.inl"
 #include "UsableDamageTest.inl"
+#include "GlassTest.inl"
 #include "src/game/jkx/jk3sp/entity/ModelThrow.h"
 #include "src/game/jkx/sp/entity/ObjectImpact.h"
 

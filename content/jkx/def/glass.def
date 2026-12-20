@@ -1,0 +1,5 @@
+entityDef glass_pane {
+	"spawnclass" "jkxGlass"
+	"networkSync" "1"
+	"breakable_glass" "1"
+}

@@ -196,11 +196,8 @@ void jkxPeriodicMover::Damage( idEntity *inflictor, idEntity *attacker, const id
 	if ( gameLocal.isClient || !fl.takedamage || !jkx::BrushDamageAllowed( damageDefName, false ) ) {
 		return;
 	}
-	if ( attacker && attacker->IsType( idPlayer::Type ) ) {
-		const int side = static_cast<idPlayer *>( attacker )->team == TEAM_MARINE ? 1 : 2;
-		if ( spawnArgs.GetInt( "teamnodmg" ) == side ) {
-			return;
-		}
+	if ( jkx::ProtectedBrush( *this, attacker ) ) {
+		return;
 	}
 	idMover_Periodic::Damage( inflictor, attacker, dir, damageDefName, damageScale, location );
 }

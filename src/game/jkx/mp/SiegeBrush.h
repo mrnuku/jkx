@@ -13,9 +13,8 @@ public:
 
 private:
 	int	 painDebounceTime = 0;
-	bool dying			  = false;
 	void Event_Use( idEntity *activator );
 	void Event_DieGo( idEntity *attacker );
-	void Die( idEntity *attacker );
+	void Die( idEntity *attacker, bool used );
 	void SetBroken( );
 };
