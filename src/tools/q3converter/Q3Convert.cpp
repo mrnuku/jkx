@@ -12207,6 +12207,9 @@ static bool ReadMultiplayerArena( assetSet_t &assets, const bspView_t &bsp, cons
 			return false;
 		}
 		data.Clear( );
+		if ( !ReadAcademyTargetPrint( assets, arena ) ) {
+			return false;
+		}
 	}
 	if ( assets.Find( idStr( "botroutes/" ) + stem + ".wnt", source ) ) {
 		if ( !assets.Read( source, data, 524287 ) ) {
@@ -12386,6 +12389,11 @@ static bool PublishMultiplayerArena( const arena_t &arena, const char *stem, idS
 	}
 	if ( outputNamespace.academy && arena.siege ) {
 		decl += "\"Siege\" \"1\"\n";
+		for ( const arenaNotice_t &notice : arena.notices ) {
+			if ( !PublishArenaDecl( notice.file, notice.text, owned ) ) {
+				return false;
+			}
+		}
 		for ( int i = 0; i < 2; ++i ) {
 			const siegeSide_t &side = arena.sides[ i ];
 			decl += va( "\"siege%d_theme\" \"%s\"\n\"siege%d_required\" \"%d\"\n\"siege%d_timed\" \"%d\"\n", i + 1,

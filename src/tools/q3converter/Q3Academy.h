@@ -2,6 +2,8 @@
 #include "Q3Assets.h"
 
 namespace q3converter {
+struct arena_t;
+bool ReadAcademyTargetPrint( assetSet_t &assets, arena_t &arena );
 // A joint belongs to the first channel that claims it. Keep the face
 // subtree independent of both locomotion and upper-body combat.
 inline constexpr const char playerChannels[] = "channel torso ( *lower_lumbar *Motion -*face )\n"

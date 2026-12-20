@@ -1,6 +1,8 @@
 // Academy campaign imports. Keep generated files out of the mounted asset paths
 // until staging has checked ownership of the complete batch.
 #include "Q3Academy.h"
+#include "Q3Arena.h"
+#include "Q3TargetPrint.h"
 #include "Q3Bsp.h"
 #include "Q3ShaderLibrary.h"
 #include "../../framework/GameDirPolicy.h"
@@ -2973,6 +2975,7 @@ bool Arsenal( assetSet_t &assets ) {
 } // namespace
 
 #include "MovementMedia.inl"
+#include "Q3TargetPrint.inl"
 
 bool ExportGalakMech( assetSet_t &assets ) {
 	idDict seen;

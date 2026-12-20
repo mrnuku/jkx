@@ -168,6 +168,11 @@ def publish(stem):
     keys.add(f"def/jk3_{stem}.def")
     for key in keys:
         require_file(game / key)
+    if stem.startswith("siege_"):
+        # PublishArenaDecl accepts an identical shared table already installed
+        # by another arena. Only the first importing map owns those files.
+        keys.update(f"strings/{language}_jk3mp_targets.lang"
+                    for language in ("english", "french", "german", "spanish"))
     if (game / (prefix + ".lin")).exists():
         raise ValueError(f"Unresolved leak in {stem}")
     text = (game / (prefix + ".map")).read_text()

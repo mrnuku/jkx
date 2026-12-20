@@ -3087,3 +3087,18 @@ W1 revisits b01bfa7a2 against 85f5846 and d71d53e g_target, g_items and the two 
 For a player, [linked item delivery](../../src/game/jkx/entity/TargetActions.inl "UseTargetGive") checks movement delay, held and down states, player exclusion and Academy use input. MP Touch_Item rejects hidden and placeholder items. Normal activation separately releases a named arena pickup through idItem::Event_Trigger and native respawn. A refused direct grant still unlinks the item. Existing Q4 pickup policy keeps final inventory acceptance. The NPC inventory owner still needs non-player pickup eligibility and equivalent grant handling. Test NPC pickup, refusal and unlink independently of the player. Academy SP pickup import also depends on the arsenal batch for unsupported item definitions.
 
 Native JK2CombatPolicyTest covers the gates. W9 runs jkx_world_targets.py on both SP variants and checks hidden, exposed and refused MP pickup delivery. No new runtime verification assigned.
+
+### Academy multiplayer target notices
+
+The d71d53e codemp Use_Target_Print single-@ path reaches CG_CenterPrintSE_f. All 52 retail map notices use 46 distinct Siege references across Desert, Hoth and Korriban. The native [lookup](../../src/tools/q3converter/Q3TargetPrint.h "AcademyTargetString") assigns stable IDs 91150000 through 91150045 and the arena importer writes English, French, German and Spanish tables. Native CenterPrint retains per-client translation. A doubled @ stays literal. Q3BspTest checks reference boundaries, case, title and mode dispatch. W9 must check Korriban with two different client languages.
+
+The Academy MP mission owner still needs a server script entry point. The campaign-only script boundary from dc505dc90 in WorldSpawn.cpp and the arena import gate both exclude MP ICARUS. Enabling SP mission initialization on a server would also initialize campaign state. Recheck these paths when replicated, instance-scoped MP tasks exist.
+
+| Pending operation | Required regression |
+|---|---|
+| BSET_USE on print and kill | Observe callback before delivery or damage exactly once on the initiating instance. |
+| SET_PLAYER_USABLE | Flip the receiver permission and retest a held server use command. |
+| SET_FUNC_USABLE_VISIBLE | Verify remote visibility changes without changing contents. |
+| SpotWouldTelefrag2 | Move or solidify after a blocker leaves, then cancel during the retry. |
+
+No supported MP map has a target_kill or target_escapetrig placement in the inspected archives. Keep the existing telefrag path and the separate mode dependency. No callback or live credit follows from these counts.

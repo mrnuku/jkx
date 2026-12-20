@@ -1,4 +1,5 @@
 #include "Q3Map.h"
+#include "Q3TargetPrint.h"
 #include "Q3ArsenalPickups.h"
 #include "Q3LightLayout.h"
 #include "Q3Lights.h"
@@ -1577,7 +1578,7 @@ bool GiveOnlyItem( const entityView_t &entities, const char *name ) {
 }
 
 static bool WriteTargetString( mapWriter_t &out, const entityView_t &entities, int i, const char *source,
-							   const char *dest ) {
+							   const char *dest, bool academyPrint = false ) {
 	const entityString_t *value = entities.Find( i, source );
 	if ( !value ) {
 		return true;
@@ -1594,7 +1595,13 @@ static bool WriteTargetString( mapWriter_t &out, const entityView_t &entities, i
 	out.Text( "\"" );
 	out.Text( dest );
 	out.Text( "\" \"" );
-	out.Text( text );
+	const int slot = academyPrint ? AcademyTargetString( text ) : 0;
+	if ( slot ) {
+		out.Text( "#str_" );
+		out.Integer( slot );
+	} else {
+		out.Text( text );
+	}
 	out.Text( "\"\n" );
 	return true;
 }
@@ -1650,9 +1657,11 @@ static bool WriteWorldTargets( mapWriter_t &out, const mapSettings_t &settings )
 											{ "script_targetname", "source_script_targetname" },
 											{ "message", "message" } };
 		for ( const targetKey_t &key : keys ) {
+			const bool academyPrint = settings.academyScene && settings.multiplayerArena &&
+									  !idStr::Icmp( type, "target_print" ) && !idStr::Icmp( key.source, "message" );
 			if ( !WriteTargetString( out, entities, i, key.source,
-									 distance && !idStr::Icmp( key.source, "target2" ) ? "source_target2"
-																					   : key.dest ) ) {
+									 distance && !idStr::Icmp( key.source, "target2" ) ? "source_target2" : key.dest,
+									 academyPrint ) ) {
 				return false;
 			}
 		}
