@@ -248,6 +248,10 @@ void jkxSaberMoveController::BindPose( idActor &actor, saberMoveName_t move, int
 	idAnimator	&animator = *actor.GetAnimator( );
 	idAnimBlend *torso = animator.CurrentAnim( ANIMCHANNEL_TORSO );
 	idAnimBlend *legs  = animator.CurrentAnim( ANIMCHANNEL_LEGS );
+	if ( variant == gameVariant_t::JK3MP && actor.IsType( jkxMultiplayerPlayer::Type ) ) {
+		const int limbs = static_cast<jkxMultiplayerPlayer &>( actor ).BrokenLimbsAtJK3( torso->GetStartTime( ) );
+		animSpeed *= InjuredSaberRateJK3MP( move, style, limbs );
+	}
 	const float rate = torso->GetPlaybackRate( ) * animSpeed * Rate( move, style, civilian ) * GetTimeScaleMod( actor );
 	torso->SetPlaybackRate( gameLocal.time, rate );
 	if ( legs->AnimNum( ) == torso->AnimNum( ) && legs->GetStartTime( ) == torso->GetStartTime( ) ) {
@@ -1524,14 +1528,20 @@ void ApplySaberDamage( const heldBlade_t &sweep, const contactPass_t &pass ) {
 		const int	quarters =
 			owner->IsType( jkxMultiplayerPlayer::Type ) ? 4 : HitWeight( sample.damageLocation ).damageQuarters;
 		if ( player ) {
-			static_cast<idPlayer *>( victim )->DamageAtContact( owner, owner, sample.direction, damage,
-																jkx::SaberDamageScale( incoming, nominal, true ),
-																INVALID_JOINT, &sample.point, quarters );
+			static_cast<idPlayer *>( victim )->DamageAtContact(
+				owner, owner, sample.direction, damage, jkx::SaberDamageScale( incoming, nominal, true ), INVALID_JOINT,
+				&sample.point, quarters, sample.damageLocation );
 		} else {
-			// The Galak shield and scenery use neutral locations. Preserve their native damage dispatch.
-			const float healthDamage = idMath::Ceil( incoming * ( 0.25f * quarters ) );
-			victim->Damage( owner, owner, sample.direction, damage,
-							jkx::SaberDamageScale( healthDamage, nominal, false ), sample.damageJoint );
+			if ( !gameLocal.isMultiplayer && victim->GetGameTitle( ) != jkx::TITLE_UNSET &&
+				 victim->IsType( jkxNPC::Type ) ) {
+				static_cast<jkxNPC *>( victim )->SaberDamage( *owner, sample.direction, damage,
+															  jkx::SaberDamageScale( incoming, nominal, false ),
+															  sample.damageJoint, quarters );
+			} else {
+				const float healthDamage = idMath::Ceil( incoming * ( 0.25f * quarters ) );
+				victim->Damage( owner, owner, sample.direction, damage,
+								jkx::SaberDamageScale( healthDamage, nominal, false ), sample.damageJoint );
+			}
 			if ( d_saberBattleLog.GetBool( ) && victim->IsType( idActor::Type ) ) {
 				gameLocal.Printf(
 					"SABER_BODY_DAMAGE t=%d victim=%s incoming=%.0f location=%d quarters=%d health=%d->%d\n",

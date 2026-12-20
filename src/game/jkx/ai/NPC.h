@@ -38,6 +38,12 @@ public:
 	void ControlCommand( const idAngles &angles, const usercmd_t &cmd );
 	void RespondToMindTrick( idPlayer &caster );
 	int ClassDamage( int damage, const idDict &definition, const char *damageDefName ) const;
+	void SaberDamage( idActor &owner, const idVec3 &direction, const char *damageDef, float scale, int location,
+					  int quarters );
+
+	int SaberDamageQuarters( ) const {
+		return saberDamageQuarters;
+	}
 	bool ReceivesAlliedHit( const idEntity *attacker ) const;
 	void AlliedSplashDamage( idEntity *inflictor, idEntity *attacker, const idVec3 &direction, const char *damageDef,
 							 float scale, int location );
@@ -63,6 +69,7 @@ public:
 
 protected:
 	bool alliedSplash = false;
+	int	 saberDamageQuarters = -1;
 	void PullActorsJK3( int rank );
 	void ApplyThrowVelocity( idActor &caster, idActor &receiver, bool pull, int rank );
 	void RestoreCharm( );

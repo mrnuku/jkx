@@ -12,6 +12,7 @@
 #include "jkx/gamesys/Idle.h"
 #include "jkx/sp/script/ActorPolicy.h"
 #include "jkx/sp/TeamDamage.h"
+#include "jkx/sp/Damage.h"
 #include "Target.h"
 #include "jkx/force/Powers.h"
 #include "jkx/weapon/ForcePresentation.h"
@@ -3348,12 +3349,17 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 
 	const bool campaignNPC = !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET && IsType( jkxNPC::Type );
 	if ( campaignNPC ) {
-		damage = static_cast<jkxNPC *>( this )->ClassDamage( damage, *damageDef, damageDefName );
+		const jkxNPC &npc = *static_cast<jkxNPC *>( this );
+		damage			  = npc.ClassDamage( damage, *damageDef, damageDefName );
+		damage			  = jkx::ForceDamage( *this, attacker, *damageDef, damage );
+		damage =
+			jkx::LocationDamage( *this, inflictor, *damageDef, damage, location, NULL, npc.SaberDamageQuarters( ) );
+	} else {
+		damage = !gameLocal.isMultiplayer && jk2::UsesBlasterImpact( inflictor )
+					 ? static_cast<jkxBoltProjectile *>( inflictor )->BlasterDamage( damage, animator, location )
+					 : GetDamageForLocation( damage, location );
+		damage = jkx::ForceDamage( *this, attacker, *damageDef, damage );
 	}
-	damage = jk2::UsesBlasterImpact( inflictor )
-				 ? static_cast<jkxBoltProjectile *>( inflictor )->BlasterDamage( damage, animator, location )
-				 : GetDamageForLocation( damage, location );
-	damage = jkx::ForceDamage( *this, attacker, *damageDef, damage );
 
 	if ( g_debugDamage.GetBool() ) {
 		gameLocal.Printf( "Damage: %d %s takes %d from %s (%s) via %s, health %d\n", gameLocal.time, GetName(), damage,

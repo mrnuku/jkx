@@ -5,6 +5,7 @@
 #include "Pose.h"
 #include "MovementSpeed.h"
 #include "DeathPose.h"
+#include "../jk3mp/Arm.h"
 #include "../jk3mp/Idle.h"
 #include "../jk3mp/PowerDuel.h"
 #include "ForcePowers.h"
@@ -88,6 +89,18 @@ public:
 	bool CanTakeDamage( const idEntity *attacker, const idDict &damageDef ) const;
 	void BreakSpawnProtection( );
 	void SaberAttackEvent( jkx::saberMoveName_t previous, jkx::saberMoveName_t current );
+	void RecordArmDamageJK3( jkx::hitLoc_t region, int damage );
+	bool WriteInitialArmJK3( idBitMsg &msg ) const;
+
+	int BrokenLimbsJK3( ) const {
+		return armInjury.Active( predicted.life, health > 0 && !spectating && !pfl.dead );
+	}
+
+	int BrokenLimbsAtJK3( int time ) const {
+		return time >= armInjury.start ? BrokenLimbsJK3( ) : jkx::ARM_INTACT;
+	}
+
+	const char *ArmPainJK3( int &start ) const;
 	CLASS_PROTOTYPE( jkxMultiplayerPlayer );
 	~jkxMultiplayerPlayer( ) override;
 	void Spawn( );
@@ -178,10 +191,12 @@ public:
 
 	int SaberTraceDamage( jkx::saberMoveName_t move, int style, int start, int end, const idVec3 &base,
 						  const idVec3 &tip, const idVec3 &previousBase, const idVec3 &previousTip ) {
-		const int damage = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP
-							   ? jkx::SaberTraceDamageJK3MP( move, style, gameLocal.time, start, end, saberAttackWound,
-															 saberIdleWound )
-							   : jkx::SaberTraceDamage( move, style, gameLocal.time, saberAttackWound, saberIdleWound );
+		const int damage =
+			gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP
+				? jkx::InjuredSaberDamageJK3MP( jkx::SaberTraceDamageJK3MP( move, style, gameLocal.time, start, end,
+																			saberAttackWound, saberIdleWound ),
+												BrokenLimbsAtJK3( gameLocal.time ) )
+				: jkx::SaberTraceDamage( move, style, gameLocal.time, saberAttackWound, saberIdleWound );
 		if ( gameLocal.isClient && IsLocalClient( ) ) {
 			if ( pendingTraces.Num( ) == pendingTraces.Max( ) ) {
 				pendingTraces.RemoveIndex( 0 );
@@ -457,10 +472,13 @@ private:
 		EVENT_IDLE_POSE,
 		EVENT_SPEED_JUMP,
 		EVENT_LOOK_TARGET,
-		EVENT_INITIAL_DEATH_POSE
+		EVENT_INITIAL_DEATH_POSE,
+		EVENT_ARM_INJURY
 	};
 
 	jkx::lookTargetJK3MP_t lookTarget;
+	jkx::armDamageJK3MP_t  armDamage;
+	jkx::armInjuryJK3MP_t  armInjury;
 	int					   lookTime	 = 0;
 	int					   poseLife	 = 0;
 	int					   poseFrame = -1;
@@ -522,7 +540,7 @@ private:
 	void StopGrip( int cooldown );
 	void DoGripAction( jkxMultiplayerPlayer &target, int rank );
 	void ForceShootLightning( int rank );
-	void ForceLightningDamage( idEntity &victim, const idVec3 &direction );
+	void ForceLightningDamage( idEntity &victim, const idVec3 &direction, const idVec3 &impactPoint );
 	idVec3 CommandEyePosition( ) const;
 	idPlayer *AimedPlayer( float range );
 };

@@ -144,7 +144,8 @@ int ForceDamage( idActor &actor, const idEntity *attacker, const idDict &def, in
 	}
 	const int rage = ActiveRank( actor, campaignPower_t::Rage );
 	if ( rage ) {
-		return Min( Max( 0, actor.health - 1 ), damage / ( 2 * rage ) );
+		// LocationDamage checks survival after shields and hit-location scaling.
+		return damage / ( 2 * rage );
 	}
 	if ( def.GetBool( "force_hostile" ) ) {
 		const int absorb = ActiveRank( actor, campaignPower_t::Absorb );

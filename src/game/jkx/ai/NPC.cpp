@@ -203,6 +203,16 @@ static void ClearNPCTimers( jkxNPC &actor ) {
 	}
 }
 
+void jkxNPC::SaberDamage( idActor &owner, const idVec3 &direction, const char *damageDef, float scale, int location,
+						  int quarters ) {
+	// Most blade contacts identify a surface without a joint. Carry the
+	// region through virtual Damage so armor and protection run first.
+	const int previous	= saberDamageQuarters;
+	saberDamageQuarters = quarters;
+	Damage( &owner, &owner, direction, damageDef, scale, location );
+	saberDamageQuarters = previous;
+}
+
 int jkxNPC::ClassDamage( int damage, const idDict &definition, const char *damageDefName ) const {
 	if ( definition.GetBool( "demp" ) ) {
 		return jkx::DroidDamage( GetGameTitle( ), damage, IsType( jkxGroundDroid::Type ),
@@ -211,13 +221,16 @@ int jkxNPC::ClassDamage( int damage, const idDict &definition, const char *damag
 	}
 	if ( GetGameTitle( ) == jkx::GAME_JK3 && !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "hazard_trooper" ) ) {
 		// Academy protects hazard troopers from acid rain and lava as well as saber strikes.
-		const bool corrosive =
-			!idStr::Icmp( damageDefName, "damage_openq4_slime" ) || !idStr::Icmp( damageDefName, "damage_openq4_lava" );
+		// Boba's flamethrower uses MOD_LAVA as well.
+		const bool corrosive = !idStr::Icmp( damageDefName, "damage_openq4_slime" ) ||
+							   !idStr::Icmp( damageDefName, "damage_openq4_lava" ) ||
+							   !idStr::Icmp( damageDefName, "damage_boba_flame" );
 		bool saber = !idStr::Icmp( damageDefName, "damage_saber_contact" );
 		for ( int style = 1; !saber && style <= 3; ++style ) {
 			saber = !idStr::Icmp( damageDefName, jkx::SaberStyleDamageDef( style ) );
 		}
-		return jkx::HazardDamageJK3( damage, saber, corrosive, definition.GetBool( "noGod" ) );
+		return jkx::HazardDamageJK3( damage, saber, corrosive,
+									 definition.GetBool( "noGod" ) || definition.GetBool( "noProtection" ) );
 	}
 	return damage;
 }

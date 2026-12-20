@@ -12,6 +12,7 @@
 #include "Projectile.h"
 #include "jkx/weapon/Blaster.h"
 #include "jkx/mp/Player.h"
+#include "jkx/mp/DamageContact.h"
 #include "jkx/weapon/WeaponSaber.h"
 #include "spawner.h"
 
@@ -1398,7 +1399,7 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 				static_cast<jkxBoltProjectile *>( this )->LocateBlasterImpact( *static_cast<idActor *>( ent ),
 																			   collision, dir );
 			}
-			ent->Damage( this, owner, dir, damageDefName, damagePower, hitJoint );
+			jkx::DamageAtContactMP( *ent, this, owner, dir, damageDefName, damagePower, hitJoint, collision.endpos );
 			if ( deferDeathImpulse && ent->health <= 0 && impactDamageDef ) {
 				ent->ApplyImpulse( this, collision.c.id, collision.endpos, dir, impactDamageDef );
 			}

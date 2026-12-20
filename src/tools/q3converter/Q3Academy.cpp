@@ -1213,9 +1213,9 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 	// The multiplayer body declarations inherit the player's library. Bind
 	// the named torso clips used by PlayerAnimation for both player rigs.
 	if ( role == "jaden" || family ) {
-		const char *const attacks[] = { "BOTH_MELEE1",	"BOTH_MELEE2",	"BOTH_ATTACK2",
-										"BOTH_ATTACK3", "BOTH_ATTACK4", "BOTH_THERMAL_THROW" };
-		for ( const char *name : attacks ) {
+		const char *const poses[] = { "BOTH_MELEE1",  "BOTH_MELEE2",		"BOTH_ATTACK2", "BOTH_ATTACK3",
+									  "BOTH_ATTACK4", "BOTH_THERMAL_THROW", "BOTH_PAIN2",	"BOTH_PAIN3" };
+		for ( const char *name : poses ) {
 			if ( !BindClip( out, name, library.GetString( name ) ) ) {
 				return false;
 			}

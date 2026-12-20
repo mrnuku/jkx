@@ -2225,7 +2225,11 @@ void jkxWeaponSaber::PresentAdditionalBlades( float extension, int viewID ) {
 			continue;
 		}
 		idAnimator *pose  = slot == 1 ? worldAnimator : offhandPose;
-		const int	mask  = owner->spawnArgs.GetInt( slot == 1 ? "sab_mask1" : "sab_mask2" );
+		// Academy deliberately leaves an injured right arm swingable.
+		// Suppress the left blade without changing the paired loadout.
+		const bool	broken = slot == 2 && owner->IsType( jkxMultiplayerPlayer::Type ) &&
+							 static_cast<jkxMultiplayerPlayer *>( owner )->BrokenLimbsJK3( ) == jkx::ARM_LEFT;
+		const int	mask   = broken ? 0 : owner->spawnArgs.GetInt( slot == 1 ? "sab_mask1" : "sab_mask2" );
 		const int	count = idMath::ClampInt( 1, 8, def->GetInt( "numBlades", "1" ) );
 		for ( int blade = slot == 1 ? 2 : 1; blade <= count; ++blade ) {
 			jkxSaberPresentation *&effect = additionalBlades[ slot - 1 ][ blade - 1 ];

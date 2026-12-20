@@ -6,6 +6,7 @@
 #include "../jk3sp/weapon/Selection.h"
 #include "DeployedCharge.h"
 #include "../mp/Player.h"
+#include "../mp/DamageContact.h"
 #include "../mp/Pickup.h"
 #include "../mp/Charge.h"
 #include "ArsenalPickupPolicy.h"
@@ -461,7 +462,8 @@ bool jkxWeaponFire::FireStunBaton( idActor &owner, const idVec3 &origin, const i
 	victim->spawnArgs.SetInt( "shockedUntil", gameLocal.time + 1500 );
 	gameLocal.PlayEffect( declManager->FindType( DECL_EFFECT, "effects/jk2/baton_impact", false ), trace.endpos,
 						  trace.c.normal.ToMat3( ) );
-	victim->Damage( &owner, &owner, direction, "damage_stun_baton", 1.0f, INVALID_JOINT );
+	jkx::DamageAtContactMP( *victim, &owner, &owner, direction, "damage_stun_baton", 1.0f, INVALID_JOINT,
+							trace.endpos );
 	const idDict *definition = Definition( jkx::weapon_t::WP_STUN_BATON );
 	if ( definition != NULL && definition->GetString( "snd_hit" )[ 0 ] != '\0' ) {
 		victim->StartSoundShader( declManager->FindSound( definition->GetString( "snd_hit" ), false ), SND_CHANNEL_ITEM,

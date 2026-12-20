@@ -658,3 +658,13 @@ Both multiplayer titles retain push before protection. Spawn protection defaults
 
 The C1 Release build includes team, droid, hazard, spawn and Siege decision checks. These are source and compilation results. Live testing is tracked separately.
 Both native executables returned zero at the C1 boundary. Fresh clangd diagnostics reported no errors in the nine edited translation units.
+
+### Regional contact and arm injury
+
+The native damage call now carries a point, joint or explicit saber region only for that contact. The two campaign paths and Academy MP can resolve posed hits, while Outcast MP uses its positional grid. The MP grid retains the original center-cell fallthrough. Outcast MP has no live location multiplier. Its debug trace records the region, while selecting death animations from that region belongs to the death review. A region produced by a blade sweep is separate from the decision to use that region.
+
+In SP the actor and player paths apply G_NonLocationSpecificDamage exclusions and round the eligible health remainder upward. The original saber sweep supplies a weight once. The existing bolt surface lookup remains available to campaign bolts. Academy checks Rage survival after the final weight. For Academy MP, the server applies G_LocationBasedDamageModifier before armor. Disabled scaling, a missing point, idle saber contact and explicit bypass leave the incoming value intact.
+
+Academy MP tracks confirmed arm and hand damage separately per side. The optional g_armBreakage switch defaults off. At 80 points the right side takes precedence and staff users are exempt. Injury affects attack speed, saber damage, usable equipment and held powers. The server sends a life-tagged reliable event including initial join state. No field was inserted into the player snapshot. Death suppresses the injury and a new life clears the totals. Animation bindings require an Academy character declaration refresh. Disabled retail bone overrides remain inactive. The independent saber contest rank still depends on a contest resolver.
+
+Both campaign and multiplayer builds retain native collision, hit confirmation and animation ownership. New fixtures exercise directional bins, multipliers, bypass, Rage survival, threshold ordering and stale life rejection. A live match with ordinary contact does not verify arm breakage.

@@ -40,6 +40,8 @@
 #include "jkx/sp/script/ActorPolicy.h"
 #include "jkx/sp/script/ObjectiveState.h"
 #include "jkx/weapon/Blaster.h"
+#include "jkx/sp/Damage.h"
+#include "jkx/jk3mp/LocationDamage.h"
 #include "jkx/weapon/DeployedCharge.h"
 #include "jkx/weapon/WeaponFire.h"
 #include "jkx/jk3sp/weapon/Selection.h"
@@ -101,6 +103,8 @@ static void SetPlayerTimeScale( const idPlayer &player, float wheelBlend );
 
 // SP's handicap sets maximum health. Q4's archived ui_handicap is an MP
 // damage multiplier and must never leak into a campaign or its saves.
+static idCVar g_locationBasedDamage( "g_locationBasedDamage", "1", CVAR_GAME | CVAR_BOOL,
+									 "Scale Academy multiplayer damage by hit region" );
 static idCVar campaignHandicap( "handicap", "100", CVAR_GAME | CVAR_INTEGER | CVAR_NOCHEAT,
 								"Jedi campaign maximum health (1-100)" );
 
@@ -15788,14 +15792,19 @@ would have killed the player, possibly allowing a "saving throw"
 =================
 */
 void idPlayer::CalcDamagePoints( idEntity *inflictor, idEntity *attacker, const idDict *damageDef,
-							   const float damageScale, const int location, int *health, int *armor ) {
+								 const float damageScale, const int location, int *health, int *armor,
+								 const idVec3 *contact, int region, int quarters, bool *shieldHit ) {
 	int		damage;
 	int		armorSave;
 	float	pDmgScale;
 
 	damageDef->GetInt( "damage", "20", damage );
-	const bool blaster = jk2::UsesBlasterImpact( inflictor );
-	if ( !blaster ) {
+	const bool campaign		= IsJK2ForceWorld( );
+	const bool networkActor = IsType( jkxMultiplayerPlayer::Type );
+	if ( shieldHit ) {
+		*shieldHit = false;
+	}
+	if ( !campaign && !networkActor ) {
 		damage = GetDamageForLocation( damage, location );
 	}
 
@@ -15856,6 +15865,12 @@ void idPlayer::CalcDamagePoints( idEntity *inflictor, idEntity *attacker, const 
 		}
 
 	}
+	// Academy MP scales the incoming hit before armor. Campaigns scale only
+	// the remaining health damage. Outcast MP has no live damage multiplier.
+	if ( networkActor && GetGameTitle( ) == jkx::GAME_JK3 && g_locationBasedDamage.GetBool( ) && region >= 0 ) {
+		damage =
+			jkx::LocationDamageJK3MP( damage, static_cast<jkx::hitLoc_t>( region ), attacker, *damageDef, contact );
+	}
 	damage = jkx::ForceDamage( *this, attacker, *damageDef, damage );
 	// save some from armor
 	if ( IsType( jkxMultiplayerPlayer::Type ) ) {
@@ -15870,10 +15885,14 @@ void idPlayer::CalcDamagePoints( idEntity *inflictor, idEntity *attacker, const 
 		armorSave						= split.shieldSpent;
 	} else if ( damageDef->GetBool( "noArmor" ) ) {
 		armorSave = 0;
-	} else if ( UsesJediMovementBounds( ) ) {
+	} else if ( campaign ) {
 		// Raven SP CheckArmor uses half of maximum health as the shield threshold.
 		// Its one-point case spends a shield point but returns zero protection to G_Damage.
 		const jkx::shieldDamage_t split = jkx::SplitShieldDamage( damage, inventory.armor, inventory.maxHealth );
+		if ( shieldHit ) {
+			*shieldHit = damage > 1 && split.shieldSpent > 0 &&
+						 ( GetGameTitle( ) != jkx::GAME_JK3 || inventory.armor > split.shieldSpent );
+		}
 		damage							= split.healthDamage;
 		armorSave						= split.shieldSpent;
 	} else if ( !damageDef->GetBool( "noArmor" ) && gameLocal.IsClassicRuleset( ) ) {
@@ -15918,7 +15937,7 @@ void idPlayer::CalcDamagePoints( idEntity *inflictor, idEntity *attacker, const 
 	}
 
 	*health =
-		blaster ? static_cast<jkxBoltProjectile *>( inflictor )->BlasterDamage( damage, animator, location ) : damage;
+		campaign ? jkx::LocationDamage( *this, inflictor, *damageDef, damage, location, contact, quarters ) : damage;
 	*armor = armorSave;
 }
 
@@ -15944,7 +15963,8 @@ void idPlayer::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &di
 }
 
 void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
-								float damageScale, int location, const idVec3 *contact, int healthDamageQuarters ) {
+								float damageScale, int location, const idVec3 *contact, int healthDamageQuarters,
+								int region ) {
 	idVec3		kick;
  	int			damage;
  	int			armorSave;
@@ -16043,10 +16063,22 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 
 	// We pass in damageScale, because this function calculates a modified damageScale 
 	// based on g_skill, and we don't want to compensate for skill level twice.
-	CalcDamagePoints( inflictor, attacker, &damageDef->dict, damageScale, location, &damage, &armorSave );
-	if ( healthDamageQuarters != 4 ) {
-		damage = static_cast<int>( idMath::Ceil( damage * ( healthDamageQuarters * 0.25f ) ) );
+	jkx::hitLoc_t posed = jkx::HL_NONE;
+	if ( IsType( jkxMultiplayerPlayer::Type ) ) {
+		if ( GetGameTitle( ) == jkx::GAME_JK3 ) {
+			posed = region > jkx::HL_NONE && region <= jkx::HL_GENERIC2
+						? static_cast<jkx::hitLoc_t>( region )
+						: jkx::PosedHitLocation( *this, location, contact, NULL );
+		}
+		region = posed != jkx::HL_NONE ? posed : jkx::GetHitLocation( *this, location, contact );
+		if ( g_debugDamage.GetInteger( ) ) {
+			gameLocal.Printf( "JKX_HIT_REGION slot=%d region=%d posed=%d joint=%d def=%s\n", entityNumber, region,
+							  static_cast<int>( posed ), location, damageDefName );
+		}
 	}
+	bool shieldHit = false;
+	CalcDamagePoints( inflictor, attacker, &damageDef->dict, damageScale, location, &damage, &armorSave, contact,
+					  region, healthDamageQuarters, &shieldHit );
 
 	// openQ4: Instagib. Whatever another player lands is lethal and armour
 	// saves nothing. A hit that was already worth nothing - a team mate's with
@@ -16155,7 +16187,7 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 
 	// give feedback on the player view and audibly when armor is helping
 	inventory.armor -= armorSave;
-	if ( armorSave > 0 && IsJK2ForceWorld( ) ) {
+	if ( armorSave > 0 && shieldHit ) {
 		const idVec3 point =
 			jk2::ShieldContactPoint( *this, physicsObj, inflictor, damageDef->dict, contact, location, dir );
 		playerView.AddShieldHit( point, location );
@@ -16312,6 +16344,10 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 		gameDebugLogDamage( "idPlayer", this, inflictor, attacker, &damageDef->dict, damageDefName, dir, damageScale, location,
 			damage, armorSave, oldHealth, oldHealth - damage, debugMethodOfDeath );
 		health -= damage;
+		// Bounding-box fallback is sufficient for scaling, never for a broken arm.
+		if ( posed != jkx::HL_NONE && health > 0 ) {
+			static_cast<jkxMultiplayerPlayer *>( this )->RecordArmDamageJK3( posed, damage );
+		}
 		if ( health <= 0 && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET &&
 			 jkx::ScriptSurvives( oldHealth, health, spawnArgs.GetBool( "script_undying" ),
 								  damageDef->dict.GetBool( "noGod" ) ||

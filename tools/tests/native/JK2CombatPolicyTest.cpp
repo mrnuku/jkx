@@ -1377,6 +1377,39 @@ static_assert( jkx::TauntNumberMP( jkx::handExtend_t::CounterPush ) == -1 );
 #include "src/game/jkx/jk3mp/Telepathy.h"
 #include "src/game/jkx/mp/Seeing.h"
 #include "src/game/jkx/mp/DeathPose.h"
+#include "src/game/jkx/jk3mp/Arm.h"
+
+static constexpr bool ArmDamageJK3MP( ) {
+	jkx::armDamageJK3MP_t damage;
+	if ( damage.Record( jkx::HL_HAND_LT, 79, true, false ) || damage.Record( jkx::HL_ARM_LT, 1, true, true ) ||
+		 damage.Record( jkx::HL_HAND_RT, 15, false, false ) || damage.Record( jkx::HL_ARM_RT, 65, false, false ) ||
+		 damage.Record( jkx::HL_NONE, 20, true, false ) ||
+		 damage.Record( jkx::HL_CHEST, 1, true, false ) != jkx::ARM_RIGHT ) {
+		return false;
+	}
+	damage = { };
+	if ( damage.Record( jkx::HL_ARM_LT, 52, true, false ) ||
+		 damage.Record( jkx::HL_HAND_LT, 28, true, false ) != jkx::ARM_LEFT ) {
+		return false;
+	}
+	jkx::armInjuryJK3MP_t injury;
+	return !injury.Receive( 2, 1, jkx::ARM_LEFT, 200, 200 ) &&
+		   !injury.Receive( 2, 2, jkx::ARM_LEFT | jkx::ARM_RIGHT, 200, 200 ) &&
+		   !injury.Receive( 2, 2, jkx::ARM_RIGHT, 201, 200 ) && injury.Receive( 2, 3, jkx::ARM_LEFT, 100, 200 ) &&
+		   !injury.Active( 2, true ) && !injury.Receive( 3, 3, jkx::ARM_RIGHT, 220, 220 ) &&
+		   injury.Active( 3, true ) == jkx::ARM_LEFT && !injury.Active( 3, false ) && !injury.Active( 4, true ) &&
+		   injury.Receive( 4, 4, jkx::ARM_RIGHT, 300, 300 ) && injury.Active( 4, true ) == jkx::ARM_RIGHT;
+}
+
+static_assert( ArmDamageJK3MP( ) );
+static_assert( jkx::InjuredSaberRateJK3MP( jkx::LS_A_TL2BR, 6, jkx::ARM_LEFT ) == 0.65f );
+static_assert( jkx::InjuredSaberRateJK3MP( jkx::LS_PARRY_UP, 1, jkx::ARM_RIGHT ) == 0.5f );
+static_assert( jkx::InjuredSaberRateJK3MP( jkx::LS_PARRY_UP, 6, jkx::ARM_RIGHT ) == 1.0f );
+static_assert( jkx::InjuredSaberRateJK3MP( jkx::LS_A_LUNGE, 1, jkx::ARM_LEFT ) == 1.0f );
+static_assert( jkx::InjuredSaberDamageJK3MP( 35, jkx::ARM_LEFT ) == 10 );
+static_assert( jkx::InjuredSaberDamageJK3MP( 2, jkx::ARM_RIGHT ) == 2 );
+static_assert( jkx::InjuredSaberDamageJK3MP( 1, jkx::ARM_LEFT ) == 1 );
+static_assert( jkx::InjuredSaberDamageJK3MP( 60, jkx::ARM_INTACT ) == 60 );
 #include "src/game/jkx/jk3mp/Idle.h"
 
 static_assert( !jkx::IdleResetJK3MP( false, true, false, 10.0f ) );

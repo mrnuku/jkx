@@ -1,3 +1,7 @@
+#include "../mp/Player.h"
+
+#include "../mp/DamageContact.h"
+
 // PM_Weapon and WP_FireMelee. Ordinary punches use the weaponData interval
 // on either trigger. The optional debugMelee kick and grapple are separate.
 static constexpr int punchInterval = 400;
@@ -25,6 +29,12 @@ void jkxWeaponMelee::FireMeleeJK3MP( bool alternate ) {
 	}
 	nextAttackTime = gameLocal.time + punchInterval;
 	ReceivePunch( punch, nextAttackTime );
+	// WP_FireMelee rejects the contact after PM_Weapon has already
+	// selected a hand. Leave that cadence intact so the other hand can hit.
+	if ( owner->IsType( jkxMultiplayerPlayer::Type ) &&
+		 static_cast<jkxMultiplayerPlayer *>( owner )->BrokenLimbsJK3( ) == ( punch == 2 ? jkx::ARM_RIGHT : jkx::ARM_LEFT ) ) {
+		return;
+	}
 	if ( gameLocal.isClient ) {
 		owner->inventory.ammoPredictTime = gameLocal.time;
 	}
@@ -52,6 +62,7 @@ void jkxWeaponMelee::FireMeleeJK3MP( bool alternate ) {
 	if ( hit && hit->fl.takedamage ) {
 		// Raven WP_FireMelee rewards the second right hook. The swing, rather than
 		// the trigger button, selects the higher damage.
-		hit->Damage( owner, owner, axis[ 0 ], "damage_arena_punch", punch == 2 ? 12.0f : 10.0f, INVALID_JOINT );
+		jkx::DamageAtContactMP( *hit, owner, owner, axis[ 0 ], "damage_arena_punch", punch == 2 ? 12.0f : 10.0f,
+								INVALID_JOINT, trace.endpos );
 	}
 }
