@@ -11,8 +11,8 @@ const int		  SCORE_POLL = 100;
 const int		  SCORE_FADE = 1000;
 
 
-const char *const SCORE_STATES[] = { "start",	"explore",	"action", "transition",
-									 "silence", "override", "death",  "dead_silence" };
+const char *const SCORE_STATES[] = { "start",	 "explore", "action",		"transition", "silence",
+									 "override", "death",	"dead_silence", "boss" };
 
 jkxScore *FindScore( ) {
 	idEntity *entity = gameLocal.FindEntity( SCORE_NAME );
@@ -77,6 +77,7 @@ jkxScore *jkxScore::StartProfile( const idStr &profile ) {
 	if ( jkxScore *score = FindScore( ) ) {
 		score->spawnArgs.Set( "music_profile", profile );
 		score->SetCinematicCue( "", true );
+		score->warnedBoss = false;
 		score->state	  = SCORE_START;
 		score->dmBeatTime = 0;
 		return score;
@@ -135,7 +136,7 @@ void jkxScore::Save( idSaveGame *savefile ) const {
 void jkxScore::Restore( idRestoreGame *savefile ) {
 	int savedState;
 	savefile->ReadInt( savedState );
-	if ( savedState < SCORE_START || savedState > SCORE_DEAD_SILENCE ) {
+	if ( savedState < SCORE_START || savedState > SCORE_BOSS ) {
 		savefile->Error( "Invalid saved JKX score state" );
 		return;
 	}
@@ -297,6 +298,10 @@ void jkxScore::DynamicMusicUpdate( const idDict &profile, const idPlayer &player
 		}
 		return;
 	}
+	if ( state == SCORE_BOSS && overrideCue.IsEmpty( ) &&
+		 !jkx::BossMusicCanYield( request == "death", request == "silence" ) ) {
+		return;
+	}
 	if ( request == "death" ) {
 		if ( Play( profile.GetString( "death" ), 0, 0 ) ) {
 			state	   = SCORE_DEATH;
@@ -313,10 +318,22 @@ void jkxScore::DynamicMusicUpdate( const idDict &profile, const idPlayer &player
 		return;
 	}
 	if ( request == "boss" ) {
+		const char		  *boss = profile.GetString( "boss" );
+		const scoreState_t next = jkx::BossMusicState( state, *boss != '\0' );
+		if ( next == SCORE_BOSS ) {
+			if ( state != SCORE_BOSS ) {
+				PlayLoop( boss, profile.GetInt( "boss_ms" ), 0, SCORE_BOSS );
+			}
+			return;
+		}
 		if ( !warnedBoss ) {
 			gameLocal.Warning( "JKX score profile has no boss cue" );
 			warnedBoss = true;
 		}
+		if ( next != SCORE_EXPLORE && next != SCORE_TRANSITION ) {
+			return;
+		}
+		// Let an in-flight transition finish rather than freezing its timer.
 		request = "explore";
 	} else if ( request != "explore" && request != "action" && request != "silence" && request != "auto" ) {
 		gameLocal.Warning( "Invalid JKX score state '%s'", request.c_str( ) );

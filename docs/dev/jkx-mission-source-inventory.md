@@ -2887,3 +2887,7 @@ Both SP translators route tagged origin, angle and rotation requests through [th
 ### W8 scripted enemy team
 
 FormatActorSet converts TEAM_FREE, TEAM_PLAYER and TEAM_ENEMY for both SP dialects. Unknown teams fail translation. A non-client runner can finish the team setter and remain suspended on a missing parameter table across a save. Other actor setters retain their existing dispatch. See the [world runner evidence](jkx-world-source-inventory.md#w8-world-runner-parameter-waits).
+
+### W8 dynamic music ownership
+
+Both SP script dialects already pass DM_BOSS to the active controller. It now resolves the optional cue from the selected profile, retaining ordinary transition timing when the cue is absent. See [boss score priority and checks](jkx-world-source-inventory.md#w8-boss-score-priority).
