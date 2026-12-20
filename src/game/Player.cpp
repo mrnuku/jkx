@@ -4074,6 +4074,7 @@ when called here with spectating set to true, just place yourself and init
 ============
 */
 void idPlayer::SpawnToPoint( const idVec3 &spawn_origin, const idAngles &spawn_angles ) {
+	const int previousSpawnEffect = lastTeleFX;
 	spawnArgs.Delete( "death_pose" );
 	spawnArgs.Delete( "body_dead" );
 	idVec3 spec_origin;
@@ -4195,14 +4196,23 @@ void idPlayer::SpawnToPoint( const idVec3 &spawn_origin, const idAngles &spawn_a
 	if ( gameLocal.isMultiplayer ) {
 		if ( !spectating ) {
  			// we may be called twice in a row in some situations. avoid a double fx and 'fly to the roof'
- 			if ( lastTeleFX < gameLocal.time - 1000 ) {
+			if ( GetGameTitle( ) != jkx::TITLE_UNSET ) {
+				// Init resets lastTeleFX on each spawn, including duplicate calls this frame.
+				if ( previousSpawnEffect != gameLocal.time && entityNumber >= 0 && entityNumber < MAX_CLIENTS &&
+					 gameLocal.mpGame.IsInGame( entityNumber ) ) {
+					jkxTeleporter::SendPulse( *this, true, GetPhysics( )->GetOrigin( ) );
+					lastTeleFX = gameLocal.time;
+				} else {
+					lastTeleFX = previousSpawnEffect;
+				}
+			} else if ( lastTeleFX < gameLocal.time - 1000 ) {
 				// currentThinkingEntity not set here (called out of Run())
 				idEntity* thinker = gameLocal.currentThinkingEntity;
 				gameLocal.currentThinkingEntity = this;
 				gameLocal.PlayEffect( spawnArgs, "fx_spawn", renderEntity.origin, idVec3(0,0,1).ToMat3(), false, vec3_origin, true );
 				lastTeleFX = gameLocal.time;
 				gameLocal.currentThinkingEntity = thinker;
- 			}
+			}
 		}
 //RAVEN BEGIN
 //asalmon: Clear the respwan message
@@ -16902,10 +16912,8 @@ void idPlayer::Teleport( const idVec3 &origin, const idAngles &angles, idEntity 
 
 	const bool transfer = jkxTeleporter::MapTransfer( destination );
 	if ( transfer && gameLocal.isMultiplayer && !spectating ) {
-		const char *out = destination->spawnArgs.GetString( "snd_teleout" );
-		if ( *out ) {
-			StartSoundShader( declManager->FindSound( out ), SND_CHANNEL_ANY, 0, true, NULL );
-		}
+		jkxTeleporter::SendPulse( *this, false, GetPhysics( )->GetOrigin( ), destination );
+		jkxTeleporter::SendPulse( *this, true, origin, destination );
 	}
 	if ( !transfer && weapon ) {
 		weapon->LowerWeapon( );
@@ -16941,12 +16949,7 @@ void idPlayer::Teleport( const idVec3 &origin, const idAngles &angles, idEntity 
 	oldViewYaw = viewAngles.yaw;
 	leanVelocity = vec3_zero;
 
-	if ( transfer && gameLocal.isMultiplayer && !spectating ) {
-		const char *in = destination->spawnArgs.GetString( "snd_telein" );
-		if ( *in ) {
-			StartSoundShader( declManager->FindSound( in ), SND_CHANNEL_ANY, 0, true, NULL );
-		}
-	} else if ( !transfer && gameLocal.isMultiplayer ) {
+	if ( !transfer && gameLocal.isMultiplayer ) {
 		playerView.Flash( colorWhite, 140 );
 	}
 

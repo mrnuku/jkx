@@ -6552,3 +6552,7 @@ Native BSE uses grouped bubble delays and linear cold size growth without the ra
 ### W8 Academy multiplayer voices
 
 The active MP player voice directory supplies numbered Duel and team calls. Playback applies the current match restrictions even when a map supports multiple modes. See [speaker coverage and pending live checks](jkx-world-source-inventory.md#w8-academy-speaker-voice-banks).
+
+### W8 arena spawn and departure
+
+Both multiplayer players reach idPlayer::SpawnToPoint from jkxMultiplayerPlayer::SpawnToPoint. The shared transfer effect uses a stationary sound emitter at each server position. A successful floor probe supplies independent core and shell traces plus a client-only light trail. Academy adds voluntary team departure feedback. SP keeps the existing relocation path. See [the source comparison and pending W9 checks](jkx-world-source-inventory.md#w8-arena-teleport-events).

@@ -30,7 +30,8 @@ public:
 
 	enum {
 		EVENT_SHADER_REMAP = idEntity::EVENT_MAXEVENTS,
-		EVENT_AMBIENT_SET
+		EVENT_AMBIENT_SET,
+		EVENT_TELEPORT_PULSE
 	};
 
 	void SetAmbientSet( const char *name );
