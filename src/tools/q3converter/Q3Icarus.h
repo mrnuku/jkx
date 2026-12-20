@@ -158,6 +158,6 @@ typedef bool ( *icarusRunLoad_t )( const char *path, idList<unsigned char> &byte
 bool WriteIcarusScriptWithRuns( const icarusView_t &script, const char *sourcePath, const char *stem, idFile *file,
 								icarusTranslation_t &result, char ( &failurePath )[ 512 ], uint64_t &remainingWork,
 								icarusRunLoad_t load, void *loadContext, icarusSound_t sound = NULL,
-								void *soundContext = NULL, bool actorSpawn = false );
+								void *soundContext = NULL, bool actorSpawn = false, bool modelCallbacks = false );
 } // namespace q3converter
 #endif

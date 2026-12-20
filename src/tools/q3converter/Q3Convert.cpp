@@ -8653,8 +8653,8 @@ static bool ReadBrushMover( const entityView_t &entities, int i, int modelIndex,
 // Keep campaign-specific script bindings and compiled beam routes. Fill only
 // the unclaimed brush entities before collecting their surface dependencies.
 #include "Q3ArenaBreakable.inl"
-#include "Q3Breakables.inl"
 #include "Q3Stations.inl"
+#include "Q3Breakables.inl"
 #include "Q3CampaignInventory.inl"
 
 static bool ReadWorldMovers( const bspView_t &bsp, assetSet_t &assets, const char *scene, bool multiplayer,
@@ -10756,6 +10756,9 @@ static bool LinkCampaignRunner( campaignRunContext_t &context, campaignRunners_t
 		return false;
 	}
 	icarusTranslation_t result = { };
+	if ( runner.campaignBrush && !BrushCallbackSupported( script, runner ) ) {
+		return false;
+	}
 	if ( context.arenaUse && !ArenaUseScript( script, result ) ) {
 		common->Warning( "jkxQ3Convert: unsupported Academy arena use callback %s (opcode %u at byte %d)",
 						 runner.sourceScript, result.opcode, result.offset );
@@ -10774,7 +10777,8 @@ static bool LinkCampaignRunner( campaignRunContext_t &context, campaignRunners_t
 	campaignSoundContext_t sound	  = { context.assets, scene, campaign.sounds };
 	if ( !WriteIcarusScriptWithRuns( script, runner.sourceScript, stem, &translated, result, failurePath, context.work,
 									 LoadCampaignIcarusRun, &context, CollectCampaignSound, &sound,
-									 role && !idStr::Icmp( role, "spawn" ) ) ) {
+									 role && !idStr::Icmp( role, "spawn" ),
+									 role && !idStr::Icmpn( role, "prop_", 5 ) && !runner.campaignBrush ) ) {
 		campaign.sounds.SetNum( firstSound );
 		common->Warning( "ICARUS entity %d unsupported %s (opcode %u at byte %d)", runner.sourceEntity,
 						 failurePath[ 0 ] ? failurePath : runner.sourceScript, result.opcode, result.offset );
@@ -13013,6 +13017,12 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			prepared = PrepareCampaignRunners( bsp, assets,
 											   captionLimits.memoryLimit - assets.MemoryBytes( ) - RUNNER_SCRATCH_BYTES,
 											   work, stem, baseExitStem, campaign );
+		}
+		// Match the scene export order so refreshed scripts keep the same
+		// callback names and sound slots as the existing map and sound bank.
+		if ( prepared && scriptOnly && !castOnly ) {
+			prepared = ReadStations( bsp, assets, stem, false, campaign, work ) &&
+					   ReadBreakableModels( bsp, assets, stem, false, campaign, work );
 		}
 		if ( !prepared ||
 			 ( captionsOnly && !ExportJK2SceneCaptions( assets, sourceBsp, stem, campaign.sounds, owned ) ) ) {

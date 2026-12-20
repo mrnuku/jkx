@@ -1,4 +1,70 @@
 
+static bool BrushCallbackSupported( const icarusView_t &script, const mapScriptRunner_t &runner ) {
+	// A campaign brush owns ordinary entity events, not mover trajectories.
+	// Check before translation, including nested dispatch that could otherwise
+	// send MOVE, ROTATE, SET_Z_OFFSET or actor-only properties to this owner.
+	int offset = icarusView_t::FIRST_INSTRUCTION;
+	for ( int i = 0; i < script.Count( ); ++i ) {
+		icarusInstruction_t op;
+		if ( !script.ReadInstruction( offset, op ) ) {
+			return false;
+		}
+		icarusMember_t field;
+		icarusMember_t value;
+		const bool clear = op.opcode == ravenIcarus::ID_SET && op.memberCount == 2 &&
+						   script.ReadMember( op, 0, field ) && field.Text( ) &&
+						   !idStr::Icmp( field.Text( ), "SET_USESCRIPT" ) && script.ReadMember( op, 1, value ) &&
+						   value.Text( ) && !idStr::Icmp( value.Text( ), "null" );
+		if ( !clear && op.opcode != ravenIcarus::ID_USE && op.opcode != ravenIcarus::ID_SOUND &&
+			 op.opcode != ravenIcarus::ID_WAIT && op.opcode != ravenIcarus::ID_PRINT &&
+			 op.opcode != ravenIcarus::ID_REMOVE && op.opcode != ravenIcarus::ID_EOF ) {
+			common->Warning( "jkxQ3Convert: unsupported brush owner operation %u at %d in %s (entity %d)",
+							 op.opcode, offset, runner.sourceScript, runner.sourceEntity );
+			return false;
+		}
+		offset = op.nextOffset;
+	}
+	return true;
+}
+
+static bool LinkBreakableCallbacks( const entityView_t &entities, campaignRunContext_t &context, const char *scene,
+									  campaignRunners_t &campaign, mapScriptRunner_t &runner ) {
+	// Raven's misc_model_* dispatches on the prop itself. func_breakable uses
+	// BSET_USE for the destruction sequence and has no separate BSET_DEATH.
+	const char *fields[] = { "usescript", "painscript", "deathscript" };
+	const char *roles[] = { "prop_use", "prop_pain", "prop_death" };
+	char *functions[] = { runner.actorUseFunction, runner.actorPainFunction, runner.actorDeathFunction };
+	const int i = runner.sourceEntity;
+	for ( int j = 0; j < ( runner.campaignBrush ? 2 : 3 ); ++j ) {
+		if ( !entities.Find( i, fields[ j ] ) || ( !j && runner.usableCallback ) ) {
+			continue;
+		}
+		mapScriptRunner_t link = { };
+		link.sourceEntity = i;
+		link.campaignBrush = runner.campaignBrush;
+		char callback[ 512 ];
+		if ( !RunnerText( entities, i, fields[ j ], callback, sizeof( callback ) ) ) {
+			return false;
+		}
+		if ( !callback[ 0 ] || !idStr::Icmp( callback, "null" ) ) {
+			continue;
+		}
+		if ( !CanonicalIcarusPath( callback, link.sourceScript ) ) {
+			return false;
+		}
+		const int before = campaign.script.Length( );
+		if ( !LinkCampaignRunner( context, campaign, scene, link, roles[ j ] ) ) {
+			if ( context.work == 0 || campaign.script.Length( ) != before ) {
+				return false;
+			}
+			common->Warning( "jkxQ3Convert: deferred breakable %s '%s' on entity %d", fields[ j ], callback, i );
+			continue;
+		}
+		idStr::snPrintf( functions[ j ], 64, "%sicarus_%s_%d", outputNamespace.academy ? "jk3::" : "", roles[ j ], i );
+	}
+	return true;
+}
+
 static bool ReadBreakableModels( const bspView_t &bsp, assetSet_t &assets, const char *scene, bool multiplayer,
 								 campaignRunners_t &campaign, uint64_t &work ) {
 	if ( multiplayer && !outputNamespace.academy ) {
@@ -41,6 +107,13 @@ static bool ReadBreakableModels( const bspView_t &bsp, assetSet_t &assets, const
 		mapScriptRunner_t  fresh  = { };
 		const bool		   added  = byEntity[ i ] < 0;
 		mapScriptRunner_t &runner = added ? fresh : campaign.entries[ byEntity[ i ] ];
+		if ( !added && !multiplayer && ( runner.throwGravity || runner.throwTarget[ 0 ] ) ) {
+			campaignRunContext_t context = { assets, work };
+			if ( !LinkBreakableCallbacks( entities, context, scene, campaign, runner ) ) {
+				return false;
+			}
+			continue;
+		}
 		// Animated props, mission-specific switches and thrown items retain their own execution.
 		if ( !added && !runner.cargo && !( brush && runner.breakable && !runner.breakableGlass ) &&
 			 !( multiplayer && runner.placedSource[ 0 ] && !runner.modelFrames ) ) {
@@ -151,7 +224,18 @@ static bool ReadBreakableModels( const bspView_t &bsp, assetSet_t &assets, const
 				common->Warning( "jkxQ3Convert: missing breakable cue on %d", i );
 			}
 		}
-		if ( entities.Find( i, "painscript" ) || entities.Find( i, "deathscript" ) ||
+		if ( !multiplayer && ( brush || entities.Equal( *type, "misc_model_breakable" ) ) ) {
+			campaignRunContext_t context = { assets, work };
+			if ( !LinkBreakableCallbacks( entities, context, scene, campaign, runner ) ) {
+				return false;
+			}
+			// Keep the original MD3 samples for animated switches. The static
+			// LWO path discards the frames selected by SET_STARTFRAME/ENDFRAME.
+			if ( !brush && outputNamespace.academy && entities.Find( i, "usescript" ) &&
+				 runner.placedScale[ 0 ] == 1 && runner.placedScale[ 1 ] == 1 && runner.placedScale[ 2 ] == 1 ) {
+				runner.modelFrames = -1;
+			}
+		} else if ( entities.Find( i, "painscript" ) || entities.Find( i, "deathscript" ) ||
 			 ( entities.Find( i, "usescript" ) && !runner.usableCallback ) ) {
 			common->Warning( "jkxQ3Convert: unresolved breakable callback on entity %d", i );
 		}

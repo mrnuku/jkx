@@ -3150,7 +3150,11 @@ static void TestRackMap( ) {
 }
 
 static void TestCargoMap( ) {
-	fixture_t			  fixture;
+	fixture_t  fixture;
+	const char source[] = "{\n\"classname\" \"worldspawn\"\n}\n{\n\"classname\" \"misc_model_breakable\"\n"
+						  "\"parm1\" \"4\"\n\"parm2\" \"200\"\n\"parm3\" \"switch_relay\"\n\"parm16\" \"end\"\n"
+						  "\"health\" \"9\"\n\"gravity\" \"1\"\n}\n";
+	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
 	idList<unsigned char> bytes = fixture.Build( );
 	bspView_t			  bsp;
 	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "cargo fixture source rejected" );
@@ -3178,7 +3182,15 @@ static void TestCargoMap( ) {
 		   "cargo must declare a battery without preplacing a pickup" );
 	cargo.cargo				= false;
 	cargo.cargoDrops		= 0;
-	cargo.modelFlags		= 97;
+	entityView_t entities;
+	Check( entities.Open( bsp ), "switch entity data rejected" );
+	settings.entities  = &entities;
+	cargo.sourceEntity = 1;
+	cargo.modelFrames  = 5;
+	memcpy( cargo.actorUseFunction, "jk3::icarus_prop_use_1", sizeof( "jk3::icarus_prop_use_1" ) );
+	memcpy( cargo.actorPainFunction, "jk3::icarus_prop_pain_1", sizeof( "jk3::icarus_prop_pain_1" ) );
+	memcpy( cargo.actorDeathFunction, "jk3::icarus_prop_death_1", sizeof( "jk3::icarus_prop_death_1" ) );
+	cargo.modelFlags		= 225;
 	cargo.replacementMask	= 3;
 	cargo.placedAngles[ 1 ] = 45;
 	memcpy( cargo.sourceModelClass, "misc_model_breakable", sizeof( "misc_model_breakable" ) );
@@ -3193,15 +3205,28 @@ static void TestCargoMap( ) {
 			   strstr( text, "\"model_broken\" \"models/jk3/switch_0.lwo\"" ) &&
 			   strstr( text, "\"angles\" \"0 45 0\"" ),
 		   "missing campaign model variants or rotation" );
+	Check( strstr( text, "\"function\" \"jk3::icarus_prop_use_1\"" ) &&
+			   strstr( text, "\"pain_function\" \"jk3::icarus_prop_pain_1\"" ) &&
+			   strstr( text, "\"death_function\" \"jk3::icarus_prop_death_1\"" ) &&
+			   strstr( text, "\"model_frames\" \"5\"" ) && strstr( text, "\"source_parm1\" \"4\"" ) &&
+			   strstr( text, "\"source_parm2\" \"200\"" ) && strstr( text, "\"source_parm3\" \"switch_relay\"" ) &&
+			   strstr( text, "\"source_parm16\" \"end\"" ),
+		   "missing campaign model callbacks or parameters" );
 	settings.multiplayerArena = true;
 	testFile_t arena;
 	Check( WriteCollisionMap( bsp, 0, arena, settings, report ), "arena model export failed" );
 	arena.bytes.Append( 0 );
 	text = reinterpret_cast<const char *>( arena.bytes.Ptr( ) );
-	Check( strstr( text, "\"classname\" \"arena_model\"" ) && strstr( text, "\"q3_spawnflags\" \"97\"" ) &&
+	Check( strstr( text, "\"classname\" \"arena_model\"" ) && strstr( text, "\"q3_spawnflags\" \"225\"" ) &&
+			   strstr( text, "\"health\" \"9\"" ) && strstr( text, "\"gravity\" \"1\"" ) &&
+			   !strstr( text, "icarus_prop_" ) && !strstr( text, "source_parm" ) && !strstr( text, "model_frames" ) &&
 			   !strstr( text, "\"model_use\"" ) && !strstr( text, "\"model_broken\"" ),
 		   "arena inherited campaign damage states" );
 	settings.multiplayerArena = false;
+	settings.entities		  = NULL;
+	cargo.sourceEntity		  = 1640;
+	cargo.modelFlags		  = 97;
+	cargo.modelFrames		  = 0;
 	memcpy( cargo.sourceModelClass, "misc_crystal_crate", sizeof( "misc_crystal_crate" ) );
 	cargo.replacementMask = 0;
 	testFile_t crystals;
@@ -7135,6 +7160,47 @@ static void TestIcarusBedDispatch( ) {
 		   "Base examiner task admitted a cross-wired ref tag" );
 }
 
+static void TestIcarusReceiverMoveTask( ) {
+	using namespace ravenIcarus;
+	unsigned char bytes[ 512 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, ID_AFFECT, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "press" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, float( TYPE_FLUSH ) );
+	offset					   = AddIcarusRunFixtureText( bytes, offset, ID_TASK, "raise" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, ID_MOVE, 4 );
+	PutInt( bytes + offset, ID_TAG );
+	PutInt( bytes + offset + 4, 4 );
+	PutFloat( bytes + offset + 8, float( ID_TAG ) );
+	offset			   = AddCameraFixtureText( bytes, offset + 12, "top" );
+	offset			   = AddIcarusLoopFixtureNumber( bytes, offset, float( TYPE_ORIGIN ) );
+	offset			   = AddIcarusLoopFixtureNumber( bytes, offset, 350.0f );
+	offset			   = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+	offset			   = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+	offset			   = AddIcarusLoopFixtureBlock( bytes, offset, ID_AFFECT, 2 );
+	const int receiver = offset + 8;
+	offset			   = AddCameraFixtureText( bytes, offset, "press" );
+	offset			   = AddIcarusLoopFixtureNumber( bytes, offset, float( TYPE_FLUSH ) );
+	offset			   = AddIcarusRunFixtureText( bytes, offset, ID_DO, "raise" );
+	offset			   = AddIcarusRunFixtureText( bytes, offset, ID_WAIT, "raise" );
+	offset			   = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && WriteIcarusScript( view, "press", &output, result ),
+		   "same mover could not join its earlier task" );
+	output.bytes.Append( 0 );
+	const char *text	  = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *prototype = strstr( text, "float jkxWaitVoice );" );
+	const char *call	  = strstr( text, "if ( !icarus_press_task_" );
+	const char *move	  = strstr( text, "jkxMoveToTag( \"top\", 0.350 )" );
+	Check( prototype && call && move && prototype < call && call < move && strstr( move, "sys.waitFor( owner )" ),
+		   "mover task lost its declaration, duration or join" );
+	bytes[ receiver ] = 'x';
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && !WriteIcarusScript( view, "press", NULL, result ) &&
+			   result.opcode == ID_DO,
+		   "task leaked to another receiver" );
+}
+
 static void TestIcarusPresentationInsert( ) {
 	unsigned char bytes[ 256 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 19, 2 );
@@ -7818,6 +7884,24 @@ static void TestIcarusSourceParmWait( ) {
 	PutFloat( bytes + type, 4.0f );
 	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "wait_parm", NULL, result ) && result.offset == 8,
 		   "non-FLOAT WAIT parameter was accepted" );
+	PutInt( bytes + 8, 30 );
+	for ( int academy = 0; academy < 2; ++academy ) {
+		testFile_t use;
+		Check( view.Open( bytes, offset, bspSettings_t( ), academy != 0 ) &&
+				   WriteIcarusScript( view, "use_parm", &use, result ),
+			   "GET STRING parameter USE rejected" );
+		use.bytes.Append( 0 );
+		Check( strstr( reinterpret_cast<const char *>( use.bytes.Ptr( ) ),
+					   "owner.useNamedTarget( owner.getKey( \"source_parm16\" ), \"use_parm:8\" )" ) != NULL,
+			   "USE lost its live receiver or source" );
+	}
+	bytes[ name + 9 ] = '7';
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "use_parm", NULL, result ),
+		   "out-of-range USE parameter accepted" );
+	bytes[ name + 9 ] = '6';
+	PutFloat( bytes + type, 6.0f );
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "use_parm", NULL, result ),
+		   "non-STRING USE parameter accepted" );
 }
 
 static void TestIcarusNamedParameterNavGoal( char slot ) {
@@ -9206,6 +9290,30 @@ static void TestIcarusUseScriptSwitch( ) {
 	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "usescript", NULL, result ) &&
 			   result.offset == alternate && result.opcode == 26,
 		   "unbound SET_USESCRIPT path is rejected" );
+	offset					   = AddCameraFixtureText( bytes, path, "scenes/end" );
+	unsigned char child[ 128 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  end		   = AddIcarusLoopFixtureBlock( child, 8, 26, 2 );
+	end						   = AddCameraFixtureText( child, end, "SET_USESCRIPT" );
+	end						   = AddCameraFixtureText( child, end, "scenes/start" );
+	icarusRunFixture_t fixture = { child, end, 0 };
+	char			   failure[ 512 ];
+	uint64_t		   work = 4096;
+	testFile_t		   pair;
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) &&
+			   !WriteIcarusScriptWithRuns( view, "scenes/start", "toggle", &pair, result, failure, work,
+										   LoadIcarusRunFixture, &fixture ) &&
+			   !pair.bytes.Num( ),
+		   "non-model runner installed a model callback" );
+	Check( WriteIcarusScriptWithRuns( view, "scenes/start", "toggle", &pair, result, failure, work,
+									  LoadIcarusRunFixture, &fixture, NULL, NULL, false, true ) &&
+			   fixture.loads == 1,
+		   "deferred switch pair treated as recursive RUN" );
+	pair.bytes.Append( 0 );
+	script = reinterpret_cast<const char *>( pair.bytes.Ptr( ) );
+	Check( strstr( script, "owner.setKey( \"function\", \"jk3::icarus_toggle_run_1\" )" ) &&
+			   strstr( script, "owner.setKey( \"function\", \"jk3::icarus_toggle\" )" ) &&
+			   !strstr( script, "icarus_toggle( owner );" ),
+		   "model switch should rebind the next use without calling it" );
 }
 
 // Resolve a safe shader name for translation probes without requiring a staged sound bank.
@@ -9215,6 +9323,45 @@ static bool InspectIcarusSound( const char *sample, int offset, icarusSoundMode_
 	}
 	idStr::snPrintf( path, sizeof( path ), "sound/jk3/fixture_cue_%d", offset );
 	return true;
+}
+
+static bool LoadModelProgram( const char *path, idList<unsigned char> &bytes, int maximumBytes, void *context ) {
+	char	  name[ 1024 ];
+	const int length = idStr::snPrintf( name, sizeof( name ), "%s/%s", static_cast<const char *>( context ), path );
+	if ( length < 0 || length >= int( sizeof( name ) ) ) {
+		return false;
+	}
+	FILE *file = fopen( name, "rb" );
+	if ( !file ) {
+		return false;
+	}
+	bytes.SetNum( maximumBytes + 1 );
+	const int  count = int( fread( bytes.Ptr( ), 1, bytes.Num( ), file ) );
+	const bool ok	 = count <= maximumBytes && !ferror( file );
+	fclose( file );
+	bytes.SetNum( count );
+	return ok;
+}
+
+static int InspectModelCallback( char *base, const char *path ) {
+	char				  source[ 512 ];
+	idList<unsigned char> bytes;
+	icarusView_t		  view;
+	if ( !CanonicalIcarusPath( path, source ) || !LoadModelProgram( source, bytes, icarusView_t::MAX_BYTES, base ) ||
+		 !view.Open( bytes.Ptr( ), bytes.Num( ), bspSettings_t( ), true ) ) {
+		return 2;
+	}
+	icarusTranslation_t result;
+	char				failure[ 512 ];
+	uint64_t			work = 16 * 1024 * 1024;
+	testFile_t			output;
+	if ( !WriteIcarusScriptWithRuns( view, source, "prop_use", &output, result, failure, work, LoadModelProgram, base,
+									 InspectIcarusSound, NULL, false, true ) ) {
+		fprintf( stderr, "%s: opcode %u at byte %d\n", failure, result.opcode, result.offset );
+		return 1;
+	}
+	printf( "%s: %d linked instructions\n", source, result.instructions );
+	return 0;
 }
 
 static int InspectIcarus( const char *name, bool translate = false, bool academy = false, bool withSounds = false ) {
@@ -9761,6 +9908,9 @@ int main( int argc, char **argv ) {
 	if ( argc == 3 && strcmp( argv[ 1 ], "--gla" ) == 0 ) {
 		return InspectGla( argv[ 2 ] );
 	}
+	if ( argc == 4 && !strcmp( argv[ 1 ], "--academy-model-script" ) ) {
+		return InspectModelCallback( argv[ 2 ], argv[ 3 ] );
+	}
 	if ( argc == 4 && !strcmp( argv[ 1 ], "--translate-with-sounds" ) && !strcmp( argv[ 2 ], "jk3" ) ) {
 		return InspectIcarus( argv[ 3 ], true, true, true );
 	}
@@ -9809,6 +9959,7 @@ int main( int argc, char **argv ) {
 	TestIcarusAnnouncer( );
 	TestIcarusView( );
 	TestIcarusUseScriptSwitch( );
+	TestIcarusReceiverMoveTask( );
 	TestIcarusPresentationInsert( );
 	TestIcarusPresentationCounterInsert( );
 	TestIcarusPresentationTailInsert( );
