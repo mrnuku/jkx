@@ -2904,13 +2904,14 @@ static bool SimplePlacedModel( const entityView_t &entities, int index ) {
 }
 
 static bool ReadPlacedModel( const entityView_t &entities, int index, bool scenery, int flags,
-							 mapScriptRunner_t &runner ) {
+							 mapScriptRunner_t &runner, const char *preset = NULL ) {
 	char model[ 512 ];
 	char normalized[ 512 ];
 	bool found;
-	if ( !RunnerText( entities, index, "model", model, sizeof( model ) ) ||
-		 !archiveView_t::Normalize( model, normalized ) || idStr::Cmpn( normalized, "models/", 7 ) != 0 ||
-		 !idStr::CheckExtension( normalized, ".md3" ) || strlen( normalized ) >= sizeof( runner.placedSource ) ||
+	if ( ( !preset && !RunnerText( entities, index, "model", model, sizeof( model ) ) ) ||
+		 !archiveView_t::Normalize( preset ? preset : model, normalized ) ||
+		 idStr::Cmpn( normalized, "models/", 7 ) != 0 || !idStr::CheckExtension( normalized, ".md3" ) ||
+		 strlen( normalized ) >= sizeof( runner.placedSource ) ||
 		 idStr::Icmp( normalized, "models/map_objects/ships/tie_fighter.md3" ) == 0 ||
 		 entities.Find( index, "origin" ) == NULL || !entities.Vector( index, "angles", runner.placedAngles, found ) ||
 		 ( !found && !entities.Scalar( index, "angle", runner.placedAngles[ 1 ], found ) ) ) {
@@ -8761,6 +8762,7 @@ static bool ReadBrushMover( const entityView_t &entities, int i, int modelIndex,
 // Keep campaign-specific script bindings and compiled beam routes. Fill only
 // the unclaimed brush entities before collecting their surface dependencies.
 #include "Q3ArenaBreakable.inl"
+#include "Q3Breakables.inl"
 
 static bool ReadWorldMovers( const bspView_t &bsp, assetSet_t &assets, const char *scene, bool multiplayer,
 							 campaignRunners_t &campaign, uint64_t &work ) {
@@ -11256,20 +11258,11 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 					runner.worldBrush = false;
 				}
 				if ( breakable ) {
-					float health;
-					if ( flags != 2128 || !entities.Scalar( i, "health", health, found ) || !found || health < 1 ||
-						 health > 100000 || health != int( health ) ) {
-						common->Printf( "Academy deferred breakable %d\n", i );
-						continue;
-					}
-					runner.breakable			= true;
-					runner.breakableHealth		= int( health );
-					runner.breakableSaberOnly	= true;
-					runner.breakableNoExplosion = true;
+					runner.breakable = true;
 				}
 			}
-			if ( ( !glass && !runner.worldBrush && !runner.slidingDoor ) || !entities.Find( i, "usescript" ) ||
-				 multiplayer ) {
+			if ( ( !glass && !breakable && !runner.worldBrush && !runner.slidingDoor ) ||
+				 !entities.Find( i, "usescript" ) || multiplayer ) {
 				if ( multiplayer && ( runner.worldBrush || runner.slidingDoor ) && entities.Find( i, "usescript" ) ) {
 					common->Printf( "Academy deferred multiplayer brush script %d\n", i );
 				}
@@ -11562,6 +11555,50 @@ static bool ExportTankMedia( assetSet_t &assets, const idStr &root, uint64_t &ou
 
 static bool ExportMapMine( const char *base, idList<idStr> *published );
 
+static bool ExportBreakableVariants( const char *base, const char *scene, assetSet_t &assets, mapScriptRunner_t &runner,
+									 uint64_t memory, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+	const bool barrel = !idStr::Icmp( runner.sourceModelClass, "object_cargo_barrel1" );
+	if ( runner.cargo || ( barrel && ( runner.modelFlags & 10 ) ) ) {
+		return true;
+	}
+	const idStr stem = idStr( scene ) + va( "_prop_%d_", runner.sourceEntity );
+	const idStr path = outputNamespace.Assets( "models" ) + stem;
+	if ( path.Length( ) + 8 >= int( sizeof( runner.replacementStem ) ) ) {
+		return false;
+	}
+	idStr::Copynz( runner.replacementStem, path, sizeof( runner.replacementStem ) );
+	mapScriptRunner_t pose = { };
+	memcpy( pose.placedScale, runner.placedScale, sizeof( pose.placedScale ) );
+	if ( !outputNamespace.academy ) {
+		memcpy( pose.placedAngles, runner.placedAngles, sizeof( pose.placedAngles ) );
+	}
+	for ( int i = 0; i < ( barrel ? 3 : 2 ); ++i ) {
+		if ( !barrel && ( i == 1 ? !( runner.modelFlags & 32 ) : ( runner.modelFlags & 8 ) != 0 ) ) {
+			continue;
+		}
+		idStr member = runner.placedSource;
+		member.StripFileExtension( );
+		if ( barrel ) {
+			member = va( "models/mapobjects/cargo/barrel%d.md3", i );
+		} else {
+			member += i ? "_u1.md3" : "_d1.md3";
+		}
+		assetReference_t ref;
+		if ( !assets.Find( member, ref ) ) {
+			if ( barrel || i ) {
+				common->Warning( "jkxQ3Convert: missing variant %s for %d", member.c_str( ), runner.sourceEntity );
+			}
+			continue;
+		}
+		const placedMd3Export_t placed = { pose, assets, memory + PathMemory( owned ), work, output };
+		if ( !ExportStaticMd3( base, member, stem + va( "%d", i ), &owned, NULL, &placed ) ) {
+			return false;
+		}
+		runner.replacementMask |= 1 << i;
+	}
+	return true;
+}
+
 static bool ExportPlacedModels( const char *base, const char *scene, assetSet_t &assets, campaignRunners_t &campaign,
 								uint64_t externalMemory, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
 	bool tankMedia	  = false;
@@ -11594,6 +11631,10 @@ static bool ExportPlacedModels( const char *base, const char *scene, assetSet_t 
 		}
 		if ( runner.placedSource[ 0 ] == '\0' ) {
 			continue;
+		}
+		if ( runner.sourceModelClass[ 0 ] &&
+			 !ExportBreakableVariants( base, scene, assets, runner, externalMemory, work, output, owned ) ) {
+			return false;
 		}
 		for ( int j = 0; j < i; ++j ) {
 			if ( work == 0 ) {
@@ -13055,7 +13096,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		}
 		if ( modelIndex == 0 && !refreshMap &&
 			 ( emitRunners || outputNamespace.academy || !arena.longName.IsEmpty( ) ) &&
-			 !ReadWorldMovers( bsp, assets, stem, !arena.longName.IsEmpty( ), campaign, remainingWork ) ) {
+			 ( !ReadBreakableModels( bsp, assets, stem, !arena.longName.IsEmpty( ), campaign, remainingWork ) ||
+			   !ReadWorldMovers( bsp, assets, stem, !arena.longName.IsEmpty( ), campaign, remainingWork ) ) ) {
 			common->Warning( "jkxQ3Convert: invalid world mover configuration" );
 			return;
 		}

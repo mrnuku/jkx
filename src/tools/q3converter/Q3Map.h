@@ -93,6 +93,11 @@ struct mapRackSlot_t {
 };
 
 struct mapScriptRunner_t {
+	bool				  campaignBrush;
+	char				  sourceModelClass[ 40 ];
+	int					  modelFlags;
+	char				  replacementStem[ 160 ];
+	int					  replacementMask;
 	bool				  cargo;
 	int					  cargoDrops;
 	mapRackKind_t		  rackKind;

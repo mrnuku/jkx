@@ -1614,6 +1614,92 @@ static bool WriteTargetString( mapWriter_t &out, const entityView_t &entities, i
 	return true;
 }
 
+static bool WriteBreakableModel( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner ) {
+	if ( !runner.placedModel[ 0 ] ) {
+		return false;
+	}
+	const int			i	   = runner.sourceEntity;
+	const bool			mp	   = settings.multiplayerArena;
+	const bool			crate  = !idStr::Icmp( runner.sourceModelClass, "misc_exploding_crate" );
+	const entityView_t *source = settings.entities && settings.entities->Entity( i ) ? settings.entities : NULL;
+	out.Text( mp ? "{\n\"classname\" \"arena_model\"\n" : "{\n\"classname\" \"breakable_model\"\n" );
+	out.Text( runner.cargo ? "\"name\" \"q3_cargo_" : "\"name\" \"q3_prop_" );
+	out.Integer( i );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( i );
+	out.Text( "\"\n\"source_classname\" \"" );
+	out.Text( runner.cargo ? "misc_model_cargo_small" : runner.sourceModelClass );
+	out.Text( "\"\n\"model\" \"" );
+	out.Text( runner.placedModel );
+	out.Text( mp ? "\"\n\"q3_spawnflags\" \"" : "\"\n\"source_spawnflags\" \"" );
+	out.Integer( runner.modelFlags | runner.cargoDrops );
+	out.Text( "\"\n" );
+	if ( runner.cargo ) {
+		out.Text( "\"def_medpack\" \"rack_medpac\"\n\"def_shields\" \"shield_small\"\n"
+				  "\"def_bacta\" \"bacta\"\n\"def_batteries\" \"cargo_battery\"\n" );
+	}
+	if ( crate ) {
+		if ( !source || !source->Find( i, "health" ) ) {
+			out.Text( "\"health\" \"40\"\n" );
+		}
+		if ( !source || !source->Find( i, "splashDamage" ) ) {
+			out.Text( "\"splashDamage\" \"50\"\n" );
+		}
+		if ( !source || !source->Find( i, "splashRadius" ) ) {
+			out.Text( "\"splashRadius\" \"128\"\n" );
+		}
+	}
+	const bool barrel = !idStr::Icmp( runner.sourceModelClass, "object_cargo_barrel1" );
+	for ( int j = 0; j < 3; ++j ) {
+		if ( mp || !( runner.replacementMask & ( 1 << j ) ) ) {
+			continue;
+		}
+		if ( barrel ) {
+			out.Text( "\"model_barrel" );
+			out.Integer( j );
+			out.Text( "\" \"" );
+		} else {
+			out.Text( j ? "\"model_use\" \"" : "\"model_broken\" \"" );
+		}
+		out.Text( runner.replacementStem );
+		out.Integer( j );
+		out.Text( ".lwo\"\n" );
+	}
+	if ( runner.breakableSound[ 0 ] ) {
+		out.Text( "\"snd_break\" \"" );
+		out.Text( runner.breakableSound );
+		out.Text( "\"\n" );
+	}
+	if ( source ) {
+		const char *keys[][ 2 ] = { { "targetname", "source_targetname" },
+									{ "script_targetname", "source_script_targetname" },
+									{ "target", "source_target" },
+									{ "target2", "source_target2" },
+									{ "target3", "source_target3" },
+									{ "NPC_targetname", "NPC_targetname" },
+									{ "paintarget", "paintarget" },
+									{ "health", "health" },
+									{ "material", "material" },
+									{ "gravity", "gravity" },
+									{ "radius", "radius" },
+									{ "splashDamage", "splashDamage" },
+									{ "splashRadius", "splashRadius" },
+									{ "count", "count" } };
+		for ( const char *const( &key )[ 2 ] : keys ) {
+			if ( !WriteTargetString( out, *source, i, key[ 0 ], key[ 1 ] ) ) {
+				return false;
+			}
+		}
+	}
+	out.VectorKey( "origin", runner.origin );
+	if ( settings.academyScene ) {
+		out.VectorKey( "angles", runner.placedAngles );
+	}
+	out.VectorKey( "mins", runner.placedBounds[ 0 ] );
+	out.VectorKey( "maxs", runner.placedBounds[ 1 ] );
+	return out.SkillExclusions( runner.excludedSkills ) && out.Text( "}\n" );
+}
+
 static bool WriteMoverKeys( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner,
 							bool &manual ) {
 	const int i = runner.sourceEntity;
@@ -2850,52 +2936,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			continue;
 		}
-		if ( runner.cargo ) {
-			if ( runner.placedModel[ 0 ] == '\0' ) {
+		if ( runner.cargo || runner.sourceModelClass[ 0 ] ) {
+			if ( !WriteBreakableModel( out, settings, runner ) ) {
 				report.error = MAP_BAD_INPUT;
 				return false;
-			}
-			out.Text( "{\n\"classname\" \"cargo\"\n\"name\" \"q3_cargo_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"source_class\" \"misc_model_cargo_small\"\n\"model\" \"" );
-			out.Text( runner.placedModel );
-			out.Text( "\"\n\"solid\" \"1\"\n" );
-			if ( runner.cargoDrops != 0 ) {
-				out.Text( "\"source_target\" \"q3_cargo_release_" );
-				out.Integer( runner.sourceEntity );
-				out.Text( "\"\n" );
-			}
-			out.VectorKey( "origin", runner.origin );
-			out.VectorKey( "mins", runner.placedBounds[ 0 ] );
-			out.VectorKey( "maxs", runner.placedBounds[ 1 ] );
-			if ( !out.SkillExclusions( runner.excludedSkills ) || !out.Text( "}\n" ) ) {
-				return false;
-			}
-			const char *const drops[]			= { "rack_medpac", "shield_small", "bacta", "cargo_battery" };
-			const float		  offsets[ 4 ][ 2 ] = { { 16, 16 }, { -16, 16 }, { -16, -16 }, { 16, -16 } };
-			for ( int drop = 0; drop < 4; ++drop ) {
-				if ( ( runner.cargoDrops & ( 1 << drop ) ) == 0 ) {
-					continue;
-				}
-				out.Text( "{\n\"classname\" \"" );
-				out.Text( drops[ drop ] );
-				out.Text( "\"\n\"name\" \"q3_cargo_drop_" );
-				out.Integer( runner.sourceEntity );
-				out.Text( "_" );
-				out.Integer( drop );
-				out.Text( "\"\n\"source_targetname\" \"q3_cargo_release_" );
-				out.Integer( runner.sourceEntity );
-				out.Text( "\"\n\"start_off\" \"1\"\n\"triggerFirst\" \"1\"\n\"show_on_release\" \"1\"\n"
-						  "\"drop_on_release\" \"1\"\n\"nodrop\" \"1\"\n\"spin\" \"0\"\n\"respawn\" \"0\"\n"
-						  "\"no_respawn\" \"1\"\n" );
-				const float origin[ 3 ] = { runner.origin[ 0 ] + offsets[ drop ][ 0 ],
-											runner.origin[ 1 ] + offsets[ drop ][ 1 ], runner.origin[ 2 ] + 16 };
-				out.VectorKey( "origin", origin );
-				if ( !out.SkillExclusions( runner.excludedSkills ) || !out.Text( "}\n" ) ) {
-					return false;
-				}
 			}
 			continue;
 		}
@@ -3029,6 +3073,15 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Scalar( runner.throwMass );
 				out.Text( runner.throwGravity ? "\"\n\"source_gravity\" \"1\"\n\"nodrop\" \"1\"\n"
 											  : "\"\n\"source_gravity\" \"0\"\n\"nodrop\" \"1\"\n" );
+				if ( settings.entities && settings.entities->Entity( runner.sourceEntity ) ) {
+					const char *keys[] = { "paintarget", "NPC_targetname", "splashDamage", "splashRadius",
+										   "count",		 "radius",		   "material" };
+					for ( const char *key : keys ) {
+						if ( !WriteTargetString( out, *settings.entities, runner.sourceEntity, key, key ) ) {
+							return false;
+						}
+					}
+				}
 				out.Text( ( runner.throwFlags & 1 ) ? "\"solid\" \"1\"\n" : "\"solid\" \"0\"\n" );
 			} else {
 				out.Text( runner.placedSolid ? "\"\n\"solid\" \"1\"\n"
@@ -3676,6 +3729,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				spawn = "{\n\"classname\" \"func_mover\"\n\"name\" \"q3_mover_";
 			} else if ( runner.breakableGlass ) {
 				spawn = "{\n\"classname\" \"glass_pane\"\n\"name\" \"q3_breakable_";
+			} else if ( runner.campaignBrush ) {
+				spawn = "{\n\"classname\" \"campaign_brush\"\n\"name\" \"q3_breakable_";
 			} else if ( runner.siegeBrush ) {
 				spawn = "{\n\"classname\" \"siege_brush\"\n\"name\" \"q3_breakable_";
 			} else if ( runner.breakable ) {
@@ -3881,6 +3936,26 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					if ( settings.entities->Scalar( runner.sourceEntity, "material", value, found ) && found ) {
 						out.Text( "\"\n\"q3_material\" \"" );
 						out.Scalar( value );
+					}
+					if ( runner.campaignBrush ) {
+						out.Text( "\"\n" );
+						const char *keys[] = { "NPC_targetname", "delay",		 "wait",
+											   "splashDamage",	 "splashRadius", "radius" };
+						for ( const char *key : keys ) {
+							if ( !WriteTargetString( out, *settings.entities, runner.sourceEntity, key, key ) ) {
+								return false;
+							}
+						}
+						out.Text( "\"source_classname\" \"func_breakable" );
+						if ( runner.triggerSound[ 0 ] ) {
+							out.Text( "\"\n\"snd_explode\" \"" );
+							out.Text( runner.triggerSound );
+						}
+						if ( runner.usableCallback ) {
+							out.Text( settings.academyScene ? "\"\n\"function\" \"jk3::icarus_runner_"
+															: "\"\n\"function\" \"icarus_runner_" );
+							out.Integer( runner.sourceEntity );
+						}
 					}
 					if ( runner.siegeBrush && settings.academyScene ) {
 						const char *key =
