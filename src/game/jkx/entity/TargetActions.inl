@@ -70,17 +70,17 @@ static void UseTargetGive( const idStr &target, int instance, idEntity *activato
 		// Use_Target_Give runs the ordinary pickup even for an unlinked item.
 		// Suppress the pickup's timer before it can notify bots of a respawn.
 		item->spawnArgs.SetBool( "no_respawn", true );
+		bool	  granted = false;
 		const int flags = item->spawnArgs.GetInt( "spawnflags", item->spawnArgs.GetString( "source_spawnflags", "0" ) );
 		if ( activator->health > 0 && TargetGiveVisible( gameLocal.isMultiplayer, item->IsHidden( ), item->pickedUp ) &&
 			 ( gameLocal.isMultiplayer || CanGiveItemSP( *static_cast<idActor *>( activator ), *item, flags ) ) ) {
 			if ( activator->IsType( idPlayer::Type ) ) {
 				if ( !gameLocal.isMultiplayer ) {
-					item->pickedUp = false;
 					item->Show( );
 				}
-				item->Pickup( static_cast<idPlayer *>( activator ) );
+				granted = item->Pickup( static_cast<idPlayer *>( activator ) );
 			} else if ( !gameLocal.isMultiplayer && activator->IsType( jkxNPC::Type ) ) {
-				static_cast<jkxNPC *>( activator )->PickupTargetItem( *item, flags );
+				granted = static_cast<jkxNPC *>( activator )->PickupTargetItem( *item, flags );
 			}
 		}
 		// Raven unlinks the item even if the activator couldn't carry it.
@@ -88,6 +88,12 @@ static void UseTargetGive( const idStr &target, int instance, idEntity *activato
 			item->CancelEvents( &EV_RespawnItem );
 			item->Hide( );
 			item->GetPhysics( )->SetContents( 0 );
+			if ( granted && !gameLocal.isMultiplayer ) {
+				// Raven frees the pickup after its targets run. Retire the name
+				// immediately so another use cannot find it before Q4 removes it.
+				item->spawnArgs.Delete( "source_targetname" );
+				item->PostEventMS( &EV_Remove, 0 );
+			}
 		}
 	}
 }

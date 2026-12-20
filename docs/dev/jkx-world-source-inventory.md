@@ -4126,3 +4126,9 @@ The Release build, native RBSP and combat policy fixtures passed. Checks cover e
 Academy d71d53e and OpenJK codemp/game/g_misc.c distinguish the generic floor refill from ammo_power_converter_use. The floor stops rockets at ten. The wall grants its ordinary 10% packet even at ten. GiveStationAmmoJK3MP now retains that distinction in StationAmmoJK3MP. CheckAmmoFloorJK3MP pairs the two cases. Live Siege qualification remains pending.
 
 CFL_EXTRA_AMMO still needs class admission at spawn and lossless reserve replay. Check the Korriban demolitionists above 511 rounds before crediting double reserves. The existing blaster field reserves 511 for infinite ammo.
+
+### W8 single use campaign grants
+
+Raven Touch_Item in 85f5846 code/game/g_items.cpp and d71d53e code/game/g_items.cpp fires pickup targets and frees a successful item. JKX 01f09c758 could clear pickedUp and grant it again. UseTargetGive now retires the name and schedules native removal only on success. A rejected hidden grant can be retried. MP still rejects hidden and placeholder items. NPC reserves, shields, holdables and saber equip need inventory support.
+
+The policy assertions distinguish hidden from consumed items. The pending Pit fixture in jkx_world_targets.py primes thermal ammo at eight, consumes two grants, clears ammo and retries only the third. Check both title overrides before and after the removal event.

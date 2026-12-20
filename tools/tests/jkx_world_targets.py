@@ -64,14 +64,18 @@ def run(q4):
         commands += [f"trigger {title}_seed", f"trigger {title}_change", f"trigger {title}_change",
                      f"echo BEGIN_PARAMS_{title}", "listSpawnArgs player1", f"echo END_PARAMS_{title}"]
         commands.append(f'spawn target_setkeyval name {title}_empty target player1 keyval "ammo_thermal;0"')
-        for item in (1, 2):
+        # Leave room for two pickups. The third must survive a failed grant
+        # and become the only eligible item once the player's ammo is reset.
+        commands.append(f'spawn target_setkeyval name {title}_prime target player1 keyval "ammo_thermal;8"')
+        for item in (1, 2, 3):
             commands.append(f"spawn source_ammo_thermal name {title}_grant{item} source_targetname {title}_supply "
                             f"q3_source_entity 990{item} start_off 1 count 1")
         commands.append(f"spawn source_ammo_thermal name {title}_npc_grant source_targetname {title}_supply "
-                        f"title {title} q3_source_entity 9903 start_off 1 spawnflags 4 count 1")
-        commands += ["wait 3", f"trigger {title}_empty", f"echo BEGIN_ACTION_{title}", "npc score player1",
+                        f"title {title} q3_source_entity 9904 start_off 1 spawnflags 4 count 1")
+        commands += ["wait 3", f"trigger {title}_prime", f"echo BEGIN_ACTION_{title}", "npc score player1",
                      f"trigger {title}_credit", "npc score player1", f"trigger {title}_penalty", "npc score player1",
-                     f"trigger {title}_give", "wait 2", f"trigger {title}_give", f"echo END_ACTION_{title}"]
+                     f"trigger {title}_give", f"trigger {title}_empty", f"trigger {title}_give",
+                     "wait 2", f"trigger {title}_give", f"echo END_ACTION_{title}"]
         sample(("untouched",), [10])
     # Exercise the renderer loaded by this client, including the portal exit plane.
     commands.extend(("rendererClassicSubviewDomainSelfTest", "quit"))
@@ -105,10 +109,10 @@ def run(q4):
         scores = [int(value) for value in re.findall(r"^player1: (-?\d+)\s*$", section, re.M)]
         if len(scores) != 3 or scores[1:] != [scores[0] + 1, scores[0] - 2]:
             raise RuntimeError(f"{title} missing default or signed score, got {scores}")
-        grants = re.findall(r"JKX_ARSENAL_PICKUP source=(990[123]) slot=9 ammo_only=1 granted=\d before=(\d+) after=(\d+)",
+        grants = re.findall(r"JKX_ARSENAL_PICKUP source=(990[1234]) slot=9 ammo_only=1 granted=\d before=(\d+) after=(\d+)",
                             section)
-        if grants != [("9901", "0", "1"), ("9902", "1", "2"), ("9901", "2", "3"), ("9902", "3", "4")]:
-            raise RuntimeError(f"{title} hidden pickups must grant in entity order on both activations, got {grants}")
+        if grants != [("9901", "8", "9"), ("9902", "9", "10"), ("9903", "0", "1")]:
+            raise RuntimeError(f"{title} hidden pickups must grant once in order and retry only rejected grants, got {grants}")
     print("Both SP target variants passed delay, automatic, timer, counter, random, score, give and parameter checks on Pit")
 
 

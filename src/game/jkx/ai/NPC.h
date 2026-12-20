@@ -62,7 +62,7 @@ public:
 	}
 	bool ApplySaberShoveDelta( idVec3 &delta, float speedScale );
 	void UpdateGait( idVec3 &delta );
-	void PickupTargetItem( idItem &item, int flags );
+	bool PickupTargetItem( idItem &item, int flags );
 	int GaitBlendTime( int channel, const idAnim *next, int requested );
 	static void RecordPlayerOpponent( idEntity *attacker, idEntity &victim, const char *damageDef );
 	bool ReadSightPose( idVec3 &eyes, idVec3 *forward, bool centerOnHull = true );
