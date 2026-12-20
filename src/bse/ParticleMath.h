@@ -17,6 +17,12 @@
 
 namespace openq4::bse {
 
+// The particle position remains the physics sample. Only the rendered
+// endpoint moves behind it when a line is authored as a tail.
+constexpr float GeneratedLineLength( float magnitude, bool trailing ) {
+	return trailing ? -magnitude : magnitude;
+}
+
 // Angles at or past this many radians go to the C library: the three-part
 // reduction below keeps its precision only while the octant count is small.
 constexpr float SIN_COS_KERNEL_LIMIT = 8192.0f;

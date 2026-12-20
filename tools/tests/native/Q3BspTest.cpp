@@ -887,6 +887,21 @@ static void TestEntities( ) {
 	Check( strstr( stationText, "\"classname\" \"floor_station\"" ) &&
 			   strstr( stationText, "\"station_count\" \"0\"\n\"chargerate\" \"145\"\n\"nodrain\" \"1\"" ),
 		   "MP health station lost explicit empty count or recharge metadata" );
+	station.sourceModelClass[ 0 ] = '\0';
+	station.floorStation		  = MAP_FLOOR_STATION_SHIELD;
+	station.floorStationCharge	  = 50;
+	idStr::Copynz( station.targetName, "charger", sizeof( station.targetName ) );
+	idStr::Copynz( station.scriptTargetName, "shield_unit1", sizeof( station.scriptTargetName ) );
+	mapSettings_t outcastStation	 = campaign;
+	outcastStation.scriptRunnerCount = 1;
+	outcastStation.scriptRunners	 = &station;
+	testFile_t legacyStation;
+	Check( WriteCollisionMap( mixedBsp, 0, legacyStation, outcastStation, report ), "Outcast station export failed" );
+	legacyStation.bytes.Append( 0 );
+	const char *legacyText = reinterpret_cast<const char *>( legacyStation.bytes.Ptr( ) );
+	Check( strstr( legacyText, "\"source_targetname\" \"charger\"\n\"source_script_targetname\" \"shield_unit1\"" ) &&
+			   strstr( legacyText, "\"station_count\" \"50\"" ),
+		   "Outcast floor unit lost aliases or charge" );
 	mapScriptRunner_t faller = { };
 	faller.sourceEntity		 = 102;
 	faller.faller			 = true;

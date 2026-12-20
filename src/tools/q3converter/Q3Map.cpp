@@ -4091,6 +4091,14 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Integer( runner.floorStationCharge );
 			out.Text( "\"\n\"spawnflags\" \"" );
 			out.Integer( runner.floorStationFlags );
+			if ( runner.targetName[ 0 ] ) {
+				out.Text( "\"\n\"source_targetname\" \"" );
+				out.Text( runner.targetName );
+			}
+			if ( runner.scriptTargetName[ 0 ] ) {
+				out.Text( "\"\n\"source_script_targetname\" \"" );
+				out.Text( runner.scriptTargetName );
+			}
 			out.Text( "\"\n\"angle\" \"" );
 			out.Scalar( runner.actorYaw );
 			out.Text( "\"\n" );

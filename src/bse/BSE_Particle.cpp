@@ -9,6 +9,7 @@
 #include "BSE_Envelope.h"
 #include "BSE_Particle.h"
 #include "BSE_SpawnDomains.h"
+#include "ParticleMath.h"
 #include "BSE.h"
 
 #include <stddef.h>
@@ -1235,7 +1236,7 @@ bool rvLineParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, const i
 		idVec3 velocity;
 		EvaluateVelocity(effect, velocity, time);
 		velocity.Normalize();
-		length = velocity * length.Length();
+		length = velocity * openq4::bse::GeneratedLineLength( length.Length( ), GetTrailingLine( ) );
 	}
 
 	if (!HasTriCapacity(tri, 4, 6)) {

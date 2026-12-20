@@ -1523,35 +1523,29 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 		}
 		else if (!token.Icmp("generatedLine")) {
 			mFlags |= 0x10000u;
-		}
-		else if (!token.Icmp("flipNormal")) {
+		} else if ( mType == PTYPE_LINE && !token.Icmp( "trailingLine" ) ) {
+			mFlags |= PTFLAG_GENERATED_LINE | PTFLAG_TRAILING_LINE;
+		} else if ( !token.Icmp( "flipNormal" ) ) {
 			mFlags |= 0x2000u;
-		}
-		else if (!token.Icmp("lineHit")) {
+		} else if ( !token.Icmp( "lineHit" ) ) {
 			mFlags |= 0x4000000u;
-		}
-		else if (!token.Icmp("generatedOriginNormal")) {
+		} else if ( !token.Icmp( "generatedOriginNormal" ) ) {
 			mFlags |= 0x1000u;
-		}
-		else if (!token.Icmp("generatedNormal")) {
+		} else if ( !token.Icmp( "generatedNormal" ) ) {
 			mFlags |= 0x800u;
-		}
-		else if (!token.Icmp("motion")) {
+		} else if ( !token.Icmp( "motion" ) ) {
 			if (!ParseMotionDomains(effect, src)) {
 				return false;
 			}
-		}
-		else if (!token.Icmp("end")) {
+		} else if ( !token.Icmp( "end" ) ) {
 			if (!ParseDeathDomains(effect, src)) {
 				return false;
 			}
-		}
-		else if (!token.Icmp("start")) {
+		} else if ( !token.Icmp( "start" ) ) {
 			if (!ParseSpawnDomains(effect, src)) {
 				return false;
 			}
-		}
-		else {
+		} else {
 			BSE_ParticleWarning(src, effect, "Invalid particle keyword '%s'", token.c_str());
 		}
 	}

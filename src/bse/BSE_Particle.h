@@ -116,6 +116,7 @@ class rvSegmentTemplate;
 #define PTFLAG_PARENTVEL			BIT( 25 )
 #define PTFLAG_HAS_LINEHIT			BIT( 26 )
 #define PTFLAG_INITED				BIT( 27 )
+#define PTFLAG_TRAILING_LINE		BIT( 28 )
 
 // ==============================================
 // Particle types (from multiple elements)
@@ -135,7 +136,12 @@ public:
 				int			GetLocked( void ) const { return( ( mFlags & PTFLAG_LOCKED ) ); }
 				int			GetHasOffset( void ) const { return( ( mFlags & PTFLAG_HAS_OFFSET ) ); }
 
-				int			GetGeneratedLine( void ) const { return( ( mFlags & PTFLAG_GENERATED_LINE ) ); }
+				int			GetGeneratedLine( void ) const { return( ( mFlags & PTFLAG_GENERATED_LINE ) );
+				}
+
+				bool GetTrailingLine( void ) const {
+					return ( mFlags & PTFLAG_TRAILING_LINE ) != 0;
+				}
 				int			GetAdditive( void ) const { return( ( mFlags & PTFLAG_ADDITIVE ) ); }
 				int			GetTiled( void ) const { return( ( mFlags & PTFLAG_TILED ) ); }
 				int			GetPersist( void ) const { return( ( mFlags & PTFLAG_PERSIST ) ); }

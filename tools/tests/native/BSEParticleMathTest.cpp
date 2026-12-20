@@ -27,6 +27,14 @@ struct Vert { float xyz[3]; unsigned char color[4]; float rest[12]; };
 
 int main() {
 	using namespace openq4::bse;
+	// Compare the native forward line with an Outcast shot spray, whose
+	// 130-unit tail ends behind the moving head even for oblique shots.
+	const float forward = GeneratedLineLength( 130.0f, false );
+	const float tail	= GeneratedLineLength( 130.0f, true );
+	CHECK( 400.0f + forward == 530.0f );
+	CHECK( 400.0f + tail == 270.0f );
+	CHECK( 0.6f * tail == -78.0f && 0.8f * tail == -104.0f );
+	CHECK( GeneratedLineLength( 0.0f, true ) == 0.0f );
 	std::mt19937 random(1234);
 
 	// Sine and cosine against the library, over a particle's rotation in radians:
