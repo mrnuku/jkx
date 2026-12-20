@@ -1535,6 +1535,16 @@ const char *WorldTargetClass( const entityView_t &entities, int index, bool acad
 	if ( !type ) {
 		return NULL;
 	}
+	// The MP escape target frees itself outside GT_SINGLE_PLAYER, even in a
+	// one-client arena. Neither campaign dispatches codemp's escape rules.
+	if ( !multiplayer ) {
+		static const char *const campaign[] = { "trigger_entdist", "trigger_visible", "target_change_parm" };
+		for ( const char *name : campaign ) {
+			if ( entities.Equal( *type, name ) ) {
+				return name;
+			}
+		}
+	}
 	static const char *const classes[] = { "target_delay",	 "target_relay", "target_give", "target_kill",
 										   "target_score",	 "target_print", "func_timer",	"trigger_always",
 										   "target_counter", "target_random" };
@@ -1566,6 +1576,29 @@ bool GiveOnlyItem( const entityView_t &entities, const char *name ) {
 	return give;
 }
 
+static bool WriteTargetString( mapWriter_t &out, const entityView_t &entities, int i, const char *source,
+							   const char *dest ) {
+	const entityString_t *value = entities.Find( i, source );
+	if ( !value ) {
+		return true;
+	}
+	char text[ 4096 ];
+	if ( !entities.CopyString( *value, text, sizeof( text ) ) ) {
+		return false;
+	}
+	for ( const char *at = text; *at; ++at ) {
+		if ( *at == '"' || ( unsigned char )*at < 32 ) {
+			return false;
+		}
+	}
+	out.Text( "\"" );
+	out.Text( dest );
+	out.Text( "\" \"" );
+	out.Text( text );
+	out.Text( "\"\n" );
+	return true;
+}
+
 static bool WriteWorldTargets( mapWriter_t &out, const mapSettings_t &settings ) {
 	if ( !settings.entities ||
 		 !( settings.multiplayerArena || settings.jk2Campaign || settings.academyScene || settings.jk2TavionDuel ) ) {
@@ -1593,7 +1626,11 @@ static bool WriteWorldTargets( mapWriter_t &out, const mapSettings_t &settings )
 		if ( !entities.Vector( i, "origin", origin, found ) ) {
 			return false;
 		}
-		out.Text( "{\n\"classname\" \"world_target\"\n\"name\" \"q3_relay_" );
+		const bool distance	  = !idStr::Icmp( type, "trigger_entdist" );
+		const bool visible	  = !idStr::Icmp( type, "trigger_visible" );
+		const bool parameters = !idStr::Icmp( type, "target_change_parm" );
+		out.Text( distance || visible ? "{\n\"classname\" \"campaign_trigger\"\n\"name\" \"q3_relay_"
+									  : "{\n\"classname\" \"world_target\"\n\"name\" \"q3_relay_" );
 		out.Integer( i );
 		out.Text( "\"\n\"q3_source_entity\" \"" );
 		out.Integer( i );
@@ -1613,24 +1650,46 @@ static bool WriteWorldTargets( mapWriter_t &out, const mapSettings_t &settings )
 											{ "script_targetname", "source_script_targetname" },
 											{ "message", "message" } };
 		for ( const targetKey_t &key : keys ) {
-			const entityString_t *value = entities.Find( i, key.source );
-			if ( !value ) {
-				continue;
-			}
-			char text[ 4096 ];
-			if ( !entities.CopyString( *value, text, sizeof( text ) ) ) {
+			if ( !WriteTargetString( out, entities, i, key.source,
+									 distance && !idStr::Icmp( key.source, "target2" ) ? "source_target2"
+																					   : key.dest ) ) {
 				return false;
 			}
-			for ( const char *at = text; *at; ++at ) {
-				if ( *at == '"' || ( unsigned char )*at < 32 ) {
+		}
+		if ( distance && ( !WriteTargetString( out, entities, i, "ownername", "ownername" ) ||
+						   !WriteTargetString( out, entities, i, "NPC_target", "NPC_target" ) ||
+						   !WriteTargetString( out, entities, i, "distance", "distance" ) ) ) {
+			return false;
+		}
+		if ( visible ) {
+			// Raven's field parser assigns aliases to the same member in source order.
+			const char *fov	   = "random";
+			const char *radius = "radius";
+			for ( int j = 0; j < entities.Entity( i )->pairCount; ++j ) {
+				const entityString_t &key = entities.Pair( i, j )->key;
+				if ( entities.Equal( key, "FOV" ) ) {
+					fov = "FOV";
+				} else if ( entities.Equal( key, "random" ) ) {
+					fov = "random";
+				} else if ( entities.Equal( key, "radius" ) ) {
+					radius = "radius";
+				} else if ( entities.Equal( key, "hiderange" ) ) {
+					radius = "hiderange";
+				}
+			}
+			if ( !WriteTargetString( out, entities, i, fov, "FOV" ) ||
+				 !WriteTargetString( out, entities, i, radius, "radius" ) ) {
+				return false;
+			}
+		}
+		if ( parameters ) {
+			for ( int slot = 1; slot <= 16; ++slot ) {
+				char key[ 24 ];
+				idStr::snPrintf( key, sizeof( key ), "source_parm%d", slot );
+				if ( !WriteTargetString( out, entities, i, key + 7, key ) ) {
 					return false;
 				}
 			}
-			out.Text( "\"" );
-			out.Text( key.dest );
-			out.Text( "\" \"" );
-			out.Text( text );
-			out.Text( "\"\n" );
 		}
 		// Presence matters. A delay with no wait uses a different fallback from an explicit zero.
 		static const char *const numbers[] = { "spawnflags", "wait", "delay", "random", "count", "bounceCount" };
@@ -1647,7 +1706,7 @@ static bool WriteWorldTargets( mapWriter_t &out, const mapSettings_t &settings )
 				out.Text( "\"\n" );
 			}
 		}
-		if ( receiver ) {
+		if ( receiver && !parameters && !visible ) {
 			out.Text( settings.academyScene ? "\"function\" \"jk3::icarus_runner_" : "\"function\" \"icarus_runner_" );
 			out.Integer( i );
 			out.Text( "\"\n" );

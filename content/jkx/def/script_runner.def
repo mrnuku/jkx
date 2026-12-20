@@ -58,6 +58,13 @@ entityDef siege_target {
 	"spawnclass" "jkxSiegeTarget"
 }
 
+entityDef campaign_trigger {
+	"editor_mins" "-8 -8 -8"
+	"editor_maxs" "8 8 8"
+	"editor_color" "0.1 0.5 0.1"
+	"spawnclass" "jkxCampaignTrigger"
+}
+
 entityDef world_target {
 	"editor_mins" "-4 -4 -4"
 	"editor_maxs" "4 4 4"

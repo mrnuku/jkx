@@ -3069,3 +3069,13 @@ W1 compares g_usable.cpp and g_mover.cpp in the two Raven campaigns (85f5846 and
 * IsRemovableUsable classifies named removable solids. Outcast SP and Academy MP use this distinction in navigation. Academy SP defines the helper but its graph builder marks blocking walls independently. Native AAS obstacle lifetime follows fixed receivers. Moving hulls rely on native collision. This check covers classification only. Graph construction and secondary model animations remain separate dependencies.
 
 Release native BSP fixtures cover brush outputs, flags, callbacks and scripted mover ownership. UsableTest.inl covers variant decisions. The announcer test scopes the no-wait assertion to its generated entry because the shared teleport helper waits for clearance. At W9 run jkx_usable.py, q3_scene_native.py and the MP brush fixture against converted content. Check occupied return, save and reload, shader frames and remote visibility. Live results pending.
+
+### Campaign distance and visibility
+
+W1 compares 85f5846 and d71d53e game/g_trigger.cpp, their g_spawn.cpp dispatch and OpenJK 260c59c2. Both titles register trigger_entdist even though the installed campaign maps yielded no instances. The converter keeps ownername, ordered NPC_target names, integer distance and both outputs. [Activation](../../src/game/jkx/sp/CampaignTrigger.cpp "jkxCampaignTrigger::Event_Activate") starts the use callback, resolves the reference origin and disables the receiver before a strict range check. The player gets first chance. Name search continues after the preceding match, including non-NPC receivers.
+
+[Visibility](../../src/game/jkx/sp/CampaignTrigger.cpp "jkxCampaignTrigger::Event_CheckVisibility") checks every two 100 ms frames. Only Academy requires active Sight for bit 2. Radius and the linear FOV threshold are strict. NOTRACE bypasses the opaque hull check but still requires PVS. The event queue retains the next deadline and successful activation removes the trigger. Conversion preserves the FOV alias and sparse parameter strings. Parameter application is reviewed independently.
+
+The older escape finding treated this as a Siege target. Academy d71d53e codemp/game/g_misc.c frees target_escapetrig outside GT_SINGLE_PLAYER. Even a solo FFA server must omit it. JK3MP game modes own the missing GT_SINGLE_PLAYER timer and end-of-round path. When available, verify the default 60000 ms window, 100 survivor points, 500 additional activator points and one exit. This remains unimplemented.
+
+Native Q3BspTest checks all four conversion paths. CampaignTriggerTest checks distance and visibility boundaries. W9 must check PVS, obstacles, sight changes, reactivation and single delivery in the staged runtime.
