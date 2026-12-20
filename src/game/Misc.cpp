@@ -9,6 +9,7 @@ Various utility objects and functions.
 
 #include "Game_local.h"
 #include "mp/match/MatchDeadline.h"
+#include "jkx/entity/Push.h"
 #include "jkx/jk3mp/Siege.h"
 #include "jkx/sp/Inventory.h"
 #include "jkx/movement/HullClearance.inl"
@@ -1495,15 +1496,7 @@ void rvJumpPad::OnPlayerLaunch( idPlayer &player ) const {
 		 player.health <= 0 || player.noclip || player.spectating || player.IsInVehicle( ) ) {
 		return;
 	}
-	// Both SP trigger_push touch handlers replace the flight, including
-	// an existing Force jump. PMF_TRIGGER_PUSHED survives through impact.
-	idDict &args = player.spawnArgs;
-	args.SetBool( "trigger_pushed", true );
-	args.Delete( "jump_start_height" );
-	args.Delete( "jump_extend" );
-	const idPhysics &physics = *player.GetPhysics( );
-	args.SetFloat( "fall_departure", physics.GetOrigin( ) * -physics.GetGravityNormal( ) );
-	args.SetBool( "fall_tracking", true );
+	jkxPush::CampaignLaunch( player, true );
 }
 
 /*

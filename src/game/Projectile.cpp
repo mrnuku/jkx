@@ -11,6 +11,7 @@
 #include "mp/match/MatchDeadline.h"
 #include "Projectile.h"
 #include "jkx/weapon/Blaster.h"
+#include "jkx/entity/Push.h"
 #include "jkx/mp/Player.h"
 #include "jkx/mp/DamageContact.h"
 #include "jkx/combat/Accuracy.inl"
@@ -713,6 +714,11 @@ void idProjectile::Think( void ) {
 		}
 		
 		RunPhysics();
+
+		if ( !gameLocal.isMultiplayer && gameLocal.gameTitle != jkx::TITLE_UNSET && state == LAUNCHED &&
+			 jkxPush::MassiveMissile( *this ) ) {
+			jkxPush::MoverTouchPushTriggers( *this, previousOrigin );
+		}
 
 		// openQ4: how far this projectile has travelled along its launch direction, expressed as
 		// the flight time that displacement implies, minus the flight time actually elapsed.  Both

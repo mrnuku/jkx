@@ -8,6 +8,7 @@
 
 #include "Game_local.h"
 #include "jkx/jk3sp/Character.h"
+#include "jkx/entity/Push.h"
 #include "jkx/entity/Teleporter.h"
 #include "jkx/entity/TeleportPolicy.h"
 #include "jkx/sp/Score.h"
@@ -21376,6 +21377,9 @@ void idPlayer::LocalClientPredictionThink( void ) {
 		// predict collisions with items
 		if ( !noclip && !spectating && ( health > 0 ) && !IsHidden() ) {
 			TouchTriggers( &idItem::GetClassType() );
+			if ( gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+				TouchTriggers( &jkxPush::GetClassType( ) );
+			}
 		} else if ( spectating && !noclip ) {
 			// predict teleports for specs
 			TouchTriggers( &idTrigger_Multi::GetClassType() );

@@ -1,0 +1,14 @@
+entityDef world_push {
+	"spawnclass" "jkxPush"
+	"networkSync" "1"
+	"source_class" "trigger_push"
+	"editor_usage" "Launch volume aimed at a named position."
+}
+
+entityDef target_push {
+	"spawnclass" "jkxPush"
+	"source_class" "target_push"
+	"noclipmodel" "1"
+	"editor_mins" "-8 -8 -8"
+	"editor_maxs" "8 8 8"
+}
