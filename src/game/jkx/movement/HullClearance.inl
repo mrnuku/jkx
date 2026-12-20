@@ -1,6 +1,7 @@
 #pragma once
 
 #include "HullClearance.h"
+#include "../entity/OriginMarker.inl"
 
 namespace jkx {
 // G_CheckInSolid sweeps only the portion above the source origin. The
@@ -31,6 +32,9 @@ inline bool CheckInSolid( idEntity &self, idVec3 &feet, float drop, idBounds hul
 }
 
 inline void SpawnNavigationMarker( idEntity &marker ) {
+	if ( ExpireOriginMarker( marker ) ) {
+		return;
+	}
 	const int width = marker.spawnArgs.GetInt( "navgoal_half_width" );
 	const bool combat = marker.spawnArgs.GetBool( "combat_point" );
 	if ( !NavigationMarker( GameVariant( marker.GetGameTitle( ), gameLocal.isMultiplayer ), width, combat ) ) {

@@ -63,51 +63,76 @@ static void WriteVolumeCues( mapWriter_t &out, const mapSettings_t &settings, in
 static bool WriteVolumeMarkers( mapWriter_t &out, const mapSettings_t &settings, const idList<int> &users,
 								int shooters ) {
 	const entityView_t &entities = *settings.entities;
-	for ( int i = 1; users.Num( ) && i < entities.Count( ); ++i ) {
+	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const entityString_t *type = entities.Find( i, "classname" );
 		const entityString_t *name = entities.Find( i, "targetname" );
-		if ( !type || !name || !name->length ) {
+		const entityString_t *alias = entities.Find( i, "script_targetname" );
+		if ( !type || ( ( !name || !name->length ) && ( !alias || !alias->length ) ) ) {
 			continue;
 		}
+		const bool temporary = entities.Equal( *type, "info_null" ) || entities.Equal( *type, "func_group" );
 		const bool point = ShooterPoint( entities, *type, settings.multiplayerArena );
-		if ( !point && !entities.Equal( *type, "misc_teleporter_dest" ) ) {
+		if ( !temporary && !point && !entities.Equal( *type, "misc_teleporter_dest" ) ) {
 			continue;
 		}
-		char text[ 4096 ];
-		if ( !entities.CopyString( *name, text, sizeof( text ) ) ) {
+		int flags;
+		if ( !ShooterFlags( entities, i, flags ) ) {
 			return false;
 		}
-		for ( int j = 0; j < users.Num( ); ++j ) {
+		// Academy discards light-only points before the link frame. Outcast
+		// gives these the same grace period as any other campaign info_null.
+		if ( temporary && ( settings.multiplayerArena || ( settings.academyScene && ( flags & 1 ) ) ) ) {
+			continue;
+		}
+		bool emitted = false;
+		for ( int j = 0; j < settings.scriptRunnerCount; ++j ) {
+			const mapScriptRunner_t &runner = settings.scriptRunners[ j ];
+			if ( runner.sourceEntity == i && runner.lookPoint ) {
+				emitted = true;
+				break;
+			}
+		}
+		if ( emitted ) {
+			continue;
+		}
+		char text[ 4096 ] = { };
+		if ( name && !entities.CopyString( *name, text, sizeof( text ) ) ) {
+			return false;
+		}
+		const char *prefix = NULL;
+		for ( int j = 0; text[ 0 ] && j < users.Num( ); ++j ) {
 			const entityString_t *target = entities.Find( users[ j ], "target" );
 			if ( ( j < shooters && !point ) || !target || !entities.Equal( *target, text ) ) {
 				continue;
 			}
-			// A shared destination must have one live owner. Keep its unadjusted
-			// position: the player origin conversion belongs to TeleportPlayer.
-			float origin[ 3 ] = { };
-			float angles[ 3 ] = { };
-			bool  found;
-			int	  flags;
-			if ( !entities.Vector( i, "origin", origin, found ) || !SourceAngles( entities, i, angles ) ||
-				 !ShooterFlags( entities, i, flags ) ) {
-				return false;
-			}
-			out.Text( "{\n\"classname\" \"info_map_marker\"\n\"name\" \"" );
-			out.Text( j < shooters ? "q3_shooter_point_" : "q3_destination_" );
-			out.Integer( i );
-			out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0\"\n\"q3_source_entity\" \"" );
-			out.Integer( i );
-			out.Text( "\"\n" );
-			out.VectorKey( "origin", origin );
-			out.VectorKey( "source_angles", angles );
-			if ( !WriteTargetString( out, entities, i, "targetname", "source_targetname" ) ||
-				 !WriteTargetString( out, entities, i, "script_targetname", "source_script_targetname" ) ||
-				 !WriteTargetString( out, entities, i, "classname", "source_class" ) ||
-				 !WriteTargetString( out, entities, i, "spawnflags", "spawnflags" ) ||
-				 ( !settings.multiplayerArena && !out.SkillExclusions( flags >> 8 ) ) || !out.Text( "}\n" ) ) {
-				return false;
-			}
+			prefix = j < shooters ? "q3_shooter_point_" : "q3_destination_";
 			break;
+		}
+		if ( entities.Equal( *type, "target_location" ) && !prefix ) {
+			continue;
+		}
+		// A shared destination must have one live owner. Keep its unadjusted
+		// position: the player origin conversion belongs to TeleportPlayer.
+		float origin[ 3 ] = { };
+		float angles[ 3 ] = { };
+		bool  found;
+		if ( !entities.Vector( i, "origin", origin, found ) || !SourceAngles( entities, i, angles ) ) {
+			return false;
+		}
+		out.Text( "{\n\"classname\" \"info_map_marker\"\n\"name\" \"" );
+		out.Text( prefix ? prefix : "q3_origin_" );
+		out.Integer( i );
+		out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0\"\n\"q3_source_entity\" \"" );
+		out.Integer( i );
+		out.Text( "\"\n" );
+		out.VectorKey( "origin", origin );
+		out.VectorKey( "source_angles", angles );
+		if ( !WriteTargetString( out, entities, i, "targetname", "source_targetname" ) ||
+			 !WriteTargetString( out, entities, i, "script_targetname", "source_script_targetname" ) ||
+			 !WriteTargetString( out, entities, i, "classname", "source_class" ) ||
+			 !WriteTargetString( out, entities, i, "spawnflags", "spawnflags" ) ||
+			 ( !settings.multiplayerArena && !out.SkillExclusions( flags >> 8 ) ) || !out.Text( "}\n" ) ) {
+			return false;
 		}
 	}
 	return true;

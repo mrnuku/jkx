@@ -19,7 +19,12 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		"{ classname target_friction_change health 5 friction 4 targetname slide }\n"
 		"{ classname target_friction_change friction 3 health 2 targetname slip }\n"
 		"{ classname trigger_space model *1 }\n"
-		"{ classname trigger_lightningstrike model *2 wait 275 random 125 lightningfx env/strike dmg 75 radius 65 }\n";
+		"{ classname trigger_lightningstrike model *2 wait 275 random 125 lightningfx env/strike dmg 75 radius 65 }\n"
+		"{ classname info_null targetname tempAim }\n"
+		"{ classname func_group targetname lightAim spawnflags 1 }\n"
+		"{ classname info_notnull script_targetname scriptAim }\n"
+		"{ classname target_position targetname permanentAim origin \"41 42 43\" }\n"
+		"{ classname info_camp targetname campAim }\n";
 	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
 	idList<unsigned char> bytes = fixture.Build( );
 	bspView_t			  bsp;
@@ -67,6 +72,11 @@ static void TestMapVolumes( fixture_t &fixture ) {
 				   strstr( first, "( 1 0 0 -16 )" ) < second && strstr( second, "( 1 0 0 -48 )" ) &&
 				   strstr( second, "textures/common/trigmulti" ),
 			   "coolant, generator or walkway hazard lost brush, damage, wait or flags" );
+		Check( ( strstr( map, "tempAim" ) != NULL ) == !mp &&
+				   ( strstr( map, "lightAim" ) != NULL ) == ( !mp && !academy ) &&
+				   ( strstr( map, "campAim" ) != NULL ) == mp && strstr( map, "scriptAim" ) &&
+				   strstr( map, "permanentAim" ) && strstr( map, "\"origin\" \"41 42 43\"" ),
+			   "marker lifetime, camp scope or unreferenced position lost" );
 		const char *jump = strstr( map, "\"name\" \"q3_destination_8\"" );
 		Check( strstr( map, "\"classname\" \"world_push\"" ) && strstr( map, "\"classname\" \"target_push\"" ) &&
 				   strstr( map, "\"source_angles\" \"0 -1 0\"" ) && strstr( map, "\"wait\" \"-1\"" ) &&

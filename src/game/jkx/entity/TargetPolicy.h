@@ -7,6 +7,15 @@ namespace jkx {
 constexpr int MAX_TARGET_CHOICES = 32;
 constexpr int TARGET_FRAME_TIME	 = 100;
 
+constexpr int NullMarkerLifetime( gameVariant_t variant, int flags ) {
+	// SP_info_null leaves time for two rounds of startup linking. Only
+	// Academy recognizes the light-only flag. MP discards all such markers.
+	if ( variant == gameVariant_t::JK2SP || ( variant == gameVariant_t::JK3SP && !( flags & 1 ) ) ) {
+		return 3 * TARGET_FRAME_TIME;
+	}
+	return 0;
+}
+
 constexpr bool RejectDelayUse( bool multiplayer, int flags, int nextThink, int now ) {
 	return multiplayer && ( flags & 1 ) && nextThink > now;
 }
