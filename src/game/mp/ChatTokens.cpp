@@ -125,7 +125,7 @@ int MPChatExpandForPlayer( idPlayer *player, const char *text, bool consoleWords
 	idStr health = dead ? common->GetLocalizedString( "#str_232300" ) : va( "%d", player->health );
 	idStr armor = va( "%d", dead ? 0 : Max( 0, player->inventory.armor ) );
 	idStr weapon = dead ? "" : ChatWeaponText( player ).c_str();
-	idStr location = gameLocal.mpGame.locations.NameForPoint( player->GetPhysics()->GetOrigin() );
+	idStr	   location = gameLocal.mpGame.locations.NameForPlayer( player->GetPhysics( )->GetOrigin( ) );
 	idStr nearby = ChatNearbyText( player );
 	if ( nearby.Length() == 0 ) {
 		nearby = common->GetLocalizedString( "#str_232301" );

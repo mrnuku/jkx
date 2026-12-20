@@ -7,6 +7,7 @@
 #include "../../../src/game/mp/WeaponOrder.h"
 #include "../../../src/game/mp/HitSounds.h"
 #include "../../../src/game/mp/Locations.h"
+#include "../../../src/game/jkx/mp/TeamLocation.h"
 #include "../../../src/game/mp/TeamInfo.h"
 #include "../../../src/game/mp/ItemTimers.h"
 
@@ -254,6 +255,15 @@ static void TestHitSounds( void ) {
 }
 
 static void TestLocations( void ) {
+	CHECK( jkx::TeamLocationCandidate( jkx::TEAM_LOCATION_MAX_SQR, jkx::TEAM_LOCATION_MAX_SQR, true ) );
+	CHECK( !jkx::TeamLocationCandidate( 10, 11, false ) );
+	CHECK( !jkx::TeamLocationCandidate( 12, 11, true ) );
+	CHECK( jkx::TeamLocationCandidate( 11, 11, true ) );
+	CHECK( jkx::LocationColor( -1 ) == 0 && jkx::LocationColor( 3 ) == 3 && jkx::LocationColor( 9 ) == 7 );
+	CHECK( jkx::TeamLocationFitsChat( 61, 112, 63 ) );
+	CHECK( !jkx::TeamLocationFitsChat( 61, 113, 63 ) );
+	CHECK( !jkx::TeamLocationFitsChat( 62, 1, 63 ) );
+	CHECK( !jkx::TeamLocationFitsChat( 20, 10, 0 ) );
 	const float landmarks[] = {
 		0.0f, 0.0f, 0.0f,			// 0: ground floor
 		0.0f, 0.0f, 300.0f,			// 1: straight above

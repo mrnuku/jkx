@@ -1,0 +1,4 @@
+entityDef team_location {
+	"spawnclass" "idTarget"
+	"noclipmodel" "1"
+}

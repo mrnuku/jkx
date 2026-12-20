@@ -77,7 +77,23 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 				const idStr name   = hud.GetStateString( va( "oq4_ts%d_%d_name", view.team, i ) );
 				const int	health = hud.GetStateInt( va( "oq4_ts%d_%d_health", view.team, i ) );
 				const int	armor  = hud.GetStateInt( va( "oq4_ts%d_%d_armor", view.team, i ) );
-				Text( va( "%s   %d / %d", name.c_str( ), health, armor ), 532, 106 + 16 * i, 192,
+				idStr		location = hud.GetStateString( va( "oq4_ts%d_%d_location", view.team, i ) );
+				if ( !location.IsEmpty( ) ) {
+					// CG_DrawTeamOverlay caps the location column at 16 in
+					// Outcast and 64 in Academy. Keep UTF-8 glyphs together.
+					const int limit = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ? 64 : 16;
+					int		  shown = 0;
+					for ( int j = 0; j < location.Length( ); ++j ) {
+						if ( idStr::IsColor( location.c_str( ) + j ) ) {
+							++j;
+						} else if ( ( location[ j ] & 0xc0 ) != 0x80 && ++shown > limit ) {
+							location.CapLength( j );
+							break;
+						}
+					}
+					location.Insert( "   ", 0 );
+				}
+				Text( va( "%s%s   %d / %d", name.c_str( ), location.c_str( ), health, armor ), 532, 106 + 16 * i, 192,
 					  health > 0 ? cyan : colorRed );
 			}
 		}

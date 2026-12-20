@@ -24,7 +24,10 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		"{ classname func_group targetname lightAim spawnflags 1 }\n"
 		"{ classname info_notnull script_targetname scriptAim }\n"
 		"{ classname target_position targetname permanentAim origin \"41 42 43\" }\n"
-		"{ classname info_camp targetname campAim }\n";
+		"{ classname info_camp targetname campAim }\n"
+		"{ classname target_location message Elevator count 9 origin \"105 200 300\" }\n"
+		"{ classname target_location targetname west message Courtyard origin \"-105 200 300\" }\n"
+		"{ classname target_location message @siege_dese_loc_1 }\n";
 	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
 	idList<unsigned char> bytes = fixture.Build( );
 	bspView_t			  bsp;
@@ -77,6 +80,16 @@ static void TestMapVolumes( fixture_t &fixture ) {
 				   ( strstr( map, "campAim" ) != NULL ) == mp && strstr( map, "scriptAim" ) &&
 				   strstr( map, "permanentAim" ) && strstr( map, "\"origin\" \"41 42 43\"" ),
 			   "marker lifetime, camp scope or unreferenced position lost" );
+		const char *elevator  = strstr( map, "\"message\" \"Elevator\"" );
+		const char *courtyard = strstr( map, "\"message\" \"Courtyard\"" );
+		Check( mp ? elevator && courtyard && elevator < courtyard && strstr( elevator, "\"count\" \"9\"" ) &&
+						strstr( courtyard, "\"source_targetname\" \"west\"" ) &&
+						!strstr( courtyard + 1, "\"message\" \"Courtyard\"" )
+				  : !elevator && !courtyard,
+			   "team location order, mode or target alias lost" );
+		Check( ( strstr( map, "#str_91150046" ) != NULL ) == ( mp && academy ) &&
+				   ( strstr( map, "@siege_dese_loc_1" ) != NULL ) == ( mp && !academy ),
+			   "team location language binding" );
 		const char *jump = strstr( map, "\"name\" \"q3_destination_8\"" );
 		Check( strstr( map, "\"classname\" \"world_push\"" ) && strstr( map, "\"classname\" \"target_push\"" ) &&
 				   strstr( map, "\"source_angles\" \"0 -1 0\"" ) && strstr( map, "\"wait\" \"-1\"" ) &&

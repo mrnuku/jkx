@@ -1866,7 +1866,7 @@ static void Cmd_ListLocations_f( const idCmdArgs &args ) {
 	gameLocal.Printf( "%d landmarks\n", count );
 	idPlayer *player = gameLocal.GetLocalPlayer();
 	if ( player != NULL ) {
-		const char *here = locations.NameForPoint( player->GetPhysics()->GetOrigin() );
+		const char *here = locations.NameForPlayer( player->GetPhysics( )->GetOrigin( ) );
 		gameLocal.Printf( "you are at: %s\n", here[ 0 ] ? here : "-" );
 	}
 }
@@ -1896,7 +1896,8 @@ static void Cmd_OpenQ4ReportClientOptions_f( const idCmdArgs &args ) {
 	gameLocal.Printf( "CLIENTOPT weapon slot=%d def=%s ideal=%d order_listed=%d rank=%d\n", weapon,
 		( weapon >= 0 && weapon < MAX_WEAPONS ) ? player->spawnArgs.GetString( va( "def_weapon%d", weapon ) ) : "",
 		player->GetIdealWeapon(), order.listed, MPWeaponOrderRank( order, weapon ) );
-	gameLocal.Printf( "CLIENTOPT location landmarks=%d name=\"%s\"\n", mp.locations.NumLandmarks(), mp.locations.NameForPoint( origin ) );
+	gameLocal.Printf( "CLIENTOPT location landmarks=%d name=\"%s\"\n", mp.locations.NumLandmarks( ),
+					  mp.locations.NameForPlayer( origin ) );
 
 	for ( int i = 0; i < Min( gameLocal.numClients, MAX_CLIENTS ); i++ ) {
 		idEntity *ent = gameLocal.entities[ i ];
@@ -1909,10 +1910,12 @@ static void Cmd_OpenQ4ReportClientOptions_f( const idCmdArgs &args ) {
 		}
 		mpTeamInfoEntry_t info;
 		mp.teamInfo.Resolve( other, info );
-		gameLocal.Printf( "CLIENTOPT mate slot=%d team=%d source=%s health=%d armor=%d weapon=%d ammo=%d origin=%d,%d,%d location=\"%s\"\n",
-			i, other->team, mp.teamInfo.UsesRecord( other ) ? "record" : "entity", info.health, info.armor, info.weapon, info.ammo,
-			info.origin[ 0 ], info.origin[ 1 ], info.origin[ 2 ],
-			mp.locations.NameForPoint( idVec3( info.origin[ 0 ], info.origin[ 1 ], info.origin[ 2 ] ) ) );
+		gameLocal.Printf(
+			"CLIENTOPT mate slot=%d team=%d source=%s health=%d armor=%d weapon=%d ammo=%d origin=%d,%d,%d "
+			"location=\"%s\"\n",
+			i, other->team, mp.teamInfo.UsesRecord( other ) ? "record" : "entity", info.health, info.armor, info.weapon,
+			info.ammo, info.origin[ 0 ], info.origin[ 1 ], info.origin[ 2 ],
+			mp.locations.NameForPlayer( idVec3( info.origin[ 0 ], info.origin[ 1 ], info.origin[ 2 ] ) ) );
 	}
 
 	itemTimerRow_t rows[ MP_ITEMTIMERS_MAX_ROWS ];

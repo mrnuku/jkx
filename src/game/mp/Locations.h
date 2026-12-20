@@ -72,6 +72,7 @@ public:
 	// The localized name of the place at point, or "" when the map has nothing
 	// to name it by. The string is valid until the next call.
 	const char *			NameForPoint( const idVec3 &point );
+	const char *NameForPlayer( const idVec3 &origin, bool chat = false );
 
 	int						NumLandmarks( void );
 	// for the listLocations command
@@ -79,8 +80,11 @@ public:
 
 private:
 	void					Build( void );
+	void LinkLocations( const idMapFile &map );
+	const char *TeamGetLocation( const idVec3 &point, bool chat );
 
 	bool					built;
+	idList<int>				locationColors;
 	idList<float>			points;		// x, y, z per landmark
 	idStrList				names;		// the item's inv_name, usually a #str_ key
 	idStr					result;

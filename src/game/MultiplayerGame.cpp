@@ -10,6 +10,7 @@
 #include "jkx/hud/ClassicHud.h"
 #include "jkx/mp/hud/ClassicHud.h"
 #include "jkx/mp/Player.h"
+#include "jkx/mp/TeamLocation.h"
 #include "mp/Duel.h"
 #include "jkx/jk3mp/DuelDisconnect.inl"
 #include "mp/match/MatchControlLocalization.h"
@@ -25440,8 +25441,10 @@ void idMultiplayerGame::PublishRemasteredCompetitive( idUserInterface *_mphud, i
 			_mphud->SetStateInt( va( "oq4_ts%d_%d_weapon", team, i ), info.weapon );
 			_mphud->SetStateInt( va( "oq4_ts%d_%d_health", team, i ), Max( 0, info.health ) );
 			_mphud->SetStateInt( va( "oq4_ts%d_%d_armor", team, i ), Max( 0, info.armor ) );
-			_mphud->SetStateString( va( "oq4_ts%d_%d_location", team, i ), placed
-				? locations.NameForPoint( idVec3( info.origin[ 0 ], info.origin[ 1 ], info.origin[ 2 ] ) ) : "" );
+			_mphud->SetStateString(
+				va( "oq4_ts%d_%d_location", team, i ),
+				placed ? locations.NameForPlayer( idVec3( info.origin[ 0 ], info.origin[ 1 ], info.origin[ 2 ] ) )
+					   : "" );
 			_mphud->SetStateBool( va( "oq4_ts%d_%d_dead", team, i ), dead );
 			_mphud->SetStateBool( va( "oq4_ts%d_%d_you", team, i ), player == localPlayer );
 			_mphud->SetStateBool( va( "oq4_ts%d_%d_followed", team, i ), player == followed );
@@ -25504,8 +25507,10 @@ void idMultiplayerGame::PublishRemasteredCompetitive( idUserInterface *_mphud, i
 			// where the player stands (hud_teamLocations), under the tiles this
 			// viewer may look over; your own place is on your screen already
 			const bool placed = showLocations && open && !dead && !( player == localPlayer && !localPlayer->spectating );
-			_mphud->SetStateString( va( "%s_location", prefix ), placed
-				? locations.NameForPoint( idVec3( info.origin[ 0 ], info.origin[ 1 ], info.origin[ 2 ] ) ) : "" );
+			_mphud->SetStateString(
+				va( "%s_location", prefix ),
+				placed ? locations.NameForPlayer( idVec3( info.origin[ 0 ], info.origin[ 1 ], info.origin[ 2 ] ) )
+					   : "" );
 			_mphud->SetStateBool( va( "%s_open", prefix ), open );
 			_mphud->SetStateInt( va( "%s_weapon", prefix ), open && !dead ? info.weapon : -1 );
 			_mphud->SetStateInt( va( "%s_health", prefix ), open && !dead ? Max( 0, info.health ) : 0 );
@@ -29855,6 +29860,17 @@ void idMultiplayerGame::ProcessChatMessage( int clientNum, bool team, const char
 		const bool stroggTeam = managedTeamCommunication ?
 			managedCommunicationSide != 0 : p->team != 0;
 		prefixed_text = va( "%s%s", stroggTeam ? S_COLOR_STROGG : S_COLOR_MARINE, common->GetLocalizedString( text ) );
+		if ( !sound && !p->spectating && gameLocal.IsTeamGame( ) && gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+			// Only the authoritative sender position can name a location. Keep
+			// the original team and mute routing and never truncate chat text.
+			const char *location = locations.NameForPlayer( p->GetPhysics( )->GetOrigin( ), true );
+			if ( jkx::TeamLocationFitsChat( suffixed_name.Length( ), prefixed_text.Length( ),
+											idStr::Length( location ) ) ) {
+				suffixed_name += " (";
+				suffixed_name += location;
+				suffixed_name += ")";
+			}
+		}
 	} else {
 		prefixed_text = common->GetLocalizedString( text );
 	}
