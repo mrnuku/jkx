@@ -17,6 +17,10 @@ public:
 	void Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 
 private:
+	bool Turbo( ) const;
+	void PlayTurboAnim( const char *name );
+	bool SetTurretEnemy( idEntity *target );
+	void Event_SetNamedEnemy( const char *target );
 	void Event_Toggle( idEntity *activator );
 	void PublishState( );
 	void ResolveJoints( );
@@ -24,13 +28,13 @@ private:
 	void SetTrackingSound( bool tracking );
 	void EndTracking( );
 	bool Friendly( const idEntity *entity ) const;
-	bool CanSee( idActor &actor, bool acquiring ) const;
+	bool CanSee( idEntity &actor, bool acquiring ) const;
 	idActor *FindEnemies( ) const;
 	bool GetMuzzle( idVec3 &position, idVec3 &direction );
 	void Fire( const idVec3 &position, const idVec3 &direction );
 	void ExplosionDamage( idEntity *attacker );
 
-	idEntityPtr<idActor> enemy;
+	idEntityPtr<idEntity> enemy;
 	bool				 trackingSound	 = false;
 	int					 pingUntil		 = 0;
 	int					 nextPing		 = 0;

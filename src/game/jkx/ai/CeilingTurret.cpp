@@ -2,6 +2,8 @@
 #include "../../Projectile.h"
 #include "../../ai/AI_Manager.h"
 #include "CeilingTurret.h"
+#include "TurretPolicy.h"
+#include "../vehicle/Emplaced.h"
 #include "../entity/ObjectDeath.h"
 #include "NPC.h"
 #include "AlertEvents.h"
@@ -13,8 +15,22 @@ static constexpr int CEILING_TURRET_SHOT_MASK = MASK_SHOT_BOUNDINGBOX | CONTENTS
 
 
 CLASS_DECLARATION( idAnimatedEntity, jkxCeilingTurret )
+EVENT( AI_SetNamedEnemy, jkxCeilingTurret::Event_SetNamedEnemy )
 EVENT( EV_Activate, jkxCeilingTurret::Event_Toggle )
 END_CLASS
+
+bool jkxCeilingTurret::Turbo( ) const {
+	return GetGameTitle( ) == jkx::GAME_JK3 && ( spawnArgs.GetInt( "spawnflags" ) & 4 ) &&
+		   idStr::Icmp( spawnArgs.GetString( "source_class" ), "misc_ns_turret" );
+}
+
+void jkxCeilingTurret::PlayTurboAnim( const char *name ) {
+	const int anim = GetAnimator( )->GetAnim( name );
+	if ( anim ) {
+		GetAnimator( )->PlayAnim( ANIMCHANNEL_ALL, anim, gameLocal.time, 100 );
+		BecomeActive( TH_ANIMATE );
+	}
+}
 
 void jkxCeilingTurret::ResolveJoints( ) {
 	pitchJoint	= GetAnimator( )->GetJointHandle( spawnArgs.GetString( "turret_pitch_joint", "Bone_body" ) );
@@ -23,7 +39,7 @@ void jkxCeilingTurret::ResolveJoints( ) {
 }
 
 void jkxCeilingTurret::Spawn( ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || GetGameTitle( ) != jkx::GAME_JK2 ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || GetGameTitle( ) == jkx::TITLE_UNSET ) {
 		PostEventMS( &EV_Remove, 0 );
 		return;
 	}
@@ -33,32 +49,82 @@ void jkxCeilingTurret::Spawn( ) {
 		PostEventMS( &EV_Remove, 0 );
 		return;
 	}
-	radius				   = spawnArgs.GetFloat( "turret_radius", "512" );
-	const int authoredWait = spawnArgs.GetInt( "turret_wait_ms", "0" );
-	// Outcast rolls its shot interval once at spawn, then checks it on FRAMETIME ticks.
-	if ( authoredWait > 0 ) {
-		shotInterval = authoredWait;
+	const bool	turbo	= Turbo( );
+	const int	flags	= spawnArgs.GetInt( "spawnflags" );
+	const char *binding = spawnArgs.GetString( "def_turret" );
+	if ( binding[ 0 ] ) {
+		const idDict *attachments = gameLocal.FindEntityDefDict( binding, false );
+		if ( !attachments ) {
+			gameLocal.Warning( "JKX_TURRET_UNBOUND %s: missing '%s'", GetName( ), binding );
+			return;
+		}
+		spawnArgs.SetDefaults( attachments );
+		idAngles angles( spawnArgs.GetVector( "source_angles" ) );
+		if ( flags & 2 ) {
+			angles.roll += 180.0f;
+			SetOrigin( GetPhysics( )->GetOrigin( ) - idVec3( 0, 0, 22 ) );
+		}
+		SetAxis( angles.ToMat3( ) );
+		pitchSign = ( flags & 2 ) ? 1.0f : -1.0f;
 	} else {
-		shotInterval = 150 + int( gameLocal.random.RandomFloat( ) * 55.0f );
+		// Earlier inline bindings already include the floor mount transform.
+		pitchSign = spawnArgs.GetBool( "turret_invert_pitch", "1" ) ? -1.0f : 1.0f;
 	}
-	protectedTeam = spawnArgs.GetInt( "turret_protected_team", "1" );
-	pitchSign	  = spawnArgs.GetBool( "turret_invert_pitch", "1" ) ? -1.0f : 1.0f;
+	if ( !turbo ) {
+		// Raven still rolls the phase even though the idle sweep is disabled
+		// because it could swing the barrel into a wall.
+		spawnArgs.SetInt( "count", int( gameLocal.random.RandomFloat( ) * 9000.0f ) );
+	}
+	const int authoredWait = spawnArgs.GetInt( "wait", spawnArgs.GetString( "turret_wait_ms", "0" ) );
+	shotInterval =
+		jkx::TurretIntervalSP( authoredWait, turbo, !authoredWait && !turbo ? gameLocal.random.RandomFloat( ) : 0.0f );
+	protectedTeam = turbo ? -1 : spawnArgs.GetInt( "turret_protected_team", "1" );
+	radius		  = spawnArgs.GetFloat( "radius", spawnArgs.GetString( "turret_radius", "0" ) );
+	if ( !radius ) {
+		radius = turbo ? 32768.0f : 512.0f;
+	}
+	health = spawnArgs.GetInt( "health" );
+	if ( !health ) {
+		health = turbo ? 2000 : 100;
+	}
+	if ( !spawnArgs.GetInt( "splashDamage" ) ) {
+		spawnArgs.SetInt( "splashDamage", turbo ? 200 : 10 );
+	}
+	if ( !spawnArgs.GetFloat( "splashRadius" ) ) {
+		spawnArgs.SetFloat( "splashRadius", turbo ? 500 : 25 );
+	}
+	if ( !spawnArgs.GetInt( "damage" ) ) {
+		spawnArgs.SetInt( "damage", spawnArgs.GetInt( "turret_damage", turbo ? "10" : "5" ) );
+	}
+	if ( turbo ) {
+		if ( !spawnArgs.GetFloat( "random" ) ) {
+			spawnArgs.SetFloat( "random", 2.0f );
+		}
+		if ( !spawnArgs.GetFloat( "shotspeed" ) ) {
+			spawnArgs.SetFloat( "shotspeed", 4000.0f );
+		}
+		PlayTurboAnim( "idle" );
+	}
 	ResolveJoints( );
-	if ( muzzleJoint == INVALID_JOINT || pitchJoint == INVALID_JOINT ||
+	if ( ( turbo &&
+		   ( GetAnimator( )->GetJointHandle( spawnArgs.GetString( "turret_muzzle2_joint" ) ) == INVALID_JOINT ||
+			 !spawnArgs.FindKey( "turret_muzzle2_offset" ) ||
+			 spawnArgs.GetVector( "turret_muzzle2_direction" ).LengthSqr( ) < 0.99f ) ) ||
+		 muzzleJoint == INVALID_JOINT || pitchJoint == INVALID_JOINT ||
 		 !spawnArgs.GetVector( "turret_muzzle_offset", "0 0 0", muzzleOffset ) ||
 		 muzzleDirection.LengthSqr( ) < 0.99f ||
 		 gameLocal.FindEntityDefDict( spawnArgs.GetString( "def_projectile" ), false ) == NULL ) {
 		gameLocal.Warning( "JKX_TURRET_UNBOUND %s: missing aim joint, muzzle joint or projectile", GetName( ) );
 		return;
 	}
-	const idBounds hull( idVec3( -10, -10, -30 ), idVec3( 10, 10, 0 ) );
+	const idBounds hull = turbo ? idBounds( idVec3( -128, -128, -120 ), idVec3( 128, 128, 120 ) )
+								: idBounds( idVec3( -10, -10, -30 ), idVec3( 10, 10, 0 ) );
 	// The clip shares the mount axis, including roll for inverted mounts.
 	GetPhysics( )->SetClipBox( hull, 1.0f );
-	health		  = spawnArgs.GetInt( "health", "100" );
-	fl.takedamage = true;
+	fl.takedamage = !turbo;
 	GetPhysics( )->SetContents( CONTENTS_BODY | CONTENTS_PROJECTILECLIP | CONTENTS_PLAYERCLIP | CONTENTS_MONSTERCLIP );
-	enabled		  = !spawnArgs.GetBool( "turret_start_off" );
-	nextSearch = gameLocal.time + 500;
+	enabled		  = !( flags & 1 ) && !spawnArgs.GetBool( "turret_start_off" );
+	nextSearch	  = gameLocal.time + jkx::TURRET_START_DELAY;
 	nextFireCheck = 0;
 	PublishState( );
 	if ( enabled ) {
@@ -118,13 +184,15 @@ void jkxCeilingTurret::Restore( idRestoreGame *savefile ) {
 void jkxCeilingTurret::ApplyBarrelPitch( ) {
 	// Bone_body is swizzled in the MD5 skeleton. Apply pitch around model Y.
 	const float blend = idMath::ClampFloat( 0.0f, 1.0f, ( gameLocal.time - pitchTime ) / 100.0f );
-	const float pitch = -( previousPitch + ( currentPitch - previousPitch ) * blend ) * pitchSign;
-	GetAnimator( )->SetJointAxis( pitchJoint, JOINTMOD_WORLD, idAngles( pitch, 0.0f, 0.0f ).ToMat3( ) );
+	const float pitch = jkx::TurretPitch( pitchSign > 0.0f, previousPitch + ( currentPitch - previousPitch ) * blend );
+	GetAnimator( )->SetJointAxis( pitchJoint, JOINTMOD_WORLD, idAngles( pitch, 0, 0 ).ToMat3( ) );
 }
 
 void jkxCeilingTurret::PublishState( ) {
 	fl.notarget = !enabled;
-	SetShaderParm( SHADERPARM_MODE, enabled ? 0.0f : 1.0f );
+	// Only SP_misc_turret enables shader frame switching on the base.
+	const bool animated = idStr::Icmp( spawnArgs.GetString( "source_class" ), "misc_ns_turret" ) != 0;
+	SetShaderParm( SHADERPARM_MODE, animated && !enabled ? 1.0f : 0.0f );
 	spawnArgs.SetBool( "turret_enabled", enabled );
 }
 
@@ -146,14 +214,17 @@ void jkxCeilingTurret::EndTracking( ) {
 			gameLocal.Printf( "TURRET_LOST t=%d actor=%s target=%s\n", gameLocal.time, GetName( ),
 							  enemy.GetEntity( )->GetName( ) );
 		}
-		pingUntil = gameLocal.time + 5000;
+		pingUntil = gameLocal.time + jkx::TURRET_PING_DURATION;
+		if ( Turbo( ) ) {
+			PlayTurboAnim( "idle" );
+		}
 	}
 	enemy = NULL;
 	SetTrackingSound( false );
 }
 
 void jkxCeilingTurret::Event_Toggle( idEntity *activator ) {
-	if ( !fl.takedamage || health <= 0 ) {
+	if ( ( !fl.takedamage && !Turbo( ) ) || health <= 0 ) {
 		return;
 	}
 	enabled = !enabled;
@@ -161,12 +232,50 @@ void jkxCeilingTurret::Event_Toggle( idEntity *activator ) {
 	BecomeActive( TH_THINK );
 }
 
+bool jkxCeilingTurret::SetTurretEnemy( idEntity *target ) {
+	if ( !target || target == this || target->GetInstance( ) != GetInstance( ) ) {
+		return false;
+	}
+	if ( GetGameTitle( ) == jkx::GAME_JK3 && target->IsType( jkxEmplaced::Type ) ) {
+		// G_SetEnemy follows an occupied gun to the actor controlling it.
+		rvVehiclePosition *seat = static_cast<jkxEmplaced *>( target )->GetPosition( 0 );
+		target					= seat ? seat->GetDriver( ) : NULL;
+	}
+	if ( !target || target->fl.notarget ) {
+		return false;
+	}
+	enemy = target;
+	return true;
+}
+
+void jkxCeilingTurret::Event_SetNamedEnemy( const char *target ) {
+	if ( gameLocal.isMultiplayer || health <= 0 || !target[ 0 ] ) {
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	if ( !idStr::Icmp( target, "null" ) || !idStr::Icmp( target, "none" ) ) {
+		enemy = NULL;
+		idThread::ReturnInt( 1 );
+		return;
+	}
+	const char *playerName	= gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ? "player" : "kyle";
+	idEntity   *destination = !idStr::Icmp( target, playerName ) ? gameLocal.GetLocalPlayer( ) : NULL;
+	for ( int i = 0; !destination && i < ENTITYNUM_MAX_NORMAL; ++i ) {
+		idEntity *candidate = gameLocal.entities[ i ];
+		if ( candidate && candidate->GetInstance( ) == GetInstance( ) &&
+			 !idStr::Icmp( target, candidate->spawnArgs.GetString( "source_targetname" ) ) ) {
+			destination = candidate;
+		}
+	}
+	idThread::ReturnInt( SetTurretEnemy( destination ) );
+}
+
 bool jkxCeilingTurret::Friendly( const idEntity *entity ) const {
 	const int team = protectedTeam < 0 ? AITEAM_NEUTRAL : protectedTeam;
 	return entity != NULL && entity->IsType( idActor::Type ) && static_cast<const idActor *>( entity )->team == team;
 }
 
-bool jkxCeilingTurret::CanSee( idActor &actor, bool acquiring ) const {
+bool jkxCeilingTurret::CanSee( idEntity &actor, bool acquiring ) const {
 	const idVec3 origin = GetPhysics( )->GetOrigin( );
 	const idVec3 other	= actor.GetPhysics( )->GetOrigin( );
 	if ( actor.health <= 0 || ( other - origin ).LengthSqr( ) >= radius * radius ||
@@ -182,9 +291,12 @@ bool jkxCeilingTurret::CanSee( idActor &actor, bool acquiring ) const {
 	if ( !connected ) {
 		return false;
 	}
-	idVec3 eye = actor.GetEyePosition( );
+	if ( Turbo( ) ) {
+		return true;
+	}
+	idVec3 eye = actor.IsType( idActor::Type ) ? static_cast<idActor &>( actor ).GetEyePosition( ) : other;
 	if ( acquiring ) {
-		eye.z += floorMounted ? -15.0f : 5.0f;
+		eye.z += jkx::TurretEyeOffset( floorMounted, true );
 	}
 	trace_t trace;
 	gameLocal.TracePoint( this, trace, from, eye, CEILING_TURRET_SHOT_MASK, this );
@@ -220,11 +332,14 @@ idActor *jkxCeilingTurret::FindEnemies( ) const {
 
 bool jkxCeilingTurret::GetMuzzle( idVec3 &position, idVec3 &direction ) {
 	idMat3 axis;
-	if ( !GetJointWorldTransform( muzzleJoint, gameLocal.time, position, axis ) ) {
+	const bool			second = Turbo( ) && spawnArgs.GetBool( "turret_alt_fire" );
+	const jointHandle_t joint =
+		second ? GetAnimator( )->GetJointHandle( spawnArgs.GetString( "turret_muzzle2_joint" ) ) : muzzleJoint;
+	if ( !GetJointWorldTransform( joint, gameLocal.time, position, axis ) ) {
 		return false;
 	}
-	position += muzzleOffset * axis;
-	direction = muzzleDirection * axis;
+	position += ( second ? spawnArgs.GetVector( "turret_muzzle2_offset" ) : muzzleOffset ) * axis;
+	direction = ( second ? spawnArgs.GetVector( "turret_muzzle2_direction" ) : muzzleDirection ) * axis;
 	return direction.Normalize( ) > 0.0f;
 }
 
@@ -246,7 +361,7 @@ void jkxCeilingTurret::Think( ) {
 		return;
 	}
 	nextSearch		= gameLocal.time + 100;
-	idActor *target = enemy.GetEntity( );
+	idEntity *target = enemy.GetEntity( );
 	if ( !enabled ) {
 		if ( target ) {
 			StartSound( "snd_shutdown", SND_CHANNEL_ANY, 0, false, NULL );
@@ -260,16 +375,22 @@ void jkxCeilingTurret::Think( ) {
 	}
 	bool visible = false;
 	if ( !target ) {
+		// Turbo lasers are script-directed. They never scan or ping for nearby clients.
+		if ( Turbo( ) ) {
+			SetTrackingSound( false );
+			idAnimatedEntity::Think( );
+			return;
+		}
 		if ( gameLocal.time < pingUntil && gameLocal.time > nextPing ) {
 			StartSound( "snd_ping", SND_CHANNEL_VOICE, 0, false, NULL );
-			nextPing = gameLocal.time + 1000;
+			nextPing = gameLocal.time + jkx::TURRET_PING_INTERVAL;
 		}
 		target = FindEnemies( );
 		if ( target ) {
 			visible = true;
 			enemy	= target;
 			if ( nextFireCheck < gameLocal.time ) {
-				nextFireCheck = gameLocal.time + 1400;
+				nextFireCheck = gameLocal.time + jkx::TURRET_FIRE_DELAY;
 				StartSound( "snd_startup", SND_CHANNEL_ANY, 0, false, NULL );
 			}
 			if ( !idStr::Cmp( ai_debugActions.GetString( ), GetName( ) ) ) {
@@ -282,22 +403,31 @@ void jkxCeilingTurret::Think( ) {
 								jkx::alertType_t::SIGHT, false, 20.0f );
 			const char *group = spawnArgs.GetString( "source_target2" );
 			if ( group[ 0 ] ) {
+				idEntityPtr<idEntity> source( this );
 				ActivateNamedTargets( group, GetName( ), this );
+				if ( !source.GetEntity( ) || health <= 0 ) {
+					return;
+				}
+				target = enemy.GetEntity( );
 			}
 		}
 	} else {
 		visible = CanSee( *target, false );
-		if ( gameLocal.time > nextShot && gameLocal.time > nextFireCheck ) {
+		if ( jkx::TurretFireReady( gameLocal.time, nextShot, nextFireCheck ) ) {
 			nextShot = gameLocal.time + shotInterval;
 			idVec3 muzzle;
 			idVec3 direction;
 			if ( GetMuzzle( muzzle, direction ) ) {
+				if ( Turbo( ) ) {
+					// Even an obstructed shot advances the alternating barrels.
+					spawnArgs.SetBool( "turret_alt_fire", !spawnArgs.GetBool( "turret_alt_fire" ) );
+				}
 				Fire( muzzle, direction );
 			}
 		}
 	}
 	if ( visible ) {
-		lostTargetUntil = gameLocal.time + 2000 + int( gameLocal.random.RandomFloat( ) * 150.0f );
+		lostTargetUntil = jkx::TurretLossDeadline( gameLocal.time, gameLocal.random.RandomFloat( ) );
 	} else if ( target && gameLocal.time > lostTargetUntil ) {
 		StartSound( "snd_shutdown", SND_CHANNEL_ANY, 0, false, NULL );
 		EndTracking( );
@@ -306,18 +436,21 @@ void jkxCeilingTurret::Think( ) {
 	idVec3 muzzle;
 	idVec3 direction;
 	if ( target && GetMuzzle( muzzle, direction ) ) {
-		idVec3 aim = target->GetEyePosition( );
-		aim.z -= pitchSign > 0 ? 15.0f : 5.0f;
+		idVec3 aim = target->IsType( idActor::Type ) ? static_cast<idActor *>( target )->GetEyePosition( )
+													 : target->GetPhysics( )->GetOrigin( );
+		aim.z += jkx::TurretEyeOffset( pitchSign > 0.0f, false );
+		const float	   maxYawSpeed	 = Turbo( ) ? 30.0f : 14.0f;
+		const float	   maxPitchSpeed = Turbo( ) ? 15.0f : 3.0f;
 		const idAngles desired	= ( aim - muzzle ).ToAngles( );
 		const float	   yawError = idMath::AngleNormalize180( desired.yaw - GetPhysics( )->GetAxis( ).ToAngles( ).yaw );
 		const float	   pitchError = idMath::AngleNormalize180( desired.pitch - currentPitch );
 		if ( yawError != 0.0f ) {
-			yawRate = 5.0f * idMath::ClampFloat( -14.0f, 14.0f, yawError );
+			yawRate = 5.0f * idMath::ClampFloat( -maxYawSpeed, maxYawSpeed, yawError );
 		}
 		if ( pitchError != 0.0f ) {
 			previousPitch = currentPitch;
 			pitchTime	  = gameLocal.time;
-			currentPitch += idMath::ClampFloat( -3.0f, 3.0f, pitchError );
+			currentPitch += idMath::ClampFloat( -maxPitchSpeed, maxPitchSpeed, pitchError );
 		}
 		SetTrackingSound( yawError != 0.0f || pitchError != 0.0f );
 	} else {
@@ -326,7 +459,8 @@ void jkxCeilingTurret::Think( ) {
 	idAnimatedEntity::Think( );
 }
 
-void jkxCeilingTurret::Fire( const idVec3 &muzzle, const idVec3 &direction ) {
+void jkxCeilingTurret::Fire( const idVec3 &muzzle, const idVec3 &forward ) {
+	idVec3		 direction = forward;
 	const idVec3 position = muzzle + 15.0f * direction;
 	if ( gameLocal.Contents( this, position, NULL, mat3_identity, CEILING_TURRET_SHOT_MASK, this ) ) {
 		return;
@@ -344,14 +478,34 @@ void jkxCeilingTurret::Fire( const idVec3 &muzzle, const idVec3 &direction ) {
 		return;
 	}
 	idProjectile *projectile = static_cast<idProjectile *>( entity );
+	projectile->spawnArgs.Set( "title", jkx::GameTitleName( GetGameTitle( ) ) );
+	const bool	turbo  = Turbo( );
+	const float spread = GetGameTitle( ) == jkx::GAME_JK3 ? spawnArgs.GetFloat( "random" ) : 0.0f;
+	if ( spread ) {
+		idAngles angles = forward.ToAngles( );
+		angles.pitch += gameLocal.random.CRandomFloat( ) * spread;
+		angles.yaw += gameLocal.random.CRandomFloat( ) * spread;
+		direction = angles.ToForward( );
+	}
+	if ( turbo ) {
+		projectile->spawnArgs.SetInt( "bounce_count", 8 );
+		projectile->spawnArgs.SetFloat( "speed", spawnArgs.GetFloat( "shotspeed" ) );
+		projectile->spawnArgs.SetInt( "splashDamage", spawnArgs.GetInt( "splashDamage" ) );
+		projectile->spawnArgs.SetFloat( "splashRadius", spawnArgs.GetFloat( "splashRadius" ) );
+		PlayTurboAnim( spawnArgs.GetBool( "turret_alt_fire" ) ? "fire2" : "fire1" );
+	}
 	projectile->Create( this, position, direction );
-	projectile->Launch( position, direction, vec3_origin, 0.0f, spawnArgs.GetFloat( "turret_damage", "5" ) / 5.0f );
-	const idSoundShader *shot = declManager->FindSound( "ceiling_turret_fire", false );
-	if ( shot != NULL ) {
+	projectile->Launch( position, direction, vec3_origin, 0.0f,
+						spawnArgs.GetFloat( "damage" ) / ( turbo ? 10.0f : 5.0f ) );
+	const idSoundShader *shot =
+		declManager->FindSound( spawnArgs.GetString( "snd_fire", "ceiling_turret_fire" ), false );
+	if ( shot ) {
 		StartSoundShader( shot, SND_CHANNEL_WEAPON, 0, false, NULL );
 	}
-	gameLocal.PlayEffect( declManager->FindType( DECL_EFFECT, "effects/jk2/e11_flash.fx", false ), muzzle,
-						  direction.ToMat3( ) );
+	gameLocal.PlayEffect( declManager->FindType( DECL_EFFECT,
+												 spawnArgs.GetString( "fx_turret_flash", "effects/jk2/e11_flash.fx" ),
+												 false ),
+						  muzzle, direction.ToMat3( ) );
 	++shots;
 	if ( !idStr::Cmp( ai_debugActions.GetString( ), GetName( ) ) ) {
 		gameLocal.Printf( "TURRET_SHOT t=%d actor=%s direction=%s\n", gameLocal.time, GetName( ),
@@ -387,10 +541,14 @@ void jkxCeilingTurret::Damage( idEntity *inflictor, idEntity *attacker, const id
 		if ( outward.Normalize( ) == 0.0f ) {
 			outward.Set( 0, 0, pitchSign );
 		}
-		const idDecl *sparks = declManager->FindType( DECL_EFFECT, "effects/jk2/turret_pain", false );
+		const idDecl *sparks = declManager->FindType(
+			DECL_EFFECT, spawnArgs.GetString( "fx_turret_pain", "effects/jk2/turret_pain" ), false );
 		if ( demp ) {
-			nextFireCheck = gameLocal.time + 800 + int( gameLocal.random.RandomFloat( ) * 500.0f );
+			nextFireCheck = jkx::TurretDisruptedUntil( gameLocal.time, gameLocal.random.RandomFloat( ) );
 			gameLocal.PlayEffect( sparks, point, outward.ToMat3( ) );
+		}
+		if ( jkx::TurretRetaliatesSP( GetGameTitle( ) == jkx::GAME_JK3, enemy.GetEntity( ) != NULL ) ) {
+			SetTurretEnemy( attacker );
 		}
 		gameLocal.PlayEffect( sparks, point, outward.ToMat3( ) );
 	}
@@ -414,7 +572,7 @@ void jkxCeilingTurret::Killed( idEntity *inflictor, idEntity *attacker, int dama
 	jkx::TurretExplosion( *this, forward );
 	ExplosionDamage( attacker );
 	BecomeInactive( TH_THINK );
-	const char *damagedModel = spawnArgs.GetString( "turret_damaged_model" );
+	const char *damagedModel = spawnArgs.GetString( "model2", spawnArgs.GetString( "turret_damaged_model" ) );
 	if ( !damagedModel[ 0 ] ) {
 		jkx::ObjectDie( *this, attacker );
 		return;

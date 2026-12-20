@@ -1222,7 +1222,7 @@ const idEventDef		AI_PlayLowerAnim( "jkxPlayLowerAnim", "s", 'd' );
 static const idEventDef AI_ScepterBeam( "jkxScepterBeam" );
 const idEventDef		AI_PlayBodyAnim( "playBodyAnim", "s", 'd' );
 static const idEventDef AI_LookTarget( "jkxLookTarget", "s", 'd' );
-static const idEventDef AI_SetNamedEnemy( "setNamedEnemy", "s", 'd' );
+const idEventDef		AI_SetNamedEnemy( "setNamedEnemy", "s", 'd' );
 static const idEventDef AI_ViewTarget( "jkxViewTarget", "s", 'd' );
 static const idEventDef AI_CaptureGoal( "setCaptureGoal", "s", 'd' );
 static const idEventDef AI_WatchTarget( "jkxWatchTarget", "s", 'd' );
