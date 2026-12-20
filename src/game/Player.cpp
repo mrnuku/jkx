@@ -8,6 +8,7 @@
 
 #include "Game_local.h"
 #include "jkx/jk3sp/Character.h"
+#include "jkx/gamesys/Character.h"
 #include "jkx/jk3sp/script/Campaign.h"
 #include "jkx/vehicle/Mount.h"
 #include "jkx/jk3sp/MovementReset.h"
@@ -3626,9 +3627,12 @@ void idPlayer::Restore( idRestoreGame *savefile ) {
  	savefile->ReadJoint( headJoint );
 
 	savefile->ReadPhysicsObject( physicsObj, this );
- 	RestorePhysics( &physicsObj );
+	// idAF::Restore has already restored a live authored death pose.
+	if ( !af.IsActive( ) || !af.HasExactReferencePose( ) ) {
+		RestorePhysics( &physicsObj );
+	}
 
- 	savefile->ReadInt( num );
+	savefile->ReadInt( num );
 	if ( num < 0 || num > MAX_SAVEGAME_AAS_LOCATIONS ) {
 		savefile->Error( "idPlayer::Restore: invalid AAS location count %d", num );
 	}
@@ -4112,6 +4116,20 @@ void idPlayer::SpawnToPoint( const idVec3 &spawn_origin, const idAngles &spawn_a
 	StopRagdoll();
 	// set back the player physics
 	SetPhysics( &physicsObj );
+	if ( !gameLocal.isMultiplayer && !idStr::Icmp( spawnArgs.GetString( "death_af" ), "jk3_humanoid" ) ) {
+		af.UnloadDeathPose( );
+		spawnArgs.Delete( "death_af" );
+		spawnArgs.Delete( "death_af_base_joint" );
+		while ( const idKeyValue *entry = spawnArgs.MatchPrefix( "af_hinge_" ) ) {
+			const idStr key = entry->GetKey( );
+			spawnArgs.Delete( key );
+		}
+		spawnArgs.Delete( "af_reference_anim" );
+		spawnArgs.Delete( "af_reference_frame" );
+		spawnArgs.Delete( "death_af_start" );
+		spawnArgs.Delete( "deathAirVelocity" );
+		spawnArgs.Delete( "death_anim_index" );
+	}
 	physicsObj.SetClipModelAxis();
 	physicsObj.EnableClip();
 	if ( !spectating ) {
@@ -15547,6 +15565,31 @@ void idPlayer::Kill( bool delayRespawn, bool nodamage ) {
 	}
 }
 
+// All six Academy campaign bodies share the calibrated humanoid skeleton.
+// A replacement rig must retain every joint and parent of the imported Jaden.
+bool idPlayer::PrepareDeathRagdollJK3( ) {
+	if ( !jkx::UsesAcademyCharacter( *this ) || !spawnArgs.GetBool( "player_body" ) ||
+		 spawnArgs.GetBool( "guiltDeath" ) || af.IsLoaded( ) ) {
+		return false;
+	}
+	const idDeclModelDef *body = animator.ModelDef( );
+	const idDeclModelDef *jaden =
+		static_cast<const idDeclModelDef *>( declManager->FindType( DECL_MODELDEF, "jaden_model", false ) );
+	const idDict *bindings = gameLocal.FindEntityDefDict( "humanoid_death", false );
+	if ( !body || !jaden || !bindings || body->NumJoints( ) != jaden->NumJoints( ) ||
+		 jkx::IncompatibleJoint( *jaden, *body ) >= 0 ) {
+		return false;
+	}
+	spawnArgs.Set( "death_af", "jk3_humanoid" );
+	spawnArgs.Set( "death_af_base_joint", bindings->GetString( "death_af_base_joint" ) );
+	for ( const idKeyValue *entry = bindings->MatchPrefix( "af_hinge_" ); entry;
+		  entry					  = bindings->MatchPrefix( "af_hinge_", entry ) ) {
+		spawnArgs.Set( entry->GetKey( ), entry->GetValue( ) );
+	}
+	CaptureDeathVelocity( );
+	return true;
+}
+
 /*
 ==================
 idPlayer::Killed
@@ -15644,7 +15687,7 @@ void idPlayer::Killed( idEntity *inflictor, idEntity *attacker, int damage, cons
 		animator.PlayAnim( ANIMCHANNEL_TORSO, finisher, gameLocal.time, 0 );
 		animator.PlayAnim( ANIMCHANNEL_LEGS, finisher, gameLocal.time, 0 );
 	}
-	if ( finisher == 0 && !SelectedDeathPose( ) && StartRagdoll( ) ) {
+	if ( finisher == 0 && !PrepareDeathRagdollJK3( ) && !SelectedDeathPose( ) && StartRagdoll( ) ) {
 		pm_modelView.SetInteger( 0 );
 		minRespawnTime = gameLocal.time + RAGDOLL_DEATH_TIME;
 		maxRespawnTime = minRespawnTime + MAX_RESPAWN_TIME;

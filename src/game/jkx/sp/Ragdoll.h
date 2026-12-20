@@ -7,8 +7,8 @@ constexpr bool RagDollEligibleJK3( int broadsword, int noRagTime, int now, bool 
 	return broadsword != 0 && noRagTime != -1 && noRagTime < now && !disrupted;
 }
 
-constexpr bool RagDollImmediateJK3( int broadsword, bool airborne, float speed ) {
-	return broadsword > 1 || ( airborne && speed > 400.0f );
+constexpr bool RagDollImmediateJK3( int broadsword, bool airborne, float speed, bool held = false ) {
+	return held || broadsword > 1 || ( airborne && speed > 400.0f );
 }
 
 } // namespace jkx

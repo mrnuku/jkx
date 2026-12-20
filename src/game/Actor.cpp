@@ -14,6 +14,7 @@
 #include "jkx/sp/TeamDamage.h"
 #include "jkx/sp/Damage.h"
 #include "jkx/sp/Knockback.h"
+#include "jkx/sp/Ragdoll.h"
 #include "jkx/combat/DeathReaction.h"
 #include "jkx/combat/Pain.h"
 #include "Target.h"
@@ -2410,6 +2411,102 @@ bool idActor::StartRagdoll( void ) {
 	}
 // RAVEN END
 
+	return true;
+}
+
+static idCVar g_broadsword( "broadsword", "1", CVAR_GAME | CVAR_INTEGER,
+							"Academy humanoid ragdolls: 0 off, 1 motion or contact, 2 immediate" );
+
+static bool RagDollContactJK3( idActor &actor ) {
+	// G_RagDoll always checks the hands, even before the death animation
+	// finishes. The hand traces run to the head rather than the origin.
+	static const char *const bones[] = { "rhand", "lhand", "cranium", "rtalus", "ltalus" };
+	idVec3					 points[ 5 ];
+	for ( int i = 0; i < 5; ++i ) {
+		const jointHandle_t joint = actor.GetAnimator( )->GetJointHandle( bones[ i ] );
+		idMat3				axis;
+		if ( joint == INVALID_JOINT || !actor.GetJointWorldTransform( joint, gameLocal.time, points[ i ], axis ) ) {
+			return false;
+		}
+	}
+	idVec3 origin = actor.GetPhysics( )->GetOrigin( );
+	origin.z += actor.GetPhysics( )->GetBounds( )[ 0 ].z + 24.0f;
+	for ( int i = 0; i < 5; ++i ) {
+		trace_t trace;
+		gameLocal.TracePoint( &actor, trace, points[ i ], i < 2 ? points[ 2 ] : origin, MASK_SOLID, &actor );
+		if ( trace.fraction != 1.0f ||
+			 gameLocal.Contents( &actor, points[ i ], NULL, mat3_identity, MASK_SOLID, &actor ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+void idActor::CaptureDeathVelocity( ) {
+	// G_RagDoll samples the dying actor in flight. Preserve that input
+	// before the native death state takes over movement.
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 &&
+		 !idStr::Icmp( spawnArgs.GetString( "death_af" ), "jk3_humanoid" ) ) {
+		spawnArgs.Delete( "deathAirVelocity" );
+		if ( !GetPhysics( )->HasGroundContacts( ) ) {
+			spawnArgs.Set( "deathAirVelocity", GetPhysics( )->GetLinearVelocity( ).ToString( 9 ) );
+		}
+	}
+}
+
+bool idActor::FinishAuthoredDeath( int deathAnim ) {
+	const idAnimBlend *fall	   = animator.CurrentAnim( ANIMCHANNEL_ALL );
+	const bool		   playing = fall != NULL && fall->AnimNum( ) == deathAnim && gameLocal.time < fall->GetEndTime( );
+	const idAnim	  *clip	   = animator.GetAnim( deathAnim );
+	if ( clip != NULL && clip->NumFrames( ) > 0 ) {
+		const char			 *ragdollModel = spawnArgs.GetString( "death_af_model" );
+		const idDeclModelDef *deathModel   = animator.ModelDef( );
+		const bool	supportedModel = ragdollModel[ 0 ] == '\0' ||
+									 ( deathModel != NULL && idStr::Icmp( deathModel->GetName( ), ragdollModel ) == 0 );
+		const char *figure		   = spawnArgs.GetString( "death_af" );
+		const bool	academy =
+			!gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && !idStr::Icmp( figure, "jk3_humanoid" );
+		const int  mode	 = g_broadsword.GetInteger( );
+		const bool allow = !spawnArgs.GetBool( "authored_kill" ) && supportedModel &&
+						   !spawnArgs.GetBool( "remove_on_death" ) && figure[ 0 ] &&
+						   ( !academy || jkx::RagDollEligibleJK3( mode, spawnArgs.GetInt( "noRagTime" ), gameLocal.time,
+																  spawnArgs.GetBool( "disintegrated" ) ) );
+		idActor	  *holder = academy && allow ? jkx::DeathHolder( *this ) : NULL;
+		if ( playing ) {
+			if ( !academy || !allow ) {
+				return false;
+			}
+			idVec3	   velocity;
+			const bool airborne = spawnArgs.GetVector( "deathAirVelocity", "0 0 0", velocity );
+			if ( !jkx::RagDollImmediateJK3( mode, airborne, velocity.Length( ), holder != NULL ) &&
+				 !RagDollContactJK3( *this ) ) {
+				return false;
+			}
+		}
+		// Raven locks the current model_root frame for an early handoff.
+		// Outcast and unobstructed deaths retain JKX's exact final pose.
+		const int last		= clip->NumFrames( ) - 1;
+		const int reference = playing ? idMath::ClampInt( 0, last, fall->GetFrameNumber( gameLocal.time ) - 1 ) : last;
+		const frameBlend_t frame = { 0, reference, reference, 1.0f, 0.0f };
+		animator.SetFrame( ANIMCHANNEL_ALL, deathAnim, frame );
+		if ( holder ) {
+			// Transfer collision exclusion from the old hull to the new AF
+			// before the first physics tick. Both saved handles stay intact.
+			jkx::SetGrabOwner( *this, *holder, false );
+		}
+		if ( allow && !StartAuthoredDeathRagdoll( deathAnim, reference ) ) {
+			gameLocal.Warning( "JKX could not start authored death ragdoll on '%s'", GetName( ) );
+		}
+		if ( holder ) {
+			jkx::SetGrabOwner( *this, *holder, true );
+		}
+		if ( academy && !allow && developer.GetBool( ) ) {
+			gameLocal.Printf( "JKX_DEATH_FRAME_HELD name=%s clip=%s frame=%d joints=%d noRagTime=%d active=%d\n",
+							  GetName( ), clip->FullName( ), reference, animator.NumJoints( ),
+							  spawnArgs.GetInt( "noRagTime" ), int( af.IsActive( ) ) );
+		}
+		spawnArgs.Delete( "deathAirVelocity" );
+	}
 	return true;
 }
 

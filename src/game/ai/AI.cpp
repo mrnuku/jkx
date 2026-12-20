@@ -2544,15 +2544,7 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 	simpleThinkNode.Remove();
 	InvalidateTransientCaches();
 
-	// G_RagDoll samples the dying actor in flight. Preserve that input
-	// before StopMove and the native death state unlink the AI hull.
-	if ( !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 &&
-		 !idStr::Icmp( spawnArgs.GetString( "death_af" ), "jk3_humanoid" ) ) {
-		spawnArgs.Delete( "deathAirVelocity" );
-		if ( !GetPhysics( )->HasGroundContacts( ) ) {
-			spawnArgs.Set( "deathAirVelocity", GetPhysics( )->GetLinearVelocity( ).ToString( 9 ) );
-		}
-	}
+	CaptureDeathVelocity( );
 
 	// openQ4 MP-26: a multiplayer server's monster belongs to Horde, which
 	// scores, counts and rewards the kill

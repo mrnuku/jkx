@@ -52,6 +52,7 @@ public:
 	bool					IsActive( void ) const { return isActive;
 	}
 
+	void UnloadDeathPose( );
 	bool HasExactReferencePose( ) const {
 		return referenceFrame >= 0;
 	}

@@ -1621,6 +1621,7 @@ private:
 	void ApplySecurityCameraInput( );
 	void AdjustSpeed( int campaignLimit = 0 );
 	float					OpenQ4_SwimSpeed( void );		// openQ4: swimming is its own gait
+	bool PrepareDeathRagdollJK3( );
 	void UpdateAnimState( void );
 	const char *BodyLegClip( void ) const;
 	void UpdateLean( );

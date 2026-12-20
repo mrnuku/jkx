@@ -409,8 +409,17 @@ void idPlayer::UpdateAnimState( ) {
 			animator.ClearAllAnims( gameLocal.time, 0 );
 			const char *selected = jkx::DeathPoseName( SelectedDeathPose( ) );
             const char *clip = spawnArgs.GetBool( "guiltDeath" ) ? "BOTH_FORCEHEAL_START" : ( selected ? selected : "BOTH_DEATH1" );
-			animator.PlayAnim( ANIMCHANNEL_ALL, animator.GetAnim( clip ), gameLocal.time, 100 );
+			const int animation = animator.GetAnim( clip );
+			animator.PlayAnim( ANIMCHANNEL_ALL, animation, gameLocal.time, 100 );
 			spawnArgs.SetBool( "body_dead", true );
+			if ( animation && jkx::UsesAcademyCharacter( *this ) && !spawnArgs.GetBool( "guiltDeath" ) &&
+				 !idStr::Icmp( spawnArgs.GetString( "death_af" ), "jk3_humanoid" ) ) {
+				spawnArgs.SetInt( "death_anim_index", animation );
+			}
+		}
+		const int deathAnim = spawnArgs.GetInt( "death_anim_index" );
+		if ( deathAnim && jkx::UsesAcademyCharacter( *this ) && FinishAuthoredDeath( deathAnim ) ) {
+			spawnArgs.Delete( "death_anim_index" );
 		}
 		return;
 	}
