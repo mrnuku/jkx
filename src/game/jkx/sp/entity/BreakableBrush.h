@@ -14,6 +14,7 @@ public:
 	void Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 
 private:
+	void Event_SetUseScript( float selection );
 	void Event_Use( idEntity *activator );
 	void Die( idEntity *attacker );
 	void Event_DieGo( idEntity *attacker );

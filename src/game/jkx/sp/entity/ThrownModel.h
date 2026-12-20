@@ -22,6 +22,7 @@ private:
 	bool				  impactHurt = false;
 	void DoImpact( idEntity &other );
 	void Settle( const idVec3 &normal );
+	void Event_SetUseScript( float selection );
 	void Event_Activate( idEntity *activator );
 	void ThrowAtTarget4( idEntity *activator, const char *targetName );
 };
