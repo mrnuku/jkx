@@ -120,6 +120,14 @@ static bool WeatherKey( const char *map, int index, const char *suffix, const ch
 }
 
 static void TestWeather( const char *map, int first, bool academy, bool mp ) {
+	Check( SwitchKey( map, "\"mtr_haze\" \"fixture/haze\"" ) == !mp &&
+			   SwitchKey( map, "\"mtr_haze2\" \"fixture/haze2\"" ) == !mp &&
+			   SwitchKey( map, "\"fx_huge_lightning\" \"effects/fixture/strike\"" ) == ( academy && !mp ) &&
+			   SwitchKey( map, "\"fx_lightning_impact\" \"effects/fixture/impact\"" ) == ( academy && !mp ) &&
+			   SwitchKey( map, "\"snd_thunder_close2\" \"sound/fixture/close2\"" ) == ( academy && !mp ) &&
+			   SwitchKey( map, "\"global_fog\" \"q3_fog_2\"" ) == ( academy && !mp ) &&
+			   !strstr( map, "\"global_fog\" \"q3_fog_3\"" ),
+		   "weather dependencies or global fog selection" );
 	if ( mp && !academy ) {
 		Check( !strstr( map, "\"weather_" ) && !strstr( map, "\"mtr_rain\"" ), "Outcast arena acquired weather" );
 		return;
@@ -271,7 +279,24 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		remote.distance	   = 4;
 		portals.Append( remote );
 		settings.portals		   = &portals;
-		settings.weatherMaterials[ 0 ] = "textures/fixture/rain";
+		settings.weatherMedia[ WEATHER_RAIN ]			= "textures/fixture/rain";
+		settings.weatherMedia[ WEATHER_HAZE ]			= "fixture/haze";
+		settings.weatherMedia[ WEATHER_HAZE2 ]			= "fixture/haze2";
+		settings.weatherMedia[ WEATHER_LIGHTNING ]		= "effects/fixture/strike";
+		settings.weatherMedia[ WEATHER_IMPACT ]			= "effects/fixture/impact";
+		settings.weatherMedia[ WEATHER_THUNDER_CLOSE2 ] = "sound/fixture/close2";
+		mapFog_t fogs[ 3 ]								= { };
+		for ( int i = 0; i < 3; ++i ) {
+			fogs[ i ].sourceFog = i + 1;
+			fogs[ i ].global	= i != 2;
+			fogs[ i ].depth		= 80;
+			for ( int axis = 0; axis < 3; ++axis ) {
+				fogs[ i ].radius[ axis ]	   = 64;
+				fogs[ i ].rotation[ axis * 4 ] = 1;
+			}
+		}
+		settings.fogs			   = fogs;
+		settings.fogCount		   = 3;
 		const int		   tint	   = entities.Count( ) - 14;
 		const int		   panel   = tint - 1;
 		idList<mapRemap_t> remaps;

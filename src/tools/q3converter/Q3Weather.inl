@@ -169,17 +169,25 @@ static bool WriteWeather( mapWriter_t &out, const bspView_t &bsp, const mapSetti
 		}
 	}
 	if ( active ) {
-		const char *const names[] = { "mtr_rain", "mtr_snow", "mtr_dust", "mtr_fog" };
-		for ( int i = 0; i < 4; ++i ) {
-			const char *material = settings.weatherMaterials[ i ];
-			if ( material && *material ) {
-				if ( !SafePath( material ) ) {
+		const char *const names[ WEATHER_BINDINGS ] = {
+			"mtr_rain",			  "mtr_snow",		   "mtr_dust",			"mtr_fog",
+			"mtr_haze",			  "mtr_haze2",		   "fx_huge_lightning", "fx_lightning_impact",
+			"snd_thunder1",		  "snd_thunder2",	   "snd_thunder3",		"snd_thunder4",
+			"snd_thunder_close1", "snd_thunder_close2" };
+		for ( int i = 0; i < WEATHER_BINDINGS; ++i ) {
+			if ( ( i >= WEATHER_HAZE && settings.multiplayerArena ) ||
+				 ( i >= WEATHER_LIGHTNING && !settings.academyScene ) ) {
+				continue;
+			}
+			const char *media = settings.weatherMedia[ i ];
+			if ( media && *media ) {
+				if ( !SafePath( media ) ) {
 					return false;
 				}
 				out.Text( "\"" );
 				out.Text( names[ i ] );
 				out.Text( "\" \"" );
-				out.Text( material );
+				out.Text( media );
 				out.Text( "\"\n" );
 			}
 		}

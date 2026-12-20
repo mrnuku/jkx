@@ -47,8 +47,153 @@ static bool ExportRainOutcast( assetSet_t &assets, const idStr &name, idStr &mat
 	return true;
 }
 
+static bool ExportCloudLayer( assetSet_t &assets, const idStr &root, idStr *names, idStr &materials, uint64_t &work,
+							  uint64_t &output, idList<idStr> &owned ) {
+	// Both gfx2.shader files reference bhaze. Stock Academy ships the
+	// shader pair without the image. Never borrow another game's cloud.
+	assetReference_t source;
+	if ( !assets.Find( "gfx/world/bhaze.jpg", source ) && !assets.Find( "gfx/world/bhaze.tga", source ) ) {
+		common->Warning( "jkxQ3Convert: fx_cloudlayer cannot bind gfx/world/haze or haze2: gfx/world/bhaze missing" );
+		return true;
+	}
+	const idStr texture =
+		"textures/" + root + "_haze" + ( idStr::CheckExtension( source.name, ".jpg" ) ? ".jpg" : ".tga" );
+	if ( !EmplacedImage( assets, source.name, texture, work, output, owned ) ) {
+		return false;
+	}
+	for ( int i = WEATHER_HAZE; i <= WEATHER_HAZE2; ++i ) {
+		const bool alt = i == WEATHER_HAZE2;
+		names[ i ]	   = root + ( alt ? "_haze2" : "_haze" );
+		materials +=
+			names[ i ] + "\n{\nnoShadows\ntranslucent\ntwoSided\n{\nblend add\nmap " + texture + "\nvertexColor\n";
+		materials +=
+			alt ? "scale 0.008,0.007\nscroll time * 0.08,time * 0.09\n" : "scale 0.006,0.004\nscroll time * 0.1,0\n";
+		materials += "}\n}\n";
+	}
+	return true;
+}
+
+static bool StormTemplate( assetSet_t &assets, const char *member, const char *const *expected, int count,
+						   uint64_t &work ) {
+	assetReference_t source;
+	idList<byte>	 bytes;
+	if ( !assets.Find( member, source ) || !assets.Read( source, bytes, 64u * 1024u ) ||
+		 assets.Diagnostic( ).references + uint64_t( bytes.Num( ) ) > work ) {
+		return false;
+	}
+	work -= assets.Diagnostic( ).references + uint64_t( bytes.Num( ) );
+	bytes.Append( 0 );
+	idLexer lex( LEXFL_ALLOWPATHNAMES | LEXFL_NOFATALERRORS );
+	if ( !lex.LoadMemory( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ) - 1, source.name ) ) {
+		return false;
+	}
+	int		index = 0;
+	idToken token;
+	while ( lex.ReadToken( &token ) ) {
+		if ( token.Icmp( "shaders" ) && token.Icmp( "impactfx" ) ) {
+			continue;
+		}
+		if ( index >= count || !lex.ExpectTokenString( "[" ) || !lex.ReadToken( &token ) ||
+			 token.Icmp( expected[ index ] ) || !lex.ExpectTokenString( "]" ) ) {
+			return false;
+		}
+		++index;
+	}
+	return !lex.HadError( ) && index == count;
+}
+
+static bool ExportStorm( assetSet_t &assets, const idStr &root, idStr *names, idStr &materials, uint64_t &work,
+						 uint64_t &output, idList<idStr> &owned ) {
+	const char *const strike[] = { "gfx/misc/blueLine", "env/small_explode" };
+	const char *const impact[] = { "gfx/exp/explosion1", "gfx/misc/steam", "gfx/misc/spark", "gfx/misc/spark" };
+	if ( !StormTemplate( assets, "effects/env/huge_lightning.efx", strike, 2, work ) ||
+		 !StormTemplate( assets, "effects/env/small_explode.efx", impact, 4, work ) ) {
+		common->Warning( "jkxQ3Convert: unsupported weather strike or impact template" );
+		return false;
+	}
+	idStr sounds;
+	for ( int i = WEATHER_THUNDER1; i <= WEATHER_THUNDER_CLOSE2; ++i ) {
+		const idStr sound  = i < WEATHER_THUNDER_CLOSE1 ? va( "thunder%d", i - WEATHER_THUNDER1 + 1 )
+														: va( "thunder_close%d", i - WEATHER_THUNDER_CLOSE1 + 1 );
+		const idStr shader = root + "_" + sound;
+		if ( !TurretSound( assets, shader, "sound/ambience/" + sound, false, sounds, work, output, owned ) ) {
+			return false;
+		}
+		names[ i ] = "sound/" + shader;
+	}
+	idStr soundPath = root + ".sndshd";
+	soundPath.Replace( "/", "_" );
+	soundPath = "sound/" + soundPath;
+	if ( !PublishSceneMedia( soundPath, sounds.c_str( ), sounds.Length( ), output, owned ) ||
+		 !PanelImage( assets, root, "_line", "gfx/misc/blueline.jpg", "add", "vertexColor", materials, work, output,
+					  owned ) ||
+		 !PanelImage( assets, root, "_steam", "gfx/misc/steam.jpg", "add", "vertexColor", materials, work, output,
+					  owned ) ||
+		 !PanelImage( assets, root, "_spark", "gfx/misc/spark.jpg", "add", "vertexColor", materials, work, output,
+					  owned ) ) {
+		return false;
+	}
+	names[ WEATHER_LIGHTNING ] = "effects/" + root + "_lightning";
+	names[ WEATHER_IMPACT ]	   = "effects/" + root + "_impact";
+	// fx_rain_think supplies the start, FxScheduler traces the other end
+	// and plays small_explode at that point. Each bolt uses its own lifetime.
+	const idStr lightning =
+		"effect " + names[ WEATHER_LIGHTNING ] +
+		"\n{\nsize 65536\nspawner \"bolt\" { count 1,1 locked\nelectricity { duration 0.3,0.65 blend add "
+		"jitterRate 0.025 jitterSize 0,8,8 material \"" +
+		root +
+		"_line\"\n"
+		"start { size { line 25,30 } length { line 0,0,0,0,0,0 useEndOrigin } tint { point 1,1,1 } }\n"
+		"motion { size { envelope linear } }\nend { size { point 4 } }\n}\n}\n}\n";
+	const idStr burst = root + "_burst";
+	materials += burst + "\n{\nnoShadows\ntranslucent\ntwoSided\n";
+	for ( int i = 0; i < 7; ++i ) {
+		const idStr path = "textures/" + burst + va( "_%d.jpg", i );
+		if ( !EmplacedImage( assets, va( "gfx/exp/exp1_%d.jpg", i + 1 ), path, work, output, owned ) ) {
+			return false;
+		}
+		// gfx/exp/explosion1 blends adjacent one-shot frames at 7 Hz.
+		// ClientEffect supplies the start time in seconds through parm4.
+		if ( i ) {
+			materials += va( "{\nif ( ( time - parm4 ) * 7 >= %d ) && ( ( time - parm4 ) * 7 < %d )\n"
+							 "rgb ( time - parm4 ) * 7 - %d\n",
+							 i - 1, i, i - 1 );
+			materials += "blend add\nmap " + path + "\nclamp\n}\n";
+		}
+		materials += va( "{\nif ( ( time - parm4 ) * 7 >= %d ) && ( ( time - parm4 ) * 7 < %d )\n"
+						 "rgb %d - ( time - parm4 ) * 7\n",
+						 i, i + 1, i + 1 );
+		materials += "blend add\nmap " + path + "\nclamp\n}\n";
+	}
+	materials += "}\n";
+	idStr fx = "effect " + names[ WEATHER_IMPACT ] + "\n{\nsize 240\n";
+	fx += "spawner \"burst\" { count 6,6\nsprite { duration 1.1,1.2 blend add material \"" + burst +
+		  "\"\n"
+		  "start { position { box -5,-5,-5,5,5,5 } velocity { box -3,-3,-3,3,3,3 } "
+		  "acceleration { box 0,0,0,0,0,5 } size { line 1,1,3,3 } rotate { box 0,1 } }\n"
+		  "motion { size { envelope linear } }\nend { size { line 8,8,16,16 } }\n}\n}\n";
+	fx += "spawner \"steam\" { count 5,5\nsprite { duration 1.8,2.4 blend add material \"" + root +
+		  "_steam\"\n"
+		  "start { position { box -2,-2,-2,2,2,2 } velocity { box -6,-10,-10,6,10,10 } "
+		  "acceleration { box 0,0,6,0,0,20 } rotate { box 0,1 } size { line 3,3,4,4 } fade { line 0.6,0.8 } }\n"
+		  "motion { size { envelope linear } fade { envelope linear } }\n"
+		  "end { size { line 12,12,16,16 } fade { point 0 } }\n}\n}\n";
+	for ( int i = 0; i < 2; ++i ) {
+		fx += va( "spawner \"sparks%d\" { count %s\nsprite { duration 0.7,0.9 blend add material \"%s_spark\"\n", i,
+				  i ? "6,6" : "16,20", root.c_str( ) );
+		fx += "start { position { box -2,-2,-2,2,2,2 } velocity { box -100,-80,-80,100,80,80 } "
+			  "acceleration { box 0,0,-240,0,0,-120 } rotate { box 0,1 } size { line 0.3,0.3,0.8,0.8 } "
+			  "tint { line 1,1,1,0.9608,0.6627,0 } fade { point 1 } }\n"
+			  "motion { fade { envelope linear } }\nend { fade { point 0 } }\n}\n}\n";
+	}
+	fx += "}\n";
+	return PublishSceneMedia( names[ WEATHER_LIGHTNING ] + ".fx", lightning.c_str( ), lightning.Length( ), output,
+							  owned ) &&
+		   PublishSceneMedia( names[ WEATHER_IMPACT ] + ".fx", fx.c_str( ), fx.Length( ), output, owned );
+}
+
 static bool ExportWeatherMedia( const bspView_t &bsp, const char *stem, bool multiplayer, assetSet_t &assets,
-								idStr names[ 4 ], uint64_t held, uint64_t &work, uint64_t &output,
+								idStr names[ WEATHER_BINDINGS ], uint64_t held, uint64_t &work, uint64_t &output,
 								idList<idStr> &owned ) {
 	const bool academy = outputNamespace.academy;
 	if ( multiplayer && !academy ) {
@@ -67,6 +212,8 @@ static bool ExportWeatherMedia( const bspView_t &bsp, const char *stem, bool mul
 	}
 	work -= entities.Diagnostic( ).references;
 	bool needed[ 4 ] = { };
+	bool clouds		 = false;
+	bool lightning	 = false;
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const entityString_t *type = entities.Find( i, "classname" );
 		if ( !type ) {
@@ -76,6 +223,7 @@ static bool ExportWeatherMedia( const bspView_t &bsp, const char *stem, bool mul
 		const bool snow = entities.Equal( *type, "fx_snow" );
 		const bool wind = academy && entities.Equal( *type, "fx_wind" );
 		if ( !rain && !snow && !wind ) {
+			clouds |= !multiplayer && entities.Equal( *type, "fx_cloudlayer" );
 			if ( multiplayer && entities.Equal( *type, "fx_spacedust" ) ) {
 				needed[ 2 ] = true;
 			}
@@ -90,6 +238,7 @@ static bool ExportWeatherMedia( const bspView_t &bsp, const char *stem, bool mul
 		// Academy campaign maps without intensity flags use OpenJK's drizzle.
 		// Wind can also carry fog independently of rain or snow.
 		if ( rain ) {
+			lightning |= academy && !multiplayer && ( ( flags & 64 ) || ( flags & 7 ) == 4 );
 			needed[ 0 ] |= !multiplayer || !flags || ( flags & 15 );
 			needed[ 3 ] |= academy && ( ( flags & 32 ) || ( flags & 7 ) == 4 );
 		} else if ( snow ) {
@@ -126,6 +275,13 @@ static bool ExportWeatherMedia( const bspView_t &bsp, const char *stem, bool mul
 			materials +=
 				names[ i ] + "\n{\nnoShadows\ntranslucent\ntwoSided\n{\nblend blend\nmap _white\nvertexColor\n}\n}\n";
 		}
+	}
+	if ( ( clouds || lightning ) && entities.MemoryBytes( ) + 3u * 1024u * 1024u > limits.limits.memoryLimit ) {
+		return false;
+	}
+	if ( ( clouds && !ExportCloudLayer( assets, root, names, materials, work, output, owned ) ) ||
+		 ( lightning && !ExportStorm( assets, root, names, materials, work, output, owned ) ) ) {
+		return false;
 	}
 	return materials.IsEmpty( ) ||
 		   PublishSceneMedia( "materials/" + root + ".mtr", materials.c_str( ), materials.Length( ), output, owned );

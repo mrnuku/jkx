@@ -55,7 +55,9 @@ def run(q4):
     weather = (b'\n"weatherBrush_0_0" "outside 1 0 0 960 -1 0 0 -704 0 1 0 -1088 '
                b'0 -1 0 1344 0 0 1 224 0 0 -1 224"\n'
                b'"weather_901" "fx_snow 0 32 0 0 0 0"\n'
-               b'"weather_902" "fx_snow 0 32 0 0 0 0"\n"mtr_snow" "_white"')
+               b'"weather_902" "fx_snow 0 32 0 0 0 0"\n"mtr_snow" "_white"\n'
+               b'"weather_903" "fx_cloudlayer 0 0 0 0 0 0"\n"mtr_haze" "_white"\n'
+               b'"weather_904" "fx_cloudlayer 3 0 0 0 0 0"\n"mtr_haze2" "_white"')
     overlay = PROFILE / relative
     overlay.parent.mkdir(parents=True, exist_ok=True)
     with ExitStack() as cleanup:
@@ -70,8 +72,8 @@ def run(q4):
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label,
                          ["+set", "win_xpos", "7680", "+set", "win_ypos", "80",
                           "+exec", "configs/" + cfg.name], 180, visible=True, render_api="vulkan")
-    if not re.search(r"JKX_WEATHER clouds=1 winds=\d+.*count=32\b", log):
-        raise AssertionError("Expected one deduplicated snow cloud")
+    if not re.search(r"JKX_WEATHER clouds=1 winds=\d+ layers=2\b.*count=32\b", log):
+        raise AssertionError("Expected one deduplicated snow cloud and two distinct campaign layers")
     locks = re.findall(r"JKX_RAIL_LOCK track=main_track locked=(\d) time=(\d+)", log)
     if [lock for lock, _ in locks] != ["1", "0"]:
         raise AssertionError(locks)

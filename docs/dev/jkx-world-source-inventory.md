@@ -3711,3 +3711,9 @@ WeatherPolicies and RailTest cover dispatch, count and speed settings, intensity
 Raven 85f5846 and d71d53e SP CG_Clouds and RB_SurfaceClouds agree on twelve segments, four disk or six tube rings, inverted tube curvature and world XY texture coordinates. Both campaigns build the authored ET_CLOUD mesh once, with the alternate haze option and vertex fade. Native rendering owns submission. CloudTest checks the seam, profile and ring brightness. Material availability is a separate import check.
 
 Academy g_main.cpp and OpenJK retain the outdoor shake check before entity simulation. RunFrame samples the player body against the weather cells and refreshes the 100 ms pulse once, subject to the native shake preference. Outcast and MP skip it. ShakeTest covers the policy. Live checks await W9.
+
+### W8 weather media and global fog
+
+The SP fx_cloudlayer import resolves both gfx2.shader haze variants from the source title. Outcast provides bhaze. Academy lacks that image and the cached haze effect, so conversion diagnoses the missing input and leaves the layer unbound. Verify with a supplying archive and a stock Academy import.
+
+Academy SP rain with lightning or heavy fog imports four positional and two close thunder cues and the huge_lightning and small_explode templates. Native BSE supplies line jitter and particle envelopes. Exact EFX spark bounce remains a presentation difference. The last global BSP fog supplies the flash target per R_LoadFogs, excluding local brush fog. Q3VolumeTest checks campaign and MP binding boundaries. Live media playback awaits W9.
