@@ -3579,6 +3579,7 @@ static_assert( CheckTargetPrintDelay( ) );
 #include "EmplacedSPTest.inl"
 #include "EmplacedBurstTest.inl"
 #include "EmplacedMPTest.inl"
+#include "DispenserTest.inl"
 #include "EWebTest.inl"
 #include "src/game/jkx/vehicle/EmplacedControl.h"
 static_assert( !jkx::ExitEmplacedWeapon( false, true, false, 0, 1 ) );

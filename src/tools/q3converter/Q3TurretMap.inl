@@ -63,6 +63,9 @@ static bool WriteMapTurrets( mapWriter_t &out, const mapSettings_t &settings ) {
 			}
 		}
 		if ( mp ) {
+			if ( !WriteSiegeHealing( out, settings, i ) ) {
+				return false;
+			}
 			const char *const arenaKeys[] = { "paintarget", "painwait",	  "customscale", "alliedteam",
 											  "teamnodmg",	"showhealth", "icon" };
 			for ( const char *key : arenaKeys ) {

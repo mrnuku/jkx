@@ -208,6 +208,76 @@ static void TestStaticModelPose( fixture_t fixture ) {
 	}
 }
 
+static void TestSiegeHealing( fixture_t fixture ) {
+	const char source[] =
+		"{ classname worldspawn }\n"
+		"{ classname func_breakable model *1 health 400 showhealth 1 healingclass smuggler healingrate 250 }\n"
+		"{ classname emplaced_gun origin \"0 32 64\" healingclass \"Rebel Light Tech\" healingrate 200 }\n"
+		"{ classname misc_turret origin \"64 32 64\" health 120 showhealth 1 healingclass \"Imperial Tech\" "
+		"healingrate 350 }\n";
+	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	entityView_t		  entities;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ), "invalid Siege repair fixture" );
+	mapScriptRunner_t brush = { };
+	brush.sourceEntity		= 1;
+	brush.usableModel		= 1;
+	brush.breakable			= true;
+	brush.siegeBrush		= true;
+	brush.breakableHealth	= 400;
+	brush.showHealth		= true;
+	idList<mapVolumeCue_t> cues;
+	const mapVolumeCue_t   repair	= { 1, "snd_healing", "sound/jk3/repair" };
+	const mapVolumeCue_t   turret	= { 3, "snd_healing", "sound/jk3/turret_repair" };
+	const mapVolumeCue_t   healed	= { 0, "snd_med_healed", "sound/jk3/healed" };
+	const mapVolumeCue_t   supplied = { 0, "snd_med_supplied", "sound/jk3/supplied" };
+	cues.Append( repair );
+	cues.Append( turret );
+	cues.Append( healed );
+	cues.Append( supplied );
+	for ( int variant = 0; variant < 4; ++variant ) {
+		mapSettings_t settings;
+		settings.multiplayerArena  = ( variant & 1 ) != 0;
+		settings.academyScene	   = variant >= 2;
+		settings.jk2Campaign	   = variant == 0;
+		settings.assetNamespace	   = settings.academyScene ? "jk3" : "jk2";
+		settings.campaignModelStem = "fixture";
+		settings.entities		   = &entities;
+		settings.volumeCues		   = &cues;
+		if ( settings.multiplayerArena ) {
+			settings.scriptRunners	   = &brush;
+			settings.scriptRunnerCount = 1;
+		}
+		testFile_t	output;
+		mapReport_t report;
+		Check( WriteCollisionMap( bsp, 0, output, settings, report ), "Siege repair receiver conversion" );
+		output.bytes.Append( 0 );
+		const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+		if ( variant != 3 ) {
+			Check( !strstr( map, "healing" ) && !strstr( map, "snd_med_" ), "Siege repair leaked to another variant" );
+			continue;
+		}
+		const char *wall  = strstr( map, "\"name\" \"q3_breakable_1\"" );
+		const char *chair = strstr( map, "\"name\" \"q3_emplaced_2\"" );
+		const char *gun	  = strstr( map, "\"name\" \"q3_arena_turret_3\"" );
+		Check( SwitchKey( map, "\"snd_med_healed\" \"sound/jk3/healed\"" ) &&
+				   SwitchKey( map, "\"snd_med_supplied\" \"sound/jk3/supplied\"" ),
+			   "missing Siege supply loops" );
+		Check( wall && SwitchKey( wall, "\"healingclass\" \"smuggler\"" ) &&
+				   SwitchKey( wall, "\"healingrate\" \"250\"" ) &&
+				   SwitchKey( wall, "\"snd_healing\" \"sound/jk3/repair\"" ),
+			   "missing Siege brush repair" );
+		Check( chair && SwitchKey( chair, "\"healingclass\" \"Rebel Light Tech\"" ) &&
+				   SwitchKey( chair, "\"healingrate\" \"200\"" ) && !SwitchKey( chair, "\"snd_healing\"" ),
+			   "emplaced repair lost class or borrowed another receiver's sound" );
+		Check( gun && SwitchKey( gun, "\"healingclass\" \"Imperial Tech\"" ) &&
+				   SwitchKey( gun, "\"healingrate\" \"350\"" ) &&
+				   SwitchKey( gun, "\"snd_healing\" \"sound/jk3/turret_repair\"" ),
+			   "missing Siege turret repair" );
+	}
+}
+
 static void TestAsteroidField( fixture_t fixture ) {
 	const char source[] =
 		"{ classname worldspawn }\n"
@@ -308,6 +378,7 @@ static void TestSecurityCameraMap( const char *map, bool academy, bool mp ) {
 // target marker can serve multiple independently linked receivers.
 static void TestMapVolumes( fixture_t &fixture ) {
 	TestStaticModelPose( fixture );
+	TestSiegeHealing( fixture );
 	TestAsteroidField( fixture );
 	const char source[] =
 		"{ classname worldspawn music music/test.mp3 distancecull 1025.75 breath 3 clearstats 0 ls_12r az ls_12g za "

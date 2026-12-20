@@ -30,6 +30,9 @@
 #include "../weapon/ThermalProjectile.h"
 #include "Player.h"
 #include "vehicle/ArenaEmplaced.h"
+#include "SiegeBrush.h"
+#include "../jk3mp/Dispenser.h"
+#include "../jk3mp/ai/ArenaTurret.h"
 #include "../jk3mp/vehicle/EWeb.h"
 #include "vehicle/EmplacedPolicy.h"
 #include "BodyQueue.h"
@@ -456,6 +459,14 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	noCorpse									 = false;
 	renderEntity.shaderParms[ SHADERPARM_ALPHA ] = 1.0f;
 	useDelay = 0;
+	hasDispenser								 = false;
+	medSupplyDebounce							 = 0;
+	isMedHealed									 = 0;
+	isMedSupplied								 = 0;
+	if ( medLoop ) {
+		UpdateDispenserSoundJK3MP( );
+	}
+	repairHold									 = { };
 	buttonHold									 = { };
 	buttonSent									 = 0;
 	buttonSentUntil								 = 0;
@@ -581,6 +592,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 		predicted.binoculars			   = grants.binoculars;
 		predicted.sentry				   = grants.sentry;
 		spawnArgs.SetBool( "has_eweb", grants.eweb );
+		hasDispenser = jkx::HasDispenserJK3MP( mask );
 	}
 	if ( arenaLoadout ) {
 		if ( variant == jkx::gameVariant_t::JK2MP ) {
@@ -912,6 +924,11 @@ void jkxMultiplayerPlayer::PresentDeathPose( ) {
 }
 
 void jkxMultiplayerPlayer::StopActivePowersMP( ) {
+	if ( medLoop ) {
+		isMedHealed	  = 0;
+		isMedSupplied = 0;
+		UpdateDispenserSoundJK3MP( );
+	}
 	predicted.flight	 = jkx::saberFlight_t( );
 	predicted.jumping	 = false;
 	predicted.levitating = false;
@@ -1092,10 +1109,11 @@ bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitM
 		}
 		return true;
 	}
-	if ( event == EVENT_BUTTON_HOLD ) {
+	if ( event == EVENT_BUTTON_HOLD || event == EVENT_REPAIR_HOLD ) {
 		if ( GetGameTitle( ) == jkx::GAME_JK3 && msg.GetRemainingReadBits( ) == 48 ) {
 			const int life = msg.ReadLong( );
-			buttonHold.Receive( predicted.life, life, time, msg.ReadShort( ) );
+			jkx::buttonHoldJK3MP_t &hold = event == EVENT_BUTTON_HOLD ? buttonHold : repairHold;
+			hold.Receive( predicted.life, life, time, msg.ReadShort( ) );
 		}
 		return true;
 	}
@@ -2375,52 +2393,62 @@ void jkxMultiplayerPlayer::RejectFirstInput( const usercmd_t &cmd ) {
 bool jkxMultiplayerPlayer::UseButtonReadyJK3MP( ) {
 	const char *pose	= animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( );
 	const bool	holding = buttonHold.Active( predicted.life, gameLocal.time ) ||
+						  repairHold.Active( predicted.life, gameLocal.time ) ||
 						  !idStr::Icmp( pose, "BOTH_BUTTON_HOLD" ) || !idStr::Icmp( pose, "BOTH_CONSOLE1" );
 	return health > 0 && !spectating && !jkx::KnockedDown( predicted.hand ) && predicted.handUntil <= gameLocal.time &&
 		   !predicted.gripUntil && !predicted.lightningUntil &&
 		   ( holding || ( !SaberBusy( ) && ( !weapon || weapon->IsReady( ) ) ) );
 }
 
-void jkxMultiplayerPlayer::SendButtonHoldJK3MP( ) {
+void jkxMultiplayerPlayer::SendButtonHoldJK3MP( bool repair ) {
 	const int now = gameLocal.time;
-	if ( !gameLocal.isServer || !buttonHold.Active( predicted.life, now ) || buttonSentUntil == buttonHold.until ||
-		 ( buttonSentUntil > now && now - buttonSent < 100 ) ) {
+	const jkx::buttonHoldJK3MP_t &hold = repair ? repairHold : buttonHold;
+	if ( !gameLocal.isServer || !hold.Active( predicted.life, now ) ||
+		 ( !repair && ( buttonSentUntil == hold.until || ( buttonSentUntil > now && now - buttonSent < 100 ) ) ) ) {
 		return;
 	}
 	// A USE_BUTTON trigger can refresh every physics tick. Send the latest
 	// deadline at the ordinary use cadence, including the final extension.
-	static_assert( EVENT_BUTTON_HOLD < 256 && MAX_EVENT_PARAM_SIZE >= 6 );
+	static_assert( EVENT_REPAIR_HOLD < 256 && MAX_EVENT_PARAM_SIZE >= 6 );
 	byte	 buffer[ 6 ];
 	idBitMsg msg;
 	msg.Init( buffer, sizeof( buffer ) );
 	msg.BeginWriting( );
-	msg.WriteLong( buttonHold.life );
-	msg.WriteShort( buttonHold.console ? now - buttonHold.until : buttonHold.until - now );
-	ServerSendInstanceEvent( EVENT_BUTTON_HOLD, &msg, false, -1 );
-	buttonSent		= now;
-	buttonSentUntil = buttonHold.until;
+	msg.WriteLong( hold.life );
+	msg.WriteShort( hold.console ? now - hold.until : hold.until - now );
+	ServerSendInstanceEvent( repair ? EVENT_REPAIR_HOLD : EVENT_BUTTON_HOLD, &msg, false, -1 );
+	if ( !repair ) {
+		buttonSent		= now;
+		buttonSentUntil = hold.until;
+	}
 }
 
-void jkxMultiplayerPlayer::HoldUseButtonJK3MP( ) {
+void jkxMultiplayerPlayer::HoldUseButtonJK3MP( bool repair, bool dispensing ) {
 	if ( !gameLocal.isServer || GetGameTitle( ) != jkx::GAME_JK3 || health <= 0 || spectating ) {
 		return;
 	}
 	const int	now		= gameLocal.time;
 	const char *pose	= animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( );
-	const bool	console = !idStr::Icmp( pose, "BOTH_CONSOLE1" );
-	const bool	holding =
-		console || !idStr::Icmp( pose, "BOTH_BUTTON_HOLD" ) || buttonHold.Active( predicted.life, now );
+	const bool	console = !dispensing && !idStr::Icmp( pose, "BOTH_CONSOLE1" );
+	const bool	holding = console || !idStr::Icmp( pose, "BOTH_BUTTON_HOLD" ) ||
+						  ( buttonHold.Active( predicted.life, now ) && ( !dispensing || !buttonHold.console ) ) ||
+						  ( repairHold.Active( predicted.life, now ) && ( !dispensing || !repairHold.console ) );
 	const int length = jkx::ButtonHoldTimeJK3MP(
 		holding, holding ? 0 : jkx::NominalAnimLength( animator, animator.GetAnim( "BOTH_BUTTON_HOLD" ) ) );
 	if ( length <= 0 ) {
 		return;
 	}
-	buttonHold = { predicted.life, now + length, console };
-	usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
-	SendButtonHoldJK3MP( );
+	// TryHeal extends torsoTimer during the receiver's debounce, without
+	// assigning weaponTime. A dispenser or ordinary activation locks both.
+	jkx::buttonHoldJK3MP_t &hold = repair ? repairHold : buttonHold;
+	hold						 = { predicted.life, now + length, console };
+	if ( !repair ) {
+		usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
+	}
+	SendButtonHoldJK3MP( repair );
 	if ( d_predictionLog.GetBool( ) ) {
 		gameLocal.Printf( "JKX_USE_HOLD slot=%d life=%d time=%d until=%d console=%d\n", entityNumber, predicted.life,
-						  now, buttonHold.until, int( console ) );
+						  now, hold.until, int( console ) );
 	}
 }
 
@@ -2490,6 +2518,8 @@ void jkxMultiplayerPlayer::EmplacedCommand( idPhysics_Player &physics, usercmd_t
 	usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
 }
 
+#include "../jk3mp/Dispenser.inl"
+
 void jkxMultiplayerPlayer::TryUse( const usercmd_t &cmd ) {
 	const int now = gameLocal.time;
 	if ( !gameLocal.isServer || !jkx::UseReadyMP( now, useDelay, ( cmd.buttons & BUTTON_USE ) != 0 ) ) {
@@ -2515,9 +2545,16 @@ void jkxMultiplayerPlayer::TryUse( const usercmd_t &cmd ) {
 	const int number = trace.fraction < 1.0f ? trace.c.entityNum : ENTITYNUM_NONE;
 	idEntity *target =
 		number >= ( academy ? 0 : 1 ) && number < ENTITYNUM_MAX_NORMAL ? gameLocal.entities[ number ] : NULL;
+	if ( target && target->GetInstance( ) != GetInstance( ) ) {
+		target = NULL;
+	}
+	if ( academy && hasDispenser && target && target->IsType( jkxMultiplayerPlayer::Type ) &&
+		 UseDispenserOnJK3MP( *static_cast<jkxMultiplayerPlayer *>( target ) ) ) {
+		return;
+	}
 	const int  side = team == TEAM_MARINE ? 1 : 2;
 	const bool valid =
-		target && target->GetInstance( ) == GetInstance( ) &&
+		target &&
 		jkx::CanUseBrushMP( academy && target->IsType( jkxUsable::Type ), target->IsHidden( ),
 							target->spawnArgs.GetBool( "use_disabled" ) ) &&
 		target->RespondsTo( EV_Activate ) &&
@@ -2531,6 +2568,18 @@ void jkxMultiplayerPlayer::TryUse( const usercmd_t &cmd ) {
 			HoldUseButtonJK3MP( );
 		}
 		target->ProcessEvent( &EV_Activate, this );
+		return;
+	}
+	// TryHeal follows ordinary use. It tests the class name, not alliedTeam
+	// or the brush's player-usable bit.
+	if ( siege && target ) {
+		if ( target->IsType( jkxSiegeBrush::Type ) && target->spawnArgs.GetInt( "showhealth" ) ) {
+			jkx::TryHealJK3MP( *this, *target, target->spawnArgs.GetInt( "health" ) );
+		} else if ( target->IsType( jkxArenaTurret::Type ) ) {
+			static_cast<jkxArenaTurret *>( target )->TryHeal( *this );
+		} else if ( target->IsType( jkxArenaEmplaced::Type ) ) {
+			static_cast<jkxArenaEmplaced *>( target )->TryHeal( *this );
+		}
 	}
 }
 
@@ -3269,6 +3318,9 @@ void jkxMultiplayerPlayer::CrashLandStep( const idPhysics_Player &physics, float
 }
 
 void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &origin, const usercmd_t &cmd ) {
+	if ( medLoop ) {
+		UpdateDispenserSoundJK3MP( );
+	}
 	if ( spaceGravity ) {
 		physics.SetGravity( previousGravity );
 		spaceGravity = false;
@@ -4364,9 +4416,13 @@ const char *jkxMultiplayerPlayer::ForceHandPose( ) const {
 		return "BOTH_KNOCKDOWN1";
 	}
 	if ( predicted.handUntil < now || ( predicted.handUntil == now && !jkx::KnockedDown( predicted.hand ) ) ) {
-		if ( GetGameTitle( ) == jkx::GAME_JK3 && health > 0 && !spectating &&
-			 buttonHold.Active( predicted.life, now ) ) {
-			return buttonHold.console ? "BOTH_CONSOLE1" : "BOTH_BUTTON_HOLD";
+		if ( GetGameTitle( ) == jkx::GAME_JK3 && health > 0 && !spectating ) {
+			if ( buttonHold.Active( predicted.life, now ) ) {
+				return buttonHold.console ? "BOTH_CONSOLE1" : "BOTH_BUTTON_HOLD";
+			}
+			if ( repairHold.Active( predicted.life, now ) ) {
+				return repairHold.console ? "BOTH_CONSOLE1" : "BOTH_BUTTON_HOLD";
+			}
 		}
 		return NULL;
 	}

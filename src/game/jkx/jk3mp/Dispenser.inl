@@ -1,0 +1,91 @@
+// Included by the multiplayer player. All inventory changes are authoritative.
+namespace jkx {
+bool TryHealJK3MP( idPlayer &actor, idEntity &target, int maxHealth, idEntity *linked ) {
+	if ( !gameLocal.isServer || !actor.IsType( jkxMultiplayerPlayer::Type ) || actor.health <= 0 || actor.spectating ||
+		 actor.GetInstance( ) != target.GetInstance( ) ||
+		 !RepairableJK3MP( SiegeJK3MP( ), actor.spawnArgs.GetInt( "siege_class_index", "-1" ), target.health,
+						   maxHealth ) ) {
+		return false;
+	}
+	const char *needed = target.spawnArgs.GetString( "healingclass" );
+	if ( !*needed || idStr::Icmp( needed, actor.spawnArgs.GetString( "siege_class" ) ) ) {
+		return false;
+	}
+	const int now = gameLocal.time;
+	if ( target.spawnArgs.GetInt( "healingDebounce" ) < now ) {
+		target.health += SupplyAmountJK3MP( target.health, maxHealth, 10 );
+		target.spawnArgs.SetInt( "healingDebounce", now + target.spawnArgs.GetInt( "healingrate" ) );
+		if ( linked && linked->GetInstance( ) == target.GetInstance( ) ) {
+			linked->health = target.health;
+		}
+		const char *sound = target.spawnArgs.GetString( "snd_healing" );
+		if ( *sound ) {
+			// A brush model's origin can be far from the contact. Raven
+			// plays that repair sound on the technician instead.
+			idEntity &speaker = target.IsType( jkxSiegeBrush::Type ) ? static_cast<idEntity &>( actor ) : target;
+			speaker.StartSoundShader( declManager->FindSound( sound, false ), SND_CHANNEL_ANY, 0, true, NULL );
+		}
+		if ( d_predictionLog.GetBool( ) ) {
+			gameLocal.Printf( "JKX_REPAIR slot=%d target=%d time=%d health=%d max=%d\n", actor.entityNumber,
+							  target.entityNumber, now, target.health, maxHealth );
+		}
+	}
+	// Keep the torso busy on every use, including a debounced attempt.
+	static_cast<jkxMultiplayerPlayer &>( actor ).HoldUseButtonJK3MP( true );
+	return true;
+}
+}
+
+void jkxMultiplayerPlayer::UpdateDispenserSoundJK3MP( ) {
+	// G_SetClientSound prioritizes a healing loop over ammunition.
+	const int next = jkx::DispenserLoopJK3MP( gameLocal.time, isMedHealed, isMedSupplied );
+	if ( medLoop == next ) {
+		return;
+	}
+	if ( medLoop ) {
+		StopSound( SND_CHANNEL_AMBIENT, true );
+	}
+	medLoop = next;
+	if ( next && gameLocal.world ) {
+		const char *sound = gameLocal.world->spawnArgs.GetString( next == 1 ? "snd_med_healed" : "snd_med_supplied" );
+		if ( *sound ) {
+			StartSoundShader( declManager->FindSound( sound, false ), SND_CHANNEL_AMBIENT, 0, true, NULL );
+		}
+	}
+}
+
+bool jkxMultiplayerPlayer::UseDispenserOnJK3MP( jkxMultiplayerPlayer &target ) {
+	if ( &target == this || target.spectating || target.health <= 0 || !OnSameTeam( *this, target ) ) {
+		return false;
+	}
+	const int				   now	= gameLocal.time;
+	const int				   gain = jkx::SupplyAmountJK3MP( target.health, target.inventory.maxHealth, 4 );
+	const jkx::dispenserAmmo_t ammo =
+		jkx::DispenserAmmoJK3MP( target.OperatingGun( ) ? -1 : target.GetCurrentWeapon( ) );
+	const int  current = ammo.maximum ? target.WeaponReserve( ammo.slot ) : -1;
+	const bool supply  = current >= 0 && current < ammo.maximum;
+	if ( !gain && !supply ) {
+		return false;
+	}
+	if ( gain ) {
+		target.health += gain;
+		target.isMedHealed = now + 500;
+	}
+	if ( supply ) {
+		// The supplier owns the cadence, even across a change of recipient.
+		// The recipient's loop is refreshed on every eligible use.
+		if ( medSupplyDebounce < now ) {
+			target.SetWeaponReserve( ammo.slot, current + jkx::SupplyAmountJK3MP( current, ammo.maximum, ammo.cost ) );
+			medSupplyDebounce = now + ammo.interval;
+		}
+		target.isMedSupplied = now + 500;
+	}
+	target.UpdateDispenserSoundJK3MP( );
+	HoldUseButtonJK3MP( false, true );
+	if ( d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_DISPENSE slot=%d target=%d time=%d health=%d ammo=%d next=%d loop=%d\n", entityNumber,
+						  target.entityNumber, now, target.health, supply ? target.WeaponReserve( ammo.slot ) : current,
+						  medSupplyDebounce, target.medLoop );
+	}
+	return true;
+}

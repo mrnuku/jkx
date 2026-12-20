@@ -1,5 +1,9 @@
 #include "src/game/jkx/mp/vehicle/EmplacedPolicy.h"
 
+static_assert( jkx::EmplacedReachMP( true, 1000, 1000, false, false, false, 42, 64 ) );
+static_assert( !jkx::EmplacedUseMP( true, 1000, 1000, false, false, false, 42, 64, -1, 0 ) );
+static_assert( !jkx::EmplacedReachMP( true, 1000, 1000, false, false, false, 42, 65 ) );
+static_assert( !jkx::EmplacedReachMP( true, 1000, 1000, false, false, true, 42, 64 ) );
 static_assert( jkx::EmplacedHealthMP( true ) == 320 );
 static_assert( jkx::EmplacedHealthMP( false ) == 800 );
 static_assert( jkx::EmplacedUseMP( true, 1000, 1000, true, false, false, 42, 64, -0.2f, 0.6f ) );

@@ -171,7 +171,7 @@ public:
 	void RequestTaunt( jkx::taunt_t taunt );
 	bool FullBodyTaunt( const char *clip );
 	bool UseButtonReadyJK3MP( );
-	void HoldUseButtonJK3MP( );
+	void HoldUseButtonJK3MP( bool repair = false, bool dispensing = false );
 	const char *ForceHandPose( ) const;
 	const char *JumpPose( int &start, bool &legsOnly );
 
@@ -387,9 +387,17 @@ private:
 	void LeaveEmplaced( );
 	int useDelay = 0;
 	jkx::buttonHoldJK3MP_t buttonHold;
+	jkx::buttonHoldJK3MP_t repairHold;
+	bool				   hasDispenser		 = false;
+	int					   medSupplyDebounce = 0;
+	int					   isMedHealed		 = 0;
+	int					   isMedSupplied	 = 0;
+	int					   medLoop			 = 0;
+	void UpdateDispenserSoundJK3MP( );
 	int					   buttonSent	   = 0;
 	int					   buttonSentUntil = 0;
-	void SendButtonHoldJK3MP( );
+	void SendButtonHoldJK3MP( bool repair = false );
+	bool UseDispenserOnJK3MP( jkxMultiplayerPlayer &target );
 	void TryUse( const usercmd_t &cmd );
 
 	// Remote appearance is client presentation, never part of a replay or snapshot.
@@ -546,7 +554,8 @@ private:
 		EVENT_SEVER_LIMB,
 		EVENT_BODY_DIE,
 		EVENT_BUTTON_HOLD,
-		EVENT_HAZARD
+		EVENT_HAZARD,
+		EVENT_REPAIR_HOLD
 	};
 
 	jkx::damageFeedbackMP_t damageFeedback;

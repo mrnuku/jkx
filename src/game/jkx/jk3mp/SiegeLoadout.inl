@@ -84,6 +84,8 @@ void jkxMultiplayerPlayer::ClearSiegeClass( ) {
 	}
 	jkxEWeb::Reset( *this );
 	LostEWeb( );
+	hasDispenser			  = false;
+	medSupplyDebounce		  = 0;
 	seeker					  = false;
 	portableShield			  = false;
 	predicted.medpac		  = false;

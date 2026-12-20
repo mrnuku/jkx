@@ -1893,9 +1893,9 @@ static bool WriteTrainCorners( mapWriter_t &out, const entityView_t &entities ) 
 
 #include "Q3Shooters.inl"
 #include "Q3PanelMap.inl"
+#include "Q3VolumeMap.inl"
 #include "Q3TurretMap.inl"
 #include "Q3EmplacedMap.inl"
-#include "Q3VolumeMap.inl"
 
 static void WriteMoverModel( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner,
 							 bool placedBrushMover, bool editable, bool hasCollision ) {
@@ -3018,6 +3018,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 	}
 	WriteAmbientSets( out, settings, modelIndex );
 	WriteTeleportMedia( out, settings, modelIndex );
+	WriteSiegeSupport( out, settings, modelIndex );
 	if ( !WriteDistanceCull( out, settings, modelIndex ) || !WriteLevelMusic( out, settings, modelIndex ) ) {
 		report.error = MAP_BAD_INPUT;
 		return false;
@@ -4841,7 +4842,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					}
 					if ( runner.siegeBrush && settings.academyScene ) {
 						out.Text( "\"\n" );
-						if ( !WriteTargetString( out, *settings.entities, runner.sourceEntity, "NPC_targetname",
+						if ( !WriteSiegeHealing( out, settings, runner.sourceEntity ) ||
+							 !WriteTargetString( out, *settings.entities, runner.sourceEntity, "NPC_targetname",
 												 "npc_targetname" ) ) {
 							return false;
 						}

@@ -17,6 +17,7 @@ public:
 	void Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 	bool GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) override;
 	bool OccupiedBy( const jkxMultiplayerPlayer &player ) const;
+	bool TryHeal( idPlayer &actor );
 	void Release( );
 	void Command( jkxMultiplayerPlayer &player, usercmd_t &cmd );
 

@@ -361,6 +361,31 @@ static bool ExportRunnerSoundSet( const entityView_t &entities, int i, assetSet_
 
 #include "Q3Teleport.inl"
 
+// G_InitGame registers both client supply loops independently of map entities.
+static bool ExportSiegeSupport( assetSet_t &assets, const idStr &root, idStr &sounds, idList<mapVolumeCue_t> &cues,
+								uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+	const char *const names[] = { "healed", "supplied" };
+	for ( const char *name : names ) {
+		const idStr		 source = idStr( "sound/player/supp_" ) + name + ".wav";
+		assetReference_t sample;
+		if ( !ResolveIcarusSound( assets, source, sample ) ) {
+			common->Warning( "jkxQ3Convert: unavailable Siege support sound %s", source.c_str( ) );
+			continue;
+		}
+		const idStr	   shader = root + "med_" + name;
+		const idStr	   path	  = "sound/" + shader;
+		mapVolumeCue_t cue	  = { };
+		if ( cues.Num( ) >= 16384 || path.Length( ) >= int( sizeof( cue.shader ) ) ||
+			 !TurretSound( assets, shader, source, true, sounds, work, output, owned ) ) {
+			return false;
+		}
+		cue.key = idStr( "snd_med_" ) + name;
+		idStr::Copynz( cue.shader, path, sizeof( cue.shader ) );
+		cues.Append( cue );
+	}
+	return true;
+}
+
 // Bind only real samples present in the selected title. Both retail SP
 // defaults name sound/world/electro, which neither game's archives ship.
 static bool ExportVolumeSounds( const entityView_t &entities, assetSet_t &assets, const char *stem, bool mp,
@@ -414,25 +439,39 @@ static bool ExportVolumeSounds( const entityView_t &entities, assetSet_t &assets
 			mp && ( entities.Equal( *type, "trigger_teleport" ) || entities.Equal( *type, "target_teleporter" ) );
 		const bool push = mp && entities.Equal( *type, "target_push" );
 		const bool hurt = entities.Equal( *type, "trigger_hurt" );
+		const entityString_t *healing = mp && academy ? entities.Find( i, "healingclass" ) : NULL;
+		const bool repair = healing && healing->length &&
+							( entities.Equal( *type, "func_breakable" ) || entities.Equal( *type, "emplaced_gun" ) ||
+							  entities.Equal( *type, "misc_turret" ) || entities.Equal( *type, "misc_turretG2" ) );
 		if ( mp && academy && entities.Equal( *type, "trigger_lightningstrike" ) ) {
 			common->Warning( "jkxQ3Convert: trigger_lightningstrike %d requires an authored lightningfx binding", i );
 		}
-		if ( !teleport && !push && !hurt ) {
+		if ( !teleport && !push && !hurt && !repair ) {
 			continue;
 		}
 		float flagsValue = 0;
 		float damage	 = 0;
 		bool  found;
-		if ( !entities.Scalar( i, "spawnflags", flagsValue, found ) || flagsValue < 0 || flagsValue >= 2147483648.0f ||
-			 flagsValue != int( flagsValue ) || !entities.Scalar( i, "dmg", damage, found ) ||
-			 damage < -2147483648.0f || damage >= 2147483648.0f ) {
+		if ( !repair &&
+			 ( !entities.Scalar( i, "spawnflags", flagsValue, found ) || flagsValue < 0 ||
+			   flagsValue >= 2147483648.0f || flagsValue != int( flagsValue ) ||
+			   !entities.Scalar( i, "dmg", damage, found ) || damage < -2147483648.0f || damage >= 2147483648.0f ) ) {
 			return false;
 		}
 		const int	flags		 = int( flagsValue );
 		const char *keys[ 3 ]	 = { };
 		const char *samples[ 3 ] = { };
 		char		noise[ 512 ];
-		if ( teleport ) {
+		if ( repair ) {
+			if ( !entities.CopyAssetPath( i, "healingsound", noise, sizeof( noise ) ) ) {
+				return false;
+			}
+			if ( !*noise ) {
+				continue;
+			}
+			keys[ 0 ]	 = "snd_healing";
+			samples[ 0 ] = noise;
+		} else if ( teleport ) {
 			keys[ 0 ]	 = "snd_telein";
 			samples[ 0 ] = "sound/player/telein.wav";
 			keys[ 1 ]	 = "snd_teleout";
@@ -491,6 +530,9 @@ static bool ExportVolumeSounds( const entityView_t &entities, assetSet_t &assets
 	}
 	// Append worldspawn last so existing trigger sample numbers stay stable.
 	if ( mp && !ExportTeleportMedia( assets, stem, published, sounds, cues, work, output, owned ) ) {
+		return false;
+	}
+	if ( mp && academy && !ExportSiegeSupport( assets, root, sounds, cues, work, output, owned ) ) {
 		return false;
 	}
 	if ( entities.Count( ) && !ExportTargetMusic( score, stem, entities, 0, mp, assets, root, published, sounds, cues,

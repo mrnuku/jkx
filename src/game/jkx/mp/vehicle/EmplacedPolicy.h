@@ -6,10 +6,15 @@ constexpr int EmplacedHealthMP( bool canRespawn ) {
 	return canRespawn ? 320 : 800;
 }
 
+constexpr bool EmplacedReachMP( bool academy, int now, int emplacedTime, bool weaponBusy, bool handBusy, bool crouching,
+								float z, float distance ) {
+	return now >= emplacedTime && !( academy ? handBusy : weaponBusy ) && !crouching && z <= 42.0f && distance <= 64.0f;
+}
+
 constexpr bool EmplacedUseMP( bool academy, int now, int emplacedTime, bool weaponBusy, bool handBusy, bool crouching,
 							  float z, float distance, float facing, float approach ) {
-	return now >= emplacedTime && !( academy ? handBusy : weaponBusy ) && !crouching && z <= 42.0f &&
-		   distance <= 64.0f && facing >= -0.2f && approach >= 0.6f;
+	return EmplacedReachMP( academy, now, emplacedTime, weaponBusy, handBusy, crouching, z, distance ) &&
+		   facing >= -0.2f && approach >= 0.6f;
 }
 
 constexpr bool EmplacedExitMP( bool academy, int forward, float groundDistance ) {

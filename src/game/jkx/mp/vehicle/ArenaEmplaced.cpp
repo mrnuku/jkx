@@ -3,6 +3,7 @@
 #include "../../../Projectile.h"
 #include "../Player.h"
 #include "../../jk3mp/BrushDamage.h"
+#include "../../jk3mp/Dispenser.h"
 #include "ArenaEmplaced.h"
 #include "EmplacedPolicy.h"
 
@@ -83,6 +84,12 @@ void jkxArenaEmplaced::Event_Use( idEntity *activator ) {
 	const bool handBusy = player.predicted.hand != jkx::handExtend_t::None;
 	if ( !jkx::EmplacedUseMP( academy, gameLocal.time, player.emplacedTime, weaponBusy, handBusy, player.IsCrouching( ),
 							  z, distance, player.viewAngles.ToForward( ) * forward, toGun * forward ) ) {
+		// Raven emplaced_gun_use allows a technician facing the wrong way
+		// to repair the gun, but only after passing the reach and posture gates.
+		if ( academy && jkx::EmplacedReachMP( academy, gameLocal.time, player.emplacedTime, weaponBusy, handBusy,
+											  player.IsCrouching( ), z, distance ) ) {
+			TryHeal( player );
+		}
 		return;
 	}
 	// The MP emplacement neither binds nor teleports its user. Keep the
@@ -99,6 +106,12 @@ void jkxArenaEmplaced::Event_Use( idEntity *activator ) {
 		gameLocal.Printf( "JKX_EMPLACED enter gun=%d slot=%d life=%d time=%d weapon=%d\n", entityNumber,
 						  player.entityNumber, ownerLife, gameLocal.time, player.GetCurrentWeapon( ) );
 	}
+}
+
+bool jkxArenaEmplaced::TryHeal( idPlayer &actor ) {
+	// SP_emplaced_gun sets maxHealth after reducing respawnable guns
+	// to forty percent. Repairs cannot restore the other sixty percent.
+	return GetGameTitle( ) == jkx::GAME_JK3 && jkx::TryHealJK3MP( actor, *this, jkx::EmplacedHealthMP( canRespawn ) );
 }
 
 void jkxArenaEmplaced::Release( ) {
