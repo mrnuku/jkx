@@ -323,6 +323,8 @@ The [reaction and death review](../jkx-combat-source-inventory.md#reaction-and-d
 | C4 | pain, npc-pain-pose, momentum | Separate campaign wound reactions from replicated pain events. Verify timing and regional poses. |
 | C5 | death, death-pose, detach, reattach, ragdoll-response | Preserve the lethal contact and interrupted action, clean up once, check body substitution, physics and restoration on the next life. |
 
+C3–C5 at `3c29b34aa` covers all 39 registered outcomes in this batch, up from three. The [qualification record](../jkx-combat-source-inventory.md#combat-qualification-at-3c29b34aa) separates native fixtures, staged observations and untested branches. The campaign excludes independently tracked death drops, corpse recycling and scoring.
+
 #### C0–C2 combat scope at `52c844f67`
 
 Start from [the four damage paths](../jkx-combat-source-inventory.md#combat-entry-points). Six responsibilities cover 15 applicable outcomes, five implemented, eight partial and two missing at intake.

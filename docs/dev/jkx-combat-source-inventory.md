@@ -701,6 +701,7 @@ G_CheckKnockdown checks ground support, view, strength and upward velocity. Its 
 For MP player hits the active calculation is in G_Damage. G_ApplyKnockback is a separate DoImpact helper. Use the pre-armor value capped at 200 with the server push multiplier and keep a running movement timer. Academy scales saber velocity separately and tests its integer setting before locking movement. Do not double the self push when self damage is halved. Neither title gives ordinary shots a generic Force knockdown. Outcast uses its 1100 ms throw reaction. Academy uses a 700 ms deadline and shorter reach against stronger defense.
 
 The Academy MP Rancor and alternate concussion attack need their own producers. Per-blade knockback modifiers need a hilt value associated with the striking blade. These are dependencies of those specific attacks. C3 does not assign an inferred class, active Absorb or custom saber flag. The native combat policy and saber sweep fixtures passed in Release. Live qualification follows the combined reaction batch.
+
 ### Pain and momentum
 
 C4 compares Raven Outcast 85f5846 and Academy d71d53e8 with OpenJK 260c59c2. Both campaign PlayerPain paths allow a repeat reaction above ten damage. JKX follows the OpenJK Outcast full-body correction and Academy torso ownership. Blood feedback, the strict 500 ms voice boundary, scripted speech, gas and crouch exceptions are separate from pose selection. Player and Jedi check that the torso still owns the attack before applying title-specific power and the 750 ms strong swing window. NPCs use the struck region when their rig supplies the clip.
@@ -722,3 +723,20 @@ Academy's G_RagDoll and SpeederNPC.c at d71d53e8 distinguish a forced simulation
 The follow-up to dc047c2aa resolved the suspected rig dependency. All six staged Jaden families, Jaden's base model and Academy Reborn have the same 54 joint names, parents and reference transforms. The existing jk3_humanoid AF covers that set. The player validates the equipped skeleton against Jaden and reuses the humanoid hinge definitions. The shared actor selects the current authored frame on immediate takeover or the terminal frame on normal completion. An active reciprocal grab can cause early takeover and transfers collision ownership to the new body. Invalid or distant grips release. An exact death AF is unloaded after returning to live player physics.
 
 Raven's G_RagDoll and G_RagAnimForPositioning supply the entry and pose decisions. Q4 constraints resolve collisions and drag. The scored decision is switching the body to simulation. Numerical matching of Ghoul2 effector sums and collision trajectories is outside that claim. The forced-entry fixture checks every joint at the actual transfer.
+### Combat qualification at 3c29b34aa
+
+The Release game module under builddir/content/jkx and .install/jkx/game_x64.dll both produced SHA-256 `96E391F753490BC9D59A704A1B36E816FEA3F556388CB57EE4C2DE080F0064E3`. The loader copy needs the jkx-mod dependency before jkx-stage and install. The combat policy and saber sweep executables passed. Automated sessions used isolated writable profiles and the single staged install. The native roster refresh validated 84 Outcast meshes and 28 bot entries, then 138 Academy meshes and 43 bot entries.
+
+| Check | Observation |
+|---|---|
+| jkx_campaign_damage.py | Pit and Yavin1b each chose BOTH_DEATH17 once after lethal lightning. Forced Academy takeover at frame 0 retained all 54 joints with maximum position error 0.000492 and axis error 0.000004. Both MP armor checks and Academy's arm injury check passed. |
+| jkx_vehicle_course.py --transfer left | The prior pilot died at 6912 ms and held the authored frame with noRagTime -1. No AF started for that pilot. |
+| jkx_mp_prediction.py --getup quick | Outcast entered BOTH_FORCE_GETUP_B3 at 20528 ms, with a rise of 200 and recovery observed at 21136 ms. |
+| --contact and --limb-contact | Outcast medium dealt 60 twice. Both observers received health 40 in the 50 band. The strong cut dealt 100 and both observers displayed region 13 with pose 14 at 21888 ms. |
+| --academy-contact --contact | Mode 1 sent six contacts and ended on 92 health. The victim received 111 → 93 in one snapshot. Both peers also received the intervening 99 health pain event. The fixture checks the 16 ms hit chain and each shield split. |
+| --academy-contact --contact --limb-contact --saber-damage-mode 0 | Both clients observed pain at 46 health and a fatal region 13 cut at 20320 ms, pose 11. Both MP tests compare point, launch velocity and a single presentation per peer. |
+| --academy-contact --idle-blade | Mode 1 produced no hit. Mode 2 spent one shield point twice, 352 ms apart. The observer received the fast ready stance in both trials. |
+| --respawn | Outcast and Academy advanced from life 2 to 3 with death events scoped to the old life. A cold Outcast client initially timed out before gameplay. Both reruns passed. |
+| --death-packs | At dc047c2aa each server primed one planted charge on death. No extra remote command was sent. |
+
+The cut trials exercise model substitution and launch. A second pair of trials inspected the victim before and after respawn in the same client slot. Both titles showed a left-arm replacement and saved mask in life 2. Both keys were gone in life 3 with positive health. Individual bounces were not measured. Campaign cliff launches, NPC pain coverage across the roster and every special death pose were not live-qualified. These observations remain recorded against their tested revision, separate from the dashboard's fixed baseline.
