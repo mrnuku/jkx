@@ -9367,9 +9367,11 @@ void idGameLocal::RadiusDamage( const idVec3 &origin, idEntity *inflictor, idEnt
 
 			dir.Normalize();
 			const int location = CLIPMODEL_ID_TO_JOINT_HANDLE( clipModel->GetId( ) );
-			if ( ent->IsType( jkxJedi::Type ) && static_cast<jkxJedi *>( ent )->ReceivesAlliedHit( attacker ) ) {
-				static_cast<jkxJedi *>( ent )->AlliedSplashDamage( inflictor, attacker, dir, damageDefName, damageScale,
-																   location );
+			if ( ( ent->IsType( jkxJedi::Type ) ||
+				   ( !isMultiplayer && ent->GetGameTitle( ) != jkx::TITLE_UNSET && ent->IsType( jkxNPC::Type ) ) ) &&
+				 static_cast<jkxNPC *>( ent )->ReceivesAlliedHit( attacker ) ) {
+				static_cast<jkxNPC *>( ent )->AlliedSplashDamage( inflictor, attacker, dir, damageDefName, damageScale,
+																  location );
 			} else {
 				ent->Damage( inflictor, attacker, dir, damageDefName, damageScale, location );
 			}

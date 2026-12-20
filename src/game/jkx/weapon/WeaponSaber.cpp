@@ -3227,6 +3227,7 @@ bool jkxWeaponSaber::StartMove( jkx::saberMoveName_t move, jkxSaberMoveControlle
 	if ( moveStyle == 6 && jkx::AcademySaber( owner ) ) {
 		move = jkx::DualAttackJK3( *owner, move );
 	}
+	const jkx::saberMoveName_t previousMove = saberMoves.Current( );
 	const bool started =
 		saberMoves.Play( *owner, move, moveStyle, stationary, false, event,
 						 gameLocal.isClient && !owner->IsLocalClient( ) && event == jkxSaberMoveController::ADVANCE
@@ -3240,6 +3241,9 @@ bool jkxWeaponSaber::StartMove( jkx::saberMoveName_t move, jkxSaberMoveControlle
 							 return true;
 						 } );
 	if ( started ) {
+		if ( gameLocal.isServer && owner->IsType( jkxMultiplayerPlayer::Type ) ) {
+			static_cast<jkxMultiplayerPlayer *>( owner )->SaberAttackEvent( previousMove, saberMoves.Current( ) );
+		}
 		if ( beginAttack ) {
 			attackCommandTime = gameLocal.time;
 		} else if ( event != jkxSaberMoveController::ADVANCE ) {

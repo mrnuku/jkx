@@ -4071,6 +4071,17 @@ static_assert( jkx::HealthDamageMP( jkx::CheckArmorMP( 20, 7, false, false ).hea
 static_assert( jkx::HealthDamageMP( 2, true ) == 1 );
 static_assert( jkx::HealthDamageMP( 0, true ) == 0 );
 static_assert( jkx::HealthDamageMP( 13, false ) == 13 );
+static_assert( !jkx::PlayerDamageAllowedMP( 2999, 3000, true, false, false ) );
+static_assert( jkx::PlayerDamageAllowedMP( 3000, 3000, true, false, false ) );
+static_assert( jkx::PlayerDamageAllowedMP( 30, 0, true, false, false ) );
+static_assert( !jkx::PlayerDamageAllowedMP( 3001, 3000, true, true, false ) );
+static_assert( jkx::PlayerDamageAllowedMP( 10, 3000, false, false, false ) );
+static_assert( !jkx::PlayerDamageAllowedMP( 10, 0, false, false, true ) );
+static_assert( jkx::SiegeDamageMP( 15, true, true, false ) == 11 );
+static_assert( jkx::SiegeDamageMP( 15, false, true, false ) == 15 );
+static_assert( jkx::SiegeDamageMP( 15, false, false, true ) == 60 );
+static_assert( jkx::SiegeDamageMP( 29, false, false, true ) == 100 );
+static_assert( jkx::SiegeDamageMP( 104, false, false, true ) == 104 );
 
 static_assert( jkx::TeamPowerAmount( 0 ) == 0 && jkx::TeamPowerAmount( 1 ) == 50 );
 static_assert( jkx::TeamPowerAmount( 2 ) == 33 && jkx::TeamPowerAmount( 3 ) == 25 );

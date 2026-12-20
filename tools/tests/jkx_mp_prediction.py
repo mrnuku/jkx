@@ -164,7 +164,7 @@ def launch(args, role, options, commands):
                     logFileName="logs/prediction.log", s_noSound=1, s_volume=0, s_musicVolume=0,
                     in_mouse=0, in_joystick=0, com_skipLoadingContinue=1, com_skipModVideos=1,
                     win_allowMultipleInstances=1, net_ip="127.0.0.1", net_enableIPv6=0,
-                    net_LANServer=1, net_allowCheats=1, net_clientDownload=0, ui_autoJoin=1, si_gameType="Duel" if args.lock or args.hud == "duel" else "DM",
+                    g_spawnInvulnerability=0, net_LANServer=1, net_allowCheats=1, net_clientDownload=0, ui_autoJoin=1, si_gameType="Duel" if args.lock or args.hud == "duel" else "DM",
                     com_gameMode="MP", r_renderApi=os.environ.get("JKX_TEST_RENDER_API", "gl"),
                     win_noActivate=1, r_fullscreen=0, r_fullscreenDesktop=0,
                     r_borderless=0, r_borderlessDefaultMigrated=1, r_mode=-1, r_screen=1,

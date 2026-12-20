@@ -261,6 +261,8 @@ static_assert( jkx::BodyDragAction( 64.01f ) == jkx::DRAG_RELEASE );
 #include "../../../src/game/jkx/movement/Gait.h"
 #include "../../../src/game/jkx/movement/Movement.h"
 #include "../../../src/game/jkx/sp/Roll.h"
+#include "TeamDamageTest.inl"
+#include "ClassDamageTest.inl"
 
 static_assert( jkx::InitialSingleStyleJK3( 0, 0 ) == 2 );
 static_assert( jkx::InitialSingleStyleJK3( 0, 14 ) == 1 );

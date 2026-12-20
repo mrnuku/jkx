@@ -8,6 +8,9 @@
 #include "Stormtrooper.h"
 #include "GroundDroid.h"
 #include "ImperialProbe.h"
+#include "Interrogator.h"
+#include "Sentry.h"
+#include "../sp/ClassDamage.h"
 #include "../sp/script/ActorPolicy.h"
 #include "../sp/script/ScriptAnimation.h"
 #include "../vehicle/Mount.h"
@@ -198,6 +201,39 @@ static void ClearNPCTimers( jkxNPC &actor ) {
 	} else if ( actor.IsType( jkxGroundDroid::Type ) ) {
 		actor.spawnArgs.Delete( "patrolNoise" );
 	}
+}
+
+int jkxNPC::ClassDamage( int damage, const idDict &definition, const char *damageDefName ) const {
+	if ( definition.GetBool( "demp" ) ) {
+		return jkx::DroidDamage( GetGameTitle( ), damage, IsType( jkxGroundDroid::Type ),
+								 IsType( jkxImperialProbe::Type ) || IsType( jkxInterrogator::Type ),
+								 IsType( jkxSentry::Type ) );
+	}
+	if ( GetGameTitle( ) == jkx::GAME_JK3 && !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "hazard_trooper" ) ) {
+		// Academy protects hazard troopers from acid rain and lava as well as saber strikes.
+		const bool corrosive =
+			!idStr::Icmp( damageDefName, "damage_openq4_slime" ) || !idStr::Icmp( damageDefName, "damage_openq4_lava" );
+		bool saber = !idStr::Icmp( damageDefName, "damage_saber_contact" );
+		for ( int style = 1; !saber && style <= 3; ++style ) {
+			saber = !idStr::Icmp( damageDefName, jkx::SaberStyleDamageDef( style ) );
+		}
+		return jkx::HazardDamageJK3( damage, saber, corrosive, definition.GetBool( "noGod" ) );
+	}
+	return damage;
+}
+
+bool jkxNPC::ReceivesAlliedHit( const idEntity *attacker ) const {
+	return team == TEAM_MARINE && attacker && attacker->IsType( idActor::Type ) &&
+		   static_cast<const idActor *>( attacker )->team == team;
+}
+
+void jkxNPC::AlliedSplashDamage( idEntity *inflictor, idEntity *attacker, const idVec3 &direction,
+								 const char *damageDef, float scale, int location ) {
+	// Only the radius dispatcher knows whether this hit was direct or splash.
+	const bool previous = alliedSplash;
+	alliedSplash		= true;
+	Damage( inflictor, attacker, direction, damageDef, scale, location );
+	alliedSplash = previous;
 }
 
 void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
