@@ -6977,6 +6977,27 @@ static void TestIcarusLiteralOrigin( ) {
 		   "literal coordinates must reach receiver unchanged" );
 }
 
+static void TestIcarusTeleport( ) {
+	for ( int academy = 0; academy <= 1; ++academy ) {
+		unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+		int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
+		offset					   = AddCameraFixtureText( bytes, offset, "SET_TELEPORT_DEST" );
+		offset					   = AddCameraFixtureText( bytes, offset, "-4900 21 24" );
+		icarusView_t		view;
+		icarusTranslation_t result;
+		testFile_t			output;
+		Check( view.Open( bytes, offset, bspSettings_t( ), academy != 0 ) &&
+				   WriteIcarusScript( view, "teleport", &output, result ),
+			   "deferred script placement" );
+		output.bytes.Append( 0 );
+		const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+		Check( strstr( script, "jkxIcarusTeleport( owner, '-4900.000000 21.000000 24.000000' )" ) &&
+				   strstr( script, "while ( moved == 0 )" ) && strstr( script, "sys.wait( 0.1 );" ) &&
+				   strstr( script, "moved = owner.jkxTryTeleport( dest );" ),
+			   "100 ms MoveOwner retry" );
+	}
+}
+
 static void TestIcarusTaggedOrigin( ) {
 	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 4 );
@@ -9171,6 +9192,7 @@ int main( int argc, char **argv ) {
 	TestIcarusActorStats( );
 	TestIcarusAngles( );
 	TestIcarusLiteralOrigin( );
+	TestIcarusTeleport( );
 	TestIcarusTaggedOrigin( );
 	TestIcarusClearAnimationHold( );
 	TestIcarusKill( );
