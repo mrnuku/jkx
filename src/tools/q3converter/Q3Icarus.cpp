@@ -2675,8 +2675,37 @@ static bool IsHallRoffAffect( const icarusView_t &script, const icarusInstructio
 	return false;
 }
 
+static int FlightClipIndex( const icarusView_t &script, const icarusInstruction_t &play, const scriptBlock_t *blocks,
+							int count ) {
+	icarusMember_t operation;
+	icarusMember_t path;
+	if ( play.opcode != ID_PLAY || play.flags != 0 || play.memberCount != 2 ||
+		 !script.ReadMember( play, 0, operation ) || !operation.Text( ) ||
+		 !AsciiEqual( operation.Text( ), "play_roff" ) || !script.ReadMember( play, 1, path ) || !path.Text( ) ) {
+		return -1;
+	}
+	for ( int i = count - 1; i >= 0; --i ) {
+		const scriptBlock_t &block = blocks[ i ];
+		if ( block.opcode != ID_AFFECT || block.begin > play.offset || block.end < play.nextOffset ) {
+			continue;
+		}
+		for ( const flightBinding_t &flight : FLIGHT_BINDINGS ) {
+			if ( flight.academy == script.AcademySource( ) && AsciiEqual( block.name, flight.alias ) &&
+				 AsciiEqual( path.Text( ), flight.literal ) ) {
+				return flight.slot;
+			}
+		}
+		break;
+	}
+	return -1;
+}
+
 static int BoundRoffClipIndex( const icarusView_t &script, const icarusInstruction_t &play, const scriptBlock_t *blocks,
 							   int count ) {
+	const int flight = FlightClipIndex( script, play, blocks, count );
+	if ( flight >= 0 ) {
+		return flight;
+	}
 	const int crystalClip = RoffClipIndex( script, play );
 	if ( crystalClip >= 0 ) {
 		return crystalClip;
@@ -3126,6 +3155,16 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				}
 			}
 		} else if ( instruction.opcode == ID_PLAY ) {
+			const int flight = FlightClipIndex( script, instruction, blocks, count );
+			if ( !taskBody && flight >= 0 ) {
+				idStr::snPrintf( line, sizeof( line ), "\tif ( !owner || owner.jkxStartRoff( %d ) <= 0 ) { return; }\n",
+								 flight );
+				if ( !ScriptWrite( file, line, result ) ) {
+					return false;
+				}
+				++result.instructions;
+				continue;
+			}
 			if ( !taskBody && IsHallRoffAffect( script, instruction, blocks, count ) ) {
 				if ( !ScriptWrite( file, "\tif ( !owner || owner.jkxStartRoff( 0 ) <= 0 ) { return; }\n", result ) ) {
 					return false;

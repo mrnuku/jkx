@@ -8412,6 +8412,47 @@ static void TestFirstWalkwayJoinedRoff( ) {
 		   "ICARUS accepted hall2b breakage without joining its own motion" );
 }
 
+static void TestFlightRoffs( ) {
+	for ( const flightBinding_t &binding : FLIGHT_BINDINGS ) {
+		unsigned char bytes[ 512 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+		int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 19, 2 );
+		const int	  receiver	   = offset;
+		offset					   = AddCameraFixtureText( bytes, offset, binding.alias );
+		offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 56.0f );
+		if ( binding.academy ) {
+			offset = AddIcarusLoopFixtureBlock( bytes, offset, 41, 1 );
+			offset = AddCameraFixtureText( bytes, offset, "fly" );
+		}
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 48, 2 );
+		offset = AddCameraFixtureText( bytes, offset, "PLAY_ROFF" );
+		offset = AddCameraFixtureText( bytes, offset, binding.literal );
+		if ( binding.academy ) {
+			offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+			offset = AddIcarusLoopFixtureBlock( bytes, offset, 42, 1 );
+			offset = AddCameraFixtureText( bytes, offset, "fly" );
+		}
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+		icarusView_t		view;
+		icarusTranslation_t result;
+		testFile_t			file;
+		Check( view.Open( bytes, offset, bspSettings_t( ), binding.academy ) &&
+				   WriteIcarusScript( view, "flyby", &file, result ),
+			   "bound aircraft motion was rejected" );
+		file.bytes.Append( 0 );
+		char call[ 64 ];
+		snprintf( call, sizeof( call ), "owner.jkxStartRoff( %d )", binding.slot );
+		Check( strstr( reinterpret_cast<const char *>( file.bytes.Ptr( ) ), call ) != NULL,
+			   "wrong aircraft motion slot" );
+		Check( view.Open( bytes, offset, bspSettings_t( ), !binding.academy ) &&
+				   !WriteIcarusScript( view, "flyby", NULL, result ),
+			   "aircraft motion crossed campaign boundary" );
+		bytes[ receiver + 8 ] = 'x';
+		Check( view.Open( bytes, offset, bspSettings_t( ), binding.academy ) &&
+				   !WriteIcarusScript( view, "flyby", NULL, result ),
+			   "unrelated actor accepted aircraft motion" );
+	}
+}
+
 static void TestIcarusRoff( ) {
 	unsigned char bytes[ 512 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 41, 1 );
@@ -9173,6 +9214,23 @@ static void TestGlaView( ) {
 	Check( !view.Open( data, sizeof( data ) ), "GLA invalid compressed quaternion accepted" );
 }
 
+static int InspectFlight( const char *path ) {
+	FILE *file = fopen( path, "rb" );
+	if ( !file ) {
+		return 2;
+	}
+	unsigned char bytes[ 21 + ROFF_FLIGHT_LIMIT * 32 ];
+	const int	  length = int( fread( bytes, 1, sizeof( bytes ), file ) );
+	const bool	  failed = ferror( file ) != 0;
+	fclose( file );
+	flightClip_t clip;
+	if ( failed || !ReadRoffClip( bytes, length, clip ) || clip.milliseconds != 50 ) {
+		return 1;
+	}
+	printf( "%s: %d samples at %d ms\n", path, clip.frameCount, clip.milliseconds );
+	return 0;
+}
+
 static int InspectMd3( const char *path, const char *tag ) {
 	FILE *file = fopen( path, "rb" );
 	if ( !file ) {
@@ -9404,6 +9462,9 @@ static void TestJKXArsenalPickupPolicy( ) {
 #include "Q3EmplacedTest.inl"
 
 int main( int argc, char **argv ) {
+	if ( argc == 3 && strcmp( argv[ 1 ], "--flight" ) == 0 ) {
+		return InspectFlight( argv[ 2 ] );
+	}
 	if ( ( argc == 3 || argc == 4 ) && strcmp( argv[ 1 ], "--md3" ) == 0 ) {
 		return InspectMd3( argv[ 2 ], argc == 4 ? argv[ 3 ] : NULL );
 	}
@@ -9436,6 +9497,7 @@ int main( int argc, char **argv ) {
 	TestFirstWalkwayRoffLength( );
 	TestIcarusCinematicHandProps( );
 	TestIcarusRoff( );
+	TestFlightRoffs( );
 	TestFirstWalkwayJoinedRoff( );
 	TestIcarusHallRoff( );
 	TestFirstWalkwayIcarusRoff( );
