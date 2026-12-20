@@ -128,9 +128,8 @@ static bool ExportTurretRig( const char *base, const char *scene, mapTurret_t ki
 #include "Q3FlybyTracks.inl"
 
 static bool ExportMapEquipment( const bspView_t &bsp, const char *base, const char *stem, bool multiplayer,
-								assetSet_t &assets, idList<mapVolumeCue_t> &volumeCues,
-								const idList<mapScriptRunner_t> &runners, uint64_t held, uint64_t &work,
-								uint64_t &output, idList<idStr> &owned ) {
+								assetSet_t &assets, idList<mapVolumeCue_t> &volumeCues, campaignRunners_t &campaign,
+								uint64_t held, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
 	bool needed[ TURRET_COUNT ] = { };
 	bool chair					= false;
 	bool web					= multiplayer && outputNamespace.academy;
@@ -151,10 +150,12 @@ static bool ExportMapEquipment( const bspView_t &bsp, const char *base, const ch
 			 ( !multiplayer && !ExportGhoulMedia( entities, assets, stem, work, output, owned ) ) ||
 			 ( !multiplayer && !ExportMachinery( entities, base, stem, assets, held, work, output, owned ) ) ||
 			 ( !multiplayer && !ExportSignalMedia( entities, base, stem, assets, held, work, output, owned ) ) ||
-			 ( !multiplayer && !ExportFlybyMedia( entities, base, stem, assets, held, work, output, owned ) ) ||
+			 ( !multiplayer &&
+			   !ExportFlybyMedia( entities, base, stem, assets, held, work, output, owned, campaign ) ) ||
 			 ( !multiplayer && !ExportFlightTracks( entities, stem, assets, work, output, owned ) ) ||
 			 ( multiplayer && !ExportRunnerMedia( entities, assets, stem, volumeCues, work, output, owned ) ) ||
-			 !ExportVolumeSounds( entities, assets, stem, multiplayer, volumeCues, runners, work, output, owned ) ) {
+			 !ExportVolumeSounds( entities, assets, stem, multiplayer, volumeCues, campaign.entries, work, output,
+								  owned ) ) {
 			return false;
 		}
 	}

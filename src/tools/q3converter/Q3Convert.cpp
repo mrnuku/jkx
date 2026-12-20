@@ -1548,6 +1548,8 @@ struct campaignRunners_t {
 	idFile_Memory			  script;
 	idList<icarusSoundEntry_t> sounds;
 	idStr					   ambienceEntities;
+	idStr					   objectImpactRoot;
+	bool					   objectHurt		= false;
 	const char				  *playerDefinition = NULL;
 };
 
@@ -8942,6 +8944,8 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			common->Warning( "jkxQ3Convert: JK2 player selection requires a pinned retail Kejim BSP" );
 			return false;
 		}
+		settings.objectImpactRoot	 = campaign->objectImpactRoot.c_str( );
+		settings.objectHurt			 = campaign->objectHurt;
 		settings.jk2PlayerDefinition = campaign->playerDefinition;
 		settings.jk2Campaign		 = !settings.academyScene && !settings.multiplayerArena;
 		settings.scriptRunners	   = campaign->entries.Ptr( );
@@ -11406,9 +11410,8 @@ static bool ExportRackGoods( const char *base, const char *scene, assetSet_t &as
 #include "Q3TurretShots.inl"
 
 static bool ExportMapEquipment( const bspView_t &bsp, const char *base, const char *stem, bool multiplayer,
-								assetSet_t &assets, idList<mapVolumeCue_t> &volumeCues,
-								const idList<mapScriptRunner_t> &runners, uint64_t held, uint64_t &work,
-								uint64_t &output, idList<idStr> &owned );
+								assetSet_t &assets, idList<mapVolumeCue_t> &volumeCues, campaignRunners_t &campaign,
+								uint64_t held, uint64_t &work, uint64_t &output, idList<idStr> &owned );
 
 static bool ExportReplicators( const bspView_t &bsp, const char *base, const char *scene, assetSet_t &assets,
 							   campaignRunners_t &campaign, uint64_t memory, uint64_t &work, uint64_t &output,
@@ -13366,8 +13369,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				ExportWeatherMedia( bsp, stem, !arena.longName.IsEmpty( ), assets, weatherMedia,
 									baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
 									remainingWork, remainingOutput, owned ) &&
-				ExportMapEquipment( bsp, retailBase, stem, !arena.longName.IsEmpty( ), assets, volumeCues,
-									campaign.entries,
+				ExportMapEquipment( bsp, retailBase, stem, !arena.longName.IsEmpty( ), assets, volumeCues, campaign,
 									baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
 									remainingWork, remainingOutput, owned );
 		}
