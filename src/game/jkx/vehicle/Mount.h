@@ -13,6 +13,8 @@ public:
 
 	bool Collide( const trace_t &collision, const idVec3 &velocity ) override;
 	void AbandonSpeeder( idActor *rider, const idVec3 &velocity );
+	void SaberDamageJK3( idActor &attacker, const idVec3 &dir, const char *damageDefName, float scale, int location,
+						 bool thrown );
 	void PilotFlyBy( idActor &pilot, float distance, float enemySpeed, float alignment );
 	bool RouteToGoal( const idVec3 &destination, idVec3 &waypoint );
 	bool StartStrafeRam( bool right );

@@ -5,6 +5,9 @@
 #include "Boarding.h"
 #include "../weapon/WeaponSaber.h"
 #include "../jk3sp/vehicle/Movement.h"
+#include "../jk3sp/vehicle/Front.h"
+#include "../sp/Roll.h"
+#include "../entity/SeveredLimb.h"
 
 static const idEventDef EV_MountTransfer( "<mountTransfer>", "eed" );
 static const idEventDef EV_MountDeathUpdate( "<mountDeathUpdate>", "EEdvd" );
@@ -497,7 +500,13 @@ void jkxMount::RunPrePhysics( ) {
 		const bool flying = !HoverSupport( spawnArgs.GetFloat( "veh_hoverHeight" ), lift );
 		approachVelocity  = physicsObj.GetLinearVelocity( );
 		MoveSpeeder( flying, lift, spawnArgs.GetVector( abandoned ? "outOfControlVelocity" : "boardingVelocity" ) );
-		if ( transfer ) {
+		const bool spinning = abandoned && spawnArgs.GetBool( "vehSpinning" );
+		if ( spinning ) {
+			// PMove applies a fixed roll step while steering is disabled.
+			viewAngles.roll = idMath::AngleNormalize180( viewAngles.roll - 25.0f );
+			viewAxis		= viewAngles.ToMat3( );
+		}
+		if ( transfer || ( spinning && seat->IsOccupied( ) ) ) {
 			seat->mInputCmd.upmove		= 0;
 			seat->mInputCmd.forwardmove = 0;
 			seat->mInputCmd.rightmove	= 0;

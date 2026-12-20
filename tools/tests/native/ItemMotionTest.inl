@@ -3,6 +3,15 @@
 #include "../../../src/game/jkx/mp/LimbTrajectory.h"
 #include "../../../src/game/jkx/sp/entity/ObjectImpact.h"
 #include "../../../src/game/jkx/entity/ObjectTrajectory.h"
+#include "../../../src/game/jkx/jk3sp/vehicle/Front.h"
+
+static_assert( !jkx::CanCutSpeeder( 30, false, false, 0 ) && !jkx::CanCutSpeeder( 31, true, false, 0 ) );
+static_assert( jkx::CanCutSpeeder( 31, false, false, 30 ) && jkx::CanCutSpeeder( 31, false, true, 0 ) );
+static_assert( !jkx::CanCutSpeeder( 31, false, true, 1 ) && !jkx::CanCutSpeeder( 31, false, true, 30 ) );
+static_assert( jkx::BoostBrokenSpeeder( 100, 200, -0.24f ) && !jkx::BoostBrokenSpeeder( 200, 200, 0 ) );
+static_assert( !jkx::BoostBrokenSpeeder( 100, 200, 0.25f ) && !jkx::BoostBrokenSpeeder( 100, 200, -0.25f ) );
+static_assert( jkx::LimbLifetimeSP( true, 0 ) == 10000 && jkx::LimbLifetimeSP( true, 5000 ) == 15000 );
+static_assert( jkx::LimbLifetimeSP( false, 0 ) == 5000 && jkx::LimbLifetimeSP( false, 10000 ) == 15000 );
 
 static_assert( jkx::ObjectLift( 0, true ) == 100 && jkx::ObjectLift( 0, false ) == 0 );
 static_assert( jkx::ObjectLift( -800, true ) == 0 && jkx::ObjectLift( 800, true ) == 0 );
