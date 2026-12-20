@@ -425,6 +425,16 @@ public:
 	void					StopWritingDemo();
 	void					WriteDemoKeyframe( bool definitions );
 	void AddWindImpulse( const windImpulse_t &impulse ) override;
+	void SetMaterialRemap( const idMaterial *source, const idMaterial *destination, float timeOffset ) override;
+	const idMaterial *RemapMaterial( const idMaterial *material ) const;
+	float MaterialTimeOffset( const idMaterial *material ) const;
+
+	struct materialRemap_t {
+		const idMaterial *destination;
+		float			  timeOffset;
+	};
+
+	idList<materialRemap_t>			 materialRemaps;
 	idStaticList<windImpulse_t, 128> windImpulses;
 	bool					ProcessDemoCommand( idDemoFile *readDemo, renderView_t *demoRenderView, int *demoTimeOffset );
 

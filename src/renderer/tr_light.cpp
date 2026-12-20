@@ -2111,14 +2111,18 @@ bool R_ShadowMapPrelightCasterSelfTest( void ) {
 #ifdef OPENQ4_RENDERER_VK_MODULE
 // whether any surface with geometry of a model, drawn with an entity's skin
 // and custom shader, uses authored GLSL lighting
-static bool R_ModelReceiverNeedsStencil( const idRenderModel *model, const renderEntity_t &parms ) {
+static bool R_ModelReceiverNeedsStencil( const idRenderModel *model, const idRenderEntityLocal *def ) {
+	const renderEntity_t &parms = def->parms;
 	for ( int i = 0; i < model->NumSurfaces(); ++i ) {
 		const modelSurface_t *surf = model->Surface( i );
 		if ( surf == NULL || surf->geometry == NULL ) {
 			continue;
 		}
-		if ( VK_MaterialPrograms_NeedsStencil(
-				R_RemapShaderBySkin( surf->shader, parms.customSkin, parms.customShader ), NULL ) ) {
+		const idMaterial *shader = R_RemapShaderBySkin( surf->shader, parms.customSkin, parms.customShader );
+		if ( def->world ) {
+			shader = def->world->RemapMaterial( shader );
+		}
+		if ( VK_MaterialPrograms_NeedsStencil( shader, NULL ) ) {
 			return true;
 		}
 	}
@@ -2184,7 +2188,7 @@ static bool R_InteractionReceiverNeedsStencil( const idInteraction *inter, const
 				&& def->stencilReceiverShader == def->parms.customShader ) {
 			needed = def->stencilReceiverNeeded;
 		} else {
-			needed = R_ModelReceiverNeedsStencil( inter->buildModel, inter->entityDef->parms );
+			needed = R_ModelReceiverNeedsStencil( inter->buildModel, def );
 		}
 	} else {
 		for ( int i = 0; i < inter->numSurfaces && !needed; ++i ) {
@@ -2513,7 +2517,7 @@ void R_ShadowMapNoteEntityModel( idRenderEntityLocal *def, const idRenderModel *
 			&& def->stencilReceiverShader == def->parms.customShader ) {
 		return;
 	}
-	def->stencilReceiverNeeded = R_ModelReceiverNeedsStencil( model, def->parms );
+	def->stencilReceiverNeeded = R_ModelReceiverNeedsStencil( model, def );
 	if ( def->stencilReceiverNeeded ) {
 		g_shadowMapReceiverCleanEpoch++;
 	}
@@ -3746,6 +3750,9 @@ static void R_AddAmbientDrawsurfs( viewEntity_t *vEntity ) {
 		}
 		shader = surf->shader;
 		shader = R_RemapShaderBySkin( shader, def->parms.customSkin, def->parms.customShader );
+		if ( def->world ) {
+			shader = def->world->RemapMaterial( shader );
+		}
 
 		R_GlobalShaderOverride( &shader );
 
@@ -4713,6 +4720,9 @@ static void R_AddThroughWorldOutlineEntity( idRenderEntityLocal *def ) {
 		}
 
 		const idMaterial *shader = R_RemapShaderBySkin( surf->shader, def->parms.customSkin, def->parms.customShader );
+		if ( def->world ) {
+			shader = def->world->RemapMaterial( shader );
+		}
 		R_GlobalShaderOverride( &shader );
 		if ( !R_ThroughWorldOutlineShaderAllowed( shader ) ) {
 			continue;

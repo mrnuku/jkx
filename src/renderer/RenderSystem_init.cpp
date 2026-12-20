@@ -1520,6 +1520,51 @@ static void R_RendererContractsSelfTest_f( const idCmdArgs &args ) {
 	}
 }
 
+static void R_MaterialRemapSelfTest_f( const idCmdArgs &args ) {
+	( void )args;
+	// Use materials already requested by R_InitMaterials. Start with the
+	// higher indices to verify that lower entries preserve earlier remaps.
+	const idMaterial *materials[] = { tr.defaultMaterial, declManager->FindMaterial( "gfx/wipes/fade" ),
+									  declManager->FindMaterial( "gfx/wipes/fade_blend" ) };
+	for ( int i = 0; i < 3; ++i ) {
+		if ( !materials[ i ] || !materials[ i ]->IsDrawn( ) ) {
+			common->Warning( "Material remap self-test missing a drawable material" );
+			return;
+		}
+		for ( int j = i; j > 0 && materials[ j ]->Index( ) > materials[ j - 1 ]->Index( ); --j ) {
+			SwapValues( materials[ j ], materials[ j - 1 ] );
+		}
+	}
+	const idMaterial   *a	  = materials[ 0 ];
+	const idMaterial   *b	  = materials[ 1 ];
+	const idMaterial   *c	  = materials[ 2 ];
+	idRenderWorldLocal *world = static_cast<idRenderWorldLocal *>( tr.AllocRenderWorld( ) );
+	idRenderWorldLocal *other = static_cast<idRenderWorldLocal *>( tr.AllocRenderWorld( ) );
+	world->SetMaterialRemap( a, b, 2.5f );
+	world->SetMaterialRemap( b, c, 3.0f );
+	bool	  passed = a != b && b != c && world->RemapMaterial( a ) == b && world->RemapMaterial( b ) == c &&
+					   other->RemapMaterial( a ) == a && other->MaterialTimeOffset( b ) == 0.0f;
+	viewDef_t view	 = { };
+	view.renderWorld = world;
+	view.floatTime	 = 8.0f;
+	float		registers[ MAX_EXPRESSION_REGISTERS ];
+	const float parms[ MAX_ENTITY_SHADER_PARMS ] = { };
+	b->EvaluateRegisters( registers, parms, &view, NULL );
+	passed = passed && registers[ EXP_REG_TIME ] == 5.5f;
+	world->SetMaterialRemap( b, b, 1.0f );
+	passed = passed && world->RemapMaterial( a ) == b && world->RemapMaterial( b ) == b &&
+			 world->MaterialTimeOffset( b ) == 1.0f;
+	world->SetMaterialRemap( NULL, NULL, 0.0f );
+	passed = passed && world->RemapMaterial( a ) == a && world->MaterialTimeOffset( b ) == 0.0f;
+	tr.FreeRenderWorld( other );
+	tr.FreeRenderWorld( world );
+	if ( passed ) {
+		common->Printf( "Material remap self-test passed\n" );
+	} else {
+		common->Warning( "Material remap self-test failed" );
+	}
+}
+
 static void R_RendererPBRMaterialSelfTest_f( const idCmdArgs &args ) {
 	(void)args;
 	if ( !R_PBRMaterialParserSelfTest() ) {
@@ -7280,6 +7325,8 @@ void R_InitCommands( void ) {
 	cmdSystem->AddCommand( "rendererClassicSubviewDomainSelfTest", R_RendererClassicSubviewDomainSelfTest_f, CMD_FL_RENDERER, "run backend-neutral capture-backed classic subview transaction self tests" );
 	cmdSystem->AddCommand( "rendererClassicDeformDomainSelfTest", R_RendererClassicDeformDomainSelfTest_f, CMD_FL_RENDERER, "run sealed classic material-deform contract self tests" );
 	cmdSystem->AddCommand( "rendererPBRMaterialSelfTest", R_RendererPBRMaterialSelfTest_f, CMD_FL_RENDERER, "run PBR material parser and classic fallback self tests" );
+	cmdSystem->AddCommand( "rendererMaterialRemapSelfTest", R_MaterialRemapSelfTest_f, CMD_FL_RENDERER,
+						   "test render-world material remapping and shader time" );
 	cmdSystem->AddCommand( "rendererMaterialResourceTableDump", R_RendererMaterialResourceTableDump_f, CMD_FL_RENDERER, "dump the latest renderer material resource table" );
 	cmdSystem->AddCommand( "rendererGeometryResourceSelfTest", R_RendererGeometryResourceSelfTest_f, CMD_FL_RENDERER, "run renderer geometry and instance packet self tests" );
 	cmdSystem->AddCommand( "rendererGLStateCacheSelfTest", R_RendererGLStateCacheSelfTest_f, CMD_FL_RENDERER, "run renderer GL state-cache self tests" );

@@ -782,6 +782,8 @@ public:
 	// interface's other entries stay where they are.
 	virtual void			WriteDemoKeyframe( bool definitions ) = 0;
 	virtual void AddWindImpulse( const windImpulse_t &impulse )	  = 0;
+	// Remaps drawing only. Offsets are in seconds. A null source resets this world.
+	virtual void SetMaterialRemap( const idMaterial *source, const idMaterial *destination, float timeOffset ) = 0;
 };
 
 #endif /* !__RENDERWORLD_H__ */
