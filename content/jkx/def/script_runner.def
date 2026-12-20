@@ -452,3 +452,11 @@ entityDef misc_faller_body {
 entityDef campaign_rack {
     "spawnclass" "jkxRack"
 }
+
+entityDef map_shooter {
+    "spawnclass" "jkxMapShooter"
+}
+
+entityDef weapon_shooter {
+    "spawnclass" "jkxWeaponShooter"
+}

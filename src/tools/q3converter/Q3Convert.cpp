@@ -3579,7 +3579,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const int			  doorToggle  = 8;
 		const int			  doorStartOpen = 1;
 		const int			  doorLocked  = 16;
-		const bool			  worldTarget	= WorldTargetClass( entities, index, false, false ) != NULL;
+		const bool			  worldTarget	= WorldTargetClass( entities, index, false, false ) != NULL ||
+											  ( classname && entities.Equal( *classname, "shooter_plasma" ) );
 		if ( worldTarget && !entities.Find( index, "usescript" ) ) {
 			continue;
 		}
@@ -10994,7 +10995,8 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		}
 		const bool counter	   = arena.siege && entities.Equal( *type, "target_counter" );
 		const bool worldTarget = !counter && !( arena.siege && entities.Equal( *type, "target_relay" ) ) &&
-								 WorldTargetClass( entities, i, true, multiplayer ) != NULL;
+								 ( WorldTargetClass( entities, i, true, multiplayer ) != NULL ||
+								   ( !multiplayer && entities.Equal( *type, "shooter_plasma" ) ) );
 		if ( worldTarget && ( multiplayer || !entities.Find( i, "usescript" ) ) ) {
 			continue;
 		}
