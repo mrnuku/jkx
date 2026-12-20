@@ -2653,6 +2653,13 @@ bool ReadPlacedTransform( const entityView_t &entities, int index, mapScriptRunn
 	return !academyStatic || entities.Scalar( index, "zoffset", runner.placedCullOffset, found );
 }
 
+static bool WriteDistanceCull( mapWriter_t &out, const mapSettings_t &settings, int modelIndex ) {
+	// The same map key is parsed as an integer sight limit input in SP
+	// and as a floating-point snapshot distance in MP. Keep its spelling.
+	return modelIndex != 0 || !settings.academyScene || !settings.entities ||
+		   WriteTargetString( out, *settings.entities, 0, "distanceCull", "distanceCull" );
+}
+
 bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSettings_t &settings,
 						mapReport_t &report ) {
 	report = mapReport_t( );
@@ -2789,6 +2796,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			return false;
 		}
 		out.Text( settings.academyScene ? "\"title\" \"jk3\"\n\"player\" \"player_jaden\"\n" : "\"title\" \"jk2\"\n" );
+	}
+	if ( !WriteDistanceCull( out, settings, modelIndex ) ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
 	}
 	if ( settings.multiplayerArena || settings.jk2Campaign || settings.jk2TavionDuel || settings.academyScene ) {
 		float gravity = 0.0f;

@@ -620,3 +620,9 @@ These findings trace the remaining open outcomes to active callers or missing de
 ### Review network-stale-commands
 
 - **JK2MP, JK3MP** · Move a client with stale command timestamps to spectators · partial · `src/game/Player.cpp:idPlayer::CheckInactivity` · `network.stale-commands.mp.review1`. CheckInactivity can move humans to spectators or drop them. It times unchanged input rather than command age and exempts bots and frozen play. [Prior evidence](#scope-network-stale-commands)
+
+### W8 Academy snapshot distance
+
+Academy MP adds a [world distance decision](jkx-world-source-inventory.md#w8-academy-distance-cull) after portal visibility. Each remote view measures its own entity distances. The followed player supplies the ordinary eye. Q4 keeps its player exemptions, arena isolation, demo behavior, stale transitions and resend mask. The sender still writes the same PVS bits and entity payloads. Sky effects qualify before first activation, including on the listen client. Outcast retains its existing PVS path.
+
+The policy fixture passed for equality, fractional distance, the full diagonal and disabled culling. W9 should place a remote client across the cutoff, re-enter before acknowledging the previous snapshot, and check a visible portal into a distant room. Check spectating and repeat on Outcast. Raven random terrain uses its own 5,000-unit branch, deferred with the random-map producer.

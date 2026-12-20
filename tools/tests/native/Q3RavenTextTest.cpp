@@ -21,6 +21,12 @@ void Check( bool condition, const char *message ) {
 	}
 }
 
+static_assert( jkx::InitialVisrangeJK3( -1, 0 ) == 1024 );
+static_assert( jkx::InitialVisrangeJK3( 0, 1000 ) == 0 );
+static_assert( jkx::InitialVisrangeJK3( 2000, 1001 ) == 700 );
+static_assert( jkx::InitialVisrangeJK3( 100, 1000 ) == 100 );
+static_assert( jkx::InitialVisrangeJK3( 1280, 1 ) == 1280 );
+
 void TestClassSetDontFlee( ) {
 	idDict args;
 	args.Set( "npc_class", "StormTrooper" );

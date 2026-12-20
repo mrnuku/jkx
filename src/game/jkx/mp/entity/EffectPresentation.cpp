@@ -75,7 +75,9 @@ void jkxEffectRunner::PresentClientEffect( ) {
 		// InPlayerPVS is the union of every client's areas. A remote
 		// observer must not consume a pending shot for the local viewer.
 		visible = player && player->GetInstance( ) == GetInstance( );
-		if ( visible && !broadcast ) {
+		// The server includes sky-portal effects before the first use
+		// sets the explicit broadcast flag. Listen clients see the same set.
+		if ( visible && !broadcast && !spawnArgs.GetBool( "isPortalEnt" ) ) {
 			const pvsHandle_t pvs = gameLocal.clientsPVS[ player->entityNumber ];
 			visible				  = pvs.i >= 0 && PhysicsTeamInPVS( pvs );
 		}

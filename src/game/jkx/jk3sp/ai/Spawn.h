@@ -1,6 +1,15 @@
 #pragma once
 
 namespace jkx {
+// SP_worldspawn truncates distanceCull before and after the 70% scale.
+// NPC_ParseParms applies that limit to both the default and a valid profile
+// override. SET_VISRANGE is a later script decision and bypasses this cap.
+constexpr float InitialVisrangeJK3( float range, int distanceCull ) {
+	const int	limit	= static_cast<int>( static_cast<float>( distanceCull ) * 0.7f );
+	const float initial = range >= 0.0f ? range : 1024.0f;
+	return limit != 0 && initial > limit ? static_cast<float>( limit ) : initial;
+}
+
 // Raven NPC_SetMiscDefaultData sets these flags after NPC_DefaultScriptFlags.
 // Apply once at spawn. A later SET_DONT_FLEE false must survive save/restore.
 inline void ClassSetDontFleeJK3( idDict &args, bool playerTeam ) {

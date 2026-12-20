@@ -82,6 +82,10 @@ bool jkxPortalSurface::GetPortalOrigin( idVec3 &origin ) const {
 	return true;
 }
 
+jkxPortalSurface *jkxPortalSurface::NextRemote( jkxPortalSurface *previous ) {
+	return previous ? previous->link.Next( ) : remotePortals.Next( );
+}
+
 void jkxPortalSurface::MergeVisiblePVS( pvsHandle_t &handle, int instance ) {
 	if ( handle.i < 0 ) {
 		return;

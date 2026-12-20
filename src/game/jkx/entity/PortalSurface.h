@@ -15,6 +15,7 @@ public:
 	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
 
 	bool GetPortalOrigin( idVec3 &origin ) const;
+	static jkxPortalSurface *NextRemote( jkxPortalSurface *previous );
 	static void MergeVisiblePVS( pvsHandle_t &handle, int instance = -1 );
 
 private:

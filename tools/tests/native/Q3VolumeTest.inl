@@ -120,6 +120,8 @@ static bool WeatherKey( const char *map, int index, const char *suffix, const ch
 }
 
 static void TestWeather( const char *map, int first, bool academy, bool mp ) {
+	Check( SwitchKey( map, "\"distanceCull\" \"1025.75\"" ) == academy,
+		   "distanceCull crossed titles or lost its fractional MP value" );
 	Check( SwitchKey( map, "\"breath\" \"3\"" ) == ( academy && !mp ) &&
 			   SwitchKey( map, "\"fx_breath\" \"effects/fixture/breath\"" ) == ( academy && !mp ) &&
 			   SwitchKey( map, "\"fx_waterbreath\" \"effects/fixture/waterbreath\"" ) == ( academy && !mp ),
@@ -299,7 +301,8 @@ static void TestMapVolumes( fixture_t &fixture ) {
 	TestStaticModelPose( fixture );
 	TestAsteroidField( fixture );
 	const char source[] =
-		"{ classname worldspawn breath 3 clearstats 0 ls_12r az ls_12g za ls_12b mm ls_0r az ls_32r za }\n"
+		"{ classname worldspawn distancecull 1025.75 breath 3 clearstats 0 ls_12r az ls_12g za ls_12b mm ls_0r az "
+		"ls_32r za }\n"
 		"{ classname trigger_hurt model *1 targetname c_hurt wait 1 dmg 3 }\n"
 		"{ classname trigger_hurt model *2 targetname gen_hurt spawnflags 2 wait 0.5 dmg 25 }\n"
 		"{ classname trigger_hurt model *1 targetname ww_death spawnflags 9 dmg 10000 }\n"
