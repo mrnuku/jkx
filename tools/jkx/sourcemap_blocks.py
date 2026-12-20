@@ -1,6 +1,7 @@
 """Versioned JKX source block identities. Candidate indexes are never evidence."""
 from __future__ import annotations
 
+from copy import deepcopy
 import json
 from pathlib import Path
 
@@ -118,7 +119,7 @@ def query(items):
 
 
 def seed(sm, register, index):
-    tasks = []
+    tasks = {}
     endpoints = []
     for _, link in mappings(register):
         for target in link["jkx"]:
@@ -127,9 +128,23 @@ def seed(sm, register, index):
             key = sm.resolve(index, target["symbol"])
             path, start, _ = key
             offset, stop = sm.block_range(sm.source_lines(path)[start-1:index.ends[key]], target)
-            tasks.append(dict(operation="block-list", file=path, line=start + offset, endLine=start + stop - 1))
-            endpoints.append((target, start + offset, start + stop - 1))
-    for (spec, first, last), result in zip(endpoints, query(tasks), strict=True):
+            first, last = start + offset, start + stop - 1
+            kind = target.get("kind", "If") if "first" in target else None
+            request = (path, first, last, kind)
+            if request not in tasks:
+                # The resolver computes dependencies per selected node. Seeding
+                # a large importer must not also resolve every nested statement.
+                kinds = (kind,) if kind else ("Function", "CXXMethod", "CXXConstructor", "CXXDestructor",
+                                              "CXXConversion", "FunctionTemplate")
+                tasks[request] = dict(operation="block-list", file=path, line=first, endLine=last,
+                                      anchors=[dict(kind=k, line=first) for k in kinds])
+            endpoints.append((target, request))
+    if not tasks:
+        return
+    results = dict(zip(tasks, query(list(tasks.values())), strict=True))
+    for spec, request in endpoints:
+        _, first, last, _ = request
+        result = results[request]
         if not isinstance(result, list):
             raise ValueError(result)
         hits = [b for b in result if b["line"] == first and b["endLine"] >= last
@@ -139,7 +154,7 @@ def seed(sm, register, index):
         spec.pop("kind", None)
         spec.pop("first", None)
         spec.pop("last", None)
-        spec["descriptor"] = hits[0]
+        spec["descriptor"] = deepcopy(hits[0])
 
 
 def render_block_value(value, depth=0, field=None):
@@ -327,7 +342,6 @@ def check(register, index):
 
 
 def effective(register, report):
-    from copy import deepcopy
     copy = deepcopy(register)
     rows = {r["id"]: r for r in copy["responsibilities"]}
     inactive_reviews = {}
