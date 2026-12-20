@@ -573,6 +573,59 @@ void coverCenter() {
     assert "JKX_DUELIST_HIT player1 lock_panel" not in blocked and "SABER_HILT_BRUSH" not in trace
 
 
+def check_prop_callbacks(root, profile, q4, native_run):
+    """Exercise campaign callback replacement and wreck-only death after reload."""
+    runtime = root / ".install"
+    game = profile / "jkx"
+    label = "prop-callbacks"
+    cfg = game / "configs" / (label + ".cfg")
+    script = game / "maps/jk2/pit.script"
+    commands = ["devmap jk2/pit", "wait 90", "remove tavion"]
+    for index, title in enumerate(("jk2", "jk3")):
+        name = f"prop_{title}"
+        commands += [
+            f'spawn breakable_model name {name} title {title} source_classname misc_model_breakable '
+            f'origin "352 {-1080 - index * 80} 230" mins "-8 -8 -8" maxs "8 8 8" health 20 '
+            'model models/jk2/bacta.lwo model_broken models/jk2/arsenal_rockets.lwo '
+            'source_spawnflags 2113 function propUse pain_function propPain death_function propDeath',
+            "wait 4", f"damage {name} 2 damage_saber_brush", "wait 4", f"trigger {name}", "wait 4",
+        ]
+    commands += ["saveGame prop_callbacks", "wait 5", "loadGame prop_callbacks", "wait 10"]
+    for title in ("jk2", "jk3"):
+        name = f"prop_{title}"
+        commands += [f"trigger {name}", "wait 4", f"damage {name} 2 damage_saber_brush", "wait 4",
+                     f"damage {name} 100 damage_saber_brush", "wait 4", f"trigger {name}", "wait 4"]
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
+    script.parent.mkdir(parents=True, exist_ok=True)
+    with script.open("x", encoding="ascii") as stream:
+        stream.write('''#ifndef JKX_NATIVE_USE_SCRIPT_EVENT
+#define JKX_NATIVE_USE_SCRIPT_EVENT
+scriptEvent float jkxSetUseScript( float selection );
+#endif
+void propUse(entity owner) {
+    if (!owner.jkxSetUseScript(0)) { return; }
+    owner.setKey("actor_pain_function", "");
+    sys.println("PROP_USE " + owner.getName());
+}
+void propPain(entity owner) { sys.println("PROP_PAIN " + owner.getName()); }
+void propDeath(entity owner) { sys.println("PROP_DEATH " + owner.getName()); }
+''')
+    try:
+        (profile / f"{label}-process.log").unlink(missing_ok=True)
+        native_run(runtime / "jkx.exe", runtime, q4.resolve(), profile,
+                   root / ".tmp/jkx/runtime-cache", label,
+                   ["+set", "developer", "1", "+set", "com_fixedTic", "1",
+                    "+set", "com_skipLoadingContinue", "1", "+exec", "configs/" + cfg.name],
+                   120, visible=True, render_api="vulkan")
+    finally:
+        script.unlink()
+    trace = (game / f"logs/{label}.log").read_text(errors="replace")
+    for title in ("jk2", "jk3"):
+        events = re.findall(rf"^PROP_(\w+) prop_{title}\b", trace, re.M)
+        assert events == ["PAIN", "USE", "DEATH"], (title, events)
+
+
 def check_maglock_release(root, profile, q4, native_run):
     label = "pit-maglock-release"
     game = profile / "jkx"
@@ -839,6 +892,7 @@ def main() -> None:
     parser.add_argument("--brush-throw", action="store_true", help="throw through breakable glass into a solid panel from the Pit start")
     parser.add_argument("--maglock-face", action="store_true", help="test held blade damage with a covered lock center")
     parser.add_argument("--maglock-release", action="store_true", help="test shared door maglocks and reload")
+    parser.add_argument("--prop-callbacks", action="store_true", help="test mixed-title breakable script state across reload")
     parser.add_argument("--roll-input", action="store_true", help="check held attack and throw during a grounded player roll")
     parser.add_argument("--holstered-hilt", action="store_true", help="check timed return, manual reselect and touch with the Bryar equipped")
     parser.add_argument("--wet-input", action="store_true", help="press primary and throw with the held Pit hilt submerged, then drain it")
@@ -850,6 +904,9 @@ def main() -> None:
     from convert_kejim_campaign import native_run
 
     profile = root / ".tmp/jkx/test-profiles/charge-light"
+    if args.prop_callbacks:
+        check_prop_callbacks(root, profile, args.q4, native_run)
+        return
     if args.maglock_release:
         check_maglock_release(root, profile, args.q4, native_run)
         return

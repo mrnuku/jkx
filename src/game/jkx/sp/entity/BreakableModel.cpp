@@ -7,6 +7,7 @@ static const idEventDef EV_BarrelExplode( "<barrelExplode>", NULL );
 
 CLASS_DECLARATION( idEntity, jkxBreakableModel )
 EVENT( EV_Activate, jkxBreakableModel::Event_Activate )
+EVENT( EV_SetUseScript, jkxBreakableModel::Event_SetUseScript )
 EVENT( EV_BarrelExplode, jkxBreakableModel::Event_ExplodeDeath )
 END_CLASS
 
@@ -40,6 +41,28 @@ void BreakableTarget( idEntity &model, const char *key, idEntity *activator ) {
 	if ( *target ) {
 		model.ActivateNamedTargets( target, model.GetName( ), activator );
 	}
+}
+
+bool SetModelUseScript( idEntity &model, float selection ) {
+	if ( gameLocal.isMultiplayer || model.GetGameTitle( ) == TITLE_UNSET ) {
+		return false;
+	}
+	// Q3_SetBehaviorSet replaces the next BSET_USE, not the running
+	// sequence. Keep it on the receiver so a save during a wait retains it.
+	if ( selection == 0 ) {
+		model.spawnArgs.Delete( "function" );
+		return true;
+	}
+	// FormatUseScriptSwitch only translates these two non-null bindings.
+	if ( model.GetGameTitle( ) != GAME_JK2 || ( selection != 1 && selection != 2 ) ) {
+		return false;
+	}
+	const char *name = selection == 1 ? "icarus_base_crystals_up" : "icarus_post_jan_busy";
+	if ( !FindTargetScript( name, model ) ) {
+		return false;
+	}
+	model.spawnArgs.Set( "function", name );
+	return true;
 }
 
 void UseModel( idEntity &model, idEntity *activator ) {
@@ -78,6 +101,13 @@ void UseModel( idEntity &model, idEntity *activator ) {
 	}
 }
 
+void BreakablePainBehavior( idEntity &model ) {
+	// SET_PAINSCRIPT NULL writes an explicit empty callback even on a
+	// non-actor. Do not recover the original map binding after a clear.
+	const char *key = model.spawnArgs.FindKey( "actor_pain_function" ) ? "actor_pain_function" : "pain_function";
+	BreakableBehavior( model, key );
+}
+
 bool ModelPain( idEntity &model ) {
 	if ( model.health <= 0 ) {
 		return false;
@@ -87,7 +117,7 @@ bool ModelPain( idEntity &model ) {
 	activator.SetSpawnId( model.spawnArgs.GetInt( "model_activator" ) );
 	BreakableTarget( model, "paintarget", activator.GetEntity( ) );
 	if ( self.GetEntity( ) && model.health > 0 ) {
-		BreakableBehavior( model, "pain_function" );
+		BreakablePainBehavior( model );
 	}
 	return true;
 }
@@ -297,6 +327,10 @@ void jkxBreakableModel::Killed( idEntity *inflictor, idEntity *attacker, int dam
 	} else {
 		jkx::ModelDie( *this, attacker );
 	}
+}
+
+void jkxBreakableModel::Event_SetUseScript( float selection ) {
+	idThread::ReturnInt( jkx::SetModelUseScript( *this, selection ) );
 }
 
 void jkxBreakableModel::Event_Activate( idEntity *activator ) {

@@ -4062,3 +4062,11 @@ Outcast 85f5846 CODE/game/g_misc.cpp:1687 and Academy d71d53e code/game/g_misc.c
 Academy codemp/game/g_misc.c:2398 and OpenJK:2776 omit WP_Explode. Each lethal saber hit releases the receiver and fires the target once. The server keeps the lock damageable. Clients receive the linked and intact bits and the native transform. Outcast MP has no maglock spawn path. See [Academy blade contacts](jkx-saber-source-inventory.md#w8-academy-arena-maglock-contact).
 
 Release compilation and existing combat policy, saber sweep and BSP fixtures passed. W9 still needs the two-lock Pit check in tools/tests/saber_contact_runtime.py with remaining counts 10, 8, 6, 8, 6 across save and reload. Check the Academy SP splash attacker with supplied assets and compare server and client hit acceptance on a depleted Academy MP lock. Neither stock Academy campaign nor arena content supplies a lock for these tests.
+
+### W8 breakable callback state
+
+Q3_SetBehaviorSet in Outcast 85f5846 and Academy d71d53e replaces the next behavior on the receiving entity. The original and OpenJK g_breakable.cpp pain handlers call the pain target before the behavior. Model death runs the death behavior only when the damaged model survives. Outcast MP has no corresponding prop. OpenJK d86457e3 introduced the Academy MP hull without campaign callbacks.
+
+[SetModelUseScript](../../src/game/jkx/sp/entity/BreakableModel.cpp "SetModelUseScript") handles clears for both campaign titles on ordinary models, thrown models and brushes. The two existing Outcast selectors require a resolved program. [BreakablePainBehavior](../../src/game/jkx/sp/entity/BreakableModel.cpp "BreakablePainBehavior") honors an explicitly cleared pain binding. Entity spawn arguments already persist across saves. The separate converter step must still supply authored callbacks.
+
+Release compilation passed. At W9 run tools/tests/saber_contact_runtime.py with --prop-callbacks. The isolated Pit probe uses both actor titles and checks pain, use, then wreck death without repeated use or pain after reload.

@@ -8,6 +8,7 @@ static const idEventDef EV_BreakableBrushDie( "<breakableBrushDie>", "E" );
 
 CLASS_DECLARATION( idEntity, jkxBreakableBrush )
 EVENT( EV_Activate, jkxBreakableBrush::Event_Use )
+EVENT( EV_SetUseScript, jkxBreakableBrush::Event_SetUseScript )
 EVENT( EV_BreakableBrushDie, jkxBreakableBrush::Event_DieGo )
 END_CLASS
 
@@ -75,7 +76,7 @@ bool jkxBreakableBrush::Pain( idEntity *inflictor, idEntity *attacker, int damag
 	if ( !self.GetEntity( ) ) {
 		return true;
 	}
-	jkx::BreakableBehavior( *this, "pain_function" );
+	jkx::BreakablePainBehavior( *this );
 	if ( !self.GetEntity( ) ) {
 		return true;
 	}
@@ -91,6 +92,10 @@ bool jkxBreakableBrush::Pain( idEntity *inflictor, idEntity *attacker, int damag
 	}
 	spawnArgs.SetInt( "painDebounceTime", jkx::BreakableBrushDebounce( gameLocal.time, spawnArgs.GetFloat( "wait" ) ) );
 	return true;
+}
+
+void jkxBreakableBrush::Event_SetUseScript( float selection ) {
+	idThread::ReturnInt( jkx::SetModelUseScript( *this, selection ) );
 }
 
 void jkxBreakableBrush::Event_Use( idEntity *activator ) {

@@ -10,6 +10,7 @@
 
 CLASS_DECLARATION( idMoveable, jkxThrownModel )
 EVENT( EV_Activate, jkxThrownModel::Event_Activate )
+EVENT( EV_SetUseScript, jkxThrownModel::Event_SetUseScript )
 END_CLASS
 
 namespace jkx {
@@ -111,6 +112,10 @@ void jkxThrownModel::Spawn( ) {
 		Hide( );
 		physicsObj.SetClipMask( 0 );
 	}
+}
+
+void jkxThrownModel::Event_SetUseScript( float selection ) {
+	idThread::ReturnInt( jkx::SetModelUseScript( *this, selection ) );
 }
 
 void jkxThrownModel::Event_Activate( idEntity *activator ) {
