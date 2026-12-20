@@ -12,6 +12,7 @@ Worldspawn class.  Each map has one worldspawn which handles global spawnargs.
 #include "awakening/MissionScripts.h"
 #include "jkx/mp/ShaderRemap.inl"
 #include "jkx/entity/Weather.h"
+#include "jkx/entity/CinematicMusic.h"
 #include "jkx/jk3sp/entity/Storm.h"
 #include "jkx/jk3sp/entity/Breath.h"
 
@@ -53,6 +54,7 @@ void idWorldspawn::Spawn( void ) {
 	}
 	// Converted campaign scripts have no network entry point.
 	if ( gameLocal.isMultiplayer && gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+		jkxCinematicMusic::StartLevelMusic( );
 		return;
 	}
 	Awakening_PrepareLateMission( spawnArgs );

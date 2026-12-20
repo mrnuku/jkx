@@ -8,6 +8,57 @@ CLASS_DECLARATION( idEntity, jkxCinematicMusic )
 EVENT( EV_Activate, jkxCinematicMusic::Event_Activate )
 END_CLASS
 
+static void PlayArenaMusic( const idSoundShader &sound ) {
+	if ( !gameLocal.isClient && !gameLocal.isListenServer ) {
+		return;
+	}
+	// CS_MUSIC belongs to the whole map, including duel instances whose
+	// listeners cannot hear the instance-zero world entity. The generated
+	// shader owns the intro and loop on a single local game-world channel.
+	soundSystem->PlayShaderDirectly( SOUNDWORLD_GAME, sound.GetName( ), SND_CHANNEL_AMBIENT );
+	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		gameLocal.Printf( "JKX_LEVEL_MUSIC shader=%s\n", sound.GetName( ) );
+	}
+}
+
+void jkxCinematicMusic::StartLevelMusic( ) {
+	if ( !gameLocal.world ) {
+		return;
+	}
+	idDict &world = gameLocal.world->spawnArgs;
+	// A target may already have selected a replacement at startup. Never
+	// overwrite it with the original level track on a late notification.
+	if ( !jkx::ArenaLevelMusic( gameLocal.GameVariant( ), world.FindKey( "target_music" ) != NULL ) ) {
+		return;
+	}
+	const char *shader = world.GetString( "snd_level_music" );
+	if ( !*shader ) {
+		return;
+	}
+	const idSoundShader *sound = declManager->FindSound( shader, false );
+	if ( !sound ) {
+		gameLocal.Warning( "JKX level music has no sound shader '%s'", shader );
+		return;
+	}
+	// The dedicated server also needs the baseline for repeated uses.
+	world.Set( "target_music", world.GetString( "music", shader ) );
+	world.Set( "target_music_shader", sound->GetName( ) );
+	PlayArenaMusic( *sound );
+}
+
+void jkxCinematicMusic::ResumeLevelMusic( ) {
+	// Restarting another tournament arena stops the host's game sound
+	// world but keeps worldspawn and its current music selection alive.
+	if ( !gameLocal.world || !gameLocal.isListenServer || !jkx::ArenaLevelMusic( gameLocal.GameVariant( ), false ) ) {
+		return;
+	}
+	const char			*shader = gameLocal.world->spawnArgs.GetString( "target_music_shader" );
+	const idSoundShader *sound	= *shader ? declManager->FindSound( shader, false ) : NULL;
+	if ( sound ) {
+		PlayArenaMusic( *sound );
+	}
+}
+
 void jkxCinematicMusic::Spawn( ) {
 	if ( !gameLocal.isMultiplayer && TargetExcludedOnSkill( spawnArgs ) ) {
 		PostEventMS( &EV_Remove, 0 );
@@ -70,7 +121,9 @@ bool jkxCinematicMusic::SelectMusic( ) {
 			const bool restart = !spawnArgs.FindKey( "music" ) &&
 								 !idStr::Icmp( spawnArgs.GetString( "source_targetname" ), "restart_music02" );
 			score->SetCinematicCue( shader, restart );
-		} else if ( !gameLocal.isMultiplayer || gameLocal.isClient || gameLocal.isListenServer ) {
+		} else if ( gameLocal.isMultiplayer ) {
+			PlayArenaMusic( *sound );
+		} else {
 			// A single world channel replaces the previous target even when
 			// the activating entity goes away. The shader owns leadin + loop.
 			gameLocal.world->StartSoundShader( sound, SND_CHANNEL_AMBIENT,
@@ -81,6 +134,7 @@ bool jkxCinematicMusic::SelectMusic( ) {
 	world.Set( "target_music", music );
 	if ( gameLocal.isMultiplayer ) {
 		world.SetInt( "target_music_source", gameLocal.GetSpawnId( this ) );
+		world.Set( "target_music_shader", shader );
 	}
 	return true;
 }

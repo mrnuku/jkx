@@ -2653,6 +2653,31 @@ bool ReadPlacedTransform( const entityView_t &entities, int index, mapScriptRunn
 	return !academyStatic || entities.Scalar( index, "zoffset", runner.placedCullOffset, found );
 }
 
+static bool WriteLevelMusic( mapWriter_t &out, const mapSettings_t &settings, int modelIndex ) {
+	if ( modelIndex != 0 || !settings.entities ||
+		 !( settings.multiplayerArena || settings.jk2Campaign || settings.jk2TavionDuel || settings.academyScene ) ) {
+		return true;
+	}
+	if ( !WriteTargetString( out, *settings.entities, 0, "music", "music" ) ) {
+		return false;
+	}
+	// Keep CS_MUSIC for equality comparisons. The resolved shader belongs
+	// to score startup, never to the world's automatic s_shader emitter.
+	for ( int i = 0; settings.volumeCues && i < settings.volumeCues->Num( ); ++i ) {
+		const mapVolumeCue_t &cue = ( *settings.volumeCues )[ i ];
+		if ( cue.sourceEntity == 0 &&
+			 ( !idStr::Icmp( cue.key, "snd_level_music" ) || !idStr::Icmp( cue.key, "music_dynamic" ) ||
+			   !idStr::Icmp( cue.key, "music_profile" ) ) ) {
+			out.Text( "\"" );
+			out.Text( cue.key );
+			out.Text( "\" \"" );
+			out.Text( cue.shader );
+			out.Text( "\"\n" );
+		}
+	}
+	return true;
+}
+
 static bool WriteDistanceCull( mapWriter_t &out, const mapSettings_t &settings, int modelIndex ) {
 	// The same map key is parsed as an integer sight limit input in SP
 	// and as a floating-point snapshot distance in MP. Keep its spelling.
@@ -2797,7 +2822,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		}
 		out.Text( settings.academyScene ? "\"title\" \"jk3\"\n\"player\" \"player_jaden\"\n" : "\"title\" \"jk2\"\n" );
 	}
-	if ( !WriteDistanceCull( out, settings, modelIndex ) ) {
+	if ( !WriteDistanceCull( out, settings, modelIndex ) || !WriteLevelMusic( out, settings, modelIndex ) ) {
 		report.error = MAP_BAD_INPUT;
 		return false;
 	}

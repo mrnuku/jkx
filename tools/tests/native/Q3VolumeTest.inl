@@ -120,6 +120,10 @@ static bool WeatherKey( const char *map, int index, const char *suffix, const ch
 }
 
 static void TestWeather( const char *map, int first, bool academy, bool mp ) {
+	Check( SwitchKey( map, "\"music\" \"music/test.mp3\"" ) &&
+			   SwitchKey( map, "\"snd_level_music\" \"sound/fixture/score\"" ) &&
+			   !SwitchKey( map, "\"s_shader\" \"sound/fixture/score\"" ),
+		   "missing or auto-starting world music" );
 	Check( SwitchKey( map, "\"distanceCull\" \"1025.75\"" ) == academy,
 		   "distanceCull crossed titles or lost its fractional MP value" );
 	Check( SwitchKey( map, "\"breath\" \"3\"" ) == ( academy && !mp ) &&
@@ -301,7 +305,8 @@ static void TestMapVolumes( fixture_t &fixture ) {
 	TestStaticModelPose( fixture );
 	TestAsteroidField( fixture );
 	const char source[] =
-		"{ classname worldspawn distancecull 1025.75 breath 3 clearstats 0 ls_12r az ls_12g za ls_12b mm ls_0r az "
+		"{ classname worldspawn music music/test.mp3 distancecull 1025.75 breath 3 clearstats 0 ls_12r az ls_12g za "
+		"ls_12b mm ls_0r az "
 		"ls_32r za }\n"
 		"{ classname trigger_hurt model *1 targetname c_hurt wait 1 dmg 3 }\n"
 		"{ classname trigger_hurt model *2 targetname gen_hurt spawnflags 2 wait 0.5 dmg 25 }\n"
@@ -514,6 +519,8 @@ static void TestMapVolumes( fixture_t &fixture ) {
 			memcpy( receivers[ 3 ].targetName, "scout", sizeof( "scout" ) );
 			settings.scriptRunnerCount = 4;
 		}
+		const mapVolumeCue_t level = { 0, "snd_level_music", "sound/fixture/score" };
+		cues.Append( level );
 		const mapVolumeCue_t noise = { 28, "snd_noise", "sound/test" };
 		cues.Append( noise );
 		const char *alias = SpeakerVoice( "*death3.wav", academy );
