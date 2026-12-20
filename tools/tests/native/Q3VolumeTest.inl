@@ -535,6 +535,38 @@ static void TestMapVolumes( fixture_t &fixture ) {
 				   !SpeakerVoice( "*Death3.wav", academy ) && ( SpeakerVoice( "*jump1", academy ) != NULL ) == academy,
 			   "custom speaker variant matching" );
 		if ( mp ) {
+			const char *const groups[] = { "anger", "victory", "taunt", "deflect", "gloat" };
+			char			  token[ 64 ];
+			char			  expected[ 64 ];
+			for ( const char *group : groups ) {
+				for ( int i = 1; i <= 3; ++i ) {
+					snprintf( token, sizeof( token ), "*%s%d.wav", group, i );
+					snprintf( expected, sizeof( expected ), "snd_duel_%s%d", group, i );
+					const char *voice = SpeakerVoice( token, academy );
+					Check( academy ? voice && !strcmp( voice, expected ) : !voice, "duel speaker token" );
+				}
+			}
+			const char *const team[] = { "att_attack",	  "att_primary", "att_second",	 "def_guns",	"def_position",
+										 "def_primary",	  "def_second",	 "reply_coming", "reply_go",	"reply_no",
+										 "reply_stay",	  "reply_yes",	 "req_assist",	 "req_demo",	"req_hvy",
+										 "req_medic",	  "req_sup",	 "req_tech",	 "spot_air",	"spot_defenses",
+										 "spot_emplaced", "spot_sniper", "spot_troops",	 "tac_cover",	"tac_fallback",
+										 "tac_follow",	  "tac_hold",	 "tac_split",	 "tac_together" };
+			for ( int i = 0; i < 29; ++i ) {
+				const char *leaf = TeamSpeakerToken( i );
+				Check( leaf && !strcmp( leaf, team[ i ] ), "team speaker registration order" );
+				snprintf( token, sizeof( token ), "*%s.mp3", team[ i ] );
+				snprintf( expected, sizeof( expected ), "snd_team_%s", team[ i ] );
+				const char *voice = SpeakerVoice( token, academy );
+				Check( academy ? voice && !strcmp( voice, expected ) : !voice, "team speaker token" );
+			}
+			Check( !TeamSpeakerToken( -1 ) && !TeamSpeakerToken( 29 ) && !SpeakerVoice( "*taunt4.wav", academy ) &&
+					   !SpeakerVoice( "*Att_attack.wav", academy ) && !SpeakerVoice( "*req_tech2.wav", academy ) &&
+					   ( SpeakerVoice( "*taunt1", academy ) != NULL ) == academy &&
+					   ( SpeakerVoice( "*req_medic.other.wav", academy ) != NULL ) == academy,
+				   "speaker bounds, case or extension handling" );
+		}
+		if ( mp ) {
 			mapVolumeCue_t voice = { 32, "speaker_voice", { } };
 			memcpy( voice.shader, alias, strlen( alias ) + 1 );
 			cues.Append( voice );

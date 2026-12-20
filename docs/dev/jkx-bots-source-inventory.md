@@ -872,3 +872,7 @@ OnSpawn clears tactical and route state for a fresh life. The Q4 manager owns sl
 ### Reconnecting human slot
 
 On the isolated Outcast loopback, JKX_BOT_FORGET reported slot 2 before the human rejoined. The rejoined player returned to 100 health, no active Speed and 100 energy. A separate native fixture checked that unrelated rivalries survived.
+
+### W8 Academy multiplayer voices
+
+The native roster exporter now publishes a separate team sound declaration. Staging verifies all 29 calls per voice and checks that every referenced sample is present. See [speaker coverage and pending live checks](jkx-world-source-inventory.md#w8-academy-speaker-voice-banks).

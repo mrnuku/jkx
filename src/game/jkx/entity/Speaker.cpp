@@ -52,6 +52,23 @@ void jkxSpeaker::Restore( idRestoreGame *savefile ) {
 
 const idSoundShader *jkxSpeaker::Noise( int index, const idEntity *actor ) const {
 	const char *voice  = spawnArgs.GetString( "speaker_voice" );
+	const bool	duelBank = !idStr::Cmpn( voice, "snd_duel_", 9 );
+	if ( duelBank || !idStr::Cmpn( voice, "snd_team_", 9 ) ) {
+		if ( !jkx::SpeakerVoiceBank( GetGameTitle( ) == jkx::GAME_JK3 && gameLocal.isMultiplayer,
+									 actor && actor->IsType( idPlayer::Type ), duelBank,
+									 gameLocal.gameType == GAME_DUEL, gameLocal.IsTeamGame( ) ) ) {
+			return NULL;
+		}
+		// A roster change can leave optional keys from the previous model
+		// in spawnArgs. Resolve against the active voice directory instead.
+		idStr sample = actor->spawnArgs.GetString( "snd_death" );
+		if ( sample.Last( '/' ) <= 0 || !voice[ 9 ] ) {
+			return NULL;
+		}
+		sample.StripFilename( );
+		sample.AppendPath( voice + 9 );
+		return declManager->FindSound( sample, false );
+	}
 	const char *sample = voice[ 0 ] && actor
 							 ? actor->spawnArgs.GetString( voice )
 							 : spawnArgs.GetString( index > 0 ? va( "snd_noise%d", index ) : "snd_noise" );

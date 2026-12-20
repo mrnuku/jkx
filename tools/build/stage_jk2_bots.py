@@ -150,6 +150,21 @@ def main():
                 if ("jk3mp/voice/Kyle_Katarn", f"{bank_name}{index}") not in slots:
                     raise ValueError(f"Missing Kyle Duel voice {bank_name}{index}")
         print(f"Verified {len(slots)} numbered Duel cues across {len({s for s, _ in slots})} voices")
+        team_sounds = Path("jkx/sound/jk3mp_team.sndshd")
+        team = generated(team_sounds).read_text(encoding="ascii")
+        calls = re.findall(r'^"(jk3mp/voice/\w+)/(\w+)"\n\{\n[^{}]+?\n(sound/jk3/mpbot/[\w/.-]+\.wav)\n\}', team, re.M)
+        profiles = set(re.findall(r'"snd_death" "(jk3mp/voice/\w+)/death"', definitions + declarations))
+        tokens = {cue for _, cue, _ in calls}
+        if (len(profiles) != count + len({family for family, _, _ in bindings}) or len(tokens) != 29 or
+                len(calls) != team.count('"jk3mp/voice/') or len(calls) != 29 * len(profiles) or
+                {(speaker, cue) for speaker, cue, _ in calls} != {(s, t) for s in profiles for t in tokens}):
+            raise ValueError("Incomplete or duplicate Academy team voice bank")
+        for speaker, cue, sample in calls:
+            if ".." in Path(sample).parts or Path(sample).stem != cue or generated(Path("jkx") / sample).stat().st_size <= 44:
+                raise ValueError(f"Unbound Academy team voice {speaker}/{cue}")
+        print(f"Verified {len(calls)} team cues across {len(profiles)} voices")
+        files.add(team_sounds)
+        shaders += team
         shaders += duel
         files.add(duel_sounds)
         shaders += generated(player_sounds).read_text(encoding="ascii")

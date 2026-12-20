@@ -27108,7 +27108,7 @@ static bool ExportBotBody( const char *base, const idDict &entry, idStr &definit
 // Outcast CG_LoadClientInfo: resolve the model's voice directory and
 // fall back per cue, so one missing pain sample does not replace a voice.
 static bool ExportBotVoice( assetSet_t &assets, const idDict &entry, idStr &defs, idStr &shaders, idStrList &samples,
-							idStr &duelSounds ) {
+							idStr &duelSounds, idStr &teamSounds ) {
 	idStr model = entry.GetString( "model" );
 	model.ToLower( );
 	const int slash = model.Find( '/' );
@@ -27121,6 +27121,7 @@ static bool ExportBotVoice( assetSet_t &assets, const idDict &entry, idStr &defs
 	idStr			 directory = idStr( "chars/" ) + model + "/misc";
 	idStr			 cfg	   = idStr( "models/players/" ) + model + "/sounds.cfg";
 	assetReference_t source;
+	idStr			 alternate;
 	bool			 female = false;
 	if ( outputNamespace.academy && !assets.Find( cfg, source ) ) {
 		cfg = idStr( "models/players/" ) + model + "/sounds_default.cfg";
@@ -27138,6 +27139,10 @@ static bool ExportBotVoice( assetSet_t &assets, const idDict &entry, idStr &defs
 		}
 		directory = outputNamespace.academy ? idStr( "chars/" ) + path + "/misc" : idStr( path );
 		directory.ToLower( );
+		if ( outputNamespace.academy ) {
+			alternate = path;
+			alternate.ToLower( );
+		}
 		female = gender.Icmp( "f" ) == 0;
 	}
 	const char *fallback = female ? "chars/mp_generic_female/misc" : "chars/mp_generic_male/misc";
@@ -27169,7 +27174,17 @@ static bool ExportBotVoice( assetSet_t &assets, const idDict &entry, idStr &defs
 								  { "gloat", "gloat", 3, true } };
 	const char *name = entry.GetString( "id" );
 	defs += va( "entityDef \"voice_player_bot_%s%s\" {\n", outputNamespace.academy ? "jk3_" : "", name );
-	for ( const cue_t &cue : cues ) {
+	// CG_LoadClientInfo selects team calls from the character before
+	// falling back to the gender-specific generic bank. Publish both
+	// mode banks here so changing modes never requires a map conversion.
+	const int commonCount = int( sizeof( cues ) / sizeof( cues[ 0 ] ) );
+	for ( int slot = 0;; ++slot ) {
+		const bool	team  = slot >= commonCount;
+		const char *token = team && outputNamespace.academy ? TeamSpeakerToken( slot - commonCount ) : NULL;
+		if ( team && !token ) {
+			break;
+		}
+		const cue_t cue = team ? cue_t{ token, token, 1 } : cues[ slot ];
 		if ( cue.duel && !outputNamespace.academy ) {
 			continue;
 		}
@@ -27179,9 +27194,13 @@ static bool ExportBotVoice( assetSet_t &assets, const idDict &entry, idStr &defs
 			if ( cue.count > 1 ) {
 				leaf += va( "%d", i );
 			}
-			const char *paths[] = { directory.c_str( ), fallback };
+			const char *paths[] = { directory.c_str( ), team && !alternate.IsEmpty( ) ? alternate.c_str( ) : NULL,
+									fallback };
 			bool		found	= false;
 			for ( const char *path : paths ) {
+				if ( !path ) {
+					continue;
+				}
 				const idStr member = idStr( "sound/" ) + path + "/" + leaf;
 				if ( !assets.Find( member + ".wav", source ) && !assets.Find( member + ".mp3", source ) ) {
 					continue;
@@ -27202,16 +27221,21 @@ static bool ExportBotVoice( assetSet_t &assets, const idDict &entry, idStr &defs
 					defs += va( "\"snd_%s\" \"%s\"\n", leaf.c_str( ), single.c_str( ) );
 					shaders += "\"" + single + "\"\n{\nminDistance 80\nmaxDistance 1200\nvolumeDb 0\n" + wave + "\n}\n";
 				}
-				if ( cue.duel ) {
+				if ( cue.duel || team ) {
 					// Keep an absent numbered slot absent. EV_TAUNT retries
 					// a different family before using the plain taunt.
-					duelSounds += va( "\"%smp/voice/%s/%s\"\n{\nminDistance 80\nmaxDistance 1200\nvolumeDb 0\n%s\n}\n",
-									  outputNamespace.assets, name, leaf.c_str( ), wave.c_str( ) );
+					idStr &bank = team ? teamSounds : duelSounds;
+					bank += va( "\"%smp/voice/%s/%s\"\n{\nminDistance 80\nmaxDistance 1200\nvolumeDb 0\n%s\n}\n",
+								outputNamespace.assets, name, leaf.c_str( ), wave.c_str( ) );
 				} else {
 					waves += wave + "\n";
 				}
 				found = true;
 				break;
+			}
+			if ( !found && team ) {
+				common->Warning( "jkxQ3Convert: missing team voice %s/%s", name, leaf.c_str( ) );
+				return false;
 			}
 			if ( !found && !cue.duel ) {
 				common->Printf( "jkxQ3Convert: absent player cue %s/%s\n", name, leaf.c_str( ) );
@@ -27230,7 +27254,7 @@ static bool ExportBotVoice( assetSet_t &assets, const idDict &entry, idStr &defs
 // The Academy player menu scans skins with matching icons. Players may
 // choose families and alternate skins which have no bot personality.
 static bool ExportPlayerAppearances( const char *base, assetSet_t &assets, idStrList &models, idStrList &samples,
-									 idStrList &owned, idStr &duelSounds ) {
+									 idStrList &owned, idStr &duelSounds, idStr &teamSounds ) {
 	idList<assetReference_t> files;
 	if ( !assets.List( "models/players", ".skin", files, bspSettings_t( ), true ) ) {
 		return false;
@@ -27278,7 +27302,7 @@ static bool ExportPlayerAppearances( const char *base, assetSet_t &assets, idStr
 		const idStr declaration = ( modular ? model : stem ) + "_model";
 		mappings += va( "\"%s/%s\" \"%s\"\n", model.c_str( ), part.c_str( ), declaration.c_str( ) );
 		if ( speakers.FindIndex( model ) < 0 ) {
-			if ( !ExportBotVoice( assets, entry, voices, shaders, samples, duelSounds ) ) {
+			if ( !ExportBotVoice( assets, entry, voices, shaders, samples, duelSounds, teamSounds ) ) {
 				return false;
 			}
 			speakers.Append( model );
@@ -27308,6 +27332,7 @@ static bool ExportBotRoster( const char *base ) {
 	idStr	  shaders;
 	idStrList samples;
 	idStr		duelSounds;
+	idStr		teamSounds;
 	while ( lexer.CheckTokenString( "{" ) ) {
 		idDict entry;
 		while ( !lexer.CheckTokenString( "}" ) ) {
@@ -27336,7 +27361,7 @@ static bool ExportBotRoster( const char *base ) {
 		roster += va( "\"bot%d\" \"%s\"\n", names.Num( ), name.c_str( ) );
 		names.Append( id );
 		if ( !ExportBotBody( base, entry, bodies, models ) ||
-			 !ExportBotVoice( assets, entry, voices, shaders, samples, duelSounds ) ) {
+			 !ExportBotVoice( assets, entry, voices, shaders, samples, duelSounds, teamSounds ) ) {
 			return false;
 		}
 		if ( !ExportBotBody( base, entry, teamBodies, models, "red" ) ||
@@ -27367,7 +27392,8 @@ static bool ExportBotRoster( const char *base ) {
 	roster += definitions;
 	idStrList owned;
 	if ( !names.Num( ) || lexer.HadError( ) ||
-		 ( academy && !ExportPlayerAppearances( base, assets, models, samples, owned, duelSounds ) ) ||
+		 ( academy && !ExportPlayerAppearances( base, assets, models, samples, owned, duelSounds, teamSounds ) ) ||
+		 ( !teamSounds.IsEmpty( ) && !PublishArenaDecl( "sound/" + prefix + "_team.sndshd", teamSounds, owned ) ) ||
 		 ( !duelSounds.IsEmpty( ) && !PublishArenaDecl( "sound/" + prefix + "_duel.sndshd", duelSounds, owned ) ) ||
 		 !PublishArenaDecl( idStr( "sound/" ) + prefix + "_voices.sndshd", shaders, owned ) ||
 		 !PublishArenaDecl( idStr( "def/" ) + prefix + "_voices.def", voices, owned ) ||
