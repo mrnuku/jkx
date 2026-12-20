@@ -3222,6 +3222,19 @@ static bool CheckAcademyTaunts( ) {
 
 #include "src/game/jkx/entity/TargetActions.h"
 
+static_assert( jkx::TargetGiveVisible( false, true, true ) );
+static_assert( !jkx::TargetGiveVisible( true, true, false ) );
+static_assert( !jkx::TargetGiveVisible( true, false, true ) );
+static_assert( jkx::TargetGiveVisible( true, false, false ) );
+static_assert( jkx::TargetGivePlayerSP( jkx::GAME_JK2, 128, false, 0, false, false ) );
+static_assert( !jkx::TargetGivePlayerSP( jkx::GAME_JK3, 128, false, 0, false, false ) );
+static_assert( jkx::TargetGivePlayerSP( jkx::GAME_JK3, 128, true, 0, false, false ) );
+static_assert( !jkx::TargetGivePlayerSP( jkx::GAME_JK3, 4, true, 0, false, false ) );
+static_assert( !jkx::TargetGivePlayerSP( jkx::GAME_JK2, 4, true, 0, false, false ) );
+static_assert( !jkx::TargetGivePlayerSP( jkx::GAME_JK2, 0, true, 1, false, false ) );
+static_assert( !jkx::TargetGivePlayerSP( jkx::GAME_JK3, 0, true, 0, true, false ) );
+static_assert( !jkx::TargetGivePlayerSP( jkx::GAME_JK3, 0, true, 0, false, true ) );
+
 static_assert( jkx::TargetScore( 0 ) == 1 && jkx::TargetScore( -9 ) == -9 );
 static_assert( jkx::TargetKill( true, 3 ) == jkx::targetKill_t::TELEFRAG );
 static_assert( jkx::TargetKill( false, 3 ) == jkx::targetKill_t::FALL );

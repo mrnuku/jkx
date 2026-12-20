@@ -108,7 +108,18 @@ def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars
         # 50 ms rearm completes before the next 112 ms server attempt.
         result += ('{\n"classname" "world_usable"\n"name" "use_panel"\n"model" "use_panel"\n'
                    '"origin" "0 0 0"\n"source_classname" "func_usable"\n"source_spawnflags" "72"\n'
+                   '"source_target" "panel_use"\n'
                    '"solid" "1"\n"wait" "0.05"\n' + practice_wall(y - 30, x, z, 1, transpose=True) + '}\n')
+        # Source order matters. Each use attempts a grant before releasing the
+        # named pickup. Only Academy consumes a wait=-1 MP relay after one use.
+        result += ('{\n"classname" "world_target"\n"name" "panel_give"\n"source_classname" "target_give"\n'
+                   '"source_targetname" "panel_use"\n"source_target" "panel_stock"\n}\n'
+                   '{\n"classname" "world_target"\n"name" "panel_release"\n"source_classname" "target_relay"\n'
+                   '"source_targetname" "panel_use"\n"source_target" "panel_stock"\n"wait" "-1"\n}\n'
+                   '{\n"classname" "arena_pickup"\n"name" "panel_shield"\n"source_targetname" "panel_stock"\n'
+                   '"arena_item" "item_shield_lrg_instant"\n"count" "1"\n"model" "models/map_objects/mp/psd.lwo"\n'
+                   '"triggerFirst" "1"\n"start_off" "1"\n"spawnflags" "1"\n'
+                   f'"origin" "{x+96:g} {y:g} {z+32:g}"\n' + '}\n')
     # Face both other corners regardless of the native spawn draw.
     starts = [(0, -48, 120), (0, 48, 240), (-80, 0, 0)] if fanout else [(0, -48, 90), (0, 48, 270)]
     if sentry:
@@ -4141,6 +4152,12 @@ def run(args):
             valid = [int(value) for value in re.findall(r"JKX_USE slot=0 time=\d+ target=\d+ valid=([01])", authority)]
             if valid != [int(args.use_brush)] * 8:
                 raise RuntimeError(f"Incorrect acceptance for use brush={args.use_brush}: {valid}")
+            if args.use_brush:
+                grants = [int(value) for value in re.findall(
+                    r"JKX_PICKUP slot=0 item=item_shield_lrg_instant .*? time=(\d+)", authority)]
+                expected_grants = times[1:2] if args.academy_contact else times[1:]
+                if grants != expected_grants:
+                    raise RuntimeError(f"Incorrect hidden/released target_give grants: {grants}, expected {expected_grants}")
             holds = re.findall(r"JKX_USE_HOLD slot=0 life=\d+ time=(\d+) until=(\d+) console=0", authority)
             lengths = [int(end) - int(begin) for begin, end in holds]
             academy_use = args.academy_contact and args.use_brush

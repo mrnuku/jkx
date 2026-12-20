@@ -3,6 +3,21 @@
 #include "../GameVariant.h"
 
 namespace jkx {
+// Use_Target_Give supplies a touch even for an item that has not been linked.
+// Only the MP Touch_Item implementations reject EF_NODRAW and placeholders.
+constexpr bool TargetGiveVisible( bool multiplayer, bool hidden, bool placeholder ) {
+	return !multiplayer || ( !hidden && !placeholder );
+}
+
+constexpr bool TargetGivePlayerSP( gameTitle_t title, int flags, bool use, int movementTime, bool held,
+								   bool knockedDown ) {
+	// Outcast ITMSF_MONSTER and Academy ITMSF_ALLOWNPC both reject the player.
+	if ( movementTime > 0 || held || knockedDown || ( flags & 4 ) ) {
+		return false;
+	}
+	return title != GAME_JK3 || !( flags & 128 ) || use;
+}
+
 enum class targetKill_t {
 	UNKNOWN,
 	FALL,
