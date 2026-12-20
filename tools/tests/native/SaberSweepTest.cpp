@@ -323,6 +323,27 @@ static_assert( !jkx::PlayerPainLock( true, false, 10, true ) && !jkx::PlayerPain
 static_assert( jkx::PlayerPainTier( 24 ) == 0 && jkx::PlayerPainTier( 25 ) == 1 && jkx::PlayerPainTier( 50 ) == 2 &&
 			   jkx::PlayerPainTier( 75 ) == 3 );
 #include "PainPoseTest.inl"
+#include "DeathPoseTest.inl"
+#include "../../../src/game/jkx/sp/Ragdoll.h"
+static_assert( !jkx::RagDollEligibleJK3( 0, 0, 100, false ) && !jkx::RagDollEligibleJK3( 2, -1, 100, false ) );
+static_assert( !jkx::RagDollEligibleJK3( 1, 100, 100, false ) && jkx::RagDollEligibleJK3( 1, 100, 101, false ) );
+static_assert( !jkx::RagDollEligibleJK3( 2, 0, 101, true ) && !jkx::RagDollImmediateJK3( 1, true, 400.0f ) );
+static_assert( jkx::RagDollImmediateJK3( 1, true, 401.0f ) && !jkx::RagDollImmediateJK3( 1, false, 401.0f ) );
+static_assert( jkx::RagDollImmediateJK3( 2, false, 0.0f ) );
+#include "../../../src/game/jkx/mp/Dismemberment.h"
+static_assert( !jkx::DismemberMP( true, 0, 0, 100 ) && !jkx::DismemberMP( true, 75, 76, 100 ) );
+static_assert( !jkx::DismemberMP( false, 100, 100, 19 ) && jkx::DismemberMP( false, 100, 100, 20 ) );
+static_assert( !jkx::DismemberMP( true, 75, 75, 4 ) && jkx::DismemberMP( true, 75, 75, 5 ) );
+static_assert( !jkx::ShowLimbMP( 0, jkx::HL_LEG_RT ) && jkx::ShowLimbMP( 1, jkx::HL_LEG_RT ) );
+static_assert( !jkx::ShowLimbMP( 1, jkx::HL_HEAD ) && !jkx::ShowLimbMP( 1, jkx::HL_WAIST ) );
+static_assert( jkx::ShowLimbMP( 2, jkx::HL_HEAD ) && jkx::ShowLimbMP( 2, jkx::HL_WAIST ) );
+static_assert( jkx::LimbLocationMP( false, jkx::HL_FOOT_LT, -48, -1 ) == jkx::HL_WAIST );
+static_assert( jkx::LimbLocationMP( true, jkx::HL_FOOT_LT, -48, -1 ) == jkx::HL_LEG_LT );
+static_assert( jkx::LimbLocationMP( true, jkx::HL_HAND_RT, 0, 0 ) == jkx::HL_HAND_RT );
+static_assert( jkx::LimbLocationMP( false, jkx::HL_HAND_RT, 0, 0 ) == jkx::HL_ARM_RT );
+static_assert( jkx::LimbLocationMP( true, jkx::HL_HEAD, 2, 0.6f ) == jkx::HL_HEAD );
+static_assert( jkx::LimbLocationMP( false, jkx::HL_HEAD, 2, 0.6f ) == jkx::HL_ARM_RT );
+static_assert( jkx::HitQuadMP( -20, 0 ) == jkx::HL_LEG_RT && jkx::HitQuadMP( -19, 0 ) == jkx::HL_HEAD );
 #include "../../../src/game/jkx/sp/KnockbackPolicy.h"
 static_assert( jkx::KnockbackStrength( 60, jkx::impulseMode_t::DIRECT ) == 120 );
 static_assert( jkx::KnockbackStrength( 4, jkx::impulseMode_t::EXTRA ) == 16 );

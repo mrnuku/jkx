@@ -649,6 +649,7 @@ bool SaberTimeSlowed( ) {
 
 struct heldBlade_t {
 	bool					sweptMP;
+	bool					hasSaberMotion;
 	int						index;
 	jkxSaberMoveController *controller;
 	int						style;
@@ -1176,8 +1177,9 @@ bool SaberDamageForTrace( const heldBlade_t &sweep, contactPass_t &pass, saberTr
 			const saberBodyInterval_t &first = spans[ 0 ];
 			const idVec3			   surfacePoint = start + direction * first.surfaceDistance;
 			const hitWeight_t		   weight		= HumanoidHitWeight( target, first.surface, surfacePoint, true );
-			const bool cut = jkxSeveredLimb::CanSever( target, weight.location, surfacePoint, direction, bladeAxis,
-													   g_saberRealisticCombat.GetBool( ) );
+			const bool				   cut =
+				!gameLocal.isMultiplayer && jkxSeveredLimb::CanSever( target, weight.location, surfacePoint, direction,
+																	  bladeAxis, g_saberRealisticCombat.GetBool( ) );
 			if ( d_saberBattleLog.GetBool( ) && sweep.baseDamage > 0.0f ) {
 				if ( cut ) {
 					gameLocal.Printf( "SABER_CUT_CONTACT t=%d victim=%s loc=%d\n", gameLocal.time, victim->GetName( ),
@@ -1554,7 +1556,7 @@ void ApplySaberDamage( const heldBlade_t &sweep, const contactPass_t &pass ) {
 		}
 		jkxSeveredLimb::pose_t cutPose;
 		const int before = victim->health;
-		if ( sample.damageLocation != HL_NONE && victim->IsType( idActor::Type ) ) {
+		if ( !gameLocal.isMultiplayer && sample.damageLocation != HL_NONE && victim->IsType( idActor::Type ) ) {
 			jkxSeveredLimb::Capture( *static_cast<idActor *>( victim ), cutPose, sample.severable );
 		}
 		if ( owner->IsType( jkxJedi::Type ) ) {
@@ -1586,8 +1588,14 @@ void ApplySaberDamage( const heldBlade_t &sweep, const contactPass_t &pass ) {
 					victim->health );
 			}
 		}
+		if ( gameLocal.isMultiplayer && player && before > 0 && victim->health <= 0 ) {
+			const idVec3 motion = sweep.base - sweep.previousBase;
+			jkxSeveredLimb::CheckForDismembermentMP( *static_cast<idPlayer *>( victim ), sample.damageLocation,
+													 sample.point, before - victim->health,
+													 sweep.hasSaberMotion ? &motion : NULL );
+		}
 		const bool locationReady =
-			victim->IsType( idActor::Type ) &&
+			!gameLocal.isMultiplayer && victim->IsType( idActor::Type ) &&
 			jkxSeveredLimb::RecordLocationDamage( *static_cast<idActor *>( victim ), sample.damageLocation,
 												  before - victim->health, g_saberRealisticCombat.GetBool( ) );
 		if ( locationReady && cutPose.joints.Num( ) && victim->health <= 0 ) {
@@ -1686,6 +1694,7 @@ bool jkxSaberMoveController::SubmitThrow( idActor &actor, const idVec3 &hilt, co
 	}
 	heldBlade_t &blade	= thrownBlades.Alloc( );
 	blade.sweptMP		= false;
+	blade.hasSaberMotion = false;
 	blade.controller	= this;
 	blade.actor			= &actor;
 	blade.damageOrigin	= hilt;
@@ -2004,6 +2013,7 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 	blade.base			  = base;
 	blade.tip			  = tip;
 	blade.previousBase		   = continuous ? history.base : base;
+	blade.hasSaberMotion	   = continuous && gameLocal.time - history.time < 200;
 	blade.previousTip		   = continuous ? history.tip : tip;
 	blade.move			  = current;
 	const idAnimBlend *pose = actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO );

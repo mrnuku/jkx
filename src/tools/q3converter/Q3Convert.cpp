@@ -15604,6 +15604,24 @@ static bool WriteLimbMesh( const idStr &path, const glmView_t &mesh, const glaVi
 	return true;
 }
 
+// BG_GetRootSurfNameWithVariant tries the base surface, then a through h.
+// The corresponding cap uses the chosen variant only on its own side.
+static int LimbRoot( const idList<glmSurface_t> &surfaces, const idList<const char *> &materials, const char *root,
+					 bool variants ) {
+	for ( int suffix = -1; suffix < ( variants ? 8 : 0 ); ++suffix ) {
+		idStr candidate = root;
+		if ( suffix >= 0 ) {
+			candidate.Append( static_cast<char>( 'a' + suffix ) );
+		}
+		for ( int i = 0; i < surfaces.Num( ); ++i ) {
+			if ( materials[ i ] && !candidate.Icmp( surfaces[ i ].name ) ) {
+				return i;
+			}
+		}
+	}
+	return -1;
+}
+
 static bool ExportLimbMeshes( assetSet_t &assets, const glmView_t &mesh, const glaView_t &skeleton, const char *stem,
 							  const idList<const char *> &materials, uint64_t held, bool actorFill,
 							  idList<idStr> &owned, const idList<ravenSkinEntry_t> &skin ) {
@@ -15627,67 +15645,100 @@ static bool ExportLimbMeshes( assetSet_t &assets, const glmView_t &mesh, const g
 	const idList<unsigned char> bytes;
 	idList<idStr>				stumpMaterials;
 	stumpMaterials.SetNum( surfaces.Num( ) );
+	// A newly supported earlier cut may share its shader with a later cut.
+	// Keep the cached binding of that shader for unchanged partitions.
+	for ( int i = 0; i < surfaces.Num( ); ++i ) {
+		glmSurface_t cap = surfaces[ i ];
+		if ( idStr::FindText( cap.name, "_cap_" ) < 0 || cap.name[ 0 ] == '*' ) {
+			continue;
+		}
+		const idStr materialStem = va( "%s_skin_%d", stem, i );
+		if ( fileSystem->ReadFile( outputNamespace.Assets( "materials" ) + materialStem + ".mtr", NULL ) <= 0 ) {
+			continue;
+		}
+		cap.flags &= ~2u;
+		bool		hidden = false;
+		const char *shader =
+			outputNamespace.academy ? RavenSurfaceShader( cap, skin, &hidden, "_default" ) : cap.shader;
+		if ( !hidden && shader && idStr::Icmp( shader, "_default" ) ) {
+			exportedCaps.Set( shader, outputNamespace.Assets( "textures" ) + materialStem + "/material" );
+		}
+	}
 	for ( const limbMeshes_t &cut : humanoidCuts ) {
-		int			limb	  = -1;
+		const bool variants =
+			outputNamespace.academy && idStr::Icmp( cut.root, "head" ) && idStr::Icmp( cut.root, "torso" );
+		const int limb = LimbRoot( surfaces, materials, cut.root, variants );
+		if ( limb < 0 ) {
+			common->Printf( "jkxQ3Convert: %s has no visible %s root\n", stem, cut.root );
+			continue;
+		}
+		const int	stub	  = LimbRoot( surfaces, materials, cut.parent, variants );
 		int			caps[ 2 ] = { -1, -1 };
-		const idStr limbCap	  = va( "%s_cap_%s_off", cut.root, cut.parent );
-		const idStr bodyCap	  = va( "%s_cap_%s_off", cut.parent, cut.root );
+		const idStr limbCap	  = va( "%s_cap_%s_off", surfaces[ limb ].name, cut.parent );
+		const idStr bodyCap	  = va( "%s_cap_%s_off", stub >= 0 ? surfaces[ stub ].name : cut.parent, cut.root );
 		for ( int i = 0; i < surfaces.Num( ); ++i ) {
 			const char *name = surfaces[ i ].name;
-			if ( !idStr::Icmp( name, cut.root ) ) {
-				limb = i;
-			} else if ( !limbCap.Icmp( name ) ) {
+			if ( !limbCap.Icmp( name ) ) {
 				caps[ 0 ] = i;
 			} else if ( !bodyCap.Icmp( name ) ) {
 				caps[ 1 ] = i;
 			}
 		}
-		if ( limb < 0 || !materials[ limb ] || caps[ 0 ] < 0 || caps[ 1 ] < 0 ) {
+		if ( caps[ 0 ] < 0 && caps[ 1 ] < 0 ) {
 			common->Printf( "jkxQ3Convert: %s has no complete %s separation\n", stem, cut.root );
 			continue;
 		}
 		idStr capMaterials[ 2 ];
 		for ( int side = 0; side < 2; ++side ) {
-			glmSurface_t cap = surfaces[ caps[ side ] ];
-			// A separation makes the hidden cap visible. Academy binds its material through the skin.
-			cap.flags &= ~2u; // G2SURFACEFLAG_OFF
-			bool		hidden	  = false;
-			const char *capShader =
-				outputNamespace.academy ? RavenSurfaceShader( cap, skin, &hidden, "_default" ) : cap.shader;
-			if ( !capShader && !hidden ) {
-				common->Warning( "jkxQ3Convert: missing cap shader for %s on %s", cap.name, stem );
-				return false;
-			}
-			if ( hidden ) {
-				// A double-off cap has no skin binding. Keep the rest of the limb.
-				common->Printf( "jkxQ3Convert: %s suppresses %s through its skin\n", stem, cap.name );
-			} else if ( !idStr::Icmp( capShader, "_default" ) ) {
-				capMaterials[ side ] = capShader;
-				common->Printf( "jkxQ3Convert: %s has no skin entry for %s, using the default shader\n", stem,
-								cap.name );
-			} else if ( exportedCaps.FindKey( capShader ) ) {
-				capMaterials[ side ] = exportedCaps.GetString( capShader );
+			// MP cg_ents detaches the root independently of its two optional caps.
+			// Some retail heads have a neck stump only on the torso.
+			bool hidden = false;
+			if ( caps[ side ] < 0 ) {
+				common->Printf( "jkxQ3Convert: %s has no %s surface\n", stem,
+								side ? bodyCap.c_str( ) : limbCap.c_str( ) );
 			} else {
-				char normalized[ 512 ];
-				if ( !archiveView_t::Normalize( capShader, normalized ) ) {
+				glmSurface_t cap = surfaces[ caps[ side ] ];
+				// A separation makes the hidden cap visible. Academy binds its material through the skin.
+				cap.flags &= ~2u; // G2SURFACEFLAG_OFF
+				const char *capShader =
+					outputNamespace.academy ? RavenSurfaceShader( cap, skin, &hidden, "_default" ) : cap.shader;
+				if ( !capShader && !hidden ) {
+					common->Warning( "jkxQ3Convert: missing cap shader for %s on %s", cap.name, stem );
 					return false;
 				}
-				const idStr materialStem = va( "%s_skin_%d", stem, caps[ side ] );
-				if ( fileSystem->ReadFile( outputNamespace.Assets( "materials" ) + materialStem + ".mtr", NULL ) > 0 ) {
-					capMaterials[ side ] = outputNamespace.Assets( "textures" ) + materialStem + "/material";
+				if ( hidden ) {
+					// A double-off cap has no skin binding. Keep the rest of the limb.
+					common->Printf( "jkxQ3Convert: %s suppresses %s through its skin\n", stem, cap.name );
+				} else if ( !idStr::Icmp( capShader, "_default" ) ) {
+					capMaterials[ side ] = capShader;
+					common->Printf( "jkxQ3Convert: %s has no skin entry for %s, using the default shader\n", stem,
+									cap.name );
+				} else if ( exportedCaps.FindKey( capShader ) ) {
+					capMaterials[ side ] = exportedCaps.GetString( capShader );
 				} else {
-					const libraryDefinition_t *shader = library.Definition( library.FindModelShader( normalized ) );
-					const libraryFile_t		  *source = shader ? library.File( shader->file ) : NULL;
-					const uint64_t extra = library.MemoryBytes( ) -
-										   ( source ? source->view.MemoryBytes( ) + source->bytes.NumAllocated( ) : 0 );
-					if ( !ExportMaterial( assets, source ? source->view : implicit, source ? source->bytes : bytes,
-										  shader ? shader->shader : -1, held + extra, materialStem,
-										  capMaterials[ side ], owned, work, output, imageWork,
-										  shader ? NULL : normalized, NULL, actorFill ) ) {
+					char normalized[ 512 ];
+					if ( !archiveView_t::Normalize( capShader, normalized ) ) {
 						return false;
 					}
+					const idStr materialStem = va( "%s_skin_%d", stem, caps[ side ] );
+					if ( fileSystem->ReadFile( outputNamespace.Assets( "materials" ) + materialStem + ".mtr", NULL ) >
+						 0 ) {
+						capMaterials[ side ] = outputNamespace.Assets( "textures" ) + materialStem + "/material";
+					} else {
+						const libraryDefinition_t *shader = library.Definition( library.FindModelShader( normalized ) );
+						const libraryFile_t		  *source = shader ? library.File( shader->file ) : NULL;
+						const uint64_t			   extra =
+							library.MemoryBytes( ) -
+							( source ? source->view.MemoryBytes( ) + source->bytes.NumAllocated( ) : 0 );
+						if ( !ExportMaterial( assets, source ? source->view : implicit, source ? source->bytes : bytes,
+											  shader ? shader->shader : -1, held + extra, materialStem,
+											  capMaterials[ side ], owned, work, output, imageWork,
+											  shader ? NULL : normalized, NULL, actorFill ) ) {
+							return false;
+						}
+					}
+					exportedCaps.Set( capShader, capMaterials[ side ] );
 				}
-				exportedCaps.Set( capShader, capMaterials[ side ] );
 			}
 			idList<const char *> selected;
 			idList<int>			 nestedStumps;
@@ -15707,9 +15758,11 @@ static bool ExportLimbMeshes( assetSet_t &assets, const glmView_t &mesh, const g
 					nestedStumps.Append( i );
 				}
 			}
-			selected[ caps[ side ] ] = hidden ? NULL : capMaterials[ side ].c_str( );
-			if ( side == 1 ) {
-				stumpMaterials[ caps[ side ] ] = capMaterials[ side ];
+			if ( caps[ side ] >= 0 ) {
+				selected[ caps[ side ] ] = hidden ? NULL : capMaterials[ side ].c_str( );
+				if ( side == 1 ) {
+					stumpMaterials[ caps[ side ] ] = capMaterials[ side ];
+				}
 			}
 			const idStr path =
 				outputNamespace.Assets( "models" ) + stem + ( side ? cut.bodySuffix : cut.limbSuffix ) + ".md5mesh";
@@ -26239,6 +26292,16 @@ static bool BotPersonality( assetSet_t &assets, const char *path, idStr &decl ) 
 	return !lexer.HadError( );
 }
 
+static bool CompleteBotCuts( const idStr &root ) {
+	for ( const limbMeshes_t &cut : humanoidCuts ) {
+		if ( fileSystem->ReadFile( root + cut.limbSuffix + ".md5mesh", NULL ) <= 0 ||
+			 fileSystem->ReadFile( root + cut.bodySuffix + ".md5mesh", NULL ) <= 0 ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 // Several profiles share a body but have different equipment and voices.
 // Keep the network entity identity separate from the model declaration.
 static bool ExportBotBody( const char *base, const idDict &entry, idStr &definitions, idStrList &models,
@@ -26260,12 +26323,17 @@ static bool ExportBotBody( const char *base, const idDict &entry, idStr &definit
 	const idStr folder	= idStr( "models/players/" ) + model + "/";
 	const idStr mesh	= outputNamespace.Assets( "models" ) + stem + ".md5mesh";
 	const idStr binding = outputNamespace.Assets( "models" ) + stem + ".q3anims";
-	if ( fileSystem->ReadFile( mesh, NULL ) <= 0 ) {
+	const bool	cached	= fileSystem->ReadFile( mesh, NULL ) > 0;
+	const idStr root	= outputNamespace.Assets( "models" ) + stem;
+	// Older exports skipped separations with only one cap. Restore cached
+	// player bodies in place without replacing their animation libraries.
+	if ( !cached || !CompleteBotCuts( root ) ) {
 		idStrList	owned;
 		const idStr glm		 = folder + "model.glm";
 		const idStr material = folder + "model_" + skin + ".skin";
 		ExportSkeletal( base, glm.c_str( ), "models/players/_humanoid/_humanoid.gla", stem.c_str( ), NULL, NULL,
-						material.c_str( ), 0.0f, academy, &owned, NULL, NULL, NULL, 1, false, NULL, true );
+						material.c_str( ), 0.0f, academy, &owned, NULL, NULL, NULL, 1, false, NULL, true, false,
+						cached );
 		if ( owned.FindIndex( mesh ) < 0 ) {
 			common->Warning( "jkxQ3Convert: could not bind bot %s with %s", glm.c_str( ), material.c_str( ) );
 			return false;

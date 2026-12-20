@@ -2,6 +2,7 @@
 #include "../../Weapon.h"
 #include "../../ai/AI.h"
 #include "../gamesys/Animation.h"
+#include "../entity/SeveredLimb.h"
 #include "../gamesys/Footstep.h"
 #include "../gamesys/Idle.h"
 #include "../movement/Gait.h"
@@ -472,6 +473,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	}
 	// Raven ClientSpawn increments the spawn count so a client can distinguish a new
 	// life in the same slot. Keep that identity across the reset of command state.
+	jkxSeveredLimb::Reattach( *this );
 	const int nextLife		  = predicted.life + 1;
 	painEvent				  = { };
 	damageFeedback			  = { };
@@ -608,7 +610,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 
 int jkxMultiplayerPlayer::DeathAnimation( int pose ) const {
 	const idDeclModelDef *model = animator.ModelDef( );
-	const int			  anim	= model ? model->GetSpecificAnim( va( "BOTH_DEATH%d", pose ) ) : 0;
+	const int anim = model && jkx::DeathPoseName( pose ) ? model->GetSpecificAnim( jkx::DeathPoseName( pose ) ) : 0;
 	return jkx::NominalAnimLength( animator, anim ) > 0 ? anim : 0;
 }
 
@@ -745,6 +747,64 @@ const char *jkxMultiplayerPlayer::ArmPainJK3( int &start ) const {
 	return elapsed >= 0 && elapsed < jkx::NominalAnimLength( animator, animator.GetAnim( clip ) ) ? clip : NULL;
 }
 
+static constexpr int limbMessageSize = 4 + 1 + 6 * 4;
+static_assert( limbMessageSize <= MAX_EVENT_PARAM_SIZE );
+
+void jkxMultiplayerPlayer::WriteLimbMP( idBitMsg &msg ) const {
+	msg.WriteLong( limbEvent.life );
+	msg.WriteByte( limbEvent.region );
+	for ( int i = 0; i < 3; ++i ) {
+		msg.WriteFloat( limbPoint[ i ] );
+		msg.WriteFloat( limbVelocity[ i ] );
+	}
+}
+
+bool jkxMultiplayerPlayer::WriteInitialLimbMP( idBitMsg &msg ) const {
+	if ( spectating || health > 0 || !pfl.dead || predicted.life != limbEvent.life || !limbEvent.consumed ) {
+		return false;
+	}
+	msg.BeginWriting( );
+	msg.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
+	msg.WriteBits( gameLocal.GetSpawnId( this ), 32 );
+	msg.WriteByte( EVENT_SEVER_LIMB );
+	msg.WriteLong( gameLocal.time );
+	msg.WriteBits( limbMessageSize, idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
+	msg.WriteByteAlign( );
+	WriteLimbMP( msg );
+	return true;
+}
+
+void jkxMultiplayerPlayer::PresentLimbMP( ) {
+	// cg_ents waits until the recipient has actually seen the corpse.
+	if ( spectating || !limbEvent.Consume( predicted.life, pfl.dead && health <= 0 ) ) {
+		return;
+	}
+	if ( gameLocal.isClient || gameLocal.isListenServer ) {
+		jkxSeveredLimb::DetachMP( *this, limbEvent.region, limbPoint, limbVelocity );
+	}
+	if ( d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_LIMB slot=%d life=%d region=%d point=%s velocity=%s shown=%d\n", entityNumber,
+						  predicted.life, int( limbEvent.region ), limbPoint.ToString( 3 ), limbVelocity.ToString( 3 ),
+						  int( spawnArgs.FindKey( "limbOriginalMask" ) != NULL ) );
+	}
+}
+
+void jkxMultiplayerPlayer::SeverLimbMP( jkx::hitLoc_t region, const idVec3 &point, const idVec3 &direction ) {
+	if ( !gameLocal.isServer || spectating || health > 0 ||
+		 !limbEvent.Queue( predicted.life, predicted.life, region ) ) {
+		return;
+	}
+	limbPoint	 = point;
+	limbVelocity = direction;
+	byte	 buffer[ limbMessageSize ];
+	idBitMsg msg;
+	msg.Init( buffer, sizeof( buffer ) );
+	msg.BeginWriting( );
+	WriteLimbMP( msg );
+	ServerSendInstanceEvent( EVENT_SEVER_LIMB, &msg, false, -1 );
+	PresentLimbMP( );
+}
+
 bool jkxMultiplayerPlayer::WriteInitialDeathPose( idBitMsg &msg ) {
 	if ( spectating || health > 0 || !pfl.dead || IsActiveAF( ) || spawnArgs.GetBool( "saber_hand_finisher" ) ||
 		 predicted.life != deathPose.life || !deathPose.consumed ) {
@@ -754,7 +814,7 @@ bool jkxMultiplayerPlayer::WriteInitialDeathPose( idBitMsg &msg ) {
 	if ( !anim || animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) != anim ) {
 		return false;
 	}
-	// The live Academy pose event is not retained. Date this envelope now
+	// The live pose event is not retained. Date this envelope now
 	// so it cannot discard newer events in Q4's chronological queue.
 	msg.BeginWriting( );
 	msg.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
@@ -787,38 +847,71 @@ void jkxMultiplayerPlayer::PresentDeathPose( ) {
 	}
 }
 
+void jkxMultiplayerPlayer::StopActivePowersMP( ) {
+	predicted.flight	 = jkx::saberFlight_t( );
+	predicted.jumping	 = false;
+	predicted.levitating = false;
+	if ( predicted.gripUntil ) {
+		StopGrip( 3000 );
+	}
+	predicted.lifted		 = false;
+	predicted.grippedUntil	 = 0;
+	gripOwner				 = NULL;
+	predicted.jumpMove		 = jkx::jumpMove_t::None;
+	predicted.lightningUntil = 0;
+	predicted.trickUntil	 = 0;
+	predicted.trickTargets	 = 0;
+	predicted.hand			 = jkx::handExtend_t::None;
+	predicted.handUntil		 = 0;
+	predicted.throwReady	 = 0;
+	predicted.seeingUntil	 = 0;
+	predicted.speedUntil	 = 0;
+}
+
 void jkxMultiplayerPlayer::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir,
 								   int location ) {
 	const bool wasDead = pfl.dead;
 	idPlayer::Killed( inflictor, attacker, damage, dir, location );
-	if ( pfl.dead && armInjury.life == predicted.life ) {
-		armInjury.brokenLimbs = jkx::ARM_INTACT;
-	}
-	if ( wasDead || !pfl.dead || spectating || IsActiveAF( ) || spawnArgs.GetBool( "saber_hand_finisher" ) ) {
+	if ( wasDead || !pfl.dead ) {
 		return;
 	}
-	// With no specific death move, Outcast player_die falls back to
-	// BOTH_DEATH1. Academy G_PickDeathAnim chooses on the server alone.
-	int pose = 1;
-	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
-		pose = jkx::PickDeathPoseJK3MP(
-			[]( int count ) {
-				return 1 + gameLocal.random.RandomInt( count );
-			},
-			[ this ]( int number ) {
-				return DeathAnimation( number ) != 0;
-			} );
-		if ( !pose ) {
-			return;
+	// player_die cancels zoom and removes temporary powers. A death
+	// between movement commands must not publish the previous active hand.
+	StopActivePowersMP( );
+	predicted.scope			  = { };
+	predicted.usingBinoculars = false;
+	boonUntil				  = 0;
+	prePower				  = 0;
+	ClearLightning( );
+	// Both releases prime planted charges on owner death. A pack that
+	// already received the remote signal keeps its original deadline.
+	if ( gameLocal.isServer ) {
+		const int packs = jkxDeployedCharge::DetonateDetPacks( this );
+		if ( packs && d_predictionLog.GetBool( ) ) {
+			gameLocal.Printf( "JKX_DETPACK_DEATH slot=%d life=%d count=%d planted=%d\n", entityNumber, predicted.life,
+							  packs, int( jkxDeployedCharge::HasDetPacks( this, "weapon_detpack" ) ) );
 		}
-		byte	 buffer[ 5 ];
-		idBitMsg msg;
-		msg.Init( buffer, sizeof( buffer ) );
-		msg.BeginWriting( );
-		msg.WriteLong( predicted.life );
-		msg.WriteByte( pose );
-		ServerSendInstanceEvent( EVENT_DEATH_POSE, &msg, false, -1 );
 	}
+	if ( armInjury.life == predicted.life ) {
+		armInjury.brokenLimbs = jkx::ARM_INTACT;
+	}
+	PresentLimbMP( );
+	if ( spectating || IsActiveAF( ) || spawnArgs.GetBool( "saber_hand_finisher" ) ) {
+		return;
+	}
+	// Share the server's selected death with both the live peers and late joiners.
+	// A second draw here would also shift every subsequent combat decision.
+	const int pose = SelectedDeathPose( ) ? SelectedDeathPose( ) : 1;
+	if ( !gameLocal.isServer || !DeathAnimation( pose ) ) {
+		return;
+	}
+	byte	 buffer[ 5 ];
+	idBitMsg msg;
+	msg.Init( buffer, sizeof( buffer ) );
+	msg.BeginWriting( );
+	msg.WriteLong( predicted.life );
+	msg.WriteByte( pose );
+	ServerSendInstanceEvent( EVENT_DEATH_POSE, &msg, false, -1 );
 	deathPose.Queue( predicted.life, predicted.life, pose, gameLocal.time );
 	PresentDeathPose( );
 }
@@ -927,25 +1020,30 @@ bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitM
 		}
 		return true;
 	}
-	if ( event == EVENT_INITIAL_DEATH_POSE ) {
-		if ( msg.GetRemainingReadBits( ) == 72 ) {
-			const int life	= msg.ReadLong( );
-			const int pose	= msg.ReadByte( );
-			const int start = msg.ReadLong( );
-			if ( deathPose.Initial( GetGameTitle( ) == jkx::GAME_JK3, predicted.life, life, pose, time, start ) ) {
-				idAnimBlend *current = animator.CurrentAnim( ANIMCHANNEL_ALL );
-				if ( pfl.dead && health <= 0 && !spectating && !IsActiveAF( ) && current->AnimNum( ) &&
-					 current->AnimNum( ) == DeathAnimation( pose ) ) {
-					current->SetStartTime( Min( gameLocal.time, start ) );
+	if ( event == EVENT_SEVER_LIMB ) {
+		if ( msg.GetRemainingReadBits( ) == limbMessageSize * 8 ) {
+			const int life = msg.ReadLong( );
+			if ( limbEvent.Queue( predicted.life, life, msg.ReadByte( ) ) ) {
+				for ( int i = 0; i < 3; ++i ) {
+					limbPoint[ i ]	  = msg.ReadFloat( );
+					limbVelocity[ i ] = msg.ReadFloat( );
 				}
-			} else {
-				PresentDeathPose( );
+				PresentLimbMP( );
 			}
 		}
 		return true;
 	}
+	if ( event == EVENT_INITIAL_DEATH_POSE ) {
+		if ( msg.GetRemainingReadBits( ) == 72 ) {
+			const int life = msg.ReadLong( );
+			const int pose = msg.ReadByte( );
+			deathPose.Initial( predicted.life, life, pose, time, msg.ReadLong( ) );
+			PresentDeathPose( );
+		}
+		return true;
+	}
 	if ( event == EVENT_DEATH_POSE ) {
-		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && msg.GetRemainingReadBits( ) == 40 ) {
+		if ( msg.GetRemainingReadBits( ) == 40 ) {
 			const int life = msg.ReadLong( );
 			deathPose.Queue( predicted.life, life, msg.ReadByte( ), time );
 			PresentDeathPose( );
@@ -1057,6 +1155,7 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	}
 	predicted.Read( msg );
 	if ( life != predicted.life ) {
+		jkxSeveredLimb::Reattach( *this );
 		painEvent = { };
 	} else if ( previousHealth - health > 3 && UsesLocalPainMP( ) ) {
 		PainEventMP( health );
@@ -1107,10 +1206,8 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	guardMove				= guardTime ? msg.ReadBits( 8 ) : 0;
 	const int snapshotTime = msg.ReadLong( );
 	if ( pfl.dead && health <= 0 ) {
-		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
-			deathPose.Queue( predicted.life, predicted.life, 1, snapshotTime, true );
-		}
 		PresentDeathPose( );
+		PresentLimbMP( );
 	}
 	if ( d_predictionLog.GetBool( ) && !IsLocalClient( ) && cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
 		const idVec3 &position = GetPhysics( )->GetOrigin( );
@@ -2141,24 +2238,7 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 		if ( academy ) {
 			predicted.forceRegenTime = gameLocal.time;
 		}
-		predicted.flight		 = jkx::saberFlight_t( );
-		predicted.jumping		 = false;
-		predicted.levitating = false;
-		if ( predicted.gripUntil ) {
-			StopGrip( 3000 );
-		}
-		predicted.lifted		 = false;
-		predicted.grippedUntil	 = 0;
-		gripOwner				 = NULL;
-		predicted.jumpMove		 = jkx::jumpMove_t::None;
-		predicted.lightningUntil = 0;
-		predicted.trickUntil	 = 0;
-		predicted.trickTargets	 = 0;
-		predicted.hand			 = jkx::handExtend_t::None;
-		predicted.handUntil		 = 0;
-		predicted.throwReady	 = 0;
-		predicted.seeingUntil	 = 0;
-		predicted.speedUntil	 = 0;
+		StopActivePowersMP( );
 		return;
 	}
 	// Outcast traces before Pmove. Academy deliberately waits until after it.

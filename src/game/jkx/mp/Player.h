@@ -135,6 +135,8 @@ public:
 
 	bool WriteInitialIdlePoseJK3( idBitMsg &msg );
 	bool WriteInitialDeathPose( idBitMsg &msg );
+	void SeverLimbMP( jkx::hitLoc_t region, const idVec3 &point, const idVec3 &direction );
+	bool WriteInitialLimbMP( idBitMsg &msg ) const;
 	bool WriteInitialLookJK3( idBitMsg &msg );
 	bool CorrectMotionMP( );
 	void ApplyBodyPoseMP( bool aim, const idAngles &correction, float legTurn, int direction );
@@ -482,7 +484,8 @@ private:
 		EVENT_LOOK_TARGET,
 		EVENT_INITIAL_DEATH_POSE,
 		EVENT_ARM_INJURY,
-		EVENT_PAIN_MP
+		EVENT_PAIN_MP,
+		EVENT_SEVER_LIMB
 	};
 
 	jkx::damageFeedbackMP_t damageFeedback;
@@ -511,6 +514,12 @@ private:
 	void SendIdlePoseJK3( int pose );
 
 	jkx::deathPose_t deathPose;
+	jkx::limbEventMP_t limbEvent;
+	idVec3			   limbPoint	= vec3_origin;
+	idVec3			   limbVelocity = vec3_origin;
+	void WriteLimbMP( idBitMsg &msg ) const;
+	void PresentLimbMP( );
+	void StopActivePowersMP( );
 	int DeathAnimation( int pose ) const;
 	void PresentDeathPose( );
 	void SentryExplosion( int spawnId, const idVec3 &origin );

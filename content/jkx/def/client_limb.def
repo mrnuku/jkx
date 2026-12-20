@@ -1,0 +1,4 @@
+entityDef client_limb {
+	"spawnclass" "jkxClientLimb"
+	"noclipmodel" "1"
+}

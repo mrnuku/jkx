@@ -174,6 +174,11 @@ def launch(args, role, options, commands):
                     win_xpos=args.x + (1320 if role in ('client2', 'client3') else 0),
                     win_ypos=845 if role in ('client3', 'client4') else 80,
                     d_predictionLog=1, r_swapInterval=0, com_maxfps=60)
+    if getattr(args, "limb_contact", False):
+        if role == "server":
+            settings["g_dismember"] = 100
+        else:
+            settings["cg_dismember"] = 2
     if getattr(args, 'academy_contact', False):
         pair = ("staff" if getattr(args, "gesture", False) else args.paired_contact) if role == "client2" else None
         if role == "client2" and getattr(args, "dual_throw", False):
@@ -225,7 +230,8 @@ def launch(args, role, options, commands):
         # Windows can stall both clients for over 40 seconds during cold asset verification.
         settings.update(net_clientServerTimeout=240, net_serverClientTimeout=240, win_noActivate=1,
                         com_showFPS=1, com_showLightCount=1, con_notifyTime=0)
-    if args.deploy or args.packs or args.empty or args.charge_guard or getattr(args, "academy_stores", False):
+    if (args.deploy or args.packs or getattr(args, "death_packs", False) or args.empty or args.charge_guard
+            or getattr(args, "academy_stores", False)):
         settings["developer"] = 1
         settings["g_debugWeapon"] = 1
     if args.kick and role != "server":
@@ -1414,7 +1420,7 @@ def academy_ctf_starts(jobs, clients, log, arena):
         poses = rf"JKX_DEATH_POSE slot={slot} life={gear[-2][0]} pose=(\d+) time=(\d+)"
         selected = re.findall(poses, authority)
         received = re.findall(poses, owner)
-        if len(selected) != 1 or not 1 <= int(selected[0][0]) <= 25 or received != selected:
+        if len(selected) != 1 or not 1 <= int(selected[0][0]) <= 41 or received != selected:
             raise RuntimeError(f"Academy death pose mismatch on {slot}: {selected}, {received}")
         print("Academy death pose", slot, selected[0])
         if "MP_STATE time=" not in owner:
@@ -2532,7 +2538,7 @@ def run(args):
         rear = bool(args.rear and args.rear != "empty")
         walls = "front" if args.charge_guard or args.sentry == "blocked" else args.acrobatics
         # Reuse the Academy full-arsenal arena. Ordinary FFA does not grant a disruptor.
-        academy_arsenal = args.academy_contact and (args.reconnect or args.scope)
+        academy_arsenal = args.academy_contact and (args.reconnect or args.scope or args.death_packs)
         three_spawns = args.fanout or args.reconnect or academy_arsenal
         arena_name = MAP + ("_sentry_" + ("clear" if args.sentry == "reject" else args.sentry) if args.sentry else "_optics" if args.binoculars == "pickup" else "_bacta" if args.bacta else "_fanout" if three_spawns else "_rear" if rear else "_front" if walls == "front" else "_walls" if walls else "")
         if args.outcast_teams:
@@ -3055,6 +3061,11 @@ def run(args):
                     commands += ["waitMsec 1400", "set in_presentationViewProbeAttack 1", "waitMsec 90",
                                  "set in_presentationViewProbeAttack 0", "waitMsec 1300"]
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
+            if args.death_packs:
+                (game / "actions.cfg").write_text(
+                    "waitMsec 2000\necho PREDICT_START\n_impulse11\nwaitMsec 1500\n"
+                    "set in_presentationViewProbeAttack 1\nwaitMsec 90\nset in_presentationViewProbeAttack 0\n"
+                    "waitMsec 1800\nkill\nwaitMsec 3500\necho PREDICT_END\n")
             if args.packs:
                 commands = ["waitMsec 2000", "echo PREDICT_START"]
                 if i == args.clients:
@@ -4489,6 +4500,21 @@ def run(args):
                 if trace != log and cues != ["0"] * count:
                     raise RuntimeError("Missing or repeated shot presentation")
             return
+        if args.death_packs:
+            authority = log.read_text(errors="replace")
+            local = path.read_text(errors="replace")
+            death = re.findall(r"JKX_DETPACK_DEATH slot=0 life=(\d+) count=(\d+) planted=(\d+)", authority)
+            if len(death) != 1 or death[0][1:] != ("1", "0") or "JKX_DETPACK_DEATH" in local:
+                raise RuntimeError(f"Expected server-only priming on death, got {death}")
+            before = authority.split("JKX_DETPACK_DEATH", 1)[0]
+            launched = re.findall(r"JKX_LAUNCH slot=0 weapon=11 spawn=(\d+)", before)
+            if len(launched) != 1 or re.findall(r"JKX_MOUNT spawn=(\d+)", before) != launched:
+                raise RuntimeError(f"Missing attached charge before death {launched}")
+            for trace in (authority, local):
+                if "JKX_DETPACK_REMOTE" in trace or trace.count(f"JKX_DEATH_POSE slot=0 life={death[0][0]} ") != 1:
+                    raise RuntimeError("Unexpected manual detonation or missing death")
+            print("Owner death primed planted charge", launched, death)
+            return
         if args.packs:
             slot = args.clients - 1
             for trace in (log, path):
@@ -4645,20 +4671,17 @@ def run(args):
                 jumps = re.findall(rf"JKX_MOVE client=0 life={life} frame=(\d+) replay=0 .*?jump=1 ", data)
                 if not jumps or int(jumps[0]) <= int(held[-1][0]):
                     raise RuntimeError(f"Jump did not wait for attack release on {trace}: {jumps[:3]}")
+                pattern = rf"JKX_DEATH_POSE slot=0 life={active[0]} pose=(\d+) time=(\d+)"
+                poses = re.findall(pattern, data)
+                if len(poses) != 1 or not 1 <= int(poses[0][0]) <= 41 or poses != re.findall(pattern, log.read_text(errors="replace")):
+                    raise RuntimeError(f"Authority death mismatch on {trace}: {poses}")
                 if args.academy_contact:
-                    pattern = rf"JKX_DEATH_POSE slot=0 life={active[0]} pose=(\d+)"
-                    poses = re.findall(pattern, data)
-                    if len(poses) != 1 or not 1 <= int(poses[0]) <= 25 or poses != re.findall(pattern, log.read_text(errors="replace")):
-                        raise RuntimeError(f"Academy death mismatch on {trace}: {poses}")
                     print("Academy respawn press and release", life, len(held), jumps[0])
                     continue
                 if not re.search(r"JKX_STYLE slot=0 time=\d+ style=3 queue=0\b", data):
                     raise RuntimeError(f"Strong style did not commit before death on {trace}")
                 if not re.search(rf"JKX_STYLE_SPAWN slot=0 life={rows[-1][0]} style=3 queue=0\b", data):
                     raise RuntimeError(f"Strong style did not survive respawn on {trace}")
-                poses = re.findall(rf"JKX_DEATH_POSE slot=0 life={active[0]} pose=(\d+)", data)
-                if poses != ["1"]:
-                    raise RuntimeError(f"Outcast death fallback on {trace}: {poses}")
                 print("Life after Speed and death", active[0], rows[-1], "retained style 3")
             print("Respawn checks passed. Closing loopback.")
             return
@@ -4750,6 +4773,19 @@ def run(args):
             hits = [tuple(map(int, hit)) for hit in re.findall(
                 rf"SABER_PLAYER_PASS t=(\d+) attacker=player2 armed=0 incoming=(\d+) move=(\d+) style={style} trace=(\d+)", data)]
             attacker = (OUT / "client2/jkx/logs/prediction.log").read_text(errors="replace")
+            if args.limb_contact:
+                event = r"JKX_LIMB slot=0 life=(\d+) region=(\d+) point=(\S+ \S+ \S+) velocity=(\S+ \S+ \S+) shown=(\d)"
+                sent = re.findall(event, data)
+                if len(sent) != 1 or sent[0][-1] != "0":
+                    raise RuntimeError(f"Expected a single dedicated server cut on the victim, got {sent}")
+                pose = rf"JKX_DEATH_POSE slot=0 life={sent[0][0]} pose=(\d+) time=(\d+)"
+                selected = re.findall(pose, data)
+                for peer in (remote, attacker):
+                    if re.findall(event, peer) != [(*sent[0][:-1], "1")]:
+                        raise RuntimeError(f"Cut disagreement {sent} vs {re.findall(event, peer)}")
+                    if len(selected) != 1 or re.findall(pose, peer) != selected:
+                        raise RuntimeError(f"Fatal contact pose mismatch {selected} vs {re.findall(pose, peer)}")
+                print("Fatal saber pose and severed limb", selected, sent)
             swept = args.academy_contact and args.saber_damage_mode != 0
             if args.academy_contact and args.idle_blade and args.saber_damage_mode == 1:
                 if (not health or not observed or min(health) < 100 or min(observed) < 100
@@ -4865,6 +4901,7 @@ if __name__ == "__main__":
     scenario.add_argument("--lock", nargs="?", const="taps", choices=("taps", "cw", "ccw", "timeout", "push", "disconnect"))
     scenario.add_argument("--guard", choices=("held", "release", "approach", "mutual"))
     parser.add_argument("--paired-contact", choices=("dual", "staff"))
+    parser.add_argument("--limb-contact", action="store_true", help="Require a replicated lethal saber cut")
     parser.add_argument("--academy-contact", action="store_true", help="Run the Pit contact fixture with Academy FFA gear")
     parser.add_argument("--saber-damage-mode", type=int, choices=(0, 1, 2), default=1,
                         help="Academy saber damage policy, timed ramp (0), swept (1), swept plus idle (2)")
@@ -4920,6 +4957,7 @@ if __name__ == "__main__":
     scenario.add_argument("--deploy", action="store_true")
     scenario.add_argument("--empty", type=int, choices=(8, 9, 10))
     scenario.add_argument("--packs", action="store_true")
+    scenario.add_argument("--death-packs", action="store_true", help="Prime the owner's deployed detpack on death")
     scenario.add_argument("--arsenal", action="store_true")
     scenario.add_argument("--bolt-hit", action="store_true", help="Check a close Bryar hit on both clients")
     parser.add_argument("--capture-bolts", action="store_true", help="Capture graphics during --arsenal, --charge or --bolt-hit")
@@ -5023,6 +5061,8 @@ if __name__ == "__main__":
         if not args.trick:
             parser.error("--seeing requires --trick")
         args.academy_contact = True
+    if args.limb_contact and (not args.contact or args.pistol_contact or args.punch_contact or args.protected_contact):
+        parser.error("--limb-contact needs a damaging saber --contact scenario")
     if args.protected_contact and (not args.contact or args.academy_contact or args.pistol_contact
                                    or args.punch_contact or args.paired_contact):
         parser.error("--protected-contact needs the Outcast --contact scenario")
@@ -5076,9 +5116,11 @@ if __name__ == "__main__":
         args.clients = 2
     if args.academy_contact and args.lightning and args.academy_spawn:
         parser.error("Academy Lightning needs the dedicated contact arena without --academy-spawn")
-    if args.academy_contact and not (args.scope or args.respawn or args.reconnect or args.contact or args.idle_blade or args.trick or args.bacta or args.binoculars
+    if args.death_packs and args.clients != 1:
+        parser.error("--death-packs requires a single client")
+    if args.academy_contact and not (args.death_packs or args.scope or args.respawn or args.reconnect or args.contact or args.idle_blade or args.trick or args.bacta or args.binoculars
                                      or args.kick or args.cartwheel or args.recovery or args.grip or args.gesture or args.gait_fix is not None or args.idle_variation or args.dual_throw or args.lightning or args.acrobatics or args.landing or args.use_repeat or args.roll):
-        parser.error("--academy-contact requires --scope, --respawn, --reconnect, --contact, --kick, --cartwheel, --idle-blade, --trick, --bacta, --recovery, --grip, --gesture, --idle-variation, --dual-throw, --lightning, --acrobatics, --landing, --use-repeat, --roll or --binoculars")
+        parser.error("--academy-contact requires --death-packs, --scope, --respawn, --reconnect, --contact, --kick, --cartwheel, --idle-blade, --trick, --bacta, --recovery, --grip, --gesture, --idle-variation, --dual-throw, --lightning, --acrobatics, --landing, --use-repeat, --roll or --binoculars")
     if (args.academy_teams or args.academy_combat) and not args.academy_spawn:
         parser.error("--academy-teams and --academy-combat require --academy-spawn")
     if args.listen_defer:

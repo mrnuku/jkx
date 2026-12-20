@@ -13,6 +13,7 @@ AI.cpp
 #include "../jkx/weapon/SaberSweep.h"
 #include "../jkx/weapon/ForceGrip.h"
 #include "../jkx/ai/Jedi.h"
+#include "../jkx/combat/Death.h"
 
 #include "AI.h"
 #include "AI_Manager.h"
@@ -2543,6 +2544,16 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 	simpleThinkNode.Remove();
 	InvalidateTransientCaches();
 
+	// G_RagDoll samples the dying actor in flight. Preserve that input
+	// before StopMove and the native death state unlink the AI hull.
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 &&
+		 !idStr::Icmp( spawnArgs.GetString( "death_af" ), "jk3_humanoid" ) ) {
+		spawnArgs.Delete( "deathAirVelocity" );
+		if ( !GetPhysics( )->HasGroundContacts( ) ) {
+			spawnArgs.Set( "deathAirVelocity", GetPhysics( )->GetLinearVelocity( ).ToString( 9 ) );
+		}
+	}
+
 	// openQ4 MP-26: a multiplayer server's monster belongs to Horde, which
 	// scores, counts and rewards the kill
 	if ( gameLocal.isMultiplayer && !gameLocal.isClient ) {
@@ -2631,9 +2642,13 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 			const idDeclModelDef *model	   = animator.ModelDef( );
 			const char			 *expected = spawnArgs.GetString( "death_af_model" );
 			if ( model != NULL && ( expected[ 0 ] == '\0' || idStr::Icmp( model->GetName( ), expected ) == 0 ) ) {
-				if ( move.fl.crouching ) {
+				const char *selected = jkx::DeathPoseName( SelectedDeathPose( ) );
+				if ( selected ) {
+					deathAnim = animator.GetAnim( selected );
+				}
+				if ( !deathAnim && move.fl.crouching ) {
 					deathAnim = animator.GetAnim( "death_crouched" );
-				} else {
+				} else if ( !deathAnim ) {
 					idStaticList<int, 25> deaths;
 					for ( int number = 1; number <= 25; ++number ) {
 						const int candidate = animator.GetAnim( va( "death%d", number ) );
