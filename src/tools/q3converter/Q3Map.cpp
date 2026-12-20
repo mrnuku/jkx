@@ -2539,6 +2539,9 @@ static bool WriteWorldTargets( const bspView_t &bsp, mapWriter_t &out, const map
 	return true;
 }
 
+#include "Q3Weather.inl"
+#include "Q3Outside.inl"
+
 bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSettings_t &settings,
 						mapReport_t &report ) {
 	report = mapReport_t( );
@@ -2595,8 +2598,14 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 	}
 	mapWriter_t out( file, settings, report );
 	out.Text( "Version 3\n{\n\"classname\" \"worldspawn\"\n" );
-	if ( modelIndex == 0 && settings.entities && !WriteWorldLightStyles( out, *settings.entities ) ) {
-		return false;
+	if ( modelIndex == 0 && settings.entities ) {
+		if ( !WriteWorldLightStyles( out, *settings.entities ) || !WriteWeather( out, bsp, settings ) ||
+			 !WriteWeatherMarkers( out, bsp, model, settings ) ) {
+			if ( report.error == MAP_OK ) {
+				report.error = MAP_BAD_INPUT;
+			}
+			return false;
+		}
 	}
 	if ( settings.multiplayerArena ) {
 		if ( modelIndex == 0 && settings.remaps ) {
