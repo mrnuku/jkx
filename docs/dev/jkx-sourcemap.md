@@ -356,7 +356,7 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Player | 100 | 115 | 103 | 1 | 25 | 4 | 16 | 58 | 44 | 8 | 0 | 0 |
 | Combat | 28 | 42 | 41 | 0 | 0 | 0 | 0 | 12 | 10 | 7 | 0 | 0 |
-| World | 384 | 373 | 139 | 0 | 44 | 38 | 6 | 118 | 157 | 180 | 4 | 0 |
+| World | 384 | 373 | 139 | 0 | 44 | 38 | 6 | 118 | 159 | 180 | 4 | 0 |
 | Presentation | 201 | 48 | 119 | 8 | 26 | 20 | 8 | 40 | 9 | 17 | 3 | 0 |
 | Systems | 29 | 43 | 7 | 0 | 0 | 3 | 0 | 5 | 1 | 0 | 2 | 0 |
 | Npc | 4 | 161 | 3 | 0 | 2 | 63 | 0 | 121 | 8 | 7 | 0 | 0 |
@@ -369,7 +369,7 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Modes | 0 | 2 | 43 | 0 | 0 | 0 | 3 | 0 | 51 | 0 | 0 | 0 |
 | Bots | 0 | 0 | 77 | 0 | 0 | 0 | 2 | 0 | 12 | 0 | 0 | 0 |
 | Vehicle | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 21 | 0 | 0 | 0 | 0 |
-| Total | 1085 | 1238 | 726 | 9 | 112 | 151 | 49 | 530 | 344 | 225 | 14 | 0 |
+| Total | 1085 | 1238 | 726 | 9 | 112 | 151 | 49 | 530 | 346 | 225 | 14 | 0 |
 
 ### Sharing by variant
 
@@ -380,7 +380,7 @@ Each active target counts once per participating variant. The same-mode column c
 | JK2SP | 2,698 | 2,532 | 15 | 151 |
 | JK2MP | 1,885 | 1,821 | 15 | 49 |
 | JK3SP | 3,184 | 2,532 | 122 | 530 |
-| JK3MP | 2,486 | 1,821 | 321 | 344 |
+| JK3MP | 2,488 | 1,821 | 321 | 346 |
 
 ### Candidate overlap
 
@@ -402,17 +402,17 @@ Of 509 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simu
 | JK2SP | 96 | 0 |
 | JK2MP | 18 | 0 |
 | JK3SP | 293 | 0 |
-| JK3MP | 192 | 0 |
+| JK3MP | 194 | 0 |
 | Other | 128 | 0 |
 
 
 ## Semantic blocks
 
-2058 explicit mappings · 1937 whole function · 121 partial function · 318 common · 851 specialized.
+2059 explicit mappings · 1938 whole function · 121 partial function · 318 common · 851 specialized.
 
 10,177 indexed symbols · 115,055 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-3079 unchanged | 1404 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+3081 unchanged | 1404 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 

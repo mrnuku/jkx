@@ -1,6 +1,11 @@
 #pragma once
 
 namespace q3converter {
+// Raven's MP3_IsValid requests stereo music. minimp3 returns 16-bit PCM.
+constexpr bool ArenaScoreFormat( int frames, int layer, int channels, int rate ) {
+	return frames > 0 && layer == 3 && channels == 2 && rate == 44100;
+}
+
 struct targetMusicTracks_t {
 	char intro[ 64 ];
 	char loop[ 64 ];

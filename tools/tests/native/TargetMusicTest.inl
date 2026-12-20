@@ -1,5 +1,11 @@
 #include "src/tools/q3converter/Q3TargetMusic.h"
 
+static_assert( q3converter::ArenaScoreFormat( 1152, 3, 2, 44100 ) );
+static_assert( !q3converter::ArenaScoreFormat( 0, 3, 2, 44100 ) );
+static_assert( !q3converter::ArenaScoreFormat( 1152, 2, 2, 44100 ) );
+static_assert( !q3converter::ArenaScoreFormat( 1152, 3, 1, 44100 ) );
+static_assert( !q3converter::ArenaScoreFormat( 1152, 3, 2, 48000 ) );
+
 constexpr bool MusicKeyMatches( const char *actual, const char *expected ) {
 	while ( *actual && *actual == *expected ) {
 		++actual;

@@ -131,6 +131,25 @@ static bool FindTargetMusic( assetSet_t &assets, const char *member, assetRefere
 	return assets.Find( track + ".mp3", source );
 }
 
+static bool ArenaScoreTrack( assetSet_t &assets, const assetReference_t &source, uint64_t &work ) {
+	// S_StartBackgroundTrack_Actual asks MP3_IsValid for stereo music.
+	// Check the source header without producing a second PCM track.
+	idList<unsigned char> bytes;
+	if ( !assets.Read( source, bytes, 16u * 1024u * 1024u ) || !bytes.Num( ) ) {
+		return false;
+	}
+	const uint64_t cost = assets.Diagnostic( ).references + uint64_t( bytes.Num( ) );
+	if ( work < cost ) {
+		return false;
+	}
+	work -= cost;
+	mp3dec_t decoder;
+	mp3dec_init( &decoder );
+	mp3dec_frame_info_t frame  = { };
+	const int			frames = mp3dec_decode_frame( &decoder, bytes.Ptr( ), bytes.Num( ), NULL, &frame );
+	return ArenaScoreFormat( frames, frame.layer, frame.channels, frame.hz );
+}
+
 static bool ExportTargetMusic( sceneScore_t &score, const char *stem, const entityView_t &entities, int i, bool mp,
 							   assetSet_t &assets, const idStr &root, idDict &published, idStr &sounds,
 							   idList<mapVolumeCue_t> &cues, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
@@ -150,6 +169,12 @@ static bool ExportTargetMusic( sceneScore_t &score, const char *stem, const enti
 	idStr	   name	   = track;
 	name.StripPath( );
 	const bool academy = outputNamespace.academy;
+	if ( dynamic && mp && !academy ) {
+		// Outcast MP only streams explicit files, even when the shared
+		// archives contain a campaign profile with this name.
+		common->Warning( "jkxQ3Convert: unsupported Outcast MP music profile '%s' at %d", music, i );
+		return true;
+	}
 	const bool bundled = !mp && BundledScore( name, academy );
 	if ( implicit && bundled ) {
 		// The separate campaign bundle already supplies the default map profile.
@@ -186,7 +211,7 @@ static bool ExportTargetMusic( sceneScore_t &score, const char *stem, const enti
 	} else if ( !published.FindKey( key ) ) {
 		idStr member = track;
 		scoreProfile_t profile;
-		if ( dynamic && ( ( mp && !academy ) || !ResolveSceneScore( assets, score, name, profile, work ) ) ) {
+		if ( dynamic && !ResolveSceneScore( assets, score, name, profile, work ) ) {
 			common->Warning( "jkxQ3Convert: unresolved music profile '%s' at %d", music, i );
 			return true;
 		}
@@ -197,6 +222,18 @@ static bool ExportTargetMusic( sceneScore_t &score, const char *stem, const enti
 		if ( !FindTargetMusic( assets, member, source ) ) {
 			common->Warning( "jkxQ3Convert: missing target music '%s' at %d", music, i );
 			return true;
+		}
+		if ( dynamic && mp ) {
+			// Academy's default dynamic mode requires both tracks to start.
+			// S_Music_GetRequestedState always returns NULL in MP, so the
+			// game never requests a transition out of the initial explore cue.
+			assetReference_t action;
+			const idStr		 actionName = idStr( "music/" ) + profile.folder + "/" + profile.tracks[ 1 ];
+			if ( !FindTargetMusic( assets, actionName, action ) || !ArenaScoreTrack( assets, action, work ) ||
+				 !ArenaScoreTrack( assets, source, work ) ) {
+				common->Warning( "jkxQ3Convert: incomplete Academy MP music profile '%s' at %d", music, i );
+				return true;
+			}
 		}
 		const idStr shader = "sound/" + root + va( "music_%d", published.GetNumKeyVals( ) );
 		idStr		leadin;
