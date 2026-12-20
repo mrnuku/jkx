@@ -2975,3 +2975,23 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 - **JK2MP** · Transfer a disarmed weapon to a drop with a temporary reclaim restriction · implemented · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::TossClientWeapon` · `world.weapon-toss.mp.review1`. TossClientWeapon (0bc06fe40) records the spawn ID, count and a 1500 ms deadline, deducts reserve only after spawn and checks CanGrabToss on reclaim. [Prior evidence](#reverse-world-weapon-toss)
 - **JK3MP** · Transfer a disarmed weapon to a drop with a temporary reclaim restriction · missing. TossClientWeapon requires def_toss by slot before spawning the item. player_academy_mp inherits player_jaden without the declarations supplied on player_outcast_mp. [Prior evidence](#reverse-world-weapon-toss)
+
+### World gravity and ownership
+
+W0 follows all four SP_worldspawn gravity reads. The campaign and arena loaders reset missing gravity to 800 on each level. The native converter previously read this key only for campaigns, so a custom arena silently took the previous MP setting. The mixed BSP fixture uses 625 for all four exports. In JKX, [LoadMap](../../src/game/Game_local.cpp "idGameLocal::LoadMap") selects the mode cvar and [MapShutdown](../../src/game/Game_local.cpp "idGameLocal::MapShutdown") restores the captured cvar even across a mode change. Q4 retains physics propagation. This extends the campaign rule from `0fb3990a1`. Recheck level presentation, light styles, ambient sound sets, Academy campaign metadata and multiplayer initialization in W8 before closing `world.level-defaults`. Live map switching is pending W9.
+
+### World campaign intake at 02cb93445
+
+The [roadmap](roadmap/jkx.md#world-entities) sets the order. Each suffix below identifies one `world.*` responsibility and all its applicable variants. Counts show unfinished individual outcomes at intake. Keep implemented siblings as regression controls. W9 qualifies these same groups without assigning them a second time.
+
+| Batch | Partial | Missing | Responsibility suffixes |
+|---|---:|---:|---|
+| W0 | 4 | 4 | `activation-state`, `hull-clearance`, `spawn`, `spawn-telefrag` |
+| W1 | 18 | 59 | `activate`, `counter`, `delay`, `distance-trigger`, `escape-trigger`, `player-use-gate`, `portable-use`, `random-target`, `script-occupancy`, `static-use`, `swept-triggers`, `target-give`, `target-kill`, `target-parameters`, `target-print`, `target-score`, `trigger-always`, `trigger-rearm`, `trigger-timer`, `usable`, `usable-obstacle`, `usable-visibility`, `use-trace`, `visibility-trigger` |
+| W2 | 14 | 9 | `dropped-item-motion`, `faller`, `item-launch`, `loose-object`, `model-throw`, `object-slope`, `object-trajectory`, `weapon-toss` |
+| W3 | 28 | 43 | `beam-train`, `binary-mover`, `bobbing`, `button`, `door-lock`, `door-obstruction`, `door-passability`, `door-touch`, `door-trigger`, `door-unlock`, `maglock`, `mover-push`, `mover-start`, `mover-team-sync`, `mover-teams`, `pendulum`, `platform`, `rail-lock`, `rail-occupancy`, `rail-schedule`, `rotating`, `spectator-door`, `train-route` |
+| W4 | 5 | 17 | `breakable-brush`, `breakable-model`, `cargo-death`, `damage-box`, `gas-tank`, `glass-fracture`, `planted-bomb`, `station-damage`, `trip-mine`, `usable-damage` |
+| W5 | 6 | 28 | `ammo-station`, `battery`, `crystal-crate`, `crystal-reserve`, `goodie-key`, `goodie-unlock`, `health-station`, `racks`, `replicator`, `security-key`, `security-key-grant`, `shield-station`, `strip-powerups` |
+| W6 | 4 | 30 | `ceiling-turret`, `emplacement`, `eweb-use`, `map-shooter`, `map-turret`, `panel-turret`, `skeletal-turret`, `turret-death`, `turret-disruption`, `turret-respawn`, `turret-splash`, `weapon-shooter` |
+| W7 | 3 | 34 | `arena-fall`, `friction-target`, `gravity-target`, `hurt-trigger`, `jump-pad`, `lightning-strike`, `target-push`, `target-teleport`, `teleport-mover`, `teleporter`, `vacuum` |
+| W8 | 18 | 67 | `asteroid-field`, `beacon`, `beam`, `dynamic-light`, `effects`, `fighter-flyby`, `gametype-item`, `holocron`, `hyperspace`, `ion-cannon`, `laser`, `laser-arm`, `level-defaults`, `light-owner`, `light-switch`, `marker-expiry`, `model-toggle`, `nav-markers`, `npc-relocation`, `origin-marker`, `portal-camera`, `random-map-spawn`, `secret`, `server-shake`, `shader-remap`, `ship-boundary`, `skeletal-model`, `speaker`, `spotlight`, `static-model`, `submap`, `target-music`, `team-locations`, `tie-bomb`, `toggle-wall`, `trail`, `tree-passage`, `weather`, `welder` |

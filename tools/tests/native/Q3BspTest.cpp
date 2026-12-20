@@ -698,12 +698,12 @@ static void TestEntities( ) {
 			   strstr( mapText, "\"origin\" \"1 -2.5 30\"" ) != NULL,
 		   "source start identity/pose changed" );
 	Check( strstr( mapText, "\"classname\" \"info_player_start\"" ) != NULL, "single-player spawn lost" );
-	const char mixed[]				 = "{ classname worldspawn }\n{ classname info_player_start spawnflags 65 }\n"
-									   "{ classname info_player_deathmatch nobots 1 }\n{ classname info_player_duel nohumans 1 }\n"
-									   "{ classname info_player_duel1 }\n{ classname info_player_duel2 }\n"
-									   "{ classname team_CTF_redplayer }\n{ classname team_CTF_bluespawn }\n{ classname "
-									   "info_player_start_red nobots 0 }\n{ classname info_player_start_blue nohumans -1 }\n"
-									   "{ classname info_player_siegeteam1 startoff 1 }\n{ classname info_player_siegeteam2 }\n";
+	const char mixed[] = "{ classname worldspawn gravity 625 }\n{ classname info_player_start spawnflags 65 }\n"
+						 "{ classname info_player_deathmatch nobots 1 }\n{ classname info_player_duel nohumans 1 }\n"
+						 "{ classname info_player_duel1 }\n{ classname info_player_duel2 }\n"
+						 "{ classname team_CTF_redplayer }\n{ classname team_CTF_bluespawn }\n{ classname "
+						 "info_player_start_red nobots 0 }\n{ classname info_player_start_blue nohumans -1 }\n"
+						 "{ classname info_player_siegeteam1 startoff 1 }\n{ classname info_player_siegeteam2 }\n";
 	idList<unsigned char> mixedBytes = EntityFixture( mixed, sizeof( mixed ) );
 	bspView_t			  mixedBsp;
 	entityView_t		  mixedEntities;
@@ -775,6 +775,10 @@ static void TestEntities( ) {
 		   "Academy multiplayer starts lost" );
 	academyMap.bytes.Append( 0 );
 	const char *academyText = reinterpret_cast<const char *>( academyMap.bytes.Ptr( ) );
+	const char *gravityKey	= "\"gravity\" \"625\"";
+	Check( strstr( academyEntry, gravityKey ) && strstr( outcastEntry, gravityKey ) &&
+			   strstr( arenaText, gravityKey ) && strstr( academyText, gravityKey ),
+		   "authored gravity lost in campaign or arena worldspawn" );
 	Check( !strstr( academyText, "\"keep_prev\"" ), "Campaign shield policy leaked into multiplayer" );
 	Check( !strstr( academyText, "\"source_targetname\" \"entry\"" ), "Campaign entry leaked into Academy arena" );
 	Check( strstr( academyText, "\"team\" \"marine\"\n\"arena_start\" \"info_player_siegeteam1\"" ) &&

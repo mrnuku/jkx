@@ -1597,6 +1597,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 	}
 	if ( !settings.multiplayerArena && ( settings.jk2Campaign || settings.jk2TavionDuel || settings.academyScene ) ) {
 		out.Text( settings.academyScene ? "\"title\" \"jk3\"\n\"player\" \"player_jaden\"\n" : "\"title\" \"jk2\"\n" );
+	}
+	if ( settings.multiplayerArena || settings.jk2Campaign || settings.jk2TavionDuel || settings.academyScene ) {
 		float gravity = 0.0f;
 		bool  found	  = false;
 		if ( settings.entities != NULL && !settings.entities->Scalar( 0, "gravity", gravity, found ) ) {
@@ -1608,7 +1610,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Scalar( gravity );
 			out.Text( "\"\n" );
 		}
-		if ( settings.jk2PlayerDefinition != NULL ) {
+		if ( !settings.multiplayerArena && settings.jk2PlayerDefinition != NULL ) {
 			out.Text( "\"player\" \"" );
 			out.Text( settings.jk2PlayerDefinition );
 			out.Text( "\"\n" );

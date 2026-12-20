@@ -2258,7 +2258,8 @@ void idGameLocal::LatchPhysicsMode( void ) {
 	Printf( "physics: %s simulation%s\n", enhancedPhysics ? "enhanced" : "legacy", isClient ? " (from server)" : "" );
 }
 
-static idStr gravityBeforeOutcastMap;
+static idStr   gravityBeforeMap;
+static idCVar *mapGravityCvar;
 
 /*
 ===================
@@ -2565,16 +2566,14 @@ void idGameLocal::LoadMap( const char *mapName, int randseed ) {
 		editEntities = new idEditEntities;
 	}
 
-	if( gameLocal.isMultiplayer ) {
-		gravity.Set( 0, 0, -g_mp_gravity.GetFloat() );
-	} else {
-		const idDict &worldArgs = mapFile->GetEntity( 0 )->epairs;
-		if ( CampaignTitle( ) != jkx::TITLE_UNSET ) {
-			gravityBeforeOutcastMap = g_gravity.GetString( );
-			g_gravity.SetFloat( worldArgs.GetFloat( "gravity", "800" ) );
-		}
-		gravity.Set( 0, 0, -g_gravity.GetFloat() );
+	idCVar &gravityCvar = isMultiplayer ? g_mp_gravity : g_gravity;
+	if ( gameTitle != jkx::TITLE_UNSET ) {
+		// SP_worldspawn resets gravity on every level, including arenas without an explicit key.
+		mapGravityCvar	 = &gravityCvar;
+		gravityBeforeMap = gravityCvar.GetString( );
+		gravityCvar.SetFloat( mission.GetFloat( "gravity", "800" ) );
 	}
+	gravity.Set( 0, 0, -gravityCvar.GetFloat( ) );
 
 	spawnArgs.Clear();
 
@@ -4095,9 +4094,10 @@ idGameLocal::MapShutdown
 */
 void idGameLocal::MapShutdown( void ) {
 	gameTitle = jkx::TITLE_UNSET;
-	if ( !gravityBeforeOutcastMap.IsEmpty( ) ) {
-		g_gravity.SetString( gravityBeforeOutcastMap.c_str( ) );
-		gravityBeforeOutcastMap.Clear( );
+	if ( mapGravityCvar != NULL ) {
+		mapGravityCvar->SetString( gravityBeforeMap.c_str( ) );
+		mapGravityCvar = NULL;
+		gravityBeforeMap.Clear( );
 	}
 	jkx::ClearAlertEvents( );
 	jk2::ClearSquads( );
