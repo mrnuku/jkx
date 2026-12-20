@@ -18,6 +18,7 @@
 #include "jkx/jk3sp/script/Campaign.h"
 #include "jkx/vehicle/Mount.h"
 #include "jkx/vehicle/EmplacedControl.h"
+#include "jkx/entity/Hazard.h"
 #include "jkx/jk3sp/MovementReset.h"
 #include "jkx/sp/Roll.h"
 #include "jkx/sp/Commands.h"
@@ -4078,6 +4079,9 @@ void idPlayer::SpawnToPoint( const idVec3 &spawn_origin, const idAngles &spawn_a
 	const int previousSpawnEffect = lastTeleFX;
 	spawnArgs.Delete( "death_pose" );
 	spawnArgs.Delete( "body_dead" );
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET ) {
+		jkx::ResetHurtFallSP( spawnArgs );
+	}
 	idVec3 spec_origin;
 
 	assert( !gameLocal.isClient || IsFakeClient() );

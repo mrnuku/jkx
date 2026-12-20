@@ -10,6 +10,16 @@ constexpr int HurtIntervalMP( int flags, int damage ) {
 	return damage == -1 ? 0 : ( flags & 16 ) ? 1000 : HURT_FRAME;
 }
 
+// A fall can lock the camera for the rest of this life. Keep that lock on
+// save restoration, but release it before the next spawn can take damage.
+template<class Dict> constexpr void ResetHurtFallSP( Dict &args ) {
+	if ( args.GetBool( "hurt_falling" ) ) {
+		args.Delete( "slowMoFall" );
+	}
+	args.Delete( "hurt_camera" );
+	args.Delete( "hurt_falling" );
+}
+
 constexpr int HurtDamageSP( int damage, int elapsed, int delay ) {
 	// Raven's integer division precedes floor. Progress belongs to the volume,
 	// so a second occupant can enter an already hot trigger.

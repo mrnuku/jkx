@@ -18,3 +18,43 @@ static_assert( jkx::HurtSiegePlayer( false, true, 1, 2 ) );
 static_assert( !jkx::SuffocateJK3MP( 500, 500 ) && jkx::SuffocateJK3MP( 501, 500 ) );
 static_assert( jkx::StrikeDelayJK3MP( 0, 2000 ) == 3000 );
 static_assert( jkx::StrikeDelayJK3MP( 70, 5 ) == 75 );
+
+namespace {
+constexpr int CompareHurtKey( const char *a, const char *b ) {
+	while ( *a && *a == *b ) {
+		++a;
+		++b;
+	}
+	return *a - *b;
+}
+
+struct hurtLife_t {
+	bool falling;
+	bool camera;
+	bool slow;
+
+	constexpr bool GetBool( const char *key ) const {
+		return CompareHurtKey( key, "hurt_falling" ) == 0 && falling;
+	}
+
+	constexpr void Delete( const char *key ) {
+		if ( CompareHurtKey( key, "hurt_falling" ) == 0 ) {
+			falling = false;
+		} else if ( CompareHurtKey( key, "hurt_camera" ) == 0 ) {
+			camera = false;
+		} else if ( CompareHurtKey( key, "slowMoFall" ) == 0 ) {
+			slow = false;
+		}
+	}
+};
+
+constexpr bool HurtLifeReset( ) {
+	hurtLife_t death = { true, true, true };
+	hurtLife_t jump	 = { false, false, true };
+	jkx::ResetHurtFallSP( death );
+	jkx::ResetHurtFallSP( jump );
+	return !death.falling && !death.camera && !death.slow && jump.slow;
+}
+
+static_assert( HurtLifeReset( ) );
+}
