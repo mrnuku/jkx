@@ -941,3 +941,7 @@ The staged 871DE19330BA Pit and Yavin1b tests observed one-handed Outcast and tw
 ### Levitation overrides
 
 In both MP titles BG_ForcePowerDrain replaces a nonzero Levitation request with a velocity tier divided by rank. BeginMove and the Academy wall owner call the same debit. See [the ascent and replay evidence](jkx-player-source-inventory.md#multiplayer-levitation-cost). The charge-release path and the other Force costs remain separate.
+
+### W3 door targets
+
+Raven 85f5846 and d71d53e and the OpenJK SP and Academy MP counterparts require a stationary force-enabled door under direct aim. [ForceDoor](../../src/game/jkx/force/Door.h "ForceDoor") runs alongside existing loose-object and player handling. Only the server issues multiplayer activation. See [endpoint and test details](jkx-world-source-inventory.md#w3-force-door-activation). Other throw outcomes retain their existing evidence.

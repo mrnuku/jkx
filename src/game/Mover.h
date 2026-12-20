@@ -420,7 +420,13 @@ public:
 	void					UpdateBuddies( int val );
 	idMover_Binary *		GetActivateChain( void ) const { return activateChain; }
 	idMover_Binary *		GetMoveMaster( void ) const { return moveMaster; }
-	moverState_t			GetMoverState( void ) const { return moverState; }
+	moverState_t			GetMoverState( void ) const { return moverState;
+	}
+
+	void GetBinaryEndpoints( idVec3 &first, idVec3 &second ) const {
+		first  = pos1;
+		second = pos2;
+	}
 	qhandle_t				GetAreaPortal( void ) const { return areaPortal; }
 	void					BindTeam( idEntity *bindTo );
 	void					SetBlocked( bool b );

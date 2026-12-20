@@ -11,6 +11,7 @@
 #include "../movement/Impact.h"
 #include "../gamesys/ForceBindings.h"
 #include "../force/Lightning.h"
+#include "../force/Door.h"
 #include "../weapon/WeaponSaber.h"
 #include "../weapon/SaberEquipment.h"
 #include "../weapon/SaberBlade.h"
@@ -4146,6 +4147,7 @@ void jkxMultiplayerPlayer::ForceThrow( int rank, bool pull ) {
 		}
 	}
 	gameLocal.pvs.FreeCurrentPVS( pvs );
+	jkx::ForceDoor( *this, origin, CommandEyePosition( ), viewAngles.ToForward( ), 1024.0f, 0.6f, pull, rank );
 }
 
 // Only Q4 blaster and rocket ammo live in the SDK inventory. The other
