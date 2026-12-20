@@ -8924,7 +8924,13 @@ int idGameLocal::RadiusDamagePoints( const idVec3 &origin, const idEntity *trace
 void idGameLocal::ExplosionDamage( idEntity &source, idEntity *attacker, idEntity *ignoreDamage,
 								   const char *damageDefName, const idVec3 &origin ) {
 	const idDict *definition = FindEntityDefDict( damageDefName, false );
-	if ( !definition || isMultiplayer || source.GetGameTitle( ) == jkx::TITLE_UNSET ) {
+	if ( !definition || source.GetGameTitle( ) == jkx::TITLE_UNSET ) {
+		return;
+	}
+	// Campaign explosions and authoritative arena weapons both use the
+	// attacker's damage credit and the firing entity's authored blast range.
+	// Keep campaign-only declarations out of multiplayer and its command replay.
+	if ( isMultiplayer && ( isClient || !definition->GetBool( "arenaSplash" ) ) ) {
 		return;
 	}
 	const float base   = definition->GetFloat( "damage" );

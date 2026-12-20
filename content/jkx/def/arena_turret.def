@@ -1,0 +1,50 @@
+entityDef arena_turret {
+	"spawnclass" "jkxArenaTurret"
+	"networkSync" "1"
+	"noclipmodel" "1"
+	"def_projectile" "arena_turret_projectile"
+	"def_turret_splash" "damage_arena_turret_splash"
+	"fx_turret_flash" "effects/jk2/e11_flash.fx"
+	"fx_turret_explode" "effects/jk2/turret_explosion"
+	"fx_turret_pain" "effects/jk2/turret_pain"
+}
+
+entityDef arena_turret_head {
+	"spawnclass" "jkxArenaTurretHead"
+	"networkSync" "0"
+	"noclipmodel" "1"
+}
+
+entityDef arena_turret_projectile {
+	"inherit" "map_turret_projectile"
+	"spawnclass" "jkxTurretBolt"
+	"def_damage" "damage_arena_turret_g2"
+	"def_turret_splash" "damage_arena_turret_splash"
+}
+
+entityDef damage_arena_turret {
+	"damage" "1"
+	"noDifficultyScale" "1"
+	"noDynamicProtection" "1"
+	"scaleEntityDamage" "1"
+}
+
+entityDef damage_arena_turret_g2 {
+	"inherit" "damage_arena_turret"
+	"noKnockback" "1"
+}
+
+entityDef damage_arena_turret_splash {
+	"arenaSplash" "1"
+	"inherit" "damage_arena_turret"
+}
+
+entityDef damage_arena_turret_turbo {
+	"inherit" "damage_arena_turret"
+	"filter_heavy" "1"
+}
+
+entityDef damage_arena_turret_turbo_splash {
+	"arenaSplash" "1"
+	"inherit" "damage_arena_turret_turbo"
+}

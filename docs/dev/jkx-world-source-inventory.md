@@ -3357,3 +3357,11 @@ Outcast 85f5846 and Academy d71d53e in game/g_turret.cpp agree on the ordinary S
 [Damage](../../src/game/jkx/ai/CeilingTurret.cpp "jkxCeilingTurret::Damage") retains sixfold DEMP damage and the extra sparks. Academy also retaliates when idle. [Think](../../src/game/jkx/ai/CeilingTurret.cpp "jkxCeilingTurret::Think") excludes turbo lasers from scanning. The T2 Wedge beacon script assigns their enemy through the existing setNamedEnemy event. The mount alternates barrels, including blocked attempts. [Explode](../../src/game/jkx/weapon/TurretBolt.cpp "jkxTurretBolt::Explode") uses the stored blast values only after a real impact. Normal guns still use the shared E-11 bolt with the mount's own direct damage. The prior no-wreck ObjectDie path from 9bc48afac remains in place.
 
 TurretTest.inl checks phase limits, pitch, retaliation, loss and strict firing deadlines. Native export and W9 qualification remain separate. Verify acquisition, muzzle alignment, interruption, a mid-track reload, loss of a scripted target and no repeat activation after death.
+
+### W6 arena turrets
+
+Academy d71d53e codemp/game/g_turret.c lines 11–232 and 398–709 and g_turret_G2.c lines 214–481 and 673–825 retain separate owners in OpenJK 260c59c2. Outcast MP has no corresponding map spawn. Hoth fires using the preceding aim and relays damage from its independently posed head to the base. Its retaliation deadline on the head has no firing consumer. The dormant base use toggles a flag without scheduling a think. G2 disruption delays fire and ping. Only a G2 wreck can restart. Turbo retires through ObjectDie.
+
+The server owns selection, shots and splash. The new arena gun replicates pose, firing, tracking and restart state. Existing players keep their payload. Heavy-only brushes accept turret blasts. Hoth uses a fixed 100-unit blast radius. The ordinary G2 uses its splash damage value as radius. See TurretMPTest.inl for compile-time interval, target, disruption, blast and restart checks.
+
+W9 needs a connected client for muzzle alignment, death and respawn. MP vehicles own Hoth walker priority and aim offsets. MP NPC spawning, temporary spectators and radar require their respective session and presentation producers. Native placement follows below.
