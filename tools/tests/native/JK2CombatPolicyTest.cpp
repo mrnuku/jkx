@@ -4523,5 +4523,6 @@ static_assert( jkx::TeleportFeet( 24 ) == 1 );
 #include "OriginMarkerTest.inl"
 #include "NavigationMarkerTest.inl"
 #include "WaypointRanksTest.inl"
+#include "WaypointPolicyTest.inl"
 #include "NavigationRelocationTest.inl"
 #include "HazardTest.inl"

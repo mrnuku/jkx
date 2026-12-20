@@ -86,9 +86,10 @@ void jkxNPC::UpdateWanderJK3( ) {
 		PlayGuardPose( DecisionDelay( 0, 1 ) ? "BOTH_GUARD_IDLE1" : "BOTH_GUARD_LOOKAROUND1" );
 		return;
 	}
-	const int next = SearchNeighbor( SearchNode( -1 ) );
+	const int from = SearchNode( -1 );
+	const int next = SearchNeighbor( from );
 	idVec3	  goal;
-	if ( SearchPosition( next, goal ) && MoveTo( goal, 1.0f ) ) {
+	if ( SearchPosition( next, goal ) && MoveToBranchJK3( from, next, goal, 1.0f ) ) {
 		spawnArgs.SetInt( "searchGoal", next );
 	}
 }
@@ -100,6 +101,9 @@ bool jkxNPC::FleeingJK3( ) const {
 }
 
 void jkxNPC::UpdateFleeJK3( ) {
+	if ( UpdateJumpEdgeJK3( ) ) {
+		return;
+	}
 	CheckForEnemy( true, false );
 	idEntity *threat = enemy.ent;
 	const int now	 = gameLocal.time;
@@ -154,8 +158,9 @@ void jkxNPC::UpdateFleeJK3( ) {
 		if ( !moving && recent ) {
 			idVec3		 goal;
 			const idVec3 danger = threat->GetPhysics( )->GetOrigin( );
-			const int	 next	= SearchNeighbor( SearchNode( -1 ), &danger );
-			moving				= SearchPosition( next, goal ) && MoveTo( goal );
+			const int	 from	= SearchNode( -1 );
+			const int	 next	= SearchNeighbor( from, &danger );
+			moving				= SearchPosition( next, goal ) && MoveToBranchJK3( from, next, goal, 0.0f );
 		}
 	}
 	if ( DebugActions( ) ) {

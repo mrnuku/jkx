@@ -705,6 +705,8 @@ static idVec3 ScriptJumpVelocity( const idVec3 &start, const idVec3 &goal, float
 	return velocity;
 }
 
+#include "../jk3sp/ai/WaypointJump.inl"
+
 stateResult_t jkxNPC::State_HeldPose( const stateParms_t &parms ) {
 	return SRESULT_WAIT;
 }
@@ -1641,17 +1643,36 @@ void jkxNPC::EndSearch( const char *next ) {
 
 // Academy NPC_behavior.cpp uses NAV nodes and STEER. Keep the actor's
 // deadlines and choices, using native walk areas and reachabilities.
+#include "../jk3sp/ai/WaypointGraph.inl"
+
+int jkxNPC::SearchNodeJK3( int previous, const idVec3 &feet ) {
+	const int handle = jkx::NearestWaypointJK3( *this, previous, feet, move.moveType == MOVETYPE_FLY );
+	if ( handle >= 0 ) {
+		return handle;
+	}
+	const int area = aas ? PointReachableAreaNum( feet ) : 0;
+	return area > 0 ? area : -1;
+}
+
 int jkxNPC::SearchNode( int previous ) {
 	if ( !AcademyBehavior( ) ) {
 		return jk2::NearestWaypoint( *this, previous );
 	}
-	const int area = aas ? PointReachableAreaNum( physicsObj.GetOrigin( ) ) : 0;
-	return area > 0 ? area : -1;
+	return SearchNodeJK3( previous, physicsObj.GetOrigin( ) );
 }
 
 bool jkxNPC::SearchPosition( int node, idVec3 &position ) const {
 	if ( !AcademyBehavior( ) ) {
 		return jk2::WaypointPosition( node, position );
+	}
+	if ( jkx::WaypointEntityJK3( node ) >= 0 ) {
+		const int index = jkx::NodeIndexJK3( node );
+		if ( index < 0 ) {
+			return false;
+		}
+		const jkx::wayNodeJK3_t &marker = jkx::wayNodes[ index ];
+		position						= move.moveType == MOVETYPE_FLY ? marker.point : marker.feet;
+		return true;
 	}
 	if ( !aas || !aas->GetFile( ) || node <= 0 || node >= aas->GetFile( )->GetNumAreas( ) ) {
 		return false;
@@ -1671,7 +1692,6 @@ int jkxNPC::SearchNeighbor( int node, const idVec3 *danger ) {
 	idList<int>		 choices;
 	int				 farthest = -1;
 	float			 best	  = -1.0f;
-	const aasArea_t &area	  = aas->GetFile( )->GetArea( node );
 	const idVec3	 actorOrigin	 = physicsObj.GetOrigin( );
 	const float		 currentDistance = danger ? ( actorOrigin - *danger ).LengthSqr( ) : 0.0f;
 	if ( danger && ( origin - actorOrigin ).LengthSqr( ) > Square( 300.0f ) &&
@@ -1679,6 +1699,35 @@ int jkxNPC::SearchNeighbor( int node, const idVec3 *danger ) {
 		farthest = node;
 		best	 = ( origin - *danger ).LengthSqr( );
 	}
+	const int index = jkx::NodeIndexJK3( node );
+	if ( index >= 0 ) {
+		const jkx::wayNodeJK3_t &source = jkx::wayNodes[ index ];
+		for ( int i = 0; i < source.edges.Num( ); ++i ) {
+			const jkx::wayEdgeJK3_t &edge		 = source.edges[ i ];
+			const jkx::wayNodeJK3_t &destination = jkx::wayNodes[ edge.to ];
+			idVec3					 point;
+			if ( ( edge.jump && !CanJumpEdgeJK3( ) ) || ( destination.floating && move.moveType != MOVETYPE_FLY ) ||
+				 !SearchPosition( destination.handle, point ) ) {
+				continue;
+			}
+			if ( !edge.jump && move.moveType != MOVETYPE_FLY ) {
+				const int start = aas ? PointReachableAreaNum( actorOrigin ) : 0;
+				const int end	= aas ? PointReachableAreaNum( point ) : 0;
+				aasPath_t path;
+				if ( !start || !end || !PathToGoal( path, start, actorOrigin, end, point ) ) {
+					continue;
+				}
+			}
+			if ( !danger ) {
+				choices.Append( destination.handle );
+			} else if ( jkx::EscapeNodeJK3( currentDistance, ( point - *danger ).LengthSqr( ), best ) ) {
+				best	 = ( point - *danger ).LengthSqr( );
+				farthest = destination.handle;
+			}
+		}
+		return choices.Num( ) ? choices[ DecisionDelay( 0, choices.Num( ) - 1 ) ] : farthest;
+	}
+	const aasArea_t &area = aas->GetFile( )->GetArea( node );
 	for ( const idReachability *reach = area.reach; reach; reach = reach->next ) {
 		const int next = reach->toAreaNum;
 		idVec3	  point;
@@ -1696,6 +1745,16 @@ int jkxNPC::SearchNeighbor( int node, const idVec3 *danger ) {
 	return choices.Num( ) ? choices[ DecisionDelay( 0, choices.Num( ) - 1 ) ] : farthest;
 }
 
+bool jkxNPC::MoveToBranchJK3( int from, int to, const idVec3 &position, float radius ) {
+	const bool jump		= jkx::JumpLinkJK3( from, to );
+	const bool accepted = jump ? TryJumpEdgeJK3( position ) : MoveTo( position, radius );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "JK3_NAV_BRANCH actor=%s from=%d to=%d jump=%d accepted=%d\n", GetName( ), from, to, jump,
+						  accepted );
+	}
+	return accepted;
+}
+
 #include "../jk3sp/ai/Navigation.inl"
 
 void jkxNPC::UpdateWaypointOrder( ) {
@@ -1709,6 +1768,9 @@ void jkxNPC::UpdateWaypointOrder( ) {
 	const bool scan		 = academy ? spawnArgs.GetBool( "look_for_enemies", "1" ) : search;
 	if ( scan && ( enemy.ent || CheckForEnemy( true, false ) ) ) {
 		EndSearch( academy ? "bs_default" : "bs_hunt_and_kill" );
+		return;
+	}
+	if ( academy && UpdateJumpEdgeJK3( ) ) {
 		return;
 	}
 	if ( academy && !search ) {
@@ -1731,7 +1793,15 @@ void jkxNPC::UpdateWaypointOrder( ) {
 		if ( distance.LengthSqr( ) >= ( search ? 1024.0f : 64.0f ) ) {
 			if ( !move.fl.moving ) {
 				EnsureOrderLocomotion( );
-				MoveTo( position, search ? 16.0f : 1.0f );
+				if ( academy ) {
+					const int from = spawnArgs.GetInt( "searchFrom", "-1" );
+					if ( !MoveToBranchJK3( from, goal, position, 16.0f ) && from >= 0 ) {
+						spawnArgs.SetInt( "searchGoal", from );
+						spawnArgs.Delete( "searchFrom" );
+					}
+				} else {
+					MoveTo( position, search ? 16.0f : 1.0f );
+				}
 			}
 			return;
 		}
@@ -1773,6 +1843,9 @@ void jkxNPC::UpdateWaypointOrder( ) {
 	// Raven's BS_SEARCH checks the branches immediately around home. Return there after
 	// each excursion so a search cannot drift across the map like BS_WANDER.
 	const int next = search && current != home ? home : SearchNeighbor( current );
+	if ( academy ) {
+		spawnArgs.SetInt( "searchFrom", current );
+	}
 	spawnArgs.SetInt( "searchGoal", next >= 0 ? next : goal );
 	spawnArgs.Delete( "searchUntil" );
 	ReleaseGuardPose( );
@@ -3119,6 +3192,8 @@ bool jkxNPC::SetActorWidth( float halfWidth ) {
 }
 
 void jkxNPC::ClearWaypointOrder( ) {
+	ClearJumpEdgeJK3( );
+	spawnArgs.Delete( "searchFrom" );
 	if ( !spawnArgs.FindKey( "searchHome" ) ) {
 		return;
 	}
@@ -3138,6 +3213,7 @@ void jkxNPC::ClearWaypointOrder( ) {
 }
 
 void jkxNPC::SearchStart( int home ) {
+	spawnArgs.Delete( "searchFrom" );
 	spawnArgs.SetInt( "searchHome", home );
 	spawnArgs.SetInt( "searchGoal", home );
 	spawnArgs.SetBool( "searchHomePending", true );
