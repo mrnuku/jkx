@@ -4144,3 +4144,9 @@ The map declaration now carries the class inputs for stations and E-Web eligibil
 Academy d71d53e and OpenJK BG_SiegeParseClassFile require a weapons field. Native conversion now preserves the retail weapon bit order, recognizes the Bryar alias and grants melee without a saber. Unknown names such as the stock WP_CONCUSSION_RIFLE do not alias WP_CONCUSSION. The original 57 classes are in sorted archive order with bountyhunter.scl first. Class index zero is meaningful to the shield converter even when the team slot is nonzero. The converter uses the effective source list, so custom archive ordering still requires comparison.
 
 The native Raven text fixture checks class indices separately from team order, saber-only masks, unknown tokens, pistol aliases and missing weapon fields. Runtime weapon replacement and double reserve transport remain pending.
+
+### W8 Siege class admission
+
+Raven d71d53e codemp/game/g_client.c ClientSpawn applies a legal class on the server for active Siege players. The new siegeclass userinfo is resolved against the current team at spawn. Class limits and supported holdable bits come from the converted map. HI_EWEB grants access to the existing server impulse and operator checks. ClearSiegeClass clears grants and detaches the gun on spectate and before the next life. Other modes keep their previous loadout, Force, saber, reattachment, protection and falling reset decisions. Stock HUD armor fractions are zero for an armorless class.
+
+Native assertions exercise slot fallback, spectator exclusion and six holdable flags. W9 requires a refreshed Siege map declaration, an opposing-team request, a valid E-Web class, spectator entry and respawn. Check JKX_SIEGE_CLASS against JKX_ARENA_VITALS and deployment. Immediate switches and client cap replication remain open. See [class admission](jkx-modes-source-inventory.md#w8-class-admission).

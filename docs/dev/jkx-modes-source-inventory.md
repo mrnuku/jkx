@@ -1275,3 +1275,9 @@ Run `openq4-q3-raven-text-test --siege-profiles` with the original class, team a
 This tests profile parsing and binding. Map declaration publication and server grants still need integrated qualification. Class weapons, Force powers, saber precache, admission, respawn and reserve replication remain open. See [World dependencies](jkx-world-source-inventory.md#w8-siege-class-dependencies).
 
 [W8 weapon identity](jkx-world-source-inventory.md#w8-siege-weapon-identity) extends the profile export with the source weapon mask and global class index. Equipment admission is a separate outcome.
+
+### W8 class admission
+
+The spawn path now resolves the requested siegeclass inside the active team and uses its first slot for an absent or illegal name, following BG_SiegeCheckClassLegality. The server applies class health, armor, seeker, portable shield, medpac, binoculars, sentry and E-Web as available. Spectators receive no class. A team change resolves the new team's slots on spawn. See [World checks](jkx-world-source-inventory.md#w8-siege-class-admission).
+
+This only covers the spawn portion of modes.siege-class. Raven Cmd_SiegeClass_f can initiate a team change, handle spectator deferral and restore the score around suicide. OpenJK enables a five-second guard that was commented out in the original. These switches, weapons and reserves, class powers, big medpac, jetpack, cloak, dispensers and client cap replication still need their own checks. Existing maps require the new Siege class declarations.

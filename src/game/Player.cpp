@@ -5281,7 +5281,10 @@ void idPlayer::UpdateHudStats( idUserInterface *_hud ) {
 	if ( temp != inventory.armor ) {
 		_hud->SetStateInt ( "player_armorDelta", temp == -1 ? 0 : (temp - inventory.armor) );
 		_hud->SetStateInt ( "player_armor", inventory.armor );
-		_hud->SetStateFloat	( "player_armorpct", idMath::ClampFloat ( 0.0f, 1.0f, (float)inventory.armor / (float)inventory.maxarmor ) );
+		// Siege classes can explicitly forbid armor.
+		const float armorFraction =
+			inventory.maxarmor > 0 ? float( inventory.armor ) / float( inventory.maxarmor ) : 0.0f;
+		_hud->SetStateFloat( "player_armorpct", idMath::ClampFloat( 0.0f, 1.0f, armorFraction ) );
 		_hud->HandleNamedEvent ( "updateArmor" );
 	}
 
@@ -12313,6 +12316,7 @@ void idPlayer::Spectate( bool spectate, bool force ) {
 
 	if ( spectate && IsType( jkxMultiplayerPlayer::Type ) ) {
 		static_cast<jkxMultiplayerPlayer *>( this )->MaintainBodyQueue( );
+		static_cast<jkxMultiplayerPlayer *>( this )->ClearSiegeClass( );
 	}
 	spectating = spectate;
 	if ( spectate && gameLocal.gameType == GAME_CTF && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {

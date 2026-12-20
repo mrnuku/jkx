@@ -1,0 +1,80 @@
+#include "Siege.h"
+#include "SiegeLoadout.h"
+
+static idCVar siegeClassJK3( "siegeclass", "none", CVAR_GAME | CVAR_USERINFO,
+							 "Requested Academy Siege class for the next spawn" );
+
+namespace jkx {
+struct siegeLoadout_t {
+	const idDict *map = NULL;
+	idStr		  key;
+	int			  slot = 0;
+	int			  side = 0;
+};
+
+static siegeLoadout_t SiegeLoadoutJK3MP( jkxMultiplayerPlayer &player ) {
+	if ( !gameLocal.isServer || !SiegeJK3MP( ) ) {
+		return { };
+	}
+	siegeLoadout_t loadout;
+	loadout.side = player.team == TEAM_MARINE ? 1 : player.team == TEAM_STROGG ? 2 : 0;
+	if ( !loadout.side || player.spectating ) {
+		return { };
+	}
+	loadout.map			  = MultiplayerResolveMapDecl( gameLocal.serverInfo.GetString( "si_map" ) );
+	const int	  count	  = loadout.map->GetInt( va( "siege%d_classCount", loadout.side ) );
+	const idDict *info	  = player.GetUserInfo( );
+	const char	 *request = info ? info->GetString( "siegeclass" ) : "";
+	// Never form a declaration key from client input. The authoritative team
+	// can change between the request and a reinforcement spawn.
+	int requested = 0;
+	for ( int i = 1; i <= count && i <= 16; ++i ) {
+		const char *name = loadout.map->GetString( va( "siege%d_class%d_name", loadout.side, i ) );
+		if ( name[ 0 ] && !idStr::Icmp( request, name ) ) {
+			requested = i;
+			break;
+		}
+	}
+	loadout.slot = SiegeClassSlot( count, requested, player.spectating );
+	if ( !loadout.slot ) {
+		return { };
+	}
+	loadout.key		  = va( "siege%d_class%d_", loadout.side, loadout.slot );
+	const char *name  = loadout.map->GetString( loadout.key + "name" );
+	const int	index = loadout.map->GetInt( loadout.key + "index", "-1" );
+	if ( !name[ 0 ] || index < 0 ) {
+		return { };
+	}
+	player.spawnArgs.Set( "siege_class", name );
+	player.spawnArgs.SetInt( "siege_class_slot", loadout.slot );
+	player.spawnArgs.SetInt( "siege_class_index", index );
+	const int maxHealth = loadout.map->GetInt( loadout.key + "maxHealth" );
+	player.spawnArgs.SetInt( "maxhealth", maxHealth > 0 ? maxHealth : 100 );
+	player.spawnArgs.SetInt( "maxarmor", loadout.map->GetInt( loadout.key + "maxArmor" ) );
+	return loadout;
+}
+} // namespace jkx
+
+void jkxMultiplayerPlayer::ClearSiegeClass( ) {
+	if ( !gameLocal.isServer || !spawnArgs.GetString( "siege_class" )[ 0 ] ) {
+		return;
+	}
+	jkxEWeb::Reset( *this );
+	LostEWeb( );
+	seeker					  = false;
+	portableShield			  = false;
+	predicted.medpac		  = false;
+	predicted.binoculars	  = false;
+	predicted.usingBinoculars = false;
+	predicted.sentry		  = false;
+	spawnArgs.SetBool( "binoculars_active", false );
+	spawnArgs.Delete( "siege_class" );
+	spawnArgs.Delete( "siege_class_slot" );
+	spawnArgs.SetInt( "siege_class_index", -1 );
+	const idDict *definition =
+		gameLocal.FindEntityDefDict( jkx::MultiplayerPlayerDefinition( gameLocal.GameVariant( ) ), false );
+	inventory.maxHealth = definition ? definition->GetInt( "maxhealth", "100" ) : 100;
+	inventory.maxarmor	= definition ? definition->GetInt( "maxarmor", "100" ) : 100;
+	spawnArgs.SetInt( "maxhealth", inventory.maxHealth );
+	spawnArgs.SetInt( "maxarmor", inventory.maxarmor );
+}

@@ -128,6 +128,7 @@ static idCVar d_rejectFirstInput(
 #include "../jk3mp/Telepathy.h"
 #include "../jk3mp/ForceLoadout.inl"
 #include "../jk3mp/SaberLoadout.inl"
+#include "../jk3mp/SiegeLoadout.inl"
 
 // Q4 already transmits the blaster and rocket inventory slots.
 static const char *const reserves[] = { "ammo_powercell", "ammo_metal_bolts", "ammo_thermal", "ammo_tripmine",
@@ -439,8 +440,12 @@ void jkxMultiplayerPlayer::MaintainBodyQueue( ) {
 
 void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &angles ) {
 	LeaveEmplaced( );
-	jkxEWeb::Reset( *this );
-	LostEWeb( );
+	if ( gameLocal.isServer && spawnArgs.GetString( "siege_class" )[ 0 ] ) {
+		ClearSiegeClass( );
+	} else {
+		jkxEWeb::Reset( *this );
+		LostEWeb( );
+	}
 	gunHidWeapon = false;
 	emplacedTime = 0;
 	MaintainBodyQueue( );
@@ -562,6 +567,17 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 		( gameLocal.gameType == GAME_DM || gameLocal.gameType == GAME_TDM || duel || gameLocal.gameType == GAME_CTF ) &&
 		gameLocal.world && !predictionArsenal;
 	const bool arenaLoadout = arena && ( gameLocal.gameType == GAME_DM || academy );
+	const jkx::siegeLoadout_t siege = arena && academy ? jkx::SiegeLoadoutJK3MP( *this ) : jkx::siegeLoadout_t( );
+	if ( siege.slot ) {
+		const int					mask   = siege.map->GetInt( siege.key + "holdables" );
+		const jkx::siegeHoldables_t grants = jkx::SiegeHoldables( mask );
+		seeker							   = grants.seeker;
+		portableShield					   = grants.shield;
+		predicted.medpac				   = grants.medpac;
+		predicted.binoculars			   = grants.binoculars;
+		predicted.sentry				   = grants.sentry;
+		spawnArgs.SetBool( "has_eweb", grants.eweb );
+	}
 	if ( arenaLoadout ) {
 		if ( variant == jkx::gameVariant_t::JK2MP ) {
 			jkxBotPersonality::ApplyForceRanks( *this );
@@ -599,7 +615,27 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 			// UserInfoChanged reads this cap again during play, including on ready changes.
 			spawnArgs.SetInt( "maxhealth", inventory.maxHealth );
 		}
-		const jkx::spawnVitalsMP_t vitals = jkx::SpawnVitalsMP( variant, inventory.maxHealth, duel );
+		if ( siege.slot ) {
+			inventory.maxHealth = spawnArgs.GetInt( "maxhealth", "100" );
+			inventory.maxarmor	= spawnArgs.GetInt( "maxarmor" );
+		}
+		jkx::spawnVitalsMP_t vitals = jkx::SpawnVitalsMP( variant, inventory.maxHealth, duel );
+		if ( siege.slot ) {
+			// ClientSpawn falls back to the ordinary health rule for a zero
+			// starthealth. The class always owns startarmor, even when zero.
+			const int start = siege.map->GetInt( siege.key + "startHealth" );
+			if ( start > 0 ) {
+				vitals.health = start;
+			}
+			vitals.armor = siege.map->GetInt( siege.key + "startArmor" );
+			if ( d_predictionLog.GetBool( ) ) {
+				gameLocal.Printf(
+					"JKX_SIEGE_CLASS slot=%d life=%d side=%d class=%d index=%d maxarmor=%d holdables=%d eweb=%d\n",
+					entityNumber, predicted.life, siege.side, siege.slot, spawnArgs.GetInt( "siege_class_index" ),
+					inventory.maxarmor, siege.map->GetInt( siege.key + "holdables" ),
+					int( spawnArgs.GetBool( "has_eweb" ) ) );
+			}
+		}
 		// Native SpawnToPoint schedules decay only for overhealth present during Init.
 		// Raven's first ClientTimerActions drain comes one second into the new life.
 		if ( vitals.health > inventory.maxHealth && health <= inventory.maxHealth ) {

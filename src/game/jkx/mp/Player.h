@@ -122,6 +122,7 @@ public:
 	void Present( ) override;
 	void SpawnToPoint( const idVec3 &origin, const idAngles &angles ) override;
 	void MaintainBodyQueue( );
+	void ClearSiegeClass( );
 	void PresentBodyDie( );
 	bool WriteInitialBodyDie( idBitMsg &msg ) const;
 	void RecordPainMP( int damage, int armorSave, const char *damageDefName );

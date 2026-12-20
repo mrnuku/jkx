@@ -64,6 +64,23 @@ static_assert( ShaderStateFixture( ) );
 #include "PlacementTest.inl"
 #include "WallTest.inl"
 #include "EffectRunnerTest.inl"
+#include "src/game/jkx/jk3mp/SiegeLoadout.h"
+
+static_assert( jkx::SiegeClassSlot( 6, 6, false ) == 6 );
+static_assert( jkx::SiegeClassSlot( 6, 0, false ) == 1 );
+static_assert( jkx::SiegeClassSlot( 6, 7, false ) == 1 );
+static_assert( jkx::SiegeClassSlot( 6, 2, true ) == 0 );
+static_assert( jkx::SiegeClassSlot( 0, 0, false ) == 0 );
+static_assert( jkx::SiegeClassSlot( 17, 1, false ) == 0 );
+static_assert( jkx::SiegeHoldables( 1 << 10 ).eweb );
+static_assert( !jkx::SiegeHoldables( 1 << 9 ).eweb );
+static_assert( !jkx::SiegeHoldables( 1 << 4 ).medpac );
+static_assert( jkx::SiegeHoldables( 1 << 3 ).medpac );
+static_assert( jkx::SiegeHoldables( 1 << 1 ).seeker );
+static_assert( jkx::SiegeHoldables( 1 << 2 ).shield );
+static_assert( jkx::SiegeHoldables( 1 << 5 ).binoculars );
+static_assert( jkx::SiegeHoldables( 1 << 6 ).sentry );
+
 #include "src/game/jkx/jk3mp/SnapshotCull.h"
 
 static_assert( jkx::CullSnapshotJK3MP( 6064.0f, 64.0f ) );
