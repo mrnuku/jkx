@@ -12867,6 +12867,8 @@ static bool PublishMultiplayerArena( const arena_t &arena, const char *stem, idS
 				decl += va( "\"%sstartHealth\" \"%d\"\n", key.c_str( ), profile.startHealth );
 				decl += va( "\"%smaxArmor\" \"%d\"\n", key.c_str( ), profile.maxArmor );
 				decl += va( "\"%sstartArmor\" \"%d\"\n", key.c_str( ), profile.startArmor );
+				decl += va( "\"%sindex\" \"%d\"\n", key.c_str( ), profile.index );
+				decl += va( "\"%sweapons\" \"%d\"\n", key.c_str( ), profile.weapons );
 				decl += va( "\"%sholdables\" \"%d\"\n", key.c_str( ), profile.holdables );
 				decl += va( "\"%sextraAmmo\" \"%d\"\n", key.c_str( ), int( profile.extraAmmo ) );
 				decl += va( "\"%ssingleRocket\" \"%d\"\n", key.c_str( ), int( profile.singleRocket ) );

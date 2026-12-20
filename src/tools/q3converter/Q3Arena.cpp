@@ -114,7 +114,18 @@ static bool SiegeDisplayName( const idStr &name ) {
 			   size_t( name.Length( ) );
 }
 
-static void SiegeFlags( const char *value, bool holdables, siegeClass_t &entry ) {
+enum class siegeField_t {
+	HOLDABLES,
+	WEAPONS,
+	FLAGS
+};
+
+static void SiegeFlags( const char *value, siegeField_t field, siegeClass_t &entry ) {
+	const char *const weapons[] = { "WP_NONE",		   "WP_STUN_BATON",	  "WP_MELEE",	  "WP_SABER",
+									"WP_BRYAR_PISTOL", "WP_BLASTER",	  "WP_DISRUPTOR", "WP_BOWCASTER",
+									"WP_REPEATER",	   "WP_DEMP2",		  "WP_FLECHETTE", "WP_ROCKET_LAUNCHER",
+									"WP_THERMAL",	   "WP_TRIP_MINE",	  "WP_DET_PACK",  "WP_CONCUSSION",
+									"WP_BRYAR_OLD",	   "WP_EMPLACED_GUN", "WP_TURRET" };
 	// BG_SiegeTranslateGenericTable stores a bit at the retail ordinal.
 	// Unknown names (including the shipped HI_YSALIMIRI) add nothing.
 	const char *const names[] = { "HI_NONE",	   "HI_SEEKER",		"HI_SHIELD",	 "HI_MEDPAC",
@@ -127,10 +138,21 @@ static void SiegeFlags( const char *value, bool holdables, siegeClass_t &entry )
 			break;
 		}
 		const idStr token( value, 0, length );
-		if ( holdables ) {
-			for ( int i = 0; i < int( sizeof( names ) / sizeof( names[ 0 ] ) ); ++i ) {
-				if ( !token.Icmp( names[ i ] ) ) {
-					entry.holdables |= 1 << i;
+		if ( field != siegeField_t::FLAGS ) {
+			const bool		   weapon = field == siegeField_t::WEAPONS;
+			const char *const *table  = weapon ? weapons : names;
+			const int		   count  = weapon ? int( sizeof( weapons ) / sizeof( weapons[ 0 ] ) )
+											   : int( sizeof( names ) / sizeof( names[ 0 ] ) );
+			int				  &mask	  = weapon ? entry.weapons : entry.holdables;
+			const char		  *name	  = token.c_str( );
+			if ( weapon && !token.Icmp( "WP_BLASTER_PISTOL" ) ) {
+				name = "WP_BRYAR_PISTOL";
+			} else if ( weapon && !token.Icmp( "NULL" ) ) {
+				name = "WP_NONE";
+			}
+			for ( int i = 0; i < count; ++i ) {
+				if ( !idStr::Icmp( name, table[ i ] ) ) {
+					mask |= 1 << i;
 					break;
 				}
 			}
@@ -160,11 +182,16 @@ bool ReadSiegeClass( const char *text, int length, siegeClass_t &out ) {
 		return false;
 	}
 	siegeClass_t entry;
+	bool		 haveWeapons = false;
 	bool		 startArmor = false;
 	while ( lexer.ReadToken( &key ) ) {
 		if ( key == "}" ) {
-			if ( entry.name.IsEmpty( ) || lexer.HadError( ) ) {
+			if ( !haveWeapons || entry.name.IsEmpty( ) || lexer.HadError( ) ) {
 				return false;
+			}
+			// BG_SiegeParseClassFile grants melee only when no saber was supplied.
+			if ( !( entry.weapons & ( 1 << 3 ) ) ) {
+				entry.weapons |= 1 << 2;
 			}
 			// Raven defaults starthealth to 100 independently of maxhealth.
 			// Armor instead inherits its partner, preserving an explicit zero start.
@@ -202,13 +229,21 @@ bool ReadSiegeClass( const char *text, int length, siegeClass_t &out ) {
 			}
 			startArmor = true;
 		}
-		// Unquoted weapons and force lists also contain pipes and level
-		// commas. Consume the entire value without interpreting those fields.
+		// Consume unquoted lists including the level commas in Force allocations.
+		const bool weapons = !key.Icmp( "weapons" );
+		if ( weapons && haveWeapons ) {
+			return false;
+		}
+		haveWeapons |= weapons;
 		const bool holdables = !key.Icmp( "holdables" );
 		const bool flags	 = !key.Icmp( "classflags" );
 		for ( ;; ) {
-			if ( holdables || flags ) {
-				SiegeFlags( value, holdables, entry );
+			if ( weapons || holdables || flags ) {
+				SiegeFlags( value,
+							weapons		? siegeField_t::WEAPONS
+							: holdables ? siegeField_t::HOLDABLES
+										: siegeField_t::FLAGS,
+							entry );
 			}
 			if ( !lexer.CheckTokenString( "|" ) && !lexer.CheckTokenString( "||" ) && !lexer.CheckTokenString( "," ) ) {
 				break;
@@ -425,6 +460,8 @@ bool BindSiegeClasses( arena_t &arena, const idList<siegeTeam_t> &teams, const i
 		for ( int slot = 0; slot < 16; ++slot ) {
 			if ( resolved[ i ][ slot ] ) {
 				side.classes[ slot ] = *resolved[ i ][ slot ];
+				// The shield converter distinguishes global class zero from a team's first slot.
+				side.classes[ slot ].index = int( resolved[ i ][ slot ] - classes.Ptr( ) );
 				++side.classCount;
 			} else {
 				side.classes[ slot ] = siegeClass_t( );

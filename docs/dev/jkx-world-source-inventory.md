@@ -4138,3 +4138,9 @@ The policy assertions distinguish hidden from consumed items. The pending Pit fi
 Academy MP d71d53e and OpenJK codemp/game/bg_saga.c load teams and classes separately. ReadSiegeProfiles now resolves the authored UseTeam name to a team and its numbered classes to ClassInfo names. Both sides must resolve before publication. This extends the theme-only import at d581d182e. See [Siege profile evidence](jkx-modes-source-inventory.md#w8-siege-profiles).
 
 The map declaration now carries the class inputs for stations and E-Web eligibility. Server admission, class grants at spawn and respawn, and double-ammo replay still need gameplay consumers. Check rejection of another team's class, ordinary spectator exclusion, Hoth and Desert E-Web possession and Korriban reserve reconciliation. No inventory or deployment credit is inferred from conversion.
+
+### W8 Siege weapon identity
+
+Academy d71d53e and OpenJK BG_SiegeParseClassFile require a weapons field. Native conversion now preserves the retail weapon bit order, recognizes the Bryar alias and grants melee without a saber. Unknown names such as the stock WP_CONCUSSION_RIFLE do not alias WP_CONCUSSION. The original 57 classes are in sorted archive order with bountyhunter.scl first. Class index zero is meaningful to the shield converter even when the team slot is nonzero. The converter uses the effective source list, so custom archive ordering still requires comparison.
+
+The native Raven text fixture checks class indices separately from team order, saber-only masks, unknown tokens, pistol aliases and missing weapon fields. Runtime weapon replacement and double reserve transport remain pending.

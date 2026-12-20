@@ -166,9 +166,10 @@ void TestSiegeProfiles( arena_t &scenario ) {
 	const char assault[] =
 		"ClassInfo { name \"Heavy Gunner\" weapons WP_BLASTER|WP_REPEATER maxhealth 125 maxarmor 100 startarmor 0 "
 		"holdables HI_EWEB|HI_YSALIMIRI|HI_SEEKER } description \"@GUNNER\"";
-	const char demo[]  = "ClassInfo { name Demo starthealth 90 maxarmor 45 classflags CFL_SINGLE_ROCKET|CFL_EXTRA_AMMO "
-						 "holdables \"HI_SHIELD | HI_MEDPAC\" }";
-	const char scout[] = "ClassInfo { name Scout startarmor 30 }";
+	const char demo[] = "ClassInfo { name Demo weapons WP_BLASTER_PISTOL|WP_ROCKET_LAUNCHER starthealth 90 maxarmor 45 "
+						"classflags CFL_SINGLE_ROCKET|CFL_EXTRA_AMMO "
+						"holdables \"HI_SHIELD | HI_MEDPAC\" }";
+	const char scout[]	   = "ClassInfo { name Scout weapons WP_SABER|WP_CONCUSSION_RIFLE startarmor 30 }";
 	const char offense[]   = "name A FriendlyShader \"sprites/attack\" Classes { class2 Demo class1 \"Heavy Gunner\" }";
 	const char defense[]   = "name B Classes { class1 Scout class3 Demo }";
 	const char duplicate[] = "name A Classes { class1 Demo class1 Scout }";
@@ -176,7 +177,8 @@ void TestSiegeProfiles( arena_t &scenario ) {
 	siegeClass_t		 entry;
 	idList<siegeClass_t> classes;
 	Check( ReadSiegeClass( demo, sizeof( demo ) - 1, entry ) && entry.name == "Demo" && entry.maxHealth == 100 &&
-			   entry.startHealth == 90 && entry.startArmor == 45 && entry.extraAmmo && entry.singleRocket &&
+			   entry.weapons == ( ( 1 << 2 ) | ( 1 << 4 ) | ( 1 << 11 ) ) && entry.startHealth == 90 &&
+			   entry.startArmor == 45 && entry.extraAmmo && entry.singleRocket &&
 			   entry.holdables == ( ( 1 << 2 ) | ( 1 << 3 ) ),
 		   "Siege class flags and inherited starting armor" );
 	classes.Append( entry );
@@ -196,13 +198,14 @@ void TestSiegeProfiles( arena_t &scenario ) {
 	teams.Append( team );
 	Check( !ReadSiegeTeam( duplicate, sizeof( duplicate ) - 1, team ) &&
 			   !ReadSiegeTeam( overflow, sizeof( overflow ) - 1, team ) &&
+			   !ReadSiegeClass( "ClassInfo { name Empty }", 24, entry ) &&
 			   !ReadSiegeClass( demo, sizeof( demo ) - 2, entry ),
 		   "malformed Siege profile accepted" );
 	arena_t incomplete = scenario;
 	Check( !BindSiegeClasses( incomplete, teams, classes ) && !incomplete.sides[ 0 ].classCount,
 		   "unresolved Siege class published a partial team" );
-	Check( ReadSiegeClass( scout, sizeof( scout ) - 1, entry ) && entry.maxArmor == 30 && entry.startArmor == 30 &&
-			   !entry.holdables,
+	Check( ReadSiegeClass( scout, sizeof( scout ) - 1, entry ) && entry.maxArmor == 30 && entry.weapons == ( 1 << 3 ) &&
+			   entry.startArmor == 30 && !entry.holdables,
 		   "Siege inherited armor cap" );
 	classes.Append( entry );
 	const siegeTeam_t duplicateTeam = teams[ 1 ];
@@ -215,6 +218,7 @@ void TestSiegeProfiles( arena_t &scenario ) {
 	Check( BindSiegeClasses( scenario, teams, classes ) && scenario.sides[ 0 ].classCount == 2 &&
 			   scenario.sides[ 0 ].classes[ 0 ].name == "Heavy Gunner" &&
 			   ( scenario.sides[ 0 ].classes[ 0 ].holdables & siegeEWeb ) &&
+			   scenario.sides[ 0 ].classes[ 1 ].index == 0 && scenario.sides[ 0 ].classes[ 0 ].index == 1 &&
 			   scenario.sides[ 0 ].classes[ 1 ].extraAmmo && scenario.sides[ 1 ].classCount == 1 &&
 			   scenario.sides[ 1 ].classes[ 0 ].name == "Scout",
 		   "Siege theme or ordered class binding" );
