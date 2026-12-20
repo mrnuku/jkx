@@ -103,7 +103,7 @@ void jkxSiegeBrush::Event_DieGo( idEntity *attacker ) {
 		SetBroken( );
 	}
 	const char *target = spawnArgs.GetString( "source_target" );
-	if ( target[ 0 ] && ( !academy || attacker ) ) {
+	if ( !academy || ( target[ 0 ] && attacker ) ) {
 		idEntityPtr<idEntity> source( this );
 		ActivateNamedTargets( target, GetName( ), attacker );
 		if ( !source.GetEntity( ) ) {

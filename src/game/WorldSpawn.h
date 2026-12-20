@@ -16,14 +16,20 @@ public:
 
 					~idWorldspawn();
 
-	void			Spawn( void );
+					void Spawn( void );
 
-	void			Save( idSaveGame *savefile ) const;
-	void			Restore( idRestoreGame *savefile );
+					enum {
+						EVENT_SHADER_REMAP = idEntity::EVENT_MAXEVENTS
+					};
 
-private:
-	void Event_StartScore( );
-	void			Event_Remove( void );
+					bool ClientReceiveEvent( int event, int time, const idBitMsg &msg ) override;
+
+					void Save( idSaveGame *savefile ) const;
+					void Restore( idRestoreGame *savefile );
+
+				private:
+					void Event_StartScore( );
+					void Event_Remove( void );
 };
 
 #endif /* !__GAME_WORLDSPAWN_H__ */

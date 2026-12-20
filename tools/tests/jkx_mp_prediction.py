@@ -183,6 +183,9 @@ def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars
     if walls:
         base = world.rstrip().removesuffix("}")
         world = base + practice_wall(x, y, z, -1) + practice_wall(x, y, z, 1) + "}\n"
+    if world_movers:
+        from jkx_world_movers import remap_world
+        world = remap_world(world)
     result = header + world.replace('"player" "player_pit"\n', '') + ''.join(lights)
     if use_brush:
         # Both native spawns face a repeatable, solid func_usable. The
@@ -2733,6 +2736,8 @@ def run(args):
         jobs.append(server)
         position_server_console(server, args.x)
         wait(server, log, "Server spawned on port 28990", timeout=420 if args.hud or args.outcast_teams else 60)
+        if args.world_movers:
+            wait(server, log, "JKX_REMAP server slot=0 arena=0 source=901 ", timeout=60)
         for i in range(1, args.clients + 1):
             role = f"client{i}"
             game = OUT / role / "jkx"
@@ -4271,8 +4276,9 @@ def run(args):
             if args.fallers:
                 check_fallers(authority, path.read_text(errors="replace"), times[0])
             if args.world_movers:
-                from jkx_world_movers import check as check_movers
+                from jkx_world_movers import check as check_movers, check_remaps
                 client = path.read_text(errors="replace")
+                check_remaps(authority, client, times)
                 check_movers(client, "motion_", True)
                 check_breakables(authority, client, args.academy_contact)
             if args.use_brush:

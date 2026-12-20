@@ -5,6 +5,7 @@
 #include "jkx/gamesys/Footstep.h"
 #include "jkx/entity/Teleporter.h"
 #include "jkx/sp/DeathDrops.h"
+#include "jkx/mp/ShaderRemap.h"
 #include "jkx/ai/NPC.h"
 #include "jkx/jk3sp/Character.h"
 #include "jkx/weapon/SaberMoveController.h"
@@ -5422,6 +5423,12 @@ idEntity::ActivateTargets
 ==============================
 */
 void idEntity::ActivateTargets( idEntity *activator ) const {
+	// Native pickup and player-start events use the resolved target list.
+	// Raven applies the shader pair even when that list is empty.
+	if ( gameLocal.isMultiplayer ) {
+		jkx::RemapTargetShader( *this );
+	}
+
 	idEntity	*ent;
 	int			i, j;
 	

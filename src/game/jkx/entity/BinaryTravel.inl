@@ -46,7 +46,7 @@ void idMover_Binary::ReturnAfter( int msec ) {
 
 static void UseMoverTargets( idMover_Binary &mover, const char *doorKey, const char *otherKey ) {
 	const char *target = mover.spawnArgs.GetString( doorKey, mover.spawnArgs.GetString( otherKey ) );
-	if ( target[ 0 ] ) {
+	if ( target[ 0 ] || gameLocal.isMultiplayer ) {
 		idEntity *activator = mover.GetActivator( );
 		mover.ActivateNamedTargets( target, mover.GetName( ), activator ? activator : &mover );
 	}

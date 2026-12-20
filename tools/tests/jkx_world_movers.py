@@ -3,10 +3,58 @@
 import argparse
 from pathlib import Path
 import re
+import struct
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
 from convert_yavin import PROFILE, ROOT, RUNTIME, native_run
+
+
+def remap_world(world):
+    # Use three drawn surfaces in the native Pit arena. Both title variants
+    # use this same geometry and the same converted material declarations.
+    bindings = (
+        '"remap_901" "textures/impgarrison/new5 textures/impgarrison/floor01 '
+        'textures/jk2/pit_m13/material textures/jk2/pit_m9/material"\n'
+        '"remap_902" "textures/IMPGARRISON/new5 textures/tests/floor_wedges '
+        'textures/jk2/pit_m14/material textures/jk2/pit_m9/material"\n')
+    for index in (9, 13, 14):
+        if f'"textures/jk2/pit_m{index}/material"' not in world:
+            raise ValueError(f"Missing Pit material {index} for MP shader state")
+    key = '"classname" "worldspawn"\n'
+    return world.replace(key, key + bindings, 1)
+
+
+def check_remaps(authority, client, uses):
+    def entries(log, phase):
+        return [(int(slot), int(arena), int(source), int(ms), offset, material, destination)
+                for slot, arena, source, ms, offset, material, destination in re.findall(
+                    rf"JKX_REMAP {phase} slot=(\d+) arena=(\d+) source=(\d+) ms=(\d+) "
+                    r"offset=(\d+\.\d+) material=(\S+) destination=(\S+)", log)]
+
+    def expected(index, ms, destination):
+        # BuildShaderStateConfig rounds single-precision seconds.
+        seconds, = struct.unpack("f", struct.pack("f", ms * 0.001))
+        return (0, 0, index, ms, f"{seconds:.2f}", "textures/jk2/pit_m9/material",
+                f"textures/jk2/pit_m{destination}/material")
+
+    activated = entries(authority, "server")
+    replayed = entries(authority, "replay")
+    applied = entries(client, "apply")
+    if not replayed or not applied or not 300 <= replayed[0][3] < uses[0]:
+        raise RuntimeError(f"Missing startup shader replay: {replayed} applied={applied}")
+    initial = expected(901, replayed[0][3], 13)
+    if initial not in activated or replayed[0] != initial or applied[0] != initial:
+        raise RuntimeError(f"Wrong initial shader state: {activated}, {replayed}, {applied}")
+    # A new round can legitimately run trigger_always again. Each use in
+    # this round must update the original slot, even for an unchanged pair.
+    updates = [expected(902, ms, 14) for ms in uses]
+    for label, rows in (("authority", activated), ("client", applied)):
+        if [entry for entry in rows if entry[2] == 902] != updates:
+            raise RuntimeError(f"Wrong repeated shader state on {label}: {rows}, expected {updates}")
+    if entries(client, "server"):
+        raise RuntimeError("Client independently activated a shader remap")
+    print("MP shader state", initial, updates)
 
 
 def movers(prefix, x, y, z, multiplayer):
@@ -30,6 +78,12 @@ def arena_movers(x, y, z):
     # The last panel pulse replaces the previous delayed activation.
     result = ('{\n"classname" "world_target"\n"name" "panel_motion"\n"source_classname" "target_delay"\n'
               '"source_targetname" "panel_use"\n"source_target" "motion_go"\n"delay" "1.4"\n}\n')
+    # Neither activation needs an outgoing entity target. The first owner
+    # removes itself before connection, so the baseline must be map-owned.
+    result += ('{\n"classname" "world_target"\n"name" "initial_shader"\n"source_classname" "trigger_always"\n'
+               '"q3_source_entity" "901"\n}\n'
+               '{\n"classname" "world_target"\n"name" "panel_shader"\n"source_classname" "target_relay"\n'
+               '"source_targetname" "panel_use"\n"q3_source_entity" "902"\n}\n')
     for spec in movers("motion_", x + 96, y, z + 144, True):
         result += "{\n" + "".join(f'"{key}" "{value}"\n' for key, value in spec.items()) + "}\n"
     return result

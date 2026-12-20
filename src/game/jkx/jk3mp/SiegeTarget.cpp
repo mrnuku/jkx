@@ -66,7 +66,7 @@ void jkxSiegeTarget::UseTargets( idEntity *activator ) {
 		PostEventMS( &EV_Remove, 0 );
 	}
 	const idStr target = spawnArgs.GetString( remaining > 0 ? "counter_target2" : "source_target" );
-	if ( !target.IsEmpty( ) ) {
+	if ( !target.IsEmpty( ) || ( !objective && remaining <= 0 ) ) {
 		ActivateNamedTargets( target, GetName( ), user.GetEntity( ) );
 	}
 	if ( objective && self.GetEntity( ) ) {

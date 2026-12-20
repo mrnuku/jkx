@@ -3662,3 +3662,11 @@ Both MP variants need a draw-time substitution for Raven's shader-state updates.
 ### W8 arena shader conversion
 
 The MP scene pass collects targetShaderName and targetShaderNewName after material export. It associates each source entity with its scene declarations, including multiple aliases, and exports destinations referenced only by an activator. Standalone triggers retain their source ID. Neither campaign imports this table. The importer diagnoses missing scene bindings, including model-only sources that still need model exporter aliases. None of the 19 Outcast or 23 Academy MP BSPs supplied an authored pair. The native volume fixture covers MP relay emission, deduplication, malformed names and SP exclusion. Replication is checked separately.
+
+### W8 arena shader activation
+
+Raven JK2MP G_UseTargets and JK3MP G_UseTargets2 publish the substitution before checking the target name. OpenJK retains that ordering. JKX follows it for resolved and named targets, including remap-only relay pulses. Optional intermediate counter targets still require a name. The campaigns have no corresponding table.
+
+Each arena preserves insertion order for up to 128 case-insensitive sources and permits updates at capacity. Reliable world events identify the arena, source binding and original activation millisecond. Initial connections and arena changes receive the current slots. Clients replay subsequent slots to keep the last destination clock authoritative and round seconds as BuildShaderStateConfig does. Player snapshots are unchanged.
+
+The native policy fixture checks bounds and replacement. W9 must run both MP world-mover fixtures with a startup change before join and eight subsequent relay changes, plus rendererMaterialRemapSelfTest under Vulkan. Check original timestamps, stable slots and rendered materials. Both outcomes remain partial until the model exporter supplies source aliases for a shader used only by a standalone model. Check with an arena containing a model-only surface and a remap-only relay.

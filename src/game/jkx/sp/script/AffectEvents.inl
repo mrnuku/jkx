@@ -152,6 +152,14 @@ void idEntity::Event_FlushActor( ) {
 }
 
 void idEntity::ActivateNamedTargets( const char *target, const char *source, idEntity *activator ) {
+	// G_UseTargets (Outcast) and G_UseTargets2 (Academy) publish the
+	// substitution before looking up the group, including remap-only uses.
+	if ( gameLocal.isMultiplayer ) {
+		jkx::RemapTargetShader( *this );
+		if ( !target || !*target ) {
+			return;
+		}
+	}
 	const idStr			  name( target );
 	const idStr			  location( source );
 	idEntityPtr<idEntity> owner( this );
