@@ -164,7 +164,8 @@ def launch(args, role, options, commands):
                     logFileName="logs/prediction.log", s_noSound=1, s_volume=0, s_musicVolume=0,
                     in_mouse=0, in_joystick=0, com_skipLoadingContinue=1, com_skipModVideos=1,
                     win_allowMultipleInstances=1, net_ip="127.0.0.1", net_enableIPv6=0,
-                    g_spawnInvulnerability=0, net_LANServer=1, net_allowCheats=1, net_clientDownload=0, ui_autoJoin=1, si_gameType="Duel" if args.lock or args.hud == "duel" else "DM",
+                    g_spawnInvulnerability=60000 if getattr(args, 'protected_contact', False) else 0,
+                    net_LANServer=1, net_allowCheats=1, net_clientDownload=0, ui_autoJoin=1, si_gameType="Duel" if args.lock or args.hud == "duel" else "DM",
                     com_gameMode="MP", r_renderApi=os.environ.get("JKX_TEST_RENDER_API", "gl"),
                     win_noActivate=1, r_fullscreen=0, r_fullscreenDesktop=0,
                     r_borderless=0, r_borderlessDefaultMigrated=1, r_mode=-1, r_screen=1,
@@ -4750,6 +4751,11 @@ def run(args):
             if (not health or not observed or not hits or min(observed) != min(health)
                     or "SABER_PLAYER_PASS " in remote or "SABER_PLAYER_PASS " in attacker):
                 raise RuntimeError(f"Missing or client-generated damage {hits}")
+            if args.protected_contact:
+                if not any(damage > 5 for _, damage, _, _ in hits) or set(health) != {100} or set(observed) != {100}:
+                    raise RuntimeError(f"Expected protected contact, got {hits} at {set(health)} and {set(observed)}")
+                print("Protected saber contacts", hits, "server and client health 100")
+                return
             if args.academy_contact:
                 # The FFA spawn bonus decays independently of damage. Compare each actual split,
                 # then verify the resulting health on both machines rather than charging decay to the blade.
@@ -4833,6 +4839,8 @@ if __name__ == "__main__":
     parser.add_argument("--paired-contact", choices=("dual", "staff"))
     parser.add_argument("--academy-contact", action="store_true", help="Run the Pit contact fixture with Academy FFA gear")
     scenario.add_argument("--contact", action="store_true")
+    parser.add_argument("--protected-contact", action="store_true",
+                        help="Check server and client health under spawn protection in Outcast contact")
     scenario.add_argument("--idle-blade", action="store_true")
     scenario.add_argument("--disarm", action="store_true")
     scenario.add_argument("--escape", action="store_true")
@@ -4985,6 +4993,9 @@ if __name__ == "__main__":
         if not args.trick:
             parser.error("--seeing requires --trick")
         args.academy_contact = True
+    if args.protected_contact and (not args.contact or args.academy_contact or args.pistol_contact
+                                   or args.punch_contact or args.paired_contact):
+        parser.error("--protected-contact needs the Outcast --contact scenario")
     if args.pistol_contact:
         if not args.contact or args.paired_contact or args.punch_contact:
             parser.error("--pistol-contact needs --contact without saber pairs or punches")
