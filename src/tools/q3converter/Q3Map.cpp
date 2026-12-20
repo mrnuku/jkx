@@ -2897,6 +2897,49 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			continue;
 		}
+		if ( runner.railTrack || runner.railLane ) {
+			bspModel_t volume;
+			if ( !settings.entities || !bsp.ReadModel( runner.railVolume, volume ) ) {
+				return false;
+			}
+			const int i = runner.sourceEntity;
+			out.Text( runner.railTrack ? "{\n\"classname\" \"rail_track\"\n" : "{\n\"classname\" \"rail_lane\"\n" );
+			out.Text( "\"name\" \"q3_rail_" );
+			out.Integer( i );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( i );
+			out.Text( "\"\n" );
+			out.VectorKey( "rail_mins", volume.minimum );
+			out.VectorKey( "rail_maxs", volume.maximum );
+			const char *const fields[][ 2 ] = { { "classname", "source_classname" },
+												{ "targetname", "source_targetname" },
+												{ "target", "source_target" },
+												{ "spawnflags", "source_spawnflags" },
+												{ "speed", "speed" },
+												{ "count", "count" },
+												{ "radius", "radius" },
+												{ "angle", "rail_angle" },
+												{ "delay", "delay" } };
+			for ( const char *const( &field )[ 2 ] : fields ) {
+				if ( !WriteTargetString( out, *settings.entities, i, field[ 0 ], field[ 1 ] ) ) {
+					return false;
+				}
+			}
+			if ( runner.railTrack && settings.railSounds ) {
+				for ( int j = 0; j < 30; ++j ) {
+					const char *name = settings.railSounds[ j ];
+					if ( name[ 0 ] ) {
+						char key[ 48 ];
+						idStr::snPrintf( key, sizeof( key ), "\"snd_woosh%d\" \"", j + 1 );
+						out.Text( j == 29 ? "\"snd_whoosh_tunnel\" \"" : key );
+						out.Text( name );
+						out.Text( "\"\n" );
+					}
+				}
+			}
+			out.Text( "}\n" );
+			continue;
+		}
 		if ( runner.maglock ) {
 			if ( runner.placedModel[ 0 ] == '\0' ) {
 				report.error = MAP_BAD_INPUT;
@@ -3559,8 +3602,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				runner.breakable && runner.breakableHealth == 0 && !runner.breakableHeavy;
 			if ( settings.campaignModelStem == NULL || ( placedBrushMover && runner.placedModel[ 0 ] == '\0' ) ||
 				 !bsp.ReadModel( runner.usableModel, model ) ||
-				 ( model.brushCount == 0 && !runner.worldBrush && !runner.shaderFrames && !runner.hologram &&
-				   !runner.breakableThin && !runner.projectileShield &&
+				 ( model.brushCount == 0 && !runner.railMover && !runner.worldBrush && !runner.shaderFrames &&
+				   !runner.hologram && !runner.breakableThin && !runner.projectileShield &&
 				   !( activationOnlyBreakable && model.surfaceCount > 0 ) ) ) {
 				report.error = MAP_BAD_INPUT;
 				return false;
@@ -3578,6 +3621,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				spawn = "{\n\"classname\" \"world_binary\"\n\"name\" \"q3_mover_";
 			} else if ( runner.periodicMover ) {
 				spawn = "{\n\"classname\" \"world_periodic\"\n\"name\" \"q3_mover_";
+			} else if ( runner.railMover ) {
+				spawn = "{\n\"classname\" \"rail_mover\"\n\"name\" \"q3_mover_";
 			} else if ( runner.brushTrain ) {
 				spawn = "{\n\"classname\" \"train\"\n\"name\" \"q3_mover_";
 			} else if ( runner.slidingDoor ) {
@@ -3627,7 +3672,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( ".lwo" );
 			}
 			out.Text( "\"\n\"solid\" \"" );
-			out.Text( hasCollision || thinProxy || shieldProxy ? "1" : "0" );
+			out.Text( !runner.railMover && ( hasCollision || thinProxy || shieldProxy ) ? "1" : "0" );
 			if ( runner.projectileShield && !shieldProxy ) {
 				out.Text( "\"\n\"forcefield\" \"1" );
 			}
@@ -3645,7 +3690,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( thinProxy ? "\"breakable_thin\" \"1" : "\"forcefield\" \"1" );
 			}
 			bool manual = false;
-			if ( runner.platform || runner.binaryButton || runner.periodicMover || runner.brushTrain ) {
+			if ( runner.platform || runner.binaryButton || runner.periodicMover || runner.brushTrain ||
+				 runner.railMover ) {
 				out.Text( "\"\n" );
 				out.VectorKey( "origin", runner.origin );
 				if ( !WriteMoverKeys( out, settings, runner, manual ) ) {
@@ -3661,6 +3707,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 						out.Text( runner.doorSounds[ cues[ j ] ] );
 						out.Text( "\"\n" );
 					}
+				}
+				if ( runner.railMover ) {
+					out.VectorKey( "rail_mins", model.minimum );
+					out.VectorKey( "rail_maxs", model.maximum );
 				}
 				out.Text( "\"q3_mover\" \"1" );
 			} else if ( runner.scriptedMover ) {
@@ -4024,17 +4074,23 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				idStr::snPrintf( key, sizeof( key ), "\"train_speed_%d\" \"", j );
 				out.Text( key );
 				out.Scalar( corner.speed );
-				idStr::snPrintf( key, sizeof( key ), "\"\n\"train_wait_%d\" \"", j );
-				out.Text( key );
-				out.Scalar( corner.wait );
-				idStr::snPrintf( key, sizeof( key ), "\"\n\"train_flags_%d\" \"", j );
-				out.Text( key );
-				out.Scalar( corner.flags );
 				out.Text( "\"\n" );
 				if ( corner.fire[ 0 ] != '\0' ) {
 					idStr::snPrintf( key, sizeof( key ), "\"train_fire_%d\" \"", j );
 					out.Text( key );
 					out.Text( corner.fire );
+					out.Text( "\"\n" );
+				}
+				if ( corner.wait != 0 ) {
+					idStr::snPrintf( key, sizeof( key ), "\"train_wait_%d\" \"", j );
+					out.Text( key );
+					out.Scalar( corner.wait );
+					out.Text( "\"\n" );
+				}
+				if ( corner.flags != 0 ) {
+					idStr::snPrintf( key, sizeof( key ), "\"train_flags_%d\" \"", j );
+					out.Text( key );
+					out.Scalar( corner.flags );
 					out.Text( "\"\n" );
 				}
 			}

@@ -3196,3 +3196,9 @@ Run CheckWorldMovers, jkx_world_movers.py and the --world-movers prediction fixt
 ### W3 Force door activation
 
 The SP wp_saber and MP w_force throw paths share a direct door trace and endpoint comparison. Outcast MP uses the waist and adds the current center to both endpoints. Academy MP and both campaigns use the eye and compensate for the current offset of a zero-origin brush. The server owns activation and does not replay the use on a predicting client. JK2CombatPolicyTest checks equal distances, both directions, rank limits and moving-door rejection. W9 needs paired stationary and moving door casts.
+
+### W3 Academy rail scheduling
+
+Only d71d53e code/game/g_rail.cpp and the corresponding OpenJK SP path own this rail grid. [Setup](../../src/game/jkx/jk3sp/entity/RailTrack.cpp "jkxRailTrack::Setup") keeps the authored axis, unsnapped travel length and snapped grid bounds. [Update](../../src/game/jkx/jk3sp/entity/RailTrack.cpp "jkxRailTrack::Update") tests the leading row and reserves the full footprint. Each track persists its grid, recycled movers, lane start deadlines and center lock. Q3_Interface accepts center lock and unlock only for Academy source scripts. The native converter now preserves volume bounds, lane references, editable mover brushes and passing sound bindings.
+
+Weather remains a presentation dependency. RB_RenderWorldEffects initializes the outside cache only with a particle cloud. The map import lacks the INSIDE and OUTSIDE volume query. Test marked interiors, unmarked outdoors after initialization and a single passing cue when that owner lands. RailTest.inl covers occupancy and deadlines. Q3BspTest checks title-gated ICARUS translation, waits and original speed/fire order. The W9 jkx_rail.py probe uses an explicit outside condition and cannot qualify retail weather.

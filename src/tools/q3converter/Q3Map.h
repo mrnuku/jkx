@@ -257,6 +257,10 @@ struct mapScriptRunner_t {
 	bool				  binaryButton;
 	bool				  periodicMover;
 	bool				  brushTrain;
+	bool				  railTrack;
+	bool				  railLane;
+	bool				  railMover;
+	int					  railVolume;
 	bool				  platform;
 	bool			   mouseSpawner;
 	int					 beamTrainCount;
@@ -382,6 +386,7 @@ struct mapReport_t;
 class brushSiblingIndex_t;
 
 struct mapSettings_t {
+	const char ( *railSounds )[ 128 ] = NULL;
 	bool inlineWorld = false;
 	// In the brush-world trial these arrays belong to the scene exporter.
 	const char *const	*brushMaterials																			= NULL;

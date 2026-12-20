@@ -1188,6 +1188,21 @@ static bool FormatFloatVariable( const icarusView_t &script, const icarusInstruc
 	return true;
 }
 
+static bool FormatRailCenter( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
+							  char ( &line )[ 384 ] ) {
+	if ( !script.AcademySource( ) || !field || instruction.memberCount != 2 ) {
+		return false;
+	}
+	const bool	   locked = AsciiEqual( field, "set_railcentertracklocked" );
+	icarusMember_t track;
+	if ( ( !locked && !AsciiEqual( field, "set_railcentertrackunlocked" ) ) ||
+		 !script.ReadMember( instruction, 1, track ) || !ScriptText( track.Text( ) ) || !track.Text( )[ 0 ] ) {
+		return false;
+	}
+	idStr::snPrintf( line, sizeof( line ), "\towner.jkxRailCenter( \"%s\", %d );\n", track.Text( ), locked ? 1 : 0 );
+	return true;
+}
+
 static bool FormatTriggerInactive( const icarusView_t &script, const icarusInstruction_t &instruction,
 								   const char *field, char ( &line )[ 384 ], bool taskBody ) {
 	icarusMember_t value;
@@ -3342,6 +3357,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			} else if ( !FormatUseScriptSwitch( script, instruction, fieldName, line, taskBody ) &&
 						!FormatActorCallbackClear( script, instruction, fieldName, line ) &&
 						!FormatActorSet( script, instruction, fieldName, line, taskBody ) &&
+						!FormatRailCenter( script, instruction, fieldName, line ) &&
 						!FormatTriggerInactive( script, instruction, fieldName, line, taskBody ) &&
 						!FormatCrystalProperty( script, instruction, fieldName, blocks, count, line, taskBody ) &&
 						!FormatBrushSet( script, instruction, fieldName, line, taskBody ) &&
@@ -3582,6 +3598,8 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "scriptEvent string jkxGetLocation();\n#endif\n"
 					   "#ifndef JKX_NATIVE_MATCH_ANIM_EVENT\n#define JKX_NATIVE_MATCH_ANIM_EVENT\n"
 					   "scriptEvent float jkxMatchAnimBoth( string clip );\n#endif\n"
+					   "#ifndef JKX_RAIL_CENTER\n#define JKX_RAIL_CENTER\n"
+					   "scriptEvent void jkxRailCenter( string track, float locked );\n#endif\n"
 					   "#ifndef JKX_NATIVE_TRIGGER_INACTIVE\n#define JKX_NATIVE_TRIGGER_INACTIVE\n"
 					   "scriptEvent float jkxSetTriggerInactive( float inactive );\n#endif\n"
 					   "#ifndef JKX_MOVER_LOCK\n#define JKX_MOVER_LOCK\nscriptEvent void lock( float state );\n#endif\n"

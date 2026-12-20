@@ -64,6 +64,7 @@ const idEventDef EV_Activate( "activate", "e" );
 const idEventDef EV_ActivateTargets( "activateTargets", "e" );
 static const idEventDef EV_InterrogatorPoison( "<jkxInterrogatorPoison>", NULL );
 const idEventDef		EV_UseNamedTarget( "useNamedTarget", "ss" );
+static const idEventDef EV_RailCenter( "jkxRailCenter", "sf" );
 const idEventDef		EV_RemoveNamedTarget( "removeNamedTarget", "ss" );
 const idEventDef		EV_Kill( "jkxKill", "ss" );
 const idEventDef		EV_FloatVar( "jkxFloatVar", "sdf", 'd' );
@@ -198,6 +199,7 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_ActivateTargets,		idEntity::Event_ActivateTargets )
 	EVENT( EV_InterrogatorPoison, idEntity::Event_InterrogatorPoison )
 	EVENT( EV_UseNamedTarget, idEntity::Event_UseNamedTarget )
+	EVENT( EV_RailCenter, idEntity::Event_RailCenter )
 	EVENT( EV_RemoveNamedTarget, idEntity::Event_RemoveNamedTarget )
 	EVENT( EV_Kill, idEntity::Event_Kill )
 	EVENT( EV_FloatVar, idEntity::Event_FloatVar )
