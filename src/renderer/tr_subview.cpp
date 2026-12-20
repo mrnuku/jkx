@@ -381,16 +381,18 @@ R_RemoteRender
 static void R_RemoteRender( drawSurf_t *surf, textureStage_t *stage ) {
 	viewDef_t		*parms;
 
-	// remote views can be reused in a single frame, by both eyes of a stereo
-	// one: the camera does not depend on the viewer
-	if ( stage->dynamicFrameCount == tr.frameCount ) {
-		return;
-	}
-
 	// if the entity doesn't have a remoteRenderView, do nothing. BSE effect
 	// surfaces and in-world GUI emits carry a NULL entityDef, so guard it: an
 	// entity-less surface can never supply a remoteRenderView.
 	if ( surf->space->entityDef == NULL || !surf->space->entityDef->parms.remoteRenderView ) {
+		return;
+	}
+
+	// Only a linked window follows the eye. Fixed monitors can reuse one
+	// capture across both eyes.
+	const renderView_t &remote	 = *surf->space->entityDef->parms.remoteRenderView;
+	const int			frameKey = remote.remotePortal ? R_VR_EyeSubviewFrameKey( ) : tr.frameCount;
+	if ( stage->dynamicFrameCount == frameKey ) {
 		return;
 	}
 
@@ -401,13 +403,18 @@ static void R_RemoteRender( drawSurf_t *surf, textureStage_t *stage ) {
 	parms->isSubview = true;
 	parms->isMirror = false;
 
-	parms->renderView = *surf->space->entityDef->parms.remoteRenderView;
+	parms->renderView = remote;
+	if ( remote.remotePortal ) {
+		// Follow the interpolated parent eye, including late head movement.
+		parms->renderView.ProjectPortalEye( tr.viewDef->renderView );
+	}
 	parms->renderView.viewID = 0;	// clear to allow player bodies to show up, and suppress view weapons
-	// a camera elsewhere: a parent mirror's clip plane is not its own
-	parms->numClipPlanes = 0;
+	// Replace any parent mirror plane. A linked portal keeps its destination
+	// area even when clipping is disabled or the transformed eye is in solid.
+	parms->numClipPlanes = parms->renderView.RemoteBoundary( parms->initialViewAreaOrigin, parms->clipPlanes[ 0 ],
+															 r_skipSubviewClip.GetBool( ) );
 	R_SyncSubviewTime( parms );
 	R_ResetSubviewTemporalState( parms );
-	parms->initialViewAreaOrigin = parms->renderView.vieworg;
 
 	tr.CropRenderSize( stage->width, stage->height, true );
 
@@ -430,7 +437,7 @@ static void R_RemoteRender( drawSurf_t *surf, textureStage_t *stage ) {
 	R_RenderView(parms);
 
 	// copy this rendering to the image
-	stage->dynamicFrameCount = tr.frameCount;
+	stage->dynamicFrameCount = frameKey;
 	tr.pc.c_remoteSubviews++;
 	if (!stage->image) {
 		stage->image = globalImages->scratchImage;

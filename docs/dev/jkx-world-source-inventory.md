@@ -3832,3 +3832,11 @@ R_GetPortalOrientations compares all three marker coordinates before projection.
 LLVM Release, fresh diagnostics and native fixtures passed. Coverage includes 162 direction round trips, oblique and tied directions, exact coordinate comparisons, four-variant material keys, overlay order, shared byte accounting and one-byte-short rejection. RBSP, archive, material, saber sweep, combat policy, MP options and renderer contracts passed.
 
 Keep all four portal results partial. R_RemoteRender currently clears parent clip planes and uses the transformed eye for initial visibility. Renderer integration needs the destination plane and camera origin separately. In W9 test a foreground occluder behind the destination plane, a transformed eye outside the room, a cycle through coincidence and a late join. Check that the ordinary security feed path remains independent.
+
+### W8 portal exit projection
+
+Raven seeds visibility at the destination marker and clips against its forward plane. See `renderer/tr_main.cpp` in 85f5846 (code 733, 998–999 and CODE-mp 700, 971–972) and d71d53e (code 755, 1016–1017 and codemp 742, 1009–1010). OpenJK rd-vanilla retains both decisions.
+
+Across all four variants [`GetRenderView`](../../src/game/jkx/entity/PortalSurface.cpp "jkxPortalSurface::GetRenderView") provides the selected camera, decoded aim and transform. Q4 projects the current parent eye per view, keeps the visibility seed fixed at the exit and uses the native oblique near plane to exclude geometry behind it. Skipping the clip preserves the seed. Ordinary cameras keep their fixed eye and mirrors keep reflection. SP cycling and MP server selection retain separate owners. Pair game API 71 with renderer API 45 and the matching engine. Save and snapshot fields are unchanged.
+
+Release build and staged hash checks passed. Pit on muted 1280×720 Vulkan loaded game DLL `5E42ECFFF87A52ECD60FF1C5EFB0B9E1A29A99D6A1B2BFAAD8C669C401A437D0`. The renderer self-test checked displaced eyes, asymmetric projection, signed exit clipping, fixed visibility, diagnostic bypass and subview exclusions. W9 still needs an authored linked surface and MP late join to verify visible output and camera selection. Renderer demo playback records the fixed view only. Check remote portal metadata round trips in RenderWorld_demo before claiming replay equivalence.

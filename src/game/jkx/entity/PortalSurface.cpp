@@ -126,11 +126,15 @@ renderView_t *jkxPortalSurface::GetRenderView( ) {
 	const idMat3  basis( normal, side, normal.Cross( side ) );
 	const idMat3  transform = basis.Transpose( ) * jkx::PortalAxis( camera, view->time );
 	renderView_t *remote	= idEntity::GetRenderView( );
-	remote->vieworg			= camera.origin + ( view->vieworg - surface ) * transform;
-	remote->viewaxis		= view->viewaxis * transform;
-	remote->fov_x			= view->fov_x;
-	remote->fov_y			= view->fov_y;
 	remote->time			= view->time;
+	// R_MirrorViewBySurface uses the destination frame, independent of
+	// the viewing angle. PortalAxis negates this direction for axis zero.
+	remote->remotePortal		  = true;
+	remote->remotePortalOrigin	  = camera.origin;
+	remote->remotePortalNormal	  = camera.direction;
+	remote->remotePortalSource	  = surface;
+	remote->remotePortalTransform = transform;
+	remote->ProjectPortalEye( *view );
 	return remote;
 }
 

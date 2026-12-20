@@ -132,7 +132,8 @@
 //      UserStorage (OS Pictures / portable mode / custom fs_screenshotPath) and
 //      trigger clipboard copy, shutter cue and capture notices.
 // 43: JKX event pump, light-grid filter and HUD statistics.
-#define RENDER_API_VERSION			44
+// 45: renderView_t carries the remote portal destination and clipping normal.
+#define RENDER_API_VERSION			45
 #define RENDER_API_ENTRY_POINT		"GetRenderAPI"
 
 class idSys;
