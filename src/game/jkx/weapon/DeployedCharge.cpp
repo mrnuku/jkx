@@ -3,6 +3,8 @@
 #include "../../Projectile.h"
 #include "../../spawner.h"
 #include "DeployedCharge.h"
+#include "ProjectileLaunch.h"
+#include "../mp/ObjectTrajectory.h"
 #include "../mp/Player.h"
 #include "../mp/Deployment.h"
 #include "../mp/SiegeBrush.h"
@@ -82,9 +84,19 @@ bool jkxDeployedCharge::ActiveDeployment( ) const {
 
 void jkxDeployedCharge::Launch( const idVec3 &start, const idVec3 &dir, const idVec3 &pushVelocity, float timeSinceFire,
 								float damagePower ) {
-	idProjectile::Launch( start, dir, pushVelocity, timeSinceFire, damagePower );
-	const int  role	   = spawnArgs.GetInt( "deploy" );
-	const bool limited = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP
+	const jkx::gameVariant_t variant		 = gameLocal.GameVariant( );
+	const int				 role			 = spawnArgs.GetInt( "deploy" );
+	const float				 deploymentSpeed = jkx::DeploymentSpeed( variant, role, spawnArgs.GetBool( "proximity" ) );
+	if ( deploymentSpeed > 0.0f ) {
+		spawnArgs.SetFloat( "speed", deploymentSpeed );
+	}
+	const bool arena =
+		deploymentSpeed > 0.0f && ( variant == jkx::gameVariant_t::JK2MP || variant == jkx::gameVariant_t::JK3MP );
+	idProjectile::Launch( start, dir, arena ? vec3_origin : pushVelocity, timeSinceFire, damagePower );
+	if ( arena ) {
+		physicsObj.SetGravity( idVec3( 0, 0, -jkx::objectGravityMP ) );
+	}
+	const bool limited = variant == jkx::gameVariant_t::JK3MP
 							 ? jkx::LimitDeploymentsJK3( role, cvarSystem->GetCVarBool( "net_allowCheats" ) )
 							 : role == 1;
 	if ( !limited || gameLocal.isClient ) {

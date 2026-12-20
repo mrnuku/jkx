@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../../Projectile.h"
 #include "WeaponFire.h"
+#include "ProjectileLaunch.h"
 #include "../entity/WeaponShooter.h"
 #include "../force/Powers.h"
 #include "../jk3sp/weapon/WeaponData.h"
@@ -429,11 +430,22 @@ static void AimThermalAtEnemy( const idEntity &owner, idProjectile &projectile, 
 void jkxWeaponFire::FinishProjectile( idProjectile &projectile, jkx::weapon_t weapon, int heldMsec ) {
 	idVec3 velocity = projectile.GetPhysics( )->GetLinearVelocity( );
 	if ( weapon == jkx::weapon_t::WP_THERMAL ) {
-		velocity *= idMath::ClampFloat( 0.15f, 1.0f, heldMsec / 900.0f );
 		const idEntity *owner = projectile.GetOwner( );
-		if ( owner != NULL && owner->health > 0 ) {
-			velocity.z += 120.0f;
-			AimThermalAtEnemy( *owner, projectile, velocity );
+		const jkx::gameVariant_t variant = gameLocal.GameVariant( );
+		if ( variant == jkx::gameVariant_t::JK2MP || variant == jkx::gameVariant_t::JK3MP ) {
+			// WP_FireThermalDetonator snaps only after adding lift, including
+			// for a zero-health shooter. The launch axis retains the shot direction.
+			velocity = projectile.GetPhysics( )->GetAxis( )[ 0 ] * jkx::ThermalSpeedMP( heldMsec );
+			if ( owner != NULL ) {
+				velocity.z += jkx::ThermalLiftMP( owner->health );
+			}
+			velocity.SnapInt( );
+		} else {
+			velocity *= idMath::ClampFloat( 0.15f, 1.0f, heldMsec / 900.0f );
+			if ( owner != NULL && owner->health > 0 ) {
+				velocity.z += 120.0f;
+				AimThermalAtEnemy( *owner, projectile, velocity );
+			}
 		}
 	} else if ( projectile.spawnArgs.GetBool( "repeater_alt" ) ) {
 		velocity.z += 40.0f;

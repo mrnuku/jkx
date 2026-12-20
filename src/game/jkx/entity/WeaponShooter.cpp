@@ -241,12 +241,8 @@ bool jkxWeaponShooter::FireWeapon( ) {
 			jkxWeaponFire::PrepareProjectile( *projectile, weapon, profile.impactCharge );
 		}
 		projectile->Launch( start, dir, vec3_origin, 0.0f, profile.power );
+		// OpenJK's arena shooter starts with a zeroed weaponChargeTime.
 		jkxWeaponFire::FinishProjectile( *projectile, weapon, gameLocal.time );
-		if ( gameLocal.isMultiplayer && weapon == weapon_t::WP_THERMAL && health == 0 ) {
-			idVec3 velocity = projectile->GetPhysics( )->GetLinearVelocity( );
-			velocity.z += 120.0f;
-			projectile->GetPhysics( )->SetLinearVelocity( velocity );
-		}
 	}
 	return true;
 }
