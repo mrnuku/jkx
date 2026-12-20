@@ -2,9 +2,16 @@
 
 namespace jkx {
 
+// Converted campaign materials use a separate clock switch because MD3
+// already owns parms 8..10 and brush frame selection owns 8 and 9.
+constexpr int SHADERPARM_DISABLE_SHADER_ANIM = 11;
+
 // Raven G_Animate advances one MD3 frame per SP simulation interval.
-constexpr int NextModelFrame( int frame, int start, int end ) {
-	if ( frame == end || start == end ) {
+constexpr int NextModelFrame( int frame, int start, int end, bool loop = false ) {
+	if ( frame == end ) {
+		return loop ? start : end;
+	}
+	if ( start == end ) {
 		return end;
 	}
 	if ( start < end ) {

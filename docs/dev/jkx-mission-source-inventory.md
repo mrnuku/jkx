@@ -2488,7 +2488,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Enable model looping or shader animation](#scope-mission-model-playback)
 
-- **JK2SP, JK3SP** · missing. FormatBrushSet and Event_SetBrushFrame write frame numbers but do not implement general animation enable, disable and looping setters.
+- **JK2SP, JK3SP** · [W8 playback controls](jkx-world-source-inventory.md#w8-model-playback-controls). The earlier missing setters now translate through `FormatBrushSet`. The receiving entity owns manual frame mode, material clock suppression and the MD3 loop flag independently. [Frame advancement](../../src/game/jkx/sp/script/PropertyEvents.inl "idEntity::Event_AdvanceModelFrame") samples the loop flag after the terminal interval. Native fixtures passed. Map-level receivers and playback still need live qualification.
 
 ### Implementation mission-motion-input
 

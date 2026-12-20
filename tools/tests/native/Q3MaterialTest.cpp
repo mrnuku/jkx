@@ -1355,6 +1355,18 @@ int MaterialFixtures( ) {
 	staticTranslate.bytes.Append( 0 );
 	Check( strstr( reinterpret_cast<const char *>( staticTranslate.bytes.Ptr( ) ), "scroll time * 0, time * 0" ),
 		   "BSP entity translation wrote a nonidentity offset" );
+	const unsigned char belt[] = "textures/belt {\n{ map $lightmap tcMod entityTranslate }\n"
+								 "{ map a.tga blendFunc GL_DST_COLOR GL_ZERO tcMod scroll 0 3 }\n}\n";
+	materialSettings_t	mover  = bspMaterial;
+	mover.entityShaderClock	   = true;
+	materialFile_t conveyor;
+	Check( source.Open( belt, sizeof( belt ) ) && PlanMaterial( source, 0, mover, plan, diagnostic ) &&
+			   WriteMaterial( source, plan, "textures/test/belt", images, 1, conveyor, mover, diagnostic ),
+		   "conveyor clock conversion" );
+	conveyor.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( conveyor.bytes.Ptr( ) ),
+				   "scroll ( time * ( parm11 == 0 ) ) * 0, ( time * ( parm11 == 0 ) ) * 3" ),
+		   "conveyor UV motion ignores shader clock" );
 	const unsigned char receiverStages[] =
 		"test/receiver {\n{ map terrain }\n"
 		"{ map grass\nsurfaceSprites vertical 8 16 30 200\nssFademax 600\nssFadeScale 2\n"

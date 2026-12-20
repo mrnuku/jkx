@@ -8975,6 +8975,32 @@ static void TestAcademyForcePull( ) {
 		   "Academy forced pull leaked into Outcast" );
 }
 
+static void TestModelPlayback( ) {
+	for ( int academy = 0; academy <= 1; ++academy ) {
+		for ( int mode = 4; mode <= 5; ++mode ) {
+			unsigned char bytes[ 256 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+			int			  offset	   = 8;
+			for ( int i = 0; i < 2; ++i ) {
+				offset = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+				offset = AddCameraFixtureText( bytes, offset, mode == 4 ? "SET_DISABLE_SHADER_ANIM" : "SET_LOOP_ANIM" );
+				offset = AddCameraFixtureText( bytes, offset, i ? "false" : "true" );
+			}
+			icarusView_t		view;
+			icarusTranslation_t result;
+			testFile_t			output;
+			Check( view.Open( bytes, offset, bspSettings_t( ), academy != 0 ) &&
+					   WriteIcarusScript( view, "playback", &output, result ) && !ArenaUseScript( view, result ),
+				   "model toggles must be campaign-only" );
+			output.bytes.Append( 0 );
+			const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+			const char *on =
+				strstr( script, mode == 4 ? "owner.jkxSetBrushFrame( 4, 1 )" : "owner.jkxSetBrushFrame( 5, 1 )" );
+			Check( on && strstr( on, mode == 4 ? "owner.jkxSetBrushFrame( 4, 0 )" : "owner.jkxSetBrushFrame( 5, 0 )" ),
+				   "model toggle order" );
+		}
+	}
+}
+
 static void TestAcademyFrameRange( ) {
 	unsigned char bytes[ 256 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
 	int			  offset	   = 8;
@@ -9953,6 +9979,7 @@ int main( int argc, char **argv ) {
 	TestAcademyDisplayHilt( );
 	TestAcademyForcePull( );
 	TestScriptedIgnition( );
+	TestModelPlayback( );
 	TestAcademyFrameRange( );
 	TestAcademySkipFlush( );
 	TestIcarusAffectEntryFlush( );

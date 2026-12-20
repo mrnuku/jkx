@@ -855,6 +855,7 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 	settings.noSelfShadow				   = noSelfShadow;
 	settings.actorFill					   = actorFill;
 	settings.entityModeFrames			   = entityModeFrames;
+	settings.entityShaderClock			   = compiledShader != NULL || staticModel;
 	settings.vertexAlphaIsOpaque		   = vertexAlphaIsOpaque;
 	settings.vertexColorIsWhite			   = vertexColorIsWhite;
 	settings.boundWorldMirror			   = boundWorldMirror;
