@@ -1208,6 +1208,8 @@ JKX caller evidence in `reverseDiscovery` under `presentation.selection-portrait
 
 The statistics outcome already covers kills, secrets, contacts and Force uses. The Outcast loading summary has a separate owner.
 
+[W8 campaign secrets](jkx-world-source-inventory.md#w8-campaign-secrets) connects the Academy summary to the player inventory and the authored world total. The line stays hidden for a zero total. Both campaigns center the secret notice at quarter height. This change covers the secret counter only.
+
 - **JK2SP** · excluded · Outcast advances directly between campaign levels without a selectable tier debrief.
 - **JK2MP** · excluded · Outcast MP arena selection has no campaign tier state.
 - **JK3SP** · applies · Academy publishes mission counters for the tier menu. `game/g_target.cpp:set_mission_stats_cvars`

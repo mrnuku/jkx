@@ -3,6 +3,7 @@
 #include "HullClearanceTest.inl"
 #include "PlacementTest.inl"
 #include "WallTest.inl"
+#include "SecretTest.inl"
 #include "MusicTargetTest.inl"
 #include "SpeakerTest.inl"
 #include "ShakeTest.inl"

@@ -3114,6 +3114,29 @@ static bool ReadMapMine( const entityView_t &entities, int i, mapScriptRunner_t 
 	return true;
 }
 
+static bool ReadCampaignSecret( const entityView_t &entities, int i, campaignSoundContext_t &sounds,
+								mapScriptRunner_t &secret ) {
+	bool  found;
+	float total = 0;
+	float flags = 0;
+	// SP_target_secret updates the mission total only for nonzero counts.
+	// Several Academy targets reach use without a count key.
+	if ( !entities.Vector( i, "origin", secret.origin, found ) || !entities.Scalar( i, "count", total, found ) ||
+		 total < 0 || total >= 2147483648.0f || total != int( total ) ||
+		 !entities.Scalar( i, "spawnflags", flags, found ) || flags < 0 || flags >= 2147483648.0f ||
+		 flags != int( flags ) ||
+		 !RunnerText( entities, i, "targetname", secret.targetName, sizeof( secret.targetName ) ) ||
+		 !CollectCampaignSound( "sound/interface/secret_area", 0, ICARUS_SOUND_ATTENUATED, secret.triggerSound,
+								&sounds ) ) {
+		return false;
+	}
+	secret.sourceEntity	  = i;
+	secret.count		  = int( total );
+	secret.excludedSkills = ( int( flags ) >> 8 ) & 7;
+	secret.secret		  = true;
+	return true;
+}
+
 static bool ReadCampaignTank( const entityView_t &entities, int i, campaignSoundContext_t &sounds,
 							  mapScriptRunner_t &tank, bool bomb ) {
 	bool found = false;
@@ -3418,22 +3441,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		if ( classname != NULL && entities.Equal( *classname, "target_secret" ) ) {
 			mapScriptRunner_t	   secret = { };
-			float				   total  = 0;
-			bool				   found  = false;
 			campaignSoundContext_t sounds = { assets, sceneStem, runners.sounds };
-			if ( ++candidates > RUNNER_LIMIT || !entities.Vector( index, "origin", secret.origin, found ) || !found ||
-				 !entities.Scalar( index, "count", total, found ) || !found || total < 1 || total > 65535 ||
-				 total != float( int( total ) ) ||
-				 !RunnerText( entities, index, "targetname", secret.targetName, sizeof( secret.targetName ) ) ||
-				 secret.targetName[ 0 ] == '\0' ||
-				 !CollectCampaignSound( "sound/interface/secret_area", 0, ICARUS_SOUND_ATTENUATED, secret.triggerSound,
-										&sounds ) ) {
+			if ( ++candidates > RUNNER_LIMIT || !ReadCampaignSecret( entities, index, sounds, secret ) ) {
 				common->Warning( "jkxQ3Convert: cannot bind JK2 secret target %d", index );
 				return false;
 			}
-			secret.sourceEntity = index;
-			secret.count		= int( total );
-			secret.secret		= true;
 			runners.entries.Append( secret );
 			continue;
 		}
@@ -10731,6 +10743,16 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const entityString_t *type = entities.Find( i, "classname" );
 		if ( type == NULL ) {
+			continue;
+		}
+		if ( !multiplayer && entities.Equal( *type, "target_secret" ) ) {
+			mapScriptRunner_t	   secret = { };
+			campaignSoundContext_t sounds = { assets, scene, campaign.sounds };
+			if ( campaign.entries.Num( ) >= 4096 || !ReadCampaignSecret( entities, i, sounds, secret ) ) {
+				common->Warning( "jkxQ3Convert: cannot bind Academy secret target %d", i );
+				return false;
+			}
+			campaign.entries.Append( secret );
 			continue;
 		}
 		if ( !multiplayer &&

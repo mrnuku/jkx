@@ -3507,3 +3507,11 @@ Q3VolumeTest checks profile binding and JK2MP exclusion. MusicTargetTest checks 
 The incremental LLVM 23.1.7 Release build linked jkx-game_x64.dll with SHA-256 24136BB83DBF5802873822FCA68E07C5FF41A41996050BAE50D7FA1BC8DAA3F4. The builddir direct-run copy matched. This batch did not replace the interactive installation.
 
 Native RBSP conversion, JK2CombatPolicyTest, saber sweep, 12 archive checks, materials and MP client options passed. The map fixture supplies cue bindings and checks emitted keys across all four variants. It does not decode retail audio. All fourteen distinct direct music paths resolve in the Outcast archives. The changed ExportMapEquipment and ExportVolumeSounds signatures pass existing runner ownership to avoid exporting duplicate cinematic audio. The turret and hazard paths retain their existing decisions. StartMapScore delegates to StartProfile and keeps the existing campaign gate. W9 retains live audio and network qualification.
+
+### W8 campaign secrets
+
+Both 85f5846 and d71d53e8 g_target.cpp write the authored nonzero level total at spawn. Use credits client zero each time, plays secret_area at the activator or receiver and center-prints the localized notice. The referring trigger owns one-shot behavior. OpenJK Academy later grows the total when exceeded. JKX follows the pinned fixed total. The installed BSPs contain 21 targets in each title. Academy t1_sour, t1_surprise, t2_rogue and t3_byss omit count, so their summary stays hidden at zero.
+
+ReadCampaignSecret serves both SP imports. jkxSecret takes over the JKX branch of rvTarget_SecretArea and retains the native player inventory increment and serialization. World spawn arguments persist the authored total. Academy carries both values into a clearstats 0 destination such as academy3 or academy5. Its summary reads the live tally and uses SECRETAREAS_OF from all four retail string tables. The localized secret line is centered on the quarter-screen mark.
+
+SecretTest and Q3VolumeTest cover total replacement, zero, exclusions, clearstats, MP isolation and sound keys. W9 should activate a Kejim secret, restore the save and compare the two Academy travel policies.
