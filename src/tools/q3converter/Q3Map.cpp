@@ -1896,6 +1896,25 @@ static bool WriteNavigationKeys( mapWriter_t &out, const entityView_t &entities,
 	return true;
 }
 
+static bool WriteNavigationTargets( mapWriter_t &out, const entityView_t &entities, int i, const char *nameKey ) {
+	return WriteTargetString( out, entities, i, "targetname", nameKey ) &&
+		   WriteTargetString( out, entities, i, "target", "source_target" ) &&
+		   WriteTargetString( out, entities, i, "target2", "source_target2" ) &&
+		   WriteTargetString( out, entities, i, "target3", "source_target3" ) &&
+		   WriteTargetString( out, entities, i, "target4", "source_target4" ) &&
+		   WriteTargetString( out, entities, i, "targetJump", "source_targetJump" );
+}
+
+static bool WriteAcademyNodeTargets( mapWriter_t &out, const mapSettings_t &settings, int i ) {
+	// Academy SP NAV::SpawnedPoint inserts goals and combat points in the
+	// same graph as waypoints. Their names are never live Use receivers.
+	if ( !settings.academyScene || settings.multiplayerArena || !settings.entities || i <= 0 ||
+		 i >= settings.entities->Count( ) ) {
+		return true;
+	}
+	return WriteNavigationTargets( out, *settings.entities, i, "waypoint_name" );
+}
+
 // These are NPC graph inputs. Multiplayer bot routes come from a separate
 // file and do not replace the authored edges or their jump restrictions.
 static bool WriteNavigationPoints( mapWriter_t &out, const mapSettings_t &settings ) {
@@ -1921,12 +1940,7 @@ static bool WriteNavigationPoints( mapWriter_t &out, const mapSettings_t &settin
 		out.Text( "\"\n" );
 		out.VectorKey( "origin", origin );
 		if ( !WriteNavigationKeys( out, entities, i ) ||
-			 !WriteTargetString( out, entities, i, "targetname", "source_targetname" ) ||
-			 !WriteTargetString( out, entities, i, "target", "source_target" ) ||
-			 !WriteTargetString( out, entities, i, "target2", "source_target2" ) ||
-			 !WriteTargetString( out, entities, i, "target3", "source_target3" ) ||
-			 !WriteTargetString( out, entities, i, "target4", "source_target4" ) ||
-			 !WriteTargetString( out, entities, i, "targetJump", "source_targetJump" ) ||
+			 !WriteNavigationTargets( out, entities, i, "source_targetname" ) ||
 			 ( !settings.multiplayerArena && !out.SkillExclusions( flags >> 8 ) ) || !out.Text( "}\n" ) ) {
 			return false;
 		}
@@ -4084,6 +4098,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n\"combat_point\" \"1\"\n\"spawnflags\" \"" );
 			out.Integer( runner.combatPointFlags );
 			out.Text( "\"\n" );
+			if ( !WriteAcademyNodeTargets( out, settings, runner.sourceEntity ) ) {
+				return false;
+			}
 			out.VectorKey( "origin", runner.origin );
 			out.Text( "}\n" );
 			continue;
@@ -4103,6 +4120,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( runner.navGoalSolidOK ? "1\"\n" : "0\"\n" );
 			if ( settings.entities && runner.sourceEntity > 0 && runner.sourceEntity < settings.entities->Count( ) &&
 				 !WriteNavigationKeys( out, *settings.entities, runner.sourceEntity ) ) {
+				return false;
+			}
+			if ( !WriteAcademyNodeTargets( out, settings, runner.sourceEntity ) ) {
 				return false;
 			}
 			out.VectorKey( "origin", runner.origin );
