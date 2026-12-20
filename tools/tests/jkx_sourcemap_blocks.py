@@ -258,6 +258,22 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual([x["chain"] for x in report["affected"]], [[a], [a, b]])
         self.assertTrue(all(x["variant"] == "jk3sp" for x in report["affected"]))
 
+    def test_reject_shifted_descriptor_before_review(self):
+        key = "mission.signal.sp.1"
+        link = self.links[key]
+        for field in ("file", "function"):
+            report = self.change(key, "fingerprint")
+            before = deepcopy(link)
+            report["results"][key][0]["current"][field] = "unrelated"
+            with self.assertRaisesRegex(ValueError, key):
+                blocks.accept(self.data, report, key, "Verified", "doc#review")
+            self.assertEqual(link, before)
+            broken = deepcopy(link)
+            broken["jkx"][0]["descriptor"][field] = "unrelated"
+            row = dict(self.rows["mission.signal"], blockMap=[broken])
+            with self.assertRaisesRegex(ValueError, key):
+                blocks.validate_names(dict(schema=5, responsibilities=[row]))
+
     def test_acceptance(self):
         key = "mission.signal.sp.1"
         report = self.change(key, "structure")

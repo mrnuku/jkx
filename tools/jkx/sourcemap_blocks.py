@@ -23,6 +23,15 @@ def applicable(link):
             and v in link.get("variants", VARIANTS)}
 
 
+def validate_target(identity, target, descriptor):
+    # A partial resolver batch may return fewer entries than the full mapping.
+    # Reject shifted descriptors before they invalidate unrelated reviews.
+    path, _, name = target["symbol"].partition(":")
+    leaf = name.partition("@")[0].split("::")[-1]
+    if path != descriptor["file"] or leaf != descriptor["function"].split("::")[-1]:
+        raise ValueError(f'Mismatched target in {identity}: {target["symbol"]}')
+
+
 def validate_names(register):
     if register["schema"] != 5:
         raise ValueError("Expected schema 5. Run sourcemap.py --migrate")
@@ -30,6 +39,8 @@ def validate_names(register):
         if any(link.get(key) != value for key, value in names(parent).items()):
             raise ValueError(f'Incorrect subsystem or responsibility for {link["id"]}')
         for target in link.get("jkx", []):
+            if "descriptor" in target:
+                validate_target(link["id"], target, target["descriptor"])
             review = target.get("sharing")
             if review == "pending":
                 continue
@@ -362,6 +373,8 @@ def accept(register, report, identity, notes, evidence):
     entries = report["results"][identity]
     if any(e["status"] not in OK | {"modified"} for e in entries):
         raise ValueError("Rebind missing, ambiguous or extracted targets before review")
+    for target, entry in zip(link["jkx"], entries, strict=True):
+        validate_target(identity, target, entry["current"])
     changed = [i for i in report["affected"] if i["chain"][0] == identity]
     link.setdefault("history", []).append(dict(notes=notes, evidence=evidence, impacts=changed,
                                                previous=[t["descriptor"] for t in link["jkx"]]))
