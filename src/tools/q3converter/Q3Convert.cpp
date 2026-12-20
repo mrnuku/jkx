@@ -7052,14 +7052,14 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			char modelName[ 32 ];
 			char	   noise[ 512 ];
 			if ( !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ||
-				 ( triggerFlags & ~( playerOnly | facing | useButton | npcOnly | inactive ) ) != 0 ||
+				 ( triggerFlags & ~( playerOnly | facing | useButton | npcOnly | inactive | 2048 ) ) != 0 ||
 				 ( !playerTouch && ( triggerFlags & ( facing | useButton ) ) != 0 ) ||
 				 !RunnerText( entities, index, "NPC_targetname", runner.triggerNPCName,
 							  sizeof( runner.triggerNPCName ) ) ||
 				 !RunnerText( entities, index, "target2", runner.triggerExitTarget,
 							  sizeof( runner.triggerExitTarget ) ) ||
 				 ( runner.triggerExitTarget[ 0 ] != '\0' &&
-				   ( !playerTouch || triggerOnce || runner.delay != 0 || runner.wait < 0 ||
+				   ( triggerOnce || runner.wait < 0 ||
 					 !entities.Scalar( index, "speed", runner.triggerExitDelay, found ) ||
 					 runner.triggerExitDelay < 0 || runner.triggerExitDelay > 600 ) ) ||
 				 !RunnerText( entities, index, "noise", noise, sizeof( noise ) ) ||
@@ -7089,6 +7089,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				continue;
 			}
 			runner.triggerModel	   = int( modelIndex );
+			runner.triggerFlags		   = triggerFlags;
 			runner.triggerFacing   = ( triggerFlags & facing ) != 0;
 			runner.triggerUse	   = ( triggerFlags & useButton ) != 0;
 			runner.aimUseReplacesTouch = firstWalkwayPost && runner.triggerUse &&
@@ -8608,6 +8609,137 @@ static bool NonBlockingFace( const bspView_t &bsp, const collisionHull_t &hull, 
 	return true;
 }
 
+static bool ReadBrushMover( const entityView_t &entities, int i, const bspModel_t &model, int modelIndex, bool platform,
+							bool multiplayer, float flags, mapScriptRunner_t &runner ) {
+	bool found;
+	if ( platform ) {
+		if ( flags || !entities.Scalar( i, "height", runner.platformHeight, found ) ) {
+			return false;
+		}
+		if ( !found ) {
+			float lip;
+			if ( !entities.Scalar( i, "lip", lip, found ) ) {
+				return false;
+			}
+			runner.platformHeight = model.maximum[ 2 ] - model.minimum[ 2 ] - ( found ? lip : 8 );
+		}
+		if ( !entities.Scalar( i, "speed", runner.doorSpeed, found ) ) {
+			return false;
+		}
+		runner.doorSpeed = found ? runner.doorSpeed : 200;
+		if ( !entities.Scalar( i, "dmg", runner.doorDamage, found ) ) {
+			return false;
+		}
+		runner.doorDamage = found ? runner.doorDamage : 2;
+		if ( !entities.Scalar( i, "delay", runner.delay, found ) ) {
+			return false;
+		}
+		runner.delay	   = found ? runner.delay * 0.001f : 0;
+		runner.platform	   = true;
+		runner.usableModel = modelIndex;
+	} else {
+		if ( multiplayer && ( flags == 1 || flags == 4 || flags == 5 ) ) {
+			runner.doorStartOpen = ( int( flags ) & 1 ) != 0;
+			runner.doorCrusher	 = ( int( flags ) & 4 ) != 0;
+			flags				 = 0;
+		}
+		if ( multiplayer && !entities.Scalar( i, "delay", runner.delay, found ) ) {
+			return false;
+		}
+		runner.doorToggle = flags == 8;
+		if ( ( flags != 0 && !runner.doorToggle ) || runner.scriptTargetName[ 0 ] || runner.relayTarget[ 0 ] ||
+			 entities.Find( i, "team" ) || entities.Find( i, "angles" ) ) {
+			common->Printf( "Deferred door %d (activation or team)\n", i );
+			return true;
+		}
+		if ( !entities.Scalar( i, "angle", runner.doorDirection, found ) ||
+			 !entities.Scalar( i, "speed", runner.doorSpeed, found ) ||
+			 !entities.Scalar( i, "wait", runner.wait, found ) ||
+			 !entities.Scalar( i, "lip", runner.doorLip, found ) ) {
+			return false;
+		}
+		if ( !found ) {
+			runner.doorLip = 8;
+		}
+		if ( !entities.Scalar( i, "dmg", runner.doorDamage, found ) ) {
+			return false;
+		}
+		runner.doorDamage  = found ? Max( 0.0f, runner.doorDamage ) : 2;
+		runner.doorSpeed   = runner.doorSpeed ? runner.doorSpeed : 400;
+		runner.wait		   = runner.wait ? runner.wait : 2;
+		runner.slidingDoor = true;
+		runner.usableModel = modelIndex;
+	}
+	return true;
+}
+
+static bool ReadOutcastArenaTriggers( const bspView_t &bsp, campaignRunners_t &campaign, uint64_t &work ) {
+	entityView_t	 entities;
+	entitySettings_t limits;
+	limits.limits.maximumReferences = work;
+	if ( !entities.Open( bsp, limits ) ) {
+		return false;
+	}
+	work -= entities.Diagnostic( ).references;
+	for ( int i = 1; i < entities.Count( ); ++i ) {
+		const entityString_t *type = entities.Find( i, "classname" );
+		if ( type == NULL ) {
+			continue;
+		}
+		const bool platform = entities.Equal( *type, "func_plat" );
+		const bool door		= entities.Equal( *type, "func_door" );
+		if ( !door && !platform && !entities.Equal( *type, "trigger_multiple" ) ) {
+			continue;
+		}
+		mapScriptRunner_t runner = { };
+		runner.sourceEntity		 = i;
+		bool	   found;
+		float	   flags;
+		int		   modelIndex;
+		char	   modelName[ 32 ];
+		bspModel_t model;
+		if ( campaign.entries.Num( ) >= 4096 || !RunnerText( entities, i, "model", modelName, sizeof( modelName ) ) ||
+			 modelName[ 0 ] != '*' || !ModelIndex( modelName + 1, bsp.RecordCount( LUMP_MODELS ), modelIndex ) ||
+			 modelIndex <= 0 || !bsp.ReadModel( modelIndex, model ) ||
+			 !RunnerText( entities, i, "targetname", runner.targetName, sizeof( runner.targetName ) ) ||
+			 !RunnerText( entities, i, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
+			 !entities.Scalar( i, "spawnflags", flags, found ) ) {
+			return false;
+		}
+		if ( !found ) {
+			flags = 0;
+		}
+		if ( platform || door ) {
+			if ( !ReadBrushMover( entities, i, model, modelIndex, platform, true, flags, runner ) ) {
+				return false;
+			}
+			if ( !runner.usableModel ) {
+				continue;
+			}
+		} else {
+			if ( flags < 0 || flags > 7 || flags != int( flags ) || !runner.relayTarget[ 0 ] ||
+				 entities.Find( i, "roffname" ) || entities.Find( i, "teamnodmg" ) ) {
+				common->Printf( "Outcast deferred trigger %d (activation or ROFF)\n", i );
+				continue;
+			}
+			runner.triggerModel = modelIndex;
+			runner.triggerFlags = int( flags );
+			runner.triggerUse	= ( runner.triggerFlags & 1 ) != 0;
+			if ( !entities.Scalar( i, "wait", runner.wait, found ) ) {
+				return false;
+			}
+			if ( !found ) {
+				runner.wait = 0.5f;
+			}
+			if ( !entities.Scalar( i, "random", runner.triggerRandom, found ) ) {
+				return false;
+			}
+		}
+		campaign.entries.Append( runner );
+	}
+	return true;
+}
+
 static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, int modelIndex, const char *stem,
 					   bool withModel, const char *const *materials = NULL, int materialCount = 0,
 					   uint64_t extraHeld = 0, uint64_t remainingWork = 64u * 1024u * 1024u,
@@ -8765,7 +8897,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			return false;
 		}
 		settings.jk2PlayerDefinition = campaign->playerDefinition;
-		settings.jk2Campaign		 = !settings.academyScene;
+		settings.jk2Campaign		 = !settings.academyScene && !settings.multiplayerArena;
 		settings.campaignModelStem = stem;
 		settings.scriptRunners	   = campaign->entries.Ptr( );
 		settings.scriptRunnerCount = campaign->entries.Num( );
@@ -10776,69 +10908,35 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			if ( !found ) {
 				flags = 0;
 			}
-			if ( platform ) {
-				if ( flags || !entities.Scalar( i, "height", runner.platformHeight, found ) ) {
+			if ( platform || door ) {
+				if ( !ReadBrushMover( entities, i, model, modelIndex, platform, multiplayer, flags, runner ) ) {
 					return false;
 				}
-				if ( !found ) {
-					float lip;
-					if ( !entities.Scalar( i, "lip", lip, found ) ) {
-						return false;
-					}
-					runner.platformHeight = model.maximum[ 2 ] - model.minimum[ 2 ] - ( found ? lip : 8 );
-				}
-				if ( !entities.Scalar( i, "speed", runner.doorSpeed, found ) ) {
-					return false;
-				}
-				runner.doorSpeed = found ? runner.doorSpeed : 200;
-				if ( !entities.Scalar( i, "dmg", runner.doorDamage, found ) ) {
-					return false;
-				}
-				runner.doorDamage = found ? runner.doorDamage : 2;
-				if ( !entities.Scalar( i, "delay", runner.delay, found ) ) {
-					return false;
-				}
-				runner.delay	   = found ? runner.delay * 0.001f : 0;
-				runner.platform	   = true;
-				runner.usableModel = modelIndex;
-			} else if ( door ) {
-				if ( multiplayer && ( flags == 1 || flags == 4 || flags == 5 ) ) {
-					runner.doorStartOpen = ( int( flags ) & 1 ) != 0;
-					runner.doorCrusher	 = ( int( flags ) & 4 ) != 0;
-					flags				 = 0;
-				}
-				if ( multiplayer && !entities.Scalar( i, "delay", runner.delay, found ) ) {
-					return false;
-				}
-				runner.doorToggle = flags == 8;
-				if ( ( flags != 0 && !runner.doorToggle ) || runner.scriptTargetName[ 0 ] || runner.relayTarget[ 0 ] ||
-					 entities.Find( i, "team" ) || entities.Find( i, "angles" ) ) {
-					common->Printf( "Academy deferred door %d (activation or team)\n", i );
+				if ( !runner.usableModel ) {
 					continue;
 				}
-				if ( !entities.Scalar( i, "angle", runner.doorDirection, found ) ||
-					 !entities.Scalar( i, "speed", runner.doorSpeed, found ) ||
-					 !entities.Scalar( i, "wait", runner.wait, found ) ||
-					 !entities.Scalar( i, "lip", runner.doorLip, found ) ) {
-					return false;
-				}
-				if ( !found ) {
-					runner.doorLip = 8;
-				}
-				if ( !entities.Scalar( i, "dmg", runner.doorDamage, found ) ) {
-					return false;
-				}
-				runner.doorDamage  = found ? Max( 0.0f, runner.doorDamage ) : 2;
-				runner.doorSpeed   = runner.doorSpeed ? runner.doorSpeed : 400;
-				runner.wait		   = runner.wait ? runner.wait : 2;
-				runner.slidingDoor = true;
-				runner.usableModel = modelIndex;
 			} else if ( trigger ) {
-				if ( ( flags != 0 && flags != 1 && flags != 128 && flags != 129 ) || !runner.relayTarget[ 0 ] ) {
+				if ( flags < 0 || flags > 65535 || flags != int( flags ) ||
+					 ( int( flags ) & ~( 1 | 2 | 4 | 16 | 128 | 2048 ) ) || !runner.relayTarget[ 0 ] ) {
 					continue;
 				}
 				runner.triggerModel = modelIndex;
-				runner.inactive		= ( int( flags ) & 128 ) != 0;
+				runner.triggerFlags	   = int( flags );
+				runner.triggerAnyActor = !( runner.triggerFlags & ( 1 | 16 ) );
+				runner.triggerNPCOnly  = !( runner.triggerFlags & 1 ) && ( runner.triggerFlags & 16 );
+				runner.triggerFacing   = ( runner.triggerFlags & 2 ) != 0;
+				runner.triggerUse	   = ( runner.triggerFlags & 4 ) != 0;
+				runner.inactive		   = ( runner.triggerFlags & 128 ) != 0;
+				if ( !entities.Scalar( i, "angle", runner.triggerYaw, found ) ||
+					 !entities.Scalar( i, "random", runner.triggerRandom, found ) ||
+					 !RunnerText( entities, i, "NPC_targetname", runner.triggerNPCName,
+								  sizeof( runner.triggerNPCName ) ) ||
+					 !RunnerText( entities, i, "target2", runner.triggerExitTarget,
+								  sizeof( runner.triggerExitTarget ) ) ||
+					 ( runner.triggerExitTarget[ 0 ] &&
+					   !entities.Scalar( i, "speed", runner.triggerExitDelay, found ) ) ) {
+					return false;
+				}
 				if ( !entities.Scalar( i, "wait", runner.wait, found ) ||
 					 !entities.Scalar( i, "delay", runner.delay, found ) ) {
 					return false;
@@ -12627,6 +12725,10 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				common->Warning( "jkxQ3Convert: JK2 script runner preparation exceeded its input or resource limits" );
 				return;
 			}
+		} else if ( !outputNamespace.academy && ( arena.deathmatch || arena.duel || arena.team ) &&
+					!ReadOutcastArenaTriggers( bsp, campaign, remainingWork ) ) {
+			common->Warning( "jkxQ3Convert: Outcast multiplayer trigger preparation failed" );
+			return;
 		} else if ( outputNamespace.academy && modelIndex == 0 && !refreshMap &&
 					!ReadAcademyScenery( bsp, assets, stem, arena, campaign, remainingWork ) ) {
 			common->Warning( "jkxQ3Convert: Academy scene preparation failed" );
@@ -13527,13 +13629,14 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			success = false;
 		} else {
 			remainingWork -= uint64_t( owned.Num( ) );
-			success = ExportMap( bsp, bytes, modelIndex, stem, true, bindings.Ptr( ), bindings.Num( ), held,
-								 remainingWork, remainingOutput, fogs.Ptr( ), fogs.Num( ), suns.Ptr( ), suns.Num( ),
-								 pointTrim, spotTrim, surfaceLights.Ptr( ), surfaceLights.Num( ), groupPoints,
-								 ( emitRunners || outputNamespace.academy ) ? &campaign : NULL,
-								 projectorProc != NULL ? &projectorAreas : NULL, projectorMapCRC, inlineWorld,
-								 bakeOnlyPoints, triangleTrace, skipProvisionalRamps, brushWorld, &bakedEntities,
-								 isArena ? &arena : NULL, terrainBlends.Ptr( ), hasSceneSky, &bakedSurfaces );
+			success =
+				ExportMap( bsp, bytes, modelIndex, stem, true, bindings.Ptr( ), bindings.Num( ), held, remainingWork,
+						   remainingOutput, fogs.Ptr( ), fogs.Num( ), suns.Ptr( ), suns.Num( ), pointTrim, spotTrim,
+						   surfaceLights.Ptr( ), surfaceLights.Num( ), groupPoints,
+						   ( emitRunners || outputNamespace.academy || campaign.entries.Num( ) > 0 ) ? &campaign : NULL,
+						   projectorProc != NULL ? &projectorAreas : NULL, projectorMapCRC, inlineWorld, bakeOnlyPoints,
+						   triangleTrace, skipProvisionalRamps, brushWorld, &bakedEntities, isArena ? &arena : NULL,
+						   terrainBlends.Ptr( ), hasSceneSky, &bakedSurfaces );
 		}
 	}
 	if ( !success ) {

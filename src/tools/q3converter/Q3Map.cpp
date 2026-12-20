@@ -477,6 +477,11 @@ static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t 
 	out.Text( "\"\n\"delay\" \"" );
 	out.Scalar( trigger.delay );
 	out.Text( "\"\n" );
+	if ( trigger.triggerFlags ) {
+		out.Text( "\"source_spawnflags\" \"" );
+		out.Integer( trigger.triggerFlags );
+		out.Text( "\"\n" );
+	}
 	if ( settings.multiplayerArena && trigger.relayTarget[ 0 ] ) {
 		for ( int i = 0; i < settings.scriptRunnerCount; i++ ) {
 			const mapScriptRunner_t &mover = settings.scriptRunners[ i ];
@@ -1666,8 +1671,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		 !ValidFogs( settings ) || !SafePath( settings.materialPrefix ) || settings.sunCount < 0 ||
 		 settings.surfaceLightCount < 0 || settings.scriptRunnerCount < 0 ||
 		 ( settings.scriptRunnerCount > 0 &&
-		   ( settings.scriptRunners == NULL || ( !settings.jk2Campaign && !settings.academyScene ) ||
-			 modelIndex != 0 ) ) ||
+		   ( settings.scriptRunners == NULL ||
+			 ( !settings.jk2Campaign && !settings.academyScene && !settings.multiplayerArena ) || modelIndex != 0 ) ) ||
 		 ( settings.surfaceLightCount > 0 &&
 		   ( settings.surfaceLights == NULL || modelIndex != 0 || !SafePath( settings.surfaceLightPrefix ) ) ) ||
 		 ( settings.sunCount > 0 && ( settings.suns == NULL || modelIndex != 0 ) ) ||

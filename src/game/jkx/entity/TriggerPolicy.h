@@ -1,0 +1,19 @@
+#pragma once
+
+namespace jkx {
+
+// MULTIPLE lets another actor use the same frame. The player's aim stamp
+// still excludes a second use by a player in that frame.
+constexpr bool MultiTriggerReady( bool outcastMP, int flags, int now, int nextThink, int painDebounceTime, bool player,
+								  int aimDebounceTime ) {
+	if ( nextThink > now && ( outcastMP || !( flags & 2048 ) || ( painDebounceTime && painDebounceTime != now ) ) ) {
+		return false;
+	}
+	return outcastMP || !player || aimDebounceTime != now;
+}
+
+constexpr bool RetireTrigger( bool outcastMP, float wait ) {
+	return wait < 0 || ( outcastMP && wait == 0 );
+}
+
+} // namespace jkx

@@ -7,6 +7,7 @@
 #include "script/Script_Thread.h"
 #include "mp/match/MatchDeadline.h"
 #include "jkx/mp/Player.h"
+#include "jkx/entity/TriggerPolicy.h"
 
 /*
 ===============================================================================
@@ -355,8 +356,12 @@ void idTrigger_Multi::Spawn( void ) {
 	spawnArgs.GetFloat( "random", "0", random );
 	spawnArgs.GetFloat( "delay", "0", delay );
 	spawnArgs.GetFloat( "random_delay", "0", random_delay );
-	
-	if ( random && ( random >= wait ) && ( wait >= 0 ) ) {
+
+	if ( BrushTrigger( ) && wait > 0 && random >= wait ) {
+		// Raven subtracts the 100 ms FRAMETIME constant from the authored seconds.
+		random = wait - 100;
+		gameLocal.Warning( "trigger_multiple '%s' has random >= wait", GetName( ) );
+	} else if ( !BrushTrigger( ) && random && ( random >= wait ) && ( wait >= 0 ) ) {
 		random = wait - 1;
 		gameLocal.Warning( "idTrigger_Multi '%s' at (%s) has random >= wait", name.c_str(), GetPhysics()->GetOrigin().ToString(0) );
 	}
@@ -457,6 +462,110 @@ bool idTrigger_Multi::CheckFacing( idEntity *activator ) {
 idTrigger_Multi::TriggerAction
 ================
 */
+bool idTrigger_Multi::BrushTrigger( ) const {
+	return spawnArgs.GetBool( "brush_trigger" ) && GetGameTitle( ) != jkx::TITLE_UNSET;
+}
+
+void idTrigger_Multi::MultiTrigger( idEntity *activator, bool touch ) {
+	if ( gameLocal.isClient || spawnArgs.GetBool( "inactive" ) || spawnArgs.GetBool( "trigger_retired" ) ||
+		 spawnArgs.GetBool( "trigger_firing" ) || EventIsPosted( &EV_TriggerAction ) ) {
+		return;
+	}
+	const bool outcastMP = gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK2;
+	idPlayer  *player = activator && activator->IsType( idPlayer::Type ) ? static_cast<idPlayer *>( activator ) : NULL;
+	const int  flags  = spawnArgs.GetInt( "source_spawnflags" );
+	if ( outcastMP && player &&
+		 ( ( ( flags & 2 ) && player->team != TEAM_MARINE ) || ( ( flags & 4 ) && player->team != TEAM_STROGG ) ) ) {
+		return;
+	}
+	if ( touch && !CheckFacing( activator ) ) {
+		return;
+	}
+	if ( ( touch || outcastMP ) && spawnArgs.GetBool( "require_use" ) ) {
+		if ( spawnArgs.GetBool( "aim_use_replaced" ) || !player || !( player->usercmd.buttons & BUTTON_USE ) ) {
+			return;
+		}
+		if ( !gameLocal.isMultiplayer ) {
+			player->StartUsePose( );
+		} else if ( !outcastMP && ( player->health <= 0 || !player->IsType( jkxMultiplayerPlayer::Type ) ||
+									!static_cast<jkxMultiplayerPlayer *>( player )->UseButtonReadyJK3MP( ) ) ) {
+			return;
+		}
+	}
+
+	// Touch_Multi refreshes a clear only after checking every touch condition. Keep
+	// the original activator on the queued event, even if a different NPC remains.
+	const int now = gameLocal.time;
+	if ( EventIsPosted( &EV_TriggerExit ) ) {
+		if ( touch ) {
+			nextTriggerTime = now + SEC2MS( spawnArgs.GetFloat( "exit_delay", "1" ) );
+		}
+		return;
+	}
+	if ( !jkx::MultiTriggerReady( outcastMP, flags, now, nextTriggerTime, spawnArgs.GetInt( "painDebounceTime" ),
+								  player != NULL, spawnArgs.GetInt( "aimDebounceTime", "-1" ) ) ) {
+		return;
+	}
+	if ( !gameLocal.RequirementMet( activator, requirement, removeItem ) ) {
+		return;
+	}
+	if ( !outcastMP && delay > 0 ) {
+		spawnArgs.SetInt( "painDebounceTime", now );
+		PostEventSec( &EV_TriggerAction, delay, activator );
+	} else {
+		MultiTriggerRun( activator );
+	}
+}
+
+void idTrigger_Multi::MultiTriggerRun( idEntity *activator ) {
+	const int			  now		= gameLocal.time;
+	const bool			  outcastMP = gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK2;
+	const bool			  player	= activator && activator->IsType( idPlayer::Type );
+	idEntityPtr<idEntity> self( this );
+	idEntityPtr<idEntity> source( activator );
+	spawnArgs.SetBool( "trigger_firing", true );
+	if ( !gameLocal.isMultiplayer ) {
+		CallScript( this );
+		if ( !self.GetEntity( ) ) {
+			return;
+		}
+	}
+	const char *target = spawnArgs.GetString( "source_target" );
+	if ( *target ) {
+		ActivateNamedTargets( target, GetName( ), source.GetEntity( ) );
+	} else if ( gameLocal.isMultiplayer ) {
+		ActivateTargets( source.GetEntity( ) );
+	}
+	if ( !self.GetEntity( ) ) {
+		return;
+	}
+	spawnArgs.Delete( "trigger_firing" );
+	const char *sound = spawnArgs.GetString( "snd_trigger" );
+	if ( *sound && source.GetEntity( ) ) {
+		source.GetEntity( )->StartSoundShader( declManager->FindSound( sound ), SND_CHANNEL_ANY, 0, false, NULL );
+	}
+	if ( !outcastMP && wait >= 0 && *spawnArgs.GetString( "exit_target" ) ) {
+		const int clearDelay = SEC2MS( spawnArgs.GetFloat( "exit_delay", "1" ) );
+		nextTriggerTime		 = now + clearDelay;
+		PostEventMS( &EV_TriggerExit, clearDelay, source.GetEntity( ) );
+	} else if ( wait > 0 ) {
+		if ( outcastMP || spawnArgs.GetInt( "painDebounceTime", "-1" ) != now ) {
+			nextTriggerTime = now + SEC2MS( wait + random * gameLocal.random.CRandomFloat( ) );
+			spawnArgs.SetInt( "painDebounceTime", now );
+		}
+	} else if ( jkx::RetireTrigger( outcastMP, wait ) ) {
+		// Raven retains the one-shot entity for ICARUS in both campaigns and Academy MP.
+		spawnArgs.SetBool( "trigger_retired", true );
+		GetPhysics( )->SetContents( GetPhysics( )->GetContents( ) & ~CONTENTS_TRIGGER );
+		if ( outcastMP ) {
+			PostEventMS( &EV_Remove, 100 );
+		}
+	}
+	if ( !outcastMP && player ) {
+		spawnArgs.SetInt( "aimDebounceTime", now );
+	}
+}
+
 void idTrigger_Multi::TriggerAction( idEntity *activator ) {
 // RAVEN BEGIN
 // jdischler: added for Aweldon.  The trigger, when activated, will call the listed func with all attached targets, then return.
@@ -475,27 +584,12 @@ void idTrigger_Multi::TriggerAction( idEntity *activator ) {
 		return;
 	}
 // RAVEN END
-	if ( spawnArgs.GetBool( "brush_trigger" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
-		idEntityPtr<idEntity> self( this );
-		idEntityPtr<idEntity> soundEmitter( activator );
-		CallScript( this );
-		const char *sourceTarget = spawnArgs.GetString( "source_target" );
-		if ( sourceTarget[ 0 ] != '\0' ) {
-			ActivateNamedTargets( sourceTarget, GetName( ), activator );
-		}
-		if ( self.GetEntity( ) == NULL ) {
-			return;
-		}
-		const char *sound	= spawnArgs.GetString( "snd_trigger" );
-		idEntity   *emitter = soundEmitter.GetEntity( );
-		if ( sound[ 0 ] != '\0' && emitter != NULL ) {
-			emitter->StartSoundShader( declManager->FindSound( sound ), SND_CHANNEL_ANY, 0, false, NULL );
-		}
-	} else {
-		ActivateTargets( triggerWithSelf ? this : activator );
-		CallScript( triggerWithSelf ? this : activator );
+	if ( BrushTrigger( ) ) {
+		MultiTriggerRun( activator );
+		return;
 	}
+	ActivateTargets( triggerWithSelf ? this : activator );
+	CallScript( triggerWithSelf ? this : activator );
 
 	if ( wait >= 0 ) {
 		nextTriggerTime = gameLocal.time + SEC2MS( wait + random * gameLocal.random.CRandomFloat() );
@@ -513,6 +607,19 @@ idTrigger_Multi::Event_TriggerAction
 ================
 */
 void idTrigger_Multi::Event_Exit( idEntity *activator ) {
+	if ( BrushTrigger( ) ) {
+		if ( nextTriggerTime > gameLocal.time ) {
+			PostEventMS( &EV_TriggerExit, nextTriggerTime - gameLocal.time, activator );
+			return;
+		}
+		idEntityPtr<idEntity> self( this );
+		ActivateNamedTargets( spawnArgs.GetString( "exit_target" ), GetName( ), activator );
+		// trigger_cleared_fire starts the cooldown at release, not activation.
+		if ( self.GetEntity( ) && wait > 0 ) {
+			nextTriggerTime = gameLocal.time + SEC2MS( wait + random * gameLocal.random.CRandomFloat( ) );
+		}
+		return;
+	}
 	nextTriggerTime	   = gameLocal.time + SEC2MS( wait + random * gameLocal.random.CRandomFloat( ) );
 	const char *target = spawnArgs.GetString( "exit_target" );
 	if ( !spawnArgs.GetBool( "inactive" ) && target[ 0 ] != '\0' ) {
@@ -535,6 +642,10 @@ so wait for the delay time before firing
 ================
 */
 void idTrigger_Multi::Event_Trigger( idEntity *activator ) {
+	if ( BrushTrigger( ) ) {
+		MultiTrigger( activator, false );
+		return;
+	}
 	if ( spawnArgs.GetBool( "brush_trigger" ) && spawnArgs.GetBool( "inactive" ) ) {
 		return;
 	}
@@ -717,9 +828,12 @@ idTrigger_Multi::Event_Touch
 ================
 */
 void idTrigger_Multi::Event_Touch( idEntity *other, trace_t *trace ) {
+	if ( !other ) {
+		return;
+	}
 	const bool npcOnly = spawnArgs.GetBool( "npc_touch" );
-	if ( ( npcOnly || spawnArgs.GetBool( "actor_touch" ) ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
+	if ( ( npcOnly || spawnArgs.GetBool( "actor_touch" ) ) && gameLocal.world != NULL &&
+		 GetGameTitle( ) != jkx::TITLE_UNSET ) {
 		const char *requiredName = spawnArgs.GetString( "npc_touch_name" );
 		const bool	npc			 = other->IsType( idAI::Type );
 		if ( ( !npc && ( npcOnly || !other->IsType( idPlayer::Type ) ) ) ||
@@ -747,7 +861,7 @@ void idTrigger_Multi::Event_Touch( idEntity *other, trace_t *trace ) {
 		);
 	}
 
-	if( !other || triggerFirst ) {
+	if ( triggerFirst ) {
 		return;
 	}
 
@@ -821,6 +935,10 @@ void idTrigger_Multi::Event_Touch( idEntity *other, trace_t *trace ) {
 		}
 	}
 
+	if ( BrushTrigger( ) ) {
+		MultiTrigger( other, true );
+		return;
+	}
 	const bool requiresUse	  = spawnArgs.GetBool( "require_use" ) && gameLocal.world != NULL &&
 								!gameLocal.isMultiplayer && gameLocal.gameTitle != jkx::TITLE_UNSET;
 	idPlayer  *usingPlayer	  = NULL;

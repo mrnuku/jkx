@@ -906,9 +906,10 @@ void jkxNPC::Think( ) {
 	if ( spawnArgs.FindKey( "throwPilotUntil" ) && PilotThrown( ) ) {
 		return;
 	}
+	const idVec3 triggerOrigin = GetPhysics( )->GetOrigin( );
 	if ( spawnArgs.FindKey( "staffFall" ) && UpdateStaffFall( ) ) {
 		idAnimatedEntity::Think( );
-		TouchTriggers( );
+		TouchTriggersLerped( triggerOrigin );
 		return;
 	}
 	if ( spawnArgs.FindKey( "staff_move" ) ) {
@@ -916,7 +917,7 @@ void jkxNPC::Think( ) {
 	}
 	if ( health > 0 && spawnArgs.GetBool( "playerControlled" ) ) {
 		idAnimatedEntity::Think( );
-		TouchTriggers( );
+		TouchTriggersLerped( triggerOrigin );
 		return;
 	}
 	if ( AcademyBehavior( ) && health > 0 && !aifl.dead && !aifl.scripted && !CinematicOwnsBehavior( ) &&
