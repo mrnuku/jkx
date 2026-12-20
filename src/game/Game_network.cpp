@@ -4211,6 +4211,58 @@ entityNetEvent_t* idEventQueue::Dequeue( void ) {
 	return event;
 }
 
+static constexpr bool UnlinkMatchingEvent( entityNetEvent_t *&first, entityNetEvent_t *&last, entityNetEvent_t *item,
+										   int spawnId, int eventId ) {
+	if ( item->spawnId != spawnId || item->event != eventId ) {
+		return false;
+	}
+	if ( item->prev ) {
+		item->prev->next = item->next;
+	} else {
+		first = item->next;
+	}
+	if ( item->next ) {
+		item->next->prev = item->prev;
+	} else {
+		last = item->prev;
+	}
+	item->prev = NULL;
+	item->next = NULL;
+	return true;
+}
+
+void idEventQueue::Discard( int spawnId, int eventId ) {
+	entityNetEvent_t *item = start;
+	while ( item ) {
+		entityNetEvent_t *next = item->next;
+		if ( UnlinkMatchingEvent( start, end, item, spawnId, eventId ) ) {
+			Free( item );
+		}
+		item = next;
+	}
+}
+
+// Keep other world events and the same event number on other entities in
+// their original order. Test adjacent removals and both queue endpoints.
+static constexpr bool InstanceEventBoundary( ) {
+	entityNetEvent_t  events[ 6 ] = { };
+	entityNetEvent_t *first		  = events;
+	entityNetEvent_t *last		  = events + 5;
+	for ( int i = 0; i < 6; ++i ) {
+		events[ i ].spawnId = i == 1 ? 1 : 2;
+		events[ i ].event	= i == 4 ? 0 : idWorldspawn::EVENT_SHADER_REMAP;
+		events[ i ].prev	= i ? events + i - 1 : NULL;
+		events[ i ].next	= i == 5 ? NULL : events + i + 1;
+	}
+	for ( entityNetEvent_t &item : events ) {
+		UnlinkMatchingEvent( first, last, &item, 2, idWorldspawn::EVENT_SHADER_REMAP );
+	}
+	return first == events + 1 && last == events + 4 && first->next == last && last->prev == first && !first->prev &&
+		   !last->next;
+}
+
+static_assert( InstanceEventBoundary( ) );
+
 /*
 ===============
 idEventQueue::RemoveLast

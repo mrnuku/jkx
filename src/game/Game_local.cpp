@@ -3993,6 +3993,13 @@ void idGameLocal::MapClear( bool clearClients, int instance ) {
 // RAVEN BEGIN
 // ddynerman: instance-specific clear
 void idGameLocal::InstanceClear( void ) {
+	// SET_INSTANCE can restart the same tournament arena. The world entity
+	// survives, so an old shader event waiting for its snapshot would still
+	// match both the world spawn ID and the arena number after repopulation.
+	if ( isClient && world && gameTitle != jkx::TITLE_UNSET ) {
+		eventQueue.Discard( GetSpawnId( world ), idWorldspawn::EVENT_SHADER_REMAP );
+	}
+
 	// note: clears all ents EXCEPT those in the instance
 	int i;
 

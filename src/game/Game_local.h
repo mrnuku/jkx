@@ -525,6 +525,7 @@ public:
 	void					Enqueue( entityNetEvent_t* event, outOfOrderBehaviour_t oooBehaviour );
 	entityNetEvent_t *		Dequeue( void );
 	entityNetEvent_t *		RemoveLast( void );
+	void Discard( int spawnId, int eventId );
 
 	entityNetEvent_t *		Start( void ) { return start; }
 

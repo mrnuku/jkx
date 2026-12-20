@@ -3670,3 +3670,9 @@ Raven JK2MP G_UseTargets and JK3MP G_UseTargets2 publish the substitution before
 Each arena preserves insertion order for up to 128 case-insensitive sources and permits updates at capacity. Reliable world events identify the arena, source binding and original activation millisecond. Initial connections and arena changes receive the current slots. Clients replay subsequent slots to keep the last destination clock authoritative and round seconds as BuildShaderStateConfig does. Player snapshots are unchanged.
 
 The native policy fixture checks bounds and replacement. W9 must run both MP world-mover fixtures with a startup change before join and eight subsequent relay changes, plus rendererMaterialRemapSelfTest under Vulkan. Check original timestamps, stable slots and rendered materials. Both outcomes remain partial until the model exporter supplies source aliases for a shader used only by a standalone model. Check with an arena containing a model-only surface and a remap-only relay.
+
+### W8 arena shader reset
+
+Both MP variants rely on a level-local shader state. Raven reconstructs it from the active config string. Q4 can repopulate the same arena without deleting worldspawn. A reliable remap waiting for its snapshot time still matched that surviving entity and arena after SET_INSTANCE. ClientSetInstance calls InstanceClear before PopulateFromMessage, so the client now discards only prior remaps for this world at that boundary. The joining baseline follows SET_INSTANCE. No wire or campaign changes.
+
+InstanceEventBoundary checks removals at the head, middle and tail and preserves unrelated events in order. W9 should restart the same tournament arena with an outstanding change, then verify the next baseline wins. Model-only aliases remain a separate conversion dependency.
