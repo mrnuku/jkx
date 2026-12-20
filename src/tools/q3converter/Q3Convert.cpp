@@ -8779,6 +8779,8 @@ static bool ReadOutcastArenaTriggers( const bspView_t &bsp, campaignRunners_t &c
 	return true;
 }
 
+static bool PublishSceneMedia( const idStr &path, const void *bytes, int size, uint64_t &output, idList<idStr> &owned );
+
 static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, int modelIndex, const char *stem,
 					   bool withModel, const char *const *materials = NULL, int materialCount = 0,
 					   uint64_t extraHeld = 0, uint64_t remainingWork = 64u * 1024u * 1024u,
@@ -8793,7 +8795,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 					   const bool *terrainBlends = NULL, bool hasSceneSky = false,
 					   const idList<int> *bakedSurfaces = NULL, const idList<mapVolumeCue_t> *volumeCues = NULL,
 					   const idList<mapPortal_t> *portals = NULL, const idList<mapRemap_t> *remaps = NULL,
-					   const idStr *weatherMedia = NULL ) {
+					   const idStr *weatherMedia = NULL, idList<idStr> *sceneFiles = NULL ) {
 	entitySettings_t entitySettings;
 	entitySettings.limits.maximumReferences = remainingWork;
 	if ( brushWorld ) {
@@ -8927,6 +8929,10 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		brushWorld ? idStr( "reports/" ) + base + ".residual.lwo" : outputNamespace.Assets( "models" ) + stem + ".lwo";
 	outputs[ 4 ] = idStr( "maps/" ) + base + ".script";
 	settings.campaignModelStem = stem;
+	idFile_Memory asteroidDefs;
+	if ( arena && outputNamespace.academy && sceneFiles ) {
+		settings.asteroidDefs = &asteroidDefs;
+	}
 	settings.volumeCues		   = volumeCues;
 	settings.remaps			   = remaps;
 	if ( weatherMedia ) {
@@ -9127,6 +9133,16 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			common->Warning( "jkxQ3Convert: generated map geometry does not match the native PROC (%u versus %u)",
 							 generated.GetGeometryCRC( ), projectorMapCRC );
 			success = false;
+		}
+	}
+	// Multiplayer clients resolve dynamically spawned brush models by entityDef index.
+	// Publish the definitions before promoting their map so a collision rolls back the scene.
+	if ( success && asteroidDefs.Length( ) > 0 && sceneFiles ) {
+		const idStr path = idStr( "def/" ) + outputNamespace.assets + "_" + stem + "_asteroids.def";
+		success =
+			PublishSceneMedia( path, asteroidDefs.GetDataPtr( ), asteroidDefs.Length( ), remainingOutput, *sceneFiles );
+		if ( !success ) {
+			common->Warning( "jkxQ3Convert: could not publish asteroid templates %s", path.c_str( ) );
 		}
 	}
 	bool promoted[ 6 ] = { };
@@ -14027,14 +14043,15 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			success = false;
 		} else {
 			remainingWork -= uint64_t( owned.Num( ) );
-			success = ExportMap(
-				bsp, bytes, modelIndex, stem, true, bindings.Ptr( ), bindings.Num( ), held, remainingWork,
-				remainingOutput, fogs.Ptr( ), fogs.Num( ), suns.Ptr( ), suns.Num( ), pointTrim, spotTrim,
-				surfaceLights.Ptr( ), surfaceLights.Num( ), groupPoints,
-				( emitRunners || outputNamespace.academy || campaign.entries.Num( ) > 0 ) ? &campaign : NULL,
-				projectorProc != NULL ? &projectorAreas : NULL, projectorMapCRC, inlineWorld, bakeOnlyPoints,
-				triangleTrace, skipProvisionalRamps, brushWorld, &bakedEntities, isArena ? &arena : NULL,
-				terrainBlends.Ptr( ), hasSceneSky, &bakedSurfaces, &volumeCues, &portals, &remaps, weatherMedia );
+			success =
+				ExportMap( bsp, bytes, modelIndex, stem, true, bindings.Ptr( ), bindings.Num( ), held, remainingWork,
+						   remainingOutput, fogs.Ptr( ), fogs.Num( ), suns.Ptr( ), suns.Num( ), pointTrim, spotTrim,
+						   surfaceLights.Ptr( ), surfaceLights.Num( ), groupPoints,
+						   ( emitRunners || outputNamespace.academy || campaign.entries.Num( ) > 0 ) ? &campaign : NULL,
+						   projectorProc != NULL ? &projectorAreas : NULL, projectorMapCRC, inlineWorld, bakeOnlyPoints,
+						   triangleTrace, skipProvisionalRamps, brushWorld, &bakedEntities, isArena ? &arena : NULL,
+						   terrainBlends.Ptr( ), hasSceneSky, &bakedSurfaces, &volumeCues, &portals, &remaps,
+						   weatherMedia, &owned );
 		}
 	}
 	if ( !success ) {

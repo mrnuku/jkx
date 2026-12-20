@@ -1,6 +1,18 @@
 #include "src/game/jkx/jk3sp/entity/Storm.h"
 #include "src/game/jkx/jk3sp/entity/AcidRain.h"
 #include "src/game/jkx/jk3sp/entity/Breath.h"
+#include "src/game/jkx/jk3mp/entity/AsteroidPolicy.h"
+
+static_assert( !jkx::AsteroidNeeded( 0, 0 ) && !jkx::AsteroidNeeded( 2, 2 ) );
+static_assert( jkx::AsteroidNeeded( 1, 2 ) );
+static_assert( !jkx::CanPickAsteroid( 0 ) && !jkx::CanPickAsteroid( 1 ) && jkx::CanPickAsteroid( 2 ) );
+static_assert( jkx::AsteroidInterval( 1, 3, true ) == 100 );
+static_assert( jkx::AsteroidInterval( 1, 2, true ) == 500 && jkx::AsteroidInterval( 0, 4, false ) == 500 );
+static_assert( jkx::AsteroidSpeed( 0 ) == 10000 && jkx::AsteroidSpeed( 40 ) == 40 );
+static_assert( jkx::AsteroidCoordinate( -40, 100, 0.25f ) == -5 );
+static_assert( jkx::AsteroidDuration( 2.0f, 2000 ) == 2000 && jkx::AsteroidDuration( 2.01f, 3000 ) == 3000 );
+static_assert( !jkx::AsteroidDuration( 0, 1000 ) && !jkx::AsteroidDuration( 2.01f, 2999 ) );
+static_assert( !jkx::AsteroidDuration( 2147484.0f, 2147483647 ) );
 
 static_assert( !jkx::BreathDue( 0, true, false, 300, 300 ) );
 static_assert( !jkx::BreathDue( 1, false, false, 300, 300 ) );

@@ -1849,6 +1849,43 @@ static bool WriteTrainCorners( mapWriter_t &out, const entityView_t &entities ) 
 #include "Q3EmplacedMap.inl"
 #include "Q3VolumeMap.inl"
 
+static void WriteMoverModel( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner,
+							 bool placedBrushMover, bool editable, bool hasCollision ) {
+	if ( !editable && ( runner.collisionOnlyMover || runner.externalBrushClip ) ) {
+		out.Text( "\"\n\"clipmodel\" \"models/" );
+		out.Text( settings.assetNamespace );
+		out.Text( "/" );
+		out.Text( settings.campaignModelStem );
+		out.Text( "_clip_b" );
+		out.Integer( runner.usableModel );
+		out.Text( ".lwo" );
+	} else if ( hasCollision && !editable ) {
+		out.Text( "\"\n\"clipmodel\" \"q3_usable_clip_" );
+		out.Integer( runner.sourceEntity );
+	}
+	out.Text( "\"\n\"model\" \"" );
+	if ( placedBrushMover ) {
+		out.Text( runner.placedModel );
+	} else if ( editable ) {
+		out.Text( runner.platform		 ? "q3_plat_"
+				  : runner.slidingDoor	 ? "q3_door_"
+				  : runner.scriptedMover ? "q3_mover_"
+				  : runner.breakable	 ? "q3_breakable_"
+										 : "q3_usable_" );
+		out.Integer( runner.sourceEntity );
+	} else if ( !runner.collisionOnlyMover ) {
+		out.Text( "models/" );
+		out.Text( settings.assetNamespace );
+		out.Text( "/" );
+		out.Text( settings.campaignModelStem );
+		out.Text( "_b" );
+		out.Integer( runner.usableModel );
+		out.Text( ".lwo" );
+	}
+}
+
+#include "Q3Asteroid.inl"
+
 static bool WriteNavigationKeys( mapWriter_t &out, const entityView_t &entities, int i ) {
 	float angles[ 3 ] = { };
 	if ( !SourceAngles( entities, i, angles ) || !WriteTargetString( out, entities, i, "spawnflags", "spawnflags" ) ||
@@ -2337,6 +2374,13 @@ static bool WriteWorldTargets( const bspView_t &bsp, mapWriter_t &out, const map
 	}
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const entityString_t *target = entities.Find( i, "classname" );
+		if ( settings.multiplayerArena && settings.academyScene && target &&
+			 entities.Equal( *target, "trigger_asteroid_field" ) ) {
+			if ( !WriteAsteroidField( bsp, out, entities, i ) ) {
+				return false;
+			}
+			continue;
+		}
 		if ( target &&
 			 ( entities.Equal( *target, "misc_portal_camera" ) || entities.Equal( *target, "misc_portal_surface" ) ) ) {
 			if ( !WritePortal( out, settings, i, entities.Equal( *target, "misc_portal_camera" ) ) ) {
@@ -2545,6 +2589,7 @@ static bool WriteWorldTargets( const bspView_t &bsp, mapWriter_t &out, const map
 bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSettings_t &settings,
 						mapReport_t &report ) {
 	report = mapReport_t( );
+	mapReport_t asteroidDeclarations;
 	bspModel_t model;
 	if ( ( settings.brushMaterials == NULL ) != ( settings.brushTextureMatrix == NULL ) ||
 		 ( settings.brushMaterials == NULL ) != ( settings.nativeSurfaces == NULL ) ||
@@ -4270,46 +4315,11 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			out.Text( spawn );
 			out.Integer( runner.sourceEntity );
-			if ( settings.multiplayerArena && settings.entities &&
-				 HasShaderRemap( *settings.entities, runner.sourceEntity ) ) {
-				out.Text( "\"\n\"q3_source_entity\" \"" );
-				out.Integer( runner.sourceEntity );
-			}
 			const bool editable		= settings.entityTextureMatrix != NULL && !placedBrushMover;
 			const bool hasCollision = model.brushCount > 0 && !runner.hologram;
 			const bool thinProxy	= runner.breakableThin && !hasCollision;
 			const bool shieldProxy	= runner.projectileShield && !hasCollision;
-			if ( !editable && ( runner.collisionOnlyMover || runner.externalBrushClip ) ) {
-				out.Text( "\"\n\"clipmodel\" \"models/" );
-				out.Text( settings.assetNamespace );
-				out.Text( "/" );
-				out.Text( settings.campaignModelStem );
-				out.Text( "_clip_b" );
-				out.Integer( runner.usableModel );
-				out.Text( ".lwo" );
-			} else if ( hasCollision && !editable ) {
-				out.Text( "\"\n\"clipmodel\" \"q3_usable_clip_" );
-				out.Integer( runner.sourceEntity );
-			}
-			out.Text( "\"\n\"model\" \"" );
-			if ( placedBrushMover ) {
-				out.Text( runner.placedModel );
-			} else if ( editable ) {
-				out.Text( runner.platform		 ? "q3_plat_"
-						  : runner.slidingDoor	 ? "q3_door_"
-						  : runner.scriptedMover ? "q3_mover_"
-						  : runner.breakable	 ? "q3_breakable_"
-												 : "q3_usable_" );
-				out.Integer( runner.sourceEntity );
-			} else if ( !runner.collisionOnlyMover ) {
-				out.Text( "models/" );
-				out.Text( settings.assetNamespace );
-				out.Text( "/" );
-				out.Text( settings.campaignModelStem );
-				out.Text( "_b" );
-				out.Integer( runner.usableModel );
-				out.Text( ".lwo" );
-			}
+			WriteMoverModel( out, settings, runner, placedBrushMover, editable, hasCollision );
 			out.Text( "\"\n\"solid\" \"" );
 			out.Text( !runner.railMover && ( hasCollision || thinProxy || shieldProxy ) ? "1" : "0" );
 			if ( runner.projectileShield && !shieldProxy ) {
@@ -4346,6 +4356,12 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 						out.Text( runner.doorSounds[ cues[ j ] ] );
 						out.Text( "\"\n" );
 					}
+				}
+				if ( runner.periodicMover && settings.multiplayerArena && settings.academyScene && settings.entities &&
+					 AsteroidTemplate( *settings.entities, runner ) &&
+					 !WriteAsteroidDef( out, settings, runner, editable, hasCollision, report,
+										asteroidDeclarations ) ) {
+					return false;
 				}
 				if ( runner.railMover ) {
 					out.VectorKey( "rail_mins", model.minimum );

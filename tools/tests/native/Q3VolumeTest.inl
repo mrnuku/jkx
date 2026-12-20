@@ -161,9 +161,75 @@ static void TestWeather( const char *map, int first, bool academy, bool mp ) {
 		   "campaign weather zone, wind vector or ordered puff settings" );
 }
 
+static void TestAsteroidField( fixture_t fixture ) {
+	const char source[] =
+		"{ classname worldspawn }\n"
+		"{ classname trigger_asteroid_field model *1 origin \"90 40 30\" count 4 speed 987 target rocks }\n"
+		"{ classname func_rotating model *2 targetname rocks spawnflags 2 speed 70 health 8 dmg 6 "
+		"targetShaderName textures/wall targetShaderNewName textures/wall2 }\n";
+	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
+	unsigned char *zone = fixture.lumps[ LUMP_MODELS ].Ptr( ) + 40;
+	PutFloat( zone, -20.0f );
+	PutFloat( zone + 12, 60.0f );
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	entityView_t		  entities;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ), "invalid asteroid fixture" );
+	mapScriptRunner_t rock = { };
+	rock.sourceEntity	   = 2;
+	rock.periodicMover	   = true;
+	rock.scriptedMover	   = true;
+	rock.usableModel	   = 2;
+	memcpy( rock.targetName, "rocks", sizeof( "rocks" ) );
+	for ( int variant = 0; variant < 4; ++variant ) {
+		mapSettings_t settings;
+		settings.multiplayerArena  = ( variant & 1 ) != 0;
+		settings.academyScene	   = variant >= 2;
+		settings.jk2Campaign	   = variant == 0;
+		settings.assetNamespace	   = settings.academyScene ? "jk3" : "jk2";
+		settings.campaignModelStem = "fixture";
+		settings.entities		   = &entities;
+		settings.scriptRunners	   = &rock;
+		settings.scriptRunnerCount = 1;
+		testFile_t defs;
+		settings.asteroidDefs = &defs;
+		testFile_t	output;
+		mapReport_t report;
+		Check( WriteCollisionMap( bsp, 0, output, settings, report ), "asteroid field conversion" );
+		output.bytes.Append( 0 );
+		defs.bytes.Append( 0 );
+		const char *map		 = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+		const char *field	 = strstr( map, "\"classname\" \"asteroid_field\"" );
+		const char *mover	 = strstr( map, "\"classname\" \"world_periodic\"" );
+		const char *def		 = reinterpret_cast<const char *>( defs.bytes.Ptr( ) );
+		const char *identity = mover ? strstr( mover, "\"q3_source_entity\" \"2\"" ) : NULL;
+		Check( SwitchKey( mover, "\"source_targetname\" \"rocks\"" ) && identity &&
+				   !SwitchKey( identity + 1, "\"q3_source_entity\"" ),
+			   "duplicate or missing template identity" );
+		if ( variant != 3 ) {
+			Check( !field && !*def && !strstr( map, "\"asteroid_def\"" ), "asteroids outside Academy MP" );
+			continue;
+		}
+		Check( SwitchKey( field, "\"origin\" \"20 0 0\"" ) && SwitchKey( field, "\"mins\" \"-41 -1 -1\"" ) &&
+				   SwitchKey( field, "\"maxs\" \"41 1 1\"" ) && SwitchKey( field, "\"count\" \"4\"" ) &&
+				   SwitchKey( field, "\"speed\" \"987\"" ) && SwitchKey( field, "\"source_target\" \"rocks\"" ),
+			   "asteroid field lost local bounds or parameters" );
+		Check( SwitchKey( mover, "\"asteroid_def\" \"jk3_fixture_asteroid_2\"" ) &&
+				   SwitchKey( def, "entityDef jk3_fixture_asteroid_2" ) &&
+				   SwitchKey( def, "\"inherit\" \"world_periodic\"" ) &&
+				   SwitchKey( def, "\"source_classname\" \"func_rotating\"" ) &&
+				   SwitchKey( def, "\"source_spawnflags\" \"2\"" ) && SwitchKey( def, "\"health\" \"8\"" ) &&
+				   SwitchKey( def, "\"dmg\" \"6\"" ) && SwitchKey( def, "\"model\" \"models/jk3/fixture_b2.lwo\"" ) &&
+				   SwitchKey( def, "\"clipmodel\" \"q3_usable_clip_2\"" ) && !strstr( def, "source_targetname" ) &&
+				   !strstr( def, "q3_source_entity" ),
+			   "asteroid clone media, damage or source identity" );
+	}
+}
+
 // Model 1 is the 16-unit hull, model 2 the 48-unit hull. A single
 // target marker can serve multiple independently linked receivers.
 static void TestMapVolumes( fixture_t &fixture ) {
+	TestAsteroidField( fixture );
 	const char source[] =
 		"{ classname worldspawn breath 3 clearstats 0 ls_12r az ls_12g za ls_12b mm ls_0r az ls_32r za }\n"
 		"{ classname trigger_hurt model *1 targetname c_hurt wait 1 dmg 3 }\n"
