@@ -34,11 +34,15 @@ public:
 	static bool CanSever( idActor &actor, jkx::hitLoc_t location, const idVec3 &point, const idVec3 &travel,
 						  const idVec3 &blade, bool realistic );
 	void Think( ) override;
+	bool Collide( const trace_t &collision, const idVec3 &velocity ) override;
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
 	bool GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) override;
 
 private:
+	idAngles LimbAngles( ) const;
+	void RunLimb( );
+	trace_t				*limbContact = NULL;
 	idPhysics_RigidBody	 body;
 	idEntityPtr<idActor> wielder;
 	idVec3				 modelOffset = vec3_origin;

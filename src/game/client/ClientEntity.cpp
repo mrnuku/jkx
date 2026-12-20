@@ -440,6 +440,10 @@ rvClientEntity::RunPhysics
 ================
 */
 void rvClientEntity::RunPhysics ( void ) {
+	RunPhysics( gameLocal.time - gameLocal.previousTime );
+}
+
+void rvClientEntity::RunPhysics( int stepMsec ) {
 	idPhysics* physics = GetPhysics( );
 	if( !physics ) {
 		return;
@@ -457,7 +461,7 @@ void rvClientEntity::RunPhysics ( void ) {
 	clientPhysics->SetPhysics( physics );
 	clientPhysics->PushOriginInfo( bindMaster ? bindOrigin : worldOrigin, bindMaster ? bindAxis : worldAxis );
 
-	physics->Evaluate ( gameLocal.time - gameLocal.previousTime, gameLocal.time );
+	physics->Evaluate( stepMsec, gameLocal.time );
 
 	worldOrigin = physics->GetOrigin();
 	worldVelocity = physics->GetLinearVelocity();

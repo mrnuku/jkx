@@ -1,0 +1,35 @@
+#pragma once
+
+#include "../jk3mp/ExPhysics.h"
+
+namespace jkx {
+
+// SP LimbThink routes the hands through EF_BOUNCE_HALF. The other
+// parts are shrapnel. physicsBounce is not used by G_BounceMissile.
+constexpr float LimbBounceSP( bool hand ) {
+	return hand ? 0.5f : 0.25f;
+}
+
+constexpr bool LimbStopsSP( float normalZ, float outgoingZ ) {
+	return normalZ > 0.7f && outgoingZ < 40.0f;
+}
+
+constexpr float FlatLimbAngle( float angle ) {
+	return angle > 90.0f || angle < -90.0f ? 180.0f : 0.0f;
+}
+
+// JK2MP G_RunMissile gets the first chance to rebound. Once it
+// exhausts the count, G_RunObject can still meet a supporting plane.
+constexpr bool LimbStopsJK2MP( float normalZ, float speedSquared ) {
+	return normalZ > 0.2f && speedSquared < 40.0f * 40.0f;
+}
+
+constexpr bool LimbSlopeJK2MP( float normalZ, float gravityZ ) {
+	return gravityZ < 0.0f && normalZ >= 0.7f;
+}
+
+constexpr exPhysics_t LimbPhysicsJK3MP( bool head, bool waist ) {
+	return head ? exPhysics_t{ 0.08f, 1.4f } : waist ? exPhysics_t{ 0.1f, 1.2f } : exPhysics_t{ 0.09f, 1.3f };
+}
+
+}
