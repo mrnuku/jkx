@@ -7,6 +7,7 @@
 #include "jkx/ai/NPC.h"
 #include "jkx/jk3sp/Character.h"
 #include "jkx/weapon/SaberMoveController.h"
+#include "jkx/vehicle/Emplaced.h"
 
 // RAVEN BEGIN
 // bdube: client effects
@@ -85,6 +86,7 @@ static const idEventDef EV_CrystalProperty( "jkxCrystalProperty", "df", 'd' );
 const idEventDef		AI_StartNavGoal( "jkxStartNavGoal", "s", 'd' );
 const idEventDef		AI_NavGoalStatus( "jkxNavGoalStatus", "s", 'd' );
 const idEventDef		EV_Affect( "jkxAffect", "sss" );
+static const idEventDef EV_SetTriggerInactive( "jkxSetTriggerInactive", "f", 'f' );
 static const idEventDef EV_InsertAffect( "jkxInsertAffect", "sss" );
 static const idEventDef EV_GetLocation( "jkxGetLocation", NULL, 's' );
 static const idEventDef EV_MatchAnimBoth( "jkxMatchAnimBoth", "s", 'd' );
@@ -203,6 +205,7 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_WaitForParm, idEntity::Event_WaitForParm )
 	EVENT( EV_TestFloatVar, idEntity::Event_TestFloatVar )
 	EVENT( EV_Affect, idEntity::Event_Affect )
+	EVENT( EV_SetTriggerInactive, idEntity::Event_SetTriggerInactive )
 	EVENT( EV_InsertAffect, idEntity::Event_InsertAffect )
 	EVENT( EV_GetLocation, idEntity::Event_GetLocation )
 	EVENT( EV_MatchAnimBoth, idEntity::Event_MatchAnimBoth )
@@ -5411,7 +5414,7 @@ void idEntity::ActivateTargets( idEntity *activator ) const {
 	
 	for( i = 0; i < targets.Num(); i++ ) {
 		ent = targets[ i ].GetEntity();
-		if ( !ent ) {
+		if ( !ent || ent->IsUseInactive( ) ) {
 			continue;
 		}
 		if ( ent->RespondsTo( EV_Activate ) || ent->HasSignal( SIG_TRIGGER ) ) {
@@ -5905,6 +5908,7 @@ void idEntity::Event_InterrogatorPoison( ) {
 
 #include "jkx/sp/script/PropertyEvents.inl"
 
+#include "jkx/entity/Activation.inl"
 #include "jkx/sp/script/AffectEvents.inl"
 
 // RAVEN BEGIN

@@ -97,7 +97,6 @@ private:
 // RAVEN BEGIN
 // kfuller: want trigger_relays entities to be able to respond to earthquakes
 	void				Event_EarthQuake				(float requiresLOS);
-	void Event_SetTriggerInactive( float inactive );
 	// RAVEN END
 
 	void				TriggerAction( idEntity *activator );

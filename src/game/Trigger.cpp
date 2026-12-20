@@ -243,10 +243,7 @@ static const idEventDef EV_TriggerExit( "<jkxTriggerExit>", "E" );
 const idEventDef EV_TriggerAction( "<triggerAction>", "E" );
 // RAVEN END
 
-static const idEventDef EV_SetTriggerInactive( "jkxSetTriggerInactive", "f", 'f' );
-
 CLASS_DECLARATION( idTrigger, idTrigger_Multi )
-EVENT( EV_SetTriggerInactive, idTrigger_Multi::Event_SetTriggerInactive )
 	EVENT( EV_FindTargets,		idTrigger_Multi::Event_FindTargets )
 
 	EVENT( EV_Touch,			idTrigger_Multi::Event_Touch )
@@ -267,16 +264,6 @@ END_CLASS
 idTrigger_Multi::idTrigger_Multi
 ================
 */
-void idTrigger_Multi::Event_SetTriggerInactive( float inactive ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ||
-		 !spawnArgs.GetBool( "brush_trigger" ) || ( inactive != 0 && inactive != 1 ) ) {
-		idThread::ReturnFloat( 0 );
-		return;
-	}
-	spawnArgs.SetBool( "inactive", inactive != 0 );
-	idThread::ReturnFloat( 1 );
-}
-
 idTrigger_Multi::idTrigger_Multi( void ) {
 	wait = 0.0f;
 	random = 0.0f;
@@ -1525,6 +1512,9 @@ idTrigger_Hurt::Event_Touch
 */
 void idTrigger_Hurt::Event_Touch( idEntity *other, trace_t *trace ) {
 	const char *damage;
+	if ( IsUseInactive( ) ) {
+		return;
+	}
 	if ( ( spawnArgs.GetBool( "coolant_hurt" ) || spawnArgs.GetBool( "falling_hurt" ) ) && gameLocal.world != NULL &&
 		 !gameLocal.isMultiplayer && gameLocal.gameTitle != jkx::TITLE_UNSET &&
 		 ( other == NULL || !other->CanTakeDamage( ) || spawnArgs.GetBool( "inactive" ) ||
@@ -1581,6 +1571,9 @@ idTrigger_Hurt::Event_Toggle
 ================
 */
 void idTrigger_Hurt::Event_Toggle( idEntity *activator ) {
+	if ( IsUseInactive( ) ) {
+		return;
+	}
 	on = !on;
 	if ( spawnArgs.GetBool( "walkway_hurt" ) ) {
 		if ( on ) {

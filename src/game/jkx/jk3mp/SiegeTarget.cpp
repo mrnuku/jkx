@@ -12,7 +12,15 @@ void jkxSiegeTarget::Spawn( ) {
 }
 
 void jkxSiegeTarget::Event_Activate( idEntity *activator ) {
-	if ( gameLocal.isClient || !jkx::SiegeJK3MP( ) || firing || completed || remaining == 0 ) {
+	if ( gameLocal.isClient || IsUseInactive( ) || firing || completed ) {
+		return;
+	}
+	// g_target.c registers these state setters in every Academy mode.
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && spawnArgs.FindKey( "set_active" ) ) {
+		SetActiveState( spawnArgs.GetString( "source_target" ), spawnArgs.GetBool( "set_active" ) );
+		return;
+	}
+	if ( !jkx::SiegeJK3MP( ) || remaining == 0 ) {
 		return;
 	}
 	idEntityPtr<jkxSiegeTarget> self( this );
