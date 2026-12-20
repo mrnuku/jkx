@@ -5,6 +5,13 @@
 #include "../weapon/SaberBlade.h"
 #include "../weapon/WeaponSaber.h"
 #include "../ai/Jedi.h"
+#include "../combat/HitLocation.h"
+#include "../mp/Player.h"
+#include "../mp/ClientLimb.h"
+#include "../mp/Dismemberment.h"
+#include "../weapon/SaberClash.h"
+#include "../ai/AlertEvents.h"
+#include "../sp/LookEnemy.h"
 
 CLASS_DECLARATION( idAnimatedEntity, jkxSeveredLimb )
 END_CLASS
@@ -14,6 +21,11 @@ static idCVar g_dismemberment( "g_dismemberment", "3", CVAR_GAME | CVAR_INTEGER 
 
 static idCVar g_dismemberProbabilities( "g_dismemberProbabilities", "1", CVAR_GAME | CVAR_FLOAT | CVAR_ARCHIVE,
 										"Outcast limb probability scale (zero or below uses location damage)" );
+
+static idCVar g_dismember( "g_dismember", "0", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
+						   "Server multiplayer dismemberment probability", 0, 100 );
+static idCVar cg_dismember( "cg_dismember", "0", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
+							"Multiplayer cuts: 0 off, 1 extremities, 2 include head and waist", 0, 2 );
 
 namespace {
 struct cutPart_t {
@@ -113,6 +125,142 @@ bool CutSurfaceMask( const renderEntity_t &previous, const idRenderModel &partit
 	}
 	return true;
 }
+}
+
+static jointHandle_t LimbPivotMP( idActor &actor, jkx::hitLoc_t region, const cutPart_t &part ) {
+	// Both MP games rotate detached legs around the shin, not the SP ankle.
+	const char *joint = region == jkx::HL_LEG_RT ? "rtibia" : region == jkx::HL_LEG_LT ? "ltibia" : part.pivot;
+	return actor.GetAnimator( )->GetJointHandle( joint );
+}
+
+void jkxSeveredLimb::CheckForDismembermentMP( idActor &actor, jkx::hitLoc_t location, const idVec3 &impact, int damage,
+											  const idVec3 *saberMotion ) {
+	if ( !gameLocal.isMultiplayer || gameLocal.isClient || !actor.IsType( jkxMultiplayerPlayer::Type ) ||
+		 actor.health > 0 || !g_dismember.GetInteger( ) ) {
+		return;
+	}
+	const bool academy = actor.GetGameTitle( ) == jkx::GAME_JK3;
+	if ( !jkx::DismemberMP( academy, g_dismember.GetInteger( ), jk2::RandomInteger( gameLocal.random, 101 ),
+							damage ) ) {
+		return;
+	}
+	if ( !academy || location == jkx::HL_NONE ) {
+		location = jkx::GetHitLocation( actor, INVALID_JOINT, &impact );
+	}
+	idVec3		delta  = impact - actor.GetEyePosition( );
+	const float height = delta.z;
+	delta.z			   = 0;
+	delta.Normalize( );
+	const idMat3		yaw	   = idAngles( 0, actor.viewAxis[ 0 ].ToYaw( ), 0 ).ToMat3( );
+	const jkx::hitLoc_t region = jkx::LimbLocationMP( academy, location, height, -( delta * yaw[ 1 ] ) );
+	const cutPart_t	   *part   = CutPart( region );
+	if ( !part ) {
+		return;
+	}
+	const jointHandle_t pivot = LimbPivotMP( actor, region, *part );
+	idVec3				point;
+	idMat3				axis;
+	if ( pivot == INVALID_JOINT || !actor.GetJointWorldTransform( pivot, gameLocal.time, point, axis ) ) {
+		return;
+	}
+	// G_GetDismemberBolt predicts the owner's position for the client.
+	const idVec3 velocity = actor.GetPhysics( )->GetLinearVelocity( );
+	idVec3		 offset	  = velocity;
+	offset.Normalize( );
+	point +=
+		offset * ( 0.08f * ( idMath::Fabs( velocity.x ) + idMath::Fabs( velocity.y ) + idMath::Fabs( velocity.z ) ) );
+	idVec3 direction = point - jkx::OutcastActorOrigin( actor );
+	direction.Normalize( );
+	idVec3 launch = velocity + direction * ( academy ? 80.0f : 100.0f );
+	if ( academy ) {
+		if ( region == jkx::HL_HEAD || region == jkx::HL_WAIST ) {
+			launch.z += 10.0f;
+		}
+		if ( saberMotion ) {
+			// A fresh saber base pair supplies direction and a minimum
+			// horizontal speed while the victim's death pose is playing.
+			launch = launch * 0.4f + *saberMotion * 1.2f;
+			idVec3 horizontal( launch.x, launch.y, 0 );
+			if ( horizontal.Normalize( ) < 40.0f ) {
+				launch.x = horizontal.x * 40.0f;
+				launch.y = horizontal.y * 40.0f;
+			}
+		}
+	}
+	static_cast<jkxMultiplayerPlayer &>( actor ).SeverLimbMP( region, point, launch );
+}
+
+void jkxSeveredLimb::DetachMP( idActor &actor, jkx::hitLoc_t location, const idVec3 &point, const idVec3 &velocity ) {
+	if ( !gameLocal.isMultiplayer || !actor.IsType( jkxMultiplayerPlayer::Type ) ||
+		 !jkx::ShowLimbMP( cg_dismember.GetInteger( ), location ) || cvarSystem->GetCVarBool( "ui_iscensored" ) ||
+		 actor.spawnArgs.FindKey( "limbOriginalMask" ) || !gameLocal.entities[ ENTITYNUM_CLIENT ] ) {
+		return;
+	}
+	const cutPart_t *part	= CutPart( location );
+	renderEntity_t	&visual = *actor.GetRenderEntity( );
+	idAnimator		&pose	= *actor.GetAnimator( );
+	if ( !part || !visual.hModel || visual.hModel != pose.ModelHandle( ) ) {
+		return;
+	}
+	const jointHandle_t pivot = LimbPivotMP( actor, location, *part );
+	const char		   *root  = location == jkx::HL_HAND_RT ? "r_hand" : part->piece + 1;
+	if ( pivot == INVALID_JOINT || !VisibleCutSurface( *visual.hModel, visual.suppressSurfaceMask, root ) ) {
+		return;
+	}
+	idStr stem = visual.hModel->Name( );
+	stem.StripFileExtension( );
+	idRenderModel *piece	 = renderModelManager->CheckModel( stem + part->piece + ".md5mesh" );
+	idRenderModel *bodyModel = renderModelManager->CheckModel( stem + part->body + ".md5mesh" );
+	if ( !piece || !bodyModel || piece->NumJoints( ) != pose.NumJoints( ) ||
+		 bodyModel->NumJoints( ) != pose.NumJoints( ) ) {
+		return;
+	}
+	unsigned int pieceMask = 0;
+	unsigned int bodyMask  = 0;
+	if ( visual.suppressSurfaceMask && ( !CutSurfaceMask( visual, *piece, *piece, pieceMask ) ||
+										 !CutSurfaceMask( visual, *bodyModel, *bodyModel, bodyMask ) ) ) {
+		return;
+	}
+	idDict args;
+	args.Set( "classname", "client_limb" );
+	rvClientEntity *effect = NULL;
+	if ( !gameLocal.SpawnClientEntityDef( args, &effect ) || !effect ) {
+		return;
+	}
+	if ( !effect->IsType( jkxClientLimb::Type ) ||
+		 !static_cast<jkxClientLimb *>( effect )->Launch( actor, *piece, pieceMask, pivot, point, velocity,
+														  location == jkx::HL_WAIST ) ) {
+		effect->PostEventMS( &EV_Remove, 0 );
+		return;
+	}
+	actor.spawnArgs.SetInt( "limbOriginalMask", visual.suppressSurfaceMask );
+	actor.spawnArgs.Set( "limbBodyModel", bodyModel->Name( ) );
+	visual.hModel			   = bodyModel;
+	visual.suppressSurfaceMask = bodyMask;
+	actor.UpdateVisuals( );
+	if ( location == jkx::HL_HAND_RT ) {
+		jkx::BladeClashEffect( point );
+	}
+	if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
+		gameLocal.Printf( "SABER_LIMB_MP actor=%s model=%s piece=%s point=%s velocity=%s\n", actor.GetName( ),
+						  bodyModel->Name( ), piece->Name( ), point.ToString( ), velocity.ToString( ) );
+	}
+}
+
+void jkxSeveredLimb::Reattach( idActor &actor ) {
+	if ( !actor.spawnArgs.FindKey( "limbOriginalMask" ) ) {
+		return;
+	}
+	renderEntity_t &visual = *actor.GetRenderEntity( );
+	// A respawn may already have selected a different skin or model.
+	if ( visual.hModel && actor.GetAnimator( )->ModelHandle( ) &&
+		 !idStr::Icmp( visual.hModel->Name( ), actor.spawnArgs.GetString( "limbBodyModel" ) ) ) {
+		visual.hModel			   = actor.GetAnimator( )->ModelHandle( );
+		visual.suppressSurfaceMask = actor.spawnArgs.GetInt( "limbOriginalMask" );
+		actor.UpdateVisuals( );
+	}
+	actor.spawnArgs.Delete( "limbOriginalMask" );
+	actor.spawnArgs.Delete( "limbBodyModel" );
 }
 
 bool jkxSeveredLimb::MapTraceSurfaces( const renderEntity_t &body, const idRenderModel &trace, int &mask ) {
@@ -236,6 +384,15 @@ void jkxSeveredLimb::Capture( idActor &actor, pose_t &frame, bool severable ) {
 	frame.axis		  = actor.GetRenderEntity( )->axis;
 	frame.velocity	  = actor.GetPhysics( )->GetLinearVelocity( );
 	frame.actorOrigin = jkx::OutcastActorOrigin( actor );
+	// G_Dismember copies the owner's enemy. A lethal hit can clear that
+	// relationship before JKX swaps the two meshes, so capture it here.
+	idEntity *enemy = NULL;
+	if ( actor.IsType( idAI::Type ) ) {
+		enemy = static_cast<idAI &>( actor ).GetEnemy( );
+	} else if ( actor.IsType( idPlayer::Type ) ) {
+		enemy = jkx::PlayerLookEnemy( static_cast<idPlayer &>( actor ) );
+	}
+	frame.enemySpawnId = enemy ? gameLocal.GetSpawnId( enemy ) : 0;
 	if ( actor.IsType( idPlayer::Type ) && !actor.spawnArgs.GetBool( "saber_inflight" ) ) {
 		rvWeapon *weapon = static_cast<idPlayer &>( actor ).weapon;
 		if ( weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
@@ -351,6 +508,9 @@ void jkxSeveredLimb::Detach( idActor &actor, const pose_t &frame, jkx::hitLoc_t 
 	limb->renderEntity.suppressSurfaceMask = limbHidden;
 	limb->modelOffset		  = -local;
 	limb->wielder			  = &actor;
+	if ( frame.enemySpawnId ) {
+		limb->spawnArgs.SetInt( "limbEnemy", frame.enemySpawnId );
+	}
 	for ( int i = 0; i < pose.NumJoints( ); ++i ) {
 		const jointHandle_t joint = static_cast<jointHandle_t>( i );
 		limb->animator.SetJointPos( joint, JOINTMOD_WORLD_OVERRIDE, frame.joints[ i ].ToVec3( ) );
@@ -428,6 +588,12 @@ bool jkxSeveredLimb::GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis )
 
 void jkxSeveredLimb::Think( ) {
 	idAnimatedEntity::Think( );
+	idEntityPtr<idEntity> enemy;
+	if ( enemy.SetSpawnId( spawnArgs.GetInt( "limbEnemy" ) ) && enemy.GetEntity( ) ) {
+		// Alert nearby allies to the sight of a piece of their friend.
+		jkx::AddAlertEvent( *enemy.GetEntity( ), body.GetOrigin( ), 384, jkx::alertLevel_t::DISCOVERED,
+							jkx::alertType_t::SIGHT );
+	}
 	// Raven SP LimbThink lets the part finish settling before starting the
 	// removal delay. Here the rigid body owns that transition.
 	if ( body.IsAtRest( ) ) {

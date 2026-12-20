@@ -576,7 +576,14 @@ bool jkxNPC::PilotThrown( ) {
 	if ( backward ) {
 		spawnArgs.Set( "death_anim", "BOTH_DEATHBACKWARD1" );
 	}
+	// Academy SpeederNPC kills the displaced pilot without entering
+	// G_RagDoll. Let the authored backward throw finish on its own.
+	const int priorRagTime = spawnArgs.GetInt( "noRagTime" );
+	spawnArgs.SetInt( "noRagTime", -1 );
 	Damage( driver, driver, direction, "damage_moverCrush", 1000.0f, INVALID_JOINT );
+	if ( health > 0 ) {
+		spawnArgs.SetInt( "noRagTime", priorRagTime );
+	}
 	if ( backward ) {
 		if ( hadDeath ) {
 			spawnArgs.Set( "death_anim", death );

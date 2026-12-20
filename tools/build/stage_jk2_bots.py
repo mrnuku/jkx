@@ -23,6 +23,34 @@ def face_refresh(previous: bytes, generated: bytes, count: int) -> bool:
     return previous.split(LEGACY_CHANNELS) == generated.split(FACE_CHANNELS)
 
 
+def cap_refresh(previous: bytes, generated: bytes) -> bool:
+    """Only add omitted cut surfaces. Preserve every previously staged mesh block."""
+    header = re.compile(rb"(?m)^numMeshes (\d+)\r?$")
+    old = header.search(previous)
+    new = header.search(generated)
+    if not old or not new or int(new[1]) <= int(old[1]):
+        return False
+    # Keep each closing newline on its own block even when a new cap follows
+    # what used to be the last surface in the file.
+    before = re.split(rb"(?m)^mesh {", previous)
+    after = re.split(rb"(?m)^mesh {", generated)
+    if len(after) != int(new[1]) + 1 or len(before) != int(old[1]) + 1:
+        return False
+    if header.sub(b"", before[0]) != header.sub(b"", after[0]):
+        return False
+    cap = re.compile(rb'\s*name "((?:torso|hips|[lr]_arm)[a-h]?_cap_(?:head|[lr]_(?:arm|hand|leg))_off)"\r?\n')
+    names = {m[1] for block in before[1:] if (m := cap.match(block))}
+    cursor = 1
+    for block in after[1:]:
+        if cursor < len(before) and block == before[cursor]:
+            cursor += 1
+        elif (match := cap.match(block)) and match[1] not in names:
+            names.add(match[1])
+        else:
+            return False
+    return cursor == len(before)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
@@ -165,8 +193,17 @@ def main():
         if generated(binding).read_bytes() != bank:
             raise ValueError(f"{stem} requires different player animation bindings")
         files.update((mesh, binding, Path(f"jkx/def/{title}_sight_{stem}.def")))
-        files.update(path.relative_to(profile) for path in (profile / f"jkx/models/{title}").glob(stem + "_*.md5mesh"))
-        for shader in re.findall(rf'shader "(textures/{title}/{stem_prefix}\w+)/material"', generated(mesh).read_text()):
+        pieces = {path.relative_to(root) for root in (profile, runtime)
+                  for path in (root / mesh.parent).glob(stem + "_*.md5mesh")}
+        for suffix in ("head", "without_head", "torso", "without_torso", "hand", "wrist", "l_hand", "without_l_hand",
+                       "r_leg", "without_r_leg", "l_leg", "without_l_leg", "r_arm", "without_r_arm", "l_arm", "without_l_arm"):
+            if mesh.with_name(f"{stem}_{suffix}.md5mesh") not in pieces:
+                raise ValueError(f"Missing {suffix} separation for {stem}")
+        files.update(pieces)
+        shaders_used = {shader for piece in pieces | {mesh}
+                        for shader in re.findall(rf'shader "(textures/{title}/{stem_prefix}\w+)/material"',
+                                                 generated(piece).read_text())}
+        for shader in shaders_used:
             material = Path("jkx/materials") / (shader.removeprefix("textures/") + ".mtr")
             files.add(material)
             declaration = generated(material).read_text()
@@ -185,6 +222,10 @@ def main():
         if relative in face_models and src.read_bytes().count(FACE_CHANNELS) != face_models[relative]:
             raise ValueError(f"Missing Academy head channels in {src}")
         if src != dst and dst.exists() and src.read_bytes() != dst.read_bytes():
+            if (relative.parent == Path(f"jkx/models/{title}") and
+                    relative.name.endswith(("_cut_body.md5mesh", "_cut_trace.md5mesh", "_torso_cut.md5mesh"))
+                    and cap_refresh(dst.read_bytes(), src.read_bytes())):
+                continue
             if relative not in face_models or not face_refresh(dst.read_bytes(), src.read_bytes(), face_models[relative]):
                 raise FileExistsError(dst)
     for relative in sorted(files, key=lambda path: (path in (models, output), str(path))):

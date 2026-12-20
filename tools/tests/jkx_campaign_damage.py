@@ -22,6 +22,8 @@ def run(q4, title):
         attack = attack if " " in attack else attack + " damage_force_lightning"
         commands.extend(["give health 100", f"give armor {armor}", f"echo HIT_{name}",
                          f"damage player1 {attack}", "testMission player1", f"echo END_{name}"])
+    commands.extend(["give health 100", "give armor 0", "echo DEATH_BEGIN",
+                     "damage player1 200 damage_force_lightning cranium", "wait 15", "echo DEATH_END"])
     cfg.parent.mkdir(parents=True, exist_ok=True)
     with cfg.open("x", encoding="ascii") as output:
         output.write("\n".join(commands + ["quit"]) + "\n")
@@ -33,6 +35,11 @@ def run(q4, title):
                           "+exec", "configs/" + cfg.name], 240, visible=True)
     finally:
         cfg.unlink()
+    fatal = log.partition("DEATH_BEGIN")[2].partition("DEATH_END")[0]
+    deaths = re.findall(r"JKX_DEATH_REACTION actor=player1 .*?pose=(\d+) clip=(\w+)", fatal)
+    if deaths != [("17", "BOTH_DEATH17")]:
+        raise AssertionError((label, deaths, fatal[-900:]))
+    print(title, "lightning death", deaths[0])
     for name, (_, _, hp, shield) in cases.items():
         section = log.partition("HIT_" + name)[2].partition("END_" + name)[0]
         health = re.search(r"testMission: name=player1 health=(\d+)", section)

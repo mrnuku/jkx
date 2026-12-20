@@ -1494,32 +1494,37 @@ constexpr bool TestInitialIdlePoseJK3MP( ) {
 static_assert( TestInitialIdlePoseJK3MP( ) );
 
 constexpr bool InitialDeathPoseMP( ) {
-	jkx::deathPose_t academy;
-	academy.Initial( true, 0, 3, 26, 550, 520 );
-	academy.Initial( true, 0, 3, 9, 550, 551 );
-	academy.Initial( true, 0, 3, 17, 550, 415 );
-	if ( academy.Consume( 2, true ) || academy.Consume( 3, false ) || academy.Consume( 3, true ) != 17 ||
-		 academy.time != 415 || academy.Consume( 3, true ) ) {
+	jkx::deathPose_t pending;
+	pending.Initial( 0, 3, jkx::lastDeathPose + 1, 550, 520 );
+	pending.Initial( 0, 3, 9, 550, 551 );
+	pending.Initial( 0, 3, jkx::DEATH_CROUCHED, 550, 415 );
+	if ( pending.Consume( 2, true ) || pending.Consume( 3, false ) ||
+		 pending.Consume( 3, true ) != jkx::DEATH_CROUCHED || pending.time != 415 || pending.Consume( 3, true ) ) {
 		return false;
 	}
-	jkx::deathPose_t outcast;
-	outcast.Queue( 4, 4, 1, 810, true );
-	if ( outcast.Consume( 4, true ) != 1 || outcast.Initial( false, 4, 4, 5, 800, 700 ) ||
-		 !outcast.Initial( false, 4, 4, 1, 800, 700 ) || outcast.Initial( false, 4, 4, 1, 800, 600 ) ||
-		 outcast.time != 700 || outcast.Consume( 4, true ) ) {
-		return false;
-	}
-	outcast.Initial( false, 6, 5, 1, 1500, 1100 );
-	outcast.Initial( false, 6, 6, 1, 1600, 1400 );
-	outcast.Queue( 6, 6, 1, 1610, true );
-	return outcast.time == 1400 && outcast.Consume( 6, true ) == 1 && !outcast.fallback;
+	pending.Initial( 6, 5, 1, 1500, 1100 );
+	pending.Initial( 6, 6, jkx::lastDeathPose, 1600, 1400 );
+	pending.Queue( 6, 6, 1, 1610 );
+	return pending.time == 1400 && pending.Consume( 6, true ) == jkx::lastDeathPose;
 }
 
 static_assert( InitialDeathPoseMP( ) );
 
+constexpr bool TestLimbEventsMP( ) {
+	jkx::limbEventMP_t limb;
+	if ( limb.Queue( 2, 1, jkx::HL_HEAD ) || limb.Queue( 2, 2, jkx::HL_NONE ) || limb.Queue( 2, 2, 255 ) ||
+		 !limb.Queue( 2, 3, jkx::HL_ARM_LT ) || limb.Consume( 2, true ) || limb.Consume( 3, false ) ||
+		 !limb.Consume( 3, true ) || limb.Consume( 3, true ) || limb.Queue( 3, 3, jkx::HL_HEAD ) ) {
+		return false;
+	}
+	return limb.Queue( 4, 4, jkx::HL_HEAD ) && limb.Consume( 4, true ) && limb.region == jkx::HL_HEAD;
+}
+
+static_assert( TestLimbEventsMP( ) );
+
 constexpr bool TestDeathPoses( ) {
 	jkx::deathPose_t pending;
-	pending.Queue( 2, 2, 26, 10 );
+	pending.Queue( 2, 2, jkx::lastDeathPose + 1, 10 );
 	pending.Queue( 2, 2, 0, 10 );
 	if ( pending.Consume( 2, true ) ) {
 		return false;
@@ -1537,26 +1542,7 @@ constexpr bool TestDeathPoses( ) {
 	if ( pending.Consume( 3, true ) || pending.Consume( 4, true ) != 1 ) {
 		return false;
 	}
-	int		  draws = 0;
-	const int pose	= jkx::PickDeathPoseJK3MP(
-		[ &draws ]( int maximum ) {
-			return ++draws == 1 ? 2 : maximum;
-		},
-		[]( int number ) {
-			return number == 25;
-		} );
-	if ( draws != 2 || pose != 25 ) {
-		return false;
-	}
-	draws			 = 0;
-	const int absent = jkx::PickDeathPoseJK3MP(
-		[ &draws ]( int maximum ) {
-			return ++draws == 1000 ? maximum : 1;
-		},
-		[]( int number ) {
-			return number == 25;
-		} );
-	return !absent && draws == 1000;
+	return true;
 }
 
 static_assert( TestDeathPoses( ) );

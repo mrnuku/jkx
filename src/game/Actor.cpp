@@ -14,7 +14,7 @@
 #include "jkx/sp/TeamDamage.h"
 #include "jkx/sp/Damage.h"
 #include "jkx/sp/Knockback.h"
-#include "jkx/combat/LedgeDive.h"
+#include "jkx/combat/DeathReaction.h"
 #include "jkx/combat/Pain.h"
 #include "Target.h"
 #include "jkx/force/Powers.h"
@@ -2452,6 +2452,18 @@ bool idActor::StartAuthoredDeathRagdoll( int animation, int frame ) {
 	if ( !StartRagdoll( ) ) {
 		return false;
 	}
+	idVec3 velocity;
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && !idStr::Icmp( figure, "jk3_humanoid" ) &&
+		 spawnArgs.GetVector( "deathAirVelocity", NULL, velocity ) ) {
+		// Academy passes an airborne fraction to the ragdoll solver.
+		// Q4 requires the same translation on every body, not just the root.
+		if ( cvarSystem->GetCVarInteger( "broadsword" ) > 1 ) {
+			velocity.z += 32.0f;
+		}
+		for ( int i = 0; i < af.GetPhysics( )->GetNumBodies( ); ++i ) {
+			af.GetPhysics( )->SetLinearVelocity( velocity * 0.4f, i );
+		}
+	}
 	spawnArgs.SetInt( "death_af_start", gameLocal.time );
 	UpdateModelTransform( );
 	if ( previous.Num( ) > 0 ) {
@@ -3545,10 +3557,13 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 			if ( campaignNPC && oldHealth > 0 ) {
 				jkx::DeathKnockback( *this, impulse );
 			}
-			const jkx::ledgeDive_t dive =
-				jkx::DeathLedgeDive( *this, campaignNPC && oldHealth > 0 && !gibbed && !fl.quickBurn, damageDefName );
+			jkx::deathReaction_t reaction;
+			if ( campaignNPC && oldHealth > 0 && !gibbed && !fl.quickBurn ) {
+				reaction =
+					jkx::DeathReaction( *this, jkx::PainLocation( *this, inflictor, location ), damage, damageDefName );
+			}
 			Killed( inflictor, attacker, damage, dir, location );
-			jkx::ApplyLedgeDive( *this, dive );
+			jkx::ApplyDeathReaction( *this, reaction );
 			gibbed = saveGibbed;
 			if ( health < -20 )
 			{

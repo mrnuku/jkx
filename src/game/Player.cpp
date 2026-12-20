@@ -42,7 +42,7 @@
 #include "jkx/weapon/Blaster.h"
 #include "jkx/sp/Damage.h"
 #include "jkx/sp/Knockback.h"
-#include "jkx/combat/LedgeDive.h"
+#include "jkx/combat/DeathReaction.h"
 #include "jkx/jk3mp/LocationDamage.h"
 #include "jkx/weapon/DeployedCharge.h"
 #include "jkx/weapon/WeaponFire.h"
@@ -4050,6 +4050,8 @@ when called here with spectating set to true, just place yourself and init
 ============
 */
 void idPlayer::SpawnToPoint( const idVec3 &spawn_origin, const idAngles &spawn_angles ) {
+	spawnArgs.Delete( "death_pose" );
+	spawnArgs.Delete( "body_dead" );
 	idVec3 spec_origin;
 
 	assert( !gameLocal.isClient || IsFakeClient() );
@@ -15642,7 +15644,7 @@ void idPlayer::Killed( idEntity *inflictor, idEntity *attacker, int damage, cons
 		animator.PlayAnim( ANIMCHANNEL_TORSO, finisher, gameLocal.time, 0 );
 		animator.PlayAnim( ANIMCHANNEL_LEGS, finisher, gameLocal.time, 0 );
 	}
-	if ( finisher == 0 && StartRagdoll( ) ) {
+	if ( finisher == 0 && !SelectedDeathPose( ) && StartRagdoll( ) ) {
 		pm_modelView.SetInteger( 0 );
 		minRespawnTime = gameLocal.time + RAGDOLL_DEATH_TIME;
 		maxRespawnTime = minRespawnTime + MAX_RESPAWN_TIME;
@@ -16430,9 +16432,30 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 			if ( spImpulse && oldHealth > 0 ) {
 				jkx::DeathKnockback( *this, impulse );
 			}
-			const jkx::ledgeDive_t dive = jkx::DeathLedgeDive( *this, spImpulse && oldHealth > 0, damageDefName );
+			jkx::deathReaction_t reaction;
+			if ( ( spImpulse || mpImpulse ) && oldHealth > 0 ) {
+				jkx::hitLoc_t hit = region > jkx::HL_NONE && region <= jkx::HL_GENERIC2
+										? static_cast<jkx::hitLoc_t>( region )
+										: jkx::HL_NONE;
+				if ( spImpulse && hit == jkx::HL_NONE ) {
+					hit = jkx::PosedHitLocation( *this, location, contact, NULL );
+					if ( hit == jkx::HL_NONE ) {
+						hit = jkx::PainLocation( *this, inflictor, location );
+					}
+				}
+				reaction = jkx::DeathReaction( *this, hit, damage, damageDefName );
+				if ( spImpulse ) {
+					StopJK2ForceGrip( );
+					spawnArgs.Delete( "force_lightning_until" );
+					spawnArgs.Delete( "force_speed_until" );
+					FreeJK2ForceLightning( );
+					if ( jkx::AcademyForce( *this ) ) {
+						jkx::ForcePowersUpdateJK3( *this, false );
+					}
+				}
+			}
 			Killed( inflictor, attacker, damage, dir, location );
-			jkx::ApplyLedgeDive( *this, dive );
+			jkx::ApplyDeathReaction( *this, reaction );
 			if ( oldHealth > 0 && !spImpulse && !mpImpulse ) {
 				float pushScale = 1.0f;
 				if ( inflictor && inflictor->IsType ( idPlayer::Type ) ) {
@@ -22091,7 +22114,9 @@ void idPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		SetAnimState( ANIMCHANNEL_LEGS, "Legs_Dead", 4 );
 		SetAnimState( ANIMCHANNEL_TORSO, "Torso_Dead", 4 );
 		animator.ClearAllJoints();
-		StartRagdoll();
+		if ( !IsType( jkxMultiplayerPlayer::Type ) ) {
+			StartRagdoll( );
+		}
 		physicsObj.SetMovementType( PM_DEAD );
 
 		if ( !feedbackHitch ) {

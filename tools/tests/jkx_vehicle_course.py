@@ -494,11 +494,12 @@ def transfer(q4, side, restore):
         raise RuntimeError("Repeated transfer of the rival seat")
     if int(throws[0][1]) > 0 or int(throws[0][0]) < int(events[0][1]):
         raise RuntimeError("Incorrect pilot throw deadline")
-    handoff = re.findall(r"^JKX_RAGDOLL_FINAL_FRAME name=scout clip=BOTH_DEATHBACKWARD1 frame=40 joints=54 ", log, re.M)
-    if len(handoff) != 1 or any(("duelist_saboteursniper_model" in line and "Unknown joint" in line)
+    held = re.findall(r"^JKX_DEATH_FRAME_HELD name=scout clip=BOTH_DEATHBACKWARD1 frame=40 joints=54 noRagTime=-1 active=0$", log, re.M)
+    if len(held) != 1 or "JKX_RAGDOLL_FINAL_FRAME name=scout " in log or any(
+                                ("duelist_saboteursniper_model" in line and "Unknown joint" in line)
                                 or ("entity 'scout'" in line and "not contained by a body" in line)
                                 for line in log.splitlines()):
-        raise RuntimeError("Pilot death must hand the backward clip to a compatible Academy figure exactly once")
+        raise RuntimeError("The displaced pilot must finish the backward throw exactly once without entering ragdoll")
     if restore and not log.index("\ntransfer ") < log.index("Saved 'course_transfer'") < log.index("pilotThrown "):
         raise RuntimeError("Save did not capture the paired animation")
     travel = [(int(t), float(x)) for t, x in re.findall(r"^drive (\d+) rival speed=\S+ origin=(\S+)", log, re.M)]

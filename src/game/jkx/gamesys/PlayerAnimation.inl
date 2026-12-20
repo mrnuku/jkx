@@ -405,9 +405,10 @@ void idPlayer::UpdateAnimState( ) {
 		return;
 	}
 	if ( health <= 0 ) {
-		if ( !spawnArgs.GetBool( "body_dead" ) ) {
+		if ( !IsActiveAF( ) && !spawnArgs.GetBool( "saber_hand_finisher" ) && !spawnArgs.GetBool( "body_dead" ) ) {
 			animator.ClearAllAnims( gameLocal.time, 0 );
-			const char *clip = spawnArgs.GetBool( "guiltDeath" ) ? "BOTH_FORCEHEAL_START" : "BOTH_DEATH1";
+			const char *selected = jkx::DeathPoseName( SelectedDeathPose( ) );
+            const char *clip = spawnArgs.GetBool( "guiltDeath" ) ? "BOTH_FORCEHEAL_START" : ( selected ? selected : "BOTH_DEATH1" );
 			animator.PlayAnim( ANIMCHANNEL_ALL, animator.GetAnim( clip ), gameLocal.time, 100 );
 			spawnArgs.SetBool( "body_dead", true );
 		}

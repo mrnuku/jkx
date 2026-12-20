@@ -763,6 +763,7 @@ void jkxNPC::Present( ) {
 
 #include "../jk3sp/vehicle/Pilot.inl"
 #include "../sp/Knockback.inl"
+#include "../combat/Death.inl"
 
 // ForceThrow and G_Throw preserve the receiver's velocity and impose a minimum upward speed.
 void jkxNPC::ApplyThrowVelocity( idActor &caster, idActor &receiver, bool pull, int rank ) {

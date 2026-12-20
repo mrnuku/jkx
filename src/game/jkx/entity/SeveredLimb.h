@@ -14,6 +14,7 @@ public:
 		idMat3			   axis;
 		idVec3			   velocity;
 		idVec3			   actorOrigin;
+		int				   enemySpawnId = 0;
 		idStr			   hiltModel;
 		jointHandle_t	   hiltJoint = INVALID_JOINT;
 		idVec3			   hiltOrigin;
@@ -25,6 +26,10 @@ public:
 	static void Capture( idActor &actor, pose_t &pose, bool severable = true );
 	static void Detach( idActor &actor, const pose_t &pose );
 	static void Detach( idActor &actor, const pose_t &pose, jkx::hitLoc_t location, const idVec3 &impact );
+	static void CheckForDismembermentMP( idActor &actor, jkx::hitLoc_t location, const idVec3 &impact, int damage,
+										 const idVec3 *saberMotion );
+	static void DetachMP( idActor &actor, jkx::hitLoc_t location, const idVec3 &point, const idVec3 &velocity );
+	static void Reattach( idActor &actor );
 	static bool CanSever( idActor &actor, jkx::hitLoc_t location, const idVec3 &point, const idVec3 &travel,
 						  const idVec3 &blade, bool realistic );
 	void Think( ) override;

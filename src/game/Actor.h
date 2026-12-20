@@ -221,6 +221,10 @@ public:
 
 	// Scoped to the synchronous radius damage call. Never saved or replicated.
 	bool radiusDamage = false;
+
+	int SelectedDeathPose( ) const {
+		return spawnArgs.GetInt( "death_pose" );
+	}
 	static bool UsesDamageImpulse( const idEntity &victim );
 	void ClearPain( void );
 	virtual void PlayPainSound( int damage );
