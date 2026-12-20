@@ -172,6 +172,7 @@ struct mapScriptRunner_t {
 	char				  exitFlags[ 12 ];
 	bool				  worldTarget;
 	bool				  relayCallback;
+	bool				  worldSpawn;
 	bool				 cinematicSkip;
 	int					  skipIndex;
 	bool				 crystalCallback;
