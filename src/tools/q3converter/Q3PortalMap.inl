@@ -51,6 +51,8 @@ static bool WritePortal( mapWriter_t &out, const mapSettings_t &settings, int i,
 		char suffix[ 40 ];
 		idStr::snPrintf( suffix, sizeof( suffix ), "%d.lwo", i );
 		TurretKey( out, settings, "model", "models/", "_portal_", suffix );
+		idStr::snPrintf( suffix, sizeof( suffix ), "%d/material_mirror", binding->shader );
+		TurretKey( out, settings, "mtr_portal_mirror", "textures/", "_m", suffix );
 	}
 	return WriteTargetString( out, entities, i, "classname", "source_classname" ) &&
 		   WriteTargetString( out, entities, i, "targetname", "source_targetname" ) &&

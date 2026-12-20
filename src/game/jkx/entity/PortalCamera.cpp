@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "PortalCamera.h"
+#include "PortalAim.h"
 #include "TargetPolicy.inl"
 
 CLASS_DECLARATION( idEntity, jkxPortalCamera )
@@ -69,14 +70,17 @@ idEntity *LocateCamera( idEntity &surface, idEntity *previous, portalCamera_t &s
 	idEntity *target = PickTarget( *owner, owner->spawnArgs.GetString( "source_target" ) );
 	if ( target ) {
 		selection.direction = target->GetPhysics( )->GetOrigin( ) - selection.origin;
-		if ( !selection.direction.Normalize( ) ) {
-			selection.direction.Set( 1, 0, 0 );
-		}
+		selection.direction.Normalize( );
 	} else if ( owner->IsType( jkxPortalCamera::Type ) ) {
 		selection.direction = static_cast<jkxPortalCamera *>( owner )->MoveDir( );
 	} else {
 		selection.direction = owner->GetPhysics( )->GetAxis( )[ 0 ];
 	}
+	// setCamera writes DirToByte even in single-player. Decode once as
+	// CG_Portal does, before constructing the perpendicular and roll axes.
+	const int aim = PortalDirToByte( selection.direction.x, selection.direction.y, selection.direction.z );
+	const portalDirection_t decoded = PortalByteToDir( aim );
+	selection.direction.Set( decoded.x, decoded.y, decoded.z );
 	selection.wait = mp ? 0 : PortalWait( owner->spawnArgs.GetFloat( "wait" ), surface.spawnArgs.GetFloat( "wait" ) );
 	if ( !previous ) {
 		const bool named = *surface.spawnArgs.GetString( "source_targetname" ) != '\0';

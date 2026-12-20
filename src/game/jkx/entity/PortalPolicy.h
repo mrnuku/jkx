@@ -3,6 +3,10 @@
 namespace jkx {
 constexpr int PORTAL_LINK_MS = 100;
 
+constexpr bool PortalIsMirror( float dx, float dy, float dz ) {
+	return dx == 0.0f && dy == 0.0f && dz == 0.0f;
+}
+
 constexpr bool PortalAutoCycle( bool multiplayer, bool named, bool multiple ) {
 	return !multiplayer && !named && multiple;
 }
