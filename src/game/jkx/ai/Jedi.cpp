@@ -805,6 +805,44 @@ bool jkxJedi::PlayReleaseFallJK3( const char *clip, int fall, int duration ) {
 	return true;
 }
 
+// Jedi_StopKnockdown rolls or flips with the incoming push. Lower ranks
+// fail more often, while bosses never need to pass the rank draw.
+bool jkxJedi::StopKnockdownJK3( const idVec3 &direction ) {
+	if ( !AcademyBehavior( ) || aifl.scripted || cinematic || health <= 0 ||
+		 spawnArgs.GetInt( "force_jump_level" ) < 1 ) {
+		return false;
+	}
+	if ( move.moveType == MOVETYPE_FLY ) {
+		return true;
+	}
+	if ( !spawnArgs.GetBool( "boss_character" ) && JediRandomInt( jk2::RANK_CAPTAIN + 6 ) > Rank( ) ) {
+		return false;
+	}
+	const int	 deadline = gameLocal.time + 1000 + JediRandomInt( 1001 );
+	const idMat3 yaw	  = idAngles( 0, viewAxis[ 0 ].ToYaw( ), 0 ).ToMat3( );
+	idVec3		 push	  = direction;
+	push.Normalize( );
+	const float forward = push * yaw[ 0 ];
+	const bool	lateral = forward < 0.4f && forward > -0.4f;
+	const bool	right	= push * yaw[ 1 ] < 0;
+	if ( lateral ) {
+		spawnArgs.SetInt( right ? "strafeRight" : "strafeLeft", deadline );
+		spawnArgs.SetInt( right ? "strafeLeft" : "strafeRight", gameLocal.time - 1 );
+	} else {
+		spawnArgs.SetInt( forward > 0 ? "moveforward" : "moveback", deadline );
+	}
+	if ( !JediRandomInt( 2 ) ) {
+		const idVec3 axis = lateral ? ( right ? -yaw[ 1 ] : yaw[ 1 ] ) : ( forward > 0 ? yaw[ 0 ] : -yaw[ 0 ] );
+		JumpWithClearance( 280, axis, false );
+	} else {
+		spawnArgs.SetInt( "saberDuckUntil", deadline );
+		SetCombatPointCrouch( true );
+		SetAnimState( ANIMCHANNEL_LEGS, "Legs_SaberDuck", 2 );
+		PostAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 2 );
+	}
+	return true;
+}
+
 bool jkxJedi::PlayStaffKnockdown( int fall ) {
 	if ( aifl.scripted || health <= 0 ) {
 		return false;
@@ -816,7 +854,7 @@ bool jkxJedi::PlayStaffKnockdown( int fall ) {
 		return false;
 	}
 	spawnArgs.SetInt( "knockdownAnim", fall );
-	phaseEnd += JediRandomInt( 401 ) - 200;
+	phaseEnd += AcademyBehavior( ) ? JediRandomInt( 401 ) - 200 : JediRandomInt( 1301 ) - 300;
 	return true;
 }
 
@@ -1611,7 +1649,8 @@ void jkxJedi::FaceDuelOpponent( const idEntity &target ) {
 
 bool jkxJedi::CanMove( ) const {
 	// ClientThink_real clears NPC movement commands during rear strikes and the lunge recovery.
-	return gameLocal.time >= spawnArgs.GetInt( "dodgeMoveUntil" ) && idAI::CanMove( ) &&
+	return gameLocal.time >= spawnArgs.GetInt( "dodgeMoveUntil" ) &&
+		   gameLocal.time >= spawnArgs.GetInt( "damageMoveUntil" ) && idAI::CanMove( ) &&
 		   ( aifl.scripted || health <= 0 || !saberMoves.Committed( ) ||
 			 jk2::JediAllowsLocomotion( saberMoves.Current( ), saberMoves.EndTime( ) - gameLocal.time ) );
 }

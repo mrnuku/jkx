@@ -57,6 +57,7 @@ public:
 	static void RecordOpponentDeath( idEntity *killer, idActor &victim );
 	bool PlayParryKnockdown( );
 	bool PlayStaffKnockdown( int fall );
+	bool StopKnockdownJK3( const idVec3 &direction );
 	bool PlayReleaseFallJK3( const char *clip, int fall, int duration );
 	int PlayLockPushedVoice( int variant );
 	bool PlayBladeReaction( jkx::saberMoveName_t move, bool broken );

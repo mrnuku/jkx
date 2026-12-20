@@ -1402,6 +1402,14 @@ static constexpr bool ArmDamageJK3MP( ) {
 }
 
 static_assert( ArmDamageJK3MP( ) );
+static_assert( jkx::DamageImpulseMP( false, 245, false, true, 0.0f ).amount == 200 );
+static_assert( jkx::DamageImpulseMP( false, 35, false, true, 0.0f ).scale == 1.0f );
+static_assert( jkx::DamageImpulseMP( true, 80, false, false, 0.0f ).lock );
+static_assert( jkx::DamageImpulseMP( true, 80, true, false, 1.0f ).amount == 0 );
+static_assert( !jkx::DamageImpulseMP( true, 80, false, true, 0.0f ).lock );
+static_assert( !jkx::DamageImpulseMP( true, 80, false, true, 0.5f ).lock );
+static_assert( jkx::DamageImpulseMP( true, 80, false, true, 0.5f ).scale == 0.5f );
+static_assert( jkx::DamageImpulseMP( true, 80, false, true, 1.0f ).lock );
 static_assert( jkx::InjuredSaberRateJK3MP( jkx::LS_A_TL2BR, 6, jkx::ARM_LEFT ) == 0.65f );
 static_assert( jkx::InjuredSaberRateJK3MP( jkx::LS_PARRY_UP, 1, jkx::ARM_RIGHT ) == 0.5f );
 static_assert( jkx::InjuredSaberRateJK3MP( jkx::LS_PARRY_UP, 6, jkx::ARM_RIGHT ) == 1.0f );
@@ -1600,6 +1608,10 @@ static_assert( jkx::ThrowSpeed( 1, 0, 96 ) == 188 && jkx::ThrowSpeed( 1, 1, 96 )
 static_assert( jkx::ThrowSpeed( 3, 1, 96 ) == 392 && jkx::ThrowSpeed( 3, 2, 96 ) == 85 );
 static_assert( jkx::ThrowKnockdown( 3, 2, 128 ) && !jkx::ThrowKnockdown( 3, 3, 128 ) );
 static_assert( !jkx::ThrowKnockdown( 2, 0, 96 ) && !jkx::ThrowKnockdown( 3, 1, 129 ) );
+static_assert( jkx::ThrowKnockdownJK3MP( 3, 0, 128, false ) && !jkx::ThrowKnockdownJK3MP( 3, 0, 129, false ) );
+static_assert( jkx::ThrowKnockdownJK3MP( 3, 1, 64, false ) && !jkx::ThrowKnockdownJK3MP( 3, 1, 65, false ) );
+static_assert( jkx::ThrowKnockdownJK3MP( 3, 2, 0, false ) && !jkx::ThrowKnockdownJK3MP( 3, 2, 1, false ) );
+static_assert( !jkx::ThrowKnockdownJK3MP( 3, 0, 64, true ) && !jkx::ThrowKnockdownJK3MP( 2, 0, 32, false ) );
 static_assert( jkx::MindTrickDuration( 1 ) == 20000 && jkx::MindTrickDuration( 2 ) == 25000 &&
 			   jkx::MindTrickDuration( 3 ) == 30000 && !jkx::MindTrickDuration( 0 ) );
 static_assert( !jkx::MindTrickTarget( 1, false, true, true ) && jkx::MindTrickTarget( 1, true, false, false ) );

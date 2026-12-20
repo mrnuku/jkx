@@ -9317,7 +9317,8 @@ void idGameLocal::RadiusDamage( const idVec3 &origin, idEntity *inflictor, idEnt
 		const bool physicalCombatClip =
 			combatAF != NULL ? ( !clipModel->IsRenderModel( ) && ( clipModel->GetContents( ) & CONTENTS_TRIGGER ) == 0 )
 							 : clipModel == ent->GetPhysics( )->GetClipModel( );
-		if ( !combatPush || ( physicalCombatClip && objectPush > 0.0f ) ) {
+		const bool actorImpulse = idActor::UsesDamageImpulse( *ent );
+		if ( !actorImpulse && ( !combatPush || ( physicalCombatClip && objectPush > 0.0f ) ) ) {
 			RadiusPushClipModel( inflictor, origin, objectPush, clipModel );
 		}
 		if ( combatAF != NULL ) {
@@ -9344,14 +9345,18 @@ void idGameLocal::RadiusDamage( const idVec3 &origin, idEntity *inflictor, idEnt
 		if ( ent->CanDamage( origin, damagePoint, ignoreDamage ) ) {						
 			// push the center of mass higher than the origin so players
 			// get knocked into the air more
-			if( gameLocal.isMultiplayer ) {
+			if ( actorImpulse ) {
+				// Convert the foot origin to Raven's actor origin before the extra lift.
+				dir = ent->GetPhysics( )->GetOrigin( ) - origin;
+				dir.z += ent->GetPhysics( )->GetBounds( )[ 0 ].z + 24.0f;
+			} else if ( gameLocal.isMultiplayer ) {
 				// fudge the direction in MP to account for player height difference and origin shift
 				// 31.875 = origin is 23.875 units lower in Q4 than Q3 + player is 8 units taller in Q4
 				dir = ( ent->GetPhysics()->GetOrigin() + idVec3( 0.0f, 0.0f, 31.875f ) ) - origin;
 			} else {
 				dir = ent->GetPhysics()->GetOrigin() - origin;
-			}		
-			
+			}
+
 			dir[2] += 24;
  
  			// get the damage scale
@@ -9362,11 +9367,16 @@ void idGameLocal::RadiusDamage( const idVec3 &origin, idEntity *inflictor, idEnt
 				damageScale = dmgPower * ( 1.0f - dist / radius );
 			}
 
-			if ( ent == attacker ) {
+			if ( ent == attacker && !( actorImpulse && isMultiplayer ) ) {
 				damageScale *= attackerDamageScale;
 			}
 
 			dir.Normalize();
+			idActor	  *victim	   = actorImpulse && !isMultiplayer ? static_cast<idActor *>( ent ) : NULL;
+			const bool priorRadius = victim && victim->radiusDamage;
+			if ( victim ) {
+				victim->radiusDamage = true;
+			}
 			const int location = CLIPMODEL_ID_TO_JOINT_HANDLE( clipModel->GetId( ) );
 			if ( ( ent->IsType( jkxJedi::Type ) ||
 				   ( !isMultiplayer && ent->GetGameTitle( ) != jkx::TITLE_UNSET && ent->IsType( jkxNPC::Type ) ) ) &&
@@ -9375,6 +9385,9 @@ void idGameLocal::RadiusDamage( const idVec3 &origin, idEntity *inflictor, idEnt
 																  location );
 			} else {
 				jkx::DamageAtContactMP( *ent, inflictor, attacker, dir, damageDefName, damageScale, location, origin );
+			}
+			if ( victim ) {
+				victim->radiusDamage = priorRadius;
 			}
 
 			// for stats, count the first 
@@ -13198,7 +13211,9 @@ idEntity* idGameLocal::HitScan(
 			if ( !gameLocal.isClient ) {
 
 				// Apply force to the entity that was hit
-				ent->ApplyImpulse( owner, tr.c.id, tr.c.point, -tr.c.normal, &hitscanDict );
+				if ( !idActor::UsesDamageImpulse( *ent ) ) {
+					ent->ApplyImpulse( owner, tr.c.id, tr.c.point, -tr.c.normal, &hitscanDict );
+				}
 
 				// Handle damage to the entity
 				if ( ent->fl.takedamage && !(( tr.c.material != NULL ) && ( tr.c.material->GetSurfaceFlags() & SURF_NODAMAGE )) ) {		

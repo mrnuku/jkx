@@ -59,6 +59,8 @@ static idCVar g_spawnInvulnerability( "g_spawnInvulnerability", "3000", CVAR_GAM
 									  "Player damage immunity after spawning in multiplayer, in milliseconds" );
 
 static idCVar g_armBreakage( "g_armBreakage", "0", CVAR_GAME | CVAR_BOOL, "Allow arm injuries in Academy multiplayer" );
+static idCVar g_saberDmgVelocityScale( "g_saberDmgVelocityScale", "0", CVAR_GAME | CVAR_FLOAT | CVAR_ARCHIVE,
+									   "Scale saber hit velocity in Academy multiplayer" );
 
 static idCVar g_ff_objectives( "g_ff_objectives", "0", CVAR_GAME | CVAR_BOOL | CVAR_CHEAT,
 							   "Allow interaction with friendly Siege objectives" );
@@ -2824,6 +2826,23 @@ jkx::damageFlagsMP_t jkx::DamageFlagsMP( const idDict &damageDef, const idEntity
 	return { halfAbsorb, false, demp };
 }
 
+static bool SaberDamageMP( const char *name ) {
+	return !idStr::Icmp( name, "damage_saber_1" ) || !idStr::Icmp( name, "damage_saber_2" ) ||
+		   !idStr::Icmp( name, "damage_saber_3" ) || !idStr::Icmp( name, "damage_saber_contact" );
+}
+
+jkx::damageImpulseMP_t jkx::DamageImpulseMP( bool academy, int damage, const idDict &damageDef ) {
+	const char *name = damageDef.GetString( "classname" );
+	// Grip and falling supply a null direction in both games. The sniper
+	// and baton explicitly suppress knockback, as does concussion alt fire.
+	const bool noKnockback = damageDef.GetBool( "noKnockback" ) || !idStr::Icmp( name, "damage_force_grip" ) ||
+							 !idStr::Icmp( name, "damage_fall" ) || !idStr::Icmp( name, "damage_baton" ) ||
+							 !idStr::Icmp( name, "damage_stun_baton" ) ||
+							 !idStr::Icmp( name, "disruptor_alt_damage" ) ||
+							 ( academy && !idStr::Icmp( name, "concussion_alt_damage" ) );
+	return DamageImpulseMP( academy, damage, noKnockback, SaberDamageMP( name ), g_saberDmgVelocityScale.GetFloat( ) );
+}
+
 int jkx::SiegeDamageMP( int damage, const idDict &damageDef, bool saber ) {
 	const char		 *name		   = damageDef.GetString( "classname" );
 	const char *const explosives[] = { "repeater_alt_damage",  "demp2_pulse_damage", "flechette_grenade_damage",
@@ -2834,9 +2853,7 @@ int jkx::SiegeDamageMP( int damage, const idDict &damageDef, bool saber ) {
 			return SiegeDamageMP( damage, saber, true, false );
 		}
 	}
-	const bool blade = !idStr::Icmp( name, "damage_saber_1" ) || !idStr::Icmp( name, "damage_saber_2" ) ||
-					   !idStr::Icmp( name, "damage_saber_3" ) || !idStr::Icmp( name, "damage_saber_contact" );
-	return SiegeDamageMP( damage, saber, false, blade );
+	return SiegeDamageMP( damage, saber, false, SaberDamageMP( name ) );
 }
 
 bool jkxMultiplayerPlayer::CanTakeDamage( const idEntity *attacker, const idDict &damageDef ) const {
@@ -3985,10 +4002,12 @@ void jkxMultiplayerPlayer::ApplyThrow( jkxMultiplayerPlayer &target, int rank, b
 		direction.Normalize( );
 		target.TossClientWeapon( direction * 500.0f );
 	}
-	if ( jkx::ThrowKnockdown( rank, defense, distance ) &&
-		 ( !jkx::KnockedDown( target.predicted.hand ) || target.predicted.handUntil <= gameLocal.time ) ) {
+	const bool academy	 = GetGameTitle( ) == jkx::GAME_JK3;
+	const bool knockdown = academy ? jkx::ThrowKnockdownJK3MP( rank, defense, distance, target.IsInVehicle( ) )
+								   : jkx::ThrowKnockdown( rank, defense, distance );
+	if ( knockdown && ( !jkx::KnockedDown( target.predicted.hand ) || target.predicted.handUntil <= gameLocal.time ) ) {
 		target.predicted.hand			= jkx::handExtend_t::QuickKnockdown;
-		target.predicted.handUntil		= gameLocal.time + 1100;
+		target.predicted.handUntil		= gameLocal.time + ( academy ? 700 : 1100 );
 	}
 	if ( target.predicted.gripUntil && target.predicted.gripTarget == gameLocal.GetSpawnId( this ) &&
 		 rank >= target.ForceRank( "force_grip_level" ) ) {

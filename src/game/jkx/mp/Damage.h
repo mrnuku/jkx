@@ -4,6 +4,30 @@ class idDict;
 class idEntity;
 
 namespace jkx {
+struct damageImpulseMP_t {
+	int	  amount;
+	float scale;
+	bool  lock;
+};
+
+// G_Damage takes momentum from the incoming hit before armor, team
+// protection or self damage. A rocket jump still gets the full impulse.
+constexpr damageImpulseMP_t DamageImpulseMP( bool academy, int damage, bool noKnockback, bool saber,
+											 float saberDmgVelocityScale ) {
+	if ( damage <= 0 || noKnockback ) {
+		return { 0, 0.0f, false };
+	}
+	const int amount = damage > 200 ? 200 : damage;
+	if ( academy && saber ) {
+		// Raven checks the integer cvar for the movement timer even though
+		// fractional values still impart velocity.
+		return { amount, saberDmgVelocityScale, int( saberDmgVelocityScale ) != 0 };
+	}
+	return { amount, 1.0f, true };
+}
+
+damageImpulseMP_t DamageImpulseMP( bool academy, int damage, const idDict &damageDef );
+
 struct damageFlagsMP_t {
 	bool halfAbsorb;
 	bool halfReduction;

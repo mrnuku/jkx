@@ -309,6 +309,20 @@ static_assert( jkx::BodyDragAction( 64.01f ) == jkx::DRAG_RELEASE );
 #include "TeamDamageTest.inl"
 #include "ClassDamageTest.inl"
 #include "LocationDamageTest.inl"
+#include "LedgeDiveTest.inl"
+#include "../../../src/game/jkx/sp/KnockbackPolicy.h"
+static_assert( jkx::KnockbackStrength( 60, jkx::impulseMode_t::DIRECT ) == 120 );
+static_assert( jkx::KnockbackStrength( 4, jkx::impulseMode_t::EXTRA ) == 16 );
+static_assert( jkx::KnockbackStrength( 2, jkx::impulseMode_t::FLECHETTE ) == 96 );
+static_assert( jkx::KnockbackStrength( 3, jkx::impulseMode_t::FLECHETTE ) == 120 );
+static_assert( jkx::KnockbackTime( 24 ) == 50 && jkx::KnockbackTime( 31 ) == 62 && jkx::KnockbackTime( 120 ) == 200 );
+static_assert( jkx::TeamImpulse( jkx::GAME_JK2, jkx::impulseMode_t::DIRECT, true, true ) == jkx::impulseMode_t::NONE );
+static_assert( jkx::TeamImpulse( jkx::GAME_JK3, jkx::impulseMode_t::DIRECT, true, true ) == jkx::impulseMode_t::DEATH );
+static_assert( jkx::TeamImpulse( jkx::GAME_JK3, jkx::impulseMode_t::DIRECT, true, false ) == jkx::impulseMode_t::NONE );
+static_assert( jkx::PlayerKnockdownChance( 0, true, false ) == 0 && jkx::PlayerKnockdownChance( 1, true, false ) == 3 );
+static_assert( jkx::PlayerKnockdownChance( 2, true, false ) == 2 && jkx::PlayerKnockdownChance( 2, true, true ) == 0 );
+static_assert( jkx::KnockdownAnim( true, 0.5f, 160 ) == 4 && jkx::KnockdownAnim( false, 0.3f, 160 ) == 3 );
+static_assert( jkx::KnockdownAnim( false, 0.2f, 150 ) == 1 && jkx::KnockdownAnim( false, 0.2f, 151 ) == 2 );
 
 static_assert( jkx::InitialSingleStyleJK3( 0, 0 ) == 2 );
 static_assert( jkx::InitialSingleStyleJK3( 0, 14 ) == 1 );
@@ -326,6 +340,13 @@ static_assert( !jkx::SaberBladeEffectsJK3( 1, true ) && !jkx::SaberBladeEffectsJ
 static_assert( jkx::SaberBladeEffectsJK3( 1, false ) );
 
 int main( ) {
+	if ( jkx::ImpulseMode( jkx::GAME_JK2, "rocket_damage", false ) != jkx::impulseMode_t::DEATH ||
+		 jkx::ImpulseMode( jkx::GAME_JK2, "rocket_damage", true ) != jkx::impulseMode_t::DIRECT ||
+		 jkx::ImpulseMode( jkx::GAME_JK3, "concussion_damage", false ) != jkx::impulseMode_t::EXTRA ||
+		 jkx::ImpulseMode( jkx::GAME_JK3, "concussion_alt_damage", false ) != jkx::impulseMode_t::NONE ||
+		 jkx::ImpulseMode( jkx::GAME_JK3, "noghri_gas_damage", true ) != jkx::impulseMode_t::NONE ) {
+		return 202;
+	}
 	if ( !CheckLocationBypass( ) ) {
 		return 201;
 	}
