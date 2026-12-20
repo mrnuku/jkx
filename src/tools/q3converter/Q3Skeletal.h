@@ -73,6 +73,8 @@ struct glmVertex_t {
 class glmView_t {
 public:
 	static const int MAX_SURFACES = 1024;
+	// Resolve the skeleton dependency before validating the mesh against it.
+	static const char *SourceAnimation( const unsigned char *data, int length );
 	bool Open( const unsigned char *data, int length, const glaView_t &skeleton,
 			   const bspSettings_t &limits = bspSettings_t( ) );
 	const char *AnimationPath( ) const;
@@ -130,7 +132,7 @@ bool RavenHumanoidParents( const glaView_t &skeleton, int ( &parents )[ glaView_
 
 bool WriteMd5Mesh( idFile &file, const glmView_t &mesh, const glaView_t &skeleton,
 				   const bspSettings_t &limits = bspSettings_t( ), const char *const *materials = NULL,
-				   bool anatomicalHumanoid = false );
+				   bool anatomicalHumanoid = false, const float *modelScale = NULL );
 
 struct ravenClip_t {
 	int first;

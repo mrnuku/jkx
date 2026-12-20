@@ -347,13 +347,21 @@ bool ValidateGLMSurface( const unsigned char *surface, uint32_t size, uint32_t b
 
 } // namespace
 
+const char *glmView_t::SourceAnimation( const unsigned char *data, int length ) {
+	if ( data == NULL || length < int( GLM_HEADER ) || ReadSkeletalU32( data ) != 0x4d474c32 ||
+		 ReadSkeletalU32( data + 4 ) != 6 || ReadSkeletalU32( data + 160 ) != uint32_t( length ) ||
+		 !GLMString( data + 72, false ) ) {
+		return NULL;
+	}
+	return reinterpret_cast<const char *>( data + 72 );
+}
+
 bool glmView_t::Open( const unsigned char *data, int length, const glaView_t &skeleton, const bspSettings_t &limits ) {
 	importScale = skeleton.ImportScale( );
 	bytes = NULL;
-	if ( data == NULL || length < int( GLM_HEADER ) || ReadSkeletalU32( data ) != 0x4d474c32 ||
-		 ReadSkeletalU32( data + 4 ) != 6 || ReadSkeletalU32( data + 160 ) != uint32_t( length ) ||
-		 !GLMString( data + 72, false ) || skeleton.BoneCount( ) == 0 ||
-		 ( strcmp( reinterpret_cast<const char *>( data + 72 ), "*default" ) == 0 ) != skeleton.IsDefault( ) ||
+	const char *animation = SourceAnimation( data, length );
+	if ( !animation || skeleton.BoneCount( ) == 0 ||
+		 ( strcmp( animation, "*default" ) == 0 ) != skeleton.IsDefault( ) ||
 		 uint64_t( length ) + sizeof( *this ) + MAX_SURFACES * sizeof( uint32_t ) * 3 > limits.memoryLimit ) {
 		return false;
 	}
@@ -674,7 +682,8 @@ bool DrawGLMSurface( const glmSurface_t &surface ) {
 }
 
 bool WriteMd5Surface( md5Writer_t &out, const glmView_t &mesh, int index, const glmSurface_t &surface,
-					  const md5Joint_t *joints, const int *native, const char *material ) {
+					  const md5Joint_t *joints, const int *native, const char *material,
+					  const double ( &scale )[ 3 ] ) {
 	if ( !out.Print( false, "mesh {\nname \"%s\"\nshader \"%s\"\nnumverts %d\n", surface.name, material,
 					 surface.vertices ) ) {
 		return false;
@@ -713,7 +722,8 @@ bool WriteMd5Surface( md5Writer_t &out, const glmView_t &mesh, int index, const 
 			const md5Joint_t &joint		  = joints[ bone ];
 			double			  offset[ 3 ] = { };
 			for ( int row = 0; row < 3; ++row ) {
-				const double relative = double( vertex.position[ row ] ) - joint.source.bind[ row ][ 3 ];
+				const double relative =
+					( double( vertex.position[ row ] ) - joint.source.bind[ row ][ 3 ] ) * scale[ row ];
 				for ( int col = 0; col < 3; ++col ) {
 					offset[ col ] += joint.axis[ row ][ col ] * relative;
 				}
@@ -1153,7 +1163,22 @@ bool RavenHumanoidParents( const glaView_t &skeleton, int ( &parents )[ glaView_
 }
 
 bool WriteMd5Mesh( idFile &file, const glmView_t &mesh, const glaView_t &skeleton, const bspSettings_t &limits,
-				   const char *const *materials, bool anatomicalHumanoid ) {
+				   const char *const *materials, bool anatomicalHumanoid, const float *modelScale ) {
+	// ScaleModelAxis acts on the final model axes. The native GLM basis
+	// maps (x,y,z) to (-y,x,z), so exchange the first two factors before
+	// transforming the bind offsets back into each joint's local frame.
+	double scale[ 3 ] = { 1, 1, 1 };
+	if ( modelScale ) {
+		for ( int i = 0; i < 3; ++i ) {
+			const float factor = modelScale[ i == 2 ? 2 : 1 - i ];
+			if ( !std::isfinite( factor ) ) {
+				return false;
+			}
+			if ( factor != 0.0f ) {
+				scale[ i ] = factor;
+			}
+		}
+	}
 	md5Joint_t joints[ glaView_t::MAX_BONES ];
 	int		   native[ glaView_t::MAX_BONES ] = { };
 	int		   order[ glaView_t::MAX_BONES ];
@@ -1200,9 +1225,10 @@ bool WriteMd5Mesh( idFile &file, const glmView_t &mesh, const glaView_t &skeleto
 		Md5Quaternion( matrix, rotation );
 		const int parent = parents[ order[ i ] ];
 		if ( !out.Print( false, "\"%s\" %d ", joint.source.name, parent < 0 ? 0 : native[ parent ] ) ||
-			 !out.Print( true, "( %.9g %.9g %.9g ) ( %.9g %.9g %.9g )\n", -double( joint.source.bind[ 1 ][ 3 ] ),
-						 double( joint.source.bind[ 0 ][ 3 ] ), double( joint.source.bind[ 2 ][ 3 ] ), rotation[ 0 ],
-						 rotation[ 1 ], rotation[ 2 ] ) ) {
+			 !out.Print(
+				 true, "( %.9g %.9g %.9g ) ( %.9g %.9g %.9g )\n", -double( joint.source.bind[ 1 ][ 3 ] ) * scale[ 1 ],
+				 double( joint.source.bind[ 0 ][ 3 ] ) * scale[ 0 ], double( joint.source.bind[ 2 ][ 3 ] ) * scale[ 2 ],
+				 rotation[ 0 ], rotation[ 1 ], rotation[ 2 ] ) ) {
 			return false;
 		}
 	}
@@ -1219,7 +1245,7 @@ bool WriteMd5Mesh( idFile &file, const glmView_t &mesh, const glaView_t &skeleto
 		}
 		const char *material =
 			materials != NULL ? materials[ i ] : ( DrawGLMSurface( surface ) ? surface.shader : NULL );
-		if ( material != NULL && !WriteMd5Surface( out, mesh, i, surface, joints, native, material ) ) {
+		if ( material != NULL && !WriteMd5Surface( out, mesh, i, surface, joints, native, material, scale ) ) {
 			return false;
 		}
 	}

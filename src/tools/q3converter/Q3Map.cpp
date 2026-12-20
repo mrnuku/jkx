@@ -1,5 +1,6 @@
 #include "Q3Map.h"
 #include "Q3Flyby.h"
+#include "Q3Ghoul.h"
 #include "Q3Rack.h"
 #include "Q3TargetPrint.h"
 #include "Q3ArsenalPickups.h"
@@ -2257,6 +2258,64 @@ static bool WriteLightSwitch( mapWriter_t &out, const mapSettings_t &settings, i
 #include "Q3PortalMap.inl"
 #include "Q3RunnerMap.inl"
 
+static bool WriteGhoulModel( mapWriter_t &out, const mapSettings_t &settings, int i ) {
+	const entityView_t &entities	= *settings.entities;
+	float				origin[ 3 ] = { };
+	float				angles[ 3 ] = { };
+	float				mins[ 3 ]	= { };
+	float				scale[ 3 ];
+	bool				found;
+	int					flags;
+	if ( !settings.assetNamespace || !*settings.assetNamespace || !settings.campaignModelStem ||
+		 !*settings.campaignModelStem || !entities.Find( i, "model" ) ||
+		 !entities.Vector( i, "origin", origin, found ) || !SourceAngles( entities, i, angles ) ||
+		 !GhoulScale( entities, i, scale ) || !entities.Vector( i, "mins", mins, found ) ||
+		 !ShooterFlags( entities, i, flags ) ) {
+		return false;
+	}
+	// Both campaigns display the initialized model. The alternating Kyle
+	// poses, body hull and health belong to Raven's disabled test branch.
+	out.Text( "{\n\"classname\" \"cinematic_hand_prop\"\n\"name\" \"q3_placed_model_" );
+	out.Integer( i );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( i );
+	out.Text( "\"\n\"source_class\" \"misc_model_ghoul\"\n" );
+	char index[ 16 ];
+	idStr::snPrintf( index, sizeof( index ), "%d", i );
+	TurretKey( out, settings, "model", "", "_ghoul_", index );
+	out.VectorKey( "source_angles", angles );
+	out.VectorKey( "source_modelscale", scale );
+	out.VectorKey( "source_origin", origin );
+	// OpenJK anchors the scaled display at the original bottom of its box.
+	origin[ 2 ] += mins[ 2 ] - mins[ 2 ] * scale[ 2 ];
+	if ( !bspView_t::FloatIsFinite( origin[ 2 ] ) ) {
+		return false;
+	}
+	out.VectorKey( "origin", origin );
+	if ( angles[ 0 ] || angles[ 2 ] || angles[ 1 ] == -1 || angles[ 1 ] == -2 ) {
+		// Native map rotation stores the three rows of idAngles::ToMat3.
+		constexpr float radians			   = 3.14159265358979323846f / 180.0f;
+		const float		sp				   = sinf( angles[ 0 ] * radians );
+		const float		cp				   = cosf( angles[ 0 ] * radians );
+		const float		sy				   = sinf( angles[ 1 ] * radians );
+		const float		cy				   = cosf( angles[ 1 ] * radians );
+		const float		sr				   = sinf( angles[ 2 ] * radians );
+		const float		cr				   = cosf( angles[ 2 ] * radians );
+		const float		rotation[ 3 ][ 3 ] = { { cp * cy, cp * sy, -sp },
+											   { sr * sp * cy - cr * sy, sr * sp * sy + cr * cy, sr * cp },
+											   { cr * sp * cy + sr * sy, cr * sp * sy - sr * cy, cr * cp } };
+		out.MatrixKey( "rotation", rotation );
+	} else {
+		out.Text( "\"angle\" \"" );
+		out.Scalar( angles[ 1 ] );
+		out.Text( "\"\n" );
+	}
+	return WriteTargetString( out, entities, i, "model", "source_model" ) &&
+		   WriteTargetString( out, entities, i, "targetname", "source_targetname" ) &&
+		   WriteTargetString( out, entities, i, "script_targetname", "source_script_targetname" ) &&
+		   out.SkillExclusions( ( flags >> 8 ) & 7 ) && out.Text( "}\n" );
+}
+
 static bool WriteWorldTargets( const bspView_t &bsp, mapWriter_t &out, const mapSettings_t &settings,
 							   mapReport_t &report ) {
 	if ( !settings.entities ||
@@ -2292,6 +2351,12 @@ static bool WriteWorldTargets( const bspView_t &bsp, mapWriter_t &out, const map
 			continue;
 		}
 		if ( target && !settings.multiplayerArena ) {
+			if ( entities.Equal( *target, "misc_model_ghoul" ) ) {
+				if ( !WriteGhoulModel( out, settings, i ) ) {
+					return false;
+				}
+				continue;
+			}
 			const flybyKind_t flyby = FlybyKind( entities, i, settings.academyScene );
 			if ( flyby != FLYBY_NONE ) {
 				if ( !WriteFlyby( out, settings, i, flyby ) ) {

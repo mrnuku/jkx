@@ -81,6 +81,38 @@ static void TestFlybyMap( const char *map, int first, bool academy, bool mp ) {
 	Check( !ship, "flyby dispatch included an inactive model class or an Outcast bomber" );
 }
 
+static void TestGhoulMap( const char *map, int first, bool academy, bool mp ) {
+	const char *tag		= "\"classname\" \"cinematic_hand_prop\"";
+	const char *display = strstr( map, tag );
+	if ( mp ) {
+		Check( !display && !strstr( map, "\"source_class\" \"misc_model_ghoul\"" ),
+			   "campaign skeletal display escaped into an arena" );
+		return;
+	}
+	const char *scales[] = { "2 3 4", "2 2 2", "1 1 1" };
+	for ( int i = 0; i < 3; ++i ) {
+		char model[ 80 ];
+		char scale[ 80 ];
+		snprintf( model, sizeof( model ), "\"model\" \"%s_fixture_ghoul_%d\"", academy ? "jk3" : "jk2", first + i );
+		snprintf( scale, sizeof( scale ), "\"source_modelscale\" \"%s\"", scales[ i ] );
+		Check( SwitchKey( display, "\"source_class\" \"misc_model_ghoul\"" ) && SwitchKey( display, model ) &&
+				   SwitchKey( display, scale ) && !SwitchKey( display, "\"health\"" ) &&
+				   !SwitchKey( display, "\"anim\"" ),
+			   "skeletal display lost per-entity binding, scale precedence or bind pose" );
+		if ( !i ) {
+			Check( SwitchKey( display, "\"origin\" \"4 8 22\"" ) &&
+					   SwitchKey( display, "\"source_origin\" \"4 8 10\"" ) &&
+					   SwitchKey( display, "\"source_angles\" \"10 20 30\"" ) && SwitchKey( display, "\"rotation\"" ) &&
+					   SwitchKey( display, "\"source_targetname\" \"display\"" ) &&
+					   SwitchKey( display, "\"source_script_targetname\" \"displayActor\"" ) &&
+					   SwitchKey( display, "\"not_easy\" \"1\"" ),
+				   "skeletal display lost floor anchor, orientation or source identity" );
+		}
+		display = display ? strstr( display + 1, tag ) : NULL;
+	}
+	Check( !display, "duplicate skeletal display" );
+}
+
 // Model 1 is the 16-unit hull, model 2 the 48-unit hull. A single
 // target marker can serve multiple independently linked receivers.
 static void TestMapVolumes( fixture_t &fixture ) {
@@ -141,6 +173,11 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		"{ classname misc_spotlight origin \"8 7 4\" target camera1 }\n"
 		"{ classname misc_camera origin \"8 6 2\" targetname camera1 }\n"
 		"{ classname misc_model_beacon origin \"4 4 4\" targetname beacon6 forcevisible 1 }\n"
+		"{ classname misc_model_ghoul model models/map_objects/cinematics/comlink.glm origin \"4 8 10\" "
+		"mins \"-2 -3 -4\" angles \"10 20 30\" targetname display script_targetname displayActor spawnflags 256 "
+		"modelscale 5 modelscale_vec \"2 3 4\" }\n"
+		"{ classname misc_model_ghoul model models/map_objects/cinematics/crystal.glm origin \"1 2 3\" modelscale 2 }\n"
+		"{ classname misc_model_ghoul model models/map_objects/cinematics/comlink.glm origin \"4 5 6\" modelscale 0 }\n"
 		"{ classname misc_model_breakable model models/map_objects/ships/tie_fighter.md3 origin \"8 0 64\" "
 		"script_targetname tie1 }\n"
 		"{ classname misc_model_breakable model models/map_objects/ships/tie_fighter.md3 origin \"4 0 64\" "
@@ -242,6 +279,7 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		output.bytes.Append( 0 );
 		const char *map		  = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 		TestLightSwitches( map, academy, mp );
+		TestGhoulMap( map, entities.Count( ) - 13, academy, mp );
 		TestFlybyMap( map, entities.Count( ) - 10, academy, mp );
 		const char *runner = strstr( map, "\"classname\" \"arena_fx_runner\"" );
 		Check( mp ? ( runner && SwitchKey( runner, "\"fx_runner\" \"effects/fixture/torch\"" ) &&

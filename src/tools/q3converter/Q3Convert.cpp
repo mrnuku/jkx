@@ -5,6 +5,7 @@
 #include "Q3Md3.h"
 #include "Q3Map.h"
 #include "Q3Flyby.h"
+#include "Q3Ghoul.h"
 #include "Q3Rack.h"
 #include "Q3GametypeItem.h"
 #include "Q3Speaker.h"
