@@ -64,6 +64,28 @@ static_assert( ShaderStateFixture( ) );
 #include "PlacementTest.inl"
 #include "WallTest.inl"
 #include "EffectRunnerTest.inl"
+#include "src/game/jkx/jk3mp/SiegeAmmo.h"
+
+static bool CheckSiegeAmmo( ) {
+	for ( int pool = -1; pool <= 600; ++pool ) {
+		for ( int secondary = -1; secondary <= 50; ++secondary ) {
+			const jkx::siegeAmmoPair_t bits = jkx::PackSiegeAmmo( pool, secondary );
+			if ( bits.large < 0 || bits.large > 511 || bits.secondary < 0 || bits.secondary > 511 ) {
+				return false;
+			}
+			if ( pool < 511 && ( bits.large != ( pool < 0 ? 511 : pool ) ||
+								 bits.secondary != ( secondary < 0 ? 511 : secondary ) ) ) {
+				return false;
+			}
+			const jkx::siegeAmmoPair_t decoded = jkx::UnpackSiegeAmmo( bits.large, bits.secondary );
+			if ( decoded.large != pool || decoded.secondary != secondary ) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
 #include "src/game/jkx/jk3mp/SiegeLoadout.h"
 
 static_assert( jkx::SiegeClassSlot( 6, 6, false ) == 6 );
@@ -3530,6 +3552,9 @@ static_assert( jkx::EWebExitRadius( 41, 32, 24 ) == 49 );
 #include "WeaponShooterTest.inl"
 
 int main( ) {
+	if ( !CheckSiegeAmmo( ) ) {
+		return 1;
+	}
 	if ( !CheckClientIdle( ) ) {
 		return 1;
 	}

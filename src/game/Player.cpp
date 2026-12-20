@@ -36,6 +36,7 @@
 #include "jkx/mp/Damage.h"
 #include "jkx/sp/TeamDamage.h"
 #include "jkx/jk3mp/Siege.h"
+#include "jkx/jk3mp/SiegeAmmo.h"
 #include "jkx/mp/Seeing.h"
 #include "jkx/mp/TeamForce.h"
 #include "jkx/gamesys/ForceBindings.h"
@@ -22592,13 +22593,17 @@ void idPlayer::WritePlayerStateToSnapshot( int lastSnapshotFrame, idBitMsgDelta 
 	msg.WriteByte( inventory.armor );
 	msg.WriteBits( inventory.powerups, POWERUP_MAX );
 
+	static_assert( ASYNC_PLAYER_INV_AMMO_BITS == 9 );
+	const bool			 siege	 = jkx::SiegeJK3MP( );
+	const int			 blaster = siege ? inventory.AmmoIndexForAmmoClass( "ammo_blaster" ) : -1;
+	const int			 rockets = siege ? inventory.AmmoIndexForAmmoClass( "ammo_rocketlauncher" ) : -1;
+	jkx::siegeAmmoPair_t pair	 = { };
+	if ( siege ) {
+		pair = jkx::PackSiegeAmmo( inventory.ammo[ blaster ], inventory.ammo[ rockets ] );
+	}
 	for( i = 0; i < MAX_AMMO; i++ ) {
-		// send a value of -1 as the max positive value as we have ASYNC_PLAYER_INV_AMMO_BITS>0
-		if ( inventory.ammo[i] == -1 ) {
-			msg.WriteBits( ( 1 << ASYNC_PLAYER_INV_AMMO_BITS ) - 1, ASYNC_PLAYER_INV_AMMO_BITS );
-		} else {
-			msg.WriteBits( inventory.ammo[i], ASYNC_PLAYER_INV_AMMO_BITS );
-		}
+		const int amount = i == blaster ? pair.large : i == rockets ? pair.secondary : inventory.ammo[ i ];
+		msg.WriteBits( amount == -1 ? ( 1 << ASYNC_PLAYER_INV_AMMO_BITS ) - 1 : amount, ASYNC_PLAYER_INV_AMMO_BITS );
 	}
 
 	for ( i = 0; i < POWERUP_MAX; i ++ ) {
@@ -22654,15 +22659,24 @@ void idPlayer::ReadPlayerStateFromSnapshot( const idBitMsgDelta &msg ) {
 	const bool acceptAmmo = IsType( jkxMultiplayerPlayer::GetClassType( ) )
 								? static_cast<jkxMultiplayerPlayer *>( this )->AcceptAmmoSnapshot( )
 								: gameLocal.time >= inventory.ammoPredictTime;
+	const bool			 siege		= acceptAmmo && jkx::SiegeJK3MP( );
+	const int			 blaster	= siege ? inventory.AmmoIndexForAmmoClass( "ammo_blaster" ) : -1;
+	const int			 rockets	= siege ? inventory.AmmoIndexForAmmoClass( "ammo_rocketlauncher" ) : -1;
+	jkx::siegeAmmoPair_t pair		= { };
 	for( i = 0; i < MAX_AMMO; i++ ) {
 		ammo = msg.ReadBits( ASYNC_PLAYER_INV_AMMO_BITS );
-		if ( acceptAmmo ) {
-			if ( ammo == ( 1 << ASYNC_PLAYER_INV_AMMO_BITS ) - 1 ) {
-				inventory.ammo[ i ] = -1;
-			} else {
-				inventory.ammo[ i ] = ammo;
-			}
+		if ( i == blaster ) {
+			pair.large = ammo;
+		} else if ( i == rockets ) {
+			pair.secondary = ammo;
+		} else if ( acceptAmmo ) {
+			inventory.ammo[ i ] = ammo == ( 1 << ASYNC_PLAYER_INV_AMMO_BITS ) - 1 ? -1 : ammo;
 		}
+	}
+	if ( siege ) {
+		pair					  = jkx::UnpackSiegeAmmo( pair.large, pair.secondary );
+		inventory.ammo[ blaster ] = pair.large;
+		inventory.ammo[ rockets ] = pair.secondary;
 	}
 
 	// openQ4 MP-22: Quake 4 1.4.2 sent the end times of its sixteen powerups

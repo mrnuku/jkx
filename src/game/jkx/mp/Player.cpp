@@ -129,10 +129,13 @@ static idCVar d_rejectFirstInput(
 #include "../jk3mp/ForceLoadout.inl"
 #include "../jk3mp/SaberLoadout.inl"
 #include "../jk3mp/SiegeLoadout.inl"
+#include "../jk3mp/SiegeAmmo.h"
 
 // Q4 already transmits the blaster and rocket inventory slots.
 static const char *const reserves[] = { "ammo_powercell", "ammo_metal_bolts", "ammo_thermal", "ammo_tripmine",
 										"ammo_detpack" };
+static constexpr int	 reserveCount = sizeof( reserves ) / sizeof( reserves[ 0 ] );
+static_assert( reserveCount == 5 );
 
 static const idEventDef EV_FallingToDeath( "<fallingToDeath>", NULL );
 
@@ -1254,8 +1257,22 @@ void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 	msg.WriteLong( gameLocal.time );
 	// A repeated command advances the server clock without acknowledging new fire input.
 	msg.WriteLong( gameLocal.time - usercmd.duplicateCount * common->GetUserCmdMSec( ) );
-	for ( const char *key : reserves ) {
-		msg.WriteBits( spawnArgs.GetInt( key ), 9 );
+	int amounts[ reserveCount ];
+	for ( int i = 0; i < reserveCount; ++i ) {
+		amounts[ i ] = spawnArgs.GetInt( reserves[ i ] );
+	}
+	if ( jkx::SiegeJK3MP( ) ) {
+		// The two double-capacity pools can reach 600. Keep the five original
+		// nine-bit fields in order by pairing cells with thermals and bolts
+		// with mines. Detpacks have their own unmodified field.
+		for ( int i = 0; i < 2; ++i ) {
+			const jkx::siegeAmmoPair_t pair = jkx::PackSiegeAmmo( amounts[ i ], amounts[ i + 2 ] );
+			amounts[ i ]					= pair.large;
+			amounts[ i + 2 ]				= pair.secondary;
+		}
+	}
+	for ( int amount : amounts ) {
+		msg.WriteBits( amount, 9 );
 	}
 	msg.WriteBits( GetCurrentWeapon( ) + 1, 6 );
 	msg.WriteLong( weapon ? weapon->GetNextAttackTime( ) : 0 );
@@ -1397,10 +1414,20 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		bladeImpulseSequence	  = 0;
 		loggedSaberStyle		  = 0;
 	}
-	for ( const char *key : reserves ) {
-		const int amount = msg.ReadBits( 9 );
-		if ( AcceptAmmoSnapshot( ) ) {
-			spawnArgs.SetInt( key, amount );
+	int amounts[ reserveCount ];
+	for ( int &amount : amounts ) {
+		amount = msg.ReadBits( 9 );
+	}
+	if ( AcceptAmmoSnapshot( ) ) {
+		if ( jkx::SiegeJK3MP( ) ) {
+			for ( int i = 0; i < 2; ++i ) {
+				const jkx::siegeAmmoPair_t pair = jkx::UnpackSiegeAmmo( amounts[ i ], amounts[ i + 2 ] );
+				amounts[ i ]					= pair.large;
+				amounts[ i + 2 ]				= pair.secondary;
+			}
+		}
+		for ( int i = 0; i < reserveCount; ++i ) {
+			spawnArgs.SetInt( reserves[ i ], amounts[ i ] );
 		}
 	}
 	const int slot	   = msg.ReadBits( 6 ) - 1;
