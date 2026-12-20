@@ -1873,6 +1873,48 @@ static bool WriteNavigationPoints( mapWriter_t &out, const mapSettings_t &settin
 	return true;
 }
 
+static bool WriteTargetMusic( mapWriter_t &out, const mapSettings_t &settings, int i ) {
+	const entityView_t &entities = *settings.entities;
+	for ( int j = 0; j < settings.scriptRunnerCount; ++j ) {
+		const mapScriptRunner_t &runner = settings.scriptRunners[ j ];
+		if ( runner.sourceEntity == i && runner.cinematicMusic ) {
+			return true;
+		}
+	}
+	for ( int j = 0; settings.volumeCues && j < settings.volumeCues->Num( ); ++j ) {
+		const mapVolumeCue_t &cue = ( *settings.volumeCues )[ j ];
+		if ( cue.sourceEntity != i ) {
+			continue;
+		}
+		float origin[ 3 ] = { };
+		bool  found;
+		int	  flags;
+		if ( !entities.Vector( i, "origin", origin, found ) || !ShooterFlags( entities, i, flags ) ) {
+			return false;
+		}
+		out.Text( "{\n\"classname\" \"cinematic_music\"\n\"name\" \"q3_music_" );
+		out.Integer( i );
+		out.Text( "\"\n\"q3_source_entity\" \"" );
+		out.Integer( i );
+		out.Text( "\"\n\"source_classname\" \"target_play_music\"\n\"s_shader\" \"" );
+		out.Text( cue.shader );
+		out.Text( "\"\n" );
+		if ( !idStr::Icmp( cue.key, "music_dynamic" ) ) {
+			out.Text( "\"music_dynamic\" \"1\"\n" );
+		}
+		out.VectorKey( "origin", origin );
+		if ( !WriteTargetString( out, entities, i, "targetname", "source_targetname" ) ||
+			 !WriteTargetString( out, entities, i, "script_targetname", "source_script_targetname" ) ||
+			 !WriteTargetString( out, entities, i, "music", "music" ) || !WriteWorldUseCallback( out, settings, i ) ||
+			 ( !settings.multiplayerArena && !out.SkillExclusions( flags >> 8 ) ) ) {
+			return false;
+		}
+		out.Text( "}\n" );
+		break;
+	}
+	return true;
+}
+
 static bool WriteSpeaker( mapWriter_t &out, const mapSettings_t &settings, int i ) {
 	const entityView_t &entities = *settings.entities;
 	for ( int j = 0; j < settings.scriptRunnerCount; ++j ) {
@@ -1971,6 +2013,13 @@ static bool WriteWorldTargets( const bspView_t &bsp, mapWriter_t &out, const map
 	}
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const entityString_t *target = entities.Find( i, "classname" );
+		if ( target && ( !settings.multiplayerArena || settings.academyScene ) &&
+			 entities.Equal( *target, "target_play_music" ) ) {
+			if ( !WriteTargetMusic( out, settings, i ) ) {
+				return false;
+			}
+			continue;
+		}
 		if ( target && entities.Equal( *target, "target_speaker" ) ) {
 			if ( !WriteSpeaker( out, settings, i ) ) {
 				return false;

@@ -64,10 +64,63 @@ static bool ExportSpeakerNoise( const entityView_t &entities, int i, assetSet_t 
 	return true;
 }
 
+static bool TargetScoreMember( assetSet_t &assets, const char *profile, idStr &member, uint64_t &work );
+
+static bool ExportTargetMusic( const entityView_t &entities, int i, assetSet_t &assets, const idStr &root,
+							   idDict &published, idStr &sounds, idList<mapVolumeCue_t> &cues, uint64_t &work,
+							   uint64_t &output, idList<idStr> &owned ) {
+	char music[ 512 ];
+	if ( !RunnerText( entities, i, "music", music, sizeof( music ) ) ) {
+		return false;
+	}
+	idStr track = music;
+	track.BackSlashesToSlashes( );
+	track.ToLower( );
+	const bool	dynamic = track.Icmpn( "music/", 6 ) != 0;
+	const idStr key		= "score:" + track;
+	if ( !published.FindKey( key ) ) {
+		idStr member = track;
+		if ( dynamic && !TargetScoreMember( assets, music, member, work ) ) {
+			common->Warning( "jkxQ3Convert: unresolved music profile '%s' at %d", music, i );
+			return true;
+		}
+		char path[ 512 ];
+		if ( !archiveView_t::Normalize( member, path ) || idStr::Cmpn( path, "music/", 6 ) ) {
+			return false;
+		}
+		member = path;
+		member.StripFileExtension( );
+		assetReference_t source;
+		if ( !assets.Find( member + ".mp3", source ) && !assets.Find( member + ".wav", source ) ) {
+			common->Warning( "jkxQ3Convert: missing target music '%s' at %d", music, i );
+			return true;
+		}
+		const idStr shader = "sound/" + root + va( "music_%d", published.GetNumKeyVals( ) );
+		const idStr sample = shader + ".wav";
+		if ( !ExportResolvedSound( assets, source, sample, 16u * 1024u * 1024u, &output, &work ) ) {
+			return false;
+		}
+		owned.Append( sample );
+		sounds += shader + "\n{\nglobal\nlooping\nnoRandomStart\nsoundClass 3\n" + sample + "\n}\n";
+		published.Set( key, shader );
+	}
+	mapVolumeCue_t cue	  = { };
+	const char	  *shader = published.GetString( key );
+	if ( cues.Num( ) >= 16384 || strlen( shader ) >= sizeof( cue.shader ) ) {
+		return false;
+	}
+	cue.sourceEntity = i;
+	cue.key			 = dynamic ? "music_dynamic" : "s_shader";
+	idStr::Copynz( cue.shader, shader, sizeof( cue.shader ) );
+	cues.Append( cue );
+	return true;
+}
+
 // Bind only real samples present in the selected title. Both retail SP
 // defaults name sound/world/electro, which neither game's archives ship.
 static bool ExportVolumeSounds( const entityView_t &entities, assetSet_t &assets, const char *stem, bool mp,
-								idList<mapVolumeCue_t> &cues, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+								idList<mapVolumeCue_t> &cues, const idList<mapScriptRunner_t> &runners, uint64_t &work,
+								uint64_t &output, idList<idStr> &owned ) {
 	const bool	academy = outputNamespace.academy;
 	const idStr root	= idStr( outputNamespace.assets ) + "/" + stem + "_trigger_";
 	idDict		published;
@@ -75,6 +128,24 @@ static bool ExportVolumeSounds( const entityView_t &entities, assetSet_t &assets
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const entityString_t *type = entities.Find( i, "classname" );
 		if ( !type ) {
+			continue;
+		}
+		if ( entities.Equal( *type, "target_play_music" ) || entities.Equal( *type, "target_speaker" ) ) {
+			bool bound = false;
+			for ( int j = 0; j < runners.Num( ); ++j ) {
+				if ( runners[ j ].sourceEntity == i && runners[ j ].cockpitSound[ 0 ] ) {
+					bound = true;
+					break;
+				}
+			}
+			if ( bound ) {
+				continue;
+			}
+		}
+		if ( ( !mp || academy ) && entities.Equal( *type, "target_play_music" ) ) {
+			if ( !ExportTargetMusic( entities, i, assets, root, published, sounds, cues, work, output, owned ) ) {
+				return false;
+			}
 			continue;
 		}
 		if ( entities.Equal( *type, "target_speaker" ) ) {

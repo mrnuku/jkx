@@ -3493,3 +3493,17 @@ Raven 85f5846 and d71d53e8 g_target and cg_ents register target_speaker in all f
 The installed BSP inventory has 506 direct noise speakers and 1,073 sound sets, including two sets that also carry noise. ExportSpeakerNoise resolves wave and MP3 samples, normalizes path separators and publishes numbered samples atomically to the map. WriteSpeaker skips existing Kejim cinematic receivers. jkxSpeaker owns direct loops, activation and client repeat timing. The ambient set mixer still needs full set coverage. MP actor-relative star aliases and Academy MP use-script imports remain partial. No numbered or star sample occurred in this inventory.
 
 SpeakerTest checks branch order and repeat deadlines. Q3VolumeTest checks direct and numbered bindings beside an ambient set. Live PVS re-entry and restored loops remain for W9.
+
+### W8 music targets
+
+Raven 85f5846 and d71d53e8 g_target and OpenJK activate BSET_USE before writing CS_MUSIC. Repeated configstrings produce no second music change. JK2MP lacks this receiver. The installed BSPs have twenty Outcast and four Academy music targets. The latter switch between kor_lite and kor_dark. No arena example was found.
+
+WriteTargetMusic preserves the selection and shader. TargetScoreMember follows authored levelmusic aliases such as doom_shields to artus_detention in ext_data/dms.dat. Existing cinematic runners retain their own exported audio. jkxCinematicMusic now handles both SP variants and Academy MP. A complete staged score profile owns dynamic transitions. Where only the explore sample is available, action and boss transitions still require profile conversion. Explicit two-track playlists and Academy MP use-script imports remain open. Reliable activation uses the map entity and late joins require the original receiver to remain alive.
+
+Q3VolumeTest checks profile binding and JK2MP exclusion. MusicTargetTest checks variant selection and repeated requests. W9 needs a live cue restart and an Academy MP join after activation.
+
+### W8 audio and shake fixture results
+
+The incremental LLVM 23.1.7 Release build linked jkx-game_x64.dll with SHA-256 24136BB83DBF5802873822FCA68E07C5FF41A41996050BAE50D7FA1BC8DAA3F4. The builddir direct-run copy matched. This batch did not replace the interactive installation.
+
+Native RBSP conversion, JK2CombatPolicyTest, saber sweep, 12 archive checks, materials and MP client options passed. The map fixture supplies cue bindings and checks emitted keys across all four variants. It does not decode retail audio. All fourteen distinct direct music paths resolve in the Outcast archives. The changed ExportMapEquipment and ExportVolumeSounds signatures pass existing runner ownership to avoid exporting duplicate cinematic audio. The turret and hazard paths retain their existing decisions. StartMapScore delegates to StartProfile and keeps the existing campaign gate. W9 retains live audio and network qualification.

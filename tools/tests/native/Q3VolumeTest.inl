@@ -33,7 +33,8 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		"{ classname target_screenshake targetname quake intensity 1.5 duration 413 globalshake 0 }\n"
 		"{ classname target_speaker noise sound/test.wav targetname birds wait 8 random 10 spawnflags 2 }\n"
 		"{ classname target_speaker soundSet birds }\n"
-		"{ classname target_speaker sounds 2 paintarget sound/call%d.wav }\n";
+		"{ classname target_speaker sounds 2 paintarget sound/call%d.wav }\n"
+		"{ classname target_play_music music kor_lite targetname music1 }\n";
 	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
 	idList<unsigned char> bytes = fixture.Build( );
 	bspView_t			  bsp;
@@ -66,6 +67,8 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		}
 		const mapVolumeCue_t noise = { 28, "snd_noise", "sound/test" };
 		cues.Append( noise );
+		const mapVolumeCue_t profile = { 31, "music_dynamic", "sound/score" };
+		cues.Append( profile );
 		if ( !mp ) {
 			const mapVolumeCue_t one = { 30, "snd_noise", "sound/call1" };
 			const mapVolumeCue_t two = { 30, "snd_noise", "sound/call2" };
@@ -78,6 +81,12 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		Check( WriteCollisionMap( bsp, 0, output, settings, report ), "map volume conversion failed" );
 		output.bytes.Append( 0 );
 		const char *map		  = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+		const char *music	  = strstr( map, "\"name\" \"q3_music_31\"" );
+		Check(
+			( music != NULL ) == ( !mp || academy ) &&
+				( !music || ( strstr( music, "\"music_dynamic\" \"1\"" ) && strstr( music, "\"music\" \"kor_lite\"" ) &&
+							  strstr( music, "\"s_shader\" \"sound/score\"" ) ) ),
+			"music profile variant binding" );
 		const char *speaker	  = strstr( map, "\"name\" \"q3_noise_28\"" );
 		Check( speaker && strstr( speaker, "\"snd_noise\" \"sound/test\"" ) &&
 				   strstr( speaker, "\"source_targetname\" \"birds\"" ) && strstr( speaker, "\"random\" \"10\"" ) &&
