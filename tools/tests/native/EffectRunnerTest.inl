@@ -1,6 +1,9 @@
 #include "src/game/jkx/mp/entity/EffectPresentation.h"
 
 namespace {
+static_assert( jkx::EffectTraceDistance( false ) == 65536.0f - ( -65536.0f ) );
+static_assert( jkx::EffectTraceDistance( true ) == 16384.0f );
+
 // Default upward runners have opposite up axes in SP and MP even
 // though both start with the same forward direction.
 static_assert( jkx::EffectSide( 0, 0, 1, false ).x == 1 );
