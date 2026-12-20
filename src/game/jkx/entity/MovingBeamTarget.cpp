@@ -1,15 +1,18 @@
 #include "../../Game_local.h"
 #include "../../ai/AI.h"
 #include "MovingBeamTarget.h"
+#include "TrainPolicy.h"
+
+static const idEventDef EV_BeamBeginMoving( "<jkxBeamBeginMoving>", NULL );
 
 CLASS_DECLARATION( idEntity, jkxMovingBeamTarget )
 EVENT( EV_PostSpawn, jkxMovingBeamTarget::Event_Start )
+EVENT( EV_BeamBeginMoving, jkxMovingBeamTarget::Event_BeginMoving )
 EVENT( EV_Activate, jkxMovingBeamTarget::Event_Activate )
 END_CLASS
 
 void jkxMovingBeamTarget::Spawn( ) {
-	if ( gameLocal.isMultiplayer || gameLocal.world == NULL || gameLocal.gameTitle != jkx::GAME_JK2 ||
-		 !ValidatePath( ) ) {
+	if ( jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::TITLE_UNSET || !ValidatePath( ) ) {
 		gameLocal.Warning( "JKX_BEAM_TRAIN_INVALID on '%s'", GetName( ) );
 		PostEventMS( &EV_Remove, 0 );
 		return;
@@ -51,11 +54,11 @@ idVec3 jkxMovingBeamTarget::CornerOrigin( int corner ) const {
 
 int jkxMovingBeamTarget::CornerDuration( int from, int to ) const {
 	const float speed = spawnArgs.GetFloat( va( "train_speed_%d", from ) );
-	if ( !( speed >= 1.0f && speed <= 4096.0f ) ) {
+	if ( !( speed >= -4096.0f && speed <= 4096.0f ) ) {
 		return 0;
 	}
-	const float milliseconds = ( CornerOrigin( to ) - CornerOrigin( from ) ).Length( ) * 1000.0f / speed;
-	return milliseconds >= 1.0f && milliseconds <= 600000.0f ? int( milliseconds ) : 0;
+	return jkx::TrainDuration( ( CornerOrigin( to ) - CornerOrigin( from ) ).Length( ), spawnArgs.GetFloat( "speed" ),
+							   speed );
 }
 
 bool jkxMovingBeamTarget::ValidatePath( ) const {
@@ -98,7 +101,7 @@ void jkxMovingBeamTarget::BeginLeg( ) {
 	const int from = nextCorner;
 	const int to   = FollowingCorner( from );
 	if ( to < 0 ) {
-		if ( gameLocal.time - legStart >= legDuration ) {
+		if ( legDuration > 0 && gameLocal.time - legStart >= legDuration ) {
 			legDuration = 0;
 			BecomeInactive( TH_THINK );
 		}
@@ -114,12 +117,28 @@ void jkxMovingBeamTarget::BeginLeg( ) {
 		}
 		dispatching = false;
 	}
+	CancelEvents( &EV_BeamBeginMoving );
 	legFrom		= CornerOrigin( from );
 	legTo		= CornerOrigin( to );
-	legStart	= gameLocal.time;
 	legDuration = CornerDuration( from, to );
 	nextCorner	= to;
 	SetOrigin( legFrom );
+	const int delay = SEC2MS( spawnArgs.GetFloat( va( "train_wait_%d", from ) ) );
+	if ( delay ) {
+		// The saved duration is negative only while the native wake event owns the next departure.
+		legDuration = -legDuration;
+		BecomeInactive( TH_THINK );
+		PostEventMS( &EV_BeamBeginMoving, Max( 0, delay ) );
+	} else {
+		Event_BeginMoving( );
+	}
+}
+
+void jkxMovingBeamTarget::Event_BeginMoving( ) {
+	legStart	= gameLocal.time;
+	legDuration = idMath::Abs( legDuration );
+	gameLocal.DPrintf( "JKX_BEAM_LEG name=%s next=%d duration=%d time=%d\n", GetName( ), nextCorner, legDuration,
+					   legStart );
 	BecomeActive( TH_THINK );
 }
 

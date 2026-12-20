@@ -12,6 +12,7 @@ public:
 
 private:
 	void Event_Start( );
+	void Event_BeginMoving( );
 	void Event_Activate( idEntity *activator );
 	void BeginLeg( );
 	bool ValidatePath( ) const;

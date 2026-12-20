@@ -2,6 +2,7 @@
 #include "AccuracyTest.inl"
 #include "HullClearanceTest.inl"
 #include "BodyQueueTest.inl"
+#include "TrainTest.inl"
 #include "src/game/jkx/jk3sp/entity/ModelThrow.h"
 #include "src/game/jkx/sp/entity/ObjectImpact.h"
 
