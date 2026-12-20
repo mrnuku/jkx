@@ -44,7 +44,7 @@ static void TestMapTurrets( ) {
 				   ( strstr( text, "effects/jk3/fixture_turbo_flash.fx" ) != NULL ) == academy,
 			   "wrong turret model or projectile selection" );
 		if ( mp ) {
-			Check( strstr( text, "\"classname\" \"arena_turret_head\"" ) &&
+			Check( !strstr( text, "fixture_turbo_fire" ) && strstr( text, "\"classname\" \"arena_turret_head\"" ) &&
 					   strstr( text, "\"turret_base\" \"q3_arena_turret_1\"" ) &&
 					   strstr( text, "\"origin\" \"32 16 152\"" ) &&
 					   strstr( text, "fixture_turret_hoth_top_new.lwo" ) &&
@@ -52,6 +52,9 @@ static void TestMapTurrets( ) {
 					   strstr( text, "\"teamnodmg\" \"1\"" ) && !strstr( text, "fixture_turret_ns" ),
 				   "multipart Hoth turret or MP G2 routing failed" );
 		} else {
+			Check( !academy || strstr( text, "\"snd_fire\" \"sound/jk3/fixture_turbo_fire\"\n"
+											 "\"snd_shutdown\" \"sound/jk3/fixture_turret_shutdown\"" ),
+				   "scripted campaign turbo shutdown or fire cue missing" );
 			Check( strstr( text, "\"name\" \"q3_ceiling_turret_1\"" ) && strstr( text, "\"origin\" \"32 16 24\"" ) &&
 					   strstr( text, "\"not_easy\" \"1\"" ) && strstr( text, "\"turret_protected_team\" \"0\"" ) &&
 					   strstr( text, "\"turret_protected_team\" \"-1\"" ) &&
