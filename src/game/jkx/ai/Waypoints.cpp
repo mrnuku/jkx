@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../OutcastRandom.h"
 #include "Waypoints.h"
+#include "../jk2sp/ai/WaypointRanks.h"
 #include "../movement/HullClearance.inl"
 
 namespace jk2 {
@@ -17,6 +18,7 @@ idList<int>		   edges;
 idList<int>		   costs;
 idList<int>		   ranks;
 bool			   checked;
+bool			   rawPending;
 
 bool ReadGraph( ) {
 	idStr path = gameLocal.GetMapName( );
@@ -25,7 +27,7 @@ bool ReadGraph( ) {
 	char		magic[ 4 ];
 	int			count = 0;
 	if ( static_cast<idFile *>( file ) == NULL || file->Read( magic, 4 ) != 4 || memcmp( magic, "WPG2", 4 ) ||
-		 file->ReadInt( count ) != 4 || count < 0 || count > 4096 || file->Length( ) > ( 64 << 20 ) ) {
+		 file->ReadInt( count ) != 4 || count <= 0 || count > 4096 || file->Length( ) > ( 64 << 20 ) ) {
 		return false;
 	}
 	if ( count * count > ( file->Length( ) - file->Tell( ) ) / 4 ) {
@@ -72,16 +74,97 @@ bool ReadGraph( ) {
 	return file->Tell( ) == file->Length( );
 }
 
-bool Valid( int node ) {
+bool HasWaypointGraph( ) {
 	if ( !checked ) {
 		checked = true;
-		if ( !ReadGraph( ) ) {
+		rawPending = !ReadGraph( );
+		if ( rawPending ) {
 			nodes.Clear( );
 			edges.Clear( );
 			costs.Clear( );
 			ranks.Clear( );
-			gameLocal.Warning( "Could not read Outcast waypoint graph for %s", gameLocal.GetMapName( ) );
 		}
+	}
+	return !rawPending && nodes.Num( ) > 0;
+}
+
+static void CalculatePaths( ) {
+	// Rebuild from the accepted, saved markers after all entities spawn.
+	// Preserve spawn order for NAV_GetStoredWaypoint's first name match.
+	idStaticList<idEntity *, jkx::MAX_STORED_WAYPOINTS> markers;
+	for ( idEntity *marker = gameLocal.spawnedEntities.Next( ); marker; marker = marker->spawnNode.Next( ) ) {
+		const idDict &args = marker->spawnArgs;
+		if ( marker->GetGameTitle( ) != jkx::GAME_JK2 || !args.FindKey( "waypoint_radius" ) ) {
+			continue;
+		}
+		const char *type = args.GetString( "source_class" );
+		if ( idStr::Icmp( type, "waypoint" ) && idStr::Icmp( type, "waypoint_small" ) ) {
+			continue;
+		}
+		if ( markers.Num( ) == jkx::MAX_STORED_WAYPOINTS ) {
+			gameLocal.Error( "Too many Outcast waypoints (limit %d)", jkx::MAX_STORED_WAYPOINTS );
+			return;
+		}
+		markers.Append( marker );
+	}
+	if ( markers.Num( ) == 0 ) {
+		return;
+	}
+	idList<idList<int>> links;
+	links.SetNum( markers.Num( ) );
+	nodes.SetNum( markers.Num( ) );
+	const char *const keys[] = { "source_target", "source_target2", "source_target3", "source_target4" };
+	for ( int i = 0; i < markers.Num( ); ++i ) {
+		const idDict &args = markers[ i ]->spawnArgs;
+		nodes[ i ].feet	   = markers[ i ]->GetPhysics( )->GetOrigin( );
+		nodes[ i ].feet.z -= 24.0f;
+		nodes[ i ].radius = args.GetInt( "waypoint_radius" );
+		for ( const char *key : keys ) {
+			const char *target = args.GetString( key );
+			if ( !target[ 0 ] ) {
+				continue;
+			}
+			for ( int j = 0; j < markers.Num( ); ++j ) {
+				if ( !idStr::Icmp( target, markers[ j ]->spawnArgs.GetString( "waypoint_name" ) ) ) {
+					// HardConnect keeps blocked edges too. Q4 handles live
+					// doors and removable obstacles during actual movement.
+					links[ i ].AddUnique( j );
+					links[ j ].AddUnique( i );
+					break;
+				}
+			}
+		}
+	}
+	for ( int i = 0; i < nodes.Num( ); ++i ) {
+		waypoint_t &node = nodes[ i ];
+		node.first		 = edges.Num( );
+		node.count		 = links[ i ].Num( );
+		for ( int j = 0; j < node.count; ++j ) {
+			const int	target = links[ i ][ j ];
+			const float distance =
+				( markers[ i ]->GetPhysics( )->GetOrigin( ) - markers[ target ]->GetPhysics( )->GetOrigin( ) )
+					.Length( );
+			const int maxDistance = idMath::INT_MAX / jkx::MAX_STORED_WAYPOINTS;
+			if ( !( distance <= float( maxDistance ) ) ) {
+				gameLocal.Error( "Invalid Outcast waypoint distance from %d to %d", i, target );
+				return;
+			}
+			edges.Append( target );
+			costs.Append( int( distance ) );
+		}
+	}
+	ranks.SetNum( nodes.Num( ) * nodes.Num( ) );
+	for ( int i = 0; i < nodes.Num( ); ++i ) {
+		jkx::CalculatePathJK2( i, nodes.Num( ), nodes.Ptr( ), edges.Ptr( ), costs.Ptr( ),
+							   ranks.Ptr( ) + i * nodes.Num( ) );
+	}
+}
+
+bool Valid( int node ) {
+	if ( !HasWaypointGraph( ) && rawPending && !gameLocal.isMultiplayer &&
+		 gameLocal.GameState( ) == GAMESTATE_ACTIVE ) {
+		rawPending = false;
+		CalculatePaths( );
 	}
 	return node >= 0 && node < nodes.Num( );
 }
@@ -109,6 +192,7 @@ void ClearWaypoints( ) {
 	costs.Clear( );
 	ranks.Clear( );
 	checked = false;
+	rawPending = false;
 }
 
 bool WaypointPosition( int index, idVec3 &feet ) {
@@ -272,7 +356,7 @@ void SpawnWaypoint( idEntity &marker, gameVariant_t variant, bool smallPoint ) {
 	idDict	   &args = marker.spawnArgs;
 	const idStr name = args.GetString( "source_targetname" );
 	args.Delete( "source_targetname" );
-	if ( variant == gameVariant_t::JK2SP && jk2::Valid( 0 ) ) {
+	if ( variant == gameVariant_t::JK2SP && jk2::HasWaypointGraph( ) ) {
 		// Outcast skips raw points when the authored graph was loaded.
 		marker.PostEventMS( &EV_Remove, 0 );
 		return;
