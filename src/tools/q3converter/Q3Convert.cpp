@@ -5,6 +5,7 @@
 #include "Q3Md3.h"
 #include "Q3Map.h"
 #include "Q3Rack.h"
+#include "Q3GametypeItem.h"
 #include "Q3ArsenalPickups.h"
 #include "Q3Proc.h"
 #include "Q3Lights.h"
@@ -12471,8 +12472,19 @@ static bool ExportArenaItems( const bspView_t &bsp, const char *base, idStr &out
 		if ( !type ) {
 			continue;
 		}
+		const char *flagClass = NULL;
+		if ( outputNamespace.academy && entities.Equal( *type, "gametype_item" ) ) {
+			if ( !GametypeItemCTF( entities, i ) ) {
+				continue;
+			}
+			flagClass = GametypeItem( entities, i, "" );
+			if ( !flagClass ) {
+				continue;
+			}
+		}
 		for ( const pickup_t &item : pickups ) {
-			if ( ( item.flag && !outputNamespace.academy ) || !entities.Equal( *type, item.name ) ) {
+			if ( ( item.flag && !outputNamespace.academy ) ||
+				 ( flagClass ? idStr::Icmp( flagClass, item.name ) != 0 : !entities.Equal( *type, item.name ) ) ) {
 				continue;
 			}
 			float origin[ 3 ];

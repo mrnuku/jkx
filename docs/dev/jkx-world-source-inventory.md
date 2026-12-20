@@ -3515,3 +3515,9 @@ Both 85f5846 and d71d53e8 g_target.cpp write the authored nonzero level total at
 ReadCampaignSecret serves both SP imports. jkxSecret takes over the JKX branch of rvTarget_SecretArea and retains the native player inventory increment and serialization. World spawn arguments persist the authored total. Academy carries both values into a clearstats 0 destination such as academy3 or academy5. Its summary reads the live tally and uses SECRETAREAS_OF from all four retail string tables. The localized secret line is centered on the quarter-screen mark.
 
 SecretTest and Q3VolumeTest cover total replacement, zero, exclusions, clearstats, MP isolation and sound keys. W9 should activate a Kejim secret, restore the save and compare the two Academy travel policies.
+
+### W8 arena flag aliases
+
+Only d71d53e8 codemp/game/g_spawn.c registers SP_gametype_item. Classname matching is exact in G_CallSpawn. The archived release disables misc_bsp, so the level filter is empty for ordinary maps. The entity teamfilter is read but ignored. Lowercase red_flag takes precedence over blue_flag anywhere in the target name. A level filter, when supplied, overrides the color for any lowercase flag substring. OpenJK enables misc_bsp in its initial lineage and later b319c52fd changes the classname comparison to case-insensitive.
+
+ExportArenaItems uses the selected flag model and native flag class without retaining the alias as an activation gate. The fixture checks CTF exclusions, uppercase names, missing targets, substring priority and the level override separately. None of the 57 Academy and 45 Outcast BSPs has gametype_item. The five Academy CTF maps use direct flag pairs. Live alias coverage requires an authored entity. Sub-BSP loading and CTY remain distinct dependencies.
