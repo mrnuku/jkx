@@ -15169,6 +15169,9 @@ void idPlayer::Think( void ) {
 			TouchTriggers( &idTrigger_Multi::GetClassType() );
 			if ( gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET ) {
 				TouchTriggers( &jkxTeleporter::GetClassType( ) );
+				// Raven G_TouchTriggers also admits automatic door volumes.
+				// The solid door is a different contact from its trigger.
+				TouchTriggers( &idDoor::GetClassType( ) );
 			}
 		}
 

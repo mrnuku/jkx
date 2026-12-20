@@ -2270,15 +2270,14 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 [Classify traversable doors](#scope-world-door-passability)
 
 - **JK2SP, JK3SP** · implemented · `world.door-passability.sp.owner1` · `src/game/jkx/sp/Door.h:EntIsUnlockedDoor`. Roll clearance resolves the mover master, filters active named triggers and rejects locked, no-touch, use-only or Force-only doors. Academy permits the trigger_once path. See a4146a08c.
-- **JK3MP** · missing. codemp g_nav inspects a door blocker and follows its master. The EntIsUnlockedDoor helper belongs to campaign callers. MP IsRouteLift from 27cd66d3c checks two marked lift stops and swept bounds, without querying whether a named door has an active unlock trigger.
+- **JK3MP** · blocked by MP NPC navigation. See [W8 arena door contacts](#w8-arena-door-contacts).
 
 ### Implementation world-door-touch
 
 [Filter touches before opening a door](#scope-world-door-touch)
 
 - **JK2SP, JK3SP** · partial · `world.door-touch.sp.owner1` · `src/game/Mover.cpp:idDoor::Event_Touch`. Enabled door triggers reject locked, no-touch and opening states before use. Verify activator and team filters separately from locked-sound contact.
-- **JK2MP** · missing. idDoor::Event_Touch is a possible native receiver only after spawning a door and its trigger. Outcast MP does not run jk2-runners or ReadAcademyScenery. Its arena writer supplies neither touch region nor the source door eligibility fields.
-- **JK3MP** · partial · `world.door-touch.mp.owner2` · `src/game/Mover.cpp:idDoor::Event_Touch`. Enabled door triggers reject locked, no-touch and opening states before use. Verify activator and team filters separately from locked-sound contact.
+- **JK2MP, JK3MP** · Both MP variants filter the trigger clip and opening state. Academy checks vehicles, drivers and team access in `world.door-touch.mp.w3`. [Evidence](#w8-arena-door-contacts).
 
 ### Implementation world-door-trigger
 
@@ -2298,7 +2297,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Activate an authored escape target](#scope-world-escape-trigger)
 
-- **JK3MP** · missing. SiegeTarget handles objectives and relay targets without a target_escapetrig entry. Escape activation therefore cannot complete via that class.
+- **JK3MP** · blocked by the MP single-player game type. [Arena omission and requirements](#w8-arena-door-contacts).
 
 ### Implementation world-eweb-use
 
@@ -2652,8 +2651,7 @@ Additional variants reviewed against `2909bd671`
 
 [Handle spectator contact with door triggers](#scope-world-spectator-door)
 
-- **JK2MP** · missing. EV_SpectatorTouch has an idDoor handler, but no Outcast MP source door is emitted to schedule Event_SpawnDoorTrigger. Spectator movement through plain brush geometry cannot invoke Touch_DoorTriggerSpectator.
-- **JK3MP** · partial · `world.spectator-door.mp.owner1` · `src/game/Mover.cpp:idDoor::Event_SpectatorTouch`. The spectator event moves a spectator across a closed door with a one-second debounce. Verify converted door availability and destination clearance for each arena.
+- **JK2MP, JK3MP** · Both MP variants dispatch automatic trigger overlaps through `world.spectator-door.mp.w3`. Academy also checks the destination hull and area. [Evidence](#w8-arena-door-contacts).
 
 ### Implementation world-spotlight
 
@@ -4106,3 +4104,13 @@ Archive inspection counted 25 markers across nine maps, including eleven complex
 Raven 85f5846 and d71d53e `Q3_Interface.cpp` return failure for an absent location. Their sequencers stop before the comparison on GET failure. OpenJK 260c59c2 retains this behavior and compares strings with `Q_stricmp`. The Q4 interpreter uses case-sensitive string equality. JKX now supplies a native match event with three possible results. Equality tests for 1, inequality for 0, and a failed lookup returns −1 so both tests fail. Existing generated scripts retain their prior getter until converted again.
 
 The effective retail archive scan found 15 Outcast and 13 Academy SET_LOCATION occurrences, all literal equality comparisons. The native fixtures cover missing and empty results, mixed case, mismatch, literal equality, inequality in both titles and rejection of ordering. The eight Academy model probes still link. This covers the registered read decision. Dynamic expressions and the separate location wait operation remain outside this result. No MP event consumer was added.
+
+### W8 arena door contacts
+
+Raven 85f5846 and d71d53e `G_TouchTriggers` admit door and teleporter volumes for spectators. The JKX spectator pass added in c73d162fb only included the teleporter after checking native triggers. The door handling in 2616baa68 could run on solid collision. Both MP variants now check the linked master volume and compare its clip ID before crossing. Opening and open doors are excluded. The pinned versions place a spectator ten units beyond the opposite edge and center the other axes. Academy additionally checks the full exit hull and world area. Later OpenJK offsets and view behavior differ.
+
+Academy `Touch_DoorTrigger` checks vehicles and mounted players before team permission. The native vehicle class and driver controller supply those inputs. The parent door's `vehopen` key permits the contact check to proceed. It does not grant a team bypass. None of the other variants uses that restriction. The archive scan found two such Hoth doors and 43 team-restricted doors across Hoth and Desert. MP vehicle spawning remains an external prerequisite for live mounted contact.
+
+Academy MP door passability requires the missing MP NPC navigator. Its named door query accepts active primary or secondary `trigger_multiple` even with PLAYERONLY and excludes `trigger_once`. The player bot trace policy tests proximity instead. Check NPC blocked edges on inactive, remote and shootable doors when that navigator is present. The MP escape target separately requires the match owner's GT_SINGLE_PLAYER path. Both Raven and OpenJK free it in all supported arena modes. Verify a timeout and no survivors before testing 100 survivor points and an additional 500 activator points in that mode. Neither missing producer earns credit.
+
+Release compilation passed. The focused checks cover solid versus trigger IDs, opening state, team permission, vehicle contact, emitted keys and arena escape omission. W9 must check spectator traversal, repeat contacts and blocked exits on an automatic door. Staged CTF1 only has named movers.
