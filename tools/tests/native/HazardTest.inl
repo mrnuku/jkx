@@ -1,6 +1,11 @@
 #include "../../../src/game/jkx/entity/Hazard.h"
 #include "../../../src/game/jkx/entity/LightningPolicy.h"
+#include "../../../src/game/jkx/mp/HazardVoice.h"
 
+static_assert( jkx::HurtSoundMP( false, 0, 5 ) );
+static_assert( !jkx::HurtSoundMP( true, 0, 5 ) );
+static_assert( !jkx::HurtSoundMP( false, 4, 5 ) );
+static_assert( !jkx::HurtSoundMP( false, 0, -1 ) );
 static_assert( jkx::HurtIntervalMP( 0, 5 ) == 100 );
 static_assert( jkx::HurtIntervalMP( 16, 5 ) == 1000 );
 static_assert( jkx::HurtIntervalMP( 16, -1 ) == 0 );
@@ -34,6 +39,35 @@ constexpr int CompareHurtKey( const char *a, const char *b ) {
 	}
 	return *a - *b;
 }
+
+struct hazardListener_t {
+	jkx::gameTitle_t title;
+	int				 health;
+	const char		*cue;
+
+	constexpr jkx::gameTitle_t GetGameTitle( ) const {
+		return title;
+	}
+
+	constexpr void StartSound( const char *key, int channel, int flags, bool broadcast, int * ) {
+		if ( broadcast && channel == 2 && flags == 4 ) {
+			cue = key;
+		}
+	}
+};
+
+constexpr const char *RemoteHazardVoice( jkx::gameTitle_t title, int remaining, bool falling ) {
+	hazardListener_t target = { title, remaining, "" };
+	jkx::HazardVoiceMP( target, 2, 4, falling );
+	return target.cue;
+}
+
+static_assert( CompareHurtKey( RemoteHazardVoice( jkx::GAME_JK3, 1, false ), "snd_choke" ) == 0 );
+static_assert( !*RemoteHazardVoice( jkx::GAME_JK3, 0, false ) );
+static_assert( !*RemoteHazardVoice( jkx::GAME_JK2, 20, false ) );
+static_assert( CompareHurtKey( RemoteHazardVoice( jkx::GAME_JK2, 20, true ), "snd_falling" ) == 0 );
+static_assert( CompareHurtKey( RemoteHazardVoice( jkx::GAME_JK3, 20, true ), "snd_falling" ) == 0 );
+static_assert( !*RemoteHazardVoice( jkx::GAME_JK3, -1, true ) );
 
 struct hurtLife_t {
 	bool falling;
