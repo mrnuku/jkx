@@ -7,6 +7,8 @@ namespace q3converter {
 struct mapRemap_t {
 	int	 sourceEntity;
 	char value[ 4001 ];
+	char source[ 64 ];
+	bool bound;
 };
 
 inline bool HasShaderRemap( const entityView_t &entities, int i ) {
@@ -35,6 +37,8 @@ inline bool BeginRemap( mapRemap_t &row, int sourceEntity, const char *oldName, 
 		return false;
 	}
 	row.sourceEntity = sourceEntity;
+	memcpy( row.source, oldName, strlen( oldName ) + 1 );
+	row.bound = false;
 	idStr::snPrintf( row.value, sizeof( row.value ), "%s %s %s", oldName, newName, destination );
 	return true;
 }
@@ -72,7 +76,25 @@ inline bool AddRemapAlias( mapRemap_t &row, const char *name ) {
 	}
 	*end++ = ' ';
 	memcpy( end, name, length + 1 );
+	row.bound = true;
 	return true;
+}
+
+// R_RemapShader addresses all variants of a shader. OpenJK's COM_StripExtension
+// uses the final suffix of the filename, preserving dots in a directory name.
+inline int RemapBaseLength( const char *path ) {
+	const char *dot	  = strrchr( path, '.' );
+	const char *slash = strrchr( path, '/' );
+	return dot && ( !slash || slash < dot ) ? int( dot - path ) : int( strlen( path ) );
+}
+
+inline bool SameRemapShader( const char *first, const char *second ) {
+	const int length = RemapBaseLength( first );
+	return length > 0 && length == RemapBaseLength( second ) && !idStr::Icmpn( first, second, length );
+}
+
+inline bool BindModelRemap( mapRemap_t &row, const char *authored, const char *native ) {
+	return !SameRemapShader( row.source, authored ) || AddRemapAlias( row, native );
 }
 }
 #endif

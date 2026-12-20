@@ -52,6 +52,9 @@ struct outputNamespace_t {
 	// A refresh can write into a staging stem while referencing the final light directory.
 	const char *lightStem = NULL;
 
+	// Only the scene's own model exports participate in its arena material table.
+	idList<mapRemap_t> *modelRemaps = NULL;
+
 	const char *LightStem( const char *output ) const {
 		return lightStem ? lightStem : output;
 	}
@@ -76,6 +79,10 @@ public:
 	explicit outputNamespaceScope_t( const char *name ) : previous( outputNamespace ) {
 		outputNamespace.assets = name;
 		outputNamespace.maps   = name;
+	}
+
+	explicit outputNamespaceScope_t( idList<mapRemap_t> &remaps ) : previous( outputNamespace ) {
+		outputNamespace.modelRemaps = &remaps;
 	}
 
 	~outputNamespaceScope_t( ) {
@@ -13292,6 +13299,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 								   remainingWork, remainingOutput, remainingImageWork, owned, generated );
 			keyStorage += uint64_t( remaps.NumAllocated( ) ) * sizeof( mapRemap_t );
 		}
+		const outputNamespaceScope_t modelScope( remaps );
 		for ( int i = 0; i < campaign.sounds.Num( ) && success; ++i ) {
 			const icarusSoundEntry_t &sound = campaign.sounds[ i ];
 			const uint64_t			  held	= assets.MemoryBytes( ) + library.MemoryBytes( ) + exportTableBudget +
@@ -13354,6 +13362,9 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				ExportPlacedModels( retailBase, stem, assets, campaign,
 									baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
 									remainingWork, remainingOutput, owned );
+		}
+		if ( success && isArena ) {
+			FinishArenaRemaps( remaps );
 		}
 		if ( success && emitSurfaces ) {
 			for ( int i = 0; i < shaderCount && success; ++i ) {
@@ -15400,6 +15411,13 @@ static bool BindStaticMd3Materials( assetSet_t &assets, const idList<surfaceMesh
 		}
 		materials[ surface ] = names[ surface ].c_str( );
 	}
+	if ( outputNamespace.modelRemaps && outputNamespace.modelRemaps->Num( ) ) {
+		for ( int surface = 0; surface < materials.Num( ); ++surface ) {
+			if ( !RecordModelRemaps( sourceNames[ surface ], materials[ surface ], work ) ) {
+				return false;
+			}
+		}
+	}
 	return true;
 }
 
@@ -16058,6 +16076,27 @@ static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, co
 			return false;
 		}
 		materials[ i ] = native[ i ].c_str( );
+	}
+	if ( outputNamespace.modelRemaps && outputNamespace.modelRemaps->Num( ) ) {
+		for ( int i = 0; i < materials.Num( ); ++i ) {
+			if ( !materials[ i ] ) {
+				continue;
+			}
+			// The chair's active material is a conversion-time substitution. Both
+			// the original skin and the resolved name address the visible surface.
+			glmSurface_t surface;
+			char		 normalized[ 512 ];
+			if ( !mesh.ReadSurface( i, surface ) ) {
+				return false;
+			}
+			const char *shader = RavenSurfaceShader( surface, skin );
+			if ( !shader || !archiveView_t::Normalize( shader, normalized ) ||
+				 !RecordModelRemaps( sourceNames[ i ], materials[ i ], work ) ||
+				 ( !SameRemapShader( normalized, sourceNames[ i ] ) &&
+				   !RecordModelRemaps( normalized, materials[ i ], work ) ) ) {
+				return false;
+			}
+		}
 	}
 	return true;
 }
