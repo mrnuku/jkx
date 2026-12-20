@@ -7105,7 +7105,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			}
 		}
 		if ( relay ) {
-			if ( ( int( flags ) & ~128 ) != 0 || ( !counter && !checkpoint && callback[ 0 ] != '\0' ) ||
+			if ( ( int( flags ) & ~128 ) != 0 ||
+				 ( !counter && !checkpoint && !activate && !deactivate && callback[ 0 ] != '\0' ) ||
 				 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
 				 ( runner.relayTarget[ 0 ] == '\0' && !checkpoint && ( !counter || callback[ 0 ] == '\0' ) ) ||
 				 ( checkpoint && ( runner.targetName[ 0 ] == '\0' || flags != 0 || runner.delay != 0 ||
@@ -10649,6 +10650,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		const bool rosh	  = entities.Equal( *type, "NPC_Rosh_Penin" );
 		const bool fx		  = entities.Equal( *type, "fx_runner" );
 		const bool activate	  = entities.Equal( *type, "target_activate" );
+		const bool changeActive = activate || entities.Equal( *type, "target_deactivate" );
 		const bool checkpoint = entities.Equal( *type, "target_autosave" );
 		const bool trigger	  = entities.Equal( *type, "trigger_once" ) || entities.Equal( *type, "trigger_multiple" );
 		const bool usable	  = entities.Equal( *type, "func_usable" );
@@ -10660,7 +10662,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		const bool brush		= usable || mover || trigger || breakable || hurt || door || platform;
 		const bool relay		= arena.siege && entities.Equal( *type, "target_relay" );
 		const bool objective	= arena.siege && entities.Equal( *type, "info_siege_objective" );
-		if ( !relay && !objective && !cast && !counter && !howler && !trooper && !fx && !brush && !activate &&
+		if ( !relay && !objective && !cast && !counter && !howler && !trooper && !fx && !brush && !changeActive &&
 			 !checkpoint && !rosh && !placed && !tag && !exit && !goal &&
 			 !entities.Equal( *type, "target_scriptrunner" ) ) {
 			continue;
@@ -10692,7 +10694,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			campaign.entries.Append( runner );
 			continue;
 		}
-		runner.siegeTarget = arena.siege && ( counter || relay || objective );
+		runner.siegeTarget = ( arena.siege && ( counter || relay || objective ) ) || ( multiplayer && changeActive );
 		if ( relay || objective ) {
 			float flags;
 			if ( !RunnerText( entities, i, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
@@ -10716,7 +10718,8 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				runner.siegeObjective = int( number );
 				runner.radarHidden	  = flags == 8;
 			} else {
-				if ( flags != 0 || !runner.relayTarget[ 0 ] || entities.Find( i, "usescript" ) ||
+				runner.inactive = flags == 128;
+				if ( ( flags != 0 && flags != 128 ) || !runner.relayTarget[ 0 ] || entities.Find( i, "usescript" ) ||
 					 !entities.Scalar( i, "wait", runner.wait, found ) ) {
 					common->Warning( "jkxQ3Convert: unsupported Siege relay %d", i );
 					return false;
@@ -10730,10 +10733,26 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		}
 		// An authored BSET_USE needs the ordinary Academy script linker and
 		// its skip dependencies. The relay remains the callback receiver.
-		if ( checkpoint && entities.Find( i, "usescript" ) ) {
-			runner.checkpoint	 = true;
+		if ( changeActive ) {
+			if ( !RunnerText( entities, i, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
+				 !runner.relayTarget[ 0 ] ) {
+				common->Warning( "jkxQ3Convert: invalid Academy activation target %d", i );
+				return false;
+			}
+			runner.changesActiveState = true;
+			runner.activeState		  = activate;
+		}
+		if ( ( checkpoint || ( changeActive && !multiplayer ) ) && entities.Find( i, "usescript" ) ) {
+			runner.checkpoint	 = checkpoint;
 			runner.relayCallback = true;
-		} else if ( checkpoint || activate || counter || brush ) {
+		} else if ( changeActive ) {
+			if ( multiplayer && entities.Find( i, "usescript" ) ) {
+				common->Printf( "Academy deferred multiplayer activation script %d\n", i );
+			}
+			runner.count = -1;
+			campaign.entries.Append( runner );
+			continue;
+		} else if ( checkpoint || counter || brush ) {
 			if ( !RunnerText( entities, i, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ) {
 				return false;
 			}
@@ -10750,10 +10769,8 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				campaign.entries.Append( runner );
 				continue;
 			}
-			if ( activate || checkpoint ) {
-				runner.changesActiveState = activate;
-				runner.activeState		  = activate;
-				runner.checkpoint		  = checkpoint;
+			if ( checkpoint ) {
+				runner.checkpoint		  = true;
 				runner.count			  = -1;
 				campaign.entries.Append( runner );
 				continue;
@@ -10828,11 +10845,11 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				runner.slidingDoor = true;
 				runner.usableModel = modelIndex;
 			} else if ( trigger ) {
-				if ( ( flags != 0 && flags != 1 && flags != 129 ) || !runner.relayTarget[ 0 ] ) {
+				if ( ( flags != 0 && flags != 1 && flags != 128 && flags != 129 ) || !runner.relayTarget[ 0 ] ) {
 					continue;
 				}
 				runner.triggerModel = modelIndex;
-				runner.inactive		= flags == 129;
+				runner.inactive		= ( int( flags ) & 128 ) != 0;
 				if ( !entities.Scalar( i, "wait", runner.wait, found ) ||
 					 !entities.Scalar( i, "delay", runner.delay, found ) ) {
 					return false;
@@ -11087,13 +11104,13 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				common->Warning( "jkxQ3Convert: invalid Academy script runner %d", i );
 				return false;
 			}
-			runner.count		  = checkpoint ? -1 : ( found ? int( count ) : 1 );
+			runner.count		  = runner.relayCallback ? -1 : ( found ? int( count ) : 1 );
 			runner.inactive		  = ( int( flags ) & 128 ) != 0;
-			runner.runOnActivator = !checkpoint && ( int( flags ) & 1 ) != 0;
+			runner.runOnActivator = !runner.relayCallback && ( int( flags ) & 1 ) != 0;
 			idStrList			 skips;
 			campaignRunContext_t context = { assets, work, &skips };
 			if ( !LinkAcademyRunner( context, campaign, scene, runner ) ) {
-				if ( checkpoint ) {
+				if ( runner.relayCallback ) {
 					return false;
 				}
 				common->Printf( "Academy deferred runner %d: %s\n", i, runner.sourceScript );

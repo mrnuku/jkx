@@ -3003,3 +3003,15 @@ This supersedes the earlier missing SP spawn overlap finding. Outcast `85f5846` 
 Both SP NPC_Begin paths test occupancy before G_CheckInSolid. The JKX spawner now sweeps the upper hull towards the feet, honors NOTSOLID and STARTINSOLID, and rechecks once after raising the actor. Investigation expands an alert position before probing 512 units for ground. Compare g_utils.cpp at 1056 and 1423 in Outcast and 1370, 1389 and 2088 in Academy. Academy MP g_utils.c at 2028 and 2150 provides the related probes. Static navgoal markers keep the diagnostic mask and add 0.125 to tag height. No ordinary Outcast MP caller applies. W8 must revisit raw waypoint import. Academy SP still lacks the last-waypoint and traversal flags for the blocked 15-second dual-PVS recovery. Academy MP needs actual server NPC placement and investigator callers.
 
 The native HullClearance fixture covers admission and adjustment. W9 should run jkx_spawn_telefrag.py and jkx_spawn_admission.py against Pit and Yavin1b, checking the protected occupant, nearby control, and floor placement before physics.
+
+### Activation state dispatch
+
+W0 supersedes the earlier relay-only assessment. Compare Outcast `85f5846` game/g_utils.cpp:1163 and Q3_Interface.cpp:4591 with Academy `d71d53e8` game/g_utils.cpp:1500 and Q3_Interface.cpp:4687. OpenJK retains the decision. SET_INACTIVE edits the script owner, including a direct SET outside AFFECT. The two campaign target classes start BSET_USE before changing all matching receivers. Inactive entities remain eligible for reactivation. Named use skips the inactive receiver before signalling and rechecks after the signal. The separate Academy interface wrappers have no observed direct caller here. Locked doors remain W3.
+
+Academy codemp/game/g_target.c:885 and g_ICARUScb.c:3599 use the same gate. The server can process a converted state target outside Siege. An MP ICARUS owner is still required for direct scripts and use callbacks. Outcast MP has no corresponding inactive flag. Compare Kejim lift_trig, Yavin1b act_cuttree_hint and act_rosh_puz_trig with Desert spawntoggle3. The BSP fixture covers target export and direct ICARUS translation. Run jkx_activation.py in W9 for mixed-title receiver suppression and reactivation.
+
+### W0 qualification
+
+W0 reached 10 implemented outcomes of 14 applicable, up from six. SP overlap and activation account for the four gains. Both campaigns still need raw waypoint coverage, with additional Academy SP recovery dependencies. Academy MP has marker and activation handling but lacks the server NPC and ICARUS producers described above. Keep those four outcomes partial. Level defaults remain under W8.
+
+The LLVM 23.1.7 Release client, dedicated server and unified game module compiled. Native RBSP fixtures passed, including authored gravity in all four exports and activation translation. The combat policy target passed with the hull-clearance assertions. The match-series transaction contract passed, including 16 teardown combinations and repeated shutdown. Live observations and the complete register check remain pending W9.

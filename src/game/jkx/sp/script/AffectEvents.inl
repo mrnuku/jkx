@@ -163,6 +163,9 @@ void idEntity::ActivateNamedTargets( const char *target, const char *source, idE
 			continue;
 		}
 		++matched;
+		if ( entity->IsUseInactive( ) ) {
+			continue;
+		}
 		// Raven G_UseTargets2 stops if a callback removes the source. A Q4 signal can
 		// also remove the receiver before its activation event, so resolve it again.
 		idEntityPtr<idEntity> receiver( entity );
@@ -171,7 +174,7 @@ void idEntity::ActivateNamedTargets( const char *target, const char *source, idE
 			return;
 		}
 		entity = receiver.GetEntity( );
-		if ( entity != NULL ) {
+		if ( entity != NULL && !entity->IsUseInactive( ) ) {
 			entity->ProcessEvent( &EV_Activate, activatorRef.GetEntity( ) );
 		}
 		if ( owner.GetEntity( ) == NULL ) {

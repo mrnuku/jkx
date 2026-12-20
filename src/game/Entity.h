@@ -492,6 +492,9 @@ public:
 	void					ActivateTargets( idEntity *activator ) const;
 	void ApplyInterrogatorInjection( idEntity *attacker );
 	void ActivateNamedTargets( const char *target, const char *source, idEntity *activator );
+	void SetActiveState( const char *target, bool active );
+	bool IsUseInactive( ) const;
+	void SetInactive( bool inactive );
 	// jshepard: unbind targets
 	void					UnbindTargets( idEntity *activator ) const;
 // RAVEN END
@@ -660,6 +663,7 @@ protected:
 	void Event_WaitForParm( int slot );
 	void Event_TestFloatVar( const char *name, int comparison, float value );
 	void Event_Affect( const char *target, const char *callback, const char *source );
+	void Event_SetTriggerInactive( float inactive );
 	void Event_InsertAffect( const char *target, const char *callback, const char *source );
 	void Event_GetLocation( );
 	void Event_MatchAnimBoth( const char *clip );

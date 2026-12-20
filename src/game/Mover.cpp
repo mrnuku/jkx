@@ -4914,6 +4914,9 @@ idDoor::Use
 ================
 */
 void idDoor::Use( idEntity *other, idEntity *activator ) {
+	if ( IsUseInactive( ) ) {
+		return;
+	}
 	if ( gameLocal.RequirementMet( activator, requirement, removeItem ) ) {
 		if ( syncLock.Length() ) {
 			idEntity *sync = gameLocal.FindEntity( syncLock );
@@ -5347,7 +5350,7 @@ void idDoor::Event_Touch( idEntity *other, trace_t *trace ) {
 	idVec3		planeaxis1, planeaxis2, normal;
 	idBounds	bounds;
 
-	if ( !enabled ) {
+	if ( !enabled || IsUseInactive( ) ) {
 		return;
 	}
 
@@ -5416,6 +5419,9 @@ idDoor::Event_Activate
 ================
 */
 void idDoor::Event_Activate( idEntity *activator ) {
+	if ( IsUseInactive( ) ) {
+		return;
+	}
 	int old_lock;
 	const char *supplyKey = spawnArgs.GetString( "supply_inventory_name" );
 	if ( supplyKey[ 0 ] != '\0' && gameLocal.world != NULL && !gameLocal.isMultiplayer &&

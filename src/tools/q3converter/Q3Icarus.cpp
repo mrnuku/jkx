@@ -1189,27 +1189,18 @@ static bool FormatFloatVariable( const icarusView_t &script, const icarusInstruc
 }
 
 static bool FormatTriggerInactive( const icarusView_t &script, const icarusInstruction_t &instruction,
-								   const char *field, const scriptBlock_t *blocks, int count, char ( &line )[ 384 ] ) {
-	if ( field == NULL || !AsciiEqual( field, "set_inactive" ) || instruction.memberCount != 2 ) {
+								   const char *field, char ( &line )[ 384 ], bool taskBody ) {
+	icarusMember_t value;
+	if ( field == NULL || !AsciiEqual( field, "set_inactive" ) || instruction.memberCount != 2 ||
+		 !script.ReadMember( instruction, 1, value ) || value.Text( ) == NULL ||
+		 ( !AsciiEqual( value.Text( ), "true" ) && !AsciiEqual( value.Text( ), "false" ) ) ) {
 		return false;
 	}
-	for ( int i = count - 1; i >= 0; --i ) {
-		const scriptBlock_t &block = blocks[ i ];
-		if ( block.opcode != ID_AFFECT || instruction.offset < block.begin || instruction.offset >= block.end ) {
-			continue;
-		}
-		icarusMember_t value;
-		if ( !AsciiEqual( block.name, "inactive_trig" ) || block.insertPresentation || block.insertLoopClear ||
-			 block.begin != instruction.offset || block.end != instruction.nextOffset ||
-			 !script.ReadMember( instruction, 1, value ) || value.Text( ) == NULL ||
-			 ( !AsciiEqual( value.Text( ), "true" ) && !AsciiEqual( value.Text( ), "false" ) ) ) {
-			return false;
-		}
-		idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxSetTriggerInactive( %d ) ) { return; }\n",
-						 AsciiEqual( value.Text( ), "true" ) ? 1 : 0 );
-		return true;
-	}
-	return false;
+	// The owner already follows AFFECT and RUN. Q3_SetInactive also applies
+	// to a direct SET, without requiring an AFFECT around it.
+	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxSetTriggerInactive( %d ) ) { return%s; }\n",
+					 AsciiEqual( value.Text( ), "true" ) ? 1 : 0, taskBody ? " 0" : "" );
+	return true;
 }
 
 static bool AnimationHoldDuration( const icarusMember_t &operand, int &milliseconds ) {
@@ -3339,7 +3330,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			} else if ( !FormatUseScriptSwitch( script, instruction, fieldName, line, taskBody ) &&
 						!FormatActorCallbackClear( script, instruction, fieldName, line ) &&
 						!FormatActorSet( script, instruction, fieldName, line, taskBody ) &&
-						!FormatTriggerInactive( script, instruction, fieldName, blocks, count, line ) &&
+						!FormatTriggerInactive( script, instruction, fieldName, line, taskBody ) &&
 						!FormatCrystalProperty( script, instruction, fieldName, blocks, count, line, taskBody ) &&
 						!FormatBrushSet( script, instruction, fieldName, line, taskBody ) &&
 						!FormatCinematicHandProp( script, instruction, fieldName, blocks, count, line, taskBody ) &&

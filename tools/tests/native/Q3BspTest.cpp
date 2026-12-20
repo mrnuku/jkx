@@ -770,6 +770,24 @@ static void TestEntities( ) {
 		markers[ i ].sourceEntity = i + 1;
 		Check( !PlayerStartClass( mixedEntities, i + 1, false ), "Duel start leaked into a different variant" );
 	}
+	mapScriptRunner_t changes[ 2 ] = { };
+	mapSettings_t	  activation   = arena;
+	activation.scriptRunners	   = changes;
+	activation.scriptRunnerCount   = 2;
+	for ( int i = 0; i < 2; ++i ) {
+		changes[ i ].sourceEntity		= i + 100;
+		changes[ i ].siegeTarget		= true;
+		changes[ i ].changesActiveState = true;
+		changes[ i ].activeState		= i != 0;
+		idStr::Copynz( changes[ i ].relayTarget, "group", sizeof( changes[ i ].relayTarget ) );
+	}
+	testFile_t stateMap;
+	Check( WriteCollisionMap( mixedBsp, 0, stateMap, activation, report ), "Academy state setter export failed" );
+	stateMap.bytes.Append( 0 );
+	const char *stateText = reinterpret_cast<const char *>( stateMap.bytes.Ptr( ) );
+	Check( strstr( stateText, "\"source_target\" \"group\"\n\"set_active\" \"0\"" ) &&
+			   strstr( stateText, "\"source_target\" \"group\"\n\"set_active\" \"1\"" ),
+		   "Academy MP lost activation direction on shared targets" );
 	testFile_t academyMap;
 	Check( WriteCollisionMap( mixedBsp, 0, academyMap, arena, report ) && report.playerStarts == 11,
 		   "Academy multiplayer starts lost" );
@@ -7521,6 +7539,30 @@ static int AddCameraFixtureTypedFloat( unsigned char *bytes, int offset, int typ
 	return offset + 12;
 }
 
+static void TestIcarusInactive( ) {
+	unsigned char bytes[ 256 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_INACTIVE" );
+	const int value			   = offset;
+	offset					   = AddCameraFixtureText( bytes, offset, "true" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "set_inactive" );
+	offset					   = AddCameraFixtureText( bytes, offset, "FALSE" );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			file;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "direct_set", &file, result ),
+		   "direct SET_INACTIVE failed to translate" );
+	file.bytes.Append( 0 );
+	const char *output = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+	const char *off	   = strstr( output, "owner.jkxSetTriggerInactive( 1 )" );
+	Check( off && strstr( off, "owner.jkxSetTriggerInactive( 0 )" ),
+		   "SET_INACTIVE must address the script owner in source order" );
+	bytes[ value + 8 ] = 'x';
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "direct_set", NULL, result ),
+		   "invalid SET_INACTIVE value was treated as a boolean" );
+}
+
 static void TestIcarusNestedDoorInsert( ) {
 	unsigned char bytes[ 768 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 19, 2 );
@@ -7587,7 +7629,7 @@ static void TestIcarusNestedDoorInsert( ) {
 	bytes[ receiver + 8 ] = 'x';
 	Check( view.Open( bytes, offset ) &&
 			   !WriteIcarusScript( view, "door_insert", NULL, result, TestIcarusVoiceSample, &voice ),
-		   "trigger inactive escaped its authored receiver restriction" );
+		   "door continuation accepted a different receiver" );
 	bytes[ receiver + 8 ] = 'i';
 	bytes[ wave + 17 ]	  = 'x';
 	Check( view.Open( bytes, offset ) &&
@@ -9113,6 +9155,7 @@ int main( int argc, char **argv ) {
 	TestIcarusElevatorMoves( );
 	TestIcarusBedDispatch( );
 	TestIcarusLiteralLoop( );
+	TestIcarusInactive( );
 	TestIcarusNestedDoorInsert( );
 	TestIcarusActorPatrol( );
 	TestIcarusThreePointPatrol( );

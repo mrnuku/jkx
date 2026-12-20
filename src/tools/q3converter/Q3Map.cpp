@@ -1917,7 +1917,12 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n\"source_target\" \"" );
 			out.Text( runner.relayTarget );
 			out.Text( "\"\n" );
-			if ( runner.siegeObjective ) {
+			if ( runner.inactive ) {
+				out.Text( "\"inactive\" \"1\"\n" );
+			}
+			if ( runner.changesActiveState ) {
+				out.Text( runner.activeState ? "\"set_active\" \"1\"\n" : "\"set_active\" \"0\"\n" );
+			} else if ( runner.siegeObjective ) {
 				out.Text( "\"side\" \"" );
 				out.Integer( runner.siegeSide );
 				out.Text( "\"\n\"objective\" \"" );

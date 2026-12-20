@@ -1,11 +1,8 @@
 #include "../../../Game_local.h"
 #include "../../../../framework/GameDirPolicy.h"
 #include "../../../Projectile.h"
-#include "../../../vehicle/VehicleStatic.h"
 #include "Relay.h"
 #include "../Score.h"
-#include "ScriptRunner.h"
-#include "../../vehicle/Emplaced.h"
 
 const idEventDef EV_RelayExecute( "<jkxRelayExecute>", "E" );
 const idEventDef EV_RelayCheckpoint( "<jkxRelayCheckpoint>", "d" );
@@ -66,44 +63,24 @@ void jkxRelay::Event_Activate( idEntity *activator ) {
 }
 
 void jkxRelay::Event_UseGo( idEntity *activator ) {
-	const idKeyValue *active = spawnArgs.FindKey( "set_active" );
-	if ( active != NULL ) {
-		const char *target	= spawnArgs.GetString( "source_target" );
-		bool		matched = false;
-		for ( int i = 0; i < ENTITYNUM_MAX_NORMAL && target[ 0 ] != '\0'; ++i ) {
-			idEntity *entity = gameLocal.entities[ i ];
-			if ( entity == NULL || idStr::Icmp( target, entity->spawnArgs.GetString( "source_targetname" ) ) != 0 ||
-				 ( !entity->IsType( jkxRelay::Type ) && !entity->IsType( jkxScriptRunner::Type ) &&
-				   !entity->IsType( jkxEmplaced::Type ) &&
-				   !( entity->IsType( idTrigger_Hurt::Type ) && entity->spawnArgs.GetBool( "coolant_hurt" ) ) &&
-				   !( entity->IsType( idTrigger_Multi::Type ) && entity->spawnArgs.GetBool( "brush_trigger" ) ) ) ) {
-				continue;
-			}
-			const bool powered = spawnArgs.GetBool( "set_active" );
-			if ( entity->IsType( jkxEmplaced::Type ) ) {
-				static_cast<jkxEmplaced *>( entity )->SetPowered( powered );
-			} else {
-				entity->spawnArgs.SetBool( "inactive", !powered );
-			}
-			matched = true;
-		}
-		if ( !matched ) {
-			gameLocal.Warning( "JKX_SOURCE_ACTIVE_EMPTY %s: '%s'", GetName( ), target );
-		}
-		return;
-	}
 	idEntityPtr<idEntity> self( this );
 	firing					 = true;
 	const bool	intermediate = spawnArgs.GetInt( "counter_remaining" ) > 0;
-	const char *target		 = spawnArgs.GetString( intermediate ? "counter_target2" : "source_target" );
-	const char *callback	 = spawnArgs.GetString( "function" );
+	const idStr target		 = spawnArgs.GetString( intermediate ? "counter_target2" : "source_target" );
+	const idStr callback	 = spawnArgs.GetString( "function" );
 	if ( !intermediate && callback[ 0 ] != '\0' ) {
 		const function_t *function = FindTargetScript( callback, *this );
 		if ( function != NULL ) {
 			RunTargetScript( function, this, callback, *this );
 		}
 	}
-	if ( spawnArgs.GetBool( "award_score" ) ) {
+	if ( !self.GetEntity( ) ) {
+		return;
+	}
+	if ( spawnArgs.FindKey( "set_active" ) ) {
+		// target_activate_use and target_deactivate_use start BSET_USE first.
+		SetActiveState( target, spawnArgs.GetBool( "set_active" ) );
+	} else if ( spawnArgs.GetBool( "award_score" ) ) {
 		// Use_Target_Score starts BSET_USE before crediting the activator.
 		const int count = spawnArgs.GetInt( "count" );
 		jkx::AddScore( activator, count ? count : 1 );
