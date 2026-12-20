@@ -30,6 +30,7 @@ public:
 										 const idVec3 *saberMotion );
 	static void DetachMP( idActor &actor, jkx::hitLoc_t location, const idVec3 &point, const idVec3 &velocity );
 	static void Reattach( idActor &actor );
+	static void CopyBodyMP( idAnimatedEntity &corpse, jkx::hitLoc_t location );
 	static bool CanSever( idActor &actor, jkx::hitLoc_t location, const idVec3 &point, const idVec3 &travel,
 						  const idVec3 &blade, bool realistic );
 	void Think( ) override;

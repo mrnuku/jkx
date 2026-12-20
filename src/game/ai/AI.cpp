@@ -2727,8 +2727,8 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 
 	SetState ( "State_Killed" );
 
-	if ( spawnArgs.GetBool( "e11_drop" ) && !gameLocal.isMultiplayer && gameLocal.world != NULL &&
-		 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
+	if ( !IsType( jkxNPC::Type ) && spawnArgs.GetBool( "e11_drop" ) && !gameLocal.isMultiplayer &&
+		 gameLocal.world != NULL && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		idPlayer *player = gameLocal.GetLocalPlayer( );
 		if ( player != NULL && player->SlotForWeapon( "weapon_e11" ) >= 0 &&
 			 gameLocal.FindEntityDefDict( "item_e11", false ) != NULL ) {

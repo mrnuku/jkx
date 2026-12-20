@@ -4133,9 +4133,6 @@ void jkxNPC::TouchDroppedWeapons( ) {
 		}
 		spawnArgs.Delete( "e11_drop" );
 		spawnArgs.Delete( "def_dropsItemE11" );
-		if ( weapon != jkx::weapon_t::WP_BRYAR_PISTOL ) {
-			spawnArgs.Set( "def_dropsRecoveredWeapon", item.GetEntityDefName( ) );
-		}
 		if ( DebugActions( ) ) {
 			gameLocal.Printf( "NPC_RECOVER_WEAPON actor=%s item=%s age=%d\n", GetName( ), item.GetName( ),
 							  gameLocal.time - droppedAt );
@@ -4148,7 +4145,6 @@ void jkxNPC::TouchDroppedWeapons( ) {
 
 void jkxNPC::Disarm( ) {
 	if ( !spawnArgs.GetBool( "weapon_none" ) ) {
-		spawnArgs.Delete( "def_dropsRecoveredWeapon" );
 		spawnArgs.SetBool( "weapon_none", true );
 		for ( int i = 0; i < attachments.Num( ); ++i ) {
 			idEntity *attachment = attachments[ i ].ent.GetEntity( );

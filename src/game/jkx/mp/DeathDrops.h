@@ -1,0 +1,35 @@
+#pragma once
+
+#include "Pickup.h"
+
+namespace jkx {
+constexpr bool DroppableWeapon( int slot ) {
+	return slot == 1 || ( slot >= 3 && slot <= 11 );
+}
+
+// TossClientItems checks the newly picked-up weapon during the pistol
+// putaway, before the next weapon has become the visible one.
+constexpr int DeathDropSlot( int current, int requested, bool lowering, int owned ) {
+	if ( current == 0 && lowering ) {
+		if ( !DroppableWeapon( requested ) || !( owned & ( 1 << requested ) ) ) {
+			return 0;
+		}
+		return requested;
+	}
+	return DroppableWeapon( current ) ? current : 0;
+}
+
+constexpr int DeathPowerupSeconds( int until, int now, bool teamDeathmatch ) {
+	if ( teamDeathmatch || until <= now ) {
+		return 0;
+	}
+	const int seconds = ( until - now ) / 1000;
+	return seconds > 0 ? seconds : 1;
+}
+
+// Academy rejects another explosive weapon at the corresponding ammo cap.
+// Ordinary dropped guns can still be scavenged at full reserve in both games.
+constexpr bool CanGrabDroppedWeapon( bool academy, int slot, int reserve, int maximum ) {
+	return !academy || slot < 9 || slot > 11 || reserve < maximum;
+}
+} // namespace jkx

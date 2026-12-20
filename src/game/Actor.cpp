@@ -16,6 +16,7 @@
 #include "jkx/sp/Knockback.h"
 #include "jkx/sp/Ragdoll.h"
 #include "jkx/combat/DeathReaction.h"
+#include "jkx/sp/DeathDrops.h"
 #include "jkx/combat/Pain.h"
 #include "Target.h"
 #include "jkx/force/Powers.h"
@@ -3656,8 +3657,9 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 			}
 			jkx::deathReaction_t reaction;
 			if ( campaignNPC && oldHealth > 0 && !gibbed && !fl.quickBurn ) {
-				reaction =
-					jkx::DeathReaction( *this, jkx::PainLocation( *this, inflictor, location ), damage, damageDefName );
+				const jkx::hitLoc_t hit = jkx::PainLocation( *this, inflictor, location );
+				jkx::TossClientItems( *this, inflictor, hit, damageDefName );
+				reaction = jkx::DeathReaction( *this, hit, damage, damageDefName );
 			}
 			Killed( inflictor, attacker, damage, dir, location );
 			jkx::ApplyDeathReaction( *this, reaction );

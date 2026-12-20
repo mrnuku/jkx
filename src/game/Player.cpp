@@ -9,6 +9,7 @@
 #include "Game_local.h"
 #include "jkx/jk3sp/Character.h"
 #include "jkx/sp/Score.h"
+#include "jkx/sp/DeathDrops.h"
 #include "jkx/gamesys/Character.h"
 #include "jkx/jk3sp/script/Campaign.h"
 #include "jkx/vehicle/Mount.h"
@@ -8810,7 +8811,9 @@ idEntity* idPlayer::DropItem( const char* itemClass, const idDict& customArgs, c
 	args.Set( "classname", itemClass );
 	args.Set( "origin", GetPhysics()->GetAbsBounds().GetCenter().ToString ( ) );
 	args.Set( "dropped", "1" );
-	args.SetFloat ( "angle", 360.0f * gameLocal.random.RandomFloat ( ) );
+	if ( !customArgs.FindKey( "rotation" ) || !IsType( jkxMultiplayerPlayer::Type ) ) {
+		args.SetFloat( "angle", 360.0f * gameLocal.random.RandomFloat( ) );
+	}
 	args.Copy ( customArgs );
 	gameLocal.SpawnEntityDef ( args, &ent );
 	if ( !ent ) {
@@ -10940,6 +10943,7 @@ void idPlayer::SetFocus ( playerFocus_t newType, int _focusTime, idEntity* newEn
 }
 
 #include "jkx/sp/Landing.inl"
+#include "jkx/sp/DeathDrops.inl"
 
 /*
 =================
@@ -12172,6 +12176,9 @@ void idPlayer::Spectate( bool spectate, bool force ) {
 
 	bool inOtherInstance = gameLocal.isClient && gameLocal.GetLocalPlayer() && gameLocal.GetLocalPlayer()->GetInstance() != instance;
 
+	if ( spectate && IsType( jkxMultiplayerPlayer::Type ) ) {
+		static_cast<jkxMultiplayerPlayer *>( this )->MaintainBodyQueue( );
+	}
 	spectating = spectate;
 	if ( spectate && gameLocal.gameType == GAME_CTF && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
 		useInitialSpawns = true;
@@ -14441,6 +14448,12 @@ idPlayer::UpdateDeathSkin
 ==============
 */
 void idPlayer::UpdateDeathSkin( bool state_hitch ) {
+	if ( IsType( jkxMultiplayerPlayer::Type ) && health <= 0 ) {
+		// CopyToBodyQue owns sinking after respawn. Leave the dead player
+		// visible and damageable until the copy has been made.
+		static_cast<jkxMultiplayerPlayer *>( this )->PresentBodyDie( );
+		return;
+	}
 	if ( !( gameLocal.isMultiplayer || g_testDeath.GetBool() ) ) {
 		return;
 	}
@@ -15794,10 +15807,15 @@ void idPlayer::Killed( idEntity *inflictor, idEntity *attacker, int damage, cons
 
 	fl.takedamage = true;		// can still be gibbed
 
+	const bool arenaDrops = gameLocal.isMultiplayer && IsType( jkxMultiplayerPlayer::Type );
+	if ( arenaDrops && !noDrop ) {
+		// Sample the current and pending weapon before OwnerDied discards the lowering state.
+		static_cast<jkxMultiplayerPlayer *>( this )->TossClientItems( );
+	}
 	if ( weapon ) {					// cnicholson: Fix for crash if player dies while in vehicle
 		weapon->OwnerDied();		// get rid of weapon
-		if ( !noDrop ) {
-			DropWeapon( );				// drop the weapon as an item 
+		if ( !noDrop && !arenaDrops ) {
+			DropWeapon( );				// drop the weapon as an item
 		}
 		delete weapon;
 	}
@@ -15837,8 +15855,8 @@ void idPlayer::Killed( idEntity *inflictor, idEntity *attacker, int damage, cons
 				lastKiller = NULL;
 			}
 
-			if ( !MPGameTypeHasAny( gameLocal.gameType, GTF_FREEZE ) &&
-				( health < -20 || killer->PowerUpActive( POWERUP_QUADDAMAGE ) ) ) {
+			if ( !IsType( jkxMultiplayerPlayer::Type ) && !MPGameTypeHasAny( gameLocal.gameType, GTF_FREEZE ) &&
+				 ( health < -20 || killer->PowerUpActive( POWERUP_QUADDAMAGE ) ) ) {
 				gibDeath = true;
 				gibDir = dir;
 				gibsLaunched = false;
@@ -16562,6 +16580,9 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 					if ( hit == jkx::HL_NONE ) {
 						hit = jkx::PainLocation( *this, inflictor, location );
 					}
+				}
+				if ( spImpulse ) {
+					jkx::TossClientItems( *this, inflictor, hit, damageDefName );
 				}
 				reaction = jkx::DeathReaction( *this, hit, damage, damageDefName );
 				if ( spImpulse ) {
@@ -23367,7 +23388,10 @@ ddynerman: Spawns client side gibs around this player
 =====================
 */
 void idPlayer::ClientGib( const idVec3& dir ) {
-	
+	if ( IsType( jkxMultiplayerPlayer::Type ) ) {
+		return;
+	}
+
 	// The corpse is Freeze Tag's rescue objective on every peer. This also
 	// covers snapshot-driven gib requests after an overkill or suicide.
 	if ( gameLocal.isMultiplayer && MPGameTypeHasAny( gameLocal.gameType, GTF_FREEZE ) ) {

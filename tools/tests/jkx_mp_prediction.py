@@ -4686,6 +4686,12 @@ def run(args):
                 poses = re.findall(pattern, data)
                 if len(poses) != 1 or not 1 <= int(poses[0][0]) <= 41 or poses != re.findall(pattern, log.read_text(errors="replace")):
                     raise RuntimeError(f"Authority death mismatch on {trace}: {poses}")
+                queue = r"JKX_CORPSE slot=0 seq=(\d+) source=(\d+) pose=(\d+) limb=(\d+) time=(\d+)"
+                bodies = re.findall(queue, data)
+                if (len(bodies) != 1 or bodies != re.findall(queue, log.read_text(errors="replace"))
+                        or bodies[0][2:4] != (poses[0][0], "0") or int(bodies[0][4]) <= int(poses[0][1])):
+                    raise RuntimeError(f"Independent corpse copy mismatch on {trace}: {bodies} for {poses}")
+                print("Independent corpse copy", trace, bodies[0])
                 if args.academy_contact:
                     print("Academy respawn press and release", life, len(held), jumps[0])
                     continue

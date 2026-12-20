@@ -3,6 +3,7 @@
 
 #include "Game_local.h"
 #include "jkx/mp/Player.h"
+#include "jkx/mp/Corpse.h"
 #include "jkx/weapon/SaberMoveController.h"
 #include "physics/PhysicsTelemetry.h"
 // RAVEN BEGIN
@@ -760,6 +761,9 @@ void idGameLocal::ServerWriteInitialReliableMessages( int clientNum ) {
 			if ( actor->WriteInitialLimbMP( outMsg ) ) {
 				networkSystem->ServerSendReliableMessage( clientNum, outMsg );
 			}
+			if ( actor->WriteInitialBodyDie( outMsg ) ) {
+				networkSystem->ServerSendReliableMessage( clientNum, outMsg );
+			}
 			if ( actor->WriteInitialArmJK3( outMsg ) ) {
 				networkSystem->ServerSendReliableMessage( clientNum, outMsg );
 			}
@@ -965,6 +969,11 @@ So enemy outlines stay bounded by what the player could actually see.
 ================
 */
 bool idGameLocal::SnapshotExemptFromPVS( const idEntity *ent, bool exemptAllPlayers, int exemptTeam ) const {
+	// CopyToBodyQue broadcasts independent bodies. This only exposes the
+	// outgoing life and never the player's location after respawn.
+	if ( ent && ent->IsType( jkxCorpse::Type ) ) {
+		return true;
+	}
 	if ( ent == NULL || ent->entityNumber >= MAX_CLIENTS || !ent->IsType( idPlayer::GetClassType() ) ) {
 		return false;
 	}

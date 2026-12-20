@@ -52,7 +52,7 @@ public:
 	bool ReadThrow( idVec3 &position, idVec3 &direction, bool includeReturning ) const;
 	void ReturnSaber( );
 	void KnockAwayThrow( const idEntity &defender );
-	bool LoseHeldSaber( const idVec3 &velocity );
+	bool LoseHeldSaber( const idVec3 &velocity, bool dying = false );
 	void ReleaseLooseHilt( );
 	bool InterceptsMelee( const idVec3 &start, const idVec3 &contact, idVec3 &crossing );
 	void StopSwing( );

@@ -198,6 +198,10 @@ public:
 	void				EndAttack					( void );
 	bool IsReady( void ) const;
 
+	bool IsLowering( ) const {
+		return status == WP_LOWERING;
+	}
+
 	virtual bool ToggleSaber( ) {
 		return false;
 	}

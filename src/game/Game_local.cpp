@@ -13348,7 +13348,16 @@ idEntity* idGameLocal::HitScan(
 							}
 						}
 						// RAVEN END
+						idActor *victim =
+							disruptor && ent->IsType( idActor::Type ) ? static_cast<idActor *>( ent ) : NULL;
+						const bool priorSniper = victim && victim->sniperDamage;
+						if ( victim ) {
+							victim->sniperDamage = hideKilled;
+						}
 						jkx::DamageAtContactMP( *ent, owner, owner, dir, damage, damageScale, hitJoint, tr.endpos );
+						if ( victim ) {
+							victim->sniperDamage = priorSniper;
+						}
 						inflictedDamage = true;
 						++damagedEntities;
 						if ( hideKilled && ent->health <= 0 ) {

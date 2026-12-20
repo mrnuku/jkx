@@ -222,6 +222,10 @@ public:
 	// Scoped to the synchronous radius damage call. Never saved or replicated.
 	bool radiusDamage = false;
 
+	// Both disruptor strengths share a damage def. MOD_SNIPER applies only
+	// during a fully charged campaign hit, before the victim is hidden.
+	bool sniperDamage = false;
+
 	int SelectedDeathPose( ) const {
 		return spawnArgs.GetInt( "death_pose" );
 	}

@@ -24,6 +24,8 @@
 #include "../weapon/DeployedCharge.h"
 #include "../weapon/ThermalProjectile.h"
 #include "Player.h"
+#include "BodyQueue.h"
+#include "Corpse.h"
 #include "DamageContact.h"
 #include "Damage.h"
 #include "PlayerDefinition.h"
@@ -147,7 +149,9 @@ void jkxMultiplayerPlayer::Event_FallingToDeath( ) {
 		if ( d_predictionLog.GetBool( ) ) {
 			gameLocal.Printf( "JKX_FALL slot=%d life=%d finish=%d\n", entityNumber, predicted.life, gameLocal.time );
 		}
+		noCorpse = true;
 		Damage( this, this, vec3_origin, "damage_arena_fall", 1.0f, INVALID_JOINT );
+		noCorpse = pfl.dead;
 	}
 }
 
@@ -434,7 +438,23 @@ static bool PrimaryHeldMP( const idPlayer &actor ) {
 	return gameLocal.usercmds && ( gameLocal.usercmds[ slot ].buttons & BUTTON_ATTACK ) != 0;
 }
 
+void jkxMultiplayerPlayer::MaintainBodyQueue( ) {
+	if ( !gameLocal.isServer || noCorpse || !pfl.dead || spectating || health > 0 ) {
+		return;
+	}
+	// Copy the outgoing life before the player's model, limbs and
+	// animation state are restored for respawn or spectating.
+	noCorpse			= true;
+	const bool selected = predicted.life == deathPose.life && deathPose.consumed;
+	const int  limb		= predicted.life == limbEvent.life && limbEvent.consumed ? int( limbEvent.region ) : 0;
+	jkxCorpse::CopyToBodyQue( *this, selected ? deathPose.number : 1, selected ? deathPose.time : gameLocal.time,
+							  limb );
+}
+
 void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &angles ) {
+	MaintainBodyQueue( );
+	noCorpse									 = false;
+	renderEntity.shaderParms[ SHADERPARM_ALPHA ] = 1.0f;
 	useDelay = 0;
 	CancelEvents( &EV_FallingToDeath );
 	ClearBodyShot( spawnArgs );
@@ -868,13 +888,57 @@ void jkxMultiplayerPlayer::StopActivePowersMP( ) {
 	predicted.speedUntil	 = 0;
 }
 
+bool jkxMultiplayerPlayer::WriteInitialBodyDie( idBitMsg &msg ) const {
+	if ( spectating || !pfl.dead || !disintegratedLife || disintegratedLife != predicted.life ) {
+		return false;
+	}
+	msg.BeginWriting( );
+	msg.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
+	msg.WriteBits( gameLocal.GetSpawnId( this ), 32 );
+	msg.WriteByte( EVENT_BODY_DIE );
+	msg.WriteLong( gameLocal.time );
+	msg.WriteBits( 8, idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
+	msg.WriteByteAlign( );
+	msg.WriteLong( disintegratedLife );
+	msg.WriteLong( disintegratedTime );
+	return true;
+}
+
+void jkxMultiplayerPlayer::PresentBodyDie( ) {
+	if ( !disintegratedLife || disintegratedLife != predicted.life || !pfl.dead || spectating ) {
+		return;
+	}
+	const int elapsed = Max( gameLocal.time - disintegratedTime, 0 );
+	SetShaderParm( SHADERPARM_TIME_OF_DEATH, MS2SEC( disintegratedTime ) );
+	SetShaderParm( SHADERPARM_ALPHA, Max( 0.0f, 1.0f - elapsed * 0.001f ) );
+	if ( elapsed >= 1000 && !IsHidden( ) ) {
+		Hide( );
+	}
+}
+
 void jkxMultiplayerPlayer::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir,
 								   int location ) {
 	const bool wasDead = pfl.dead;
 	idPlayer::Killed( inflictor, attacker, damage, dir, location );
+	if ( wasDead && gameLocal.isServer && jkx::BodyDie( health, true, gameLocal.time - minRespawnTime ) &&
+		 predicted.life != disintegratedLife ) {
+		static_assert( EVENT_BODY_DIE < 256 && MAX_EVENT_PARAM_SIZE >= 8 );
+		noCorpse		  = true;
+		disintegratedLife = predicted.life;
+		disintegratedTime = gameLocal.time;
+		byte	 buffer[ 8 ];
+		idBitMsg msg;
+		msg.Init( buffer, sizeof( buffer ) );
+		msg.BeginWriting( );
+		msg.WriteLong( disintegratedLife );
+		msg.WriteLong( disintegratedTime );
+		ServerSendInstanceEvent( EVENT_BODY_DIE, &msg, false, -1 );
+	}
 	if ( wasDead || !pfl.dead ) {
 		return;
 	}
+	noCorpse = noCorpse || ( inflictor && inflictor->spawnArgs.GetBool( "nodrop" ) );
+	health	 = Max( health, jkx::gibHealthMP + 1 );
 	// player_die cancels zoom and removes temporary powers. A death
 	// between movement commands must not publish the previous active hand.
 	StopActivePowersMP( );
@@ -1020,6 +1084,17 @@ bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitM
 		}
 		return true;
 	}
+	if ( event == EVENT_BODY_DIE ) {
+		if ( msg.GetRemainingReadBits( ) == 64 ) {
+			const int life	= msg.ReadLong( );
+			const int began = msg.ReadLong( );
+			if ( life >= predicted.life && life > disintegratedLife && began <= time ) {
+				disintegratedLife = life;
+				disintegratedTime = began;
+			}
+		}
+		return true;
+	}
 	if ( event == EVENT_SEVER_LIMB ) {
 		if ( msg.GetRemainingReadBits( ) == limbMessageSize * 8 ) {
 			const int life = msg.ReadLong( );
@@ -1156,6 +1231,7 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	predicted.Read( msg );
 	if ( life != predicted.life ) {
 		jkxSeveredLimb::Reattach( *this );
+		renderEntity.shaderParms[ SHADERPARM_ALPHA ] = 1.0f;
 		painEvent = { };
 	} else if ( previousHealth - health > 3 && UsesLocalPainMP( ) ) {
 		PainEventMP( health );
@@ -4013,6 +4089,8 @@ void jkxMultiplayerPlayer::SetWeaponReserve( int slot, int amount ) {
 	}
 }
 
+#include "DeathDrops.inl"
+
 void jkxMultiplayerPlayer::TossClientWeapon( const idVec3 &velocity ) {
 	const int slot = GetCurrentWeapon( );
 	if ( !jkx::TossQuantity( slot ) || !( inventory.weapons & ( 1 << slot ) ) ) {
@@ -4168,6 +4246,9 @@ bool jkxMultiplayerPlayer::PickupDroppedWeapon( const idDict &args ) {
 	const int maximum = slot == 1 ? inventory.MaxAmmoForAmmoClass( this, "ammo_blaster" )
 								  : jkx::ArenaAmmoLimit( slot, ArsenalPickupPolicy( slot )->maximum );
 	const int reserve = WeaponReserve( slot );
+	if ( !jkx::CanGrabDroppedWeapon( GetGameTitle( ) == jkx::GAME_JK3, slot, reserve, maximum ) ) {
+		return false;
+	}
 	inventory.weapons |= 1 << slot;
 	SetWeaponReserve( slot, Max( reserve, Min( maximum, reserve + count ) ) );
 	if ( d_predictionLog.GetBool( ) ) {

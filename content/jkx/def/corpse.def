@@ -1,0 +1,4 @@
+entityDef bodyque {
+	"spawnclass" "jkxCorpse"
+	"networkSync" "1"
+}

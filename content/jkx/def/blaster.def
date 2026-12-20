@@ -1,3 +1,12 @@
+entityDef weapon_bryar_pickup {
+	"inherit" "item_e11"
+	"model" "models/jk2/bryar_world.md5mesh"
+	"inv_weapon" "weapon_bryar"
+	"inv_ammo_blaster" "20"
+	"inv_name" "#str_90001892"
+	"inv_icon" "textures/jk2/bryar_icon"
+}
+
 // Outcast effects/blaster/NPCshot.efx uses shorter beams and omits the tip sprite.
 entityDef bolt_e11_npc {
 	"inherit" "bolt_e11"

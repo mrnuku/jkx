@@ -1,5 +1,6 @@
 #include "src/game/jkx/movement/Stride.h"
 #include "AccuracyTest.inl"
+#include "BodyQueueTest.inl"
 
 constexpr bool StrideCrossings( ) {
 	int cycle = 60;

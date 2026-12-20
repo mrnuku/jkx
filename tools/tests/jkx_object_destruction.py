@@ -30,7 +30,7 @@ def run(q4, title):
             f'turret_start_off 1 turret_radius 1 source_targetname use_{name}',
             f'spawn {source} name gun_{name} origin "{pos} {y} {z}" turret_start_off 1 source_target use_{name}',
             "wait 2", f"echo OBJECT_{name}", f"testMission gun_{name}", f"listSpawnArgs relay_{name}",
-            f"damage gun_{name} 1000", f"damage gun_{name} 1000", "wait 5",
+            f"damage gun_{name} 1000 damage_post_hall_trail", f"damage gun_{name} 1000 damage_post_hall_trail", "wait 5",
             f"testMission gun_{name}", f"listSpawnArgs relay_{name}", f"echo END_{name}",
         ])
     cfg.parent.mkdir(parents=True, exist_ok=True)
