@@ -131,6 +131,74 @@ static bool ExportTargetMusic( const entityView_t &entities, int i, assetSet_t &
 	return true;
 }
 
+// Academy MP fx_runner plays a bmodelSet. A null channel is deliberate:
+// the stock torches supply only BMS_MID and never make a start/stop sound.
+static bool ExportRunnerSoundSet( const entityView_t &entities, int i, assetSet_t &assets, const idStr &root,
+								  doorSoundLibrary_t &library, bool &loaded, idDict &published, idStr &sounds,
+								  idList<mapVolumeCue_t> &cues, uint64_t &work, uint64_t &output,
+								  idList<idStr> &owned ) {
+	char name[ 128 ];
+	if ( !RunnerText( entities, i, "soundSet", name, sizeof( name ) ) ) {
+		return false;
+	}
+	if ( !name[ 0 ] ) {
+		return true;
+	}
+	if ( !loaded ) {
+		assetReference_t	  source;
+		idList<unsigned char> bytes;
+		if ( !assets.Find( "sound/sound.txt", source ) || !assets.Read( source, bytes, MAX_DOOR_SOUND_FILE_BYTES ) ||
+			 uint64_t( bytes.Num( ) ) > work ||
+			 !library.Open( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ) ) ) {
+			common->Warning( "jkxQ3Convert: invalid Academy fx_runner sound library" );
+			return false;
+		}
+		work -= uint64_t( bytes.Num( ) );
+		loaded = true;
+	}
+	const doorSoundSet_t *set = library.Find( name );
+	if ( !set ) {
+		common->Warning( "jkxQ3Convert: unresolved fx_runner sound set '%s' on entity %d", name, i );
+		return true;
+	}
+	static const char *const keys[] = { "snd_start", "snd_mid", "snd_end" };
+	for ( int j = 0; j < DOOR_SOUND_CUE_COUNT; ++j ) {
+		const idStr &sample = set->samples[ j ];
+		if ( sample.IsEmpty( ) ) {
+			continue;
+		}
+		// A looping shader cannot also serve a one-shot speaker or edge cue.
+		const bool	loop = j == 1;
+		const idStr key	 = idStr( loop ? "runner_loop:" : "runner_edge:" ) + sample;
+		if ( !published.FindKey( key ) ) {
+			assetReference_t source;
+			if ( !ResolveIcarusSound( assets, sample, source ) ) {
+				common->Warning( "jkxQ3Convert: unavailable fx_runner sound '%s' on entity %d", sample.c_str( ), i );
+				published.Set( key, "" );
+				continue;
+			}
+			const idStr shader = root + va( "runner_%d", published.GetNumKeyVals( ) );
+			if ( !TurretSound( assets, shader, sample, loop, sounds, work, output, owned ) ) {
+				return false;
+			}
+			published.Set( key, "sound/" + shader );
+		}
+		const char *shader = published.GetString( key );
+		if ( !*shader ) {
+			continue;
+		}
+		mapVolumeCue_t cue = { };
+		if ( cues.Num( ) >= 16384 || strlen( shader ) >= sizeof( cue.shader ) ) {
+			return false;
+		}
+		cue.sourceEntity = i;
+		cue.key			 = keys[ j ];
+		idStr::Copynz( cue.shader, shader, sizeof( cue.shader ) );
+		cues.Append( cue );
+	}
+	return true;
+}
+
 // Bind only real samples present in the selected title. Both retail SP
 // defaults name sound/world/electro, which neither game's archives ship.
 static bool ExportVolumeSounds( const entityView_t &entities, assetSet_t &assets, const char *stem, bool mp,
@@ -140,9 +208,18 @@ static bool ExportVolumeSounds( const entityView_t &entities, assetSet_t &assets
 	const idStr root	= idStr( outputNamespace.assets ) + "/" + stem + "_trigger_";
 	idDict		published;
 	idStr		sounds;
+	doorSoundLibrary_t runnerSounds;
+	bool			   runnerSoundsLoaded = false;
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const entityString_t *type = entities.Find( i, "classname" );
 		if ( !type ) {
+			continue;
+		}
+		if ( mp && academy && entities.Equal( *type, "fx_runner" ) ) {
+			if ( !ExportRunnerSoundSet( entities, i, assets, root, runnerSounds, runnerSoundsLoaded, published, sounds,
+										cues, work, output, owned ) ) {
+				return false;
+			}
 			continue;
 		}
 		if ( entities.Equal( *type, "target_play_music" ) || entities.Equal( *type, "target_speaker" ) ) {

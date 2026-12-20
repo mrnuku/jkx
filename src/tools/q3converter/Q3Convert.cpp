@@ -10858,7 +10858,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		const int  goal =
 			multiplayer || entities.Equal( *type, "waypoint_navgoal" ) ? NavGoalSize( entities, *type ) : 0;
 		const bool rosh	  = entities.Equal( *type, "NPC_Rosh_Penin" );
-		const bool fx		  = entities.Equal( *type, "fx_runner" );
+		const bool fx			= !multiplayer && entities.Equal( *type, "fx_runner" );
 		const bool activate	  = entities.Equal( *type, "target_activate" );
 		const bool changeActive = activate || entities.Equal( *type, "target_deactivate" );
 		const bool checkpoint = entities.Equal( *type, "target_autosave" );
