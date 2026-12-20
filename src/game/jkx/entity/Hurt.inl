@@ -108,8 +108,8 @@ void idTrigger_Hurt::HurtTouchMP( idEntity &other ) {
 	}
 	nextTime = gameLocal.time + jkx::HurtIntervalMP( flags, damage );
 	// Academy retains the noise index but disables the sound in hurt_touch.
-	if ( !academy && damage != -1 && !( flags & 4 ) && spawnArgs.GetString( "snd_hurt" )[ 0 ] ) {
-		other.StartSoundShader( declManager->FindSound( spawnArgs.GetString( "snd_hurt" ) ), SND_CHANNEL_ANY, 0, false,
+	if ( jkx::HurtSoundMP( academy, flags, damage ) && spawnArgs.GetString( "snd_hurt" )[ 0 ] ) {
+		other.StartSoundShader( declManager->FindSound( spawnArgs.GetString( "snd_hurt" ) ), SND_CHANNEL_ANY, 0, true,
 								NULL );
 	}
 	idEntityPtr<idEntity> owner;

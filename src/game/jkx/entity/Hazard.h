@@ -5,6 +5,10 @@ namespace jkx {
 constexpr int HURT_FRAME	 = 100;
 constexpr int FALL_FADE_TIME = 3000;
 
+constexpr bool HurtSoundMP( bool academy, int flags, int damage ) {
+	return !academy && damage != -1 && !( flags & 4 );
+}
+
 constexpr int HurtIntervalMP( int flags, int damage ) {
 	// Falling volumes must accept every occupant, even during the same frame.
 	return damage == -1 ? 0 : ( flags & 16 ) ? 1000 : HURT_FRAME;

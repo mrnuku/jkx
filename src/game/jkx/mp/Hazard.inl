@@ -1,4 +1,5 @@
 #include "../entity/Hazard.h"
+#include "HazardVoice.h"
 #include "../../mp/match/MatchDeadline.h"
 
 enum {
@@ -63,7 +64,7 @@ void jkxMultiplayerPlayer::StartFallingToDeath( ) {
 	}
 	if ( health <= 0 ) {
 		CancelEvents( &EV_FallingToDeath );
-		StopSound( SND_CHANNEL_VOICE, false );
+		StopSound( SND_CHANNEL_VOICE, true );
 		noCorpse	 = true;
 		forceRespawn = true;
 		return;
@@ -80,7 +81,7 @@ void jkxMultiplayerPlayer::StartFallingToDeath( ) {
 	fallTime   = gameLocal.time;
 	fallOrigin = jkx::OutcastActorOrigin( *this );
 	SendHazard( HAZARD_FALL );
-	StartSound( "snd_falling", SND_CHANNEL_VOICE, SSF_IS_VO, false, NULL );
+	jkx::HazardVoiceMP( *this, SND_CHANNEL_VOICE, SSF_IS_VO, true );
 	// ClientThink_real uses a strict comparison against FALL_FADE_TIME.
 	PostEventMS( &EV_FallingToDeath, jkx::FALL_FADE_TIME + 1 );
 	if ( d_predictionLog.GetBool( ) ) {
@@ -108,7 +109,8 @@ void jkxMultiplayerPlayer::Event_FallingToDeath( ) {
 				INVALID_JOINT );
 		noCorpse = pfl.dead;
 	}
-	StopSound( SND_CHANNEL_VOICE, false );
+	// ClientThink_real mutes the same channel when the fatal fade expires.
+	StopSound( SND_CHANNEL_VOICE, true );
 	// Academy retains the regular respawn delay after G_Damage. Outcast
 	// calls respawn immediately after player_die.
 	if ( outcast && health <= 0 ) {
@@ -153,7 +155,7 @@ void jkxMultiplayerPlayer::UpdateSpace( idPhysics_Player &physics ) {
 		if ( CanTakeDamage( ) ) {
 			Damage( volume, volume, vec3_origin, "damage_space", 50 + gameLocal.random.RandomInt( 21 ), INVALID_JOINT );
 			if ( health > 0 ) {
-				StartSound( "snd_choke", SND_CHANNEL_VOICE, SSF_IS_VO, false, NULL );
+				jkx::HazardVoiceMP( *this, SND_CHANNEL_VOICE, SSF_IS_VO, false );
 				predicted.hand		= jkx::handExtend_t::Choke;
 				predicted.handUntil = gameLocal.time + 2000;
 			}
