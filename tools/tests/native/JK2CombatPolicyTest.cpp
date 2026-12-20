@@ -4552,6 +4552,21 @@ static_assert( jkx::KeepTeleportAngles( true, 1000000.0f ) );
 static_assert( !jkx::KeepTeleportAngles( true, 999999.0f ) );
 static_assert( !jkx::KeepTeleportAngles( false, 1000000.0f ) );
 static_assert( jkx::TeleportFeet( 24 ) == 1 );
+static_assert( jkx::TeleportPulseMP( true, true, true, false ) );
+static_assert( !jkx::TeleportPulseMP( false, true, true, false ) );
+static_assert( !jkx::TeleportPulseMP( true, false, true, false ) );
+static_assert( !jkx::TeleportPulseMP( true, true, false, false ) );
+static_assert( !jkx::TeleportPulseMP( true, true, true, true ) );
+// The destination event uses the raw point before TeleportPlayer raises the feet.
+// Spawning and leaving use the current player origin, even below world zero.
+static_assert( jkx::TeleportEventHeight( jkx::TeleportFeet( -72.5f ), true ) == -72.5f );
+static_assert( jkx::TeleportEventHeight( -96.5f, false ) == -72.5f );
+
+#include "../../src/game/jkx/mp/TeleportEmitterPolicy.h"
+static_assert( jkx::BeamOffset( 100, false ) == 300.0f );
+static_assert( jkx::BeamOffset( 100, true ) > 314.99f && jkx::BeamOffset( 100, true ) < 315.01f );
+static_assert( jkx::BeamOffset( 24, true ) < 99.0f && jkx::BeamOffset( 36, true ) > 101.0f );
+static_assert( !jkx::BeamChild( 0.83f ) && jkx::BeamChild( 0.84f ) );
 
 #include "PushTest.inl"
 #include "OriginMarkerTest.inl"

@@ -159,6 +159,10 @@ void jkx::RemapTargetShader( const idEntity &source ) {
 }
 
 bool idWorldspawn::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_TELEPORT_PULSE ) {
+		jkxTeleporter::ReceivePulse( msg );
+		return true;
+	}
 	if ( event == EVENT_AMBIENT_SET ) {
 		ReceiveAmbientSet( msg );
 		return true;

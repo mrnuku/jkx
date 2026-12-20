@@ -630,3 +630,7 @@ The policy fixture passed for equality, fractional distance, the full diagonal a
 ### W8 permanent sound sets
 
 Both MP variants retain global speakers through the snapshot visibility gate. Academy static sets use the map PVS bit within their instance and omit the state payload. ClientReadSnapshot already admits visible map entities without a baseline. No bit widths or entity event layouts changed. See [speaker visibility and pending network checks](jkx-world-source-inventory.md#w8-speaker-visibility-and-repeats).
+
+### W8 transient transfer feedback
+
+Both arenas use the Q4 unreliable world event path for teleport and spawn feedback. The 18-byte payload carries instance, direction, optional source spawn ID and three position floats. The six-byte envelope identifies the world and event. SendUnreliableMessagePVS filters against the actor instance and the event position. The local listen view runs separately. Clients reject delayed events from other instances. A lost event can omit feedback without changing movement or replay. See [the W9 delivery checks](jkx-world-source-inventory.md#w8-arena-teleport-events).

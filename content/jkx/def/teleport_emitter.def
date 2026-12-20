@@ -1,0 +1,4 @@
+entityDef teleport_emitter {
+	"spawnclass" "jkxTeleportEmitter"
+	"noclipmodel" "1"
+}

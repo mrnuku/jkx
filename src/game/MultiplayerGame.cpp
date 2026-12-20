@@ -10,6 +10,7 @@
 #include "jkx/hud/ClassicHud.h"
 #include "jkx/ai/Waypoints.h"
 #include "jkx/entity/Usable.h"
+#include "jkx/entity/Teleporter.h"
 #include "jkx/mp/hud/ClassicHud.h"
 #include "jkx/mp/Player.h"
 #include "jkx/mp/TeamLocation.h"
@@ -27117,6 +27118,9 @@ void idMultiplayerGame::CheckRespawns( idPlayer *spectator ) {
 				}				
 			}
 		} else if ( p->wantSpectate && !p->spectating ) {
+			if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+				jkxTeleporter::SendPulse( *p, false, p->GetPhysics( )->GetOrigin( ) );
+			}
 			playerState[ i ].fragCount = 0; // whenever you willingly go spectate during game, your score resets
 			p->ServerSpectate( true );
 			CheckAbortGame();
@@ -29310,6 +29314,8 @@ void idMultiplayerGame::DisconnectClient( int clientNum ) {
 	if( gameLocal.entities[ clientNum ] ) {
 		// only kill non-spectators
 		if( !((idPlayer*)gameLocal.entities[ clientNum ])->spectating ) {
+			idPlayer *departing = static_cast<idPlayer *>( gameLocal.entities[ clientNum ] );
+			jkxTeleporter::SendPulse( *departing, false, departing->GetPhysics( )->GetOrigin( ) );
 			static_cast<idPlayer *>( gameLocal.entities[ clientNum ] )->Kill( true, true );
 		}
 		if ( gameLocal.isServer && gameLocal.gameType == GAME_DUEL &&
@@ -29691,6 +29697,9 @@ void idMultiplayerGame::SwitchToTeam( int clientNum, int oldteam, int newteam ) 
 		// round, not as a free respawn on the other team.
 		if ( gameState ) {
 			gameState->PlayerWithdrew( p );
+		}
+		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+			jkxTeleporter::SendPulse( *p, false, p->GetPhysics( )->GetOrigin( ) );
 		}
 		p->Kill( true, true );
 		if ( !mpShufflingTeams ) {
