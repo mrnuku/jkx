@@ -1273,3 +1273,5 @@ Run `openq4-q3-raven-text-test --siege-profiles` with the original class, team a
 | Korriban | 3 | 0 |
 
 This tests profile parsing and binding. Map declaration publication and server grants still need integrated qualification. Class weapons, Force powers, saber precache, admission, respawn and reserve replication remain open. See [World dependencies](jkx-world-source-inventory.md#w8-siege-class-dependencies).
+
+[W8 weapon identity](jkx-world-source-inventory.md#w8-siege-weapon-identity) extends the profile export with the source weapon mask and global class index. Equipment admission is a separate outcome.

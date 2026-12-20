@@ -4,6 +4,8 @@
 
 namespace q3converter {
 struct siegeClass_t {
+	int	  index	  = -1;
+	int	  weapons = 0;
 	idStr name;
 	int	  maxHealth	   = 100;
 	int	  startHealth  = 100;
