@@ -4263,3 +4263,13 @@ Batch checks for panel exit, turret aim and field support passed in the LLVM 23.
 Raven d71d53e and OpenJK `Use_Target_Speaker` → `EV_GENERAL_SOUND` → `CG_CustomSound` look up custom voice aliases on the event entity. An entity above the player slots needs an NPC voice bank. JKX af2c035e9 retained Outcast's fallback to player zero, while 604bffb0f restricted Academy team and duel calls. Basic Academy aliases could still read arbitrary entity sound keys. Reject those without a player bank. A null speaker owner means a world speaker here, distinct from a negative client number in the retail helper.
 
 The 23 Academy MP maps have 186 speakers and no star aliases. SpeakerTest checks both slot edges, null and non-player requests. W9 can use a synthetic non-player carrying snd_jump, then a player and an ordinary sound. MP NPC voice banks remain dependent on replicated actor data.
+
+### W8 Fighter train bindings
+
+Raven 85f5846 and d71d53e `SP_func_train` select the fighter by spawnflag 2048 independently of model2. Both replace the brush bounds with a shot-only box extending 112 units on each axis. `func_train_die` dispatches target3 before fighter_explosion2 (Academy adds the explosions directory). JKX 2f325e8f1 had the route but no fighter media. ExportFlybyMedia from 721dd13a0 now supplies the model and explosion to the existing mover. The graph contains the crash sound. Train-only maps skip separate fighter firing, death and engine audio. MP routes remain under 753834a30.
+
+Four doom_detention trains use flags 2049 with a single brush and no visible BSP surfaces. An external clip or editable inline brush keeps the route and model separate. No Academy SP train in the inspected archives uses the bit. Outcast retains OpenJK corner yaw and banking (4 and 8), beyond the original 1 and 2. Six ore cart GLMs and one glider still need general secondary model animation. This is separate from route execution.
+
+TestFighterTrain exercises four variants, target3, health, clip and ordinary model2 exclusion. TrainTest checks the campaign gate. W9 should run jkx_trains.py with a staged --fighter-binding to check the third target once, plus inspect the explosion, restored model and collision. The two campaign fixtures also check the delayed terminal position and turn.
+
+W8 batch evidence. LLVM 23.1.7 Release client, dedicated server, module and both native test targets compiled. Combat policy and RBSP fixtures passed, including speaker voice slots, train flags and converted fighter keys. The live train harness compiled as Python. No live map or asset playback was tested in this batch.

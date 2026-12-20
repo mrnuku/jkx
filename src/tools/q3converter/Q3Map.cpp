@@ -1825,6 +1825,13 @@ static bool WriteMoverKeys( mapWriter_t &out, const mapSettings_t &settings, con
 		WriteSupplyGate( out, runner );
 	}
 	if ( !runner.slidingDoor ) {
+		if ( runner.brushTrain && !settings.multiplayerArena && FighterTrain( entities, i ) ) {
+			out.Text( "\"def_flight\" \"" );
+			out.Text( settings.assetNamespace );
+			out.Text( "_" );
+			out.Text( settings.campaignModelStem );
+			out.Text( "_fighter_binding\"\n" );
+		}
 		const char *const moverKeys[] = { "speed",		 "dmg",		   "height",	   "phase",		  "lip",
 										  "wait",		 "team",	   "spinangles",   "model2scale", "opentarget",
 										  "closetarget", "paintarget", "splashDamage", "splashRadius" };
@@ -1921,6 +1928,12 @@ static void WriteMoverModel( mapWriter_t &out, const mapSettings_t &settings, co
 				  : runner.breakable	 ? "q3_breakable_"
 										 : "q3_usable_" );
 		out.Integer( runner.sourceEntity );
+	} else if ( runner.brushTrain && runner.collisionOnlyMover && !settings.multiplayerArena ) {
+		out.Text( "models/" );
+		out.Text( settings.assetNamespace );
+		out.Text( "/" );
+		out.Text( settings.campaignModelStem );
+		out.Text( "_fighter.lwo" );
 	} else if ( !runner.collisionOnlyMover ) {
 		out.Text( "models/" );
 		out.Text( settings.assetNamespace );

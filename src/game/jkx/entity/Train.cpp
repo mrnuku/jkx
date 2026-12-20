@@ -32,11 +32,21 @@ void jkxTrain::Spawn( ) {
 		SetInactive( true );
 	}
 	// Only the detention bay fighter installs func_train_die.
-	fl.takedamage = !gameLocal.isMultiplayer && ( flags & 2048 );
+	fl.takedamage = jkx::TrainFighter( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ), flags );
 	if ( fl.takedamage ) {
+		const char	 *name	  = spawnArgs.GetString( "def_flight" );
+		const idDict *binding = *name ? gameLocal.FindEntityDefDict( name, false ) : NULL;
+		if ( binding && *binding->GetString( "model" ) ) {
+			SetModel( binding->GetString( "model" ) );
+			spawnArgs.Set( "fx_break", binding->GetString( "fx_break" ) );
+		} else {
+			gameLocal.Warning( "Train '%s' has no fighter binding", GetName( ) );
+		}
+		// SP_func_train replaces the brush bounds with a shot-only box even
+		// while the fighter is hidden at a waiting corner.
 		const idTraceModel shotBounds( idBounds( idVec3( -112, -112, -112 ), idVec3( 112, 112, 112 ) ) );
 		physicsObj.SetClipModel( new idClipModel( shotBounds ), 1 );
-		physicsObj.SetContents( CONTENTS_RENDERMODEL );
+		physicsObj.SetContents( CONTENTS_PROJECTILECLIP | CONTENTS_RENDERMODEL );
 	}
 	if ( !gameLocal.isClient ) {
 		// All path_corner entities must exist before resolving the route.
@@ -311,7 +321,8 @@ void jkxTrain::Event_ReachedTrain( ) {
 }
 
 void jkxTrain::Event_BeginMoving( const idVec3 &delta, int duration ) {
-	if ( !gameLocal.isMultiplayer && ( spawnArgs.GetInt( "source_spawnflags" ) & 2048 ) ) {
+	if ( jkx::TrainFighter( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ),
+							spawnArgs.GetInt( "source_spawnflags" ) ) ) {
 		idEntity::Show( );
 	} else if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 ) {
 		StartSound( "snd_open", SND_CHANNEL_ANY, 0, true, NULL );
@@ -355,9 +366,9 @@ void jkxTrain::Killed( idEntity *inflictor, idEntity *attacker, int damage, cons
 	idEntityPtr<idEntity> self( this );
 	ActivateNamedTargets( spawnArgs.GetString( "source_target3" ), GetName( ), this );
 	if ( self.GetEntity( ) ) {
-		const idDecl *effect = declManager->FindType( DECL_EFFECT, "explosions/fighter_explosion2", false );
-		if ( effect ) {
-			gameLocal.PlayEffect( effect, physicsObj.GetOrigin( ), mat3_identity );
+		// func_train_die plays only the effect, which already carries its crash sound.
+		if ( *spawnArgs.GetString( "fx_break" ) ) {
+			gameLocal.PlayEffect( spawnArgs, "fx_break", physicsObj.GetOrigin( ), idVec3( 0, 0, 1 ).ToMat3( ) );
 		}
 		PostEventMS( &EV_Remove, 0 );
 	}

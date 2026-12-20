@@ -10,6 +10,16 @@ enum flybyKind_t {
 	FLYBY_BOMBER
 };
 
+inline bool FighterTrain( const entityView_t &entities, int i ) {
+	// SP_func_train installs the fighter as modelindex2 on the TIE flag,
+	// independently of the model2 string. The train still owns the route.
+	const entityString_t *type = entities.Find( i, "classname" );
+	bool				  found;
+	float				  flags = 0;
+	return type && entities.Equal( *type, "func_train" ) && entities.Scalar( i, "spawnflags", flags, found ) && found &&
+		   flags >= 0 && flags < 2147483648.0f && ( int( flags ) & 2048 );
+}
+
 inline flybyKind_t FlybyKind( const entityView_t &entities, int i, bool academy ) {
 	const entityString_t *type = entities.Find( i, "classname" );
 	if ( !type || !entities.Equal( *type, "misc_model_breakable" ) ) {

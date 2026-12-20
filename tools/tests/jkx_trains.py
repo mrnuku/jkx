@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
 from convert_yavin import PROFILE, ROOT, RUNTIME, native_run
 
 
-def run(q4):
+def run(q4, fighter_binding=None):
     label = "campaign_trains"
     cfg = PROFILE / "jkx/configs" / (label + ".cfg")
     cfg.parent.mkdir(parents=True, exist_ok=True)
@@ -34,8 +34,22 @@ def run(q4):
             f'train_corner_2 "840 {y + 40} 80" train_wait_1 0.25 train_fire_0 {title}_b',
         ]
     commands += ["waitMsec 350", "echo TRAIN_GO", "trigger jk2_train", "trigger jk3_train",
-                 "trigger jk2_beam", "trigger jk3_beam", "waitMsec 1400",
-                 "listSpawnArgs jk2_counter", "listSpawnArgs jk3_counter", "quit"]
+                 "trigger jk2_beam", "trigger jk3_beam", "waitMsec 2600",
+                 "testMission jk2_train", "testMission jk3_train",
+                 "listSpawnArgs jk2_counter", "listSpawnArgs jk3_counter"]
+    if fighter_binding:
+        if not re.fullmatch(r"[a-zA-Z0-9_]+_fighter_binding", fighter_binding):
+            raise ValueError("Expected a converted fighter binding name")
+        # A separate, parked train can be damaged without another departure.
+        commands += ["echo TRAIN_FIGHTER",
+                     "spawn world_target title jk2 name kill_counter source_classname target_counter "
+                     "source_targetname destroyed count 3",
+                     "spawn train title jk2 name fighter source_targetname parked source_target jk2_a "
+                     'origin "800 -1220 480" model models/jk2/cargo_battery.lwo health 10 '
+                     f"source_spawnflags 2048 source_target3 destroyed def_flight {fighter_binding}",
+                     "waitMsec 300", "listSpawnArgs fighter", "damage fighter 20", "wait 5",
+                     "listSpawnArgs kill_counter"]
+    commands.append("quit")
     with cfg.open("x", encoding="ascii") as output:
         output.write("\n".join(commands) + "\n")
     try:
@@ -48,7 +62,16 @@ def run(q4):
     initial, _, active = log.partition("TRAIN_GO\n")
     if "JKX_TRAIN name=" in initial or "JKX_BEAM_LEG name=" in initial:
         raise AssertionError("Named movers departed without activation")
+    active, _, fighter = active.partition("TRAIN_FIGHTER\n")
+    if fighter_binding and (not re.search(r'"fx_break"\s+(?:\^\d)?"effects/[^"]+_break"', fighter)
+                            or re.findall(r'"counter_remaining"\s+(?:\^\d)?"(\d+)"', fighter) != ["2"]):
+        raise AssertionError("Expected the converted effect and exactly one target3 activation")
     for title, y, linear in cases:
+        # Academy and OpenJK Outcast both honor corner flags 4 and 8.
+        turn = re.search(rf"testMissionAxis: name={title}_train angles=\(([^)]+)\)", active)
+        if not turn or any(abs((a - b + 180) % 360 - 180) > 0.1 for a, b in
+                           zip(map(float, turn[1].split()), (0, 90, -18), strict=True)):
+            raise AssertionError((title, turn))
         train = re.findall(rf"JKX_TRAIN name={title}_train next=(\d+) from=[^\n]+? duration=(\d+) "
                            rf"delayed=(\d) linear={linear} time=(\d+)", active)
         beam = re.findall(rf"JKX_BEAM_LEG name={title}_beam next=(\d+) duration=(\d+) time=(\d+)", active)
@@ -68,4 +91,6 @@ def run(q4):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
-    run(parser.parse_args().q4)
+    parser.add_argument("--fighter-binding", help="Staged train-only or flyby fighter entityDef")
+    args = parser.parse_args()
+    run(args.q4, args.fighter_binding)

@@ -1,5 +1,11 @@
 #include "src/game/jkx/entity/TrainPolicy.h"
 
+static_assert( jkx::TrainFighter( jkx::gameVariant_t::JK2SP, 2048 ) );
+static_assert( jkx::TrainFighter( jkx::gameVariant_t::JK3SP, 2049 ) );
+static_assert( !jkx::TrainFighter( jkx::gameVariant_t::JK3SP, 256 ) );
+static_assert( !jkx::TrainFighter( jkx::gameVariant_t::JK2MP, 2048 ) );
+static_assert( !jkx::TrainFighter( jkx::gameVariant_t::JK3MP, 2048 ) );
+
 static_assert( jkx::TrainStarts( jkx::gameVariant_t::JK2MP, true, 0 ) );
 static_assert( !jkx::TrainStarts( jkx::gameVariant_t::JK3MP, true, 0 ) );
 static_assert( jkx::TrainStarts( jkx::gameVariant_t::JK2SP, false, 0 ) );

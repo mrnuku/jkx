@@ -8739,6 +8739,15 @@ static bool ReadWorldMovers( const bspView_t &bsp, assetSet_t &assets, const cha
 				runner.brushTrain	 = train;
 				runner.periodicMover = periodic;
 				runner.railMover	 = rail;
+				if ( train && !multiplayer && FighterTrain( entities, i ) ) {
+					// Detention fighters have a brush hull but no render surfaces.
+					// Keep the clip instead of exporting an empty LWO for the brush.
+					bspModel_t hull;
+					if ( !bsp.ReadModel( model, hull ) ) {
+						return false;
+					}
+					runner.collisionOnlyMover = hull.surfaceCount == 0;
+				}
 			}
 		}
 		if ( runner.brushTrain || runner.binaryButton || runner.periodicMover || runner.platform ||

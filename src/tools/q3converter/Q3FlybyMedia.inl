@@ -62,8 +62,8 @@ struct flybyMedia_t {
 	}
 };
 
-static bool FlybyExplosion( flybyMedia_t &media, const char *base, const char *scene,
-							const placedMd3Export_t &placed ) {
+static bool FlybyExplosion( flybyMedia_t &media, const char *base, const char *scene, const placedMd3Export_t &placed,
+							bool breakSound ) {
 	static const char *const sources[] = { "gfx/misc/steam",
 										   "gfx/misc/steam2",
 										   "gfx/misc/steam",
@@ -87,7 +87,7 @@ static bool FlybyExplosion( flybyMedia_t &media, const char *base, const char *s
 		outputNamespace.academy ? "effects/explosions/fighter_explosion2.efx" : "effects/fighter_explosion2.efx";
 	if ( !media.Effect( member, sources, sizeof( sources ) / sizeof( sources[ 0 ] ) ) ||
 		 !media.Audio( "_crash", sources[ 4 ] ) ||
-		 !media.Audio( "_explode", "sound/weapons/tie_fighter/tieexplode.wav" ) ||
+		 ( breakSound && !media.Audio( "_explode", "sound/weapons/tie_fighter/tieexplode.wav" ) ) ||
 		 !media.Image( "_smoke", "gfx/misc/steam.jpg" ) || !media.Image( "_steam", "gfx/misc/steam2.jpg" ) ||
 		 !media.Image( "_dust", "gfx/misc/dotfill_a.tga", true ) || !media.Image( "_spark", "gfx/misc/spark.jpg" ) ||
 		 !media.Image( "_group", "gfx/misc/spark_group.jpg" ) ) {
@@ -338,22 +338,24 @@ static bool ExportFlybyMedia( const entityView_t &entities, const char *base, co
 							  campaignRunners_t &campaign ) {
 	bool fighter = false;
 	bool bomber	 = false;
+	bool train	 = false;
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const flybyKind_t kind = FlybyKind( entities, i, outputNamespace.academy );
 		fighter |= kind == FLYBY_FIGHTER;
 		bomber |= kind == FLYBY_BOMBER;
 	}
 	bool impacts = bomber;
-	for ( int i = 0; !impacts && i < campaign.entries.Num( ); ++i ) {
+	for ( int i = 0; i < campaign.entries.Num( ); ++i ) {
 		const mapScriptRunner_t &runner = campaign.entries[ i ];
-		impacts							= runner.throwGravity || runner.throwTarget[ 0 ];
+		impacts |= runner.throwGravity || runner.throwTarget[ 0 ];
+		train |= runner.brushTrain && FighterTrain( entities, runner.sourceEntity );
 	}
 	if ( impacts &&
 		 !ExportObjectImpacts( scene, assets, work, output, owned, campaign.objectImpactRoot, campaign.objectHurt ) ) {
 		common->Warning( "jkxQ3Convert: could not bind object impacts in '%s'", scene );
 		return false;
 	}
-	if ( !fighter && !bomber ) {
+	if ( !fighter && !bomber && !train ) {
 		return true;
 	}
 	mapScriptRunner_t pose = { };
@@ -363,14 +365,15 @@ static bool ExportFlybyMedia( const entityView_t &entities, const char *base, co
 	const idStr				root   = idStr( outputNamespace.assets ) + "/" + scene + "_flyby";
 	flybyMedia_t			media  = { assets, work, output, owned, root, "", "", "" };
 	const placedMd3Export_t debris = { pose, assets, held + PathMemory( owned ), work, output };
-	if ( !FlybyExplosion( media, base, scene, debris ) ||
-		 ( outputNamespace.academy && !media.Audio( "_loop", "sound/vehicles/tie-bomber/loop.wav", true ) ) ||
+	const bool				flyby  = fighter || bomber;
+	if ( !FlybyExplosion( media, base, scene, debris, flyby ) ||
+		 ( outputNamespace.academy && flyby && !media.Audio( "_loop", "sound/vehicles/tie-bomber/loop.wav", true ) ) ||
 		 ( bomber && !BomberEffects( media ) ) ) {
 		common->Warning( "jkxQ3Convert: could not bind flyby effects in '%s'", scene );
 		return false;
 	}
 	for ( int i = 0; i < 2; ++i ) {
-		if ( i ? !bomber : !fighter ) {
+		if ( i ? !bomber : !( fighter || train ) ) {
 			continue;
 		}
 		const char *member = i ? "models/map_objects/ships/tie_bomber.md3" : "models/map_objects/ships/tie_fighter.md3";
@@ -380,16 +383,21 @@ static bool ExportFlybyMedia( const entityView_t &entities, const char *base, co
 		if ( !ExportStaticMd3( base, member, stem, &owned, NULL, &placed ) ) {
 			return false;
 		}
-		idStr def = "entityDef " + name + "_binding\n{\n\"model\" \"" + outputNamespace.Assets( "models" ) + stem +
-					".lwo\"\n\"snd_break\" \"sound/" + root + "_explode\"\n\"fx_break\" \"effects/" + root +
-					"_break\"\n";
-		if ( outputNamespace.academy ) {
+		idStr def =
+			"entityDef " + name + "_binding\n{\n\"model\" \"" + outputNamespace.Assets( "models" ) + stem + ".lwo\"\n";
+		// func_train_die plays the shared explosion graph, without the
+		// breakable ship's separate sound, looping engine or attack assets.
+		if ( i || fighter ) {
+			def += "\"snd_break\" \"sound/" + root + "_explode\"\n";
+		}
+		def += "\"fx_break\" \"effects/" + root + "_break\"\n";
+		if ( outputNamespace.academy && ( i || fighter ) ) {
 			def += "\"snd_loop\" \"sound/" + root + "_loop\"\n";
 		}
 		if ( i ) {
 			def += "\"fx_bomb_falling\" \"effects/" + root + "_falling\"\n\"fx_bomb_explode\" \"effects/" + root +
 				   "_bomb\"\n";
-		} else if ( !FlybyAttackMedia( media, name, def ) ) {
+		} else if ( fighter && !FlybyAttackMedia( media, name, def ) ) {
 			return false;
 		}
 		def += "}\n";
