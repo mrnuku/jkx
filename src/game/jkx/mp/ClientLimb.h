@@ -16,6 +16,7 @@ private:
 	void RunExPhysJK3( idClip &clip );
 	void RestJK2( const idMat3 &axis );
 	idBounds			bounds;
+	int					arena = -1;
 	idVec3				trajectoryBase;
 	idVec3				lastPosition;
 	int					trajectoryTime = 0;
