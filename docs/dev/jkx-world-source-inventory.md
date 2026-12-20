@@ -105,11 +105,11 @@ The CTF fixture derives its expected stops from the authored door 205 brushes sp
 
 Both single-player g_breakable.cpp implementations and Academy MP g_mover.c share the funcBBrushUse split. Flag 64 fires targets without breaking, otherwise use enters the death sequence even on activation-only brushes. Outcast MP SP_func_breakable initializes a mover with default health 1. Academy MP instead defaults to 10 unless INVINCIBLE, and its G_Damage applies Siege team and damage type restrictions.
 
-[SiegeBrush](../../src/game/jkx/jk3mp/SiegeBrush.cpp) keeps the Academy MP policy local to converted Siege brushes. Q4 owns collision, damage callbacks, event posting and snapshot transport. JKX selects the supported damage definitions, checks the attacking player against teamnodmg, debounces pain in milliseconds and converts authored death delays from seconds. It clears contents before target activation. The brush snapshot carries health and hidden state. Network peer restoration, non-player damage attribution, class heavy melee, chunk effects and health display are unqualified. See [Korriban](jkx-modes-source-inventory.md#siege-target-execution) for the live checks.
+[SiegeBrush](../../src/game/jkx/mp/SiegeBrush.cpp) keeps the Academy MP policy local to converted Siege brushes. Q4 owns collision, damage callbacks, event posting and snapshot transport. JKX selects the supported damage definitions, checks the attacking player against teamnodmg, debounces pain in milliseconds and converts authored death delays from seconds. It clears contents before target activation. The brush snapshot carries health and hidden state. Network peer restoration, non-player damage attribution, class heavy melee, chunk effects and health display are unqualified. See [Korriban](jkx-modes-source-inventory.md#siege-target-execution) for the live checks.
 
 ### Korriban collision evidence
 
-In codemp game/g_mover.c, SP_func_breakable installs the brush and funcBBrushDie can defer funcBBrushDieGo. [SetBroken](../../src/game/jkx/jk3mp/SiegeBrush.cpp "jkxSiegeBrush::SetBroken") disables clipping and hides the model before firing targets. The [gate test](jkx-modes-source-inventory.md#korriban-gate-and-valley-door) recorded the authoritative transition with diagnostic damage. Clip removal follows from source review. No separate remote traversal measurement was made.
+In codemp game/g_mover.c, SP_func_breakable installs the brush and funcBBrushDie can defer funcBBrushDieGo. [SetBroken](../../src/game/jkx/mp/SiegeBrush.cpp "jkxSiegeBrush::SetBroken") disables clipping and hides the model before firing targets. The [gate test](jkx-modes-source-inventory.md#korriban-gate-and-valley-door) recorded the authoritative transition with diagnostic damage. Clip removal follows from source review. No separate remote traversal measurement was made.
 
 ## Outcast multiplayer reconciliation
 
@@ -3223,3 +3223,7 @@ The 23 W3 responsibilities have 81 applicable outcomes. At 7d30dcb01 there were 
 | Academy MP door trigger and touch | MP vehicle support. Check vehicle-only opening against a pedestrian with identical team access. |
 | Academy MP door passability | Missing NPC navigation consumer for G_EntIsUnlockedDoor. Compare routes across a locked and unlocked doorway when that consumer exists. |
 | Academy MP rotating brush | W4 debris, W8 effect bindings and radar presentation. Verify scaled secondary model, radar removal and chunks on destruction. |
+
+### W4 multiplayer brush ownership
+
+Moved the existing Academy brush class to the shared MP directory before adding Outcast decisions. The event names, class, damage checks, destruction scheduling and snapshot payload are unchanged. Siege and Academy damage rules still resolve through the same headers. Path ownership alone grants no shared implementation credit.

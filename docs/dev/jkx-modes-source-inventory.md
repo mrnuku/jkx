@@ -1228,12 +1228,12 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 - **JK2SP, JK3SP** · Reject protected or ineligible hits on destructible objectives · partial · `src/game/Misc.cpp:idDamagable::Damage` · `modes.siege-brush-damage.sp.review1`. Q3Convert emits campaign saber and heavy restrictions into named damage filters. Damage checks splash and filter keys without the complete retail means-of-death classification. [Prior evidence](#reverse-modes-siege-brush-damage)
 - **JK2MP** · missing. G_Damage tests teamnodmg against g_ff_objectives. The Academy SiegeBrush filter does not register Outcast Saga targets. The only objective chain in JKX is the Academy SiegeTarget path (4810a7b07). Outcast has no Saga mode entry. [Prior evidence](#reverse-modes-siege-brush-damage)
-- **JK3MP** · Reject protected or ineligible hits on destructible objectives · partial · `src/game/jkx/jk3mp/SiegeBrush.cpp:jkxSiegeBrush::Damage` · `modes.siege-brush-damage.mp.review2`. The Korriban path (d18648548) gates team and heavy hits before native damage. Its damage-name list covers a subset of retail damage classes. [Prior evidence](#reverse-modes-siege-brush-damage)
+- **JK3MP** · Reject protected or ineligible hits on destructible objectives · partial · `src/game/jkx/mp/SiegeBrush.cpp:jkxSiegeBrush::Damage` · `modes.siege-brush-damage.mp.review2`. The Korriban path (d18648548) gates team and heavy hits before native damage. Its damage-name list covers a subset of retail damage classes. [Prior evidence](#reverse-modes-siege-brush-damage)
 
 ### Review modes-siege-pain-trigger
 
 - **JK2SP, JK3SP** · Fire a breakable brush pain target before destruction · partial · `src/game/Misc.cpp:idDamagable::Damage` · `modes.siege-pain-trigger.sp.review1`. Nonlethal health loss activates named targets for the converter-supported shield links. General pain behavior scripts and debounce remain absent. [Prior evidence](#reverse-modes-siege-pain-trigger)
-- **JK3MP** · Fire a breakable brush pain target before destruction · partial · `src/game/jkx/jk3mp/SiegeBrush.cpp:jkxSiegeBrush::Pain` · `modes.siege-pain-trigger.mp.review2`. Pain checks player damage, wait and debounce before routing the named target. No general ICARUS pain behavior runs here. [Prior evidence](#reverse-modes-siege-pain-trigger)
+- **JK3MP** · Fire a breakable brush pain target before destruction · partial · `src/game/jkx/mp/SiegeBrush.cpp:jkxSiegeBrush::Pain` · `modes.siege-pain-trigger.mp.review2`. Pain checks player damage, wait and debounce before routing the named target. No general ICARUS pain behavior runs here. [Prior evidence](#reverse-modes-siege-pain-trigger)
 
 ### Committed stance on respawn
 
