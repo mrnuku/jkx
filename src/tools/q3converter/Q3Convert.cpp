@@ -1892,83 +1892,6 @@ static int NavGoalSize( const entityView_t &entities, const entityString_t &clas
 	return 0;
 }
 
-// A converted chair is shared by every mounted emplacement in a scene.
-static bool ReadEmplacedTags( assetSet_t &assets, uint64_t available, uint64_t &work,
-							  mapEmplacedTag_t ( &tags )[ 3 ] ) {
-	const int maximumInput = 1024 * 1024;
-	if ( available < 4u * maximumInput || work < 4u * maximumInput ||
-		 fileSystem->ReadFile( "models/jk2/turret_chair.md5mesh", NULL ) <= 0 ||
-		 fileSystem->ReadFile( "models/jk2/turret_chair_idle.md5anim", NULL ) <= 0 ) {
-		return false;
-	}
-	work -= 4u * maximumInput;
-	assetReference_t	  meshRef;
-	assetReference_t	  skeletonRef;
-	idList<unsigned char> meshBytes;
-	idList<unsigned char> skeletonBytes;
-	if ( !assets.Find( "models/map_objects/imp_mine/turret_chair.glm", meshRef ) ||
-		 !assets.Find( "models/map_objects/imp_mine/turret_chair.gla", skeletonRef ) ||
-		 !assets.Read( meshRef, meshBytes, maximumInput ) ||
-		 !assets.Read( skeletonRef, skeletonBytes, maximumInput ) ) {
-		return false;
-	}
-	bspSettings_t limits;
-	limits.memoryLimit		 = maximumInput * 2;
-	limits.maximumReferences = maximumInput;
-	glaView_t skeleton;
-	glmView_t mesh;
-	if ( !skeleton.Open( skeletonBytes.Ptr( ), skeletonBytes.Num( ), limits ) ||
-		 !mesh.Open( meshBytes.Ptr( ), meshBytes.Num( ), skeleton, limits ) ) {
-		return false;
-	}
-	char		animation[ 512 ];
-	const idStr animationMember = idStr( mesh.AnimationPath( ) ) + ".gla";
-	if ( !archiveView_t::Normalize( animationMember.c_str( ), animation ) ||
-		 idStr::Icmp( animation, skeletonRef.name ) != 0 ) {
-		return false;
-	}
-	const char *const names[]	= { "*seat", "*flash01", "*flash02" };
-	bool			  seen[ 3 ] = { };
-	for ( int i = 0; i < mesh.SurfaceCount( ); ++i ) {
-		glmSurface_t surface;
-		if ( !mesh.ReadSurface( i, surface ) ) {
-			return false;
-		}
-		for ( int index = 0; index < 3; ++index ) {
-			if ( idStr::Icmp( surface.name, names[ index ] ) != 0 ) {
-				continue;
-			}
-			ravenRigidTag_t sourceTag;
-			glaBone_t		sourceBone;
-			if ( seen[ index ] || !ReadRavenRigidTag( mesh, skeleton, i, sourceTag ) ||
-				 !skeleton.ReadBone( sourceTag.bone, sourceBone ) ) {
-				common->Warning( "jkxQ3Convert: invalid or duplicate chair tag '%s'", names[ index ] );
-				return false;
-			}
-			mapEmplacedTag_t &tag = tags[ index ];
-			idStr::Copynz( tag.bone, sourceBone.name, sizeof( tag.bone ) );
-			for ( int axis = 0; axis < 3; ++axis ) {
-				if ( !( sourceTag.origin[ axis ] >= -1000000 && sourceTag.origin[ axis ] <= 1000000 ) ) {
-					return false;
-				}
-				tag.offset[ axis ] = float( sourceTag.origin[ axis ] );
-				for ( int component = 0; component < 3; ++component ) {
-					tag.axis[ axis ][ component ] = float( sourceTag.axis[ axis ][ component ] );
-				}
-			}
-			seen[ index ] = true;
-			break;
-		}
-	}
-	for ( int index = 0; index < 3; ++index ) {
-		if ( !seen[ index ] ) {
-			common->Warning( "jkxQ3Convert: missing chair tag '%s'", names[ index ] );
-			return false;
-		}
-	}
-	return true;
-}
-
 static bool MapInlinesSourceWorld( idMapFile &map ) {
 	const idMapEntity *worldModel = map.FindEntity( "q3_source_world" );
 	return ( worldModel != NULL && worldModel->epairs.GetBool( "inline" ) ) ||
@@ -3351,9 +3274,6 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	bool				  haveCinematicActors	 = false;
 	int					  navGoalCount	 = 0;
 	int					  combatPointCount				  = 0;
-	bool				  checkedEmplacedTags = false;
-	bool				  haveEmplacedTags	  = false;
-	mapEmplacedTag_t	  emplacedTags[ 3 ];
 	const char *const	  encounterActorPaths[] = {
 		"scripts/kejim_base/stand_shoot.ibi",  "scripts/common/standnoshoot.ibi",
 		"scripts/common/runnoshoot_guard.ibi", "scripts/kejim_base/nav_turret_death.ibi",
@@ -3580,7 +3500,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const int			  doorStartOpen = 1;
 		const int			  doorLocked  = 16;
 		const bool			  worldTarget	= WorldTargetClass( entities, index, false, false ) != NULL ||
-											  ( classname && entities.Equal( *classname, "shooter_plasma" ) );
+											  ( classname && ( entities.Equal( *classname, "shooter_plasma" ) ||
+															   entities.Equal( *classname, "emplaced_gun" ) ) );
 		if ( worldTarget && !entities.Find( index, "usescript" ) ) {
 			continue;
 		}
@@ -3798,7 +3719,6 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			guardTarget != NULL && ( baseAmbushCrouched || entities.Equal( *guardTarget, "ambush_st1" ) ||
 									 entities.Equal( *guardTarget, "shoot_glass" ) );
 		const bool cockpitKyle = kyle && npcTarget != NULL && entities.Equal( *npcTarget, "cinematic1_kyle" );
-		const bool emplaced	   = classname != NULL && entities.Equal( *classname, "emplaced_gun" );
 		const entityString_t *keyMessage   = entities.Find( index, "message" );
 		const bool			  carriesKey1  = keyMessage != NULL && entities.Equal( *keyMessage, "key1" );
 		const bool			  baseSecurityPanel =
@@ -3853,7 +3773,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !walkwayTrooper && !towerWave && !upperGuard && !warehouseGuard && !generatorGuard && !postSquad &&
 			 !monitorGuard && coreTroop == NULL && !alarmExtra && !rescueGuard && !boothPatrol && !boothOfficer &&
 			 !labMiner && !coolantHurt && !generatorHurt && !walkwayHurt && !hurtBrush && !baseSecurityPanel &&
-			 !baseSecurityOfficer && !emplaced && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker &&
+			 !baseSecurityOfficer && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker &&
 			 cinematicAudio == NULL && !sourceBeam && !coreBeam && !mouseBolt && !electricalBeam && !walkwayTrail &&
 			 !forceField && !smallShield && !largeShield && !bacta && !goggles && !floorStation && !gravityModel &&
 			 !placedModel && !radarDish && !cargo && !ammoRack && !gunRack && !securityCamera && !coolantSteam &&
@@ -3882,7 +3802,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 							sizeof( runner.actorLostEnemyScript ) ) ) ) {
 			return false;
 		}
-		float count				 = emplaced ? 999 : ( floorStation ? 0 : ( counter ? 2 : 1 ) );
+		float count				 = floorStation ? 0 : ( counter ? 2 : 1 );
 		float flags				 = 0;
 		bool  found;
 		bool  hasRunnerOrigin;
@@ -3895,8 +3815,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !entities.Scalar( index, "count", count, found ) ||
 			 !entities.Scalar( index, "spawnflags", flags, found ) ||
 			 !entities.Scalar( index, "delay", runner.delay, found ) ||
-			 !entities.Scalar( index, "wait", runner.wait, found ) || count < ( emplaced || floorStation ? 0 : -1 ) ||
-			 count > ( emplaced || floorStation ? 1000000 : 65536 ) || flags < 0 || flags > 65535 ||
+			 !entities.Scalar( index, "wait", runner.wait, found ) || count < ( floorStation ? 0 : -1 ) ||
+			 count > ( floorStation ? 1000000 : 65536 ) || flags < 0 || flags > 65535 ||
 			 count != float( int( count ) ) || flags != float( int( flags ) ) || runner.delay < 0 ||
 			 runner.delay > ( electricalBeam ? 60000 : ( fuelPulse != NULL ? fuelPulse->delay : 600 ) ) ||
 			 runner.wait < ( relay || trigger || door || npcSource ? -600 : 0 ) || runner.wait > 600 ) {
@@ -4195,27 +4115,6 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			idStr::Copynz( runner.breakableModel, model, sizeof( runner.breakableModel ) );
 			runners.entries.Append( runner );
 			++usableCount;
-			continue;
-		}
-		if ( emplaced ) {
-			if ( !checkedEmplacedTags ) {
-				checkedEmplacedTags = true;
-				haveEmplacedTags = ReadEmplacedTags( assets, available - entities.MemoryBytes( ), work, emplacedTags );
-			}
-			if ( !haveEmplacedTags || flags > 1 || callback[ 0 ] != '\0' || runner.delay != 0 || runner.wait != 0 ||
-				 !entities.Scalar( index, "angle", runner.emplacedYaw, found ) ) {
-				common->Warning(
-					"jkxQ3Convert: deferred mounted gun %d (missing chair assets or unsupported source fields)",
-					index );
-				continue;
-			}
-			runner.emplacedGun = true;
-			runner.emplacedAmmo			= int( count );
-			runner.inactive	   = flags == 1;
-			runner.emplacedSeat			= emplacedTags[ 0 ];
-			runner.emplacedMuzzles[ 0 ] = emplacedTags[ 1 ];
-			runner.emplacedMuzzles[ 1 ] = emplacedTags[ 2 ];
-			runners.entries.Append( runner );
 			continue;
 		}
 		if ( additionalKey != 0 ) {
@@ -10955,7 +10854,9 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		const bool counter	   = arena.siege && entities.Equal( *type, "target_counter" );
 		const bool worldTarget = !counter && !( arena.siege && entities.Equal( *type, "target_relay" ) ) &&
 								 ( WorldTargetClass( entities, i, true, multiplayer ) != NULL ||
-								   ( !multiplayer && entities.Equal( *type, "shooter_plasma" ) ) );
+								   ( !multiplayer && ( entities.Equal( *type, "shooter_plasma" ) ||
+													   entities.Equal( *type, "emplaced_gun" ) ||
+													   entities.Equal( *type, "emplaced_eweb" ) ) ) );
 		if ( worldTarget && ( multiplayer || !entities.Find( i, "usescript" ) ) ) {
 			continue;
 		}
@@ -16367,6 +16268,7 @@ struct skeletalAttachment_t {
 	idStr		joint;
 	idVec3		offset;
 	idAngles	angles;
+	idMat3	   *sourceAxis = NULL;
 };
 
 static bool ReadSkeletalAttachment( const glmView_t &mesh, const glaView_t &skeleton,
@@ -16396,6 +16298,9 @@ static bool ReadSkeletalAttachment( const glmView_t &mesh, const glaView_t &skel
 		}
 		attachment.joint  = bone.name;
 		attachment.angles = idMat3( first, second, third ).ToAngles( );
+		if ( attachment.sourceAxis ) {
+			*attachment.sourceAxis = idMat3( second, -first, third );
+		}
 		return true;
 	}
 	return false;

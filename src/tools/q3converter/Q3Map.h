@@ -33,12 +33,6 @@ struct mapFog_t {
 	float depth;
 };
 
-struct mapEmplacedTag_t {
-	char  bone[ 64 ];
-	float offset[ 3 ];
-	float axis[ 3 ][ 3 ];
-};
-
 enum mapActorKind_t {
 	MAP_ACTOR_NONE,
 	MAP_ACTOR_JAN,
@@ -188,11 +182,6 @@ struct mapScriptRunner_t {
 	char  triggerNPCName[ 128 ];
 	char				 triggerSound[ 128 ];
 	bool  triggerCallback;
-	bool  emplacedGun;
-	float emplacedYaw;
-	int				 emplacedAmmo;
-	mapEmplacedTag_t emplacedSeat;
-	mapEmplacedTag_t emplacedMuzzles[ 2 ];
 	mapActorKind_t	 actorKind;
 	bool			 actorCinematic;
 	bool				 actorJanBoothReady;

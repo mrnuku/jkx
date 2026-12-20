@@ -79,13 +79,15 @@ static bool PanelEffectMedia( assetSet_t &assets, const char *member, idList<idS
 }
 
 static bool PanelMuzzle( assetSet_t &assets, const idStr &root, idStr &sounds, idStr &materials, uint64_t &work,
-						 uint64_t &output, idList<idStr> &owned ) {
-	const bool	  academy = outputNamespace.academy;
-	const char	 *member  = academy ? "effects/ships/imp_blastermuzzleflash.efx" : "effects/emplaced/muzzle_flash.efx";
+						 uint64_t &output, idList<idStr> &owned, const char *gun = NULL, bool portable = false ) {
+	const bool	  academy = !gun && outputNamespace.academy;
+	const char	 *member  = gun		  ? gun
+							: academy ? "effects/ships/imp_blastermuzzleflash.efx"
+									  : "effects/emplaced/muzzle_flash.efx";
 	idList<idStr> shaders;
 	idList<idStr> samples;
 	if ( !PanelEffectMedia( assets, member, shaders, samples, work ) || shaders.Num( ) != 2 ||
-		 !PanelAudio( assets, root, "_muzzle", samples, sounds, work, output, owned ) ||
+		 !PanelAudio( assets, root, gun ? "_fire" : "_muzzle", samples, sounds, work, output, owned ) ||
 		 !PanelImage( assets, root, "_side", shaders[ 0 ] + ".jpg", "add", "vertexColor", materials, work, output,
 					  owned ) ||
 		 !PanelImage( assets, root, "_front", shaders[ 1 ] + ".jpg", "add", "vertexColor", materials, work, output,
@@ -93,29 +95,40 @@ static bool PanelMuzzle( assetSet_t &assets, const idStr &root, idStr &sounds, i
 		return false;
 	}
 	const char *tint = academy ? "0.1098,0.3333,0.1451" : "1,1,1";
-	idStr		fx	 = "effect effects/" + root + "\n{\nsize 128\n";
-	fx += va( "spawner \"side\" { count %s\nline { duration 0.03,0.03 blend add material \"%s_side\"\n"
+	const bool	compactFlash = academy || portable;
+	const char *duration	 = portable ? "0.05,0.05" : "0.03,0.03";
+	const idStr effect		 = gun ? root + "_flash" : root;
+	idStr		fx			 = "effect effects/" + effect + "\n{\nsize 128\n";
+	fx += va( "spawner \"side\" { count %s\nline { duration %s blend add material \"%s_side\"\n"
 			  "start { length { line %s } size { line %s } tint { point %s } fade { line %s } }\n"
 			  "motion { size { envelope linear } fade { envelope linear } }\n"
 			  "end { size { point %d } fade { point 0.35 } }\n}\n}\n",
-			  academy ? "1,1" : "1,2", root.c_str( ), academy ? "24,0,0,30,0,0" : "34,0,0,50,0,0",
-			  academy ? "6.25,8.5" : "15,25", tint, academy ? "0.5,0.6" : "0.6,0.8", academy ? 6 : 8 );
+			  compactFlash ? "1,1" : "1,2", duration, root.c_str( ), compactFlash ? "24,0,0,30,0,0" : "34,0,0,50,0,0",
+			  compactFlash ? "6.25,8.5" : "15,25", tint, compactFlash ? "0.5,0.6" : "0.6,0.8", compactFlash ? 6 : 8 );
 	fx += va(
-		"spawner \"front\" { count %s\nsprite { duration 0.03,0.03 blend add material \"%s_front\"\n"
+		"spawner \"front\" { count %s\nsprite { duration %s blend add material \"%s_front\"\n"
 		"start { position { point %d,0,0 } rotate { box 0,1 } size { line %s } tint { point %s } fade { line %s } }\n"
 		"motion { size { envelope linear } fade { envelope linear } }\n"
 		"end { size { %s } fade { point %s } }\n}\n}\n",
-		academy ? "1,1" : "2,3", root.c_str( ), academy ? 5 : 0, academy ? "8,8,10.5,10.5" : "15,15,35,35", tint,
-		academy ? "0.8,1" : "0.4,0.5", academy ? "point 7,7" : "line 8,8,12,12", academy ? "0.5" : "0.2" );
+		compactFlash ? "1,1" : "2,3", duration, root.c_str( ), compactFlash ? 5 : 0,
+		compactFlash ? "8,8,10.5,10.5" : "15,15,35,35", tint, compactFlash ? "0.8,1" : "0.4,0.5",
+		compactFlash ? "point 7,7" : "line 8,8,12,12", compactFlash ? "0.5" : "0.2" );
 	// FxTemplate supplies 50 ms for a light without an explicit life.
 	fx += va( "light \"flash\" { light { duration 0.05,0.05 material \"lights/defaultPointLight\"\n"
 			  "start { size { point %s } tint { point %s } } } }\n",
-			  academy ? "75,75,75" : "125,125,125", academy ? tint : "1,0.7,0.2" );
-	if ( !academy ) {
+			  compactFlash ? "75,75,75" : "125,125,125",
+			  portable	? "1,0.8,0.1"
+			  : academy ? tint
+						: "1,0.7,0.2" );
+	if ( !compactFlash ) {
 		fx += "shake \"kick\" { duration 0.08,0.08 scale 1 attenuateEmitter attenuation 0,160 }\n";
 	}
-	fx += "sound \"shot\" { soundShader \"sound/" + root + "_muzzle\" }\n}\n";
-	return PublishSceneMedia( "effects/" + root + ".fx", fx.c_str( ), fx.Length( ), output, owned );
+	// Mounted weapons play the firing cue on the weapon's sound channel.
+	if ( !gun ) {
+		fx += "sound \"shot\" { soundShader \"sound/" + root + "_muzzle\" }\n";
+	}
+	fx += "}\n";
+	return PublishSceneMedia( "effects/" + effect + ".fx", fx.c_str( ), fx.Length( ), output, owned );
 }
 
 static bool PanelBoltJK3( assetSet_t &assets, const idStr &root, const idStr &name, idStr &materials, uint64_t &work,

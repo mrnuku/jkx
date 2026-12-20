@@ -1,3 +1,19 @@
+static bool WriteWorldUseCallback( mapWriter_t &out, const mapSettings_t &settings, int i ) {
+	for ( int j = 0; j < settings.scriptRunnerCount; ++j ) {
+		const mapScriptRunner_t &runner = settings.scriptRunners[ j ];
+		if ( runner.sourceEntity == i && runner.worldTarget && runner.relayCallback ) {
+			out.Text( settings.academyScene ? "\"function\" \"jk3::icarus_runner_" : "\"function\" \"icarus_runner_" );
+			out.Integer( i );
+			out.Text( "\"\n" );
+			if ( !WriteCampaignNumericParms( out, runner ) ) {
+				return false;
+			}
+			break;
+		}
+	}
+	return true;
+}
+
 static bool ShooterPoint( const entityView_t &entities, const entityString_t &type, bool multiplayer ) {
 	return entities.Equal( type, "info_notnull" ) || entities.Equal( type, "target_position" ) ||
 		   entities.Equal( type, "target_location" ) || ( multiplayer && entities.Equal( type, "info_camp" ) );
@@ -111,20 +127,8 @@ static bool WriteShooters( mapWriter_t &out, const mapSettings_t &settings ) {
 			if ( entities.Find( i, "target" ) ) {
 				blasters.Append( i );
 			}
-		} else {
-			for ( int j = 0; j < settings.scriptRunnerCount; ++j ) {
-				const mapScriptRunner_t &runner = settings.scriptRunners[ j ];
-				if ( runner.sourceEntity == i && runner.worldTarget && runner.relayCallback ) {
-					out.Text( settings.academyScene ? "\"function\" \"jk3::icarus_runner_"
-													: "\"function\" \"icarus_runner_" );
-					out.Integer( i );
-					out.Text( "\"\n" );
-					if ( !WriteCampaignNumericParms( out, runner ) ) {
-						return false;
-					}
-					break;
-				}
-			}
+		} else if ( !WriteWorldUseCallback( out, settings, i ) ) {
+			return false;
 		}
 		if ( !out.Text( "}\n" ) ) {
 			return false;
