@@ -328,6 +328,7 @@ static_assert( jkx::ClientSoundChange( jkx::clientSound_t::FRY, jkx::clientSound
 #include "src/game/jkx/mp/PlayerDefinition.h"
 #include "src/game/jkx/mp/ForceLoadout.h"
 #include "src/game/jkx/mp/Armor.h"
+#include "src/game/jkx/mp/Damage.h"
 #include "src/game/jkx/mp/TeamForce.h"
 #include "src/game/jkx/mp/Use.h"
 
@@ -4060,6 +4061,16 @@ static_assert( jkx::CheckArmorMP( 60, 24, false, false ).healthDamage == 36 );
 static_assert( jkx::CheckArmorMP( 35, 0, false, false ).healthDamage == 35 );
 static_assert( jkx::CheckArmorMP( 7, 25, true, false ).shieldSpent == 4 );
 static_assert( jkx::CheckArmorMP( 7, 25, false, true ).shieldSpent == 3 );
+static_assert( jkx::SelfDamageMP( 0, true, false ) == 0 );
+static_assert( jkx::SelfDamageMP( 1, true, false ) == 1 );
+static_assert( jkx::SelfDamageMP( 17, true, false ) == 8 );
+static_assert( jkx::SelfDamageMP( 17, true, true ) == 25 );
+static_assert( jkx::SelfDamageMP( 17, false, true ) == 17 );
+static_assert( jkx::CheckArmorMP( jkx::SelfDamageMP( 17, true, false ), 11, false, false ).shieldSpent == 8 );
+static_assert( jkx::HealthDamageMP( jkx::CheckArmorMP( 20, 7, false, false ).healthDamage, true ) == 4 );
+static_assert( jkx::HealthDamageMP( 2, true ) == 1 );
+static_assert( jkx::HealthDamageMP( 0, true ) == 0 );
+static_assert( jkx::HealthDamageMP( 13, false ) == 13 );
 
 static_assert( jkx::TeamPowerAmount( 0 ) == 0 && jkx::TeamPowerAmount( 1 ) == 50 );
 static_assert( jkx::TeamPowerAmount( 2 ) == 33 && jkx::TeamPowerAmount( 3 ) == 25 );

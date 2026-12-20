@@ -138,7 +138,6 @@ entityDef damage_force_lightning {
 	"electrocute" "1"
 	"damage" "1"
 	"scaleEntityDamage" "1"
-	"noArmor" "1"
 }
 
 entityDef damage_tower_crush {
