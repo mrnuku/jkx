@@ -2773,6 +2773,18 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 	mapWriter_t out( file, settings, report );
 	out.Text( "Version 3\n{\n\"classname\" \"worldspawn\"\n" );
 	if ( modelIndex == 0 && settings.entities ) {
+		// Opt in only when the converter linked a receiver-local arena callback.
+		// An unrelated script beside an ordinary arena must never be loaded.
+		if ( settings.multiplayerArena && settings.academyScene ) {
+			for ( int i = 0; i < settings.scriptRunnerCount; ++i ) {
+				const mapScriptRunner_t &runner = settings.scriptRunners[ i ];
+				if ( ( runner.worldTarget && runner.relayCallback ) ||
+					 ( runner.worldBrush && runner.usableCallback ) ) {
+					out.Text( "\"arena_script\" \"1\"\n" );
+					break;
+				}
+			}
+		}
 		if ( !settings.multiplayerArena && settings.objectImpactRoot && settings.objectImpactRoot[ 0 ] ) {
 			if ( !SafePath( settings.objectImpactRoot ) ) {
 				report.error = MAP_BAD_INPUT;

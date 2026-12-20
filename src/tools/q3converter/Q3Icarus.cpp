@@ -3963,6 +3963,50 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 		   ( !script.AcademySource( ) || ScriptWrite( file, "}\n", result ) );
 }
 
+// Arena callbacks run on their own authoritative receiver. Campaign task,
+// actor and AFFECT events do not have an instance-safe multiplayer owner.
+// Check the entire program before the common translator writes any output.
+bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) {
+	failure = icarusTranslation_t( );
+	if ( !script.AcademySource( ) || script.Error( ) != ICARUS_OK || !script.Count( ) ) {
+		return false;
+	}
+	int offset = icarusView_t::FIRST_INSTRUCTION;
+	for ( int i = 0; i < script.Count( ); ++i ) {
+		icarusInstruction_t op;
+		if ( !script.ReadInstruction( offset, op ) ) {
+			return false;
+		}
+		icarusMember_t first;
+		bool		   supported = op.opcode == ID_EOF && !op.memberCount && i == script.Count( ) - 1;
+		if ( op.opcode == ID_SET && op.memberCount == 2 && script.ReadMember( op, 0, first ) ) {
+			const char	  *field = first.Text( );
+			icarusMember_t value;
+			supported =
+				field &&
+				( AsciiEqual( field, "set_player_usable" ) || AsciiEqual( field, "set_func_usable_visible" ) ) &&
+				script.ReadMember( op, 1, value ) && value.Text( ) &&
+				( AsciiEqual( value.Text( ), "true" ) || AsciiEqual( value.Text( ), "false" ) );
+		} else if ( op.opcode == ID_WAIT ) {
+			double minimum;
+			double maximum;
+			supported = ( op.memberCount == 1 && WaitSeconds( script, op, 0, minimum ) ) ||
+						( op.memberCount == 3 && script.ReadMember( op, 0, first ) && first.type == ID_RANDOM &&
+						  WaitSeconds( script, op, 1, minimum ) && WaitSeconds( script, op, 2, maximum ) &&
+						  maximum >= minimum );
+		} else if ( op.opcode == ID_USE ) {
+			supported = op.memberCount == 1 && script.ReadMember( op, 0, first ) && ScriptText( first.Text( ) );
+		}
+		if ( !supported || op.flags ) {
+			failure.offset = offset;
+			failure.opcode = op.opcode;
+			return false;
+		}
+		offset = op.nextOffset;
+	}
+	return true;
+}
+
 bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *file, icarusTranslation_t &result,
 						icarusSound_t sound, void *context, bool actorSpawn ) {
 	return WriteIcarusLinkedScript( script, stem, file, result, sound, context, NULL, actorSpawn );

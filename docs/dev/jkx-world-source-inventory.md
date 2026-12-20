@@ -4012,3 +4012,11 @@ Academy MP calls BSET_USE before the receiver action in Raven d71d53e8 codemp/ga
 JKX extends the callback path from 931dac4b5 and b01bfa7a2 to marked Academy arenas on the server. An interrupted receiver resumes after its nested task, following the sequencer return path. A one-shot relay keeps its receiver across waits. The visibility setter bypasses the physical toggle. A revealed, physically disabled brush needs an instance-scoped reliable clip override, including initial state on join. Existing snapshot fields stay intact.
 
 The Release build and combat-policy fixture cover authority and brush eligibility. W9 must check callback reentry, removal during a wait, direct use of hidden solids, late join, reveal and re-enable ordering on two clients and unchanged JK2MP behavior. Native callback publication follows separately.
+
+### W8 arena script conversion
+
+The native Academy arena importer binds use scripts on ordinary delay, print, speaker, music, teleport, relay, kill, counter, random and timer receivers plus static, wall and usable brushes. The generic linker generates receiver names and the map script. Only linked receivers opt worldspawn into server script compilation. This preserves the callback order ahead of localized print delivery, telefrag damage and track selection. Music still has no MP action-level caller.
+
+ArenaUseScript checks the complete Academy program before translation. The supported operations are literal boolean SET_PLAYER_USABLE and SET_FUNC_USABLE_VISIBLE, numeric or random WAIT and named USE. The converter rejects other instructions with the script, opcode and byte offset. The native BSP fixtures exercise marker inclusion and exclusion, ordered setters, wait and activation, plus rejection of REMOVE.
+
+The 23-map archive review found two usescript references, both on Hoth target_scriptrunner entities. Neither supplies a live fixture for these receivers. Standalone runner delay, count and activator ownership, REMOVE and SET_TARGET, world spawn scripts, doors, dedicated Siege receivers and NPC scripts need separate owners and checks. W9 needs a controlled receiver chain on a server with two clients.
