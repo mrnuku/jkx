@@ -1,3 +1,15 @@
+#include "src/game/jkx/entity/OutsidePolicy.h"
+
+static_assert( !jkx::WeatherOutside( false, false, false, false ) );
+static_assert( jkx::WeatherOutside( false, true, true, false ) );
+static_assert( !jkx::WeatherOutside( false, true, true, true ) );
+static_assert( jkx::WeatherOutside( true, false, false, false ) );
+static_assert( !jkx::WeatherOutside( true, false, true, false ) );
+static_assert( !jkx::WeatherOutside( true, true, false, false ) );
+static_assert( jkx::WeatherOutside( true, true, true, false ) );
+static_assert( jkx::WeatherGrid( -16 ) == 0 && jkx::WeatherGrid( -17 ) == -32 );
+static_assert( jkx::WeatherGrid( 48 ) == 32 && jkx::WeatherGrid( 49 ) == 64 );
+
 #include "src/game/jkx/jk3sp/entity/RailPolicy.h"
 
 static_assert( jkx::RailSnap( -16, 32 ) == 0 && jkx::RailSnap( -17, 32 ) == -32 );

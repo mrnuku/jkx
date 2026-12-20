@@ -8,6 +8,7 @@
 
 #include "Game_local.h"
 #include "jkx/weapon/SaberClash.h"
+#include "jkx/entity/Weather.h"
 #include "jkx/jk3sp/script/Campaign.h"
 #include "jkx/hud/ClassicHud.h"
 #include "jkx/sp/camera/PanelTurret.h"
@@ -768,6 +769,7 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 		RequestViewDepthOfField( !pm_thirdPerson.GetBool() && !g_skipViewEffects.GetBool() && !gameCameraRig.IsActive(),
 			*view, sceneDof );
 		// jscott: portal sky rendering with KRABS
+		jkxWeather::Present( *view );
 		PresentShieldShell( );
 		PresentGoggles( *view );
 		if ( gameLocal.isMultiplayer ) {

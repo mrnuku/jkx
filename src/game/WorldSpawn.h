@@ -1,6 +1,9 @@
 
 #ifndef __GAME_WORLDSPAWN_H__
 #define __GAME_WORLDSPAWN_H__
+#include "jkx/entity/Outside.h"
+
+class jkxWeather;
 
 /*
 ===============================================================================
@@ -13,14 +16,17 @@
 class idWorldspawn : public idEntity {
 public:
 	CLASS_PROTOTYPE( idWorldspawn );
+	jkxOutside	outside;
+	jkxWeather *weather			   = NULL;
+	bool		weatherInitialized = false;
 
-					~idWorldspawn();
+	~idWorldspawn( );
 
-					void Spawn( void );
+	void Spawn( void );
 
-					enum {
-						EVENT_SHADER_REMAP = idEntity::EVENT_MAXEVENTS
-					};
+	enum {
+		EVENT_SHADER_REMAP = idEntity::EVENT_MAXEVENTS
+	};
 
 					bool ClientReceiveEvent( int event, int time, const idBitMsg &msg ) override;
 

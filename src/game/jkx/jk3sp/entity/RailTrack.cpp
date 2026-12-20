@@ -235,14 +235,16 @@ static const char *PassingSoundKey( bool support, int length ) {
 }
 
 void jkxRailTrack::PassingSounds( ) {
-	// COutside::PointOutside requires an OUTSIDE brush before weather cache initialization.
-	// Only initialized maps with no weather markers can use the global outside result.
-	const bool		outside = spawnArgs.GetBool( "rail_outside_default" );
-	const idPlayer *player	= gameLocal.GetLocalPlayer( );
-	if ( !outside || !player ) {
+	const idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( !player || !gameLocal.world ) {
 		return;
 	}
+	// G_Rail samples the player's origin, not the camera or the passing train.
 	const idVec3 origin = player->GetPhysics( )->GetOrigin( );
+	const bool	 outside = jkx::PointOutside( origin, gameLocal.world->weatherInitialized );
+	if ( !outside ) {
+		return;
+	}
 	for ( int i = 0; i < movers.Num( ); ++i ) {
 		railMover_t	   &mover  = movers[ i ];
 		const idEntity *entity = mover.entity.GetEntity( );
