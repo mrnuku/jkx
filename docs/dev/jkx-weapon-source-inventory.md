@@ -2039,3 +2039,7 @@ A launched charge contacting a shielded campaign cannon delegates to the project
 ### W8 Siege weapon grants
 
 Raven d71d53e Add_Ammo leaves overcharged pools intact on second weapon pickup and still caps new additions at base. OpenJK b319c52f later doubles that addition cap. JKX follows the release here. ReserveKey allows spending the full doubled balance before any shot clamp. The Academy concussion trigger at e4f2461e4 is SP-only. The MP arsenal owner must add a selectable slot, predicted firing and recoil, then check the Desert Merc Assault Specialist. See [class fixture results](jkx-world-source-inventory.md#w8-siege-starting-weapons).
+
+### W8 Detpack rebound
+
+Both multiplayer versions of Raven's `VectorNPos` take the absolute value of each incoming velocity component. `charge_stick` draws a factor from 0.1 to 1.0 separately for each axis and uses the Y normal again for Z. OpenJK retains that quirk. JKX now supplies this velocity once, disabling the second reflection in native particle movement. See [contact selection and qualification](jkx-world-source-inventory.md#w8-multiplayer-explosive-contacts). Campaign charges keep their prior response.
