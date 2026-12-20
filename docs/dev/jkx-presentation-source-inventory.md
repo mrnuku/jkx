@@ -6556,3 +6556,7 @@ The active MP player voice directory supplies numbered Duel and team calls. Play
 ### W8 arena spawn and departure
 
 Both multiplayer players reach idPlayer::SpawnToPoint from jkxMultiplayerPlayer::SpawnToPoint. The shared transfer effect uses a stationary sound emitter at each server position. A successful floor probe supplies independent core and shell traces plus a client-only light trail. Academy adds voluntary team departure feedback. SP keeps the existing relocation path. See [the source comparison and pending W9 checks](jkx-world-source-inventory.md#w8-arena-teleport-events).
+
+### Campaign loading title selection
+
+Both loading interfaces receive the same quoted campaign message from Session. Only declarations with `jkx_campaign_message` use the converter's locale keys. Ordinary arena names still use the Q4 language dictionary. See [W8 campaign loading messages](jkx-world-source-inventory.md#w8-campaign-loading-messages) for source and qualification.

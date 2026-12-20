@@ -38,6 +38,7 @@ If you have questions concerning this license or the applicable additional terms
 #include "SaveGameReleases.h"
 #include "VRSystemLocal.h"
 #include "SessionVR.h"
+#include "SessionLoading.h"
 #include "../sys/NetworkEndpoint.h"
 #if defined( __has_include )
 #if __has_include( "openq4_savegame_compat_generated.h" )
@@ -7801,7 +7802,7 @@ void idSessionLocal::LoadLoadingGui( const char *mapName ) {
 	stripped.StripFileExtension();
 	stripped.StripPath();
 
-	const char *loadingLevelName = mapName;
+	idStr		loadingLevelName			= mapName;
 	const char *loadingObjectives = "";
 	const char *loadingAuthor = "";
 	idStr loadingBackground = "gfx/guis/loadscreens/generic";
@@ -7821,7 +7822,15 @@ void idSessionLocal::LoadLoadingGui( const char *mapName ) {
 		if ( !levelName[ 0 ] ) {
 			levelName = mapDef->GetString( "name", spawnMapPath );
 		}
-		loadingLevelName  = common->GetLanguageDict( )->GetString( levelName );
+		if ( mapDef->GetBool( "jkx_campaign_message" ) ) {
+			// CG_DrawInformation quotes the world message. The converter
+			// resolves @ references in the source title's language packages.
+			const char *language = cvarSystem->GetCVarString( "sys_lang" );
+			const char *message	 = mapDef->GetString( va( "loading_name_%s", language ), levelName );
+			loadingLevelName	 = Session_CampaignLoadingName( message );
+		} else {
+			loadingLevelName = common->GetLanguageDict( )->GetString( levelName );
+		}
 		loadingObjectives = common->GetLanguageDict()->GetString( mapDef->GetString( "objectives", "" ) );
 
 		const char *loadingAuthorKey = mapDef->GetString( "author", "" );
@@ -7887,7 +7896,7 @@ void idSessionLocal::LoadLoadingGui( const char *mapName ) {
 		// Preserve compatibility with GUIs that still key off the old "wide" state to select
 		// the full-canvas branch used by dynamically expanded levelshots.
 		guiLoading->SetStateInt( "loading_bkgnd_wide", loadingBackgroundCanvasFill ? 1 : 0 );
-		guiLoading->SetStateString( "loading_levelname", loadingLevelName );
+		guiLoading->SetStateString( "loading_levelname", loadingLevelName.c_str( ) );
 		guiLoading->SetStateString( "loading_objectives", loadingObjectives );
 		guiLoading->SetStateString( "loading_author", loadingAuthor );
 		guiLoading->SetStateInt( "loading_author_visible", loadingAuthor[ 0 ] ? 1 : 0 );

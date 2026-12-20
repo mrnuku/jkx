@@ -4,6 +4,8 @@
 #include "src/game/jkx/jk3mp/SiegeWeapons.h"
 #include "src/tools/q3converter/Q3Skeletal.h"
 #include "src/tools/q3converter/Q3Arena.h"
+#include "src/tools/q3converter/Q3Loading.h"
+#include "src/framework/SessionLoading.h"
 #include "src/tools/q3converter/Q3Score.h"
 
 idCommon	 *common	 = NULL;
@@ -285,6 +287,28 @@ void TestRetailSiege( int argc, char **argv ) {
 	}
 }
 
+void TestCampaignMessage( ) {
+	idStr package;
+	idStr reference;
+	Check( CampaignMessageReference( "@LEVEL_FIRST_CONTACT", package, reference ) && package == "LEVEL" &&
+			   reference == "FIRST_CONTACT",
+		   "campaign message package and reference" );
+	Check( !CampaignMessageReference( "literal", package, reference ), "literal looked up as a token" );
+	Check( !CampaignMessageReference( "@../LEVEL_TEST", package, reference ) &&
+			   !CampaignMessageReference( "@LEVEL_", package, reference ),
+		   "invalid campaign reference" );
+	idStr decl;
+	Check( !CampaignMessageKey( decl, "bad key", "Title" ) && !CampaignMessageKey( decl, "", "" ) && decl.IsEmpty( ),
+		   "invalid campaign data entered the declaration" );
+	Check( CampaignMessageKey( decl, "", "Title" ) && CampaignMessageKey( decl, "french", "Le \"titre\" %22\n" ),
+		   "campaign message keys" );
+	Check( decl == "\"loading_name\" \"Title\"\n\"loading_name_french\" \"Le %22titre%22 %2522%0A\"\n",
+		   "campaign declaration escaping" );
+	Check( Session_CampaignLoadingName( "Le %22titre%22 %2522%0A" ) == "\"Le \"titre\" %22\n\"",
+		   "quoted campaign title decodes once" );
+	Check( Session_CampaignLoadingName( "A%09B%0DC\\D" ) == "\"A\tB\rC\\D\"", "campaign whitespace and backslash" );
+}
+
 void TestArena( ) {
 	const char info[] =
 		"{ map other type duel }\n{ map \"ffa_test\" longname \"A: B\" type \"ffa jedimaster duel team\" }";
@@ -514,6 +538,7 @@ int main( int argc, char **argv ) {
 		TestRetailScore( argv[ 3 ], true );
 	}
 	TestClassSetDontFlee( );
+	TestCampaignMessage( );
 	TestArena( );
 	TestRavenSkin( );
 	TestRavenClip( );

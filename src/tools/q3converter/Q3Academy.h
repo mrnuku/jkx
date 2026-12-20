@@ -3,6 +3,7 @@
 
 namespace q3converter {
 struct arena_t;
+bool ReadAcademyLoading( assetSet_t &assets, const char *table, const char *reference, idStr &decl );
 bool ReadAcademyTargetPrint( assetSet_t &assets, arena_t &arena );
 // A joint belongs to the first channel that claims it. Keep the face
 // subtree independent of both locomotion and upper-body combat.

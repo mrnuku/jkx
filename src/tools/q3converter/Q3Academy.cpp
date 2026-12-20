@@ -1,6 +1,7 @@
 // Academy campaign imports. Keep generated files out of the mounted asset paths
 // until staging has checked ownership of the complete batch.
 #include "Q3Academy.h"
+#include "Q3Loading.h"
 #include "Q3Arena.h"
 #include "Q3TargetPrint.h"
 #include "Q3Bsp.h"
@@ -2979,6 +2980,24 @@ bool Arsenal( assetSet_t &assets ) {
 
 #include "MovementMedia.inl"
 #include "Q3TargetPrint.inl"
+
+bool ReadAcademyLoading( assetSet_t &assets, const char *table, const char *reference, idStr &decl ) {
+	for ( const char *language : languages ) {
+		idDict	   values;
+		const bool english = idStr::Cmp( language, "english" ) == 0;
+		if ( !StringTable( assets, language, table, values, &reference, 1 ) || !*values.GetString( reference ) ) {
+			if ( english ) {
+				return false;
+			}
+			continue;
+		}
+		const char *value = values.GetString( reference );
+		if ( ( english && !CampaignMessageKey( decl, "", value ) ) || !CampaignMessageKey( decl, language, value ) ) {
+			return false;
+		}
+	}
+	return true;
+}
 
 bool BuildObjectImpactEffects( assetSet_t &assets, const idStr &root, idStr &effects, idStr &materials,
 							   idList<idStr> &samples, uint64_t &work ) {
