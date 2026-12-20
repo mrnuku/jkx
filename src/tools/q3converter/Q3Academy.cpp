@@ -6,6 +6,7 @@
 #include "../../framework/GameDirPolicy.h"
 #include "Q3Icarus.h"
 #include "Q3Skeletal.h"
+#include "Q3Combat.h"
 #include "../../idlib/LangDict.h"
 
 namespace q3converter {
@@ -1143,7 +1144,8 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 		}
 		out += "{\nframe 2 ai_attack weapon rhand\n}\n";
 		if ( !HumanoidSteps( assets, frames, library, out, modelStart, eventModel ) ||
-			 ( hasFace && !BindExpressions( out, library, speechBound ) ) ) {
+			 ( hasFace && !BindExpressions( out, library, speechBound ) ) ||
+			 !BindCombatPoses( out, modelStart, library ) ) {
 			return false;
 		}
 		out += "}\n";
@@ -1386,7 +1388,8 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 		}
 	}
 	if ( !HumanoidSteps( assets, frames, library, out, modelStart, eventModel ) ||
-		 ( hasFace && !BindExpressions( out, library, speechBound ) ) ) {
+		 ( hasFace && !BindExpressions( out, library, speechBound ) ) ||
+		 !BindCombatPoses( out, modelStart, library ) ) {
 		return false;
 	}
 	out += "}\n";

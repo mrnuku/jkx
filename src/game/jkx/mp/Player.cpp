@@ -59,6 +59,11 @@ static idCVar g_spawnInvulnerability( "g_spawnInvulnerability", "3000", CVAR_GAM
 									  "Player damage immunity after spawning in multiplayer, in milliseconds" );
 
 static idCVar g_armBreakage( "g_armBreakage", "0", CVAR_GAME | CVAR_BOOL, "Allow arm injuries in Academy multiplayer" );
+static idCVar d_saberSPStyleDamage( "d_saberSPStyleDamage", "1",
+									CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO | CVAR_CHEAT,
+									"Academy saber damage (0 timed, 1 swept, 2 swept with idle contact)", 0, 2 );
+static idCVar cg_oldPainSounds( "cg_oldPainSounds", "0", CVAR_GAME | CVAR_BOOL,
+								"Use local health changes for Academy multiplayer pain sounds" );
 static idCVar g_saberDmgVelocityScale( "g_saberDmgVelocityScale", "0", CVAR_GAME | CVAR_FLOAT | CVAR_ARCHIVE,
 									   "Scale saber hit velocity in Academy multiplayer" );
 
@@ -468,6 +473,9 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	// Raven ClientSpawn increments the spawn count so a client can distinguish a new
 	// life in the same slot. Keep that identity across the reset of command state.
 	const int nextLife		  = predicted.life + 1;
+	painEvent				  = { };
+	damageFeedback			  = { };
+	localHealthLoss			  = 0;
 	if ( gameLocal.isServer ) {
 		armDamage = { };
 		armInjury = { };
@@ -602,6 +610,80 @@ int jkxMultiplayerPlayer::DeathAnimation( int pose ) const {
 	const idDeclModelDef *model = animator.ModelDef( );
 	const int			  anim	= model ? model->GetSpecificAnim( va( "BOTH_DEATH%d", pose ) ) : 0;
 	return jkx::NominalAnimLength( animator, anim ) > 0 ? anim : 0;
+}
+
+bool jkxMultiplayerPlayer::UsesLocalPainMP( ) const {
+	return jkx::LocalPainMP( GetGameTitle( ) == jkx::GAME_JK3, cg_oldPainSounds.GetBool( ),
+							 entityNumber == gameLocal.localClientNum );
+}
+
+bool jkxMultiplayerPlayer::Pain( idEntity *, idEntity *, int, const idVec3 &, int ) {
+	// Client and authority both reach the native pain handler. Neither
+	// should start a second voice or interrupt a saber move on a wound.
+	return false;
+}
+
+void jkxMultiplayerPlayer::PainEventMP( int remaining ) {
+	const idPlayer *local = gameLocal.GetLocalPlayer( );
+	if ( !local || local->GetInstance( ) != GetInstance( ) || remaining <= 0 || health <= 0 || spectating ||
+		 !painEvent.Accept( gameLocal.time ) ) {
+		return;
+	}
+	// CG_PainEvent selects by remaining health. The converted voice keys
+	// keep Q4's names but map to Raven's pain25 through pain100 in order.
+	const int	band = jkx::PainBandMP( remaining );
+	const char *cue	 = band == 25	? "snd_pain_small"
+					   : band == 50 ? "snd_pain_medium"
+					   : band == 75 ? "snd_pain_large"
+									: "snd_pain_huge";
+	StartSound( cue, SND_CHANNEL_VOICE, 0, false, NULL );
+	if ( d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_PAIN slot=%d life=%d time=%d health=%d band=%d direction=%d voice=%s\n", entityNumber,
+						  predicted.life, gameLocal.time, remaining, band, int( painEvent.direction ),
+						  spawnArgs.GetString( cue ) );
+	}
+}
+
+void jkxMultiplayerPlayer::RecordPainMP( int damage, int armorSave, const char *damageDefName ) {
+	if ( !gameLocal.isServer || health <= 0 || spectating || ( damage <= 0 && armorSave <= 0 ) ) {
+		return;
+	}
+	// Falling and drowning already play their own cues.
+	const bool quiet = !idStr::Icmp( damageDefName, "damage_openq4_drown" ) ||
+					   !idStr::Icmp( damageDefName, "damage_noair" ) || !idStr::Icmp( damageDefName, "damage_fall" ) ||
+					   !idStr::Icmp( damageDefName, "damage_hardfall" ) ||
+					   !idStr::Icmp( damageDefName, "damage_softfall" );
+	damageFeedback.Add( damage, armorSave, gameLocal.time, quiet );
+	if ( gameLocal.isListenServer && UsesLocalPainMP( ) ) {
+		localHealthLoss += damage;
+	}
+}
+
+void jkxMultiplayerPlayer::DamageFeedbackMP( ) {
+	if ( !gameLocal.isServer || health <= 0 || spectating || pfl.dead ) {
+		return;
+	}
+	if ( localHealthLoss > 3 && UsesLocalPainMP( ) ) {
+		PainEventMP( health );
+	}
+	localHealthLoss = 0;
+	if ( !damageFeedback.Feedback( gameLocal.time, GetGameTitle( ) == jkx::GAME_JK3, godmode ) ) {
+		return;
+	}
+	byte	 buffer[ 5 ];
+	idBitMsg msg;
+	msg.Init( buffer, sizeof( buffer ) );
+	msg.BeginWriting( );
+	msg.WriteLong( predicted.life );
+	msg.WriteByte( Min( health, 255 ) );
+	ServerSendInstanceEvent( EVENT_PAIN_MP, &msg, false, -1 );
+	if ( gameLocal.isListenServer && !UsesLocalPainMP( ) ) {
+		PainEventMP( health );
+	}
+	if ( d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_PAIN_SENT slot=%d life=%d time=%d health=%d direction=%d\n", entityNumber,
+						  predicted.life, gameLocal.time, health, int( damageFeedback.twitch.direction ) );
+	}
 }
 
 void jkxMultiplayerPlayer::RecordArmDamageJK3( jkx::hitLoc_t region, int damage ) {
@@ -781,6 +863,12 @@ void jkxMultiplayerPlayer::SaberClash( const idVec3 &point ) {
 #include "Pose.inl"
 
 bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_PAIN_MP ) {
+		if ( msg.GetRemainingReadBits( ) == 40 && msg.ReadLong( ) == predicted.life && !UsesLocalPainMP( ) ) {
+			PainEventMP( msg.ReadByte( ) );
+		}
+		return true;
+	}
 	if ( event == EVENT_ARM_INJURY ) {
 		if ( GetGameTitle( ) == jkx::GAME_JK3 && msg.GetRemainingReadBits( ) == 72 ) {
 			const int life	= msg.ReadLong( );
@@ -952,6 +1040,7 @@ void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 }
 
 void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
+	const int previousHealth = health;
 	idPlayer::ReadFromSnapshot( msg );
 	const int life = predicted.life;
 	const int previousShock = predicted.electrifyTime;
@@ -967,6 +1056,11 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		jkx::ReadSabersJK3MP( *this, msg );
 	}
 	predicted.Read( msg );
+	if ( life != predicted.life ) {
+		painEvent = { };
+	} else if ( previousHealth - health > 3 && UsesLocalPainMP( ) ) {
+		PainEventMP( health );
+	}
 	if ( life != predicted.life || health <= 0 || spectating ) {
 		directionHistory = jkx::movementDirHistory_t( );
 	}
@@ -2485,6 +2579,23 @@ void jkxMultiplayerPlayer::ClientPredictionThink( ) {
 }
 
 // A corrected, earlier clash invalidates the later speculative deadlines.
+int jkx::SaberDamageModeJK3MP( ) {
+	return gameLocal.serverInfo.GetInt( "d_saberSPStyleDamage", "1" );
+}
+
+float jkxMultiplayerPlayer::SaberTraceJK3( jkx::saberMoveName_t move, int style, int time, int start, int end,
+										   int power ) const {
+	const int mode = jkx::SaberDamageModeJK3MP( );
+	if ( mode ) {
+		const bool duel = gameLocal.gameType == GAME_DUEL || gameLocal.gameType == GAME_TOURNEY;
+		return jkx::SaberRateJK3MP( move, mode, power, duel || jkx::SiegeJK3MP( ), time, saberAttackWound,
+									saberIdleWound );
+	}
+	return jkx::InjuredSaberDamageJK3MP(
+		jkx::SaberTraceDamageJK3MP( move, style, time, start, end, saberAttackWound, saberIdleWound ),
+		BrokenLimbsAtJK3( time ) );
+}
+
 void jkxMultiplayerPlayer::ReplaySaberWounds( ) {
 	saberIdleWound	 = snapshotIdleWound;
 	saberAttackWound = snapshotAttackWound;
@@ -2493,12 +2604,11 @@ void jkxMultiplayerPlayer::ReplaySaberWounds( ) {
 		// A newly acknowledged wound can suppress an originally damaging ray.
 		bladeCommand_t &command = pendingTraces[ i ];
 		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
-			command.replayDamage = jkx::InjuredSaberDamageJK3MP(
-				jkx::SaberTraceDamageJK3MP( command.move, command.style, command.time, command.strikeStart,
-											command.strikeEnd, saberAttackWound, saberIdleWound ),
-				BrokenLimbsAtJK3( command.time ) );
+			command.replayDamage = int( SaberTraceJK3( command.move, command.style, command.time, command.strikeStart,
+													   command.strikeEnd, command.power ) );
 			if ( command.replayDamage ) {
-				jkx::RecordSaberWoundJK3MP( command.time, command.contact, saberIdleWound, saberAttackWound );
+				jkx::RecordSaberWoundJK3MP( command.time, command.contact, saberIdleWound, saberAttackWound,
+											jkx::SaberDamageModeJK3MP( ) );
 				if ( jkx::SaberRecoil( command.contact, command.replayDamage, command.style ) ) {
 					saberBlockTime = jkx::SaberBlockUntil( command.time, ForceRank( "saber_defense" ) );
 				}
@@ -2529,7 +2639,8 @@ void jkxMultiplayerPlayer::ReplayBladeContact( jkxMultiplayerPlayer &remote ) {
 		if ( command.time > gameLocal.time ) {
 			continue;
 		}
-		if ( command.time != gameLocal.time || !command.releasedCut || command.replayDamage <= 5 ||
+		if ( command.time != gameLocal.time || !command.releasedCut ||
+			 command.replayDamage <= ( GetGameTitle( ) == jkx::GAME_JK3 ? 1 : 5 ) ||
 			 ( command.contact != jkx::saberContact_t::MISS && command.contact != jkx::saberContact_t::HIT ) ||
 			 command.move < jkx::LS_A_TL2BR || command.move > jkx::LS_A_T2B || command.style >= 3 ) {
 			return;

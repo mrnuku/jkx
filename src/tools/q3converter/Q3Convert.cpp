@@ -19,6 +19,7 @@
 #include "Q3SourceGridWrite.h"
 #include "Q3Icarus.h"
 #include "Q3Skeletal.h"
+#include "Q3Combat.h"
 #include "Q3Archive.h"
 #include "Q3Shader.h"
 #include "Q3Material.h"
@@ -17089,7 +17090,8 @@ static bool BindJK2ActorFootsteps( const char *base, const char *actor, const ch
 			for ( int i = 0; i < existing.Num( ); ++i ) {
 				steps.Delete( existing[ i ] );
 			}
-			if ( model.HadError( ) || !AppendJK2FootstepClips( updated, paths, steps ) ) {
+			if ( model.HadError( ) || !AppendJK2FootstepClips( updated, paths, steps ) ||
+				 !BindCombatPoses( updated, 0, paths ) ) {
 				return false;
 			}
 			updated += definition.c_str( ) + end;
@@ -24386,6 +24388,9 @@ static void ExportJK2KylePresentation( const char *base, bool refresh = false ) 
 			return;
 		}
 		definition += va( "anim %s \"%s\"\n", pose, file );
+	}
+	if ( !BindCombatPoses( definition, 0, paths ) ) {
+		return;
 	}
 	char handBinding[ 512 ];
 	idStr::snPrintf( handBinding, sizeof( handBinding ),

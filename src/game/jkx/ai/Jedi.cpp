@@ -18,6 +18,7 @@
 #include "../weapon/JK2CombatPolicy.h"
 #include "../weapon/WeaponFire.h"
 #include "Jedi.h"
+#include "../sp/StrongMomentum.h"
 #include "../jk3sp/ai/JediTactics.h"
 #include "GalakMech.h"
 #include "PortableSentry.h"
@@ -775,13 +776,10 @@ bool jkxJedi::HasProtectedPainPose( ) {
 		return true;
 	}
 	const jkx::saberMoveName_t move = saberMoves.Current( );
-	if ( idStr::Length( clip ) < 8 || clip[ 7 ] != '_' || ( clip[ 6 ] != '3' && clip[ 6 ] != '4' ) ) {
-		return false;
-	}
-	const int  style	 = clip[ 6 ] - '0';
-	const bool matches	 = jkxSaberMoveController::Clip( move, style ).Icmp( clip ) == 0;
-	const int  remaining = Max( 0, torso->GetEndTime( ) - gameLocal.time );
-	return jk2::CheckForStrongAttackMomentum( move, style, matches, torso->Length( ), remaining );
+	const int style = idStr::Length( clip ) >= 8 && clip[ 7 ] == '_' && clip[ 6 ] >= '1' && clip[ 6 ] <= '7'
+						  ? clip[ 6 ] - '0'
+						  : LocomotionStyle( );
+	return jkx::StrongAttackMomentum( animator, *torso, move, style, GetGameTitle( ) == jkx::GAME_JK3 );
 }
 
 bool jkxJedi::CheckPainActions( ) {

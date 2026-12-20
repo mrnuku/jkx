@@ -62,9 +62,44 @@ static void ApplyKnockback( idActor &target, const damageImpulse_t &impulse ) {
 	}
 }
 
+static bool StandardHumanoid( idActor &target ) {
+	if ( target.GetGameTitle( ) == GAME_JK3 ) {
+		// Academy checks the model's GLA, including several rigs that
+		// duplicate humanoid poses. Converted humanoids expose lower_lumbar.
+		const char *kind = target.spawnArgs.GetString( "npc_class" );
+		return target.GetAnimator( )->GetJointHandle( "lower_lumbar" ) != INVALID_JOINT ||
+			   !idStr::Icmp( kind, "assassin_droid" ) || !idStr::Icmp( kind, "saber_droid" ) ||
+			   !idStr::Icmp( kind, "hazardtrooper" ) || !idStr::Icmp( kind, "rockettrooper" ) ||
+			   !idStr::Icmp( kind, "wampa" ) || !idStr::Icmp( kind, "protocol" );
+	}
+	if ( target.IsType( idPlayer::Type ) ) {
+		return true;
+	}
+	// Outcast checks NPC_type, not merely the availability of a fall clip.
+	const char *type = target.spawnArgs.GetString( "npc_type", target.GetEntityDefName( ) );
+	if ( !idStr::Icmp( type, "default_imperial" ) ) {
+		type = "imperial";
+	}
+	static const char *const prefixes[] = { "st", "imp", "gran", "rodian", "weequay", "reborn", "shadowtrooper",
+		"swamptrooper", "bespincop", "rebel", "ugnaught", "morgan", "protocol", "jedi", "prisoner" };
+	for ( const char *prefix : prefixes ) {
+		if ( !idStr::Cmpn( type, prefix, idStr::Length( prefix ) ) ) {
+			return true;
+		}
+	}
+	static const char *const names[] = { "kyle", "rockettrooper", "bespin_cop", "tavion", "desann", "trandoshan",
+		"jan", "luke", "lando", "reelo", "bartender", "monmothma", "chiss", "galak" };
+	for ( const char *name : names ) {
+		if ( !idStr::Icmp( type, name ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
 static void CheckKnockdown( idActor &target, idEntity *attacker, const idVec3 &direction ) {
 	if ( !idStr::Icmp( target.spawnArgs.GetString( "npc_class" ), "protocol" ) ||
-		 !target.GetAnimator( )->GetAnim( "BOTH_KNOCKDOWN2" ) || !target.GetPhysics( )->HasGroundContacts( ) ) {
+		 !StandardHumanoid( target ) || !target.GetPhysics( )->HasGroundContacts( ) ) {
 		return;
 	}
 	if ( target.IsType( idPlayer::Type ) ) {
@@ -80,7 +115,7 @@ static void CheckKnockdown( idActor &target, idEntity *attacker, const idVec3 &d
 	const float strength = velocity.Length( );
 	if ( velocity.z > 100 && strength > 150 + jk2::RandomInteger( gameLocal.random, 201 ) &&
 		 attacker && attacker->IsType( idActor::Type ) ) {
-		jkxNPC::StaffKnockdown( target, direction, false, strength );
+		jkxNPC::StaffKnockdown( target, direction, false, strength, attacker );
 	}
 }
 

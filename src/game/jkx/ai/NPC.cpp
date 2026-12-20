@@ -33,6 +33,7 @@
 #include "SquadTactics.h"
 #include "../OutcastRandom.h"
 #include "../combat/LedgeDive.inl"
+#include "../combat/Pain.inl"
 
 static const idEventDef AI_CheckRemoval( "<checkRemoval>" );
 
@@ -205,13 +206,17 @@ static void ClearNPCTimers( jkxNPC &actor ) {
 }
 
 void jkxNPC::SaberDamage( idActor &owner, const idVec3 &direction, const char *damageDef, float scale, int location,
-						  int quarters ) {
+						  jkx::hitLoc_t region ) {
 	// Most blade contacts identify a surface without a joint. Carry the
 	// region through virtual Damage so armor and protection run first.
-	const int previous	= saberDamageQuarters;
-	saberDamageQuarters = quarters;
+	const int previous = saberDamageRegion;
+	saberDamageRegion  = region;
 	Damage( &owner, &owner, direction, damageDef, scale, location );
-	saberDamageQuarters = previous;
+	saberDamageRegion = previous;
+}
+
+int jkxNPC::SaberDamageQuarters( ) const {
+	return saberDamageRegion < 0 ? -1 : jkx::HitWeight( SaberDamageRegion( ) ).damageQuarters;
 }
 
 int jkxNPC::ClassDamage( int damage, const idDict &definition, const char *damageDefName ) const {
@@ -1356,6 +1361,7 @@ stateResult_t jkxNPC::State_Torso_Surrender( const stateParms_t &parms ) {
 
 CLASS_STATES_DECLARATION( jkxNPC )
 STATE( "GuardPose", jkxNPC::State_HeldPose )
+STATE( "Legs_Pain", jkxNPC::State_Legs_Pain )
 STATE( "JumpAnim", jkxNPC::State_HeldPose )
 STATE( "StaffFall", jkxNPC::State_HeldPose )
 STATE( "StaffAnim", jkxNPC::State_HeldPose )

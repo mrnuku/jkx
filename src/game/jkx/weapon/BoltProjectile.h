@@ -1,5 +1,6 @@
 #include "../../Projectile.h"
 #pragma once
+#include "../combat/HitRegion.h"
 
 class jkxBoltProjectile : public idProjectile {
 public:
@@ -26,6 +27,14 @@ public:
 	void Think( ) override;
 	void RestartBlasterTrail( );
 	void LocateBlasterImpact( idActor &actor, const trace_t &collision, const idVec3 &direction );
+
+	jkx::hitLoc_t ImpactRegion( ) const {
+		return impactRegion < 0 ? jkx::HL_NONE : static_cast<jkx::hitLoc_t>( impactRegion );
+	}
+
+	void ClearImpactRegion( ) {
+		impactRegion = -1;
+	}
 	int BlasterDamage( int damage, const idAnimator &animator, int joint ) const;
 	void Explode( const trace_t *collision, bool showExplodeFX, idEntity *ignore, const char *sndExplode ) override;
 	void Hide( ) override;
@@ -37,7 +46,7 @@ public:
 				 float damagePower ) override;
 
 private:
-	int			   impactQuarters = -1;
+	int			   impactRegion = -1;
 	presentation_t visual;
 	void NoghriGasCloudThink( const idVec3 &origin, int startTime );
 	void AltRadiusDamage( const idVec3 &origin, int startTime, float lastRadius );

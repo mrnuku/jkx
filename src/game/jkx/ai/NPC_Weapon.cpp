@@ -208,7 +208,8 @@ bool jkxNPC::StartStaffAttack( const char *attackName, bool lunge ) {
 // AI_Tusken.cpp and AI_Stormtrooper.cpp share three posed samples per decision.
 // G_Knockdown. Staff contacts use strength 300. Explosion callers pass
 // the post-impulse speed and must not apply a second impulse here.
-void jkxNPC::StaffKnockdown( idActor &victim, const idVec3 &direction, bool force, float strength ) {
+void jkxNPC::StaffKnockdown( idActor &victim, const idVec3 &direction, bool force, float strength,
+							 idEntity *attacker ) {
 	idAnimator		  &rig	= *victim.GetAnimator( );
 	const idAnimBlend &legs = *rig.CurrentAnim( ANIMCHANNEL_LEGS );
 	const char		  *pose = legs.AnimFullName( );
@@ -237,6 +238,29 @@ void jkxNPC::StaffKnockdown( idActor &victim, const idVec3 &direction, bool forc
 		return;
 	}
 	if ( !force ) {
+		// G_Knockdown breaks locks and emits pain before testing whether
+		// the current legs pose permits a fall. The player gets a percentage
+		// here, unlike PlayerPain's raw remaining health.
+		if ( victim.IsType( idPlayer::Type ) ) {
+			idPlayer &player = static_cast<idPlayer &>( victim );
+			if ( player.weapon && player.weapon->IsType( jkxWeaponSaber::Type ) ) {
+				jkxSaberMoveController &moves = static_cast<jkxWeaponSaber *>( player.weapon )->HeldMoves( );
+				if ( moves.Paired( ) ) {
+					player.StopSaberAttackPose( rig.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) );
+					moves.UpdateSaberLock( player, true );
+				}
+			}
+			const int percent = int( float( player.health ) / Max( 1, player.inventory.maxHealth ) * 100.0f );
+			jkxWeaponSaber::PlayerPainEvent( player, percent );
+		} else if ( attacker ) {
+			if ( victim.IsType( jkxJedi::Type ) ) {
+				jkxSaberMoveController &moves = static_cast<jkxJedi &>( victim ).HeldMoves( );
+				if ( moves.Paired( ) ) {
+					moves.UpdateSaberLock( victim, true );
+				}
+			}
+			victim.Pain( attacker, attacker, 0, direction, INVALID_JOINT );
+		}
 		jkx::KnockdownLedgeDive( victim, direction );
 	}
 	if ( jk2::InKnockdown( legs, gameLocal.time ) || jkx::SpinFlipOrRollPose( pose ) ||
@@ -397,7 +421,7 @@ void jkxNPC::StaffTrace( ) {
 				const bool jawaChance = !noghri && !idStr::Icmp( hit->spawnArgs.GetString( "npc_class" ), "jawa" ) &&
 										gameLocal.random.RandomInt( 2 ) == 0;
 				if ( jkx::StaffKnockdown( noghri, damage, jawaChance ) ) {
-					StaffKnockdown( *static_cast<idActor *>( hit ), direction );
+					StaffKnockdown( *static_cast<idActor *>( hit ), direction, false, 300.0f, this );
 				}
 			}
 			if ( g_debugWeapon.GetBool( ) ) {

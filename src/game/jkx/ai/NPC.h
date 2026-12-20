@@ -1,6 +1,7 @@
 #pragma once
 
 #include "NPCPain.h"
+#include "../combat/HitRegion.h"
 
 #include "../weapon/WeaponPresentation.h"
 
@@ -24,7 +25,8 @@ bool InKnockdown( const idAnimBlend &legs, int now );
 
 class jkxNPC : public idAI {
 public:
-	static void StaffKnockdown( idActor &victim, const idVec3 &direction, bool force = false, float strength = 300.0f );
+	static void StaffKnockdown( idActor &victim, const idVec3 &direction, bool force = false, float strength = 300.0f,
+								idEntity *attacker = NULL );
 	bool UpdateAnimationHold( );
 	bool HeadsIntoFatalFall( );
 	void FallToDeath( );
@@ -39,11 +41,15 @@ public:
 	void RespondToMindTrick( idPlayer &caster );
 	int ClassDamage( int damage, const idDict &definition, const char *damageDefName ) const;
 	void SaberDamage( idActor &owner, const idVec3 &direction, const char *damageDef, float scale, int location,
-					  int quarters );
+					  jkx::hitLoc_t region );
 
-	int SaberDamageQuarters( ) const {
-		return saberDamageQuarters;
+	int SaberDamageQuarters( ) const;
+
+	jkx::hitLoc_t SaberDamageRegion( ) const {
+		return saberDamageRegion < 0 ? jkx::HL_NONE : static_cast<jkx::hitLoc_t>( saberDamageRegion );
 	}
+
+	static jk2::painSource_t ClassifyPainSource( const char *damageDef );
 	bool ReceivesAlliedHit( const idEntity *attacker ) const;
 	void AlliedSplashDamage( idEntity *inflictor, idEntity *attacker, const idVec3 &direction, const char *damageDef,
 							 float scale, int location );
@@ -69,7 +75,7 @@ public:
 
 protected:
 	bool alliedSplash = false;
-	int	 saberDamageQuarters = -1;
+	int	 saberDamageRegion = -1;
 	void PullActorsJK3( int rank );
 	void ApplyThrowVelocity( idActor &caster, idActor &receiver, bool pull, int rank );
 	void RestoreCharm( );
@@ -102,7 +108,6 @@ protected:
 	bool DoDormantTests( ) override;
 	virtual bool UsesDefaultSleep( ) const;
 	bool ActivateBehaviorSlot( const char *key );
-	static jk2::painSource_t ClassifyPainSource( const char *damageDef );
 	void ActivatePainBehavior( idEntity *attacker ) override;
 	void UpdateFleeOrder( );
 	virtual bool CheckSurrender( );
@@ -113,6 +118,8 @@ protected:
 	using idAI::PerformAction;
 	bool PerformAction( rvAIAction *action, checkAction_t condition, rvAIActionTimer *timer = NULL ) override;
 	bool CheckActions( ) override;
+	bool CheckPainActions( ) override;
+	stateResult_t State_Legs_Pain( const stateParms_t &parms );
 	void OnStopAction( ) override;
 	bool Attack( const char *attackName, jointHandle_t joint, idEntity *target,
 				 const idVec3 &pushVelocity = vec3_origin ) override;

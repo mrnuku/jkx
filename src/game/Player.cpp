@@ -4192,6 +4192,11 @@ void idPlayer::SpawnToPoint( const idVec3 &spawn_origin, const idAngles &spawn_a
 		// The initial Think can precede the first usercmd. Restoring a full
 		// save resumes its existing input state without spawning again.
 		spawnArgs.SetBool( "spawn_attack_lock", true );
+		spawnArgs.Delete( "gasChokeSound" );
+		spawnArgs.Delete( "voiceTaskUntil" );
+		spawnArgs.Delete( "painVoiceUntil" );
+		spawnArgs.Delete( "saberPainUntil" );
+		spawnArgs.Delete( "saberPainPose" );
 	}
 
 	// set our respawn time and buttons so that if we're killed we don't respawn immediately
@@ -9028,7 +9033,8 @@ void idPlayer::Weapon_Combat( void ) {
 	// The weapon stays raised under the wheel, as in multiplayer: the wheel's
 	// depth of field focuses on it. It only stops firing. (Single player; the
 	// multiplayer test above has already returned for an open wheel.)
-	if ( weaponWheelActive ) {
+	if ( weaponWheelActive || ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET &&
+								spawnArgs.GetInt( "saberPainUntil" ) > gameLocal.time ) ) {
 		pfl.weaponFired = false;
 		pfl.attackHeld = false;
 		if ( weapon ) {
@@ -16243,9 +16249,12 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 	}
 
 	// move the world direction vector to local coordinates
+	if ( mpImpulse ) {
+		static_cast<jkxMultiplayerPlayer *>( this )->RecordPainMP( damage, armorSave, damageDefName );
+	}
 	ClientDamageEffects( damageDef->dict, dir, damage, damageDefName );
 
- 	// inform the attacker that they hit someone.
+	// inform the attacker that they hit someone.
  	// openQ4: in MP, pass combined health + armor damage to player attackers so
  	// Classic 100%-armor-absorbed hits still report feedback while zero-damage
  	// hits (e.g. si_teamDamage 0, spawn protection, godmode) stay silent.
@@ -16438,9 +16447,8 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 			// let the anim script know we took damage
 			const int priorDebounce = GetPainDebounceTime( );
 			pfl.pain				= Pain( inflictor, attacker, damage, dir, location );
-			if ( weapon && weapon->IsType( jkxWeaponSaber::Type ) &&
-				 !idStr::Icmpn( damageDefName, "damage_saber_", 13 ) ) {
-				const int hold = static_cast<jkxWeaponSaber *>( weapon )->ReactToSaberWound( damage, priorDebounce );
+			if ( spImpulse ) {
+				const int hold = jkxWeaponSaber::PlayerPain( *this, damageDefName, damage, priorDebounce );
 				if ( hold > 0 ) {
 					physicsObj.SetKnockBack( hold, true );
 				}

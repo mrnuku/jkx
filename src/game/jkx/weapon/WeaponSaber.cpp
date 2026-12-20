@@ -13,6 +13,11 @@
 #include "ForcePresentation.h"
 #include "WeaponSaber.h"
 #include "../jk3sp/weapon/SaberCombat.h"
+#include "../sp/StrongMomentum.h"
+#include "../sp/PlayerPain.h"
+#include "../gamesys/Timer.h"
+#include "../combat/Pain.h"
+#include "WeaponIdentity.h"
 #include "../movement/Movement.h"
 #include "../jk3sp/Movement.h"
 #include "../jk3sp/Grab.h"
@@ -383,60 +388,112 @@ static bool UpdateParryFall( idPlayer &player ) {
 	return true;
 }
 
-// Outcast SP PlayerPain selects a saber flinch after damage reaches health.
-int jkxWeaponSaber::ReactToSaberWound( int damage, int priorDebounce ) {
+void jkxWeaponSaber::PlayerPainEvent( idPlayer &player, int health ) {
 	const int now = gameLocal.time;
-	// JK2MP P_DamageFeedback requests pain feedback without cancelling the move.
-	if ( gameLocal.isMultiplayer || !owner || saberMoves.Paired( ) || gameLocal.inCinematic || damage <= 0 ) {
+	if ( gameLocal.isMultiplayer || player.GetGameTitle( ) == jkx::TITLE_UNSET ||
+		 player.spawnArgs.GetInt( "voiceTaskUntil" ) > now ||
+		 now < player.spawnArgs.GetInt( "painVoiceUntil", "500" ) ) {
+		return;
+	}
+	// CG_EntityEvent selects *pain100 at low health, *pain25 when nearly unhurt.
+	const int tier = jkx::PlayerPainTier( health );
+	if ( player.GetGameTitle( ) == jkx::GAME_JK3 ) {
+		static const char *const cues[] = { "snd_pain_small", "snd_pain_medium", "snd_pain_large", "snd_pain_huge" };
+		player.StartSound( cues[ tier ], SND_CHANNEL_VOICE, 0, false, NULL );
+	} else {
+		const char *path = va( "sound/jk2/player_pain%d.wav", 100 - 25 * tier );
+		player.StartSoundShader( declManager->FindSound( path ), SND_CHANNEL_VOICE, 0, false, NULL );
+	}
+	player.spawnArgs.SetInt( "painVoiceUntil", now + 500 );
+}
+
+int jkxWeaponSaber::PlayerPain( idPlayer &player, const char *damageDefName, int damage, int priorDebounce ) {
+	const int now = gameLocal.time;
+	if ( gameLocal.isMultiplayer || player.GetGameTitle( ) == jkx::TITLE_UNSET || player.IsInVehicle( ) ) {
 		return 0;
 	}
-	int deadline  = priorDebounce;
+	const bool academy	= player.GetGameTitle( ) == jkx::GAME_JK3;
+	const bool gas		= academy && !idStr::Icmp( damageDefName, "noghri_gas_damage" );
+	int		   deadline = priorDebounce;
+	if ( now > priorDebounce && !player.godmode && damage > 0 && player.spawnArgs.GetInt( "voiceTaskUntil" ) <= now ) {
+		if ( gas ) {
+			// Raven's unusually long gas choke lines have their own timer.
+			if ( jkx::TimerDone( player.spawnArgs, "gasChokeSound", now ) ) {
+				player.spawnArgs.SetInt( "gasChokeSound", now + 1000 + jk2::RandomInteger( gameLocal.random, 1001 ) );
+				player.StartSound( "snd_choke", SND_CHANNEL_VOICE, 0, false, NULL );
+			}
+			deadline = now + 50;
+		} else {
+			PlayerPainEvent( player, player.health );
+		}
+	}
+	jkxWeaponSaber *saber =
+		player.weapon && player.weapon->IsType( Type ) ? static_cast<jkxWeaponSaber *>( player.weapon ) : NULL;
+	const bool meleeWeapon =
+		saber || jkx::CampaignWeapon( player.GetCurrentWeapon( ), academy ) == jkx::weapon_t::WP_MELEE;
+	const bool thirdPerson = pm_thirdPerson.GetBool( ) && !player.IsZoomed( ) &&
+							 !player.spawnArgs.GetBool( "binoculars_active" ) &&
+							 !player.spawnArgs.GetBool( "goggles_active" );
+	const bool melee	   = !idStr::Icmp( damageDefName, "academy_melee_damage" ) ||
+							 !idStr::Icmp( damageDefName, "damage_stun_baton" ) ||
+							 !idStr::Icmp( damageDefName, "damage_baton" );
+	const bool crush =
+		!idStr::Icmp( damageDefName, "damage_crush" ) || !idStr::Icmp( damageDefName, "damage_moverCrush" ) ||
+		!idStr::Icmp( damageDefName, "damage_crushing_tree" ) || !idStr::Icmp( damageDefName, "damage_tower_crush" ) ||
+		!idStr::Icmp( damageDefName, "damage_force_grip" );
+	const int  nameLength = idStr::Length( damageDefName );
+	const bool saberHit	  = !idStr::Icmpn( damageDefName, "damage_saber_", 13 ) ||
+							( nameLength > 6 && !idStr::Icmp( damageDefName + nameLength - 6, "_saber" ) );
+	// The chance draw precedes the means-of-death filter, including for blaster hits.
+	const int roll		= damage > 0 && !melee ? jk2::RandomInteger( gameLocal.random, 11 ) : 0;
 	int knockback = 0;
-	if ( jk2::RandomInteger( gameLocal.random, 11 ) <= damage ) {
-		idAnimator		  &animator	 = *owner->GetAnimator( );
-		const idAnimBlend &torso	 = *animator.CurrentAnim( ANIMCHANNEL_TORSO );
-		const idAnimBlend &legs		 = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
-		const char		  *clip		 = torso.AnimFullName( );
-		const char		  *gait		 = legs.AnimFullName( );
-		const int		   remaining = Max( 0, torso.GetEndTime( ) - now );
-		const bool		   matches = saberMoves.Committed( ) &&
-									 jkxSaberMoveController::Clip( saberMoves.Current( ), moveStyle ).Icmp( clip ) == 0;
-		// Raven G_CheckForStrongAttackMomentum checks the playing torso first. Pain
-		// can replace the clip while the move still says the attacker is committed.
-		const bool momentum =
-			jk2::CheckForStrongAttackMomentum( saberMoves.Current( ), moveStyle, matches, torso.Length( ), remaining );
-		if ( !momentum && !jkx::TimedLockedChannelJK3( *owner, ANIMCHANNEL_TORSO ) &&
+	if ( !gameLocal.inCinematic && !player.spawnArgs.GetBool( "script_player_locked" ) &&
+		 !( saber && saber->saberMoves.Paired( ) ) &&
+		 jkx::PlayerPainPose( academy, thirdPerson, meleeWeapon, melee, saberHit, crush, damage, roll ) ) {
+		idAnimator		  &animator = *player.GetAnimator( );
+		const idAnimBlend &torso	= *animator.CurrentAnim( ANIMCHANNEL_TORSO );
+		const idAnimBlend &legs		= *animator.CurrentAnim( ANIMCHANNEL_LEGS );
+		const char		  *clip		= torso.AnimFullName( );
+		const char		  *gait		= legs.AnimFullName( );
+		const bool		   momentum = saber && jkx::StrongAttackMomentum( animator, torso, saber->saberMoves.Current( ),
+																		  saber->moveStyle, academy );
+		if ( !momentum && !jkx::TimedLockedChannelJK3( player, ANIMCHANNEL_TORSO ) &&
 			 !jkx::SaberInSpecialAttack( clip ) && !jkx::SpinningSaberAnim( gait ) && !jk2::InKnockdown( legs, now ) ) {
 			const bool running = !idStr::Icmpn( gait, "BOTH_RUN", 8 ) || !idStr::Icmp( gait, "BOTH_WALKTORUN1" );
-			const bool both	   = owner->GetPhysics( )->HasGroundContacts( ) && !running && !jk2::CrouchPose( gait ) &&
+			const bool both	   = player.GetPhysics( )->HasGroundContacts( ) && !running && !jk2::CrouchPose( gait ) &&
 								 !jkx::SpinFlipOrRollPose( gait ) && !jkx::InSpecialJump( gait ) &&
-								 !jkx::TimedLockedChannelJK3( *owner, ANIMCHANNEL_LEGS );
+								 !jkx::TimedLockedChannelJK3( player, ANIMCHANNEL_LEGS );
 			if ( priorDebounce < now ) {
-				const int pain =
-					animator.GetAnim( jk2::RandomInteger( gameLocal.random, 2 ) ? "BOTH_PAIN3" : "BOTH_PAIN2" );
-				if ( owner->StartSaberAttackPose( pain, 100, both, actorAttack ) ) {
-					swing.Cancel( );
-					saberMoves.Reset( );
-					actorAttack = pain;
-					owner->spawnArgs.SetInt( "saberPainPose", pain );
-					SetState( "Idle", 0 );
+				// Raven restricts this choice to the two poses that look good holding a saber.
+				const int pain = jkx::PickSaberPainAnim( animator );
+				if ( saber && player.StartSaberAttackPose( pain, 100, both, saber->actorAttack ) ) {
+					saber->swing.Cancel( );
+					saber->saberMoves.Reset( );
+					saber->actorAttack = pain;
+					player.spawnArgs.SetInt( "saberPainPose", pain );
+					saber->SetState( "Idle", 0 );
 					if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
 						gameLocal.Printf( "SABER_WOUND t=%d actor=%s damage=%d clip=%s both=%d end=%d\n", now,
-										  owner->GetName( ), damage, torso.AnimFullName( ), int( both ),
+										  player.GetName( ), damage, torso.AnimFullName( ), int( both ),
 										  torso.GetEndTime( ) );
+					}
+				} else if ( !saber && pain > 0 ) {
+					animator.PlayAnim( ANIMCHANNEL_TORSO, pain, now, 100 );
+					if ( both ) {
+						animator.PlayAnim( ANIMCHANNEL_LEGS, pain, now, 100 );
 					}
 				}
 			}
 			const int hold = Max( 0, torso.GetEndTime( ) - now );
-			owner->spawnArgs.SetInt( "saberPainUntil", now + hold );
-			if ( both && ( damage > 30 || ( priorDebounce > now && damage > 10 ) ) ) {
+			player.spawnArgs.SetInt( "saberPainUntil", now + hold );
+			if ( jkx::PlayerPainLock( academy, both, damage, priorDebounce > now ) ) {
 				knockback = hold;
-				owner->spawnArgs.SetInt( "aimDebounceTime", now + hold );
+				player.spawnArgs.SetInt( "aimDebounceTime", now + hold );
 			}
 		}
 		deadline = torso.GetEndTime( );
 	}
-	owner->SetPainDebounceTime( deadline > now ? deadline : now + 700 );
+	player.SetPainDebounceTime( !gas && deadline <= now ? now + 700 : deadline );
 	return knockback;
 }
 
