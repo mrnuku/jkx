@@ -427,9 +427,59 @@ static void TestSecurityCameraMap( const char *map, bool academy, bool mp ) {
 		   "security camera cycle destination lost its info_notnull aim, explicit cooldown or base" );
 }
 
+static void TestLightningVolumes( fixture_t fixture ) {
+	const char source[] =
+		"{ classname worldspawn }\n"
+		"{ classname trigger_lightningstrike model *1 lightningfx custom/missing targetname unbound dmg 40 }\n"
+		"{ classname trigger_lightningstrike model *2 lightningfx env/huge_lightning targetname storm spawnflags 1 }\n";
+	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	entityView_t		  entities;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ), "invalid lightning fixture" );
+	idList<mapVolumeCue_t> cues;
+	const mapVolumeCue_t   strike = { 2, "fx_strike", "effects/jk3/fixture_strike" };
+	const mapVolumeCue_t   impact = { 2, "fx_impact", "effects/jk3/fixture_impact" };
+	cues.Append( strike );
+	cues.Append( impact );
+	for ( int variant = 0; variant < 4; ++variant ) {
+		mapSettings_t settings;
+		settings.multiplayerArena = ( variant & 1 ) != 0;
+		settings.academyScene	  = variant >= 2;
+		settings.jk2Campaign	  = variant == 0;
+		settings.entities		  = &entities;
+		settings.volumeCues		  = &cues;
+		testFile_t	output;
+		mapReport_t report;
+		Check( WriteCollisionMap( bsp, 0, output, settings, report ), "lightning volume conversion" );
+		output.bytes.Append( 0 );
+		const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+		if ( variant != 3 ) {
+			Check( !strstr( map, "world_lightning" ) && !strstr( map, "lightningfx" ) && !strstr( map, "fx_strike" ) &&
+					   !strstr( map, "fx_impact" ),
+				   "lightning trigger escaped Academy MP" );
+			continue;
+		}
+		const char *missing = strstr( map, "\"name\" \"q3_trigger_1\"" );
+		const char *bound	= strstr( map, "\"name\" \"q3_trigger_2\"" );
+		Check( SwitchKey( missing, "\"lightningfx\" \"custom/missing\"" ) &&
+				   SwitchKey( missing, "\"source_targetname\" \"unbound\"" ) &&
+				   SwitchKey( missing, "\"dmg\" \"40\"" ) && !SwitchKey( missing, "\"fx_strike\"" ) &&
+				   !SwitchKey( missing, "\"fx_impact\"" ),
+			   "missing lightning graph changed gameplay or borrowed another trigger's effects" );
+		Check( SwitchKey( bound, "\"lightningfx\" \"env/huge_lightning\"" ) &&
+				   SwitchKey( bound, "\"spawnflags\" \"1\"" ) &&
+				   SwitchKey( bound, "\"source_targetname\" \"storm\"" ) &&
+				   SwitchKey( bound, "\"fx_strike\" \"effects/jk3/fixture_strike\"" ) &&
+				   SwitchKey( bound, "\"fx_impact\" \"effects/jk3/fixture_impact\"" ),
+			   "bound lightning strike lost authored identity, start-off state or effect pair" );
+	}
+}
+
 // Model 1 is the 16-unit hull, model 2 the 48-unit hull. A single
 // target marker can serve multiple independently linked receivers.
 static void TestMapVolumes( fixture_t &fixture ) {
+	TestLightningVolumes( fixture );
 	TestStaticModelPose( fixture );
 	TestFighterTrain( fixture );
 	TestSiegeHealing( fixture );

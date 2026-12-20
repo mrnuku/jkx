@@ -1,4 +1,5 @@
 #include "../../../Game_local.h"
+#include "../../entity/Lightning.h"
 #include "../../entity/WeatherPolicy.h"
 #include "Storm.h"
 
@@ -79,21 +80,7 @@ static void StormThunder( const idDict &args, idPlayer &player, const idVec3 &po
 }
 
 static void StormLightning( idWorldspawn &world, const idVec3 &start, int source ) {
-	// FxScheduler's org2fromTrace uses WORLD_SIZE, ignoring actors.
-	const idVec3 down( 0, 0, -1 );
-	trace_t		 trace = { };
-	gameLocal.TracePoint( &world, trace, start, start + down * 131072.0f, CONTENTS_SOLID | CONTENTS_PROJECTILECLIP,
-						  NULL );
-	const idVec3 end = trace.fraction == 0 ? start : trace.endpos;
-	// traceImpactFx runs even for the full-length trace. The effect's
-	// own one-or-two count is presentation-only, outside the storm rolls.
-	const idMat3 axis = trace.fraction < 1.0f && trace.c.normal != vec3_zero ? trace.c.normal.ToMat3( ) : mat3_identity;
-	idRandom	 visual( gameLocal.time ^ source );
-	const int	 count = 1 + ( visual.RandomFloat( ) >= 0.5f ? 1 : 0 );
-	for ( int i = 0; i < count; ++i ) {
-		gameLocal.PlayEffect( world.spawnArgs, "fx_lightning_impact", end, axis );
-		gameLocal.PlayEffect( world.spawnArgs, "fx_huge_lightning", start, down.ToMat3( ), false, end );
-	}
+	jkx::HugeLightningJK3( world, start, source );
 }
 
 void idWorldspawn::Event_RainThink( int source, int count ) {

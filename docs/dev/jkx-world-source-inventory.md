@@ -4273,3 +4273,13 @@ Four doom_detention trains use flags 2049 with a single brush and no visible BSP
 TestFighterTrain exercises four variants, target3, health, clip and ordinary model2 exclusion. TrainTest checks the campaign gate. W9 should run jkx_trains.py with a staged --fighter-binding to check the third target once, plus inspect the explosion, restored model and collision. The two campaign fixtures also check the delayed terminal position and turn.
 
 W8 batch evidence. LLVM 23.1.7 Release client, dedicated server, module and both native test targets compiled. Combat policy and RBSP fixtures passed, including speaker voice slots, train flags and converted fighter keys. The live train harness compiled as Python. No live map or asset playback was tested in this batch.
+
+### W8 Lightning trigger effects
+
+Academy MP only. Raven d71d53e `g_trigger.c` and OpenJK schedule a downward strike, retry a solid start next frame and apply direct or radius damage before the effect. JKX 48be9f380 implemented that authority path but the native map import supplied no effect. The shared Academy graph from baa3e14b1 now resolves env/huge_lightning and its env/small_explode impact per trigger, independently of campaign weather and thunder. Missing keys fail conversion. Unknown custom graphs retain the raw key and a warning. Arbitrary EFX translation remains with the media converter.
+
+Raven and OpenJK MP FxScheduler use a 16,384-unit visual trace. Campaign weather uses 131,072 units and its original clip mask. The visual endpoint can extend through a player hit by the damage trace. Keep the bolt count draw independent from scheduling. Q4 sends the endpoint using GAME_UNRELIABLE_MESSAGE_EFFECT to clients seeing either end. Neither Outcast variant nor Academy SP registers this trigger.
+
+No shipped Academy MP arena among the 23 inspected contains a lightning trigger. HazardTest and TestLightningVolumes check trace lengths, count boundaries, variant isolation and per-source keys. W9 requires a synthetic brush, start-off use, solid retry and two clients to check the impact below a hit player and absence of duplicate damage. Campaign storm playback remains a separate regression.
+
+LLVM 23.1.7 Release client, dedicated server, module, combat policy and RBSP builds passed. Both native fixtures passed. The map fixture supplies the two converted cue names directly. It verifies source isolation and map keys, leaving archive-to-effect playback for W9.

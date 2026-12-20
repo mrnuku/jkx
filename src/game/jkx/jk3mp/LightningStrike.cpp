@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "LightningStrike.h"
+#include "../entity/Lightning.h"
 #include "../entity/Hazard.h"
 #include "../../mp/match/MatchDeadline.h"
 
@@ -80,5 +81,9 @@ void jkxLightningStrike::DoStrike( ) {
 						 spawnArgs.GetFloat( "splashDamage" ), INVALID_JOINT );
 		}
 	}
-	gameLocal.PlayEffect( spawnArgs, "fx_strike", from, idAngles( 90, 0, 0 ).ToMat3( ), false, vec3_origin, true );
+	if ( spawnArgs.GetString( "fx_impact" )[ 0 ] ) {
+		jkx::HugeLightningJK3( *this, from, entityNumber );
+	} else {
+		gameLocal.PlayEffect( spawnArgs, "fx_strike", from, idAngles( 90, 0, 0 ).ToMat3( ), false, vec3_origin, true );
+	}
 }
