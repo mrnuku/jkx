@@ -167,15 +167,16 @@ bool jkxPush::MassiveMissile( const idEntity &missile ) {
 		   ( missile.GetGameTitle( ) == jkx::GAME_JK3 && !idStr::Icmp( splash, "concussion_splash" ) );
 }
 
-void jkxPush::MoverTouchPushTriggers( idEntity &mover, const idVec3 &oldOrigin ) {
+bool jkxPush::MoverTouchPushTriggers( idEntity &mover, const idVec3 &oldOrigin ) {
 	const idPhysics &physics = *mover.GetPhysics( );
 	if ( !physics.GetLinearVelocity( ).LengthSqr( ) ) {
-		return;
+		return false;
 	}
 	const idClipModel *body = physics.GetClipModel( );
 	if ( !body ) {
-		return;
+		return false;
 	}
+	bool			pushed	 = false;
 	const idVec3	origin	 = physics.GetOrigin( );
 	idVec3			dir		 = origin - oldOrigin;
 	const float		dist	 = dir.Normalize( );
@@ -195,10 +196,13 @@ void jkxPush::MoverTouchPushTriggers( idEntity &mover, const idVec3 &oldOrigin )
 			if ( hit && hit->IsType( jkxPush::Type ) &&
 				 gameLocal.ContentsModel( &mover, spot, body, body->GetAxis( ), -1, clip->GetCollisionModel( ),
 										  clip->GetOrigin( ), clip->GetAxis( ) ) ) {
-				static_cast<jkxPush *>( hit )->Event_Touch( &mover, NULL );
+				// Visit every pad. Even an identical delta restarts an object's
+				// trajectory at the point where it passed the trigger.
+				pushed |= static_cast<jkxPush *>( hit )->ApplyTouch( &mover );
 			}
 		}
 	}
+	return pushed;
 }
 
 static bool PushClient( idEntity *other, bool linearArena = false ) {
@@ -223,17 +227,22 @@ static bool PushClient( idEntity *other, bool linearArena = false ) {
 }
 
 void jkxPush::Event_Touch( idEntity *other, trace_t *trace ) {
+	ApplyTouch( other );
+}
+
+bool jkxPush::ApplyTouch( idEntity *other ) {
 	if ( !other || !Brush( ) || !( GetPhysics( )->GetContents( ) & CONTENTS_TRIGGER ) ||
 		 ( !gameLocal.isClient && IsUseInactive( ) ) ) {
-		return;
+		return false;
 	}
 	const int  flags   = spawnArgs.GetInt( "spawnflags" );
 	idPhysics &physics = *other->GetPhysics( );
 	if ( gameLocal.isMultiplayer && jkx::PushJumpPadMP( GetGameTitle( ), flags, gameLocal.isClient ) ) {
 		if ( PushClient( other ) ) {
 			physics.SetLinearVelocity( origin2 );
+			return true;
 		}
-		return;
+		return false;
 	}
 
 	float wait = spawnArgs.GetFloat( "wait" );
@@ -241,15 +250,15 @@ void jkxPush::Event_Touch( idEntity *other, trace_t *trace ) {
 		wait *= 1000.0f;
 	}
 	if ( !jkx::PushReady( flags, gameLocal.time, spawnArgs.GetInt( "push_last" ), wait ) ) {
-		return;
+		return false;
 	}
 	const bool player = other->IsType( idPlayer::Type );
 	if ( !gameLocal.isMultiplayer ) {
 		if ( player && spawnArgs.GetInt( "push_player" ) == gameLocal.time ) {
-			return;
+			return false;
 		}
 		if ( !jkx::PushActorSP( flags, player, other->IsType( idAI::Type ), physics.HasGroundContacts( ) ) ) {
-			return;
+			return false;
 		}
 	}
 	if ( !other->IsType( idActor::Type ) ) {
@@ -257,11 +266,12 @@ void jkxPush::Event_Touch( idEntity *other, trace_t *trace ) {
 		// a one-shot nor start a wait, and stopped movers are not launched.
 		if ( !physics.IsType( idPhysics_Parametric::Type ) && physics.GetLinearVelocity( ).LengthSqr( ) ) {
 			physics.SetLinearVelocity( origin2 );
+			return true;
 		}
-		return;
+		return false;
 	}
 	if ( !PushClient( other, gameLocal.isMultiplayer ) ) {
-		return;
+		return false;
 	}
 	const float speed	 = jkx::PushSpeed( true, flags, spawnArgs.GetFloat( "speed" ) );
 	idVec3		velocity = origin2;
@@ -286,6 +296,7 @@ void jkxPush::Event_Touch( idEntity *other, trace_t *trace ) {
 	} else if ( wait > 0.0f ) {
 		spawnArgs.SetInt( "push_last", gameLocal.time );
 	}
+	return true;
 }
 
 void jkxPush::Event_Activate( idEntity *activator ) {

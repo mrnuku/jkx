@@ -3,6 +3,7 @@
 namespace jkx {
 // Call once for the completed sweep, before the object's own touch response.
 void ObjectImpact( idEntity &object, const trace_t &trace, const idVec3 &velocity );
+void DoObjectImpact( idEntity &object, idEntity &other, const idVec3 &trajectory, bool damageSelf );
 
 // Raven pitch_roll_for_slope splits inclination between pitch and roll using the
 // original facing. Preserve yaw, including on an oblique landing.
