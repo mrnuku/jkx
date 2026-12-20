@@ -4088,3 +4088,9 @@ Academy planted bomb disarm freezes shader time independently of its animated mo
 The Release build and native material, RBSP and model frame checks passed. The conveyor fixture checks both UV expressions. Campaign fixtures check toggle order and arena rejection. The asset scan found one Outcast loop command in `artus_mine/drill`, 43 Outcast and 10 Academy manual shader settings and 13 Academy suppression settings. These are command occurrences, not live coverage.
 
 The linked Academy model probe still covers 34 of 35 authored prop uses. The T3 Stamp crane chain now reaches unjoined DO at byte 3233 in `end_crane_3.ibi`. The translator needs scoped execution of unjoined movement and belt tasks. The Academy scene importer also needs the location receiver and mutant Rancor spawn before the success and miss paths can be exercised. Keep the final signal wait pending on a miss. Live replay and save restoration remain queued for W9.
+
+### W8 immediate model tasks
+
+Academy `CSequencer::CheckDo` issues a task without a caller wait. The native translator can execute a task consisting only of non-yielding prop writes, literal uses and tagged placement directly on the receiver. In `t3_stamp/end_crane_3` this keeps belt sound and shader changes together before the caller activates the push trigger. The existing joined MOVE path still owns timed motion. Solidification retries cannot take the immediate path. Outcast and arena dispatch are unchanged.
+
+All eight linked script probes passed, covering 35 of 35 retail Academy prop uses at translation time. The crane root links 465 instructions. A synthetic task checks receiver order, Outcast isolation and rejection of blocking solidity. Actual hit and miss branches require location brushes and the authored mutant Rancor. The missing creature needs its own rig, cinematic clips, flags and autonomous behavior after BS_DEFAULT. A humanoid stand-in would not validate its contact bounds.
