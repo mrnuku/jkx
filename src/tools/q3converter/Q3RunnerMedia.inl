@@ -10,6 +10,7 @@ static bool ExportRunnerMedia( const entityView_t &entities, assetSet_t &assets,
 		EXPLOSION,
 		ION,
 		ION_EXPLOSION,
+		SHOT_SPRAY,
 		CAMPAIGN_EFFECT
 	};
 
@@ -53,7 +54,9 @@ static bool ExportRunnerMedia( const entityView_t &entities, assetSet_t &assets,
 												{ "bespin/small_dust", PARTICLES, true, false, true },
 												{ "air_vent_dust", PARTICLES, true, false, true },
 												{ "env/water_mist", PARTICLES, true, true, true },
-												{ "env/coolant", PARTICLES, true, false, true } };
+												{ "env/coolant", PARTICLES, true, false, true },
+												{ "env/green_shot_spray", SHOT_SPRAY, true, false, true },
+												{ "env/red_shot_spray", SHOT_SPRAY, true, false, true } };
 	const int			 total				= sizeof( graphs ) / sizeof( graphs[ 0 ] );
 	int					 published[ total ] = { };
 	for ( int i = 1; i < entities.Count( ); ++i ) {
@@ -111,6 +114,9 @@ static bool ExportRunnerMedia( const entityView_t &entities, assetSet_t &assets,
 				case PARTICLES:
 					ok = ExportRunnerParticles( assets, root, idStr( "effects/" ) + entry.path + ".efx", choices, work,
 												output, owned );
+					break;
+				case SHOT_SPRAY:
+					ok = ExportRunnerSpray( assets, root, entry.path, choices, work, output, owned );
 					break;
 				case TRACE_BEAM:
 					ok = ExportRunnerBeam( assets, root, work, output, owned );

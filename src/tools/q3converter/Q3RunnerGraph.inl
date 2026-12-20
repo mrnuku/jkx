@@ -21,11 +21,15 @@ struct runnerStage_t {
 	bool  light				= false;
 	bool  sound				= false;
 	// The extra primitives and impact fields are only admitted by the
-	// Academy destruction graph reader.
+	// destruction and ship spray readers.
 	bool  tail			  = false;
 	bool  model			  = false;
 	bool  shake			  = false;
 	bool  physics		  = false;
+	bool  impactKills	   = false;
+	bool  lessAttenuation  = false;
+	bool  nonlinearFade	   = false;
+	float fadePercent[ 2 ] = { };
 	float bounce[ 2 ]	  = { };
 	float radius[ 2 ]	  = { };
 	float length[ 2 ]	  = { };
@@ -56,7 +60,7 @@ static bool RunnerRange( idLexer &lex, float *values, int components ) {
 	return n == components || n == 2 * components;
 }
 
-static bool RunnerEnvelope( idLexer &lex, float *start, float *end, int components ) {
+static bool RunnerEnvelope( idLexer &lex, float *start, float *end, int components, runnerStage_t *tail = NULL ) {
 	if ( !lex.ExpectTokenString( "{" ) ) {
 		return false;
 	}
@@ -68,6 +72,19 @@ static bool RunnerEnvelope( idLexer &lex, float *start, float *end, int componen
 				memcpy( end, start, 2 * components * sizeof( float ) );
 			}
 			return true;
+		}
+		if ( tail && !key.Icmp( "parm" ) ) {
+			if ( !RunnerRange( lex, tail->fadePercent, 1 ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( tail && !key.Icmp( "flags" ) ) {
+			idToken flag;
+			while ( lex.ReadTokenOnLine( &flag ) ) {
+				tail->nonlinearFade |= !flag.Icmp( "nonlinear" );
+			}
+			continue;
 		}
 		if ( !key.Icmp( "parm" ) || !key.Icmp( "flags" ) ) {
 			lex.SkipRestOfLine( );
@@ -93,13 +110,19 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris ) {
 				   stage.count[ 1 ] >= 0 && stage.count[ 0 ] <= 1024 && stage.count[ 1 ] <= 1024 &&
 				   stage.life[ 0 ] > 0 && stage.life[ 1 ] > 0;
 		}
-		if ( !key.Icmp( "name" ) || !key.Icmp( "spawnFlags" ) || !key.Icmp( "rotationDelta" ) ) {
+		if ( debris && stage.sound && !key.Icmp( "spawnFlags" ) ) {
+			idToken flag;
+			while ( lex.ReadTokenOnLine( &flag ) ) {
+				stage.lessAttenuation |= !flag.Icmp( "lessAttenuation" );
+			}
+		} else if ( !key.Icmp( "name" ) || !key.Icmp( "spawnFlags" ) || !key.Icmp( "rotationDelta" ) ) {
 			lex.SkipRestOfLine( );
 		} else if ( !key.Icmp( "flags" ) ) {
 			idToken flag;
 			while ( lex.ReadTokenOnLine( &flag ) ) {
 				stage.alpha |= !flag.Icmp( "useAlpha" );
 				stage.physics |= debris && !flag.Icmp( "usePhysics" );
+				stage.impactKills |= debris && !flag.Icmp( "impactKills" );
 			}
 		} else if ( debris && !key.Icmp( "bounce" ) ) {
 			if ( !RunnerRange( lex, stage.bounce, 1 ) ) {
@@ -142,7 +165,7 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris ) {
 				return false;
 			}
 		} else if ( !key.Icmp( "alpha" ) ) {
-			if ( !RunnerEnvelope( lex, stage.fade, stage.fadeEnd, 1 ) ) {
+			if ( !RunnerEnvelope( lex, stage.fade, stage.fadeEnd, 1, stage.tail ? &stage : NULL ) ) {
 				return false;
 			}
 		} else {

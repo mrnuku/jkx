@@ -9,10 +9,95 @@ static void RunnerEnvelope( idStr &fx, const float *size, const float *tint, con
 }
 
 static void RunnerImpact( idStr &fx, const runnerStage_t &stage ) {
-	if ( stage.physics ) {
+	if ( stage.physics && stage.impactKills ) {
+		fx += "impact { remove 1 } ";
+	} else if ( stage.physics ) {
 		// Native BSE takes a single restitution coefficient per primitive.
 		fx += va( "impact { bounce %g } ", ( stage.bounce[ 0 ] + stage.bounce[ 1 ] ) * 0.5f );
 	}
+}
+
+static bool SpraySounds( flybyMedia_t &media, const runnerStage_t &stage ) {
+	if ( !stage.sound || !stage.lessAttenuation || stage.refCount != 3 || stage.count[ 0 ] != 0.0f ||
+		 stage.count[ 1 ] != 0.8f ) {
+		return false;
+	}
+	for ( int i = 0; i < stage.refCount; ++i ) {
+		assetReference_t source;
+		const idStr		 shader = "sound/" + media.root + va( "_shot_%d", i );
+		const idStr		 sample = shader + ".wav";
+		if ( !ResolveIcarusSound( media.assets, stage.refs[ i ], source ) ||
+			 !ExportResolvedSound( media.assets, source, sample, 1024u * 1024u, &media.output, &media.work ) ) {
+			return false;
+		}
+		media.owned.Append( sample );
+		// Outcast CHAN_LESS_ATTEN starts falling off at 8 * 256, then
+		// attenuates by 0.0008 per unit. OpenJK later shortened that range.
+		media.sounds += shader + "\n{\nminDistance 2048\nmaxDistance 3298\n" + sample + "\n}\n";
+	}
+	return true;
+}
+
+static bool ExportRunnerSpray( assetSet_t &assets, const idStr &root, const char *path, int &choices, uint64_t &work,
+							   uint64_t &output, idList<idStr> &owned ) {
+	const bool	  green	 = !idStr::Icmp( path, "env/green_shot_spray" );
+	const idStr	  member = idStr( "effects/" ) + path + ".efx";
+	runnerStage_t stages[ 6 ];
+	int			  count = 0;
+	if ( !ReadRunnerGraph( assets, member, stages, count, work, true ) || count != ( green ? 2 : 1 ) ) {
+		return false;
+	}
+	const runnerStage_t &tail = stages[ 0 ];
+	if ( !tail.tail || !tail.physics || !tail.impactKills || !tail.alpha || !tail.nonlinearFade ||
+		 tail.fadePercent[ 0 ] != tail.fadePercent[ 1 ] || tail.fadePercent[ 0 ] < 0 || tail.fadePercent[ 0 ] >= 100 ||
+		 tail.refCount != 1 || tail.refs[ 0 ].Icmp( green ? "gfx/effects/greenShot" : "gfx/effects/blaster_blob" ) ) {
+		return false;
+	}
+	flybyMedia_t media = { assets, work, output, owned, root, "", "", "" };
+	if ( !media.Image( "_shot", green ? "gfx/effects/green_shot.tga" : "gfx/effects/blaster_blob.tga", true ) ||
+		 ( green && !SpraySounds( media, stages[ 1 ] ) ) ) {
+		return false;
+	}
+	// CTail follows its flight direction. Fade starts only after the
+	// authored percentage of its life. Clamp the earlier samples at zero.
+	const float rate = 100.0f / ( 100.0f - tail.fadePercent[ 0 ] );
+	media.materials += "table " + root + "_fade { clamp { 0, 1 } }\n";
+	idStr bolt = va( "spawner \"bolt\" { count %g,%g\nline { generatedLine duration %g,%g ", tail.count[ 0 ],
+					 tail.count[ 1 ], tail.life[ 0 ] * 0.001f, tail.life[ 1 ] * 0.001f );
+	RunnerImpact( bolt, tail );
+	bolt += "material \"" + root + "_shot\"\nstart { ";
+	RunnerVector( bolt, "position", tail.origin );
+	RunnerVector( bolt, "velocity", tail.velocity );
+	bolt += va( "size { line %g,%g } length { line %g,0,0,%g,0,0 } fade { box %g,%g } }\n", tail.size[ 0 ],
+				tail.size[ 1 ], tail.length[ 0 ], tail.length[ 1 ], tail.fade[ 0 ], tail.fade[ 1 ] );
+	bolt += va( "motion { fade { envelope \"%s_fade\" count %g offset %g } }\nend { fade { box %g,%g } }\n}\n}\n",
+				root.c_str( ), rate, 1.0f - rate, tail.fadeEnd[ 0 ], tail.fadeEnd[ 1 ] );
+	// A pulse lives far beyond the runner origin. Bound the full sampled
+	// travel and both endpoints for visibility through the last frame.
+	float travelSquared = 0;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		const float extent = Max( idMath::Fabs( tail.origin[ axis ] ), idMath::Fabs( tail.origin[ axis + 3 ] ) );
+		const float speed  = Max( idMath::Fabs( tail.velocity[ axis ] ), idMath::Fabs( tail.velocity[ axis + 3 ] ) );
+		const float travel = extent + speed * Max( tail.life[ 0 ], tail.life[ 1 ] ) * 0.001f;
+		travelSquared += travel * travel;
+	}
+	const float radius = idMath::Sqrt( travelSquared ) + Max( tail.length[ 0 ], tail.length[ 1 ] ) +
+						 Max( tail.size[ 0 ], tail.size[ 1 ] );
+	choices			   = green ? 8 : 1;
+	for ( int i = 0; i < choices; ++i ) {
+		media.effects += "effect effects/" + root;
+		if ( i ) {
+			media.effects += va( "_%d", i );
+		}
+		media.effects += va( "\n{\nsize %g\n", idMath::Ceil( radius ) );
+		media.effects += bolt;
+		const int sound = SpraySoundIndex( i );
+		if ( sound >= 0 ) {
+			media.effects += va( "sound \"fire\" { soundShader \"sound/%s_shot_%d\" }\n", root.c_str( ), sound );
+		}
+		media.effects += "}\n";
+	}
+	return media.Publish( );
 }
 
 static void RunnerParticle( idStr &fx, const runnerStage_t &stage, int i, const idStr &material ) {
@@ -111,9 +196,5 @@ static bool ExportRunnerParticles( assetSet_t &assets, const idStr &root, const 
 		}
 		fx += "}\n";
 	}
-	return PublishSceneMedia( "materials/" + root + ".mtr", media.materials.c_str( ), media.materials.Length( ), output,
-							  owned ) &&
-		   ( media.sounds.IsEmpty( ) || PublishSceneMedia( "sound/" + root + ".sndshd", media.sounds.c_str( ),
-														   media.sounds.Length( ), output, owned ) ) &&
-		   PublishSceneMedia( "effects/" + root + ".fx", fx.c_str( ), fx.Length( ), output, owned );
+	return media.Publish( );
 }

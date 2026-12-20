@@ -11,6 +11,12 @@ enum flybyKind_t {
 	FLYBY_ESCORT
 };
 
+// Green spray's sound count is rounded after sampling [0, 0.8].
+// Three eighths of pulses play, with one equal share per sample.
+constexpr int SpraySoundIndex( int pulse ) {
+	return pulse >= 5 && pulse < 8 ? pulse - 5 : -1;
+}
+
 inline bool FighterTrain( const entityView_t &entities, int i ) {
 	// SP_func_train installs the fighter as modelindex2 on the TIE flag,
 	// independently of the model2 string. The train still owns the route.

@@ -57,7 +57,8 @@ struct flybyMedia_t {
 	bool Publish( ) const {
 		return PublishSceneMedia( "materials/" + root + ".mtr", materials.c_str( ), materials.Length( ), output,
 								  owned ) &&
-			   PublishSceneMedia( "sound/" + root + ".sndshd", sounds.c_str( ), sounds.Length( ), output, owned ) &&
+			   ( sounds.IsEmpty( ) ||
+				 PublishSceneMedia( "sound/" + root + ".sndshd", sounds.c_str( ), sounds.Length( ), output, owned ) ) &&
 			   PublishSceneMedia( "effects/" + root + ".fx", effects.c_str( ), effects.Length( ), output, owned );
 	}
 };
