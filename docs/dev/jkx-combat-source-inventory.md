@@ -748,3 +748,13 @@ At `cdadb644a` the register has 11 C6 outcomes, 11 C7 outcomes and 10 C8 outcome
 ### Campaign kill command
 
 Both Raven SP releases and OpenJK check the five-second respawn window in `Cmd_Kill_f` before clearing god mode. The shared [Kill](../../src/game/Player.cpp "idPlayer::Kill") now uses the saved spawn stamp, reports early rejection through localized feedback and sends zero health directly to Killed. Ordinary damage mitigation cannot cancel an accepted command. The multiplayer spectator, delay and damage branches retain their order. The LocationDamage fixture checks elapsed times 4999 and 5000 ms. Live command checks are pending.
+
+### Blast cover, hit credit and sentry destruction
+
+Raven JK2 `85f5846` and Academy `d71d53e` use midpoint plus four XY probes in CanDamage. OpenJK retains those trace decisions. [RadiusDamagePoints](../../src/game/Game_local.cpp "idGameLocal::RadiusDamagePoints") tests cover independently of Q4 physical push. The SP solid and brush rules differ. MP requires a clear offset trace. Academy SP vehicles moving away above 300 units per second reduce the blast. Native bounds, collision and existing self-damage policy remain in use.
+
+Both campaigns separate player hit eligibility from mission weapon statistics. The original owner and converted shot identity matter even after a weapon change. MP credits the current owner once across direct and splash hits. Check the pre-damage target so lethal shots still count. Shot and hit counters have no new mission menu consumer.
+
+SP_PAS assigns turret_die to deployed sentries in both games. [Killed](../../src/game/jkx/ai/PortableSentry.cpp "jkxPortableSentry::Killed") disables further hits before optional splash and activates targets before removal. The wreck path remains separate. No cargo barrel placements or supporting Elite Force models were found in the eight archives. The delayed barrel path remains unsupported. JK2MP has no live ObjectDie caller. Academy MP requires a no-wreck G2 turret (turbo flag 8). None of the six Desert or two Hoth G2 placements sets it. The custom turret path still needs its own spawner and damage owner.
+
+Pending checks include the RadiusTest and AccuracyTest fixtures, both campaign sentry commands and server hit credit for two Academy pistol shots.

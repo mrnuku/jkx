@@ -13,6 +13,7 @@
 #include "jkx/weapon/Blaster.h"
 #include "jkx/mp/Player.h"
 #include "jkx/mp/DamageContact.h"
+#include "jkx/combat/Accuracy.inl"
 #include "jkx/weapon/WeaponSaber.h"
 #include "spawner.h"
 
@@ -649,6 +650,11 @@ void idProjectile::Launch( const idVec3 &start, const idVec3 &dir, const idVec3 
 	state = LAUNCHED;
 
 	hitCount = 0;
+	if ( !gameLocal.isMultiplayer && owner && owner->IsType( idPlayer::Type ) &&
+		 owner->GetGameTitle( ) != jkx::TITLE_UNSET &&
+		 jkx::MountedAccuracyWeapon( spawnArgs.GetString( "def_damage" ) ) ) {
+		jkx::RecordMissionShots( *static_cast<idPlayer *>( owner.GetEntity( ) ), 1 );
+	}
 
 	// Only the server integrates the prestep through physics.  A client reproduces it
 	// analytically in DeadReckonOrigin, and letting its own RunPhysics consume
@@ -1101,6 +1107,18 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 		damageDefName = spawnArgs.GetString ( "def_damage" );
 	}
 
+	int		   originalShooter;
+	const bool redirected	 = spawnArgs.GetInt( "lastEnemy", "0", originalShooter );
+	const bool originalOwner = !redirected || originalShooter == owner.GetSpawnId( );
+	const bool playerOwner	 = owner && owner->IsType( idPlayer::Type );
+	const bool jediOwner	 = playerOwner && owner->GetGameTitle( ) != jkx::TITLE_UNSET;
+	// G_MissileImpact logs campaign hits before testing for a bounce. A
+	// blade clip is not a body contact just because it belongs to a player.
+	if ( jediOwner && !gameLocal.isMultiplayer && originalOwner &&
+		 collision.c.contents != jkxSaberMoveController::HELD_GUARD_CONTENTS ) {
+		jkx::RecordMissileAccuracySP( *static_cast<idPlayer *>( owner.GetEntity( ) ), *ent, damageDefName );
+	}
+
 	// Redirect direct bolts before impact, retaining explicit exclusions on the projectile.
 	const bool playerSaberGuard = ent->IsType( idPlayer::Type );
 	if ( !gameLocal.isClient && collision.c.contents == jkxSaberMoveController::HELD_GUARD_CONTENTS &&
@@ -1348,16 +1366,18 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 // RAVEN BEGIN
 // jshepard: Single Player- if the the player is the attacker and the victim is teammate, don't play any blood effects.
 	bool willPlayDamageEffect = true;
-	int		   originalShooter;
-	const bool redirected		= spawnArgs.GetInt( "lastEnemy", "0", originalShooter );
-	const bool countForAccuracy = !redirected || originalShooter == owner.GetSpawnId( );
+	const bool countForAccuracy =
+		jediOwner ? jkx::AccuracyImpact( gameLocal.isMultiplayer, originalOwner,
+										 jkx::LogAccuracyHit( *ent, *static_cast<idPlayer *>( owner.GetEntity( ) ) ),
+										 hitCount )
+				  : originalOwner && hitCount == 0;
 
 	// jnewquist: Use accessor for static class type
 	if ( owner.GetEntity( ) && owner.GetEntity( )->IsType( idPlayer::GetClassType( ) ) ) {
 		// if the projectile hit an ai
 		if ( ent->IsType( idAI::GetClassType( ) ) ) {
 			idPlayer *player = static_cast<idPlayer *>( owner.GetEntity( ) );
-			if ( countForAccuracy ) {
+			if ( !jediOwner && originalOwner ) {
 				player->AddProjectileHits( 1 );
 			}
 			if ( redirected && cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
@@ -1414,8 +1434,17 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 
 			if( owner && owner->IsType( idPlayer::GetClassType() ) && ent->IsType( idActor::GetClassType() ) ) {
 				statManager->WeaponHit( ( const idActor * )( owner.GetEntity( ) ), ent, methodOfDeath,
-										countForAccuracy && hitCount == 0 );
-				hitCount++;
+										countForAccuracy );
+				if ( jediOwner && gameLocal.isMultiplayer && methodOfDeath >= 0 && methodOfDeath < MAX_WEAPONS &&
+					 owner->entityNumber < MAX_CLIENTS && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+					const rvPlayerStat &stats = statManager->GetPlayerStats( )[ owner->entityNumber ];
+					gameLocal.Printf( "JKX_ACCURACY slot=%d target=%d weapon=%d eligible=%d hits=%d\n",
+									  owner->entityNumber, ent->entityNumber, methodOfDeath, int( countForAccuracy ),
+									  stats.weaponHits[ methodOfDeath ] );
+				}
+				if ( !jediOwner || !gameLocal.isMultiplayer || countForAccuracy ) {
+					hitCount++;
+				}
 			}
 		}
 	}

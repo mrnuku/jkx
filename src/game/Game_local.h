@@ -1162,7 +1162,9 @@ public:
 	idEntity *				GetTraceEntity( const trace_t &trace ) const;
 
 	int RadiusDamagePoints( const idVec3 &origin, const idEntity *traceOwner, idEntity &victim, float radius,
-							int maximum, idVec3 &push );
+							float maximum, idVec3 &push );
+	void ExplosionDamage( idEntity &source, idEntity *attacker, idEntity *ignoreDamage, const char *damageDefName,
+						  const idVec3 &origin );
 	static void				ArgCompletion_EntityName( const idCmdArgs &args, void(*callback)( const char *s ) );
 	idEntity *				FindTraceEntity( idVec3 start, idVec3 end, const idTypeInfo &c, const idEntity *skip ) const;
 	static void				ArgCompletion_AIName( const idCmdArgs &args, void(*callback)( const char *s ) );

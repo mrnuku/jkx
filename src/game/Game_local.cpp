@@ -10,12 +10,16 @@
 #include "../framework/BuildVersion.h"
 
 #include "jkx/ai/AlertEvents.h"
+#include "jkx/combat/Radius.h"
+#include "jkx/vehicle/Mount.h"
+#include "jkx/weapon/SaberSweep.h"
 #include "jkx/gamesys/ForceBindings.h"
 #include "jkx/sp/Spawn.inl"
 #include "jkx/sp/Vegetation.inl"
 #include "jkx/mp/Pickup.h"
 #include "jkx/mp/Player.h"
 #include "jkx/mp/DamageContact.h"
+#include "jkx/combat/Accuracy.inl"
 #include "jkx/mp/ai/Bot.h"
 #include "jkx/jk3mp/Siege.h"
 #include "jkx/jk3mp/CTF.inl"
@@ -8848,38 +8852,111 @@ idEntity *idGameLocal::GetTraceEntity( const trace_t &trace ) const {
 	return entities[ trace.c.entityNum ];
 }
 
+static float MovingVehicleBlast( idEntity &victim, const idVec3 &origin, float points ) {
+	idEntity *vehicle = &victim;
+	if ( victim.IsType( idActor::Type ) && static_cast<idActor &>( victim ).IsInVehicle( ) ) {
+		vehicle = static_cast<idActor &>( victim ).GetVehicleController( ).GetVehicle( );
+	}
+	if ( !vehicle || !vehicle->IsType( jkxMount::Type ) || vehicle->spawnArgs.GetBool( "legacy_walker" ) ) {
+		return points;
+	}
+	idVec3		motion = vehicle->GetPhysics( )->GetLinearVelocity( );
+	const float speed  = motion.Normalize( );
+	if ( speed <= 300.0f ) {
+		return points;
+	}
+	idVec3 direction = vehicle->GetPhysics( )->GetOrigin( ) - origin;
+	direction.Normalize( );
+	return jkx::VehicleBlastDamageJK3( points, speed, motion * direction );
+}
+
 int idGameLocal::RadiusDamagePoints( const idVec3 &origin, const idEntity *traceOwner, idEntity &victim, float radius,
-									 int maximum, idVec3 &push ) {
+									 float maximum, idVec3 &push ) {
+	const jkx::gameVariant_t variant = jkx::GameVariant( victim.GetGameTitle( ), isMultiplayer );
 	const idPhysics *physics = victim.GetPhysics( );
-	const idBounds	&bounds	 = physics->GetAbsBounds( );
-	idVec3			 distance;
+	if ( !victim.CanTakeDamage( ) || ( !isMultiplayer && !physics->GetContents( ) ) ) {
+		return 0;
+	}
+	const idBounds &bounds = physics->GetAbsBounds( );
+	idVec3			distance;
 	for ( int axis = 0; axis < 3; ++axis ) {
 		distance[ axis ] =
 			origin[ axis ] - idMath::ClampFloat( bounds[ 0 ][ axis ], bounds[ 1 ][ axis ], origin[ axis ] );
 	}
-	const float edgeDistance = distance.Length( );
-	if ( edgeDistance >= radius ) {
+	float points = jkx::BlastFalloff( maximum, radius, distance.Length( ) );
+	if ( points <= 0 ) {
 		return 0;
 	}
-	const int damage = int( float( maximum ) * ( 1.0f - edgeDistance / radius ) );
-	if ( damage <= 0 ) {
-		return 0;
+	if ( variant == jkx::gameVariant_t::JK3SP ) {
+		points = MovingVehicleBlast( victim, origin, points );
 	}
-	static const float offsets[ 5 ][ 2 ] = { { 0, 0 }, { 15, 15 }, { 15, -15 }, { -15, 15 }, { -15, -15 } };
-	const idVec3	   midpoint			 = bounds.GetCenter( );
-	const bool		   solid			 = ( physics->GetContents( ) & MASK_SOLID ) != 0;
-	for ( int i = 0; i < 5; ++i ) {
+	// The blast bounds can be far from a world-authored brush origin.
+	const idVec3	   midpoint	  = bounds.GetCenter( );
+	const bool		   solid	  = ( physics->GetContents( ) & MASK_SOLID ) != 0;
+	const idClipModel *clipModel  = physics->GetNumClipModels( ) ? physics->GetClipModel( ) : NULL;
+	const bool		   brushModel = clipModel && !clipModel->IsTraceModel( ) && !clipModel->IsRenderModel( );
+	for ( const jkx::blastProbe_t &probe : jkx::blastProbes ) {
 		trace_t		 trace;
-		const idVec3 target = midpoint + idVec3( offsets[ i ][ 0 ], offsets[ i ][ 1 ], 0 );
+		const idVec3 target = midpoint + idVec3( probe.x, probe.y, 0 );
 		TracePoint( traceOwner, trace, origin, target, MASK_SOLID, traceOwner );
-		if ( ( trace.fraction == 1.0f && !solid ) || GetTraceEntity( trace ) == &victim ) {
-			push = ( solid ? midpoint : physics->GetOrigin( ) ) - origin;
-			push.z += 24;
-			push.Normalize( );
-			return damage;
+		if ( !jkx::BlastExposure( variant, probe.x == 0, solid, brushModel, trace.fraction == 1.0f,
+								  GetTraceEntity( trace ) == &victim ) ) {
+			continue;
 		}
+		const bool breakable = !isMultiplayer && ( victim.spawnArgs.GetBool( "breakable" ) ||
+												   victim.spawnArgs.GetBool( "breakable_glass" ) );
+		push				 = ( breakable ? midpoint : physics->GetOrigin( ) ) - origin;
+		if ( idActor::UsesDamageImpulse( victim ) ) {
+			// Q4's humanoid bodies are based at the feet. Restore the actor
+			// origin before Raven's additional 24 units of upward bias.
+			push.z += physics->GetBounds( )[ 0 ].z + 24.0f;
+		}
+		push.z += 24.0f;
+		push.Normalize( );
+		// MP G_Damage admits at least one point inside the open radius.
+		return isMultiplayer ? Max( 1, int( points ) ) : int( points );
 	}
 	return 0;
+}
+
+// Campaign props supply independent splashDamage and splashRadius keys,
+// and do not issue a native projectile's secondary physical push.
+void idGameLocal::ExplosionDamage( idEntity &source, idEntity *attacker, idEntity *ignoreDamage,
+								   const char *damageDefName, const idVec3 &origin ) {
+	const idDict *definition = FindEntityDefDict( damageDefName, false );
+	if ( !definition || isMultiplayer || source.GetGameTitle( ) == jkx::TITLE_UNSET ) {
+		return;
+	}
+	const float base   = definition->GetFloat( "damage" );
+	const float damage = source.spawnArgs.GetFloat( "splashDamage", definition->GetString( "damage" ) );
+	const float range  = source.spawnArgs.GetFloat( "splashRadius", definition->GetString( "radius" ) );
+	if ( damage <= 0 || base <= 0 || range <= 0 ) {
+		return;
+	}
+	idEntity *nearby[ MAX_GENTITIES ];
+	const int count = EntitiesTouchingBounds( &source, idBounds( origin ).Expand( Max( range, 1.0f ) ), MASK_ALL,
+											  nearby, MAX_GENTITIES );
+	for ( int i = 0; i < count; ++i ) {
+		idEntity *victim = nearby[ i ];
+		if ( !victim || victim == ignoreDamage || victim == &source ) {
+			continue;
+		}
+		idVec3	  direction;
+		const int points = RadiusDamagePoints( origin, &source, *victim, range, damage, direction );
+		if ( points <= 0 ) {
+			continue;
+		}
+		const float scale		= jkx::SaberDamageScale( points, base, victim->IsType( idPlayer::Type ) );
+		idActor	   *actor		= idActor::UsesDamageImpulse( *victim ) ? static_cast<idActor *>( victim ) : NULL;
+		const bool	priorRadius = actor && actor->radiusDamage;
+		if ( actor ) {
+			actor->radiusDamage = true;
+		}
+		victim->Damage( &source, attacker, direction, damageDefName, scale, INVALID_JOINT );
+		if ( actor ) {
+			actor->radiusDamage = priorRadius;
+		}
+	}
 }
 
 /*
@@ -9295,11 +9372,12 @@ void idGameLocal::RadiusDamage( const idVec3 &origin, idEntity *inflictor, idEnt
 		}
 
 		dist = v.Length();
-		if ( dist >= radius ) {
-			continue;
-		}
-
-		if( gameRenderWorld->FastWorldTrace(result, origin, absBounds.GetCenter()) ) {
+		const bool ravenBlast = ent->GetGameTitle( ) != jkx::TITLE_UNSET && damage > 0 && dmgPower > 0.0f;
+		// The native impulse is per clip. Its center visibility and radius
+		// must not discard Raven's independent five-ray damage check.
+		const bool blocked =
+			dist >= radius || gameRenderWorld->FastWorldTrace( result, origin, absBounds.GetCenter( ) );
+		if ( blocked && !ravenBlast ) {
 			continue;
 		}
 
@@ -9311,7 +9389,7 @@ void idGameLocal::RadiusDamage( const idVec3 &origin, idEntity *inflictor, idEnt
 										 ent->GetPhysics( )->IsType( idPhysics_RigidBody::GetClassType( ) );
 		const bool combatPush = world != NULL && !isMultiplayer && gameLocal.gameTitle != jkx::TITLE_UNSET &&
 								damageDef->FindKey( "blast_push" ) != NULL && ( nativeCorpse || weaponBody );
-		if ( combatPush ) {
+		if ( !blocked && combatPush ) {
 			const float authoredPush = damageDef->GetFloat( "blast_push" );
 			objectPush				 = authoredPush > 0.0f && authoredPush <= 1000000.0f
 										   ? authoredPush * dmgPower * Max( 0.0f, 1.0f - dist / radius )
@@ -9327,14 +9405,14 @@ void idGameLocal::RadiusDamage( const idVec3 &origin, idEntity *inflictor, idEnt
 			combatAF != NULL ? ( !clipModel->IsRenderModel( ) && ( clipModel->GetContents( ) & CONTENTS_TRIGGER ) == 0 )
 							 : clipModel == ent->GetPhysics( )->GetClipModel( );
 		const bool actorImpulse = idActor::UsesDamageImpulse( *ent );
-		if ( !actorImpulse && ( !combatPush || ( physicalCombatClip && objectPush > 0.0f ) ) ) {
+		if ( !blocked && !actorImpulse && ( !combatPush || ( physicalCombatClip && objectPush > 0.0f ) ) ) {
 			RadiusPushClipModel( inflictor, origin, objectPush, clipModel );
 		}
 		if ( combatAF != NULL ) {
 			combatAF->SetImpulseThreshold( impulseThreshold );
 		}
-		if ( combatPush && physicalCombatClip && objectPush > 0.0f && cvarSystem->GetCVarBool( "developer" ) &&
-			 ent->spawnArgs.GetBool( "af_probe" ) ) {
+		if ( !blocked && combatPush && physicalCombatClip && objectPush > 0.0f &&
+			 cvarSystem->GetCVarBool( "developer" ) && ent->spawnArgs.GetBool( "af_probe" ) ) {
 			gameLocal.Printf( "JKX_COMBAT_BLAST time=%d target=%s source=%s body=%d bodies=%d distance=%.6f radius=%d "
 							  "authored=%.6f power=%.6f push=%.6f before=%.6f after=%.6f\n",
 							  time, ent->GetName( ), inflictor != NULL ? inflictor->GetName( ) : "<null>",
@@ -9351,42 +9429,41 @@ void idGameLocal::RadiusDamage( const idVec3 &origin, idEntity *inflictor, idEnt
 
 		lastEnt = ent;
 
-		if ( ent->CanDamage( origin, damagePoint, ignoreDamage ) ) {						
-			// push the center of mass higher than the origin so players
-			// get knocked into the air more
-			if ( actorImpulse ) {
-				// Convert the foot origin to Raven's actor origin before the extra lift.
-				dir = ent->GetPhysics( )->GetOrigin( ) - origin;
-				dir.z += ent->GetPhysics( )->GetBounds( )[ 0 ].z + 24.0f;
-			} else if ( gameLocal.isMultiplayer ) {
-				// fudge the direction in MP to account for player height difference and origin shift
-				// 31.875 = origin is 23.875 units lower in Q4 than Q3 + player is 8 units taller in Q4
-				dir = ( ent->GetPhysics()->GetOrigin() + idVec3( 0.0f, 0.0f, 31.875f ) ) - origin;
+		const int points =
+			ravenBlast ? RadiusDamagePoints( origin, inflictor, *ent, radius, damage * dmgPower, dir ) : 0;
+		if ( ravenBlast ? points > 0 : ent->CanDamage( origin, damagePoint, ignoreDamage ) ) {
+			if ( ravenBlast ) {
+				damageScale = jkx::SaberDamageScale( points, damage, ent->IsType( idPlayer::Type ) );
 			} else {
-				dir = ent->GetPhysics()->GetOrigin() - origin;
+				if ( gameLocal.isMultiplayer ) {
+					// Native MP adjusts for the player height difference and origin shift.
+					dir = ( ent->GetPhysics( )->GetOrigin( ) + idVec3( 0.0f, 0.0f, 31.875f ) ) - origin;
+				} else {
+					dir = ent->GetPhysics( )->GetOrigin( ) - origin;
+				}
+				dir[ 2 ] += 24;
+				if ( ent == attacker && attackerConcussionRadius ) {
+					const float attackerRadius = radius / 3.0f;
+					damageScale = ( dist < attackerRadius ) ? dmgPower * ( 1.0f - dist / attackerRadius ) : 0.0f;
+				} else {
+					damageScale = dmgPower * ( 1.0f - dist / radius );
+				}
+				dir.Normalize( );
 			}
-
-			dir[2] += 24;
- 
- 			// get the damage scale
-			if ( ent == attacker && attackerConcussionRadius ) {
-				const float attackerRadius = radius / 3.0f;
-				damageScale = ( dist < attackerRadius ) ? dmgPower * ( 1.0f - dist / attackerRadius ) : 0.0f;
-			} else {
-				damageScale = dmgPower * ( 1.0f - dist / radius );
-			}
-
 			if ( ent == attacker && !( actorImpulse && isMultiplayer ) ) {
 				damageScale *= attackerDamageScale;
 			}
-
-			dir.Normalize();
 			idActor	  *victim	   = actorImpulse && !isMultiplayer ? static_cast<idActor *>( ent ) : NULL;
 			const bool priorRadius = victim && victim->radiusDamage;
 			if ( victim ) {
 				victim->radiusDamage = true;
 			}
 			const int location = CLIPMODEL_ID_TO_JOINT_HANDLE( clipModel->GetId( ) );
+			// A direct hit on the owner or a teammate must not consume
+			// the eligible enemy's splash credit. Sample before lethal damage.
+			const bool trackSplash = hitCount && isMultiplayer && attacker && attacker->IsType( idPlayer::Type ) &&
+									 attacker->GetGameTitle( ) != jkx::TITLE_UNSET;
+			const bool eligible	   = !trackSplash || jkx::LogAccuracyHit( *ent, *static_cast<idPlayer *>( attacker ) );
 			if ( ( ent->IsType( jkxJedi::Type ) ||
 				   ( !isMultiplayer && ent->GetGameTitle( ) != jkx::TITLE_UNSET && ent->IsType( jkxNPC::Type ) ) ) &&
 				 static_cast<jkxNPC *>( ent )->ReceivesAlliedHit( attacker ) ) {
@@ -9403,10 +9480,13 @@ void idGameLocal::RadiusDamage( const idVec3 &origin, idEntity *inflictor, idEnt
 			if( attacker && attacker->IsType( idPlayer::GetClassType() ) && inflictor && inflictor->IsType( idProjectile::GetClassType() ) && ent->IsType( idPlayer::GetClassType() ) && hitCount ) {
 				// with splash damage projectiles, one projectile fire can damage multiple people.  If anyone is hit, 
 				// the shot counts as a hit but only report accuracy on the first one to avoid accuracies > 100%
-				statManager->WeaponHit( (const idActor*)attacker, ent, ((idProjectile*)inflictor)->methodOfDeath, (*hitCount) == 0 );
-				(*hitCount)++;
+				statManager->WeaponHit( ( const idActor * )attacker, ent,
+										( ( idProjectile * )inflictor )->methodOfDeath, eligible && *hitCount == 0 );
+				if ( eligible ) {
+					++*hitCount;
+				}
 			}
-		} 
+		}
 	}
 }
 // RAVEN END
@@ -13259,7 +13339,13 @@ idEntity* idGameLocal::HitScan(
 						// RAVEN BEGIN
 						// ddynerman: stats
 						if( owner != NULL && owner->IsType( idPlayer::GetClassType() ) && ent->IsType( idActor::GetClassType() ) && ent != owner && !((idPlayer*)owner)->pfl.dead ) {
-							statManager->WeaponHit( (idActor*)owner, ent, ((idPlayer*)owner)->GetCurrentWeapon() );
+							idPlayer  &shooter	= *static_cast<idPlayer *>( owner );
+							const bool jedi		= shooter.GetGameTitle( ) != jkx::TITLE_UNSET;
+							const bool eligible = !jedi || jkx::LogAccuracyHit( *ent, shooter );
+							statManager->WeaponHit( &shooter, ent, shooter.GetCurrentWeapon( ), eligible );
+							if ( jedi && !isMultiplayer && eligible ) {
+								shooter.AddProjectileHits( 1 );
+							}
 						}
 						// RAVEN END
 						jkx::DamageAtContactMP( *ent, owner, owner, dir, damage, damageScale, hitJoint, tr.endpos );

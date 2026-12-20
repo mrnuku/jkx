@@ -2,6 +2,7 @@
 #include "../../Projectile.h"
 #include "../../ai/AI_Manager.h"
 #include "CeilingTurret.h"
+#include "../entity/ObjectDeath.h"
 #include "NPC.h"
 #include "AlertEvents.h"
 
@@ -396,36 +397,8 @@ void jkxCeilingTurret::Damage( idEntity *inflictor, idEntity *attacker, const id
 }
 
 void jkxCeilingTurret::ExplosionDamage( idEntity *attacker ) {
-	const char	 *name = spawnArgs.GetString( "def_turret_splash" );
-	const idDict *def  = gameLocal.FindEntityDefDict( name, false );
-	if ( !def ) {
-		return;
-	}
-	const float base   = def->GetFloat( "damage" );
-	const float damage = spawnArgs.GetFloat( "splashDamage", def->GetString( "damage" ) );
-	const float range  = spawnArgs.GetFloat( "splashRadius", def->GetString( "radius" ) );
-	if ( damage <= 0 || base <= 0 || range <= 0 ) {
-		return;
-	}
-	const idVec3 origin = GetPhysics( )->GetOrigin( );
-	idEntity	*nearby[ MAX_GENTITIES ];
-	const int	 count =
-		gameLocal.EntitiesTouchingBounds( this, idBounds( origin ).Expand( range ), MASK_ALL, nearby, MAX_GENTITIES );
-	for ( int i = 0; i < count; ++i ) {
-		idEntity *victim = nearby[ i ];
-		if ( victim == attacker || !victim->fl.takedamage ) {
-			continue;
-		}
-		const float distance = victim->GetPhysics( )->GetAbsBounds( ).ShortestDistance( origin );
-		idVec3		point;
-		if ( distance >= range || !victim->CanDamage( origin, point, this ) ) {
-			continue;
-		}
-		idVec3 direction = victim->GetPhysics( )->GetOrigin( ) - origin;
-		direction.z += 24;
-		direction.Normalize( );
-		victim->Damage( this, attacker, direction, name, damage * ( 1.0f - distance / range ) / base, INVALID_JOINT );
-	}
+	gameLocal.ExplosionDamage( *this, attacker, attacker, spawnArgs.GetString( "def_turret_splash" ),
+							   GetPhysics( )->GetOrigin( ) );
 }
 
 void jkxCeilingTurret::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
@@ -438,21 +411,18 @@ void jkxCeilingTurret::Killed( idEntity *inflictor, idEntity *attacker, int dama
 	enemy		  = NULL;
 	SetTrackingSound( false );
 	const idVec3  forward( 0, 0, pitchSign > 0 ? 1.0f : -1.0f );
-	const idVec3  center = GetPhysics( )->GetOrigin( ) + 12.0f * forward;
-	const idDecl *effect = declManager->FindType( DECL_EFFECT, "effects/jk2/turret_explosion", false );
-	gameLocal.PlayEffect( effect, center, forward.ToMat3( ) );
-	gameLocal.ProjectDecal( center, -forward, 32.0f, true, 32.0f + gameLocal.random.RandomFloat( ) * 8.0f,
-							"jk2/turret/scorch" );
-	StartSoundShader( declManager->FindSound( "thermal_explode" ), SND_CHANNEL_BODY, 0, false, NULL );
+	jkx::TurretExplosion( *this, forward );
 	ExplosionDamage( attacker );
 	BecomeInactive( TH_THINK );
 	const char *damagedModel = spawnArgs.GetString( "turret_damaged_model" );
-	if ( damagedModel[ 0 ] != '\0' ) {
-		SetModel( damagedModel );
-		const char *group = spawnArgs.GetString( "source_target" );
-		if ( group[ 0 ] ) {
-			ActivateNamedTargets( group, GetName( ), attacker );
-		}
+	if ( !damagedModel[ 0 ] ) {
+		jkx::ObjectDie( *this, attacker );
+		return;
 	}
+	SetModel( damagedModel );
 	PublishState( );
+	const char *group = spawnArgs.GetString( "source_target" );
+	if ( group[ 0 ] ) {
+		ActivateNamedTargets( group, GetName( ), attacker );
+	}
 }
