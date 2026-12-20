@@ -18,7 +18,13 @@ struct siegeSide_t {
 	siegeObjective_t objectives[ 16 ];
 };
 
+struct arenaNotice_t {
+	idStr file;
+	idStr text;
+};
+
 struct arena_t {
+	arenaNotice_t notices[ 4 ];
 	siegeSide_t sides[ 2 ];
 	idStr longName;
 	bool  deathmatch = false;

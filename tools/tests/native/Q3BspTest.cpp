@@ -1,4 +1,5 @@
 #include "src/tools/q3converter/Q3Bsp.h"
+#include "src/tools/q3converter/Q3TargetPrint.h"
 #include "src/tools/q3converter/Q3SourceGrid.h"
 #include "src/tools/q3converter/Q3Proc.h"
 #include "src/tools/q3converter/Q3Geometry.h"
@@ -714,7 +715,9 @@ static void TestEntities( ) {
 		"spawnflags 3 }\n"
 		"{ classname trigger_visible target seen random 42 FOV 30 radius 256 spawnflags 128 }\n"
 		"{ classname target_change_parm targetname edit parm1 +2 parm16 \"patrol end\" }\n"
-		"{ classname target_escapetrig escapetime 7500 }\n";
+		"{ classname target_escapetrig escapetime 7500 }\n"
+		"{ classname target_print message @SIEGE_KORR_PRINT_25 }\n"
+		"{ classname target_print message @@SIEGE_KORR_PRINT_25 }\n";
 	idList<unsigned char> mixedBytes = EntityFixture( mixed, sizeof( mixed ) );
 	bspView_t			  mixedBsp;
 	entityView_t		  mixedEntities;
@@ -808,7 +811,15 @@ static void TestEntities( ) {
 			   !GiveOnlyItem( mixedEntities, "unknown" ),
 		   "Only target_give items suppress respawn" );
 	const char *const maps[] = { outcastEntry, academyEntry, arenaText, academyText };
+	Check( academyTargetCount == 46 && AcademyTargetString( "@siege_dese_print_1" ) == 91150000 &&
+			   AcademyTargetString( "@SIEGE_HOTH_PRINT_8" ) == 91150018 &&
+			   AcademyTargetString( "@SIEGE_KORR_PRINT_26" ) == 0,
+		   "Academy StringEd target references changed slots or accepted an unknown entry" );
 	for ( const char *map : maps ) {
+		Check( strstr( map, "\"message\" \"@@SIEGE_KORR_PRINT_25\"" ) &&
+				   strstr( map, map == academyText ? "\"message\" \"#str_91150045\""
+												   : "\"message\" \"@SIEGE_KORR_PRINT_25\"" ),
+			   "Only Academy MP resolves a single @ target_print token to a native language ID" );
 		const bool campaign = map == outcastEntry || map == academyEntry;
 		Check( !strstr( map, "target_escapetrig" ) &&
 				   ( strstr( map, "\"classname\" \"campaign_trigger\"" ) != NULL ) == campaign &&
