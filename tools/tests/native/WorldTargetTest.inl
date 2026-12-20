@@ -38,3 +38,27 @@ static_assert( !jkx::MultiTriggerReady( false, 2048, 100, 101, 99, false, 0 ) );
 static_assert( !jkx::MultiTriggerReady( true, 2048, 100, 101, 100, false, 0 ) );
 static_assert( !jkx::RetireTrigger( false, 0 ) && jkx::RetireTrigger( true, 0 ) );
 static_assert( jkx::RetireTrigger( false, -1 ) && !jkx::RetireTrigger( true, 1 ) );
+
+#include "../../../src/game/jkx/ai/SentryClock.h"
+
+static constexpr bool CheckPortableUse( ) {
+	int deploy = 1000;
+	int track = 0;
+	jkx::ToggleSentryClock( 100, 3, deploy, track );
+	if ( deploy != -1 || track != 0 ) {
+		return false;
+	}
+	jkx::ToggleSentryClock( 200, 2, deploy, track );
+	if ( deploy != 250 || track != 0 ) {
+		return false;
+	}
+	deploy = 0;
+	track = 1450;
+	jkx::ToggleSentryClock( 400, 3, deploy, track );
+	if ( deploy != 0 || track != 0 ) {
+		return false;
+	}
+	jkx::ToggleSentryClock( 500, 2, deploy, track );
+	return deploy == 0 && track == 550;
+}
+static_assert( CheckPortableUse( ) );
