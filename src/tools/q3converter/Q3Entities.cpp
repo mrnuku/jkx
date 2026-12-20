@@ -244,6 +244,31 @@ bool entityView_t::CopyString( const entityString_t &value, char *out, int capac
 	return true;
 }
 
+// BSP strings carry literal separators. Normalize only asset keys before
+// archive lookup and leave script names and raw entity strings intact.
+bool entityView_t::CopyAssetPath( int entity, const char *key, char *out, int capacity ) const {
+	if ( !out || capacity <= 0 ) {
+		return false;
+	}
+	out[ 0 ]					= '\0';
+	const entityString_t *value = Find( entity, key );
+	if ( !value ) {
+		return true;
+	}
+	if ( !CopyString( *value, out, capacity ) ) {
+		return false;
+	}
+	for ( char *at = out; *at; ++at ) {
+		if ( *at < 32 || *at > 126 || *at == '"' ) {
+			return false;
+		}
+		if ( *at == '\\' ) {
+			*at = '/';
+		}
+	}
+	return true;
+}
+
 bool entityView_t::Equal( const entityString_t &value, const char *text ) const {
 	const char *source = StringData( value );
 	if ( source == NULL || text == NULL ) {

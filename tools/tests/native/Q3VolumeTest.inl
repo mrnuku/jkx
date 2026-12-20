@@ -31,15 +31,21 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		"{ classname waypoint origin \"4 5 6\" targetname start target last targetJump upper spawnflags 2 }\n"
 		"{ classname waypoint_small targetname last angle 170 }\n"
 		"{ classname target_screenshake targetname quake intensity 1.5 duration 413 globalshake 0 }\n"
-		"{ classname target_speaker noise sound/test.wav targetname birds wait 8 random 10 spawnflags 2 }\n"
+		"{ classname target_speaker noise \"sound\\vehicles\\shuttle\\flyby.mp3\" targetname birds wait 8 random 10 "
+		"spawnflags 2 }\n"
 		"{ classname target_speaker soundSet birds }\n"
 		"{ classname target_speaker sounds 2 paintarget sound/call%d.wav }\n"
-		"{ classname target_play_music music kor_lite targetname music1 }\n";
+		"{ classname target_play_music music kor_lite targetname music1 }\n"
+		"{ classname target_speaker noise *death3.wav spawnflags 4 }\n";
 	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
 	idList<unsigned char> bytes = fixture.Build( );
 	bspView_t			  bsp;
 	entityView_t		  entities;
 	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ), "invalid trigger volumes" );
+	char noisePath[ 512 ];
+	Check( entities.CopyAssetPath( 28, "noise", noisePath, sizeof( noisePath ) ) &&
+			   !strcmp( noisePath, "sound/vehicles/shuttle/flyby.mp3" ),
+		   "CTF4 shuttle asset key" );
 	for ( int variant = 0; variant < 4; ++variant ) {
 		const bool		  mp	   = ( variant & 1 ) != 0;
 		const bool		  academy  = variant >= 2;
@@ -49,7 +55,7 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		receivers[ 0 ].relayCallback	 = true;
 		mapScriptRunner_t &secret		 = receivers[ 1 ];
 		secret.secret					 = true;
-		secret.sourceEntity				 = 32;
+		secret.sourceEntity				 = 33;
 		secret.count					 = academy ? 0 : 2;
 		secret.excludedSkills			 = 4;
 		memcpy( secret.targetName, "cache", sizeof( "cache" ) );
@@ -73,6 +79,15 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		settings.scriptRunnerCount = 2;
 		const mapVolumeCue_t noise = { 28, "snd_noise", "sound/test" };
 		cues.Append( noise );
+		const char *alias = SpeakerVoice( "*death3.wav", academy );
+		Check( alias && !strcmp( alias, "snd_death3" ) && !SpeakerVoice( "*death4.wav", academy ) &&
+				   !SpeakerVoice( "*Death3.wav", academy ) && ( SpeakerVoice( "*jump1", academy ) != NULL ) == academy,
+			   "custom speaker variant matching" );
+		if ( mp ) {
+			mapVolumeCue_t voice = { 32, "speaker_voice", { } };
+			memcpy( voice.shader, alias, strlen( alias ) + 1 );
+			cues.Append( voice );
+		}
 		const mapVolumeCue_t profile = { 31, "music_dynamic", "sound/score" };
 		cues.Append( profile );
 		if ( !mp ) {
@@ -87,7 +102,11 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		Check( WriteCollisionMap( bsp, 0, output, settings, report ), "map volume conversion failed" );
 		output.bytes.Append( 0 );
 		const char *map		  = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-		const char *area	  = strstr( map, "\"name\" \"q3_secret_32\"" );
+		const char *voice	  = strstr( map, "\"name\" \"q3_noise_32\"" );
+		Check( ( voice != NULL ) == mp && ( !voice || ( strstr( voice, "\"spawnflags\" \"12\"" ) &&
+														strstr( voice, "\"speaker_voice\" \"snd_death3\"" ) ) ),
+			   "custom speaker activates on owner" );
+		const char *area = strstr( map, "\"name\" \"q3_secret_33\"" );
 		Check( ( area != NULL ) == !mp &&
 				   ( !area ||
 					 ( strstr( area, academy ? "\"total_secrets\" \"0\"" : "\"total_secrets\" \"2\"" ) &&

@@ -356,7 +356,7 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Player | 100 | 115 | 103 | 1 | 25 | 4 | 16 | 54 | 44 | 8 | 0 | 0 |
 | Combat | 28 | 42 | 41 | 0 | 0 | 0 | 0 | 8 | 10 | 7 | 0 | 0 |
-| World | 278 | 264 | 106 | 0 | 34 | 38 | 5 | 63 | 124 | 114 | 3 | 0 |
+| World | 282 | 264 | 108 | 0 | 34 | 38 | 5 | 63 | 124 | 114 | 3 | 0 |
 | Presentation | 201 | 48 | 119 | 8 | 26 | 20 | 8 | 37 | 9 | 17 | 3 | 0 |
 | Systems | 29 | 43 | 7 | 0 | 0 | 3 | 0 | 5 | 1 | 0 | 2 | 0 |
 | Npc | 4 | 161 | 3 | 0 | 2 | 63 | 0 | 110 | 0 | 0 | 0 | 0 |
@@ -369,7 +369,7 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Modes | 0 | 2 | 43 | 0 | 0 | 0 | 3 | 0 | 51 | 0 | 0 | 0 |
 | Bots | 0 | 0 | 77 | 0 | 0 | 0 | 2 | 0 | 12 | 0 | 0 | 0 |
 | Vehicle | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 21 | 0 | 0 | 0 | 0 |
-| Total | 979 | 1119 | 693 | 9 | 102 | 157 | 48 | 450 | 303 | 152 | 13 | 0 |
+| Total | 983 | 1119 | 695 | 9 | 102 | 157 | 48 | 450 | 303 | 152 | 13 | 0 |
 
 ### Sharing by variant
 
@@ -377,26 +377,26 @@ Each active target counts once per participating variant. The same-mode column c
 
 | Variant | Active targets | Same mode across titles | Other sharing | This variant only |
 |---|---:|---:|---:|---:|
-| JK2SP | 2,406 | 2,240 | 9 | 157 |
-| JK2MP | 1,745 | 1,682 | 15 | 48 |
-| JK3SP | 2,802 | 2,240 | 112 | 450 |
-| JK3MP | 2,223 | 1,682 | 238 | 303 |
+| JK2SP | 2,410 | 2,244 | 9 | 157 |
+| JK2MP | 1,751 | 1,688 | 15 | 48 |
+| JK3SP | 2,806 | 2,244 | 112 | 450 |
+| JK3MP | 2,229 | 1,688 | 238 | 303 |
 
 ### Candidate overlap
 
 The local `.tmp/sourcemap/sharing.json` queue groups exact clangd ranges and lists each mapping, target number and applicable variants. A common address alone cannot establish shared behavior. Only resolved, non-provisional ranges enter the counts below.
 
-Of 364 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 248 share every mapped decision, 70 mix common and narrower decisions, and 46 have no confirmed four-way decision.
+Of 366 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 250 share every mapped decision, 70 mix common and narrower decisions, and 46 have no confirmed four-way decision.
 
 Of 779 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 673, some decisions in 72 and no confirmed decision in 34. These figures include decisions also used in multiplayer.
 
-Of 474 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 406, some decisions in 31 and no confirmed decision in 37. These figures include decisions also used in single-player.
+Of 475 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 407, some decisions in 31 and no confirmed decision in 37. These figures include decisions also used in single-player.
 
 | Mapped variants per distinct range | Ranges | With pending reviews |
 |---|---:|---:|
-| Common | 364 | 0 |
+| Common | 366 | 0 |
 | SP | 779 | 0 |
-| MP | 474 | 0 |
+| MP | 475 | 0 |
 | JK2 | 3 | 0 |
 | JK3 | 31 | 0 |
 | JK2SP | 105 | 0 |
@@ -410,9 +410,9 @@ Of 474 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simu
 
 1984 explicit mappings · 1863 whole function · 121 partial function · 284 common · 832 specialized.
 
-10,156 indexed symbols · 114,804 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+10,156 indexed symbols · 114,809 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-2577 unchanged | 1448 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+2584 unchanged | 1447 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 

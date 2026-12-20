@@ -3521,3 +3521,15 @@ SecretTest and Q3VolumeTest cover total replacement, zero, exclusions, clearstat
 Only d71d53e8 codemp/game/g_spawn.c registers SP_gametype_item. Classname matching is exact in G_CallSpawn. The archived release disables misc_bsp, so the level filter is empty for ordinary maps. The entity teamfilter is read but ignored. Lowercase red_flag takes precedence over blue_flag anywhere in the target name. A level filter, when supplied, overrides the color for any lowercase flag substring. OpenJK enables misc_bsp in its initial lineage and later b319c52fd changes the classname comparison to case-insensitive.
 
 ExportArenaItems uses the selected flag model and native flag class without retaining the alias as an activation gate. The fixture checks CTF exclusions, uppercase names, missing targets, substring priority and the level override separately. None of the 57 Academy and 45 Outcast BSPs has gametype_item. The five Academy CTF maps use direct flag pairs. Live alias coverage requires an authored entity. Sub-BSP loading and CTY remain distinct dependencies.
+
+### W8 speaker asset paths
+
+The earlier direct-speaker export rejected literal backslashes in RunnerText before the archive normalizer could run. CopyAssetPath now preserves raw entity bytes and normalizes separators on the bounded asset copy. Academy CTF4 uses this spelling for twelve shuttle flybys. Generic text validation stays unchanged.
+
+In both MP releases SP_target_speaker forces the activator flag for a star name. CG_CustomSound in 85f5846 compares the whole .wav name while d71d53e8 strips its extension. SpeakerVoice maps the fifteen distinct basic player samples to the actual voice keys consumed by jkxSpeaker::Noise. ExportBotVoice publishes individual death and choke samples alongside ordinary randomized groups. Existing converted voice libraries need regeneration for these numbered keys. The installed map inventory has no star requests. Automatic custom loops, mode-specific sound banks and non-player voice lookup still need separate checks.
+
+TestEntities and Q3VolumeTest check the raw path, size and invalid-character guards, CTF4 spelling, actor flag preservation and both naming rules.
+
+### W8 secret, flag and voice fixtures
+
+The LLVM 23.1.7 Release build linked jkx-game_x64.dll with SHA-256 58A67FCE326E5757D3DF698A8CC0C3CCAE00C249BA1DE6E8B1AE053ABC8444E7. The direct-run game_x64.dll in builddir/content/jkx matched. The interactive runtime was unchanged. RBSP, combat policy, saber sweep, 12 archive tests, materials and MP client options passed. The BSP fixture exercises the exact case-sensitive speaker comparison with both short and full names. These fixtures establish conversion and decision behavior. Live travel, audio playback and network delivery remain W9 checks.

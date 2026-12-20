@@ -62,6 +62,7 @@ public:
 	const entityPair_t *Pair( int entity, int index ) const;
 	const char *StringData( const entityString_t &value ) const;
 	bool CopyString( const entityString_t &value, char *out, int capacity ) const;
+	bool CopyAssetPath( int entity, const char *key, char *out, int capacity ) const;
 	bool Equal( const entityString_t &value, const char *text ) const;
 	// First matching key, like Raven G_SpawnString. Raw duplicate pairs survive.
 	const entityString_t *Find( int entity, const char *key ) const;

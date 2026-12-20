@@ -6538,3 +6538,7 @@ Native movement-media conversion reads title-qualified retail movement cues and 
 ### Ground contacts and listener feedback
 
 The collision surface carries the original metal-step flag independently of the Q4 type. Academy traces from the animated foot and uses the converted step category for the sample, soft terrain print and contact effect. Academy levels 2 and 3 allow contact effects and soft marks respectively. A per-foot trace uses tibia and ankle where the authored bolt axis is unavailable. The MP listener applies its own event setting after broadcast. Outcast MP animated steps retain their separate path. All 25 Academy step banks and Outcast boot, clank and first-person samples are staged. In the Outcast BSP shader inventory the six explicit metal flags belong to ctf_yavin and yavin_final. Neither is staged. Existing Academy collision data combines some generic and grass faces under one key. New conversion distinguishes those keys. Restoring those distinctions to previously cooked maps needs collision regeneration. No existing campaign geometry has been replaced.
+
+### W8 numbered speaker voices
+
+[Speaker asset paths](jkx-world-source-inventory.md#w8-speaker-asset-paths) documents the MP custom sound mapping. ExportBotVoice keeps randomized groups for gameplay and publishes the individual death and choke samples under separate keys for explicit target_speaker requests. No live match coverage is claimed.

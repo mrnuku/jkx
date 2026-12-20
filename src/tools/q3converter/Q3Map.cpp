@@ -1937,7 +1937,8 @@ static bool WriteSpeaker( mapWriter_t &out, const mapSettings_t &settings, int i
 	int		   samples	= 0;
 	for ( int j = 0; settings.volumeCues && j < settings.volumeCues->Num( ); ++j ) {
 		const mapVolumeCue_t &cue = ( *settings.volumeCues )[ j ];
-		if ( cue.sourceEntity != i || idStr::Icmp( cue.key, "snd_noise" ) ) {
+		const bool			  voice = settings.multiplayerArena && !idStr::Icmp( cue.key, "speaker_voice" );
+		if ( cue.sourceEntity != i || ( !voice && idStr::Icmp( cue.key, "snd_noise" ) ) ) {
 			continue;
 		}
 		if ( !samples ) {
@@ -1947,9 +1948,16 @@ static bool WriteSpeaker( mapWriter_t &out, const mapSettings_t &settings, int i
 			out.Integer( i );
 			out.Text( "\"\n\"source_classname\" \"target_speaker\"\n" );
 			out.VectorKey( "origin", origin );
+			if ( voice ) {
+				// Client-relative sounds force the activator flag at spawn.
+				out.Text( "\"spawnflags\" \"" );
+				out.Integer( flags | 8 );
+				out.Text( "\"\n" );
+			} else if ( !WriteTargetString( out, entities, i, "spawnflags", "spawnflags" ) ) {
+				return false;
+			}
 			if ( !WriteTargetString( out, entities, i, "targetname", "source_targetname" ) ||
 				 !WriteTargetString( out, entities, i, "script_targetname", "source_script_targetname" ) ||
-				 !WriteTargetString( out, entities, i, "spawnflags", "spawnflags" ) ||
 				 !WriteTargetString( out, entities, i, "wait", "wait" ) ||
 				 !WriteTargetString( out, entities, i, "random", "random" ) ||
 				 !WriteWorldUseCallback( out, settings, i ) ||
@@ -1958,7 +1966,7 @@ static bool WriteSpeaker( mapWriter_t &out, const mapSettings_t &settings, int i
 			}
 		}
 		++samples;
-		out.Text( "\"snd_noise" );
+		out.Text( voice ? "\"speaker_voice" : "\"snd_noise" );
 		if ( numbered ) {
 			out.Integer( samples );
 		}
