@@ -1,0 +1,4 @@
+entityDef beacon {
+	"spawnclass" "jkxBeacon"
+	"noclipmodel" "1"
+}

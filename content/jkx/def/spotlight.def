@@ -1,0 +1,8 @@
+entityDef spotlight {
+	"spawnclass" "jkxSpotlight"
+	"editor_mins" "-10 -10 0"
+	"editor_maxs" "10 10 10"
+	"mins" "0 0 0"
+	"maxs" "0 0 0"
+	"neverDormant" "1"
+}

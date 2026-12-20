@@ -100,7 +100,11 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		"{ classname light origin \"130 225 330\" style 12 light 300 }\n"
 		"{ classname misc_laser_arm origin \"10 20 30\" count 3 dmg 12 }\n"
 		"{ classname misc_ion_cannon origin \"14 15 16\" target2 electric wait 5150 spawnflags 260 }\n"
-		"{ classname misc_model_welder origin \"5 6 7\" angle 90 script_targetname weld }\n";
+		"{ classname misc_model_welder origin \"5 6 7\" angle 90 script_targetname weld }\n"
+		"{ classname misc_spotlight origin \"8 6 4\" target spot1 target2 alarm spawnflags 1 }\n"
+		"{ classname misc_spotlight origin \"8 7 4\" target camera1 }\n"
+		"{ classname misc_camera origin \"8 6 2\" targetname camera1 }\n"
+		"{ classname misc_model_beacon origin \"4 4 4\" targetname beacon6 forcevisible 1 }\n";
 	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
 	idList<unsigned char> bytes = fixture.Build( );
 	bspView_t			  bsp;
@@ -172,6 +176,22 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		output.bytes.Append( 0 );
 		const char *map		  = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 		TestLightSwitches( map, academy, mp );
+		const char *spot	   = strstr( map, "\"classname\" \"spotlight\"" );
+		const char *secondSpot = spot ? strstr( spot + 1, "\"classname\" \"spotlight\"" ) : NULL;
+		const char *beacon	   = strstr( map, "\"classname\" \"beacon\"" );
+		Check( mp ? !spot
+				  : spot && secondSpot && SwitchKey( spot, "\"source_target\" \"spot1\"" ) &&
+						SwitchKey( spot, "\"source_target2\" \"alarm\"" ) &&
+						SwitchKey( spot, "\"spawnflags\" \"1\"" ) && !SwitchKey( spot, "\"spot_aim\"" ) &&
+						SwitchKey( secondSpot, "\"spot_aim\" \"8 6 2\"" ) &&
+						SwitchKey( spot, academy ? "\"def_signal\" \"jk3_fixture_spotlight_binding\""
+												 : "\"def_signal\" \"jk2_fixture_spotlight_binding\"" ),
+			   "live and point searchlight bindings" );
+		Check( academy && !mp ? beacon && SwitchKey( beacon, "\"source_targetname\" \"beacon6\"" ) &&
+									SwitchKey( beacon, "\"forcevisible\" \"1\"" ) &&
+									SwitchKey( beacon, "\"def_signal\" \"jk3_fixture_beacon_binding\"" )
+							  : !beacon,
+			   "Academy campaign beacon routing" );
 		const char *arm	   = strstr( map, "\"classname\" \"laser_arm\"" );
 		const char *ion	   = strstr( map, "\"classname\" \"ion_cannon\"" );
 		const char *welder = strstr( map, "\"classname\" \"welder\"" );

@@ -1,4 +1,10 @@
-static const char *CampaignMachine( const entityView_t &entities, const entityString_t &type ) {
+static const char *CampaignMachine( const entityView_t &entities, const entityString_t &type, bool academy ) {
+	if ( entities.Equal( type, "misc_spotlight" ) ) {
+		return "spotlight";
+	}
+	if ( academy && entities.Equal( type, "misc_model_beacon" ) ) {
+		return "beacon";
+	}
 	if ( entities.Equal( type, "misc_laser_arm" ) ) {
 		return "laser_arm";
 	}
@@ -57,7 +63,19 @@ static bool WriteCampaignMachine( mapWriter_t &out, const mapSettings_t &setting
 			 !*settings.assetNamespace ) {
 			return false;
 		}
-		if ( !strcmp( machine, "welder" ) ) {
+		if ( !strcmp( machine, "spotlight" ) ) {
+			TurretKey( out, settings, "def_signal", "", "_spotlight", "_binding" );
+			// Preserve live targets (particularly trains). Only bake a point for a
+			// camera marker that the game module will not spawn.
+			if ( !WritePointAim( out, entities, i, "misc_camera", "spot_aim", work ) ) {
+				return false;
+			}
+		} else if ( !strcmp( machine, "beacon" ) ) {
+			TurretKey( out, settings, "def_signal", "", "_beacon", "_binding" );
+			if ( !WriteTargetString( out, entities, i, "forcevisible", "forcevisible" ) ) {
+				return false;
+			}
+		} else if ( !strcmp( machine, "welder" ) ) {
 			TurretKey( out, settings, "def_welder", "", "_welder", "_binding" );
 			const char *const mover[] = { "mins", "maxs", "linear" };
 			for ( const char *key : mover ) {
