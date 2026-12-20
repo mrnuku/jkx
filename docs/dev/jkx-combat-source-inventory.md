@@ -809,3 +809,7 @@ The campaign ion shield returns from projectile collision before ordinary impact
 ### W8 acid damage
 
 Academy SP P_WorldEffects requests one point of slime damage after drowning and liquid hazards. As in G_Damage, hazard trooper immunity preserves the sizzle check. A native solid and actor trace limits the posed mesh test. Only a contact spawns the upward effect. All eligible slime hits update the saved deadline using precipitation gravity, irrespective of exposure indoors. See [W8](jkx-world-source-inventory.md#w8-acid-exposure-and-protection) for qualification.
+
+### Detached part motion after combat
+
+The W8 [campaign scheduling](jkx-world-source-inventory.md#w8-campaign-limb-scheduling) and [arena motion](jkx-world-source-inventory.md#w8-arena-fragment-motion) findings supersede the earlier rigid-body description for MP. SP retains native body motion. MP uses the event's pose and launch state with client-only box sweeps. Earlier two-peer contact results establish delivery on that build only. The new flight paths need fresh W9 checks.

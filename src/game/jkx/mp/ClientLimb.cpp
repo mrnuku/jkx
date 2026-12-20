@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "ClientLimb.h"
+#include "LimbTrajectory.h"
 #include "../entity/ItemMotion.h"
 #include "../entity/ObjectMotion.h"
 
@@ -43,27 +44,22 @@ bool jkxClientLimb::Launch( idActor &actor, idRenderModel &model, int mask, join
 	academy				  = actor.GetGameTitle( ) == jkx::GAME_JK3;
 	const bool	   head	  = pivot == animator.GetJointHandle( "cranium" );
 	const float	   extent = academy ? 6.0f : 3.0f;
-	const idBounds box( idVec3( -extent, -extent, -3 ), idVec3( extent, extent, extent ) );
+	bounds				  = idBounds( idVec3( -extent, -extent, -3 ), idVec3( extent, extent, extent ) );
 	worldOrigin = point;
 	worldAxis	= owner.axis;
-	body.SetSelf( gameLocal.entities[ ENTITYNUM_CLIENT ] );
-	body.SetClipModel( new idClipModel( idTraceModel( box ) ), 1.0f, entityNumber );
-	body.SetOrigin( point );
-	body.SetAxis( mat3_identity );
-	body.SetGravity( academy ? vec3_origin : actor.GetPhysics( )->GetGravity( ) );
-	body.SetContents( 0 );
-	body.SetClipMask( MASK_SOLID );
-	body.SetFriction( 0.0f, 0.0f, 0.0f );
 	idRandom  random( gameLocal.time ^ entityNumber );
 	const int lifetime = academy ? 8000 : 4000;
 	expire			   = gameLocal.time + lifetime + random.RandomInt( lifetime + 1 );
 	PostEventMS( &EV_Remove, expire - gameLocal.time );
 	launchTime	  = gameLocal.time;
+	nextStep	  = launchTime + jkx::LIMB_THINK_MSEC;
 	worldVelocity = velocity;
 	if ( academy ) {
 		part	 = jkx::LimbPhysicsJK3MP( head, waist );
-		nextStep = launchTime + jkx::EX_PHYS_STEP_MSEC;
 	} else {
+		lastPosition   = point;
+		trajectoryBase = point;
+		trajectoryTime = launchTime;
 		bounces		 = head ? 2 : 1;
 		launchAngles = idAngles( 0, owner.axis[ 0 ].ToYaw( ), 90 );
 		spin.pitch	 = random.RandomInt( 601 ) - 300;
@@ -75,136 +71,163 @@ bool jkxClientLimb::Launch( idActor &actor, idRenderModel &model, int mask, join
 			spin.yaw   = random.RandomInt( 121 ) - 60;
 		}
 		worldAxis = launchAngles.ToMat3( );
-		body.SetLinearVelocity( velocity );
 	}
-	physics = &body;
-	body.Activate( );
 	Present( );
 	return true;
 }
 
-bool jkxClientLimb::Collide( const trace_t &collision, const idVec3 &velocity ) {
-	if ( !limbContact ) {
-		return false;
+void jkxClientLimb::RestJK2( const idMat3 &axis ) {
+	settled = true;
+	worldVelocity.Zero( );
+	worldAxis		   = axis;
+	const int deadline = jkx::LimbRestDeadlineJK2MP( nextStep, expire );
+	if ( deadline < expire ) {
+		PostEventMS( &EV_Remove, deadline - gameLocal.time );
 	}
-	*limbContact = collision;
-	return true;
 }
 
-void jkxClientLimb::RunObjectJK2( ) {
-	if ( body.IsAtRest( ) ) {
+void jkxClientLimb::RunObjectJK2( idClip &clip ) {
+	const int	   now	   = gameLocal.time;
+	const float	   seconds = MS2SEC( now - trajectoryTime );
+	const idAngles angles  = launchAngles + spin * MS2SEC( now - launchTime );
+	worldAxis			   = angles.ToMat3( );
+	worldOrigin			   = trajectoryBase + worldVelocity * seconds;
+	worldOrigin.z		   = trajectoryBase.z + jkx::ObjectTravelMP( worldVelocity.z, seconds );
+	if ( now < nextStep ) {
 		return;
 	}
-	const idVec3 incoming = body.GetLinearVelocity( );
-	const idVec3 gravity  = body.GetGravity( );
-	trace_t		 hit;
-	hit.fraction = 1.0f;
-	worldAxis.Identity( );
-	limbContact = &hit;
-	RunPhysics( );
-	limbContact			  = NULL;
-	const idAngles angles = launchAngles + spin * MS2SEC( gameLocal.time - launchTime );
-	worldAxis			  = angles.ToMat3( );
+	nextStep = now + jkx::LIMB_THINK_MSEC;
 
-	// G_RunMissile probes one unit below a spent limb before impact.
-	// World support stops it flat, even if the primary trace missed.
+	// LimbThink runs the missile pass before the object pass. A clean
+	// flight or a rebound leaves no residual motion for G_RunObject.
+	trace_t hit;
+	if ( clip.TraceBounds( hit, lastPosition, lastPosition, bounds, MASK_SOLID, NULL ) ||
+		 clip.TraceBounds( hit, lastPosition, worldOrigin, bounds, MASK_SOLID, NULL ) ) {
+		worldOrigin = hit.endpos;
+	}
+	lastPosition = worldOrigin;
 	if ( !bounces ) {
 		trace_t		 ground;
 		const idVec3 end = worldOrigin - idVec3( 0, 0, 1 );
-		gameLocal.TraceBounds( gameLocal.entities[ ENTITYNUM_CLIENT ], ground, worldOrigin, end, body.GetBounds( ),
-							   MASK_SOLID, NULL );
-		if ( ground.fraction < 1.0f && ground.c.entityNum == ENTITYNUM_WORLD ) {
+		if ( !clip.TraceBounds( ground, worldOrigin, worldOrigin, bounds, MASK_SOLID, NULL ) &&
+			 clip.TraceBounds( ground, worldOrigin, end, bounds, MASK_SOLID, NULL ) &&
+			 ground.c.entityNum == ENTITYNUM_WORLD ) {
 			worldOrigin = ground.endpos;
-			worldAxis	= idAngles( 0, launchAngles.yaw, 0 ).ToMat3( );
-			body.PutToRest( );
-			if ( expire - gameLocal.time > 5000 ) {
-				PostEventMS( &EV_Remove, 5000 );
-			}
+			RestJK2( idAngles( 0, launchAngles.yaw, 0 ).ToMat3( ) );
 			return;
 		}
 	}
 	if ( hit.fraction == 1.0f ) {
 		return;
 	}
-	const int		elapsed	 = static_cast<int>( ( gameLocal.time - gameLocal.previousTime ) * hit.fraction );
-	const idVec3	velocity = incoming + gravity * MS2SEC( elapsed );
-	const idVec3	rebound	 = jkx::BounceItem( velocity, hit.c.normal, 0.65f );
+	const int		frame = now - gameLocal.previousTime;
 	const idEntity *other =
 		hit.c.entityNum >= 0 && hit.c.entityNum < ENTITYNUM_NONE ? gameLocal.entities[ hit.c.entityNum ] : NULL;
-	if ( bounces && !( other && other->fl.takedamage ) &&
-		 !jkx::LimbStopsJK2MP( hit.c.normal.z, rebound.LengthSqr( ) ) ) {
-		--bounces;
-		worldOrigin = hit.endpos + hit.c.normal;
-		body.SetAngularVelocity( vec3_origin );
-		body.SetLinearVelocity( rebound );
-		return;
-	}
-
-	// G_RunObject follows the missile pass. Only a remaining gravitational
-	// contact may align to the slope, never a successful missile rebound.
-	worldOrigin = hit.endpos;
-	if ( jkx::LimbSlopeJK2MP( hit.c.normal.z, gravity.z ) ) {
-		worldAxis = jkx::PitchRollForSlope( hit.c.normal, angles ).ToMat3( );
-		body.PutToRest( );
-		if ( expire - gameLocal.time > 5000 ) {
-			PostEventMS( &EV_Remove, 5000 );
+	if ( bounces && !( other && other->fl.takedamage ) ) {
+		const int hitTime	 = gameLocal.previousTime + int( frame * hit.fraction );
+		idVec3	  velocity	 = worldVelocity;
+		velocity.z			 = jkx::LimbSpeedJK2MP( velocity.z, MS2SEC( hitTime - trajectoryTime ) );
+		const idVec3 rebound = jkx::BounceItem( velocity, hit.c.normal, 0.65f );
+		if ( !jkx::LimbStopsJK2MP( hit.c.normal.z, rebound.LengthSqr( ) ) ) {
+			--bounces;
+			worldOrigin += hit.c.normal;
+			lastPosition   = worldOrigin;
+			trajectoryBase = worldOrigin;
+			trajectoryTime = now;
+			worldVelocity  = rebound;
+			return;
 		}
 	} else {
-		body.SetAngularVelocity( vec3_origin );
-		body.SetLinearVelocity( vec3_origin );
+		// G_MissileImpact snaps the final point. The low-speed stop
+		// inside G_BounceMissile bypasses this rounding.
+		for ( int i = 0; i < 3; ++i ) {
+			worldOrigin[ i ] = jkx::LimbSnapJK2MP( worldOrigin[ i ], trajectoryBase[ i ] );
+		}
 	}
+
+	// G_SetOrigin cleared the old trajectory. G_RunObject restarts
+	// gravity at the previous frame, so the support normal must come
+	// from a second sweep, not the wall that spent the last bounce.
+	const float gravity = -gameLocal.GetGravity( ).z;
+	const float lift	= jkx::ObjectLift( gravity, true );
+	const float elapsed = MS2SEC( frame );
+	trajectoryBase		= worldOrigin;
+	trajectoryTime		= gameLocal.previousTime;
+	worldVelocity.Set( 0, 0, lift );
+	idVec3 end = worldOrigin;
+	end.z += jkx::ObjectTravelMP( lift, elapsed );
+	if ( end != worldOrigin ) {
+		trace_t support;
+		if ( clip.TraceBounds( support, worldOrigin, worldOrigin, bounds, MASK_SOLID, NULL ) ||
+			 clip.TraceBounds( support, worldOrigin, end, bounds, MASK_SOLID, NULL ) ) {
+			worldOrigin = support.endpos;
+			if ( jkx::LimbSlopeJK2MP( support.c.normal.z, -gravity ) ) {
+				RestJK2( jkx::PitchRollForSlope( support.c.normal, angles ).ToMat3( ) );
+				return;
+			}
+			trajectoryBase = worldOrigin;
+			trajectoryTime = now;
+			worldVelocity.Zero( );
+			if ( support.fraction > 0.0f ) {
+				const int hitElapsed = int( frame * support.fraction );
+				trajectoryTime		 = gameLocal.previousTime + hitElapsed;
+				const idVec3 velocity( 0, 0, jkx::LimbSpeedJK2MP( lift, MS2SEC( hitElapsed ) ) );
+				worldVelocity = jkx::BounceItem( velocity, support.c.normal, 0.5f );
+			}
+		} else {
+			worldOrigin = end;
+			if ( !gravity ) {
+				worldVelocity *= jkx::ObjectFriction( gravity );
+				trajectoryBase = worldOrigin;
+				trajectoryTime = now;
+			}
+		}
+	}
+	lastPosition = worldOrigin;
 }
 
-void jkxClientLimb::RunExPhysJK3( ) {
+void jkxClientLimb::RunExPhysJK3( idClip &clip ) {
 	if ( gameLocal.time < nextStep ) {
 		return;
 	}
-	nextStep		 = gameLocal.time + jkx::EX_PHYS_STEP_MSEC;
-	idEntity *client = gameLocal.entities[ ENTITYNUM_CLIENT ];
-	trace_t	  support;
-	gameLocal.TraceBounds( client, support, worldOrigin, worldOrigin - idVec3( 0, 0, 0.1f ), body.GetBounds( ),
-						   MASK_SOLID, NULL );
-	const bool grounded = support.fraction < 1.0f;
+	nextStep = gameLocal.time + jkx::EX_PHYS_STEP_MSEC;
+	trace_t	   support;
+	const bool embedded = clip.TraceBounds( support, worldOrigin, worldOrigin, bounds, MASK_SOLID, NULL );
+	const bool grounded = embedded || clip.TraceBounds( support, worldOrigin, worldOrigin - idVec3( 0, 0, 0.1f ),
+														bounds, MASK_SOLID, NULL );
 	gravityPull			= jkx::GravityJK3MP( gravityPull, grounded );
-	idVec3 velocity		= worldVelocity;
-	velocity.z -= gravityPull;
-	if ( velocity == vec3_origin ) {
+	worldVelocity.z -= gravityPull;
+	if ( worldVelocity == vec3_origin ) {
 		return;
 	}
-	idVec3 next = velocity * ( 1.0f - part.mass );
-	if ( grounded && next.LengthSqr( ) < 1.0f ) {
+	const idVec3 end = worldOrigin + worldVelocity * 0.1f;
+	worldVelocity *= 1.0f - part.mass;
+	if ( grounded && worldVelocity.LengthSqr( ) < 1.0f ) {
 		worldVelocity.Zero( );
 		return;
 	}
-	if ( gameLocal.Contents( client, worldOrigin, body.GetClipModel( ), mat3_identity, MASK_SOLID, NULL ) ) {
-		// Academy requests autoKill when a part starts embedded.
+	if ( embedded ) {
 		PostEventMS( &EV_Remove, 0 );
 		return;
 	}
-	// G_RunExPhys asks for 0.1 * velocity in one 50 ms step. Let the
-	// native collision world sweep the box before applying drag and recoil.
-	const idMat3 orientation = worldAxis;
-	worldAxis.Identity( );
-	body.SetAngularVelocity( vec3_origin );
-	body.SetLinearVelocity( velocity * 2.0f );
 	trace_t hit;
-	hit.fraction = 1.0f;
-	limbContact	 = &hit;
-	RunPhysics( jkx::EX_PHYS_STEP_MSEC );
-	limbContact = NULL;
-	worldAxis	= orientation;
-	if ( hit.fraction < 1.0f ) {
-		worldOrigin = hit.endpos;
-		jkx::ImpactJK3MP( part, hit.c.normal, next, gravityPull );
+	if ( clip.TraceBounds( hit, worldOrigin, end, bounds, MASK_SOLID, NULL ) ) {
+		jkx::ImpactJK3MP( part, hit.c.normal, worldVelocity, gravityPull );
 	}
-	worldVelocity = next;
+	worldOrigin = hit.endpos;
 }
 
 void jkxClientLimb::Think( ) {
-	if ( academy ) {
-		RunExPhysJK3( );
-	} else {
-		RunObjectJK2( );
+	// Native client sweeps leave no linked hull or impulses on server
+	// entities. Both LimbTouch callbacks are empty, and Outcast push
+	// triggers reject a mover without a client.
+	idClip *clip = gameLocal.GetEntityClipWorld( gameLocal.entities[ ENTITYNUM_CLIENT ] );
+	if ( clip && !settled ) {
+		if ( academy ) {
+			RunExPhysJK3( *clip );
+		} else {
+			RunObjectJK2( *clip );
+		}
 	}
 	Present( );
 }

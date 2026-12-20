@@ -1,5 +1,6 @@
 #include "../../../src/game/jkx/entity/ItemMotion.h"
 #include "../../../src/game/jkx/entity/LimbMotion.h"
+#include "../../../src/game/jkx/mp/LimbTrajectory.h"
 #include "../../../src/game/jkx/sp/entity/ObjectImpact.h"
 #include "../../../src/game/jkx/entity/ObjectTrajectory.h"
 
@@ -56,6 +57,12 @@ static_assert( NoObjectImpactCue( jkx::ObjectImpactCue( jkx::gameVariant_t::JK3M
 
 static_assert( jkx::LimbBounceSP( true ) == 0.5f && jkx::LimbBounceSP( false ) == 0.25f );
 static_assert( !jkx::LimbStopsSP( 0.7f, 0 ) && !jkx::LimbStopsSP( 1, 40 ) && jkx::LimbStopsSP( 1, 39 ) );
+static_assert( jkx::LIMB_THINK_MSEC == 100 && jkx::EX_PHYS_STEP_MSEC == 50 );
+static_assert( jkx::LimbRestDeadlineJK2MP( 1100, 8000 ) == 6100 );
+static_assert( jkx::LimbRestDeadlineJK2MP( 1100, 4000 ) == 4000 );
+static_assert( jkx::LimbSnapJK2MP( -1.5f, -2 ) == -1 && jkx::LimbSnapJK2MP( -1.5f, 0 ) == 0 );
+static_assert( jkx::LimbSnapJK2MP( 1.5f, 0 ) == 1 && jkx::LimbSnapJK2MP( 1.5f, 2 ) == 2 );
+static_assert( jkx::ObjectTravelMP( 100, 0.5f ) == -50 && jkx::LimbSpeedJK2MP( 100, 0.5f ) == -300 );
 static_assert( jkx::LimbThinkDelaySP( false, true ) == 100 && jkx::LimbThinkDelaySP( true, true ) == 500 );
 static_assert( jkx::LimbThinkDelaySP( true, false ) == 100 );
 static_assert( jkx::LimbPitchSP( 1, true ) == -90 && jkx::LimbPitchSP( 0, true ) == 90 );

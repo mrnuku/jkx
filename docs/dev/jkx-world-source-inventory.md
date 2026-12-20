@@ -4230,3 +4230,12 @@ The pinned G_RunObject implementations and OpenJK share stationary lift of 100 a
 - Thermal, mine and detpack touch order requires the A campaign's weapon owners. Check those against thermalThinkStandard, TrapThink and drop_charge. Downed and dead sabers need the saber drop owner. Jedi Master and Holocron need mode-specific producers. The Academy pin lacks OpenJK's HolocronThink. These paths get no sentry credit.
 
 Release compilation passed. The focused policies cover stationary lift, free drift, damping, floor and inverted ceiling boundaries, elapsed travel and unsupported sentries. W9 should restore a moving prop across a push and use a sentry on a moving platform, below a low ceiling and in zero gravity. Check contacts and orientation on the remote client.
+
+### W8 Arena fragment motion
+
+In 85f5846 and d71d53e, both LimbTouch callbacks are empty. The MP effect remains client-owned. An unlinked box in the native client clip world can check solid geometry without the collision impulses of a live rigid body. Both methods now receive that clip world from Think. Prior target fingerprints are retained.
+
+- Outcast LimbThink runs G_RunMissile before G_RunObject. The first pass spends 0.65 rebounds. Once the trajectory stops, the second tests residual support with fixed 800 flight gravity and a half rebound. World support after exhausted bounces takes precedence. The next 100 ms decision caps the remaining lifetime at five seconds. Outcast push triggers require a client. Extreme custom gravity can raise DoImpact above the damage threshold, which needs a server producer. A damageable forcefield needs its original surface flag to override the bounce exclusion.
+- Academy LimbThink and OpenJK call G_RunExPhys after 100 ms, then at 50 ms intervals. Subtract the accumulated gravity before the zero-speed exit. Apply drag after projecting motion, stop slow grounded parts and remove embedded moving pieces. No bolt list is supplied. The client effect cannot reconstruct a fragment predating a late join. That check belongs to network event history.
+
+The Release module, combat policy and saber sweep fixtures passed for this batch. The fixtures cover SP alert intervals and leveling, object gravity and support, negative snap coordinates, MP deadlines, travel and part-specific impulses. W9 must compare two clients after a wall impact, a grounded cut and an embedded spawn. Check that the fragment neither moves another actor nor operates a trigger. No live result is claimed here.

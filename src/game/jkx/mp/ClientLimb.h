@@ -10,12 +10,16 @@ public:
 	bool Launch( idActor &actor, idRenderModel &model, int mask, jointHandle_t pivot, const idVec3 &point,
 				 const idVec3 &velocity, bool waist );
 	void Think( ) override;
-	bool Collide( const trace_t &collision, const idVec3 &velocity ) override;
 
 private:
-	void RunObjectJK2( );
-	void RunExPhysJK3( );
-	trace_t			   *limbContact = NULL;
+	void RunObjectJK2( idClip &clip );
+	void RunExPhysJK3( idClip &clip );
+	void RestJK2( const idMat3 &axis );
+	idBounds			bounds;
+	idVec3				trajectoryBase;
+	idVec3				lastPosition;
+	int					trajectoryTime = 0;
+	bool				settled		   = false;
 	bool				academy		= false;
 	int					nextStep	= 0;
 	jkx::exPhysics_t	part		= { };
@@ -26,5 +30,4 @@ private:
 	idAngles			spin;
 	int					launchTime = 0;
 	idList<idJointMat>	pose;
-	idPhysics_RigidBody body;
 };
