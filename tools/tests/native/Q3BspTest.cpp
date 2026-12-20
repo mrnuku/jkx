@@ -4327,6 +4327,21 @@ static void TestCollisionMap( ) {
 	Check( WriteCollisionMap( bsp, 0, repeat, settings, report ) && repeat.bytes.Num( ) == output.bytes.Num( ) &&
 			   memcmp( repeat.bytes.Ptr( ), output.bytes.Ptr( ), output.bytes.Num( ) ) == 0,
 		   "map output not deterministic" );
+	PutInt( shaders + 3 * 72 + 68, raven::CONTENTS_NODROP );
+	idList<unsigned char> volumeBytes = fixture.Build( );
+	bspView_t			  volumeBsp;
+	testFile_t			  volumeMap;
+	mapReport_t			  volumeReport;
+	Check( volumeBsp.Open( volumeBytes.Ptr( ), volumeBytes.Num( ) ) &&
+			   WriteCollisionMap( volumeBsp, 0, volumeMap, settings, volumeReport ) &&
+			   volumeReport.brushes == report.brushes && volumeReport.nonCollisionBrushes == report.nonCollisionBrushes,
+		   "no-drop volume changed collision" );
+	volumeMap.bytes.Append( 0 );
+	const char *volumeText = reinterpret_cast<const char *>( volumeMap.bytes.Ptr( ) );
+	Check( strstr( volumeText, "\"model\" \"q3_nodrop_3\"" ) && strstr( volumeText, "\"jkx_noDropVolume\" \"1\"" ) &&
+			   strstr( volumeText, "textures/common/trigmulti" ),
+		   "no-drop contents lost its trigger hull" );
+	PutInt( shaders + 3 * 72 + 68, 0 );
 	output.bytes.Append( 0 );
 	const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( text, "( 1 0 0 -32 )" ) != NULL && strstr( text, "( -1 0 0 -32 )" ) != NULL,

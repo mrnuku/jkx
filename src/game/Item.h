@@ -96,6 +96,8 @@ public:
 protected:
 
 	void					UpdateTrigger( void );
+	void RunItem( );
+	trace_t *itemContact = NULL;
 	void					SendPickupMsg( int clientNum );
 
 	idClipModel *			trigger;

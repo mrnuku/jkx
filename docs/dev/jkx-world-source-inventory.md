@@ -3120,3 +3120,9 @@ LLVM 23.1.7 Release compilation included the module, client, dedicated server an
 ### W2 shared toss policy
 
 Both multiplayer TossClientWeapon paths use the same weapon quantity, reserve and owner-lock decisions from 0bc06fe40. Moved the three helpers into [MP death drops](../../src/game/jkx/mp/DeathDrops.h). Slots 1 and 3–7 still grant 100, slot 9 grants four, 8 and 10–11 grant three and other slots grant zero. Reclaim remains strict after the deadline. The disarm draw stays in Force. This extraction changes no scores. Check the MP transfer fixture at W2 close and live pickup on W9.
+
+### W2 dropped item contact
+
+Raven 85f5846 and d71d53e G_RunItem both test the impact origin against no-drop contents before settling. [WriteCollisionMap](../../src/tools/q3converter/Q3Map.cpp "WriteCollisionMap") retains the world brush planes as passive idTrigger volumes, separately from any blocking policy. Existing maps require reconversion for these volumes. [RunItem](../../src/game/jkx/entity/ItemMotion.inl "idItem::RunItem") receives the first native collision after evaluation. It checks the precise volume, returns flags or retires other items, checks lost support and applies the SP embedded and zero-gravity branches or MP resting snap. No new save or packet fields. JK3MP def_toss bindings exist since 82770c61f. OpenJK's later saber item rotation is outside the pinned contact rule.
+
+The bounds and contact decision fixture is ItemMotionTest.inl. Q3BspTest repeats the same source hull with the no-drop bit and checks unchanged collision classes. W9 must check live support removal, flag return and embedded drops with converted volumes. Native Q4 step integration remains responsible for trace timing.

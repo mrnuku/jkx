@@ -377,7 +377,12 @@ static_assert( jkx::SaberBladeEffectsJK3( 0, true ) && jkx::SaberBladeEffectsJK3
 static_assert( !jkx::SaberBladeEffectsJK3( 1, true ) && !jkx::SaberBladeEffectsJK3( 9, true ) );
 static_assert( jkx::SaberBladeEffectsJK3( 1, false ) );
 
+#include "ItemMotionTest.inl"
+
 int main( ) {
+	if ( !CheckItemMotion( ) ) {
+		return 203;
+	}
 	if ( jkx::ImpulseMode( jkx::GAME_JK2, "rocket_damage", false ) != jkx::impulseMode_t::DEATH ||
 		 jkx::ImpulseMode( jkx::GAME_JK2, "rocket_damage", true ) != jkx::impulseMode_t::DIRECT ||
 		 jkx::ImpulseMode( jkx::GAME_JK3, "concussion_damage", false ) != jkx::impulseMode_t::EXTRA ||

@@ -346,3 +346,8 @@ entityDef toggle_floor {
 	"inherit" "func_static"
 	"spawnclass" "jkxToggleFloor"
 }
+
+entityDef trigger_nodrop {
+	"spawnclass" "idTrigger"
+	"editor_color" "0.8 0.3 0.1"
+}
