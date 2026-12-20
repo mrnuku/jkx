@@ -346,6 +346,19 @@ static_assert( !jkx::ValidUseTargetMP( true, true, true, false, 0, 1, false ) );
 static_assert( !jkx::ValidUseTargetMP( true, true, false, true, 1, 1, false ) );
 static_assert( jkx::ValidUseTargetMP( true, true, false, true, 2, 1, false ) );
 static_assert( jkx::ValidUseTargetMP( true, true, false, true, 1, 1, true ) );
+static_assert( jkx::ButtonHoldTimeJK3MP( false, 350 ) == 350 );
+static_assert( jkx::ButtonHoldTimeJK3MP( true, 350 ) == 500 );
+
+static constexpr bool CheckButtonHoldJK3MP( ) {
+	jkx::buttonHoldJK3MP_t hold;
+	return !hold.Receive( 2, 1, 100, 350 ) && !hold.Receive( 2, 2, 100, 501 ) && !hold.Receive( 2, 2, 100, 0 ) &&
+		   hold.Receive( 2, 2, 100, 350 ) && hold.Active( 2, 449 ) && !hold.Active( 2, 450 ) &&
+		   !hold.Active( 3, 200 ) && hold.Receive( 2, 3, 500, -500 ) && !hold.Receive( 2, 2, 550, 500 ) &&
+		   !hold.Receive( 3, 3, 490, 500 ) && hold.console && !hold.Active( 2, 500 ) && hold.Active( 3, 999 ) &&
+		   !hold.Active( 3, 1000 );
+}
+
+static_assert( CheckButtonHoldJK3MP( ) );
 
 #include "src/game/jkx/jk3mp/Pistol.h"
 #include "src/game/jkx/jk3mp/SaberContact.h"
