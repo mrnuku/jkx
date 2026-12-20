@@ -15,6 +15,7 @@
 #include "jkx/sp/Vegetation.inl"
 #include "jkx/mp/Pickup.h"
 #include "jkx/mp/Player.h"
+#include "jkx/mp/DamageContact.h"
 #include "jkx/mp/ai/Bot.h"
 #include "jkx/jk3mp/Siege.h"
 #include "jkx/jk3mp/CTF.inl"
@@ -9373,7 +9374,7 @@ void idGameLocal::RadiusDamage( const idVec3 &origin, idEntity *inflictor, idEnt
 				static_cast<jkxNPC *>( ent )->AlliedSplashDamage( inflictor, attacker, dir, damageDefName, damageScale,
 																  location );
 			} else {
-				ent->Damage( inflictor, attacker, dir, damageDefName, damageScale, location );
+				jkx::DamageAtContactMP( *ent, inflictor, attacker, dir, damageDefName, damageScale, location, origin );
 			}
 
 			// for stats, count the first 
@@ -13237,7 +13238,7 @@ idEntity* idGameLocal::HitScan(
 							statManager->WeaponHit( (idActor*)owner, ent, ((idPlayer*)owner)->GetCurrentWeapon() );
 						}
 						// RAVEN END
-						ent->Damage( owner, owner, dir, damage, damageScale, hitJoint );
+						jkx::DamageAtContactMP( *ent, owner, owner, dir, damage, damageScale, hitJoint, tr.endpos );
 						inflictedDamage = true;
 						++damagedEntities;
 						if ( hideKilled && ent->health <= 0 ) {

@@ -1,7 +1,27 @@
 #pragma once
 #include "../jk2mp/SaberContact.h"
+#include "Arm.h"
 
 namespace jkx {
+// PM_InSaberAnim ends at BOTH_H1_S1_BR. The dual and staff defensive
+// clips follow that boundary, as do the named special attacks.
+constexpr float InjuredSaberRateJK3MP( saberMoveName_t move, int style, int limbs ) {
+	if ( !( ( move >= LS_A_TL2BR && move <= LS_A_T2B ) ||
+			( move >= LS_S_TL2BR && move <= ( style >= 6 ? LS_D1_B_ : LS_REFLECT_LL ) ) ) ) {
+		return 1.0f;
+	}
+	return limbs == ARM_RIGHT ? 0.5f : limbs == ARM_LEFT ? 0.65f : 1.0f;
+}
+
+constexpr int InjuredSaberDamageJK3MP( int damage, int limbs ) {
+	if ( !limbs || damage <= 1 ) {
+		return damage;
+	}
+	// Raven preserves the distinction between an attack and an idle touch.
+	const int reduced = int( damage * 0.3 );
+	return reduced <= 1 ? 2 : reduced;
+}
+
 // G_GetAttackDamage uses remaining torso time. The controller already scales the duration.
 constexpr int AttackDamageJK3MP( int duration, int remaining, int maximum, float peak ) {
 	if ( duration <= 0 ) {

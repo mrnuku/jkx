@@ -2,6 +2,8 @@
 #include "../../../src/game/jkx/jk3mp/SaberAttack.h"
 #include "../../../src/game/jkx/jk3mp/SaberContact.h"
 #include "../../../src/game/jkx/mp/Armor.h"
+#include "../../../src/game/jkx/combat/HitRegion.h"
+#include "../../../src/game/jkx/jk3mp/LocationScale.h"
 #include "../../../src/game/jkx/weapon/SaberLock.h"
 
 #include "../../../src/idlib/math/RandomInteger.h"
@@ -69,6 +71,49 @@ struct tracer_t {
 		return rays < stopAfter;
 	}
 };
+
+static bool CheckHitRegions( ) {
+	using namespace jkx;
+	static_assert( LocationBasedDamageModifierJK3MP( 21, HL_HEAD, false, false ) == 27 );
+	static_assert( LocationBasedDamageModifierJK3MP( 21, HL_FOOT_LT, false, false ) == 10 );
+	static_assert( LocationBasedDamageModifierJK3MP( 21, HL_LEG_RT, false, false ) == 14 );
+	static_assert( LocationBasedDamageModifierJK3MP( 21, HL_ARM_LT, false, false ) == 17 );
+	static_assert( LocationBasedDamageModifierJK3MP( 21, HL_HAND_RT, true, false ) == 12 );
+	static_assert( LocationBasedDamageModifierJK3MP( 21, HL_CHEST, false, false ) == 21 );
+	static_assert( LocationBasedDamageModifierJK3MP( 21, HL_HEAD, false, true ) == 21 );
+	static_assert( LocationBasedDamageModifierJK3MP( 1, HL_FOOT_LT, true, false ) == 1 );
+	static_assert( LocationBasedDamageModifierJK3MP( 1, HL_FOOT_LT, false, false ) == 0 );
+	const gameVariant_t variants[] = { gameVariant_t::JK2SP, gameVariant_t::JK3SP, gameVariant_t::JK2MP,
+									   gameVariant_t::JK3MP };
+	for ( gameVariant_t variant : variants ) {
+		const bool mp = variant == gameVariant_t::JK2MP || variant == gameVariant_t::JK3MP;
+		if ( PositionalHitLocation( variant, -0.9f, -0.435f, 0.02f ) != HL_FOOT_RT ||
+			 PositionalHitLocation( variant, -0.9f, 0.435f, 0 ) != HL_LEG_LT ||
+			 PositionalHitLocation( variant, 0, 0, -1 ) != HL_HAND_LT ||
+			 PositionalHitLocation( variant, 0, 0, 1 ) != HL_WAIST ||
+			 PositionalHitLocation( variant, 0.75f, 0, 0.66f ) != HL_ARM_RT ||
+			 PositionalHitLocation( variant, 0.9f, 0, 0.436f ) != HL_HEAD ||
+			 PositionalHitLocation( variant, 0.5f, -0.866f, 0 ) != HL_BACK ||
+			 PositionalHitLocation( variant, 0.35f, -0.8f, -0.5f ) != HL_BACK_LT ||
+			 PositionalHitLocation( variant, 0.35f, 0.8f, 0.5f ) != HL_CHEST_RT ||
+			 PositionalHitLocation( variant, 0.35f, 0.937f, 0 ) != ( mp ? HL_NONE : HL_CHEST ) ) {
+			return false;
+		}
+	}
+	return !UsesPosedHitLocation( gameVariant_t::JK2MP, "player" ) &&
+		   !UsesPosedHitLocation( gameVariant_t::JK2SP, "probe" ) &&
+		   !UsesPosedHitLocation( gameVariant_t::JK2SP, "seeker" ) &&
+		   UsesPosedHitLocation( gameVariant_t::JK3SP, "seeker" ) &&
+		   UsesPosedHitLocation( gameVariant_t::JK3MP, "player" ) &&
+		   PositionalHitLocation( gameVariant_t::NONE, 1, 0, 0 ) == HL_NONE &&
+		   JointHitLocation( "origin" ) == HL_NONE && JointHitLocation( "cranium" ) == HL_HEAD &&
+		   JointHitLocation( "rclavical" ) == HL_CHEST_RT && JointHitLocation( "lhumerusX" ) == HL_ARM_LT &&
+		   JointHitLocation( "rradius" ) == HL_ARM_RT && JointHitLocation( "l_d1_j1" ) == HL_HAND_LT &&
+		   JointHitLocation( "rhang_tag_bone" ) == HL_HAND_RT && JointHitLocation( "lower_lumbar" ) == HL_WAIST &&
+		   JointHitLocation( "thoracic" ) == HL_CHEST && JointHitLocation( "lfemurYZ" ) == HL_LEG_LT &&
+		   JointHitLocation( "rtibia" ) == HL_LEG_RT && JointHitLocation( "rtalus" ) == HL_FOOT_RT &&
+		   JointHitLocation( "ltarsal" ) == HL_FOOT_LT;
+}
 
 static bool CheckShieldSequence( ) {
 	// Both campaigns select full protection from the pre-hit shield count.
@@ -263,6 +308,7 @@ static_assert( jkx::BodyDragAction( 64.01f ) == jkx::DRAG_RELEASE );
 #include "../../../src/game/jkx/sp/Roll.h"
 #include "TeamDamageTest.inl"
 #include "ClassDamageTest.inl"
+#include "LocationDamageTest.inl"
 
 static_assert( jkx::InitialSingleStyleJK3( 0, 0 ) == 2 );
 static_assert( jkx::InitialSingleStyleJK3( 0, 14 ) == 1 );
@@ -280,6 +326,9 @@ static_assert( !jkx::SaberBladeEffectsJK3( 1, true ) && !jkx::SaberBladeEffectsJ
 static_assert( jkx::SaberBladeEffectsJK3( 1, false ) );
 
 int main( ) {
+	if ( !CheckLocationBypass( ) ) {
+		return 201;
+	}
 	if ( !CheckShieldSequence( ) ) {
 		return 149;
 	}
@@ -924,6 +973,9 @@ int main( ) {
 		 jkx::LockForCut( jkx::LS_A_T2B, fraction ) != jkx::LOCK_BF2 || fraction != 0.5f ||
 		 jkx::LockForCut( jkx::LS_READY, fraction ) != jkx::LOCK_NONE ) {
 		return 15;
+	}
+	if ( !CheckHitRegions( ) ) {
+		return 150;
 	}
 	if ( !CheckBoundsDamage( ) || !CheckBodyIntervals( ) ) {
 		return 11;

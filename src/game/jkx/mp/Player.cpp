@@ -23,6 +23,7 @@
 #include "../weapon/DeployedCharge.h"
 #include "../weapon/ThermalProjectile.h"
 #include "Player.h"
+#include "DamageContact.h"
 #include "Damage.h"
 #include "PlayerDefinition.h"
 #include "ForceLoadout.h"
@@ -56,6 +57,8 @@ static idCVar g_forceRegenTime( "g_forceRegenTime", "200", CVAR_GAME | CVAR_INTE
 
 static idCVar g_spawnInvulnerability( "g_spawnInvulnerability", "3000", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
 									  "Player damage immunity after spawning in multiplayer, in milliseconds" );
+
+static idCVar g_armBreakage( "g_armBreakage", "0", CVAR_GAME | CVAR_BOOL, "Allow arm injuries in Academy multiplayer" );
 
 static idCVar g_ff_objectives( "g_ff_objectives", "0", CVAR_GAME | CVAR_BOOL | CVAR_CHEAT,
 							   "Allow interaction with friendly Siege objectives" );
@@ -463,6 +466,10 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	// Raven ClientSpawn increments the spawn count so a client can distinguish a new
 	// life in the same slot. Keep that identity across the reset of command state.
 	const int nextLife		  = predicted.life + 1;
+	if ( gameLocal.isServer ) {
+		armDamage = { };
+		armInjury = { };
+	}
 	predicted				  = jkx::predictionState_t( );
 	predicted.life			  = nextLife;
 	idlePose				  = jkx::idlePoseJK3MP_t( );
@@ -595,6 +602,65 @@ int jkxMultiplayerPlayer::DeathAnimation( int pose ) const {
 	return jkx::NominalAnimLength( animator, anim ) > 0 ? anim : 0;
 }
 
+void jkxMultiplayerPlayer::RecordArmDamageJK3( jkx::hitLoc_t region, int damage ) {
+	if ( !gameLocal.isServer || GetGameTitle( ) != jkx::GAME_JK3 || health <= 0 || spectating || pfl.dead ||
+		 BrokenLimbsJK3( ) ) {
+		return;
+	}
+	// G_BreakArm excludes staff stance. MP players use the humanoid rig.
+	const int arm = armDamage.Record( region, damage, g_armBreakage.GetBool( ), SaberStyle( ) == 7 );
+	if ( !arm || !armInjury.Receive( predicted.life, predicted.life, arm, gameLocal.time, gameLocal.time ) ) {
+		return;
+	}
+	if ( arm == jkx::ARM_LEFT && weapon && weapon->IsType( jkxWeaponSaber::Type ) &&
+		 spawnArgs.GetBool( "saber_active", "1" ) && spawnArgs.GetInt( "sab_mask2" ) ) {
+		const idDict *offhand = jkx::SaberDefinition( spawnArgs.GetString( "sab_secondary" ) );
+		if ( offhand && offhand->GetString( "soundOff" )[ 0 ] ) {
+			jkx::PlayHiltSound( *this, GetEyePosition( ), offhand->GetString( "soundOff" ) );
+		}
+	}
+	byte	 buffer[ 9 ];
+	idBitMsg msg;
+	msg.Init( buffer, sizeof( buffer ) );
+	msg.BeginWriting( );
+	msg.WriteLong( armInjury.life );
+	msg.WriteByte( armInjury.brokenLimbs );
+	msg.WriteLong( armInjury.start );
+	ServerSendInstanceEvent( EVENT_ARM_INJURY, &msg, false, -1 );
+	if ( d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_ARM slot=%d life=%d side=%d time=%d\n", entityNumber, predicted.life, arm,
+						  gameLocal.time );
+	}
+}
+
+bool jkxMultiplayerPlayer::WriteInitialArmJK3( idBitMsg &msg ) const {
+	if ( !BrokenLimbsJK3( ) ) {
+		return false;
+	}
+	msg.BeginWriting( );
+	msg.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
+	msg.WriteBits( gameLocal.GetSpawnId( this ), 32 );
+	msg.WriteByte( EVENT_ARM_INJURY );
+	msg.WriteLong( gameLocal.time );
+	msg.WriteBits( 9, idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
+	msg.WriteByteAlign( );
+	msg.WriteLong( armInjury.life );
+	msg.WriteByte( armInjury.brokenLimbs );
+	msg.WriteLong( armInjury.start );
+	return true;
+}
+
+const char *jkxMultiplayerPlayer::ArmPainJK3( int &start ) const {
+	const int arm = BrokenLimbsJK3( );
+	if ( !arm ) {
+		return NULL;
+	}
+	const char *clip	= arm == jkx::ARM_LEFT ? "BOTH_PAIN2" : "BOTH_PAIN3";
+	const int	elapsed = GestureTime( ) - armInjury.start;
+	start				= gameLocal.time - elapsed;
+	return elapsed >= 0 && elapsed < jkx::NominalAnimLength( animator, animator.GetAnim( clip ) ) ? clip : NULL;
+}
+
 bool jkxMultiplayerPlayer::WriteInitialDeathPose( idBitMsg &msg ) {
 	if ( spectating || health > 0 || !pfl.dead || IsActiveAF( ) || spawnArgs.GetBool( "saber_hand_finisher" ) ||
 		 predicted.life != deathPose.life || !deathPose.consumed ) {
@@ -641,6 +707,9 @@ void jkxMultiplayerPlayer::Killed( idEntity *inflictor, idEntity *attacker, int 
 								   int location ) {
 	const bool wasDead = pfl.dead;
 	idPlayer::Killed( inflictor, attacker, damage, dir, location );
+	if ( pfl.dead && armInjury.life == predicted.life ) {
+		armInjury.brokenLimbs = jkx::ARM_INTACT;
+	}
 	if ( wasDead || !pfl.dead || spectating || IsActiveAF( ) || spawnArgs.GetBool( "saber_hand_finisher" ) ) {
 		return;
 	}
@@ -710,6 +779,15 @@ void jkxMultiplayerPlayer::SaberClash( const idVec3 &point ) {
 #include "Pose.inl"
 
 bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_ARM_INJURY ) {
+		if ( GetGameTitle( ) == jkx::GAME_JK3 && msg.GetRemainingReadBits( ) == 72 ) {
+			const int life	= msg.ReadLong( );
+			const int limbs = msg.ReadByte( );
+			const int start = msg.ReadLong( );
+			armInjury.Receive( predicted.life, life, limbs, start, time );
+		}
+		return true;
+	}
 	if ( event == EVENT_LOOK_TARGET ) {
 		if ( GetGameTitle( ) == jkx::GAME_JK3 && msg.GetRemainingReadBits( ) == 96 ) {
 			// This can precede either actor's first snapshot. Resolve only
@@ -1435,7 +1513,9 @@ void jkxMultiplayerPlayer::ForceKickFlip( jkxMultiplayerPlayer &target, const id
 	idVec3	  oppDir   = -velocity;
 	const float speed	 = oppDir.Normalize( );
 	const int	strength = jkx::KickFlipDamage( speed );
-	target.Damage( this, this, oppDir, "damage_kick_flip_mp", strength, INVALID_JOINT );
+	// ClientThink_real uses the kicker's player-state origin, not the victim's.
+	jkx::DamageAtContactMP( target, this, this, oppDir, "damage_kick_flip_mp", strength, INVALID_JOINT,
+							jkx::OutcastActorOrigin( *this ) );
 	const bool pushTarget = target.health > 0 && !( jkx::KnockedDown( target.predicted.hand ) &&
 													target.predicted.handUntil > gameLocal.time );
 	const bool knockdown  = pushTarget && jkx::KickFlipKnockdown( 1 + gameLocal.random.RandomInt( 10 ) );
@@ -1809,7 +1889,8 @@ void jkxMultiplayerPlayer::CheckThrownSaberDamage( int touched, float distance )
 			if ( !def || def->GetFloat( "damage" ) <= 0 ) {
 				continue;
 			}
-			target->Damage( this, this, direction, "damage_saber_1", 30.0f / def->GetFloat( "damage" ), INVALID_JOINT );
+			jkx::DamageAtContactMP( *target, this, this, direction, "damage_saber_1", 30.0f / def->GetFloat( "damage" ),
+									INVALID_JOINT, sight.endpos );
 		}
 		saberAttackWound = gameLocal.time + 500;
 		if ( !flight.returning ) {
@@ -2410,9 +2491,10 @@ void jkxMultiplayerPlayer::ReplaySaberWounds( ) {
 		// A newly acknowledged wound can suppress an originally damaging ray.
 		bladeCommand_t &command = pendingTraces[ i ];
 		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
-			command.replayDamage =
+			command.replayDamage = jkx::InjuredSaberDamageJK3MP(
 				jkx::SaberTraceDamageJK3MP( command.move, command.style, command.time, command.strikeStart,
-											command.strikeEnd, saberAttackWound, saberIdleWound );
+											command.strikeEnd, saberAttackWound, saberIdleWound ),
+				BrokenLimbsAtJK3( command.time ) );
 			if ( command.replayDamage ) {
 				jkx::RecordSaberWoundJK3MP( command.time, command.contact, saberIdleWound, saberAttackWound );
 				if ( jkx::SaberRecoil( command.contact, command.replayDamage, command.style ) ) {
@@ -2735,7 +2817,8 @@ jkx::damageFlagsMP_t jkx::DamageFlagsMP( const idDict &damageDef, const idEntity
 	const bool rocket = !idStr::Icmp( name, "rocket_damage" ) && inflictor && inflictor->IsType( idProjectile::Type ) &&
 						static_cast<const idProjectile *>( inflictor )->IsMovingMissile( );
 	const bool halfAbsorb = rocket || !idStr::Icmp( name, "damage_baton" ) ||
-							!idStr::Icmp( name, "bowcaster_damage" ) || !idStr::Icmp( name, "flechette_pellet_damage" );
+							!idStr::Icmp( name, "damage_stun_baton" ) || !idStr::Icmp( name, "bowcaster_damage" ) ||
+							!idStr::Icmp( name, "flechette_pellet_damage" );
 	const bool demp		  = !idStr::Icmp( name, "demp2_damage" ) || !idStr::Icmp( name, "demp2_pulse_damage" );
 	// Neither MP game actually passes DAMAGE_HALF_ARMOR_REDUCTION on sniper hits.
 	return { halfAbsorb, false, demp };
@@ -3650,7 +3733,7 @@ const char *jkxMultiplayerPlayer::ForceHandPose( ) const {
 }
 
 bool jkxMultiplayerPlayer::CanThrow( ) const {
-	return predicted.forcePower >= 20 && predicted.throwReady <= gameLocal.time &&
+	return !BrokenLimbsJK3( ) && predicted.forcePower >= 20 && predicted.throwReady <= gameLocal.time &&
 		   predicted.handUntil <= gameLocal.time && !predicted.gripUntil && !predicted.lightningUntil &&
 		   ( !weapon || weapon->GetNextAttackTime( ) <= gameLocal.time );
 }
@@ -4208,8 +4291,9 @@ void jkxMultiplayerPlayer::RunHeldPowers( const usercmd_t &cmd ) {
 			}
 		}
 	}
-	const bool grip		 = ( buttons & BUTTON_FORCE_GRIP ) != 0;
-	const bool lightning = ( buttons & BUTTON_FORCE_LIGHTNING ) != 0;
+	const bool usable	 = !BrokenLimbsJK3( );
+	const bool grip		 = usable && ( buttons & BUTTON_FORCE_GRIP ) != 0;
+	const bool lightning = usable && ( buttons & BUTTON_FORCE_LIGHTNING ) != 0;
 	if ( predicted.handUntil > now || jkx::KnockedDown( predicted.hand ) ) {
 		usercmd.buttons &= ~BUTTON_ATTACK;
 		return;
@@ -4235,7 +4319,8 @@ void jkxMultiplayerPlayer::RunHeldPowers( const usercmd_t &cmd ) {
 	}
 }
 
-void jkxMultiplayerPlayer::ForceLightningDamage( idEntity &victim, const idVec3 &direction ) {
+void jkxMultiplayerPlayer::ForceLightningDamage( idEntity &victim, const idVec3 &direction,
+												 const idVec3 &impactPoint ) {
 	BreakSpawnProtection( );
 	if ( &victim == this || !victim.fl.takedamage || victim.health <= 0 || victim.GetInstance( ) != GetInstance( ) ) {
 		return;
@@ -4247,7 +4332,8 @@ void jkxMultiplayerPlayer::ForceLightningDamage( idEntity &victim, const idVec3 
 		}
 	}
 	const int before = victim.health;
-	victim.Damage( this, this, direction, "damage_lightning_mp", 1 + gameLocal.random.RandomInt( 2 ), INVALID_JOINT );
+	jkx::DamageAtContactMP( victim, this, this, direction, "damage_lightning_mp", 1 + gameLocal.random.RandomInt( 2 ),
+							INVALID_JOINT, impactPoint );
 	if ( victim.IsType( jkxMultiplayerPlayer::Type ) ) {
 		jkxMultiplayerPlayer &target   = static_cast<jkxMultiplayerPlayer &>( victim );
 		int					 &until	   = target.predicted.electrifyTime;
@@ -4275,7 +4361,7 @@ void jkxMultiplayerPlayer::ForceShootLightning( int rank ) {
 		if ( trace.fraction < 1 && trace.c.entityNum >= 0 && trace.c.entityNum < MAX_GENTITIES ) {
 			idEntity *hit = gameLocal.GetTraceEntity( trace );
 			if ( hit ) {
-				ForceLightningDamage( *hit, forward );
+				ForceLightningDamage( *hit, forward, trace.endpos );
 			}
 		}
 		return;
@@ -4312,7 +4398,7 @@ void jkxMultiplayerPlayer::ForceShootLightning( int rank ) {
 				continue;
 			}
 		}
-		ForceLightningDamage( other, dir );
+		ForceLightningDamage( other, dir, center );
 	}
 	gameLocal.pvs.FreeCurrentPVS( pvs );
 }

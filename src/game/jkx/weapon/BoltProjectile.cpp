@@ -8,6 +8,7 @@
 #include "../../spawner.h"
 #include "BoltProjectile.h"
 #include "../jk3mp/Pistol.h"
+#include "../mp/DamageContact.h"
 #include "../ai/AlertEvents.h"
 #include "../OutcastRandom.h"
 
@@ -139,7 +140,8 @@ void jkxBoltProjectile::AltRadiusDamage( const idVec3 &origin, int startTime, fl
 		idVec3 direction = target->GetPhysics( )->GetOrigin( ) - origin;
 		direction.z += 12.0f;
 		direction.Normalize( );
-		target->Damage( this, GetOwner( ), direction, "demp2_pulse_damage", 1.0f, INVALID_JOINT );
+		jkx::DamageAtContactMP( *target, this, GetOwner( ), direction, "demp2_pulse_damage", 1.0f, INVALID_JOINT,
+								origin );
 		if ( target->IsType( idActor::Type ) && target->fl.takedamage ) {
 			target->spawnArgs.SetInt( "shockedUntil",
 									  Max( target->spawnArgs.GetInt( "shockedUntil" ), gameLocal.time + 2000 ) );

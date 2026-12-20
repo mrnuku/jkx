@@ -1,30 +1,10 @@
 #pragma once
 
+#include "../combat/HitRegion.h"
+
 namespace jkx {
 
 // Outcast SP hitLoc_t, hitLocHealthPercentage and damageModifier.
-enum hitLoc_t : int {
-	HL_NONE,
-	HL_FOOT_RT,
-	HL_FOOT_LT,
-	HL_LEG_RT,
-	HL_LEG_LT,
-	HL_WAIST,
-	HL_BACK_RT,
-	HL_BACK_LT,
-	HL_BACK,
-	HL_CHEST_RT,
-	HL_CHEST_LT,
-	HL_CHEST,
-	HL_ARM_RT,
-	HL_ARM_LT,
-	HL_HAND_RT,
-	HL_HAND_LT,
-	HL_HEAD,
-	HL_GENERIC1,
-	HL_GENERIC2
-};
-
 struct hitWeight_t {
 	hitLoc_t	  location;
 	float		  healthFraction;

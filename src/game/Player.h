@@ -725,11 +725,13 @@ public:
 
  	virtual void			GetAASLocation( idAAS *aas, idVec3 &pos, int &areaNum ) const;
  	virtual void			DamageFeedback( idEntity *victim, idEntity *inflictor, int &damage );
-	void					CalcDamagePoints(  idEntity *inflictor, idEntity *attacker, const idDict *damageDef,
-							   const float damageScale, const int location, int *health, int *armor );
+	void CalcDamagePoints( idEntity *inflictor, idEntity *attacker, const idDict *damageDef, const float damageScale,
+						   const int location, int *health, int *armor, const idVec3 *contact = NULL, int region = -1,
+						   int quarters = -1, bool *shieldHit = NULL );
 	virtual	void			Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName, const float damageScale, const int location );
 	void DamageAtContact( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
-						  float damageScale, int location, const idVec3 *contact, int healthDamageQuarters = 4 );
+						  float damageScale, int location, const idVec3 *contact, int healthDamageQuarters = -1,
+						  int region = -1 );
 	virtual bool			CanPlayImpactEffect ( idEntity* attacker, idEntity* target );
 	virtual void			AddDamageEffect( const trace_t &collision, const idVec3 &velocity, const char *damageDefName, idEntity* inflictor );
 	virtual void			ProjectHeadOverlay( const idVec3 &point, const idVec3 &dir, float size, const char *decal );

@@ -557,14 +557,16 @@ void idPlayer::UpdateAnimState( ) {
 			torso = spIdle;
 		}
 	}
-	const char		 *handPose	   = networkPlayer ? networkPlayer->ForceHandPose( ) : NULL;
+	int armStart = gameLocal.time;
+	const char *armPain = networkPlayer ? networkPlayer->ArmPainJK3( armStart ) : NULL;
+	const char *handPose = armPain ? armPain : networkPlayer ? networkPlayer->ForceHandPose( ) : NULL;
 	if ( handPose ) {
 		torso = handPose;
 		// Academy takes both channels while suspended. Ground contact returns
 		// the legs to locomotion without restarting the upper-body choke.
 		const bool suspended = !idStr::Cmp( handPose, "BOTH_CHOKE3" ) &&
 							   jkx::ChokeLegsMP( GetGameTitle( ) == jkx::GAME_JK3, physicsObj.HasWalkableSupport( ) );
-		if ( suspended || networkPlayer->FullBodyTaunt( handPose ) || !idStr::Cmp( handPose, "BOTH_KNOCKDOWN1" ) ||
+		if ( armPain || suspended || networkPlayer->FullBodyTaunt( handPose ) || !idStr::Cmp( handPose, "BOTH_KNOCKDOWN1" ) ||
 			 !idStr::Cmp( handPose, "BOTH_GETUP1" ) || !idStr::Cmpn( handPose, "BOTH_FORCE_GETUP_", 17 ) ) {
 			legs = handPose;
 		}
@@ -686,6 +688,9 @@ void idPlayer::UpdateAnimState( ) {
 				} else {
 					const int handBlend = !idStr::Cmp( handPose, "BOTH_MEDITATE_END" ) ? 0 : blend;
 					animator.PlayAnim( channel, animation, gameLocal.time, handBlend );
+					if ( armPain ) {
+						animator.CurrentAnim( channel )->SetStartTime( armStart );
+					}
 				}
 			} else if ( torsoChannel && torso == legs && legsAccepted ) {
 				animator.SyncAnimChannels( ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS, gameLocal.time, blend );
