@@ -5289,3 +5289,9 @@ See [the paired archive inventory](jkx-world-source-inventory.md#w8-academy-aren
 ### W8 waypoint graph ownership
 
 [Graph extraction](jkx-world-source-inventory.md#w8-waypoint-graph-ownership) moves WPG2 decoding to a graph instance and separates discovery of accepted Outcast markers from linking. Existing Outcast path cost, random neighbor and clearance queries read the same ordered arrays, with no change to the save layout. Academy SP keeps its separate designer graph.
+
+### W8 arena server waypoints
+
+Raven d71d53e codemp/game/g_main.c G_InitGame, G_RunFrame and g_nav.c NAV_StoreWaypoint, NAV_CalculatePaths and NAV_Shutdown separate graph loading from delayed connection. OpenJK retains the strict delay and increases the stored-name limit from 64 to 512. JKX follows the maintained limit. Outcast SP and Academy MP now execute the same WPG2 reader, ordered first-match links and insertion-time ranks, with separate graph storage, eligibility and scheduling. Academy SP uses its designer graph. JK2MP bot trails stay separate. See [server checks](jkx-world-source-inventory.md#w8-arena-server-waypoints).
+
+NPC_combat.c CP_FindCombatPointWaypoints runs for an imported graph. [FindCombatPointWaypoints](../../src/game/jkx/ai/Waypoints.cpp "FindCombatPointWaypoints") associates same-instance combat points with a node or -1. NAV_FindClosestWaypointForPoint2 uses a temporary non-client hull. JKX probes from the existing marker using the nearest sixteen within 512 units, radius and height gates, native PVS and collision. The BOTCLIP retry checks the origin, leaving partial-hull start overlap to verify. NPC graph storage, linking and nearest-node coverage are partial. Actor routing, dynamic failed-edge accounting and writing rebuilt graph caches remain open. No bot route, wire format or save layout changed.

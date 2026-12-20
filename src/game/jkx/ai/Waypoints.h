@@ -5,6 +5,10 @@ class idVec3;
 
 namespace jkx {
 void ClearWaypointsJK3( );
+void ClearArenaWaypoints( );
+void InitArenaWaypoints( int instance );
+void CheckArenaPaths( );
+void FindCombatPointWaypoints( int instance );
 }
 
 namespace jk2 {
