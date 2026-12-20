@@ -13,7 +13,8 @@ static bool ExportRunnerExplosion( assetSet_t &assets, const idStr &root, bool i
 	static const char *const sources[] = { "gfx/misc/steam",   "gfx/misc/steam2",
 										   "gfx/misc/steam",   "gfx/misc/dotfill_a",
 										   "gfx/misc/exp01_2", "sound/weapons/explosions/cargoexplode.wav" };
-	if ( !media.Effect( "effects/explosions/explosion2.efx", sources, sizeof( sources ) / sizeof( sources[ 0 ] ) ) ||
+	const char *member = outputNamespace.academy ? "effects/explosions/explosion2.efx" : "effects/explosion2.efx";
+	if ( !media.Effect( member, sources, sizeof( sources ) / sizeof( sources[ 0 ] ) ) ||
 		 !media.Image( "_steam", "gfx/misc/steam.jpg" ) || !media.Image( "_steam2", "gfx/misc/steam2.jpg" ) ||
 		 !media.Image( "_dust", "gfx/misc/dotfill_a.tga", true ) || !media.Image( "_fire", "gfx/misc/exp01_2.jpg" ) ||
 		 !media.Audio( "_boom", sources[ 5 ] ) ) {

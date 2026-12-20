@@ -387,7 +387,8 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		"{ classname misc_portal_surface origin \"1 4 5\" target tunnel wait 3 }\n"
 		"{ classname misc_portal_surface origin \"1 6 8\" }\n"
 		"{ classname fx_runner origin \"3 5 7\" fxFile env/small_fire targetname torch target tunnel target2 alarm "
-		"fxTarget camera1 spawnflags 4 delay 80 random 15 splashDamage 7 splashRadius 18 soundSet yavintorch_lp }\n"
+		"angles \"15 30 45\" fxTarget camera1 spawnflags 4 delay 80 random 15 splashDamage 7 splashRadius 18 soundSet "
+		"yavintorch_lp }\n"
 		"{ classname misc_skyportal origin \"4 9 2\" }\n";
 	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
 	idList<unsigned char> bytes = fixture.Build( );
@@ -524,6 +525,8 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		const mapVolumeCue_t profile = { 31, "music_dynamic", "sound/score" };
 		cues.Append( profile );
 		if ( !mp ) {
+			const mapVolumeCue_t mid = { entities.Count( ) - 2, "snd_mid", "sound/test/torch" };
+			cues.Append( mid );
 			const mapVolumeCue_t one = { 30, "snd_noise", "sound/call1" };
 			const mapVolumeCue_t two = { 30, "snd_noise", "sound/call2" };
 			cues.Append( one );
@@ -594,6 +597,15 @@ static void TestMapVolumes( fixture_t &fixture ) {
 					  SwitchKey( runner, "\"source_skyportal\"" ) == academy )
 				  : !runner,
 			   "MP runner lost variant aim, targets, timing, media, or sky visibility" );
+		const char *campaign = strstr( map, "\"classname\" \"fx_runner\"" );
+		Check( mp ? !campaign
+				  : campaign && SwitchKey( campaign, "\"source_angles\" \"-90 0 0\"" ) &&
+						SwitchKey( campaign, "\"aim_origin\" \"1 2 3\"" ) &&
+						SwitchKey( campaign, "\"source_target2\" \"alarm\"" ) &&
+						SwitchKey( campaign, "\"snd_mid\" \"sound/test/torch\"" ) &&
+						SwitchKey( campaign, "\"delay\" \"80\"" ) && SwitchKey( campaign, "\"splashRadius\" \"18\"" ) &&
+						!strstr( campaign + 1, "\"classname\" \"fx_runner\"" ),
+			   "campaign runner lost scalar angle default, target, damage, delay or middle sound" );
 		const char *camera	= strstr( map, "\"classname\" \"portal_camera\"" );
 		const char *surface = strstr( map, "\"classname\" \"portal_surface\"" );
 		Check( camera && SwitchKey( camera, "\"roll\" \"30\"" ) &&

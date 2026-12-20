@@ -4,6 +4,8 @@ class jkxEffectRunner : public idEntity {
 public:
 	CLASS_PROTOTYPE( jkxEffectRunner );
 	void Spawn( );
+	void Save( idSaveGame *savefile ) const;
+	void Restore( idRestoreGame *savefile );
 
 	bool Broadcast( ) const {
 		return broadcast;
@@ -18,6 +20,7 @@ public:
 
 private:
 	void Event_Link( );
+	void StartCampaignLoop( );
 	void Event_Portalify( );
 	void Event_Fire( );
 	void Event_Activate( idEntity *activator );

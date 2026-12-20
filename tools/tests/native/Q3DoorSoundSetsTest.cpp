@@ -49,6 +49,14 @@ void TestRavenDoorSoundSets( ) {
 	CheckDoorSoundSets( extra != NULL && extra->samples[ 0 ] == "sound/other/expected",
 						"a malformed header prevented the first valid header at EOF" );
 
+	const char runner[] = "bmodelSet reactor_beam\nsubWaves movers green null stop\n"
+						  "bmodelSet reactor_beam\nsubWaves effects start beam null\n";
+	CheckDoorSoundSets( library.Open( runner, sizeof( runner ) - 1, true ), "could not load runner sound sets" );
+	const doorSoundSet_t *beam = library.Find( "reactor_beam" );
+	CheckDoorSoundSets( beam && beam->samples[ 0 ] == "sound/effects/start" &&
+							beam->samples[ 1 ] == "sound/effects/beam" && beam->samples[ 2 ].IsEmpty( ),
+						"campaign runner retained the obsolete reactor beam definition" );
+
 	CheckDoorSoundSets( !library.Open( source, MAX_DOOR_SOUND_FILE_BYTES + 1 ) && library.Find( "gate" ) == NULL,
 						"oversized input was accepted or an old definition survived reopen" );
 }

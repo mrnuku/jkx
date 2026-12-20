@@ -29,19 +29,31 @@ static void PlayRunnerEffect( idEntity &runner, const idVec3 &origin, const idVe
 		gameLocal.TracePoint( &runner, trace, origin, origin + forward * 16384.0f, MASK_SOLID, NULL );
 		end = trace.endpos;
 	}
-	rvClientEffect *client = gameLocal.PlayEffect( effect, origin, forward.ToMat3( ), false, end, transmit );
+	idMat3 axis = forward.ToMat3( );
+	if ( !gameLocal.isMultiplayer ) {
+		// SP fx_runner_think sends MakeNormalVectors' side vector. Raven's
+		// EV_PLAY_EFFECT rebuilds the third axis in the opposite cross order.
+		// Keeping that roll matters for off-axis particles such as steam.
+		idVec3 side( forward.z, -forward.x, forward.y );
+		side -= forward * ( side * forward );
+		if ( side.Normalize( ) > 0.0f ) {
+			axis[ 1 ] = side;
+			axis[ 2 ] = forward.Cross( side );
+		}
+	}
+	rvClientEffect *client = gameLocal.PlayEffect( effect, origin, axis, false, end, transmit );
 	if ( client && args.GetBool( "isPortalEnt" ) ) {
 		client->GetRenderEffect( )->allowSurfaceInViewID = -1; // rvCameraPortalSky
 	}
 }
 
 void jkxEffectRunner::PresentEffect( bool stop, bool oneShot ) {
-	if ( GetGameTitle( ) == jkx::GAME_JK2 ) {
-		// Outcast emits EV_PLAY_EFFECT_ID on each server tick. The native
-		// unreliable effect message carries its position and orientation.
+	if ( !gameLocal.isMultiplayer || GetGameTitle( ) == jkx::GAME_JK2 ) {
+		// Both campaigns play each pulse locally. Outcast MP uses a native
+		// unreliable effect message carrying its position and orientation.
 		if ( !stop && oneShot ) {
-			PlayRunnerEffect( *this, GetPhysics( )->GetOrigin( ), GetPhysics( )->GetAxis( )[ 0 ], true,
-							  presentationRandom );
+			PlayRunnerEffect( *this, GetPhysics( )->GetOrigin( ), GetPhysics( )->GetAxis( )[ 0 ],
+							  gameLocal.isMultiplayer, presentationRandom );
 		}
 		return;
 	}

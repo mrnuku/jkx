@@ -147,6 +147,14 @@ def native_programs(stem, maps, report, *, script=None):
     return text
 
 
+def runner_media(game, stem):
+    """Include all map-local dependencies produced by the native effect exporter."""
+    for directory in ("effects", "sound", "materials", "textures", "models"):
+        for path in (game / directory / "jk3").glob(f"{stem}_runner_*"):
+            if path.is_file():
+                yield path.relative_to(game).as_posix()
+
+
 def scene_audio(game, stem):
     """Stage the native scene's trigger and ambient shaders and their resolved samples together."""
     for pattern in (f"sound/jk3/{stem}_trigger_*.wav", f"sound/jk3_{stem}_triggers.sndshd",
@@ -157,6 +165,7 @@ def scene_audio(game, stem):
 
 def campaign_audio(game, stem):
     yield from scene_audio(game, stem)
+    yield from runner_media(game, stem)
     yield f"lipsync/jk3_{stem}_captions.lipsync"
     for pattern in (f"sound/jk3/{stem}_cue_*.wav", f"sound/jk3_{stem}_cue_*.sndshd"):
         for path in game.glob(pattern):
@@ -232,7 +241,7 @@ def publish(game):
             key = path.relative_to(game / directory / "jk3").parts[0]
             if directory == "models" and key == "compiled" and re.fullmatch(r"surface_yavin1_\d+\.lwo", path.name):
                 paths.append(path)
-            if re.match(r"^(?:yavin1[_.]|md3_|jaden[_.]|academy_reborn[_.]|anims$|map_objects$)", key):
+            if not key.startswith("yavin1_runner_") and re.match(r"^(?:yavin1[_.]|md3_|jaden[_.]|academy_reborn[_.]|anims$|map_objects$)", key):
                 paths.append(path)
     keys = [path.relative_to(game).as_posix() for path in paths]
     paths.extend(game / key for key in shared_images(game, root, keys))
@@ -284,6 +293,8 @@ def publish(game):
 
 
 def scene_file(key):
+    if re.match(r"^(effects|sound|materials|textures|models)/jk3/yavin1_runner_", key):
+        return True
     if key.startswith("models/jk3/compiled/surface_yavin1_"):
         return True
     return key.startswith(("lipsync/jk3_yavin1_captions.lipsync", "sound/jk3/yavin1_cue_", "sound/jk3_yavin1_cue_",

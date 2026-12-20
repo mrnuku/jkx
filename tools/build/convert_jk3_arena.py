@@ -9,7 +9,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 from convert_kejim_campaign import bake_scene_grid, native_run, require_file
-from convert_yavin import CONVERT, PROFILE, ROOT, RUNTIME, model_dependencies, promote_scene, publish_movement, read_member, scene_audio
+from convert_yavin import CONVERT, PROFILE, ROOT, RUNTIME, model_dependencies, promote_scene, publish_movement, read_member, runner_media, scene_audio
 
 
 def source(base, stem):
@@ -181,6 +181,7 @@ def publish(stem):
         raise ValueError("Expected Academy arena identity and starts")
     keys.update(lighting_files(game, stem))
     keys.update(scene_audio(game, stem))
+    keys.update(runner_media(game, stem))
     materials = game / "materials/jk3"
     keys.add(f"materials/jk3/{stem}.mtr")
     keys.update(p.relative_to(game).as_posix() for p in materials.glob(f"{stem}_*.mtr"))
