@@ -13,8 +13,8 @@
       "new": "jkxSecurityViewCamera",
       "source": "src/game/Camera.h",
       "base": "idCamera",
-      "header": "src/game/jkx/jk2sp/camera/SecurityViewCamera.h",
-      "implementation": "src/game/jkx/jk2sp/camera/SecurityViewCamera.cpp"
+      "header": "src/game/jkx/sp/camera/SecurityViewCamera.h",
+      "implementation": "src/game/jkx/sp/camera/SecurityViewCamera.cpp"
     },
     "idJKXArsenalPickup": {
       "new": "jkxArsenalPickup",
