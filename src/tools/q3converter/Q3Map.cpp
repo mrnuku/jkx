@@ -4695,6 +4695,19 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				if ( !WriteMoverKeys( out, settings, runner, manual ) ) {
 					return false;
 				}
+				if ( runner.periodicMover && settings.multiplayerArena && settings.academyScene && settings.entities ) {
+					const int			  index = runner.sourceEntity;
+					const entityString_t *type	= settings.entities->Find( index, "classname" );
+					if ( type && settings.entities->Equal( *type, "func_rotating" ) ) {
+						if ( !WriteChunkKeys( out, *settings.entities, index ) ||
+							 !WriteTargetString( out, *settings.entities, index, "delay", "delay" ) ||
+							 !WriteTargetString( out, *settings.entities, index, "teamnodmg", "teamnodmg" ) ||
+							 !WriteTargetString( out, *settings.entities, index, "showhealth", "showhealth" ) ) {
+							return false;
+						}
+						WriteVolumeCues( out, settings, index );
+					}
+				}
 				if ( runner.doorSoundSet ) {
 					const char *const keys[] = { "snd_open", "snd_move", "snd_opened", "snd_close", "snd_closed" };
 					const int		  cues[] = { 0, 1, 2, 0, 2 };
@@ -4856,6 +4869,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					if ( runner.siegeBrush && settings.academyScene ) {
 						out.Text( "\"\n" );
 						if ( !WriteSiegeHealing( out, settings, runner.sourceEntity ) ||
+							 !WriteChunkKeys( out, *settings.entities, runner.sourceEntity ) ||
 							 !WriteTargetString( out, *settings.entities, runner.sourceEntity, "NPC_targetname",
 												 "npc_targetname" ) ) {
 							return false;
@@ -4917,7 +4931,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				}
 				if ( runner.breakableHeavy ) {
 					out.Text( "\"\n\"damage_filter\" \"heavy" );
-					if ( !runner.breakableNoExplosion ) {
+					if ( !runner.breakableNoExplosion && !( runner.siegeBrush && settings.academyScene ) ) {
 						out.Text( "\"\n\"fx_break\" \"effects/explosions/surface/medium.fx" );
 					}
 				} else if ( runner.breakableGlass ) {

@@ -17,6 +17,9 @@ void jkxSiegeBrush::Spawn( ) {
 	health			   = spawnArgs.GetInt( "health" );
 	fl.takedamage	   = jkx::BrushTakesDamage( academy, flags, health );
 	fl.usable		   = jkx::BrushPlayerUse( academy, flags );
+	if ( academy ) {
+		jkx::AttachBrushModel( *this );
+	}
 }
 
 void jkxSiegeBrush::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
@@ -118,7 +121,9 @@ void jkxSiegeBrush::Event_DieGo( idEntity *attacker ) {
 		gameLocal.Printf( "JKX_SIEGE_OPEN entity=%s time=%d hidden=%d contents=%d\n", GetName( ), gameLocal.time,
 						  IsHidden( ), GetPhysics( )->GetContents( ) );
 	}
-	if ( spawnArgs.GetFloat( "splashRadius" ) > 0 && spawnArgs.GetFloat( "splashDamage" ) > 0 ) {
+	if ( academy ) {
+		jkx::BrushDeathEffects( *this, origin, spawnArgs.GetInt( "q3_spawnflags" ) );
+	} else if ( spawnArgs.GetFloat( "splashRadius" ) > 0 && spawnArgs.GetFloat( "splashDamage" ) > 0 ) {
 		jkx::BrushSplash( *this, origin );
 		StartSound( "snd_explode", SND_CHANNEL_BODY, 0, false, NULL );
 	}

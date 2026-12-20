@@ -1,0 +1,105 @@
+#pragma once
+
+namespace jkx {
+
+enum class chunkMaterial_t {
+	Metal,
+	Glass,
+	Electrical,
+	ElecMetal,
+	DarkStone,
+	LightStone,
+	GlassMetal,
+	Metal2,
+	None,
+	GreyStone,
+	Metal3,
+	Crate1,
+	Grate,
+	Rope,
+	Crate2,
+	WhiteMetal,
+	SnowyRock
+};
+
+struct chunkMedia_t {
+	const char *model;
+	const char *sound;
+	const char *bounce;
+	float		speed;
+	const char *effect;
+	int			bursts;
+};
+
+constexpr bool StoneChips( chunkMaterial_t material ) {
+	return material == chunkMaterial_t::DarkStone || material == chunkMaterial_t::LightStone ||
+		   material == chunkMaterial_t::GreyStone || material == chunkMaterial_t::SnowyRock;
+}
+
+constexpr int ChunkSize( float size ) {
+	return size > 48.0f ? 2 : size > 24.0f ? 1 : 0;
+}
+
+constexpr int ChunkCount( int count, float radius, bool pain ) {
+	// Scale the number after sizing the chunks. Only pain rounds up.
+	const float scaled = radius > 0.0f ? count * radius : float( count );
+	if ( !( scaled >= 0.0f && scaled < 2147483648.0f ) ) {
+		return 0;
+	}
+	const int whole = int( scaled );
+	// Raven's EV_DEBRIS transmits eventParm as eight bits.
+	return ( whole + ( pain && scaled > whole ? 1 : 0 ) ) & 255;
+}
+
+constexpr chunkMedia_t ChunkMedia( chunkMaterial_t material, int size, bool second ) {
+	switch ( material ) {
+		case chunkMaterial_t::Glass:
+			return { nullptr, "snd_glass", nullptr, 0, "fx_glassbreak", 5 };
+		case chunkMaterial_t::Grate:
+			return { nullptr, "snd_grate", nullptr, 0, "fx_grateexplode", 8 };
+		case chunkMaterial_t::Electrical:
+			return { nullptr, "snd_spark", nullptr, 0, "fx_sparkexplode", 5 };
+		case chunkMaterial_t::Rope:
+			return { nullptr, nullptr, nullptr, 0, "fx_ropebreak", 20 };
+		case chunkMaterial_t::Crate1:
+		case chunkMaterial_t::Crate2:
+			return { material == chunkMaterial_t::Crate1 ? "crate1" : "crate2",
+					 "snd_crate",
+					 nullptr,
+					 1,
+					 "fx_metalexplode",
+					 2 };
+		case chunkMaterial_t::Metal:
+		case chunkMaterial_t::Metal2:
+		case chunkMaterial_t::Metal3:
+		case chunkMaterial_t::ElecMetal:
+			// CG_RegisterGraphics deliberately swaps metal1 and metal2.
+			return { material == chunkMaterial_t::Metal2 || ( material == chunkMaterial_t::Metal3 && !second )
+						 ? "metal1"
+						 : "metal2",
+					 "snd_metal",
+					 "snd_metalbounce",
+					 0.8f,
+					 material == chunkMaterial_t::ElecMetal ? "fx_sparkexplode" : "fx_metalexplode",
+					 material == chunkMaterial_t::ElecMetal ? 5 : 2 };
+		case chunkMaterial_t::GlassMetal:
+			return { "metal2", "snd_glass", "snd_metalbounce", 1, second ? "fx_metalexplode" : "fx_glassbreak", 5 };
+		case chunkMaterial_t::DarkStone:
+		case chunkMaterial_t::LightStone:
+		case chunkMaterial_t::GreyStone:
+		case chunkMaterial_t::SnowyRock:
+		case chunkMaterial_t::WhiteMetal: {
+			const char *model =
+				material == chunkMaterial_t::WhiteMetal	  ? "white"
+				: material == chunkMaterial_t::LightStone ? "rock2"
+				: material == chunkMaterial_t::GreyStone || ( material == chunkMaterial_t::SnowyRock && second )
+					? "rock1"
+					: "rock3";
+			return { model, "snd_rock", "snd_rockbounce", 0.5f, size == 2 ? "fx_rockbreaklg" : "fx_rockbreakmed", 13 };
+		}
+		default:
+			return { };
+	}
+}
+
+}

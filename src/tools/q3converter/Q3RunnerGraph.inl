@@ -20,7 +20,19 @@ struct runnerStage_t {
 	bool  alpha				= false;
 	bool  light				= false;
 	bool  sound				= false;
-	idStr refs[ 3 ];
+	// The extra primitives and impact fields are only admitted by the
+	// Academy destruction graph reader.
+	bool  tail			  = false;
+	bool  model			  = false;
+	bool  shake			  = false;
+	bool  physics		  = false;
+	float bounce[ 2 ]	  = { };
+	float radius[ 2 ]	  = { };
+	float length[ 2 ]	  = { };
+	float lengthEnd[ 2 ]  = { };
+	float angles[ 6 ]	  = { };
+	float angleDelta[ 6 ] = { };
+	idStr refs[ 4 ];
 	int	  refCount = 0;
 };
 
@@ -70,15 +82,16 @@ static bool RunnerEnvelope( idLexer &lex, float *start, float *end, int componen
 	return false;
 }
 
-static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage ) {
+static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris ) {
 	if ( !lex.ExpectTokenString( "{" ) ) {
 		return false;
 	}
 	idToken key;
 	while ( lex.ReadToken( &key ) ) {
 		if ( key == "}" ) {
-			return ( stage.light || stage.refCount > 0 ) && stage.count[ 0 ] >= 0 && stage.count[ 1 ] >= 0 &&
-				   stage.count[ 0 ] <= 1024 && stage.count[ 1 ] <= 1024 && stage.life[ 0 ] > 0 && stage.life[ 1 ] > 0;
+			return ( stage.light || stage.shake || stage.refCount > 0 ) && stage.count[ 0 ] >= 0 &&
+				   stage.count[ 1 ] >= 0 && stage.count[ 0 ] <= 1024 && stage.count[ 1 ] <= 1024 &&
+				   stage.life[ 0 ] > 0 && stage.life[ 1 ] > 0;
 		}
 		if ( !key.Icmp( "name" ) || !key.Icmp( "spawnFlags" ) || !key.Icmp( "rotationDelta" ) ) {
 			lex.SkipRestOfLine( );
@@ -86,15 +99,33 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage ) {
 			idToken flag;
 			while ( lex.ReadTokenOnLine( &flag ) ) {
 				stage.alpha |= !flag.Icmp( "useAlpha" );
+				stage.physics |= debris && !flag.Icmp( "usePhysics" );
 			}
-		} else if ( !key.Icmp( "shader" ) || !key.Icmp( "shaders" ) || !key.Icmp( "sounds" ) ) {
+		} else if ( debris && !key.Icmp( "bounce" ) ) {
+			if ( !RunnerRange( lex, stage.bounce, 1 ) ) {
+				return false;
+			}
+		} else if ( stage.shake && !key.Icmp( "radius" ) ) {
+			if ( !RunnerRange( lex, stage.radius, 1 ) ) {
+				return false;
+			}
+		} else if ( stage.tail && !key.Icmp( "length" ) ) {
+			if ( !RunnerEnvelope( lex, stage.length, stage.lengthEnd, 1 ) ) {
+				return false;
+			}
+		} else if ( stage.model && ( !key.Icmp( "angle" ) || !key.Icmp( "angleDelta" ) ) ) {
+			if ( !RunnerRange( lex, !key.Icmp( "angle" ) ? stage.angles : stage.angleDelta, 3 ) ) {
+				return false;
+			}
+		} else if ( ( stage.model && !key.Icmp( "models" ) ) || !key.Icmp( "shader" ) || !key.Icmp( "shaders" ) ||
+					!key.Icmp( "sounds" ) ) {
 			if ( stage.light || stage.sound != ( !key.Icmp( "sounds" ) ) || !lex.ExpectTokenString( "[" ) ) {
 				return false;
 			}
 			idToken path;
 			while ( lex.ReadToken( &path ) && path != "]" ) {
 				char checked[ 512 ];
-				if ( stage.refCount >= 3 || !archiveView_t::Normalize( path, checked ) ) {
+				if ( stage.refCount >= ( stage.model ? 4 : 3 ) || !archiveView_t::Normalize( path, checked ) ) {
 					return false;
 				}
 				stage.refs[ stage.refCount++ ] = path;
@@ -154,7 +185,8 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage ) {
 	return false;
 }
 
-static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage_t *stages, int &num, uint64_t &work ) {
+static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage_t *stages, int &num, uint64_t &work,
+							 bool debris = false ) {
 	num = 0;
 	assetReference_t source;
 	idList<byte>	 bytes;
@@ -181,7 +213,12 @@ static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage
 		runnerStage_t stage;
 		stage.light = !type.Icmp( "light" );
 		stage.sound = !type.Icmp( "sound" );
-		if ( ( !stage.light && !stage.sound && type.Icmp( "particle" ) ) || !ReadRunnerStage( lex, stage ) ) {
+		stage.tail	= debris && !type.Icmp( "tail" );
+		stage.model = debris && !type.Icmp( "emitter" );
+		stage.shake = debris && !type.Icmp( "cameraShake" );
+		if ( ( !stage.light && !stage.sound && !stage.model && !stage.shake && !stage.tail &&
+			   type.Icmp( "particle" ) ) ||
+			 !ReadRunnerStage( lex, stage, debris ) ) {
 			return false;
 		}
 		stages[ count++ ] = stage;

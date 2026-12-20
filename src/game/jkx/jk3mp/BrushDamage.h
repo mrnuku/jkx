@@ -2,8 +2,27 @@
 
 #include "BrushPolicy.h"
 #include "Siege.h"
+#include "entity/BrushChunk.h"
+#include "../mp/BrushExplosion.h"
 
 namespace jkx {
+inline void AttachBrushModel( idEntity &brush ) {
+	const char *model = brush.spawnArgs.GetString( "model2" );
+	if ( !*model || ( !gameLocal.isClient && !gameLocal.isListenServer ) || !renderModelManager->CheckModel( model ) ) {
+		return;
+	}
+	// CG_Mover draws model2 in addition to the brush. Only the imported
+	// mesh has model2scale baked in. Bind to the interpolated brush so
+	// it shares the visual pose and lifetime without changing collision.
+	idDict args;
+	args.Set( "classname", "brush_attachment" );
+	args.Set( "model", model );
+	rvClientEntity *attachment = NULL;
+	if ( gameLocal.SpawnClientEntityDef( args, &attachment ) && attachment && attachment->entityNumber >= 0 ) {
+		attachment->Bind( &brush, INVALID_JOINT, true );
+	}
+}
+
 inline bool ProtectedBrush( const idEntity &brush, const idEntity *attacker ) {
 	const int protectedTeam = brush.spawnArgs.GetInt( "teamnodmg" );
 	if ( !attacker || !protectedTeam ) {
@@ -58,18 +77,39 @@ inline bool BrushDamageAllowed( const char *name, bool heavy ) {
 	return false;
 }
 
+inline void BrushDeathEffects( idEntity &brush, const idVec3 &origin, int flags ) {
+	// NO_EXPLOSION suppresses the initial burst, not the debris or splash.
+	BrushChunks( brush, false, ( flags & 2048 ) != 0 );
+	if ( *brush.spawnArgs.GetString( "fx_break" ) ) {
+		gameLocal.PlayEffect( brush.spawnArgs, "fx_break", origin, idAngles( 0, 1, 0 ).ToMat3( ), false, vec3_origin,
+							  true );
+	}
+	if ( brush.spawnArgs.GetFloat( "splashRadius" ) > 0 && brush.spawnArgs.GetFloat( "splashDamage" ) > 0 ) {
+		BrushSplash( brush, origin );
+		// The debris event carries the positional cargo sound after the
+		// owner vanishes. Older maps only have the bound explosion cue.
+		if ( !*brush.spawnArgs.GetString( "def_chunks" ) ) {
+			brush.StartSound( "snd_explode", SND_CHANNEL_BODY, 0, true, NULL );
+		}
+	}
+}
+
 inline bool BrushPain( idEntity &brush, idEntity *attacker, int &painDebounceTime ) {
-	if ( painDebounceTime < 0 || painDebounceTime > gameLocal.time || !attacker ||
-		 !attacker->IsType( idPlayer::Type ) ) {
+	if ( painDebounceTime < 0 || painDebounceTime > gameLocal.time ) {
 		return false;
 	}
 	const char *target = brush.spawnArgs.GetString( "paintarget" );
-	if ( !target[ 0 ] ) {
-		return false;
-	}
 	const int wait	 = brush.spawnArgs.GetInt( "wait" );
 	painDebounceTime = wait == -1 ? -1 : gameLocal.time + wait;
-	brush.ActivateNamedTargets( target, brush.GetName( ), attacker );
+	if ( *target && attacker && attacker->IsType( idPlayer::Type ) ) {
+		idEntityPtr<idEntity> self( &brush );
+		brush.ActivateNamedTargets( target, brush.GetName( ), attacker );
+		if ( !self.GetEntity( ) ) {
+			return true;
+		}
+	}
+	// Stone brushes shed chips on every admitted hit even without a pain target.
+	BrushChunks( brush, true );
 	return true;
 }
 }

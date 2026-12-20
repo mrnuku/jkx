@@ -83,15 +83,14 @@ static bool WriteSiegeHealing( mapWriter_t &out, const mapSettings_t &settings, 
 	}
 	const entityView_t	 &entities = *settings.entities;
 	const entityString_t *name	   = entities.Find( i, "healingclass" );
-	if ( !name || !name->length ) {
-		return true;
-	}
 	// TryHeal compares the full class name (including spaces) and uses
 	// healingrate directly as a millisecond debounce.
-	if ( !WriteTargetString( out, entities, i, "healingclass", "healingclass" ) ||
-		 !WriteTargetString( out, entities, i, "healingrate", "healingrate" ) ) {
+	if ( name && name->length &&
+		 ( !WriteTargetString( out, entities, i, "healingclass", "healingclass" ) ||
+		   !WriteTargetString( out, entities, i, "healingrate", "healingrate" ) ) ) {
 		return false;
 	}
+	// Breakable brushes can also have debris media without a healing class.
 	WriteVolumeCues( out, settings, i );
 	return true;
 }

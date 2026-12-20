@@ -4291,3 +4291,15 @@ Raven JK2MP 85f5846 and JK3MP d71d53e `game/g_weapon.c` and OpenJK retain the no
 In `charge_stick`, Academy accepts stationary breakables or upward-facing mover contacts first. Both versions use weapon impacts for immediate detonation and rebound from actors and other rejected surfaces. JKX identifies projectiles by native type and treats unbound Siege brushes as stationary. Custom weapon-bearing nonprojectiles and bound but stationary brushes still need classification. The native fixture checks contact order and component arithmetic. At W9 check delayed impact visibility, moving doors, pack rebound and explosion ownership on the server and a remote client.
 
 Release game compilation and the native JK2 combat policy fixture passed for this batch. The separate BSP fixture identified a rotor media failure under investigation.
+
+### W8 Academy multiplayer brush debris
+
+Academy d71d53e `codemp/game/g_mover.c` initializes damageable `SP_func_rotating` through `SP_func_breakable`. Its breakable use callback survives. A second use can replace the pending attacker and deadline. JKX removes a broken rotor after 50 ms. Outcast MP and both campaign rotation paths keep their own activation rules.
+
+The converter binds the scaled secondary MD3 to the original brush and supplies the same visual keys to OpenJK asteroid clones. Their collision stays on the brush. The client attaches the model through Q4 interpolation. The server sends material, bounds, count, scale and explosion flags in a transient 36-byte payload through the world entity. The receiver checks the local instance and declaration. Fragments use native render models and point traces, with no gameplay collision or late-join replay.
+
+Raven sizes debris before applying quantity and transmits an eight-bit count. Suppression skips the initial burst while preserving chunks and splash. The converter imports eight groups of four chunk models and seven explosion graphs. BSE uses per-event material alternatives, linear envelopes and representative bounce and shake values. Other custom playfx paths produce diagnostics. Arbitrary script callbacks still require matching MP receivers.
+
+Release client, dedicated, module, combat policy and native BSP builds passed. The first BSP run exposed pointer comparison for three cue keys in the fixture. Explicit text matching passed the rerun, including the synthetic rotor and cloned asteroid. Both native suites passed. No stock Academy MP rotor was identified. At W9 export a stock breakable map and the synthetic rotor, check client debris, sounds, delayed use and late joins. Archive conversion and live playback remain unverified.
+
+The remaining rotor warning belongs to Academy MP vehicle presentation. Raven and OpenJK `CG_DrawRadar` require a mounted player, rotor size and a predicted collision course. Recheck a flagged rotor on approach and departure once the MP vehicle controller supplies `m_iVehicleNum`.

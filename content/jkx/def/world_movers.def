@@ -10,6 +10,14 @@ entityDef world_periodic {
 	"editor_color" "0 0.5 0.8"
 }
 
+entityDef brush_chunk {
+	"spawnclass" "jkxBrushChunk"
+}
+
+entityDef brush_attachment {
+	"spawnclass" "rvClientModel"
+}
+
 entityDef asteroid_field {
 	"spawnclass" "jkxAsteroidField"
 	"networkSync" "0"

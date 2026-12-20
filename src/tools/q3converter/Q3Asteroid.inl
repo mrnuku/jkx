@@ -49,6 +49,15 @@ static bool AsteroidTemplate( const entityView_t &entities, const mapScriptRunne
 	return false;
 }
 
+static bool WriteChunkKeys( mapWriter_t &out, const entityView_t &entities, int i ) {
+	// G_ParseField aliases chunksize to mass. SP_func_breakable reads
+	// radius again with default 1, replacing any numchunks assignment.
+	return WriteTargetString( out, entities, i, "chunksize", "mass" ) &&
+		   WriteTargetString( out, entities, i, "radius", "radius" ) &&
+		   WriteTargetString( out, entities, i, "material", "material" ) &&
+		   WriteTargetString( out, entities, i, "playfx", "playfx" );
+}
+
 static bool WriteAsteroidDef( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner,
 							  bool editable, bool hasCollision, mapReport_t &report, mapReport_t &declarations ) {
 	if ( !settings.asteroidDefs || !SafePath( settings.assetNamespace ) || !SafePath( settings.campaignModelStem ) ) {
@@ -76,14 +85,31 @@ static bool WriteAsteroidDef( mapWriter_t &out, const mapSettings_t &settings, c
 									  { "health", "health" },
 									  { "dmg", "dmg" },
 									  { "speed", "speed" },
-									  { "mass", "mass" },
-									  { "radius", "radius" },
-									  { "material", "material" },
 									  { "model2scale", "model2scale" } };
 	for ( const char *const( &key )[ 2 ] : keys ) {
 		if ( !WriteTargetString( def, *settings.entities, index, key[ 0 ], key[ 1 ] ) ) {
 			report.error = MAP_BAD_INPUT;
 			return false;
+		}
+	}
+	if ( !WriteChunkKeys( def, *settings.entities, index ) ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	// asteroid_field_think copies the secondary model, scale and death
+	// effect but not the template's splash damage, script or target keys.
+	if ( settings.volumeCues ) {
+		for ( int i = 0; i < settings.volumeCues->Num( ); ++i ) {
+			const mapVolumeCue_t &cue = ( *settings.volumeCues )[ i ];
+			if ( cue.sourceEntity == index &&
+				 ( !idStr::Icmp( cue.key, "model2" ) || !idStr::Icmp( cue.key, "def_chunks" ) ||
+				   !idStr::Icmp( cue.key, "fx_break" ) ) ) {
+				def.Text( "\"" );
+				def.Text( cue.key );
+				def.Text( "\" \"" );
+				def.Text( cue.shader );
+				def.Text( "\"\n" );
+			}
 		}
 	}
 	if ( !def.Text( "}\n" ) ) {

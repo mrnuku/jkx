@@ -8,6 +8,13 @@ static void RunnerEnvelope( idStr &fx, const float *size, const float *tint, con
 	RunnerVector( fx, "tint", tint, "line" );
 }
 
+static void RunnerImpact( idStr &fx, const runnerStage_t &stage ) {
+	if ( stage.physics ) {
+		// Native BSE takes a single restitution coefficient per primitive.
+		fx += va( "impact { bounce %g } ", ( stage.bounce[ 0 ] + stage.bounce[ 1 ] ) * 0.5f );
+	}
+}
+
 static void RunnerParticle( idStr &fx, const runnerStage_t &stage, int i, const idStr &material ) {
 	if ( stage.sound ) {
 		fx += "sound \"rocks\" { soundShader \"sound/" + material + "\" }\n";
@@ -39,8 +46,10 @@ static void RunnerParticle( idStr &fx, const runnerStage_t &stage, int i, const 
 	// Raven adds world Z acceleration, BSE scales the MP gravity vector.
 	const float a = stage.gravity[ 0 ] / -800.0f;
 	const float b = stage.gravity[ 1 ] / -800.0f;
-	fx += va( "\nsprite { duration %g,%g %s material \"%s\" gravity %g,%g\nstart { ", stage.life[ 0 ] * 0.001f,
+	fx += va( "\nsprite { duration %g,%g %s material \"%s\" gravity %g,%g\n", stage.life[ 0 ] * 0.001f,
 			  stage.life[ 1 ] * 0.001f, stage.alpha ? "" : "blend add", material.c_str( ), Min( a, b ), Max( a, b ) );
+	RunnerImpact( fx, stage );
+	fx += "start { ";
 	RunnerVector( fx, "position", stage.origin );
 	RunnerVector( fx, "velocity", stage.velocity );
 	RunnerVector( fx, "acceleration", stage.acceleration );
