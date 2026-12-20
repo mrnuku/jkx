@@ -1281,3 +1281,7 @@ This tests profile parsing and binding. Map declaration publication and server g
 The spawn path now resolves the requested siegeclass inside the active team and uses its first slot for an absent or illegal name, following BG_SiegeCheckClassLegality. The server applies class health, armor, seeker, portable shield, medpac, binoculars, sentry and E-Web as available. Spectators receive no class. A team change resolves the new team's slots on spawn. See [World checks](jkx-world-source-inventory.md#w8-siege-class-admission).
 
 This only covers the spawn portion of modes.siege-class. Raven Cmd_SiegeClass_f can initiate a team change, handle spectator deferral and restore the score around suicide. OpenJK enables a five-second guard that was commented out in the original. These switches, weapons and reserves, class powers, big medpac, jetpack, cloak, dispensers and client cap replication still need their own checks. Existing maps require the new Siege class declarations.
+
+### W8 Siege weapon grants
+
+Team admission now supplies supported weapons and their shared ammunition pools. One of 36 authored slots needs an additional weapon. Class switching, powers, unsupported holdables and integrated qualification are still partial. See [class fixture results](jkx-world-source-inventory.md#w8-siege-starting-weapons).

@@ -597,6 +597,10 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 		for ( const char *key : reserves ) {
 			spawnArgs.SetInt( key, 0 );
 		}
+		if ( siege.slot ) {
+			// ClientSpawn replaces the ordinary kit before the first movement frame.
+			jkx::GrantSiegeWeapons( spawnArgs, siege );
+		}
 	}
 	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
 		// Read the actual loadout after the bot profile has supplied its ranks.
@@ -658,8 +662,8 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 			useInitialSpawns = false;
 		}
 		inventory.weapons = spawnArgs.GetInt( "weapon_bits" );
-		SetWeaponReserve( 1, 100 );
-		SetWeaponReserve( 8, 0 );
+		SetWeaponReserve( 1, siege.slot ? spawnArgs.GetInt( "ammo_blaster" ) : 100 );
+		SetWeaponReserve( 8, siege.slot ? spawnArgs.GetInt( "ammo_rocketlauncher" ) : 0 );
 		if ( d_predictionLog.GetBool( ) ) {
 			gameLocal.Printf( "JKX_FFA_START slot=%d life=%d weapons=%d ammo=%d style=%d\n", entityNumber,
 							  predicted.life, inventory.weapons, WeaponReserve( 1 ), SaberStyle( ) );
@@ -1264,11 +1268,14 @@ void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 	if ( jkx::SiegeJK3MP( ) ) {
 		// The two double-capacity pools can reach 600. Keep the five original
 		// nine-bit fields in order by pairing cells with thermals and bolts
-		// with mines. Detpacks have their own unmodified field.
+		// with mines. The class flag travels with detpacks (at most 20).
 		for ( int i = 0; i < 2; ++i ) {
 			const jkx::siegeAmmoPair_t pair = jkx::PackSiegeAmmo( amounts[ i ], amounts[ i + 2 ] );
 			amounts[ i ]					= pair.large;
 			amounts[ i + 2 ]				= pair.secondary;
+		}
+		if ( spawnArgs.GetBool( "siege_double_ammo" ) ) {
+			amounts[ 4 ] |= 256;
 		}
 	}
 	for ( int amount : amounts ) {
@@ -1420,6 +1427,8 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	}
 	if ( AcceptAmmoSnapshot( ) ) {
 		if ( jkx::SiegeJK3MP( ) ) {
+			spawnArgs.SetBool( "siege_double_ammo", ( amounts[ 4 ] & 256 ) != 0 );
+			amounts[ 4 ] &= 255;
 			for ( int i = 0; i < 2; ++i ) {
 				const jkx::siegeAmmoPair_t pair = jkx::UnpackSiegeAmmo( amounts[ i ], amounts[ i + 2 ] );
 				amounts[ i ]					= pair.large;
@@ -4591,7 +4600,11 @@ bool jkxMultiplayerPlayer::PickupArenaItem( const idDict &args ) {
 				jkx::ArenaWeaponQuantity( args.GetInt( "count" ) < 0 ? -1 : quantity,
 										  compare ? WeaponReserve( compare ) : 0, gameLocal.gameType == GAME_TDM );
 		}
-		SetWeaponReserve( slot, Min( maximum, current + quantity ) );
+		// Raven Add_Ammo leaves an over-capacity supply intact when a
+		// second weapon uses a pool already filled by the class.
+		if ( !jkx::SiegeJK3MP( ) || current < maximum ) {
+			SetWeaponReserve( slot, Min( maximum, current + quantity ) );
+		}
 		// Touch_Item grants the matching weapon for explosive ammo, but never for loose rockets.
 		if ( isWeapon || ( slot >= 9 && slot <= 11 && WeaponReserve( slot ) > 0 ) ) {
 			inventory.weapons |= 1 << slot;

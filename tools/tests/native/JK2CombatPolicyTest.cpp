@@ -86,6 +86,27 @@ static bool CheckSiegeAmmo( ) {
 	return true;
 }
 
+#include "src/game/jkx/jk3mp/SiegeWeapons.h"
+
+constexpr bool CheckSiegeWeapons( ) {
+	const jkx::siegeWeapons_t saber	  = jkx::SiegeWeapons( 1 << 3, true, false );
+	const jkx::siegeWeapons_t rockets = jkx::SiegeWeapons( 1 << 11, true, true );
+	const jkx::siegeWeapons_t pistol  = jkx::SiegeWeapons( 1 << 4, false, false );
+	const jkx::siegeWeapons_t mixed =
+		jkx::SiegeWeapons( ( 1 << 3 ) | ( 1 << 4 ) | ( 1 << 10 ) | ( 1 << 14 ), true, false );
+	const jkx::siegeWeapons_t demo =
+		jkx::SiegeWeapons( ( 1 << 7 ) | ( 1 << 11 ) | ( 1 << 12 ) | ( 1 << 13 ), true, false );
+	return saber.slot == 2 && saber.mask == 4 && !saber.doubleAmmo && !saber.blaster && rockets.mask == 4352 &&
+		   rockets.slot == 8 && rockets.rockets == 1 && !rockets.doubleAmmo && pistol.slot == 0 &&
+		   pistol.mask == 4097 && pistol.blaster == 300 && mixed.slot == 2 && mixed.mask == 2181 &&
+		   mixed.blaster == 600 && mixed.metalBolts == 600 && mixed.detpack == 20 && mixed.doubleAmmo &&
+		   !mixed.powercell && !mixed.rockets && demo.slot == 10 && demo.powercell == 600 && demo.thermal == 20 &&
+		   demo.tripmine == 20 && demo.rockets == 10 && !demo.detpack &&
+		   jkx::SiegeWeapons( 1 << 15, false, false ).unsupported == ( 1 << 15 );
+}
+
+static_assert( CheckSiegeWeapons( ) );
+
 #include "src/game/jkx/jk3mp/SiegeLoadout.h"
 
 static_assert( jkx::SiegeClassSlot( 6, 6, false ) == 6 );

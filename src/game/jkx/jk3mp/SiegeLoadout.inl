@@ -1,5 +1,6 @@
 #include "Siege.h"
 #include "SiegeLoadout.h"
+#include "SiegeWeapons.h"
 
 static idCVar siegeClassJK3( "siegeclass", "none", CVAR_GAME | CVAR_USERINFO,
 							 "Requested Academy Siege class for the next spawn" );
@@ -53,6 +54,26 @@ static siegeLoadout_t SiegeLoadoutJK3MP( jkxMultiplayerPlayer &player ) {
 	player.spawnArgs.SetInt( "maxarmor", loadout.map->GetInt( loadout.key + "maxArmor" ) );
 	return loadout;
 }
+
+static void GrantSiegeWeapons( idDict &args, const siegeLoadout_t &loadout ) {
+	const siegeWeapons_t kit =
+		SiegeWeapons( loadout.map->GetInt( loadout.key + "weapons" ), loadout.map->GetBool( loadout.key + "extraAmmo" ),
+					  loadout.map->GetBool( loadout.key + "singleRocket" ) );
+	if ( kit.unsupported ) {
+		gameLocal.Warning( "Siege class %s has unsupported weapon bits 0x%x", args.GetString( "siege_class" ),
+						   kit.unsupported );
+	}
+	args.SetInt( "weapon_bits", kit.mask );
+	args.SetInt( "current_weapon", kit.slot );
+	args.SetInt( "ammo_blaster", kit.blaster );
+	args.SetInt( "ammo_powercell", kit.powercell );
+	args.SetInt( "ammo_metal_bolts", kit.metalBolts );
+	args.SetInt( "ammo_rocketlauncher", kit.rockets );
+	args.SetInt( "ammo_thermal", kit.thermal );
+	args.SetInt( "ammo_tripmine", kit.tripmine );
+	args.SetInt( "ammo_detpack", kit.detpack );
+	args.SetBool( "siege_double_ammo", kit.doubleAmmo );
+}
 } // namespace jkx
 
 void jkxMultiplayerPlayer::ClearSiegeClass( ) {
@@ -69,6 +90,7 @@ void jkxMultiplayerPlayer::ClearSiegeClass( ) {
 	predicted.sentry		  = false;
 	spawnArgs.SetBool( "binoculars_active", false );
 	spawnArgs.Delete( "siege_class" );
+	spawnArgs.Delete( "siege_double_ammo" );
 	spawnArgs.Delete( "siege_class_slot" );
 	spawnArgs.SetInt( "siege_class_index", -1 );
 	const idDict *definition =

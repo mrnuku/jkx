@@ -2035,3 +2035,7 @@ The mounted MP chair alternates barrels on a 100 ms server deadline. Damage star
 ### W8 campaign cannon contacts
 
 A launched charge contacting a shielded campaign cannon delegates to the projectile collision path before the stick decision. The shield reflects explosive as well as light missiles and skips the ordinary reflection count limit. DEMP2 still starts a shield flash but passes the bounce gate. The original mine, detpack, sentry and force-field decisions remain in force for other contacts. Check reflection versus attachment and bolt trail restart in the W9 batch. See [campaign machinery](jkx-world-source-inventory.md#w8-campaign-machinery).
+
+### W8 Siege weapon grants
+
+Raven d71d53e Add_Ammo leaves overcharged pools intact on second weapon pickup and still caps new additions at base. OpenJK b319c52f later doubles that addition cap. JKX follows the release here. ReserveKey allows spending the full doubled balance before any shot clamp. The Academy concussion trigger at e4f2461e4 is SP-only. The MP arsenal owner must add a selectable slot, predicted firing and recoil, then check the Desert Merc Assault Specialist. See [class fixture results](jkx-world-source-inventory.md#w8-siege-starting-weapons).
