@@ -27,7 +27,9 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		"{ classname info_camp targetname campAim }\n"
 		"{ classname target_location message Elevator count 9 origin \"105 200 300\" }\n"
 		"{ classname target_location targetname west message Courtyard origin \"-105 200 300\" }\n"
-		"{ classname target_location message @siege_dese_loc_1 }\n";
+		"{ classname target_location message @siege_dese_loc_1 }\n"
+		"{ classname waypoint origin \"4 5 6\" targetname start target last targetJump upper spawnflags 2 }\n"
+		"{ classname waypoint_small targetname last angle 170 }\n";
 	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
 	idList<unsigned char> bytes = fixture.Build( );
 	bspView_t			  bsp;
@@ -90,6 +92,12 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		Check( ( strstr( map, "#str_91150046" ) != NULL ) == ( mp && academy ) &&
 				   ( strstr( map, "@siege_dese_loc_1" ) != NULL ) == ( mp && !academy ),
 			   "team location language binding" );
+		const bool nodes = !mp || academy;
+		Check( ( strstr( map, "\"source_class\" \"waypoint\"" ) != NULL ) == nodes &&
+				   ( strstr( map, "\"source_class\" \"waypoint_small\"" ) != NULL ) == nodes &&
+				   ( strstr( map, "\"source_targetJump\" \"upper\"" ) != NULL ) == nodes &&
+				   ( strstr( map, "\"source_angles\" \"0 170 0\"" ) != NULL ) == nodes,
+			   "NPC edge or waypoint import crossed variant dispatch" );
 		const char *jump = strstr( map, "\"name\" \"q3_destination_8\"" );
 		Check( strstr( map, "\"classname\" \"world_push\"" ) && strstr( map, "\"classname\" \"target_push\"" ) &&
 				   strstr( map, "\"source_angles\" \"0 -1 0\"" ) && strstr( map, "\"wait\" \"-1\"" ) &&

@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../OutcastRandom.h"
 #include "Waypoints.h"
+#include "../movement/HullClearance.inl"
 
 namespace jk2 {
 namespace {
@@ -247,3 +248,76 @@ int NearestWaypoint( idActor &actor, int previous, int target ) {
 	return best;
 }
 }
+
+namespace jkx {
+static float WaypointGetRadius( idEntity &marker, gameVariant_t variant, const idVec3 &origin ) {
+	const float half = WaypointHalfWidth( variant, false );
+	// Step over low ledges when measuring lateral clearance.
+	const idBounds hull( idVec3( -half, -half, -24 + 18 ), idVec3( half, half, 40 ) );
+	float		   minimum = 1024.0f + 1.0f;
+	for ( int i = 0; i < 16; ++i ) {
+		const idVec3 end = origin + idAngles( 0, ( 360.0f / 16 ) * i, 0 ).ToForward( ) * minimum;
+		trace_t		 trace;
+		gameLocal.TraceBounds( &marker, trace, origin, end, hull, MASK_MONSTERSOLID & ~CONTENTS_BODY, &marker );
+		minimum = WaypointDistance( variant, minimum, trace.fraction );
+	}
+	return minimum;
+}
+
+void SpawnWaypoint( idEntity &marker, gameVariant_t variant, bool smallPoint ) {
+	// NAV_StoreWaypoint retains the graph name, not a live target for Use.
+	idDict	   &args = marker.spawnArgs;
+	const idStr name = args.GetString( "source_targetname" );
+	args.Delete( "source_targetname" );
+	if ( variant == gameVariant_t::JK2SP && jk2::Valid( 0 ) ) {
+		// Outcast skips raw points when the authored graph was loaded.
+		marker.PostEventMS( &EV_Remove, 0 );
+		return;
+	}
+	const int flags	 = args.GetInt( "spawnflags" );
+	idVec3	  origin = marker.GetPhysics( )->GetOrigin( );
+	origin.z		 = WaypointStartHeight( variant, smallPoint, flags, origin.z );
+	if ( !( flags & 1 ) ) {
+		const float half = WaypointHalfWidth( variant, smallPoint );
+		idBounds	hull( idVec3( -half, -half, 0 ), idVec3( half, half, 64 ) );
+		idVec3		feet = origin;
+		feet.z -= 24.0f;
+		if ( CheckInSolid( marker, feet, 24.0f, hull, MASK_DEADSOLID, true ) ) {
+			hull[ 1 ].z = 40.0f;
+			if ( CheckInSolid( marker, feet, 24.0f, hull, MASK_DEADSOLID, true ) ) {
+				gameLocal.Warning( "Waypoint %s at %s in solid", marker.GetName( ), origin.ToString( ) );
+				marker.PostEventMS( &EV_Remove, 0 );
+				return;
+			}
+		}
+		origin = feet;
+		origin.z += 24.0f;
+	}
+	const float distance = smallPoint ? 0.0f : WaypointGetRadius( marker, variant, origin );
+	if ( variant == gameVariant_t::JK3SP ) {
+		// NAV::SpawnedPoint checks a medium hull irrespective of point size.
+		const idBounds medium( idVec3( -20, -20, 0 ), idVec3( 20, 20, 60 ) );
+		trace_t		   hit;
+		if ( gameLocal.TraceBounds( &marker, hit, origin, origin + idVec3( 0, 0, 5 ), medium, MASK_MONSTERSOLID,
+									&marker ) ) {
+			gameLocal.Warning( "Nav point %s at %s in solid", marker.GetName( ), origin.ToString( ) );
+			marker.PostEventMS( &EV_Remove, 0 );
+			return;
+		}
+		const bool	 drop  = ( flags & 2 ) != 0;
+		const idVec3 floor = origin - idVec3( 0, 0, drop ? 150.0f : 90.0f );
+		gameLocal.TracePoint( &marker, hit, origin, floor, MASK_MONSTERSOLID & ~CONTENTS_BODY, &marker );
+		if ( drop ) {
+			origin = hit.endpos;
+			origin.z += 5.0f;
+		} else if ( hit.fraction == 1.0f ) {
+			args.SetBool( "waypoint_floating", true );
+		}
+	}
+	// Keep raw node data on the non-solid map marker. AAS reachabilities
+	// and MP bot routes are independent of these authored NPC nodes.
+	args.Set( "waypoint_name", name );
+	args.SetFloat( "waypoint_radius", WaypointRadius( variant, smallPoint, distance ) );
+	marker.SetOrigin( origin );
+}
+} // namespace jkx

@@ -1825,6 +1825,54 @@ static bool WriteTrainCorners( mapWriter_t &out, const entityView_t &entities ) 
 #include "Q3EmplacedMap.inl"
 #include "Q3VolumeMap.inl"
 
+static bool WriteNavigationKeys( mapWriter_t &out, const entityView_t &entities, int i ) {
+	float angles[ 3 ] = { };
+	if ( !SourceAngles( entities, i, angles ) || !WriteTargetString( out, entities, i, "spawnflags", "spawnflags" ) ||
+		 !WriteTargetString( out, entities, i, "classname", "source_class" ) ) {
+		return false;
+	}
+	out.VectorKey( "source_angles", angles );
+	return true;
+}
+
+// These are NPC graph inputs. Multiplayer bot routes come from a separate
+// file and do not replace the authored edges or their jump restrictions.
+static bool WriteNavigationPoints( mapWriter_t &out, const mapSettings_t &settings ) {
+	if ( settings.multiplayerArena && !settings.academyScene ) {
+		return true;
+	}
+	const entityView_t &entities = *settings.entities;
+	for ( int i = 1; i < entities.Count( ); ++i ) {
+		const entityString_t *type = entities.Find( i, "classname" );
+		if ( !type || ( !entities.Equal( *type, "waypoint" ) && !entities.Equal( *type, "waypoint_small" ) ) ) {
+			continue;
+		}
+		float origin[ 3 ] = { };
+		bool  found;
+		int	  flags;
+		if ( !entities.Vector( i, "origin", origin, found ) || !ShooterFlags( entities, i, flags ) ) {
+			return false;
+		}
+		out.Text( "{\n\"classname\" \"info_map_marker\"\n\"name\" \"q3_waypoint_" );
+		out.Integer( i );
+		out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0\"\n\"q3_source_entity\" \"" );
+		out.Integer( i );
+		out.Text( "\"\n" );
+		out.VectorKey( "origin", origin );
+		if ( !WriteNavigationKeys( out, entities, i ) ||
+			 !WriteTargetString( out, entities, i, "targetname", "source_targetname" ) ||
+			 !WriteTargetString( out, entities, i, "target", "source_target" ) ||
+			 !WriteTargetString( out, entities, i, "target2", "source_target2" ) ||
+			 !WriteTargetString( out, entities, i, "target3", "source_target3" ) ||
+			 !WriteTargetString( out, entities, i, "target4", "source_target4" ) ||
+			 !WriteTargetString( out, entities, i, "targetJump", "source_targetJump" ) ||
+			 ( !settings.multiplayerArena && !out.SkillExclusions( flags >> 8 ) ) || !out.Text( "}\n" ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 static bool WriteWorldTargets( const bspView_t &bsp, mapWriter_t &out, const mapSettings_t &settings,
 							   mapReport_t &report ) {
 	if ( !settings.entities ||
@@ -1833,9 +1881,10 @@ static bool WriteWorldTargets( const bspView_t &bsp, mapWriter_t &out, const map
 	}
 	const entityView_t &entities = *settings.entities;
 	idList<int>			markerUsers;
-	if ( !WriteTrainCorners( out, entities ) || !WriteShooters( out, settings, markerUsers ) ||
-		 !WriteVolumes( bsp, out, settings, report, markerUsers ) || !WritePanelTurrets( out, settings ) ||
-		 !WriteMapTurrets( out, settings ) || !WriteEmplacedGuns( out, settings ) ) {
+	if ( !WriteNavigationPoints( out, settings ) || !WriteTrainCorners( out, entities ) ||
+		 !WriteShooters( out, settings, markerUsers ) || !WriteVolumes( bsp, out, settings, report, markerUsers ) ||
+		 !WritePanelTurrets( out, settings ) || !WriteMapTurrets( out, settings ) ||
+		 !WriteEmplacedGuns( out, settings ) ) {
 		return false;
 	}
 	for ( int i = 1; i < entities.Count( ); ++i ) {
@@ -3367,6 +3416,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Scalar( runner.navGoalRadius );
 			out.Text( "\"\n\"navgoal_solid_ok\" \"" );
 			out.Text( runner.navGoalSolidOK ? "1\"\n" : "0\"\n" );
+			if ( settings.entities && runner.sourceEntity > 0 && runner.sourceEntity < settings.entities->Count( ) &&
+				 !WriteNavigationKeys( out, *settings.entities, runner.sourceEntity ) ) {
+				return false;
+			}
 			out.VectorKey( "origin", runner.origin );
 			out.Text( "}\n" );
 			continue;

@@ -10799,7 +10799,8 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			inert || animated || displaySaber || cinematicProp || entities.Equal( *type, "misc_model_static" );
 		const bool tag	  = entities.Equal( *type, "ref_tag" );
 		const bool exit	  = entities.Equal( *type, "target_level_change" );
-		const int  goal	  = NavGoalSize( entities, *type );
+		const int  goal =
+			multiplayer || entities.Equal( *type, "waypoint_navgoal" ) ? NavGoalSize( entities, *type ) : 0;
 		const bool rosh	  = entities.Equal( *type, "NPC_Rosh_Penin" );
 		const bool fx		  = entities.Equal( *type, "fx_runner" );
 		const bool activate	  = entities.Equal( *type, "target_activate" );
