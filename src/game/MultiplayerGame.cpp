@@ -9,6 +9,7 @@
 #include "Game_local.h"
 #include "jkx/hud/ClassicHud.h"
 #include "jkx/ai/Waypoints.h"
+#include "jkx/entity/Usable.h"
 #include "jkx/mp/hud/ClassicHud.h"
 #include "jkx/mp/Player.h"
 #include "jkx/mp/TeamLocation.h"
@@ -30971,6 +30972,7 @@ void idMultiplayerGame::ServerWriteInitialReliableMessages( const idMessageSende
 
 	gameState->SendInitialState( sender, clientNum );
 	jkxCinematicMusic::WriteInitialState( sender );
+	jkxUsable::WriteInitialState( sender, clientNum );
 
 	if ( sender.GetChannelType() != CHANNEL_DEST_RELIABLE_REPEATER ) {
 		SynchronizeMatchParticipant( clientNum );

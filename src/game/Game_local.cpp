@@ -13,6 +13,7 @@
 #include "jkx/ai/Waypoints.h"
 #include "jkx/entity/CinematicMusic.h"
 #include "jkx/entity/PortalSurface.h"
+#include "jkx/entity/TargetActions.h"
 #include "jkx/entity/Weather.h"
 #include "jkx/combat/Radius.h"
 #include "jkx/vehicle/Mount.h"
@@ -7839,7 +7840,7 @@ void idGameLocal::UnregisterEntity( idEntity *ent ) {
 	}
 
 	if ( ( ent->entityNumber != ENTITYNUM_NONE || ent == entities[ ENTITYNUM_NONE ] ) && ( entities[ ent->entityNumber ] == ent ) ) {
-		if ( GameState( ) == GAMESTATE_ACTIVE && CampaignTitle( ) != jkx::TITLE_UNSET ) {
+		if ( GameState( ) == GAMESTATE_ACTIVE && jkx::TargetScriptAuthority( GameVariant( ), isClient ) ) {
 			idThread::FreeActorCallbacks( ent );
 		}
 		ent->spawnNode.Remove();

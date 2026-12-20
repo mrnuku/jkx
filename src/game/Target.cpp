@@ -9,6 +9,7 @@ Invisible entities that affect other entities or the world when activated.
 
 #include "Game_local.h"
 #include "jkx/entity/HallTrailPulse.h"
+#include "jkx/entity/TargetActions.h"
 #include "jkx/jk3sp/script/Campaign.h"
 #include "../framework/GameDirPolicy.h"
 #include "Projectile.h"
@@ -28,6 +29,10 @@ END_CLASS
 const idEventDef EV_SetUseScript( "jkxSetUseScript", "f", 'f' );
 
 const function_t *FindTargetScript( const char *name, const idEntity &target ) {
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
+		 ( gameLocal.isClient || target.GetGameTitle( ) != jkx::GAME_JK3 ) ) {
+		return NULL;
+	}
 	const function_t *function = gameLocal.program.FindFunction( name );
 	if ( function == NULL || function->eventdef != NULL || function->type->ReturnType( ) != &type_void ||
 		 function->type->NumParameters( ) != 1 || function->type->GetParmType( 0 ) != &type_entity ) {
@@ -44,12 +49,13 @@ idThread *RunTargetScript( const function_t *function, idEntity *owner, const ch
 	thread->PushEntity( owner );
 	thread->CallFunction( function, false );
 	const bool actor = owner != NULL && owner->IsType( idAI::Type );
-	const bool campaign = gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET;
-	if ( owner != NULL && ( actor || campaign ) ) {
-		// Both SP sequencers give Run the current sequence as its return path.
+	const bool sequence = jkx::TargetScriptAuthority( gameLocal.GameVariant( ), gameLocal.isClient );
+	if ( owner != NULL && ( actor || sequence ) ) {
+		// CSequencer::Run recalls outstanding tasks and uses the interrupted
+		// sequence as its return path in both campaigns and Academy MP.
 		// A second use interrupts the receiver, even when a different runner
 		// started the first callback on the same activator.
-		thread->SetActorOwner( gameLocal.GetSpawnId( owner ), campaign );
+		thread->SetActorOwner( gameLocal.GetSpawnId( owner ), sequence );
 	}
 	if ( actor ) {
 		const bool	patrol = target.IsType( jkxCinematicSpawner::Type ) && target.spawnArgs.GetBool( "combat_spawn" ) &&

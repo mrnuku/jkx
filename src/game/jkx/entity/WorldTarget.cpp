@@ -87,8 +87,12 @@ void jkxWorldTarget::Schedule( int deadline, idEntity *activator ) {
 	}
 }
 
-bool jkxWorldTarget::UseBehavior( ) {
-	if ( gameLocal.isMultiplayer ) {
+bool jkxWorldTarget::UseBehavior( bool *started ) {
+	if ( started ) {
+		*started = false;
+	}
+	if ( gameLocal.isMultiplayer &&
+		 ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP || GetGameTitle( ) != jkx::GAME_JK3 ) ) {
 		return true;
 	}
 	const idStr callback = spawnArgs.GetString( "function" );
@@ -99,6 +103,9 @@ bool jkxWorldTarget::UseBehavior( ) {
 	const function_t	 *function = FindTargetScript( callback, *this );
 	if ( function ) {
 		RunTargetScript( function, this, callback, *this );
+		if ( started ) {
+			*started = true;
+		}
 	}
 	return self.GetEntity( ) != NULL;
 }
@@ -169,11 +176,17 @@ void jkxWorldTarget::UseCounter( idEntity *activator, int flags ) {
 }
 
 void jkxWorldTarget::FireRelay( idEntity *activator, int flags ) {
-	if ( !UseBehavior( ) ) {
+	bool started;
+	if ( !UseBehavior( &started ) ) {
 		return;
 	}
 	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && spawnArgs.GetFloat( "wait" ) == -1 ) {
-		PostEventMS( &EV_Remove, jkx::TARGET_FRAME_TIME );
+		// A one-shot relay must survive as the script owner across waits.
+		if ( started ) {
+			spawnArgs.SetBool( "use_disabled", true );
+		} else {
+			PostEventMS( &EV_Remove, jkx::TARGET_FRAME_TIME );
+		}
 	}
 	if ( flags & 4 ) {
 		FireRandom( activator, false );

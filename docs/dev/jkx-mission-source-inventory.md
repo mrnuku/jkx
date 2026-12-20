@@ -2891,3 +2891,7 @@ FormatActorSet converts TEAM_FREE, TEAM_PLAYER and TEAM_ENEMY for both SP dialec
 ### W8 dynamic music ownership
 
 Both SP script dialects already pass DM_BOSS to the active controller. It now resolves the optional cue from the selected profile, retaining ordinary transition timing when the cue is absent. See [boss score priority and checks](jkx-world-source-inventory.md#w8-boss-score-priority).
+
+### W8 Academy arena receiver tasks
+
+Only the Academy MP server compiles a map script marked by arena_script. It skips campaign main and progression. The receiver owns its use thread, including waits and interrupted callbacks, until entity removal. This follows the return sequence in Raven d71d53e8 codemp/icarus/sequencer.cpp 308–324. See [world authority and pending network checks](jkx-world-source-inventory.md#w8-arena-use-authority). Standalone script runners with count, delay and activator ownership remain separate.

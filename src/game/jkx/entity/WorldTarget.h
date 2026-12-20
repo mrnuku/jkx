@@ -11,7 +11,7 @@ private:
 	void Event_Activate( idEntity *activator );
 	void Event_Fire( idEntity *activator );
 	void Schedule( int deadline, idEntity *activator );
-	bool UseBehavior( );
+	bool UseBehavior( bool *started = NULL );
 	void UseAction( const char *type, idEntity *activator );
 	void UseCounter( idEntity *activator, int flags );
 	void ChangeParms( idEntity &activator, bool spawning );

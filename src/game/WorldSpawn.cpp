@@ -52,8 +52,15 @@ void idWorldspawn::Spawn( void ) {
 		PostEventMS( &EV_StartMapScore, 0 );
 		StartStorms( );
 	}
-	// Converted campaign scripts have no network entry point.
 	if ( gameLocal.isMultiplayer && gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+		// Only the authoritative arena needs BSET_USE callbacks. A map
+		// script shared with a campaign must never start its main thread here.
+		if ( !gameLocal.isClient && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
+			 spawnArgs.GetBool( "arena_script" ) ) {
+			scriptname = gameLocal.GetMapName( );
+			scriptname.SetFileExtension( ".script" );
+			gameLocal.program.CompileFile( scriptname );
+		}
 		jkxCinematicMusic::StartLevelMusic( );
 		return;
 	}

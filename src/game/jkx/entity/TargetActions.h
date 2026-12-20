@@ -3,6 +3,13 @@
 #include "../GameVariant.h"
 
 namespace jkx {
+// Campaign ICARUS and Academy arena scripts bind each sequence to the
+// receiving entity. Network clients only see the resulting world state.
+constexpr bool TargetScriptAuthority( gameVariant_t variant, bool client ) {
+	return variant == gameVariant_t::JK2SP || variant == gameVariant_t::JK3SP ||
+		   ( variant == gameVariant_t::JK3MP && !client );
+}
+
 enum class movementTarget_t {
 	NONE,
 	WORLD,

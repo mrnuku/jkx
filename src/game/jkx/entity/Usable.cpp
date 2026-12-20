@@ -19,6 +19,24 @@ static bool IsWall( const idEntity &brush, gameVariant_t variant ) {
 	return WallRegistered( variant ) && !idStr::Icmp( brush.spawnArgs.GetString( "source_classname" ), "func_wall" );
 }
 
+void SetUsableVisibleJK3MP( idEntity &brush, bool visible ) {
+	if ( !gameLocal.isServer || visible != brush.IsHidden( ) ||
+		 GameVariant( brush.GetGameTitle( ), gameLocal.isMultiplayer ) != gameVariant_t::JK3MP ) {
+		return;
+	}
+	// Q3_SetFuncUsableVisible swaps overlapping animated surfaces without
+	// running func_usable_use. Showing a START_OFF brush must not create
+	// collision on the client when it receives the ordinary visible bit.
+	if ( visible ) {
+		brush.idEntity::Show( );
+		if ( brush.IsType( jkxUsable::Type ) && brush.GetPhysics( )->GetContents( ) == 0 ) {
+			static_cast<jkxUsable &>( brush ).SetClipOverride( true );
+		}
+	} else {
+		brush.idEntity::Hide( );
+	}
+}
+
 bool IsRemovableUsable( const idEntity &brush ) {
 	return IsUsableBrush( brush ) &&
 		   RemovableUsable( GameVariant( brush.GetGameTitle( ), gameLocal.isMultiplayer ),
@@ -59,6 +77,9 @@ void SpawnUsable( idEntity &brush ) {
 	if ( usable ) {
 		brush.health		= brush.spawnArgs.GetInt( "health" );
 		brush.fl.takedamage = brush.health > 0;
+		if ( variant == gameVariant_t::JK3MP ) {
+			brush.spawnArgs.SetInt( "count", ( flags & 1 ) ? 0 : 1 );
+		}
 		if ( flags & 1 ) {
 			brush.Hide( );
 		}
@@ -193,6 +214,10 @@ static void WaitReturnSolid( idEntity &brush, idEntity *activator ) {
 	}
 	brush.spawnArgs.SetBool( "waiting_solid", false );
 	brush.Show( );
+	if ( GameVariant( brush.GetGameTitle( ), gameLocal.isMultiplayer ) == gameVariant_t::JK3MP ) {
+		// InitMover rebuilds svFlags from scratch on a successful return.
+		SetBrushUse( brush, UsableByPlayer( gameVariant_t::JK3MP, true, flags, false ) );
+	}
 	// InitMover reapplies the authored inactive bit on solid return.
 	if ( flags & 128 ) {
 		brush.SetInactive( true );
@@ -224,7 +249,7 @@ void UsableThink( idEntity &brush, idEntity *activator ) {
 
 static void UseGo( idEntity &brush, idEntity *activator, gameVariant_t variant, bool usable ) {
 	const bool wall = IsWall( brush, variant );
-	if ( !gameLocal.isMultiplayer || wall ) {
+	if ( variant != gameVariant_t::JK2MP ) {
 		const char *callback =
 			brush.spawnArgs.GetString( "function", brush.spawnArgs.GetString( "mover_use_function" ) );
 		if ( callback[ 0 ] ) {
@@ -268,7 +293,11 @@ static void UseGo( idEntity &brush, idEntity *activator, gameVariant_t variant, 
 				brush.PostEventMS( &EV_UsableThink, Max( wait, 1 ), static_cast<idEntity *>( NULL ) );
 			}
 		}
-	} else if ( brush.IsHidden( ) && !brush.spawnArgs.GetBool( "waiting_solid" ) ) {
+	} else if ( UsableReturnsSolid( variant, brush.spawnArgs.GetInt( "count" ), brush.IsHidden( ),
+									brush.spawnArgs.GetBool( "waiting_solid" ) ) ) {
+		if ( variant == gameVariant_t::JK3MP ) {
+			brush.spawnArgs.SetInt( "count", 1 );
+		}
 		// Academy's pain target can fire while BLOCKCHECK is still waiting
 		// for room. Retain the initiator from use, not the last damage source.
 		if ( !gameLocal.isMultiplayer ) {
@@ -280,6 +309,9 @@ static void UseGo( idEntity &brush, idEntity *activator, gameVariant_t variant, 
 		brush.spawnArgs.SetBool( "waiting_solid", false );
 		AdjustUsablePortal( brush, true );
 		brush.Hide( );
+		if ( variant == gameVariant_t::JK3MP ) {
+			brush.spawnArgs.SetInt( "count", 0 );
+		}
 		FireBrushTarget( brush, "source_target", activator );
 	}
 }
@@ -367,6 +399,9 @@ void jkxUsable::Restore( idRestoreGame *savefile ) {
 
 void jkxUsable::Hide( ) {
 	idStaticEntity::Hide( );
+	if ( gameLocal.isServer && clipOverride ) {
+		SetClipOverride( false );
+	}
 	SetBlocked( false );
 }
 
@@ -377,7 +412,80 @@ void jkxUsable::Show( ) {
 		GetPhysics( )->SetContents( variant == jkx::gameVariant_t::JK3SP ? spawnArgs.GetInt( "wall_contents" )
 																		 : CONTENTS_SOLID );
 	}
+	if ( clipOverride ) {
+		if ( gameLocal.isServer ) {
+			SetClipOverride( false );
+		} else if ( gameLocal.isClient ) {
+			// A reliable override can precede the snapshot that reveals us.
+			GetPhysics( )->SetContents( 0 );
+		}
+	}
 	SetBlocked( GetPhysics( )->GetContents( ) != 0 );
+}
+
+void jkxUsable::SetClipOverride( bool absent ) {
+	if ( clipOverride == absent ) {
+		return;
+	}
+	clipOverride = absent;
+	byte	 buffer[ 1 ];
+	idBitMsg msg;
+	msg.Init( buffer, sizeof( buffer ) );
+	msg.BeginWriting( );
+	msg.WriteByte( absent ? 1 : 0 );
+	ServerSendInstanceEvent( EVENT_CLIP_OVERRIDE, &msg, false, -1 );
+}
+
+bool jkxUsable::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event != EVENT_CLIP_OVERRIDE ) {
+		return idStaticEntity::ClientReceiveEvent( event, time, msg );
+	}
+	if ( !gameLocal.isClient ||
+		 jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::gameVariant_t::JK3MP ||
+		 msg.GetRemainingReadBits( ) != 8 ) {
+		return false;
+	}
+	const int absent = msg.ReadByte( );
+	if ( absent != 0 && absent != 1 ) {
+		return false;
+	}
+	clipOverride = absent != 0;
+	if ( clipOverride ) {
+		GetPhysics( )->SetContents( 0 );
+	} else if ( !IsHidden( ) ) {
+		// A physical return while already visible changes no snapshot
+		// bits. Reapply the normal class-specific mask in that case.
+		Show( );
+	}
+	return true;
+}
+
+void jkxUsable::WriteInitialState( const idMessageSender &sender, int clientNum ) {
+	if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP ) {
+		return;
+	}
+	const idEntity *client = clientNum >= 0 && clientNum < MAX_CLIENTS ? gameLocal.entities[ clientNum ] : NULL;
+	if ( !client && sender.GetChannelType( ) != CHANNEL_DEST_RELIABLE_REPEATER ) {
+		return;
+	}
+	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent; ent = ent->spawnNode.Next( ) ) {
+		if ( !ent->IsType( jkxUsable::Type ) || !static_cast<jkxUsable *>( ent )->clipOverride ||
+			 ( client && client->GetInstance( ) != ent->GetInstance( ) ) ) {
+			continue;
+		}
+		byte	 buffer[ 32 ];
+		idBitMsg msg;
+		msg.Init( buffer, sizeof( buffer ) );
+		msg.BeginWriting( );
+		msg.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
+		msg.WriteBits( gameLocal.GetSpawnId( ent ), 32 );
+		msg.WriteByte( EVENT_CLIP_OVERRIDE );
+		msg.WriteLong( gameLocal.time );
+		msg.WriteBits( 1, idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
+		msg.WriteByteAlign( );
+		msg.WriteByte( 1 );
+		sender.Send( msg );
+	}
 }
 
 void jkxUsable::Event_Activate( idEntity *activator ) {

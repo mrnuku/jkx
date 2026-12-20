@@ -3405,6 +3405,20 @@ static_assert( jkx::TargetGiveVisible( false, true, true ) );
 static_assert( !jkx::TargetGiveVisible( true, true, false ) );
 static_assert( !jkx::TargetGiveVisible( true, false, true ) );
 static_assert( jkx::TargetGiveVisible( true, false, false ) );
+static_assert( jkx::TargetScriptAuthority( jkx::gameVariant_t::JK2SP, false ) );
+static_assert( jkx::TargetScriptAuthority( jkx::gameVariant_t::JK3SP, false ) );
+static_assert( !jkx::TargetScriptAuthority( jkx::gameVariant_t::NONE, false ) );
+static_assert( !jkx::TargetScriptAuthority( jkx::gameVariant_t::JK2MP, false ) );
+static_assert( !jkx::TargetScriptAuthority( jkx::gameVariant_t::JK3MP, true ) );
+static_assert( jkx::TargetScriptAuthority( jkx::gameVariant_t::JK3MP, false ) );
+static_assert( jkx::UsableReturnsSolid( jkx::gameVariant_t::JK3MP, 0, false, false ) );
+static_assert( !jkx::UsableReturnsSolid( jkx::gameVariant_t::JK3MP, 1, true, false ) );
+static_assert( !jkx::UsableReturnsSolid( jkx::gameVariant_t::JK3SP, 0, true, true ) );
+static_assert( jkx::UsableReturnsSolid( jkx::gameVariant_t::JK2SP, 1, true, false ) );
+static_assert( jkx::CanUseBrushMP( true, true, false ) );
+static_assert( !jkx::CanUseBrushMP( true, false, true ) );
+static_assert( !jkx::CanUseBrushMP( false, true, false ) );
+
 // The same low bits select opposing teams in Outcast and block or
 // admit NPCs regardless of allegiance in Academy.
 static_assert( !jkx::TargetGiveNPCSP( jkx::GAME_JK2, 0, true, false, false ) );
