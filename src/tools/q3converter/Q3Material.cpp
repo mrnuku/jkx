@@ -1692,9 +1692,9 @@ bool PlanImplicitMaterial( const char *image, const materialSettings_t &settings
 	return true;
 }
 
-bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, const char *nativeName,
-					const char *const *resolvedImages, int resolvedCount, idFile &file,
-					const materialSettings_t &settings, materialDiagnostic_t &diagnostic ) {
+static bool WriteMaterialDeclaration( const shaderView_t &source, const materialPlan_t &plan, const char *nativeName,
+									  const char *const *resolvedImages, int resolvedCount, idFile &file,
+									  const materialSettings_t &settings, materialDiagnostic_t &diagnostic ) {
 	diagnostic = materialDiagnostic_t( );
 	char checked[ 512 ];
 	const int imageCount = plan.sourceSky ? 6 : MaterialImageCount( plan );
@@ -2340,6 +2340,36 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	}
 	out.Text( "}\n" );
 	return diagnostic.error == MATERIAL_OK;
+}
+
+bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, const char *nativeName,
+					const char *const *resolvedImages, int resolvedCount, idFile &file,
+					const materialSettings_t &settings, materialDiagnostic_t &diagnostic ) {
+	if ( !WriteMaterialDeclaration( source, plan, nativeName, resolvedImages, resolvedCount, file, settings,
+									diagnostic ) ) {
+		return false;
+	}
+	if ( !plan.sourcePortal || !settings.remotePortal ) {
+		return true;
+	}
+	// A cycling surface can become a mirror on any link. Share the authored
+	// overlay images and account for both declarations against one budget.
+	materialSettings_t mirror = settings;
+	mirror.remotePortal		  = false;
+	mirror.outputLimit -= diagnostic.bytesWritten;
+	mirror.limits.maximumReferences -= diagnostic.references;
+	const uint64_t bytes	  = diagnostic.bytesWritten;
+	const uint64_t references = diagnostic.references;
+	char		   name[ 512 ];
+	if ( strlen( nativeName ) + sizeof( "_mirror" ) > sizeof( name ) ) {
+		return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
+	}
+	idStr::snPrintf( name, sizeof( name ), "%s_mirror", nativeName );
+	const bool written =
+		WriteMaterialDeclaration( source, plan, name, resolvedImages, resolvedCount, file, mirror, diagnostic );
+	diagnostic.bytesWritten += bytes;
+	diagnostic.references += references;
+	return written;
 }
 
 const char *SourceSkyFaceName( int index ) {

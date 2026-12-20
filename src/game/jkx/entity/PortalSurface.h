@@ -21,6 +21,7 @@ private:
 	void Event_LocateCamera( );
 	void Event_Activate( idEntity *activator );
 	void SetLinked( bool active );
+	bool IsPortalMirror( ) const;
 
 	idLinkList<jkxPortalSurface> link;
 	idEntityPtr<idEntity>		 owner;

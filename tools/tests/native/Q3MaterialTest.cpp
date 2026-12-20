@@ -60,12 +60,42 @@ static void PortalMaterialFixture( ) {
 		settings.boundWorldMirror = true;
 		Check( WriteMaterial( source, plan, "textures/test/window", images, 1, file, settings, diagnostic ),
 			   "bound portal export failed" );
+		const uint64_t size = file.bytes.Num( );
+		Check( size && diagnostic.bytesWritten == size, "portal byte count lost a declaration" );
+		if ( !size ) {
+			continue;
+		}
 		file.bytes.Append( 0 );
 		const char *result = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
-		const char *view = strstr( result, remote ? "remoteRenderMap 512 512\nscreen\n" : "mirrorRenderMap 512 512\n" );
-		const char *overlay = strstr( result, "\nmap \"textures/test/overlay.tga\"" );
-		Check( view && overlay && view < overlay && !strstr( result, remote ? "mirrorRenderMap" : "remoteRenderMap" ),
-			   "portal projection or overlay ordering changed" );
+		const char *primary	 = strstr( result, "textures/test/window\n{\n" );
+		const char *fallback = strstr( result, "textures/test/window_mirror\n{\n" );
+		const char *view	 = strstr( result, "remoteRenderMap 512 512\nscreen\n" );
+		const char *mirror	 = strstr( result, "mirrorRenderMap 512 512\n" );
+		const char *image	 = "\nmap \"textures/test/overlay.tga\"";
+		const char *overlay	 = strstr( result, image );
+		const char *second	 = overlay ? strstr( overlay + 1, image ) : NULL;
+		if ( !remote ) {
+			Check( primary && mirror && overlay && primary < mirror && mirror < overlay && !fallback && !second &&
+					   !strstr( result, "remoteRenderMap" ) && !strstr( mirror + 1, "mirrorRenderMap" ),
+				   "ordinary mirror did not remain a single native reflection with its overlay" );
+			continue;
+		}
+		Check( primary && view && overlay && fallback && mirror && second && primary < view && view < overlay &&
+				   overlay < fallback && fallback < mirror && mirror < second && !strstr( second + 1, image ) &&
+				   !strstr( view + 1, "remoteRenderMap" ) && !strstr( mirror + 1, "mirrorRenderMap" ),
+			   "remote portal and coincident mirror must each draw their view before the same overlay" );
+		materialFile_t exact;
+		settings.outputLimit = size;
+		Check( WriteMaterial( source, plan, "textures/test/window", images, 1, exact, settings, diagnostic ) &&
+				   diagnostic.bytesWritten == size && exact.bytes.Num( ) == file.bytes.Num( ) - 1 &&
+				   !memcmp( exact.bytes.Ptr( ), result, size ),
+			   "combined portal declarations did not fit their exact output budget" );
+		materialFile_t limited;
+		settings.outputLimit = size - 1;
+		Check( !WriteMaterial( source, plan, "textures/test/window", images, 1, limited, settings, diagnostic ) &&
+				   diagnostic.error == MATERIAL_OUTPUT_LIMIT && diagnostic.bytesWritten <= settings.outputLimit &&
+				   uint64_t( limited.bytes.Num( ) ) <= settings.outputLimit,
+			   "mirror fallback escaped the shared portal output budget" );
 	}
 }
 

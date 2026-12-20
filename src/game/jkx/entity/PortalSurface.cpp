@@ -75,7 +75,7 @@ void jkxPortalSurface::Event_Activate( idEntity *activator ) {
 }
 
 bool jkxPortalSurface::GetPortalOrigin( idVec3 &origin ) const {
-	if ( !linked || IsHidden( ) ) {
+	if ( !linked || IsHidden( ) || IsPortalMirror( ) ) {
 		return false;
 	}
 	origin = camera.origin;
@@ -134,9 +134,24 @@ renderView_t *jkxPortalSurface::GetRenderView( ) {
 	return remote;
 }
 
+bool jkxPortalSurface::IsPortalMirror( ) const {
+	// R_GetPortalOrientations tests the two marker origins exactly before
+	// projecting the surface marker onto the plane.
+	const idVec3 delta = camera.origin - GetPhysics( )->GetOrigin( );
+	return jkx::PortalIsMirror( delta.x, delta.y, delta.z );
+}
+
 void jkxPortalSurface::Present( ) {
 	if ( linked && !IsHidden( ) && gameLocal.isNewFrame ) {
-		renderEntity.remoteRenderView = GetRenderView( );
+		if ( IsPortalMirror( ) ) {
+			if ( !renderEntity.customShader ) {
+				renderEntity.customShader = declManager->FindMaterial( spawnArgs.GetString( "mtr_portal_mirror" ) );
+			}
+			renderEntity.remoteRenderView = NULL;
+		} else {
+			renderEntity.customShader	  = NULL;
+			renderEntity.remoteRenderView = GetRenderView( );
+		}
 		BecomeActive( TH_UPDATEVISUALS );
 	}
 	idEntity::Present( );

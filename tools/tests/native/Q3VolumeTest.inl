@@ -415,6 +415,7 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		settings.campaignModelStem = "fixture";
 		idList<mapPortal_t> portals;
 		mapPortal_t			remote;
+		remote.shader	   = 17;
 		remote.entity	   = entities.Count( ) - 4;
 		remote.normal[ 1 ] = 1;
 		remote.distance	   = 4;
@@ -591,6 +592,8 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		Check( surface && SwitchKey( surface, "\"source_target\" \"tunnel\"" ) &&
 				   SwitchKey( surface, "\"wait\" \"3\"" ) &&
 				   SwitchKey( surface, academy ? "models/jk3/fixture_portal_" : "models/jk2/fixture_portal_" ) &&
+				   SwitchKey( surface, academy ? "textures/jk3/fixture_m17/material_mirror"
+											   : "textures/jk2/fixture_m17/material_mirror" ) &&
 				   !strstr( surface + 1, "\"classname\" \"portal_surface\"" ),
 			   "targeted portal needs a dedicated model, mirror must remain on world" );
 		const char *spot	   = strstr( map, "\"classname\" \"spotlight\"" );
