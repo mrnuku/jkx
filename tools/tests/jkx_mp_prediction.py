@@ -84,8 +84,34 @@ def check_stores(log, path):
         print(record.parents[2].name, shots, drains, release)
 
 
+def check_fallers(authority, local, first_use):
+    starts = re.findall(r"JKX_FALLER source=(\d+) named=([01]) child=(\d+) time=(\d+)", authority)
+    timed = [int(t) for _, named, _, t in starts if named == "0" and int(t) >= first_use]
+    named_children = [(child, int(t)) for _, named, child, t in starts if named == "1"]
+    if len(named_children) != 1 or named_children[0][1] != first_use:
+        raise RuntimeError(f"Incorrect target-only faller {named_children} at {first_use}")
+    if len(timed) < 2 or any(not 1600 <= b - a <= 1850 + 16 for a, b in zip(timed, timed[1:])):
+        raise RuntimeError(f"Incorrect timed faller intervals {timed}")
+    child, start = named_children[0]
+    color = re.search(rf"JKX_FALLER spawn={child} time={start} tint=(\d+,\d+,\d+)", authority)
+    if (not color or any(not 1 <= int(v) <= 255 for v in color[1].split(","))
+            or f"JKX_FALLER visual={child} rag=1 tint={color[1]}" not in local
+            or re.search(r"JKX_FALLER (spawn|source|impact|expire)=", local)):
+        raise RuntimeError(f"Faller {child} did not receive the authority tint and a client-only pose")
+    instance = authority[color.end():].split(f"JKX_FALLER spawn={child} ", 1)[0]
+    impacts = re.findall(rf"JKX_FALLER impact={child} time=(\d+) end=(\d+) pain=(\d+)", instance)
+    deadlines = [(int(t), int(end), int(pain)) for t, end, pain in impacts if int(t) >= start]
+    if (not deadlines or any(end - t != 3000 or pain not in (25, 50, 75) for t, end, pain in deadlines)
+            or any(b[0] - a[0] <= 200 for a, b in zip(deadlines, deadlines[1:]))):
+        raise RuntimeError(f"Incorrect impact or debounce for faller {child} {deadlines}")
+    expiry = re.search(rf"JKX_FALLER expire={child} time=(\d+) end={deadlines[-1][1]}\b", instance)
+    if not expiry or not 0 < int(expiry[1]) - deadlines[-1][1] <= 32:
+        raise RuntimeError(f"Faller {child} missed terminal deadline {deadlines[-1]}")
+    print("Academy fallers", timed, named_children, deadlines)
+
+
 def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars=False, sentry=False, rifle=False, stores=False,
-          use_brush=False):
+          use_brush=False, fallers=False):
     entities = re.split(r'(?m)(?=^\{\n"classname" )', source)
     header = entities.pop(0)
     world, = [e for e in entities if e.startswith('{\n"classname" "worldspawn"')]
@@ -120,6 +146,13 @@ def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars
                    '"arena_item" "item_shield_lrg_instant"\n"count" "1"\n"model" "models/map_objects/mp/psd.lwo"\n'
                    '"triggerFirst" "1"\n"start_off" "1"\n"spawnflags" "1"\n'
                    f'"origin" "{x+96:g} {y:g} {z+32:g}"\n' + '}\n')
+    if fallers:
+        result += ('{\n"classname" "world_target"\n"name" "panel_drop"\n"source_classname" "target_relay"\n'
+                   '"source_targetname" "panel_use"\n"source_target" "drop_once"\n"wait" "-1"\n}\n'
+                   '{\n"classname" "misc_faller"\n"name" "named_faller"\n"source_targetname" "drop_once"\n'
+                   f'"origin" "{x+320:g} {y:g} {z+280:g}"\n' + '}\n'
+                   '{\n"classname" "misc_faller"\n"name" "timed_faller"\n"interval" "1600"\n"fudgefactor" "250"\n'
+                   f'"origin" "{x+320:g} {y+180:g} {z+280:g}"\n' + '}\n')
     # Face both other corners regardless of the native spawn draw.
     starts = [(0, -48, 120), (0, 48, 240), (-80, 0, 0)] if fanout else [(0, -48, 90), (0, 48, 270)]
     if sentry:
@@ -2587,6 +2620,8 @@ def run(args):
                 arena_name = "jk3/pit_mp_bacta" if args.bacta else "jk3/pit_mp_contact"
         if args.use_brush:
             arena_name = "jk3/pit_mp_use" if args.academy_contact else "jk2/pit_mp_use"
+        if args.fallers:
+            arena_name = "jk3/pit_mp_fallers"
         if args.hud_arena:
             if not args.hud or args.compile or arena_name != MAP or not re.fullmatch(r"(?:jk[23]/)?[a-z0-9_]+", args.hud_arena):
                 raise ValueError("A staged arena requires --hud without compilation or fixture geometry")
@@ -2604,7 +2639,7 @@ def run(args):
             directory = RUNTIME / "jkx/maps/jk2"
             fixture = arena((directory / "pit.map").read_text(), walls, rear, three_spawns, args.bacta or args.binoculars == "selector",
                             args.binoculars in ("pickup", "selector"), args.sentry, args.academy_pickup, args.academy_stores,
-                            args.use_brush)
+                            args.use_brush, args.fallers)
             if args.academy_contact or args.academy_pickup or args.academy_stores:
                 directory = RUNTIME / "jkx/maps/jk3"
                 directory.mkdir(exist_ok=True)
@@ -2918,7 +2953,8 @@ def run(args):
                 (game / "actions.cfg").write_text(
                     "waitMsec 2000\necho PREDICT_START\nwaitMsec 600\n"
                     'set in_movementProbe _use\nwaitMsec 496\nset in_movementProbe ""\nwaitMsec 400\n'
-                    'set in_movementProbe _use\nwaitMsec 288\nset in_movementProbe ""\nwaitMsec 600\necho PREDICT_END\n')
+                    'set in_movementProbe _use\nwaitMsec 288\nset in_movementProbe ""\n'
+                    f'waitMsec {6000 if args.fallers else 600}\necho PREDICT_END\n')
             if args.landing:
                 # A shallow hop and a clear descent without directional flips,
                 # using the stock pistol to observe an independent torso.
@@ -4165,6 +4201,8 @@ def run(args):
             valid = [int(value) for value in re.findall(r"JKX_USE slot=0 time=\d+ target=\d+ valid=([01])", authority)]
             if valid != [int(args.use_brush)] * 8:
                 raise RuntimeError(f"Incorrect acceptance for use brush={args.use_brush}: {valid}")
+            if args.fallers:
+                check_fallers(authority, path.read_text(errors="replace"), times[0])
             if args.use_brush:
                 grants = [int(value) for value in re.findall(
                     r"JKX_PICKUP slot=0 item=item_shield_lrg_instant .*? time=(\d+)", authority)]
@@ -5083,6 +5121,7 @@ if __name__ == "__main__":
     scenario.add_argument("--roll", action="store_true", help="Check predicted running roll and remote playback in Pit")
     scenario.add_argument("--use-repeat", action="store_true", help="Check repeated use and release on a Pit server")
     parser.add_argument("--use-brush", action="store_true", help="Aim --use-repeat at a repeatable solid panel")
+    parser.add_argument("--fallers", action="store_true", help="Add timed and panel-activated Academy fallers")
     scenario.add_argument("--landing", action="store_true", help="Check shallow and ordinary landing channels in Pit")
     scenario.add_argument("--flips", action="store_true")
     scenario.add_argument("--expiry", type=int, choices=(1, 2, 3))
@@ -5239,6 +5278,8 @@ if __name__ == "__main__":
         args.academy_contact = True
     if args.roll and (args.hud or args.latency or args.jitter or args.drop or args.academy_spawn):
         parser.error("--roll requires an unimpaired Pit arena without HUD capture")
+    if args.fallers and not (args.use_brush and args.academy_contact):
+        parser.error("--fallers requires --academy-contact --use-repeat --use-brush")
     if args.use_brush and not args.use_repeat:
         parser.error("--use-brush requires --use-repeat")
     if args.use_repeat and (args.clients != 1 or args.hud or args.latency or args.jitter or args.drop or args.academy_spawn):

@@ -2950,6 +2950,40 @@ static bool ReadPlacedModel( const entityView_t &entities, int index, bool scene
 	return true;
 }
 
+static bool ReadThrownModel( const entityView_t &entities, int i, bool academy, mapScriptRunner_t &runner ) {
+	// SP_misc_model_breakable replaces target4 with throwtarget only for gravity models.
+	bool  found;
+	float flags = 0;
+	if ( !entities.Scalar( i, "gravity", runner.throwGravity, found ) ||
+		 ( academy && !RunnerText( entities, i, runner.throwGravity ? "throwtarget" : "target4", runner.throwTarget,
+								   sizeof( runner.throwTarget ) ) ) ||
+		 !entities.Scalar( i, "spawnflags", flags, found ) || flags < 0 || flags > 65535 || flags != int( flags ) ||
+		 !entities.Scalar( i, "mass", runner.throwMass, found ) ||
+		 !entities.Scalar( i, "health", runner.throwHealth, found ) || idMath::Fabs( runner.throwHealth ) > 1000000 ||
+		 !RunnerText( entities, i, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
+		 !RunnerText( entities, i, "target3", runner.actorRemoveTarget, sizeof( runner.actorRemoveTarget ) ) ||
+		 !RunnerText( entities, i, "usescript", runner.sourceScript, sizeof( runner.sourceScript ) ) ) {
+		return false;
+	}
+	if ( !runner.throwTarget[ 0 ] && !runner.throwGravity ) {
+		return true;
+	}
+	runner.throwFlags = int( flags );
+	// Even a nonblocking thrown model needs its authored bounds for flight.
+	if ( !ReadPlacedModel( entities, i, false, 1, runner ) ) {
+		common->Warning( "jkxQ3Convert: unsupported thrown model on entity %d", i );
+		return false;
+	}
+	runner.placedScenery  = true;
+	const float oldBottom = runner.placedBounds[ 0 ][ 2 ];
+	for ( int axis = 0; axis < 3; ++axis ) {
+		runner.placedBounds[ 0 ][ axis ] *= runner.placedScale[ axis ];
+		runner.placedBounds[ 1 ][ axis ] *= runner.placedScale[ axis ];
+	}
+	runner.origin[ 2 ] += oldBottom - runner.placedBounds[ 0 ][ 2 ];
+	return true;
+}
+
 static bool PrepareRack( const entityView_t &entities, int index, bool gun, int flags, mapScriptRunner_t &runner ) {
 	const int	skillMask = 256 | 512 | 1024;
 	const int	supported = skillMask | ( gun ? 1 : ( 1 | 16 | 64 ) );
@@ -3497,6 +3531,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool shieldStation		 = classname != NULL && entities.Equal( *classname, "misc_shield_floor_unit" );
 		const bool ammoStation			 = classname != NULL && entities.Equal( *classname, "misc_ammo_floor_unit" );
 		const bool floorStation			 = shieldStation || ammoStation;
+		const bool			  gravityModel =
+			classname && entities.Equal( *classname, "misc_model_breakable" ) && entities.Find( index, "gravity" );
 		const bool			  placedScenery = classname != NULL && entities.Equal( *classname, "misc_model_static" );
 		const bool			  placedModel = classname != NULL &&
 											( placedScenery || entities.Equal( *classname, "misc_model_breakable" ) ) &&
@@ -3760,10 +3796,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !baseSecurityOfficer && !emplaced && !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint &&
 			 !cockpitSpeaker && cinematicAudio == NULL && !sourceBeam && !coreBeam && !mouseBolt && !electricalBeam &&
 			 !walkwayTrail && !forceField && !smallShield && !largeShield && !bacta && !goggles && !floorStation &&
-			 !placedModel && !radarDish && !cargo && !ammoRack && !gunRack && !securityCamera && !coolantSteam &&
-			 hallSteam == NULL && fuelPulse == NULL && fuelSmoke == NULL && !tubeBurst && walkwayExplosion == NULL &&
-			 tubeStage == 0 && beamTrain == NULL && !mouseSpawner && !gonk && !probeDroid && !scriptedMover &&
-			 !dangerBlock && !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
+			 !gravityModel && !placedModel && !radarDish && !cargo && !ammoRack && !gunRack && !securityCamera &&
+			 !coolantSteam && hallSteam == NULL && fuelPulse == NULL && fuelSmoke == NULL && !tubeBurst &&
+			 walkwayExplosion == NULL && tubeStage == 0 && beamTrain == NULL && !mouseSpawner && !gonk && !probeDroid &&
+			 !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 			continue;
 		}
@@ -3776,12 +3812,14 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		runner.sourceEntity		 = index;
 		const bool npcSource =
 			classname && classname->length >= 4 && !idStr::Icmpn( entities.StringData( *classname ), "NPC_", 4 );
-		if ( npcSource && ( !RunnerText( entities, index, "target3", runner.actorRemoveTarget,
-										 sizeof( runner.actorRemoveTarget ) ) ||
-							!RunnerText( entities, index, "awakescript", runner.actorAwakeScript,
-										 sizeof( runner.actorAwakeScript ) ) ||
-							!RunnerText( entities, index, "lostenemyscript", runner.actorLostEnemyScript,
-										 sizeof( runner.actorLostEnemyScript ) ) ) ) {
+		if ( npcSource &&
+			 ( !RunnerText( entities, index, "opentarget", runner.actorOpenTarget, sizeof( runner.actorOpenTarget ) ) ||
+			   !RunnerText( entities, index, "target3", runner.actorRemoveTarget,
+							sizeof( runner.actorRemoveTarget ) ) ||
+			   !RunnerText( entities, index, "awakescript", runner.actorAwakeScript,
+							sizeof( runner.actorAwakeScript ) ) ||
+			   !RunnerText( entities, index, "lostenemyscript", runner.actorLostEnemyScript,
+							sizeof( runner.actorLostEnemyScript ) ) ) ) {
 			return false;
 		}
 		float count				 = emplaced ? 999 : ( floorStation ? 0 : ( counter ? 2 : 1 ) );
@@ -3910,6 +3948,15 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			}
 			runners.entries.Append( runner );
 			continue;
+		}
+		if ( gravityModel ) {
+			if ( !ReadThrownModel( entities, index, false, runner ) ) {
+				return false;
+			}
+			if ( runner.throwGravity ) {
+				runners.entries.Append( runner );
+				continue;
+			}
 		}
 		if ( placedModel && flags <= ( placedScenery ? 0 : 1 ) ) {
 			if ( !ReadPlacedModel( entities, index, placedScenery, int( flags ), runner ) ) {
@@ -10793,6 +10840,10 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		// Exclude interactive props and anything with extra scripted or damage state.
 		const bool inert = entities.Equal( *type, "misc_model_breakable" ) && SimplePlacedModel( entities, i ) &&
 						   ( !spawnFlags || entities.Equal( *spawnFlags, "0" ) );
+		const bool faller = multiplayer && entities.Equal( *type, "misc_faller" );
+		const bool throwable =
+			!multiplayer && entities.Equal( *type, "misc_model_breakable" ) &&
+			( entities.Find( i, "target4" ) || entities.Find( i, "throwtarget" ) || entities.Find( i, "gravity" ) );
 		const bool placed =
 			inert || animated || displaySaber || cinematicProp || entities.Equal( *type, "misc_model_static" );
 		const bool tag	  = entities.Equal( *type, "ref_tag" );
@@ -10815,14 +10866,14 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		const bool relay		= arena.siege && entities.Equal( *type, "target_relay" );
 		const bool objective	= arena.siege && entities.Equal( *type, "info_siege_objective" );
 		if ( !worldTarget && !relay && !objective && !cast && !counter && !howler && !trooper && !fx && !brush &&
-			 !changeActive && !checkpoint && !rosh && !placed && !tag && !exit && !goal &&
+			 !changeActive && !checkpoint && !rosh && !placed && !throwable && !faller && !tag && !exit && !goal &&
 			 !entities.Equal( *type, "target_scriptrunner" ) ) {
 			continue;
 		}
 		mapScriptRunner_t runner = { };
 		runner.sourceEntity		 = i;
 		bool found;
-		if ( usable || staticUse || breakable || placed ) {
+		if ( usable || staticUse || breakable || placed || throwable ) {
 			float forceVisible = 0;
 			if ( !entities.Scalar( i, "forcevisible", forceVisible, found ) ) {
 				common->Warning( "jkxQ3Convert: invalid forcevisible on Academy entity %d", i );
@@ -10836,6 +10887,23 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			 !RunnerText( entities, i, "script_targetname", runner.scriptTargetName,
 						  sizeof( runner.scriptTargetName ) ) ) {
 			common->Warning( "jkxQ3Convert: invalid Academy entity %d", i );
+			return false;
+		}
+		if ( faller ) {
+			float interval = 500;
+			float fudge	   = 0;
+			if ( !entities.Scalar( i, "interval", interval, found ) ||
+				 !entities.Scalar( i, "fudgefactor", fudge, found ) || interval < 0 || interval > 1073741824 ||
+				 fudge < 0 || fudge >= 1073741824 || interval != int( interval ) || fudge != int( fudge ) ) {
+				return false;
+			}
+			runner.faller		  = true;
+			runner.fallerInterval = int( interval );
+			runner.fallerFudge	  = int( fudge );
+			campaign.entries.Append( runner );
+			continue;
+		}
+		if ( throwable && !ReadThrownModel( entities, i, true, runner ) ) {
 			return false;
 		}
 		if ( fx ) {
@@ -11092,6 +11160,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			if ( !entities.Scalar( i, "delay", runner.actorDelay, found ) ||
 				 !entities.Scalar( i, "wait", runner.actorWait, found ) || runner.actorDelay < 0 ||
 				 runner.actorDelay > 600 || runner.actorWait < -600 || runner.actorWait > 600 ||
+				 !RunnerText( entities, i, "opentarget", runner.actorOpenTarget, sizeof( runner.actorOpenTarget ) ) ||
 				 !RunnerText( entities, i, "target3", runner.actorRemoveTarget, sizeof( runner.actorRemoveTarget ) ) ||
 				 !RunnerText( entities, i, "NPC_targetname", runner.scriptTargetName,
 							  sizeof( runner.scriptTargetName ) ) ||
@@ -11205,7 +11274,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			campaign.entries.Append( runner );
 			continue;
 		}
-		if ( !placed ) {
+		if ( !placed && !runner.placedSource[ 0 ] ) {
 			float flags;
 			if ( !entities.Scalar( i, "spawnflags", flags, found ) ) {
 				return false;
@@ -11282,7 +11351,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			runner.placedScenery = true;
 			idStr::Copynz( runner.placedSource, "models/weapons2/saber_1/saber_1.glm", sizeof( runner.placedSource ) );
 			idStr::Copynz( runner.placedModel, "cin_hilt_model", sizeof( runner.placedModel ) );
-		} else if ( !ReadPlacedModel( entities, i, true, 0, runner ) ) {
+		} else if ( !runner.placedSource[ 0 ] && !ReadPlacedModel( entities, i, true, 0, runner ) ) {
 			return false;
 		}
 		const idMat3 axis =

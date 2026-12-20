@@ -1,4 +1,10 @@
 #include "../../../src/game/jkx/mp/DeathDrops.h"
+#include "../../../src/game/jkx/jk3mp/FallerMotion.h"
+
+static_assert( !jkx::FallerImpact( -100.0f, 201, 200 ) );
+static_assert( !jkx::FallerImpact( -101.0f, 200, 200 ) && jkx::FallerImpact( -101.0f, 201, 200 ) );
+static_assert( !jkx::SmoothFaller( true, 0.0f ) && jkx::SmoothFaller( false, 18000.0f ) );
+static_assert( !jkx::SmoothFaller( false, 18001.0f ) );
 
 static_assert( jkx::TossCount( 1, 150, false ) == 100 );
 static_assert( jkx::TossCount( 1, 17, false ) == 17 );
