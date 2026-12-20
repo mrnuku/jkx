@@ -13,6 +13,7 @@ Worldspawn class.  Each map has one worldspawn which handles global spawnargs.
 #include "jkx/mp/ShaderRemap.inl"
 #include "jkx/entity/Weather.h"
 #include "jkx/jk3sp/entity/Storm.h"
+#include "jkx/jk3sp/entity/Breath.h"
 
 /*
 ================
@@ -45,6 +46,7 @@ void idWorldspawn::Spawn( void ) {
 
 	assert( gameLocal.world == NULL );
 	gameLocal.world = this;
+	jkx::InitBreath( spawnArgs );
 	if ( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		PostEventMS( &EV_StartMapScore, 0 );
 		StartStorms( );
@@ -100,9 +102,10 @@ idWorldspawn::Restore
 */
 void idWorldspawn::Restore( idRestoreGame *savefile ) {
 	assert( gameLocal.world == this );
+	jkx::InitBreath( spawnArgs );
 
-// RAVEN BEGIN
-// bdube: gravity change
+	// RAVEN BEGIN
+	// bdube: gravity change
 	if ( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		g_gravity.SetFloat( -gameLocal.GetGravity( ).z );
 	} else {

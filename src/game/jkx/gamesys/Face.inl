@@ -228,6 +228,9 @@ void idActor::UpdateHeadAnimation( bool dead ) {
 		if ( talking ) {
 			emitter->AmplitudeHistory( SND_CHANNEL_VOICE, &peak, 1 );
 			level = jkx::FaceTalkLevel( peak );
+			if ( academySP && jkx::AdvanceBreath( level, gameLocal.time, spawnArgs.GetInt( "breathPuffTime" ) ) ) {
+				spawnArgs.SetInt( "breathPuffTime", gameLocal.time );
+			}
 		}
 	}
 	const int	seed	   = random.GetSeed( );

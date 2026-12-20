@@ -16507,6 +16507,15 @@ static bool ExportSightAttachment( const glmView_t &mesh, const glaView_t &skele
 			break;
 		}
 	}
+	// CG_BreathPuffs tests *head_front independently of the eye bolt.
+	// Missing tags suppress the effect rather than using the eye height.
+	if ( outputNamespace.academy ) {
+		skeletalAttachment_t breath = { "*head_front", idStr( ), vec3_origin, ang_zero };
+		if ( ReadSkeletalAttachment( mesh, skeleton, breath ) ) {
+			sight += va( "\"breath_joint\" \"%s\"\n\"breath_offset\" \"%s\"\n\"breath_angles\" \"%s\"\n",
+						 breath.joint.c_str( ), breath.offset.ToString( 8 ), breath.angles.ToString( 8 ) );
+		}
+	}
 	sight += "}\n";
 	sight += va( "entityDef hitMarkers/%s\n{\n", meshPath.c_str( ) );
 	static const char *const names[] = { "*l_hand",		"*r_hand",		"*l_leg_foot",

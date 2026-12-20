@@ -286,6 +286,8 @@ static bool ExportWeatherFizz( assetSet_t &assets, const idStr &root, idStr *nam
 	return true;
 }
 
+#include "Q3Breath.inl"
+
 static bool ExportWeatherMedia( const bspView_t &bsp, const char *stem, bool multiplayer, assetSet_t &assets,
 								idStr names[ WEATHER_BINDINGS ], uint64_t held, uint64_t &work, uint64_t &output,
 								idList<idStr> &owned ) {
@@ -374,7 +376,10 @@ static bool ExportWeatherMedia( const bspView_t &bsp, const char *stem, bool mul
 	}
 	// G_Damage requests the same effect for any MOD_SLIME hit in Academy
 	// SP, including authored slime volumes on maps without weather.
-	if ( academy && !multiplayer && !acid ) {
+	// CG_RegisterEffects precaches bubbles only when the map contains water.
+	bool	   water  = false;
+	const bool breath = academy && !multiplayer;
+	if ( breath ) {
 		for ( int i = 0; i < bsp.RecordCount( LUMP_BRUSHES ); ++i ) {
 			bspBrush_t	brush;
 			bspShader_t shader;
@@ -382,8 +387,9 @@ static bool ExportWeatherMedia( const bspView_t &bsp, const char *stem, bool mul
 				return false;
 			}
 			work -= 2;
-			if ( shader.contents & raven::CONTENTS_SLIME ) {
-				acid = true;
+			acid |= ( shader.contents & raven::CONTENTS_SLIME ) != 0;
+			water |= ( shader.contents & raven::CONTENTS_WATER ) != 0;
+			if ( acid && water ) {
 				break;
 			}
 		}
@@ -391,11 +397,12 @@ static bool ExportWeatherMedia( const bspView_t &bsp, const char *stem, bool mul
 	// Outcast checks WF_RAINING. Academy averages every water cloud's
 	// gravity, which includes snow. No arena calls the saber consumer.
 	const bool saber = !multiplayer && ( needed[ WEATHER_RAIN ] || ( academy && needed[ WEATHER_SNOW ] ) );
-	if ( ( clouds || lightning || saber || acid ) &&
+	if ( ( clouds || lightning || saber || acid || breath ) &&
 		 entities.MemoryBytes( ) + 3u * 1024u * 1024u > limits.limits.memoryLimit ) {
 		return false;
 	}
-	if ( ( clouds && !ExportCloudLayer( assets, root, names, materials, work, output, owned ) ) ||
+	if ( ( breath && !ExportBreath( assets, root, names, water, materials, work, output, owned ) ) ||
+		 ( clouds && !ExportCloudLayer( assets, root, names, materials, work, output, owned ) ) ||
 		 ( lightning && !ExportStorm( assets, root, names, materials, work, output, owned ) ) ||
 		 ( ( acid || saber ) &&
 		   !ExportWeatherFizz( assets, root, names, saber, acid, materials, work, output, owned ) ) ) {

@@ -1,5 +1,20 @@
 #include "src/game/jkx/jk3sp/entity/Storm.h"
 #include "src/game/jkx/jk3sp/entity/AcidRain.h"
+#include "src/game/jkx/jk3sp/entity/Breath.h"
+
+static_assert( !jkx::BreathDue( 0, true, false, 300, 300 ) );
+static_assert( !jkx::BreathDue( 1, false, false, 300, 300 ) );
+static_assert( !jkx::BreathDue( 1, true, true, 300, 300 ) );
+static_assert( !jkx::BreathDue( 1, true, false, 299, 300 ) );
+static_assert( jkx::BreathDue( 1, true, false, 300, 300 ) );
+static_assert( jkx::BreathPuff( 1, false ) == jkx::breathPuff_t::COLD );
+static_assert( jkx::BreathPuff( 1, true ) == jkx::breathPuff_t::BUBBLES );
+static_assert( jkx::BreathPuff( 2, true ) == jkx::breathPuff_t::COLD );
+static_assert( jkx::BreathPuff( 3, false ) == jkx::breathPuff_t::NONE );
+static_assert( jkx::BreathPuff( 3, true ) == jkx::breathPuff_t::BUBBLES );
+static_assert( jkx::BreathDelay( true ) == 300 && jkx::BreathDelay( false ) == 3000 );
+static_assert( jkx::AdvanceBreath( 1, 200, 501 ) && !jkx::AdvanceBreath( 1, 200, 500 ) &&
+			   !jkx::AdvanceBreath( 0, 200, 2000 ) );
 
 static_assert( jkx::AcidResponse( false, 3, true ) == jkx::acidResponse_t::DAMAGE );
 static_assert( jkx::AcidResponse( true, 0, false ) == jkx::acidResponse_t::DAMAGE );

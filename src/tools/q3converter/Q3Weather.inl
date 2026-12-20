@@ -114,6 +114,10 @@ static bool WriteWeather( mapWriter_t &out, const bspView_t &bsp, const mapSetti
 		return true;
 	}
 	const entityView_t &entities = *settings.entities;
+	const bool			campaign = settings.academyScene && !settings.multiplayerArena;
+	if ( campaign && !WriteTargetString( out, entities, 0, "breath", "breath" ) ) {
+		return false;
+	}
 	bool				active	 = false;
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const char *type = WeatherClass( entities, i, settings );
@@ -168,16 +172,16 @@ static bool WriteWeather( mapWriter_t &out, const bspView_t &bsp, const mapSetti
 			return false;
 		}
 	}
-	// A campaign slime volume can request acid fizz without fx_rain.
-	if ( active ||
-		 ( settings.academyScene && !settings.multiplayerArena && settings.weatherMedia[ WEATHER_ACID_FIZZ ] ) ) {
+	// Breath and slime effects also run on campaign maps without weather.
+	if ( active || campaign ) {
 		const char *const names[ WEATHER_BINDINGS ] = {
 			"mtr_rain",			  "mtr_snow",			"mtr_dust",			 "mtr_fog",
 			"mtr_haze",			  "mtr_haze2",			"fx_huge_lightning", "fx_lightning_impact",
 			"snd_thunder1",		  "snd_thunder2",		"snd_thunder3",		 "snd_thunder4",
-			"snd_thunder_close1", "snd_thunder_close2", "fx_saber_fizz",	 "fx_acid_fizz" };
+			"snd_thunder_close1", "snd_thunder_close2", "fx_saber_fizz",	 "fx_acid_fizz",
+			"fx_breath",		  "fx_waterbreath" };
 		for ( int i = 0; i < WEATHER_BINDINGS; ++i ) {
-			if ( ( !active && i != WEATHER_ACID_FIZZ ) ||
+			if ( ( !active && i < WEATHER_ACID_FIZZ ) ||
 				 ( i >= WEATHER_HAZE && settings.multiplayerArena && i != WEATHER_ACID_FIZZ ) ||
 				 ( i >= WEATHER_LIGHTNING && !settings.academyScene && i != WEATHER_SABER_FIZZ ) ) {
 				continue;

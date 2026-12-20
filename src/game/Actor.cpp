@@ -42,6 +42,7 @@
 #include "physics/Force_Drag.h"
 #include "jkx/jk3sp/Grab.h"
 #include "jkx/jk3sp/Grab.inl"
+#include "jkx/jk3sp/entity/Breath.inl"
 
 /***********************************************************************
 
@@ -1652,6 +1653,7 @@ void idActor::Present( void ) {
 	jk2::PresentActorShock( *this );
 	jkx::PresentForceGlow( *this, forceGlowHandles );
 	idAFEntity_Gibbable::Present();
+	jkx::BreathPuffs( *this );
 
 	FlashlightUpdate();
 }
