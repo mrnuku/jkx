@@ -2,6 +2,12 @@
 
 namespace jkx {
 
+constexpr bool SpeakerVoiceBank( bool academyMP, bool player, bool duelBank, bool duel, bool teamGame ) {
+	// CG_CustomSound calls the team bank "Siege", but it is available
+	// from GT_TEAM onward. Power Duel shares the Duel taunts.
+	return academyMP && player && ( duelBank ? duel : teamGame );
+}
+
 enum class speakerAction_t {
 	Loop,
 	ActorLoop,

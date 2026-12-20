@@ -1,6 +1,13 @@
 #include "src/game/jkx/entity/SpeakerPolicy.h"
 
 static_assert( jkx::SpeakerAction( false, 1 ) == jkx::speakerAction_t::Loop );
+static_assert( jkx::SpeakerVoiceBank( true, true, true, true, false ) );
+static_assert( jkx::SpeakerVoiceBank( true, true, false, false, true ) );
+static_assert( !jkx::SpeakerVoiceBank( true, true, false, true, false ) );
+static_assert( !jkx::SpeakerVoiceBank( true, true, true, false, true ) );
+static_assert( !jkx::SpeakerVoiceBank( true, true, true, false, false ) );
+static_assert( !jkx::SpeakerVoiceBank( false, true, true, true, false ) );
+static_assert( !jkx::SpeakerVoiceBank( true, false, false, false, true ) );
 static_assert( jkx::SpeakerAction( false, 10 ) == jkx::speakerAction_t::ActorLoop );
 static_assert( jkx::SpeakerAction( true, 10 ) == jkx::speakerAction_t::Loop );
 static_assert( jkx::SpeakerAction( true, 12 ) == jkx::speakerAction_t::Actor );
