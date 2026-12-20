@@ -11,6 +11,7 @@ Worldspawn class.  Each map has one worldspawn which handles global spawnargs.
 #include "Game_local.h"
 #include "awakening/MissionScripts.h"
 #include "jkx/mp/ShaderRemap.inl"
+#include "jkx/entity/Weather.h"
 
 /*
 ================
@@ -111,6 +112,7 @@ idWorldspawn::~idWorldspawn
 ================
 */
 idWorldspawn::~idWorldspawn() {
+	delete weather;
 	if ( gameLocal.world == this ) {
 		gameLocal.world = NULL;
 	}

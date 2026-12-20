@@ -33,7 +33,7 @@ def run(q4):
     # A fixture-only cue exercises single playback without requiring an unconverted rail map's sound bank.
     cues = " ".join(f"snd_woosh{i} jk3/steps/stone_run" for i in (7, 8, 9, 24, 25))
     commands = [
-        "developer 1", "timescale 1", "com_skipLoadingContinue 1", "com_loadingContinueAutoAdvance 1",
+        "developer 1", "r_weatherScale 1", "timescale 1", "com_skipLoadingContinue 1", "com_loadingContinueAutoAdvance 1",
         "com_showFPS 1", "com_showLightCount 1", "devmap jk2/pit", "waitMsec 1200", "god", "notarget",
         "remove tavion", "wait 6", "setviewpos 820 -1220 80 0",
         f"{mover} name bridge source_target main source_spawnflags 1",
@@ -41,11 +41,27 @@ def run(q4):
         'spawn rail_lane title jk3 name west_lane source_targetname west source_target side delay 150 '
         'rail_mins "768 -1280 0" rail_maxs "1280 -1248 128"',
         f"{track} name side_track source_targetname side delay 5000",
-        f"{track} name main_track source_targetname main delay 500 rail_outside_default 1 {cues}",
+        f"{track} name main_track source_targetname main delay 500 {cues}",
         "wait 2", f"testMission call testRail::block configs/{script.name}", "waitMsec 900",
         "testMission call testRail::release", "waitMsec 650", "quit",
     ]
+    # Use the staged Pit geometry unchanged. A temporary worldspawn in the
+    # isolated profile exercises mixed-title weather and the real outdoor gate.
+    relative = Path("jkx/maps/jk2/pit.map")
+    original = (RUNTIME / relative).read_bytes()
+    world = b'"classname" "worldspawn"'
+    if original.count(world) != 1 or b'"weatherBrush_' in original:
+        raise AssertionError("Unexpected Pit worldspawn")
+    weather = (b'\n"weatherBrush_0_0" "outside 1 0 0 960 -1 0 0 -704 0 1 0 -1088 '
+               b'0 -1 0 1344 0 0 1 224 0 0 -1 224"\n'
+               b'"weather_901" "fx_snow 0 32 0 0 0 0"\n'
+               b'"weather_902" "fx_snow 0 32 0 0 0 0"\n"mtr_snow" "_white"')
+    overlay = PROFILE / relative
+    overlay.parent.mkdir(parents=True, exist_ok=True)
     with ExitStack() as cleanup:
+        with overlay.open("xb") as output:
+            cleanup.callback(overlay.unlink)
+            output.write(original.replace(world, world + weather))
         for path, text in ((cfg, "\n".join(commands) + "\n"), (script, SCRIPT)):
             with path.open("x", encoding="ascii") as output:
                 cleanup.callback(path.unlink)
@@ -54,6 +70,8 @@ def run(q4):
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label,
                          ["+set", "win_xpos", "7680", "+set", "win_ypos", "80",
                           "+exec", "configs/" + cfg.name], 180, visible=True, render_api="vulkan")
+    if not re.search(r"JKX_WEATHER clouds=1 winds=\d+.*count=32\b", log):
+        raise AssertionError("Expected one deduplicated snow cloud")
     locks = re.findall(r"JKX_RAIL_LOCK track=main_track locked=(\d) time=(\d+)", log)
     if [lock for lock, _ in locks] != ["1", "0"]:
         raise AssertionError(locks)

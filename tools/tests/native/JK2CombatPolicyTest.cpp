@@ -1,5 +1,39 @@
 #include "src/game/jkx/movement/Stride.h"
 #include "src/game/jkx/mp/ShaderRemap.h"
+#include "src/game/jkx/entity/WeatherPolicy.h"
+
+namespace {
+constexpr bool WeatherPolicies( ) {
+	using jkx::gameVariant_t;
+	using jkx::weatherKind_t;
+	const jkx::weatherPolicy_t outcast = jkx::WeatherPolicy( gameVariant_t::JK2SP, "FX_Rain", 0, 500, 0, 0.5f );
+	const jkx::weatherPolicy_t drizzle = jkx::WeatherPolicy( gameVariant_t::JK3SP, "fx_rain", 0, 40, 0, 1 );
+	const jkx::weatherPolicy_t storm   = jkx::WeatherPolicy( gameVariant_t::JK3SP, "fx_rain", 28, 1, 0, 1 );
+	const jkx::weatherPolicy_t snow	   = jkx::WeatherPolicy( gameVariant_t::JK3MP, "fx_snow", 1, 40, 0, 0 );
+	const jkx::weatherPolicy_t wind	   = jkx::WeatherPolicy( gameVariant_t::JK3MP, "fx_wind", 103, 0, 400, 0 );
+	return outcast.kind == weatherKind_t::RAIN && outcast.count == 250 && outcast.wind &&
+		   jkx::WeatherPolicy( gameVariant_t::JK2SP, "fx_snow", 0, 1000, 0, 1 ).count == 1000 &&
+		   jkx::WeatherPolicy( gameVariant_t::JK2SP, "fx_snow", 0, -1, 0, 1 ).count == 0 &&
+		   jkx::WeatherPolicy( gameVariant_t::JK2SP, "fx_rain", 0, 99, 0, 0 ).kind == weatherKind_t::NONE &&
+		   jkx::WeatherPolicy( gameVariant_t::JK2MP, "fx_snow", 0, -1, 0, 1 ).kind == weatherKind_t::NONE &&
+		   drizzle.kind == weatherKind_t::LIGHT_RAIN && drizzle.count == 500 && drizzle.wind &&
+		   storm.kind == weatherKind_t::HEAVY_RAIN && storm.heavyFog && storm.lightning && storm.outsideShake &&
+		   jkx::WeatherCloud( storm.kind ).gravity == 2800 &&
+		   jkx::WeatherCloud( weatherKind_t::HEAVY_FOG ).count == 70 &&
+		   jkx::WeatherPolicy( gameVariant_t::JK3MP, "fx_rain", 0, 3, 0, 0 ).count == 1000 &&
+		   jkx::WeatherPolicy( gameVariant_t::JK3MP, "fx_rain", 9, 0, 0, 0 ).kind == weatherKind_t::LIGHT_RAIN &&
+		   !jkx::WeatherPolicy( gameVariant_t::JK3MP, "fx_rain", 68, 0, 0, 1 ).lightning &&
+		   jkx::WeatherPolicy( gameVariant_t::JK3SP, "fx_snow", 9, 40, 0, 1 ).count == 0 &&
+		   jkx::WeatherPolicy( gameVariant_t::JK3SP, "fx_snow", 9, 40, 0, 1 ).fog &&
+		   jkx::WeatherPolicy( gameVariant_t::JK3SP, "fx_snow", 0, 40, 0, 0 ).count == 0 && snow.snowWind && snow.fog &&
+		   snow.count == 1000 && wind.wind && wind.constantWind && wind.gustingWind && wind.fog && wind.lightFog &&
+		   wind.speed == 400 && jkx::WeatherPolicy( gameVariant_t::JK3SP, "fx_wind_zone", 0, 0, 180, 1 ).speed == 180 &&
+		   jkx::WeatherPolicy( gameVariant_t::JK3SP, "fx_puff", 0, 11, 0, 0.5f ).count == 5 &&
+		   jkx::WeatherPolicy( gameVariant_t::JK3MP, "fx_spacedust", 0, 47, 0, 0 ).count == 47;
+}
+
+static_assert( WeatherPolicies( ) );
+} // namespace
 
 namespace {
 constexpr bool ShaderStateFixture( ) {
