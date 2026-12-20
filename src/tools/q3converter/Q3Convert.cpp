@@ -8748,8 +8748,9 @@ static bool ReadOutcastArenaTriggers( const bspView_t &bsp, campaignRunners_t &c
 				continue;
 			}
 		} else {
-			if ( flags < 0 || flags > 7 || flags != int( flags ) || !runner.relayTarget[ 0 ] ||
-				 entities.Find( i, "roffname" ) || entities.Find( i, "teamnodmg" ) ) {
+			if ( flags < 0 || flags > 7 || flags != int( flags ) ||
+				 ( !runner.relayTarget[ 0 ] && !HasShaderRemap( entities, i ) ) || entities.Find( i, "roffname" ) ||
+				 entities.Find( i, "teamnodmg" ) ) {
 				common->Printf( "Outcast deferred trigger %d (activation or ROFF)\n", i );
 				continue;
 			}
@@ -8784,7 +8785,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 					   bool brushWorld = false, const idStr *bakedEntities = NULL, const arena_t *arena = NULL,
 					   const bool *terrainBlends = NULL, bool hasSceneSky = false,
 					   const idList<int> *bakedSurfaces = NULL, const idList<mapVolumeCue_t> *volumeCues = NULL,
-					   const idList<mapPortal_t> *portals = NULL ) {
+					   const idList<mapPortal_t> *portals = NULL, const idList<mapRemap_t> *remaps = NULL ) {
 	entitySettings_t entitySettings;
 	entitySettings.limits.maximumReferences = remainingWork;
 	if ( brushWorld ) {
@@ -8919,6 +8920,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	outputs[ 4 ] = idStr( "maps/" ) + base + ".script";
 	settings.campaignModelStem = stem;
 	settings.volumeCues		   = volumeCues;
+	settings.remaps			   = remaps;
 	settings.portals		   = portals;
 	if ( campaign == NULL && idStr::Icmp( stem, "pit" ) == 0 && idStr::Icmp( outputNamespace.maps, "jk2" ) == 0 ) {
 		settings.jk2TavionDuel		 = true;
@@ -10949,8 +10951,9 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				runner.radarHidden	  = flags == 8;
 			} else {
 				runner.inactive = flags == 128;
-				if ( ( flags != 0 && flags != 128 ) || !runner.relayTarget[ 0 ] || entities.Find( i, "usescript" ) ||
-					 !entities.Scalar( i, "wait", runner.wait, found ) ) {
+				if ( ( flags != 0 && flags != 128 ) ||
+					 ( !runner.relayTarget[ 0 ] && !( multiplayer && HasShaderRemap( entities, i ) ) ) ||
+					 entities.Find( i, "usescript" ) || !entities.Scalar( i, "wait", runner.wait, found ) ) {
 					common->Warning( "jkxQ3Convert: unsupported Siege relay %d", i );
 					return false;
 				}
@@ -10990,7 +10993,9 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			if ( counter ) {
 				float count;
 				if ( !entities.Scalar( i, "count", count, found ) || count < 0 || count > 100000 ||
-					 count != int( count ) || !runner.relayTarget[ 0 ] || entities.Find( i, "bounceCount" ) ||
+					 count != int( count ) ||
+					 ( !runner.relayTarget[ 0 ] && !( multiplayer && HasShaderRemap( entities, i ) ) ) ||
+					 entities.Find( i, "bounceCount" ) ||
 					 !RunnerText( entities, i, "target2", runner.counterTarget2, sizeof( runner.counterTarget2 ) ) ) {
 					return false;
 				}
@@ -11034,7 +11039,8 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				}
 			} else if ( trigger ) {
 				if ( flags < 0 || flags > 65535 || flags != int( flags ) ||
-					 ( int( flags ) & ~( 1 | 2 | 4 | 16 | 128 | 2048 ) ) || !runner.relayTarget[ 0 ] ) {
+					 ( int( flags ) & ~( 1 | 2 | 4 | 16 | 128 | 2048 ) ) ||
+					 ( !runner.relayTarget[ 0 ] && !( multiplayer && HasShaderRemap( entities, i ) ) ) ) {
 					continue;
 				}
 				runner.triggerModel = modelIndex;
@@ -12750,6 +12756,8 @@ static bool ExportCastBindings( const char *stem, const campaignRunners_t &campa
 	return true;
 }
 
+#include "Q3Remap.inl"
+
 static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, int modelIndex, const char *stem,
 							const char *retailBase, const lightRaySettings_t *pointTrim,
 							const lightRaySettings_t *spotTrim, bool emitSurfaces, bool groupPoints, bool emitRunners,
@@ -12927,6 +12935,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	int							   rectangleLightCount = 0;
 	campaignRunners_t		  campaign;
 	idList<mapVolumeCue_t>		   volumeCues;
+	idList<mapRemap_t>			   remaps;
 	if ( emitSurfaces ) {
 		emissions.SetNum( shaderCount );
 		if ( refreshMap == NULL ) {
@@ -12998,6 +13007,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	idStr	 bakedEntities;
 	idList<int> bakedSurfaces;
 	arena_t	 arena;
+	bool		isArena = false;
 	{
 		assetSet_t assets;
 		if ( !OpenSources( retailBase, assets, limits ) ) {
@@ -13008,6 +13018,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			common->Warning( "jkxQ3Convert: could not read arena dependencies for %s", sourceBsp );
 			return;
 		}
+		isArena =
+			arena.deathmatch || arena.duel || arena.team || ( outputNamespace.academy && ( arena.ctf || arena.siege ) );
 		if ( emitRunners ) {
 			campaign.playerDefinition = playerDefinition;
 			if ( assets.MemoryBytes( ) >= limits.memoryLimit ||
@@ -13272,6 +13284,13 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				common->Warning( "jkxQ3Convert: scene shader %d '%s' could not be exported from '%s'", i, shader.name,
 								 file != NULL ? file->source.name : shader.name );
 			}
+		}
+		if ( success && isArena ) {
+			success =
+				ExportArenaRemaps( bsp, stem, assets, library, names, remaps,
+								   baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
+								   remainingWork, remainingOutput, remainingImageWork, owned, generated );
+			keyStorage += uint64_t( remaps.NumAllocated( ) ) * sizeof( mapRemap_t );
 		}
 		for ( int i = 0; i < campaign.sounds.Num( ) && success; ++i ) {
 			const icarusSoundEntry_t &sound = campaign.sounds[ i ];
@@ -13966,8 +13985,6 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			exportedUsables.Append( usableModel );
 		}
 	}
-	const bool isArena =
-		arena.deathmatch || arena.duel || arena.team || ( outputNamespace.academy && ( arena.ctf || arena.siege ) );
 	if ( success && isArena ) {
 		success =
 			PublishMultiplayerArena( arena, stem, owned ) && ExportArenaItems( bsp, retailBase, bakedEntities, owned );
@@ -13991,7 +14008,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 						   ( emitRunners || outputNamespace.academy || campaign.entries.Num( ) > 0 ) ? &campaign : NULL,
 						   projectorProc != NULL ? &projectorAreas : NULL, projectorMapCRC, inlineWorld, bakeOnlyPoints,
 						   triangleTrace, skipProvisionalRamps, brushWorld, &bakedEntities, isArena ? &arena : NULL,
-						   terrainBlends.Ptr( ), hasSceneSky, &bakedSurfaces, &volumeCues, &portals );
+						   terrainBlends.Ptr( ), hasSceneSky, &bakedSurfaces, &volumeCues, &portals, &remaps );
 		}
 	}
 	if ( !success ) {

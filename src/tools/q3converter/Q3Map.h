@@ -3,6 +3,7 @@
 #define __Q3_CONVERTER_MAP_H__
 #include "Q3Geometry.h"
 #include "Q3Entities.h"
+#include "Q3Remap.h"
 #include "Q3Roff.h"
 class idFile;
 
@@ -408,6 +409,7 @@ struct mapPortal_t {
 struct mapSettings_t {
 	const idList<mapPortal_t>	 *portals	 = NULL;
 	const idList<mapVolumeCue_t> *volumeCues = NULL;
+	const idList<mapRemap_t>	 *remaps	 = NULL;
 	const char ( *railSounds )[ 128 ] = NULL;
 	bool inlineWorld = false;
 	// In the brush-world trial these arrays belong to the scene exporter.
