@@ -60,6 +60,42 @@ static void WriteVolumeCues( mapWriter_t &out, const mapSettings_t &settings, in
 	}
 }
 
+static void WriteSiegeSupport( mapWriter_t &out, const mapSettings_t &settings, int modelIndex ) {
+	if ( modelIndex || !settings.multiplayerArena || !settings.academyScene || !settings.volumeCues ) {
+		return;
+	}
+	for ( int i = 0; i < settings.volumeCues->Num( ); ++i ) {
+		const mapVolumeCue_t &cue = ( *settings.volumeCues )[ i ];
+		if ( !cue.sourceEntity &&
+			 ( !idStr::Icmp( cue.key, "snd_med_healed" ) || !idStr::Icmp( cue.key, "snd_med_supplied" ) ) ) {
+			out.Text( "\"" );
+			out.Text( cue.key );
+			out.Text( "\" \"" );
+			out.Text( cue.shader );
+			out.Text( "\"\n" );
+		}
+	}
+}
+
+static bool WriteSiegeHealing( mapWriter_t &out, const mapSettings_t &settings, int i ) {
+	if ( !settings.multiplayerArena || !settings.academyScene ) {
+		return true;
+	}
+	const entityView_t	 &entities = *settings.entities;
+	const entityString_t *name	   = entities.Find( i, "healingclass" );
+	if ( !name || !name->length ) {
+		return true;
+	}
+	// TryHeal compares the full class name (including spaces) and uses
+	// healingrate directly as a millisecond debounce.
+	if ( !WriteTargetString( out, entities, i, "healingclass", "healingclass" ) ||
+		 !WriteTargetString( out, entities, i, "healingrate", "healingrate" ) ) {
+		return false;
+	}
+	WriteVolumeCues( out, settings, i );
+	return true;
+}
+
 static bool WriteVolumeMarkers( mapWriter_t &out, const mapSettings_t &settings, const idList<int> &users,
 								int shooters ) {
 	const entityView_t &entities = *settings.entities;

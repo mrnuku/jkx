@@ -4249,3 +4249,11 @@ Release compilation passed. PanelTest checks both sides of the strict 200 ms dea
 ### W8 Arena turret origins
 
 Academy MP, Raven d71d53e `g_turret.c` and `g_turret_G2.c`, JKX bf3de8517. PVS and range tests now use the player origin 24 units above Q4 feet. Hoth acquisition and firing aim halfway from that origin to the hull top (+44 standing, +32 crouched), correcting a 12-unit undershoot. G2 and Hoth retention use eye traces. OpenJK d9ca8756 also checks temporary spectator deadlines. That clock and MP walker and NPC targets remain dependencies. TurretMPTest covers heights. W9 must check both stances at visibility and range boundaries with awake guns.
+
+### W8 Academy field support
+
+JK3MP only. Raven d71d53e and OpenJK `g_utils.c` (G_CanUseDispOn, G_UseDispenserOn, TryUse, TryHeal), `g_active.c` (G_SetClientSound) and `g_weapon.c` (emplaced_gun_use). Either dispenser bit enables direct teammate supply. Apply up to four health and the current weapon shot cost independently, with the ammunition deadline on the supplier. Healing audio wins over supply for the overlapping 500 ms interval. Repair adds up to ten after the strict class-specific deadline, extends the torso hold during cooldown and leaves weapon time alone. Normal activation still takes priority. A close, standing player at an invalid gun angle can repair it.
+
+The native converter binds class, timing and audio for 18 breakables, two emplacements and four turrets in Desert and Hoth. Nine Siege items, one R5 and two vehicles require their own damage receivers. W9 should check a wounded ally at 299 blaster cells, blocked enemy supply, the 250 ms repair boundary, turret head mirroring and sound expiry with two clients. Empty-use jetpack and ammo toss remain open. The latter requires a timed, physical ammo_all pickup with a one-second lock and a 20-second lifetime. Check its five-second supply cooldown in inventory work. No live Siege result claimed.
+
+Batch checks for panel exit, turret aim and field support passed in the LLVM 23.1.7 Release build. The combat policy and native RBSP fixtures passed, including the four-variant repair conversion and both supply sound keys. The first RBSP run caught an address comparison in the fixture build. Comparing the keys with idStr::Icmp restored both bindings. Live checks remain queued for W9.

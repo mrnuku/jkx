@@ -8,6 +8,7 @@ class jkxArenaTurret : public idAnimatedEntity {
 public:
 	CLASS_PROTOTYPE( jkxArenaTurret );
 	void Spawn( );
+	bool TryHeal( idPlayer &actor );
 	void Think( ) override;
 	void ClientPredictionThink( ) override;
 	bool GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) override;

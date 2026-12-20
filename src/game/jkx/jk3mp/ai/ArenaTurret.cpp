@@ -3,6 +3,7 @@
 #include "ArenaTurretHead.h"
 #include "../../weapon/TurretBolt.h"
 #include "../BrushDamage.h"
+#include "../Dispenser.h"
 #include "../../mp/SiegeBrush.h"
 #include "../../entity/ObjectDeath.h"
 #include "../../weapon/WeaponIdentity.h"
@@ -105,6 +106,13 @@ jkxArenaTurretHead *jkxArenaTurret::Head( ) const {
 	return part && part->GetInstance( ) == GetInstance( ) && part->IsType( jkxArenaTurretHead::Type )
 			   ? static_cast<jkxArenaTurretHead *>( part )
 			   : NULL;
+}
+
+bool jkxArenaTurret::TryHeal( idPlayer &actor ) {
+	// Both turret spawners set maxHealth only when showhealth is enabled.
+	// The separate respawn health alone does not qualify a gun for repair.
+	return !gameLocal.isClient && spawnArgs.GetInt( "showhealth" ) &&
+		   jkx::TryHealJK3MP( actor, *this, initialHealth, Head( ) );
 }
 
 bool jkxArenaTurret::GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) {

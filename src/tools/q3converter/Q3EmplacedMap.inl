@@ -54,6 +54,9 @@ static bool WriteEmplacedGuns( mapWriter_t &out, const mapSettings_t &settings )
 		TurretKey( out, settings, "fx_emplaced_smoke", "effects/", stem, "_smoke.fx" );
 		TurretKey( out, settings, "snd_fire", "sound/", stem, "_fire" );
 		if ( mp ) {
+			if ( !WriteSiegeHealing( out, settings, i ) ) {
+				return false;
+			}
 			const char *const keys[] = { "constraint", "teamnodmg", "alliedteam", "teamowner", "showhealth" };
 			for ( const char *key : keys ) {
 				if ( !WriteTargetString( out, entities, i, key, key ) ) {
