@@ -3584,14 +3584,14 @@ void jkxMultiplayerPlayer::SentryExplosion( int spawnId, const idVec3 &origin ) 
 	}
 }
 
-void jkxMultiplayerPlayer::SentryRemoved( idEntity *sentry, bool explode ) {
+void jkxMultiplayerPlayer::SentryRemoved( idEntity *sentry ) {
 	if ( deployedSentry.GetEntity( ) == sentry ) {
 		deployedSentry			 = NULL;
 		predicted.sentryDeployed = false;
 	}
-	if ( !explode ) {
-		return;
-	}
+}
+
+void jkxMultiplayerPlayer::SendSentryExplosion( idEntity *sentry ) {
 	const int	 spawnId = gameLocal.GetSpawnId( sentry );
 	const idVec3 origin	 = sentry->GetPhysics( )->GetOrigin( );
 	byte		 buffer[ 16 ];

@@ -312,7 +312,9 @@ public:
 	bool HasSeeker( ) const {
 		return seeker;
 	}
-	void SentryRemoved( idEntity *sentry, bool explode );
+
+	void SentryRemoved( idEntity *sentry );
+	void SendSentryExplosion( idEntity *sentry );
 	int WeaponReserve( int slot );
 	static int ArenaItemSlot( const idStr &item );
 
