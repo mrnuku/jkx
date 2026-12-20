@@ -8,6 +8,7 @@
 #include "SaberEquipment.h"
 #include "BoltProjectile.h"
 #include "../entity/SeveredLimb.h"
+#include "../vehicle/Mount.h"
 #include "../entity/Weather.h"
 #include "SaberOffense.h"
 #include "ForceSpeed.h"
@@ -1594,8 +1595,15 @@ void ApplySaberDamage( const heldBlade_t &sweep, const contactPass_t &pass ) {
 															  sample.damageJoint, sample.damageLocation );
 			} else {
 				const float healthDamage = idMath::Ceil( incoming * ( 0.25f * quarters ) );
-				victim->Damage( owner, owner, sample.direction, damage,
-								jkx::SaberDamageScale( healthDamage, nominal, false ), sample.damageJoint );
+				const float scale		 = jkx::SaberDamageScale( healthDamage, nominal, false );
+				if ( !gameLocal.isMultiplayer && victim->GetGameTitle( ) == jkx::GAME_JK3 &&
+					 victim->IsType( jkxMount::Type ) ) {
+					// WP_SaberApplyDamage supplies a separate inflictor for a thrown saber.
+					static_cast<jkxMount *>( victim )->SaberDamageJK3( *owner, sample.direction, damage, scale,
+																	   sample.damageJoint, pass.thrown );
+				} else {
+					victim->Damage( owner, owner, sample.direction, damage, scale, sample.damageJoint );
+				}
 			}
 			if ( d_saberBattleLog.GetBool( ) && victim->IsType( idActor::Type ) ) {
 				gameLocal.Printf(

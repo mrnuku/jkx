@@ -1,7 +1,11 @@
 #pragma once
 #include "../gamesys/PlayerAnimation.h"
 
+class idPlayer;
+
 namespace jkx {
+void StartSpeederRollJK3( idPlayer &player );
+
 // Both SP versions of PM_SetAnimFinal shorten HOLDLESS by one millisecond
 // only at normal playback speed. An absent clip has no usable hold.
 constexpr int RollHold( int length, float rate ) {

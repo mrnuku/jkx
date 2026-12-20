@@ -4,6 +4,10 @@
 
 namespace jkx {
 
+constexpr int LimbLifetimeSP( bool vehicle, int roll ) {
+	return ( vehicle ? 10000 : 5000 ) + roll;
+}
+
 // SP LimbThink routes the hands through EF_BOUNCE_HALF. The other
 // parts are shrapnel. physicsBounce is not used by G_BounceMissile.
 constexpr float LimbBounceSP( bool hand ) {

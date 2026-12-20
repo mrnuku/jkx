@@ -4367,3 +4367,13 @@ Raven Jedi-Academy d71d53e codemp/game/g_utils.c TryUse and g_items.c ItemUse_Us
 An ordinary pack supplies 50 rounds per basic pool and two rockets. Siege supplies 100 and five, plus two rounds per owned explosive weapon, respecting class capacities. DispenserTest covers launch, touch and reserve boundaries. The five-second yellow local timer belongs to MP HUD feedback. Walker resupply needs a mounted MP target. Neither receives credit here.
 
 The native converter exports the battery mesh, pickup cue and a scene-qualified definition. The arena publisher checks all three and follows the mesh dependencies. The E-Web grate uses the existing masked diffuse path when a two-sided lit alpha stage precedes a specular detail stage. Material and BSP fixtures passed. Isolated Vulkan FFA2 conversion retained 311 source entities and 17 starts. The publisher resolved the generated definition, battery model, shader and wave. Duel1 still stops at the missing textures/mp/li_bespin.tga sky input. No live pack collection, reconnect or HUD verification is claimed.
+
+### W8 Academy speeder front
+
+Jedi-Academy d71d53e code/game/g_combat.cpp G_Damage lines 6217–6363 and OpenJK 260c59c2 lines 6231–6377 distinguish held saber hits from thrown hits. Academy SP checks a controllable speeder with commanded speed above 30 and accepted damage. Only a thrown hit draws the inclusive 0–30 roll. JKX passes the sweep throw state through ApplySaberDamage. The hit vehicle selects the rule. Outcast and MP retain ordinary damage.
+
+The hull loses steering, spins and receives a ten-second destruction deadline subject to earlier impact. The lfront group leaves with the original velocity and independent pitch and yaw. The shared SP cut piece launch uses native collision, joint pose, surface suppression and the existing saved body and timers. An unmounted player receives the forced side roll directly. Voluntary rolls still check ordinary movement eligibility. The converted swoop library contains the reference pose BOTH_A1_BL_TR. No save layout or network field was added.
+
+ItemMotionTest covers speed, control loss, held and thrown boundaries, boost angle and removal deadlines. Pending checks include impact before timeout, reload in flight and visual surface separation. NPC forced rolls, the matrix camera request and the Rancor-held limb exception still need their respective animation, camera and victim owners.
+
+The Release game module and native saber sweep and combat policy fixtures passed with this change. Fresh resolver diagnostics reported no errors in Mount, SeveredLimb, SaberMoveController, Player or the two fixture translation units. These checks do not qualify a live crash or mid-flight reload.

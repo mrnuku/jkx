@@ -160,6 +160,46 @@ bool jkxMount::StrafeRam( int rightMove, bool flying ) {
 	return true;
 }
 
+void jkxMount::SaberDamageJK3( idActor &attacker, const idVec3 &dir, const char *damageDefName, float scale,
+							   int location, bool thrown ) {
+	const bool eligible = fl.takedamage && health > 0 && !vfl.dead && !vfl.godmode &&
+						  !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_SPEEDER" ) &&
+						  !EventIsPosted( &EV_MountDeathUpdate );
+	const int  before	= health;
+	const int  shields	= shieldHealth.GetCurrentValue( gameLocal.time );
+	Damage( &attacker, &attacker, dir, damageDefName, scale, location );
+	const bool uncontrolled = spawnArgs.FindKey( "outOfControlVelocity" ) != NULL;
+	if ( !eligible || ( before <= health && shields <= shieldHealth.GetCurrentValue( gameLocal.time ) ) ||
+		 !jkx::CanCutSpeeder( speed, uncontrolled, thrown, 0 ) ||
+		 ( thrown && !jkx::CanCutSpeeder( speed, uncontrolled, true, gameLocal.random.RandomInt( 31 ) ) ) ) {
+		return;
+	}
+
+	// G_Damage launches the cut piece with the original velocity, while
+	// the remaining hull accelerates and loses steering for ten seconds.
+	const idVec3 incoming  = physicsObj.GetLinearVelocity( );
+	const float	 maximum   = spawnArgs.GetFloat( "veh_speedMax" );
+	idVec3		 direction = incoming;
+	const float	 magnitude = direction.Normalize( );
+	const idVec3 crash =
+		jkx::BoostBrokenSpeeder( magnitude, maximum, direction.z ) ? direction * ( maximum * 1.25f ) : incoming * 1.25f;
+	spawnArgs.SetVector( "outOfControlVelocity", crash );
+	spawnArgs.SetBool( "vehSpinning", true );
+	spawnArgs.SetBool( "inactive", true );
+	health		  = 0;
+	fl.takedamage = false;
+	CancelEvents( &EV_MountDeathUpdate );
+	PostEventMS( &EV_MountDeathUpdate, 10000, &attacker, &attacker, before, dir, location );
+	if ( !thrown && !attacker.IsInVehicle( ) && attacker.IsType( idPlayer::Type ) ) {
+		jkx::StartSpeederRollJK3( static_cast<idPlayer &>( attacker ) );
+	}
+	idActor *pilot = GetPosition( 0 )->GetDriver( );
+	if ( pilot && !pilot->IsType( idPlayer::Type ) && pilot->spawnArgs.FindKey( "snd_falling" ) ) {
+		pilot->StartSound( "snd_falling", SND_CHANNEL_VOICE, 0, false, NULL );
+	}
+	jkxSeveredLimb::DetachSpeederFront( *this, incoming );
+}
+
 bool jkxMount::Collide( const trace_t &collision, const idVec3 &velocity ) {
 	if ( spawnArgs.GetBool( "trace_vehicle" ) && collision.c.entityNum < ENTITYNUM_WORLD ) {
 		const idEntity *other = gameLocal.entities[ collision.c.entityNum ];
@@ -170,7 +210,8 @@ bool jkxMount::Collide( const trace_t &collision, const idVec3 &velocity ) {
 	// Use actual momentum entering the native physics step. A throttle command
 	// held against a wall cannot generate a new high speed impact every tick.
 	const bool uncontrolled = spawnArgs.FindKey( "outOfControlVelocity" ) != NULL;
-	if ( collision.c.entityNum == ENTITYNUM_WORLD && ( HasDrivers( ) || uncontrolled ) && health > 0 &&
+	const bool spinning		= uncontrolled && spawnArgs.GetBool( "vehSpinning" );
+	if ( collision.c.entityNum == ENTITYNUM_WORLD && ( HasDrivers( ) || uncontrolled ) && ( health > 0 || spinning ) &&
 		 !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_SPEEDER" ) ) {
 		const float closing	  = -( approachVelocity * collision.c.normal );
 		const float vehSpeed  = approachVelocity.Length( );

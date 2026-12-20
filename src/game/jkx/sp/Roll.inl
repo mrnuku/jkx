@@ -62,6 +62,30 @@ static bool RunningForRoll( const char *legs, bool academy ) {
 		   jkx::RunningAnim( legs, academy ? jkx::gameVariant_t::JK3SP : jkx::gameVariant_t::JK2SP );
 }
 
+static void StartRoll( idDict &args, jkxWeaponSaber *saber, int direction, int length ) {
+	// Both games clear the saber move only after accepting the roll.
+	if ( saber ) {
+		saber->StopSwing( );
+	}
+	args.SetInt( "roll_direction", direction );
+	args.SetInt( "roll_until", gameLocal.time + length );
+}
+
+// G_Damage calls G_StartRoll directly when a held blade shears the nose off
+// a speeder. The attacker is already swinging, so PM_TryRoll would reject it.
+void jkx::StartSpeederRollJK3( idPlayer &player ) {
+	const int	direction = gameLocal.random.RandomInt( 2 ) == 0 ? JK2_MOVE_LEFT : JK2_MOVE_RIGHT;
+	idAnimator &animator  = *player.GetAnimator( );
+	const int	clip	  = animator.GetAnim( jk2RollClips[ direction ] );
+	const int	length	  = RollHold( animator.AnimLength( clip ), GetTimeScaleMod( player ) );
+	if ( length > 0 ) {
+		jkxWeaponSaber *saber = player.weapon && player.weapon->IsType( jkxWeaponSaber::Type )
+									? static_cast<jkxWeaponSaber *>( player.weapon )
+									: NULL;
+		StartRoll( player.spawnArgs, saber, direction, length );
+	}
+}
+
 static bool TryRoll( idPlayer &player, idPhysics_Player &physics, idAnimator &animator, const usercmd_t &input,
 					 const idAngles &angles, idDict &args, jkx::gameVariant_t variant, bool soulCal ) {
 	if ( input.forwardmove == 0 && input.rightmove == 0 ) {
@@ -85,11 +109,6 @@ static bool TryRoll( idPlayer &player, idPhysics_Player &physics, idAnimator &an
 	if ( length <= 0 || !CanRollTo( player, physics, angles, direction, academy ) ) {
 		return false;
 	}
-	// Both games clear the saber move only after accepting the roll.
-	if ( saber ) {
-		saber->StopSwing( );
-	}
-	args.SetInt( "roll_direction", direction );
-	args.SetInt( "roll_until", gameLocal.time + length );
+	StartRoll( args, saber, direction, length );
 	return true;
 }
