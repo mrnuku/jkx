@@ -312,6 +312,8 @@ static void TestSiegeHealing( fixture_t fixture ) {
 	cues.Append( turret );
 	cues.Append( healed );
 	cues.Append( supplied );
+	const mapVolumeCue_t supply = { 0, "def_ammo_all", "jk3_fixture_ammo_all" };
+	cues.Append( supply );
 	for ( int variant = 0; variant < 4; ++variant ) {
 		mapSettings_t settings;
 		settings.multiplayerArena  = ( variant & 1 ) != 0;
@@ -331,14 +333,16 @@ static void TestSiegeHealing( fixture_t fixture ) {
 		output.bytes.Append( 0 );
 		const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 		if ( variant != 3 ) {
-			Check( !strstr( map, "healing" ) && !strstr( map, "snd_med_" ), "Siege repair leaked to another variant" );
+			Check( !strstr( map, "healing" ) && !strstr( map, "snd_med_" ) && !strstr( map, "def_ammo_all" ),
+				   "Siege repair leaked to another variant" );
 			continue;
 		}
 		const char *wall  = strstr( map, "\"name\" \"q3_breakable_1\"" );
 		const char *chair = strstr( map, "\"name\" \"q3_emplaced_2\"" );
 		const char *gun	  = strstr( map, "\"name\" \"q3_arena_turret_3\"" );
 		Check( SwitchKey( map, "\"snd_med_healed\" \"sound/jk3/healed\"" ) &&
-				   SwitchKey( map, "\"snd_med_supplied\" \"sound/jk3/supplied\"" ),
+				   SwitchKey( map, "\"snd_med_supplied\" \"sound/jk3/supplied\"" ) &&
+				   SwitchKey( map, "\"def_ammo_all\" \"jk3_fixture_ammo_all\"" ),
 			   "missing Siege supply loops" );
 		Check( wall && SwitchKey( wall, "\"healingclass\" \"smuggler\"" ) &&
 				   SwitchKey( wall, "\"def_chunks\" \"jk3_fixture_chunks\"" ) &&

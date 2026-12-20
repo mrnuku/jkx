@@ -1,0 +1,6 @@
+entityDef arena_ammo_all {
+	"spawnclass" "jkxAmmoSupply"
+	"networkSync" "1"
+	"noclipmodel" "1"
+	"arena_item" "ammo_all"
+}

@@ -389,6 +389,9 @@ private:
 	jkx::buttonHoldJK3MP_t buttonHold;
 	jkx::buttonHoldJK3MP_t repairHold;
 	bool				   hasDispenser		 = false;
+	bool				   hasAmmoDispenser		= false;
+	int					   tossableItemDebounce = 0;
+	void TossAmmoJK3MP( );
 	int					   medSupplyDebounce = 0;
 	int					   isMedHealed		 = 0;
 	int					   isMedSupplied	 = 0;

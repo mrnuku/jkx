@@ -460,6 +460,8 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	renderEntity.shaderParms[ SHADERPARM_ALPHA ] = 1.0f;
 	useDelay = 0;
 	hasDispenser								 = false;
+	hasAmmoDispenser							 = false;
+	tossableItemDebounce						 = 0;
 	medSupplyDebounce							 = 0;
 	isMedHealed									 = 0;
 	isMedSupplied								 = 0;
@@ -593,6 +595,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 		predicted.sentry				   = grants.sentry;
 		spawnArgs.SetBool( "has_eweb", grants.eweb );
 		hasDispenser = jkx::HasDispenserJK3MP( mask );
+		hasAmmoDispenser = ( mask & ( 1 << 9 ) ) != 0;
 	}
 	if ( arenaLoadout ) {
 		if ( variant == jkx::gameVariant_t::JK2MP ) {
@@ -2573,13 +2576,20 @@ void jkxMultiplayerPlayer::TryUse( const usercmd_t &cmd ) {
 	// TryHeal follows ordinary use. It tests the class name, not alliedTeam
 	// or the brush's player-usable bit.
 	if ( siege && target ) {
+		bool healed = false;
 		if ( target->IsType( jkxSiegeBrush::Type ) && target->spawnArgs.GetInt( "showhealth" ) ) {
-			jkx::TryHealJK3MP( *this, *target, target->spawnArgs.GetInt( "health" ) );
+			healed = jkx::TryHealJK3MP( *this, *target, target->spawnArgs.GetInt( "health" ) );
 		} else if ( target->IsType( jkxArenaTurret::Type ) ) {
-			static_cast<jkxArenaTurret *>( target )->TryHeal( *this );
+			healed = static_cast<jkxArenaTurret *>( target )->TryHeal( *this );
 		} else if ( target->IsType( jkxArenaEmplaced::Type ) ) {
-			static_cast<jkxArenaEmplaced *>( target )->TryHeal( *this );
+			healed = static_cast<jkxArenaEmplaced *>( target )->TryHeal( *this );
 		}
+		if ( healed ) {
+			return;
+		}
+	}
+	if ( academy && hasAmmoDispenser ) {
+		TossAmmoJK3MP( );
 	}
 }
 
@@ -4649,6 +4659,21 @@ bool jkxMultiplayerPlayer::PickupArenaItem( const idDict &args ) {
 	}
 	const idStr item  = args.GetString( "arena_item" );
 	const int	count = idMath::ClampInt( 0, 10000, args.GetInt( "count" ) );
+	if ( item == "ammo_all" && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		const bool	  siege	  = jkx::SiegeJK3MP( );
+		const bool	  doubled = siege && spawnArgs.GetBool( "siege_double_ammo" );
+		constexpr int slots[] = { 1, 3, 5, 8, 11, 9, 10 };
+		for ( int slot : slots ) {
+			const int  current = WeaponReserve( slot );
+			const bool owned   = ( inventory.weapons & ( 1 << slot ) ) != 0;
+			const int  gain	   = jkx::AmmoAllGainJK3MP( slot, siege, doubled, owned, current );
+			if ( gain ) {
+				SetWeaponReserve( slot, current + gain );
+			}
+		}
+		// BG_CanItemBeGrabbed accepts the all-ammo tag even at capacity.
+		return true;
+	}
 	// bg_itemlist reserves this tag for a server-issued Siege class.
 	if ( item == "item_eweb_holdable" ) {
 		if ( GetGameTitle( ) != jkx::GAME_JK3 || !jkx::SiegeJK3MP( ) || spawnArgs.GetBool( "has_eweb" ) ) {

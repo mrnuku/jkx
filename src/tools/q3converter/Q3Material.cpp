@@ -1495,9 +1495,23 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 				stage.alphaTest = MATERIAL_ALPHA_LT128;
 				++plan.approximations;
 			}
-			// Lit hair cards also need perforated coverage. Q4 diffuse interactions discard alpha blending.
-			const bool actorCutout =
-				!stage.depthWrite && settings.actorFill && stage.sourceLightingDiffuse && record->stageCount == 1;
+			// The E-Web's two-sided grating uses the same lit alpha mask as a hair
+			// card, followed by a lightingSpecular detail image. Keep the mask on
+			// the diffuse interaction so both passes see the same coverage.
+			bool maskedHighlight = false;
+			if ( plan.twoSided && plan.sourceNoLightmap && record->stageCount == 2 && i == record->firstStage &&
+				 stage.sourceLightingDiffuse && stage.blend == MATERIAL_ALPHA && !stage.depthWrite && !stage.animated &&
+				 !stage.environment && !stage.video && !stage.modifierCount ) {
+				materialStage_t highlight;
+				int				estimates = 0;
+				if ( !Stage( source, i + 1, settings, highlight, diagnostic, estimates ) ) {
+					return false;
+				}
+				maskedHighlight =
+					highlight.detail && highlight.sourceAlphaSpecular && highlight.blend == MATERIAL_ALPHA_ADD;
+			}
+			const bool actorCutout = maskedHighlight || ( !stage.depthWrite && settings.actorFill &&
+														  stage.sourceLightingDiffuse && record->stageCount == 1 );
 			if ( ( stage.depthWrite || actorCutout ) && stage.blend == MATERIAL_ALPHA &&
 				 stage.alphaTest == MATERIAL_ALPHA_NONE && ( stage.vertexColor || stage.sourceLightingDiffuse ) &&
 				 ( plan.twoSided || ( stage.sourceLightingDiffuse && stage.depthWrite ) ) ) {

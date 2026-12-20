@@ -16,6 +16,26 @@ static_assert( jkx::SupplyAmountJK3MP( -1, 300, 10 ) == 0 );
 static_assert( jkx::DispenserLoopJK3MP( 499, 500, 600 ) == 1 );
 static_assert( jkx::DispenserLoopJK3MP( 500, 500, 600 ) == 2 );
 static_assert( jkx::DispenserLoopJK3MP( 600, 500, 600 ) == 0 );
+static_assert( jkx::TOSS_DEBOUNCE_TIME == 5000 && jkx::TOSSED_ITEM_STAY_PERIOD == 20000 );
+static_assert( !jkx::TossReadyJK3MP( 4999, 5000, false, false, true ) );
+static_assert( jkx::TossReadyJK3MP( 5000, 5000, false, false, true ) );
+static_assert( !jkx::TossReadyJK3MP( 5000, 5000, true, false, true ) );
+static_assert( !jkx::TossReadyJK3MP( 5000, 5000, false, true, true ) );
+static_assert( !jkx::TossReadyJK3MP( 5000, 5000, false, false, false ) );
+static_assert( !jkx::TouchSupplyJK3MP( true, 999, 0, 0, 0 ) );
+static_assert( jkx::TouchSupplyJK3MP( true, 1000, -49, 36, -36 ) );
+static_assert( !jkx::TouchSupplyJK3MP( true, 1000, -50, 36, -36 ) );
+static_assert( jkx::TouchSupplyJK3MP( false, 0, 44, -36, 36 ) );
+static_assert( !jkx::TouchSupplyJK3MP( false, 0, 45, 0, 0 ) );
+static_assert( !jkx::TouchSupplyJK3MP( false, 0, 0, 0, 37 ) );
+static_assert( jkx::AmmoAllGainJK3MP( 1, true, true, false, 480 ) == 100 );
+static_assert( jkx::AmmoAllGainJK3MP( 3, true, false, false, 240 ) == 60 );
+static_assert( jkx::AmmoAllGainJK3MP( 5, true, false, false, 350 ) == 0 );
+static_assert( jkx::AmmoAllGainJK3MP( 8, true, true, false, 24 ) == 5 );
+static_assert( jkx::AmmoAllGainJK3MP( 8, false, false, false, 0 ) == 2 );
+static_assert( jkx::AmmoAllGainJK3MP( 9, true, false, false, 0 ) == 0 );
+static_assert( jkx::AmmoAllGainJK3MP( 10, true, false, true, 9 ) == 1 );
+static_assert( jkx::AmmoAllGainJK3MP( 11, true, true, true, 15 ) == 2 );
 
 namespace dispenserFixture {
 constexpr bool Supply( int slot, int reserve, int maximum, int cost, int interval ) {
