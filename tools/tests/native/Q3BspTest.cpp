@@ -1750,7 +1750,7 @@ static void TestBaseCoolantHurt( ) {
 	{
 		static const char movers[] =
 			"{ classname worldspawn }\n"
-			"{ classname func_door spawnflags 66 angles \"0 90 0\" delay 2 target2 close teamallow 1 }\n"
+			"{ classname func_door spawnflags 66 angles \"0 90 0\" delay 2 target2 close teamallow 1 vehopen 1 }\n"
 			"{ classname path_corner origin \"1 2 3\" targetname entrance target exit wait 3 speed 111 spawnflags 2 }\n"
 			"{ classname func_plat height 42 delay 500 }\n"
 			"{ classname func_train delay 123 target entrance spawnflags 32 }\n";
@@ -1771,8 +1771,8 @@ static void TestBaseCoolantHurt( ) {
 		Check( strstr( doorText, "\"source_angles\" \"0 90 0\"" ) && strstr( doorText, "\"openWait\" \"2\"" ) &&
 				   strstr( doorText, "\"force_activate\" \"1\"" ) && strstr( doorText, "\"player_use_brush\" \"1\"" ) &&
 				   strstr( doorText, "\"door_on_closing\" \"close\"" ) && strstr( doorText, "\"teamallow\" \"1\"" ) &&
-				   strstr( doorText, "\"classname\" \"train_corner\"" ) && strstr( doorText, "\"speed\" \"111\"" ) &&
-				   strstr( doorText, "\"source_target\" \"exit\"" ),
+				   strstr( doorText, "\"vehopen\" \"1\"" ) && strstr( doorText, "\"classname\" \"train_corner\"" ) &&
+				   strstr( doorText, "\"speed\" \"111\"" ) && strstr( doorText, "\"source_target\" \"exit\"" ),
 			   "door use flags or train route dropped" );
 		shutter.sourceEntity   = 3;
 		shutter.slidingDoor	   = false;

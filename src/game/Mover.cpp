@@ -5507,7 +5507,9 @@ void idDoor::Event_Touch( idEntity *other, trace_t *trace ) {
 		}
 		const bool academyMP = gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3;
 		const int  side		 = player && gameLocal.IsTeamGame( ) ? ( player->team == TEAM_MARINE ? 1 : 2 ) : 0;
-		if ( !jkx::DoorTouchAllowed( IsLocked( ) != 0, academyMP, spawnArgs.GetInt( "teamallow" ), side ) ) {
+		const bool vehicle = academyMP && ( other->IsType( rvVehicle::Type ) || ( player && player->IsInVehicle( ) ) );
+		if ( !jkx::DoorTouchAllowed( IsLocked( ) != 0, academyMP, spawnArgs.GetInt( "teamallow" ), side, vehicle,
+									 vehicle && spawnArgs.GetInt( "vehopen" ) != 0 ) ) {
 			return;
 		}
 		if ( spawnArgs.GetString( "supply_inventory_name" )[ 0 ] ) {
@@ -5516,6 +5518,11 @@ void idDoor::Event_Touch( idEntity *other, trace_t *trace ) {
 			// A permitted Siege team may enter without consuming the persistent lock.
 			UseSourceMover( other, false );
 		}
+		return;
+	}
+	// The extra spectator overlap pass is for converted doors only.
+	if ( gameLocal.isMultiplayer && other && other->IsType( idPlayer::Type ) &&
+		 static_cast<idPlayer *>( other )->spectating && other->GetGameTitle( ) != jkx::TITLE_UNSET ) {
 		return;
 	}
 	idVec3		contact, translate;
@@ -5565,7 +5572,9 @@ void idDoor::Event_SpectatorTouch( idEntity *other, trace_t *trace ) {
 
 	p = static_cast< idPlayer * >( other );
 	if ( SourceBinaryMover( ) ) {
-		if ( gameLocal.isClient || !trigger || moverState == MOVER_POS2 || moverState == MOVER_1TO2 ) {
+		if ( gameLocal.isClient || !trigger || !trace ||
+			 !jkx::SpectatorDoorContact( trace->c.id, trigger->GetId( ), moverState == MOVER_1TO2,
+										 moverState == MOVER_POS2 ) ) {
 			return;
 		}
 		// Both pinned releases exit opposite the spectator and centre both

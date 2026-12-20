@@ -14,7 +14,16 @@ constexpr int BinaryReturnTime( bool outcastMP, bool toggle, int wait, int delay
 	return toggle ? ( reached ? -1 : 100 ) : wait;
 }
 
-constexpr bool DoorTouchAllowed( bool locked, bool academyMP, int permittedTeam, int actorTeam ) {
+constexpr bool SpectatorDoorContact( int contactId, int triggerId, bool opening, bool open ) {
+	return contactId == triggerId && !opening && !open;
+}
+
+constexpr bool DoorTouchAllowed( bool locked, bool academyMP, int permittedTeam, int actorTeam, bool vehicle,
+								 bool vehOpen ) {
+	// Academy checks both the vehicle body and its driver before team access.
+	if ( academyMP && vehicle && !vehOpen ) {
+		return false;
+	}
 	return !locked || ( academyMP && permittedTeam != 0 && permittedTeam == actorTeam );
 }
 
