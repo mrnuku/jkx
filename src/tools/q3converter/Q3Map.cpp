@@ -1,4 +1,5 @@
 #include "Q3Map.h"
+#include "Q3Rack.h"
 #include "Q3TargetPrint.h"
 #include "Q3ArsenalPickups.h"
 #include "Q3LightLayout.h"
@@ -1620,6 +1621,36 @@ static bool WriteTargetString( mapWriter_t &out, const entityView_t &entities, i
 #include "Q3StationMap.inl"
 #include "Q3CampaignKey.inl"
 
+static bool WriteRackGoods( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner ) {
+	if ( !settings.campaignModelStem || !*settings.campaignModelStem ) {
+		return false;
+	}
+	const bool		  gun	= runner.rackKind == MAP_RACK_GUN;
+	const rackGoods_t goods = RackGoods( gun, runner.rackFlags );
+	out.VectorKey( "rack_angles", runner.placedAngles );
+	out.Text( gun ? "\"gun_rack\" \"1\"\n" : "\"gun_rack\" \"0\"\n" );
+	for ( int i = 0; i < goods.count; ++i ) {
+		const rackGood_t &slot = goods.slots[ i ];
+		out.Text( "\"def_goods" );
+		out.Integer( i );
+		out.Text( "\" \"" );
+		out.Text( settings.assetNamespace );
+		out.Text( "_" );
+		out.Text( settings.campaignModelStem );
+		out.Text( "_rack_" );
+		out.Integer( int( slot.item ) );
+		out.Text( "\"\n" );
+		char key[ 32 ];
+		idStr::snPrintf( key, sizeof( key ), "rack_pose%d", i );
+		const float pose[ 3 ] = { slot.side, slot.height,
+								  RackWeapon( slot.item )			? 1.0f
+								  : slot.item == rackItem_t::MEDPAC ? 2.0f
+																	: 0.0f };
+		out.VectorKey( key, pose );
+	}
+	return true;
+}
+
 static bool WriteBreakableModel( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner ) {
 	if ( !idStr::Icmp( runner.sourceModelClass, "misc_replicator_item" ) ) {
 		if ( runner.replacementMask < 1 || runner.replacementMask > 6 ) {
@@ -3078,6 +3109,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			const bool loose		= runner.throwGravity || runner.throwTarget[ 0 ];
 			if ( loose ) {
 				out.Text( "{\n\"classname\" \"thrown_model\"\n\"name\" \"q3_placed_model_" );
+			} else if ( runner.rackKind != MAP_RACK_NONE ) {
+				out.Text( "{\n\"classname\" \"campaign_rack\"\n\"name\" \"q3_placed_model_" );
 			} else if ( displaySaber ) {
 				out.Text(
 					"{\n\"classname\" \"cinematic_hand_prop\"\n\"cinematic\" \"1\"\n\"name\" \"q3_placed_model_" );
@@ -3164,51 +3197,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.VectorKey( "mins", runner.placedBounds[ 0 ] );
 				out.VectorKey( "maxs", runner.placedBounds[ 1 ] );
 			}
-			if ( !out.SkillExclusions( runner.excludedSkills ) || !out.Text( "}\n" ) ) {
+			if ( ( ( gun || ammo ) && !WriteRackGoods( out, settings, runner ) ) ||
+				 !out.SkillExclusions( runner.excludedSkills ) || !out.Text( "}\n" ) ) {
 				return false;
-			}
-			if ( gun || ammo ) {
-				const int filled	= ammo && ( runner.rackFlags & 64 ) != 0 ? 1 : 3;
-				const int slotCount = ammo && ( runner.rackFlags & 16 ) != 0 ? 4 : filled;
-				for ( int slot = 0; slot < slotCount; ++slot ) {
-					const bool health = slot == 3;
-					if ( !health && slot >= filled ) {
-						continue;
-					}
-					const bool energy = ammo && !health;
-					for ( int variant = 0; variant < ( energy ? 2 : 1 ); ++variant ) {
-						const int exclusions = runner.excludedSkills | ( energy ? ( variant != 0 ? 3 : 4 ) : 0 );
-						if ( exclusions == 7 ) {
-							continue;
-						}
-						out.Text( "{\n\"classname\" \"" );
-						out.Text(
-							gun ? "rack_e11"
-								: ( health ? "rack_medpac" : ( variant == 0 ? "rack_energy" : "rack_energy_hard" ) ) );
-						out.Text( "\"\n\"name\" \"q3_rack_item_" );
-						out.Integer( runner.sourceEntity );
-						out.Text( "_" );
-						out.Integer( slot );
-						if ( variant != 0 ) {
-							out.Text( "_hard" );
-						}
-						out.Text( "\"\n\"rack_parent\" \"" );
-						out.Integer( runner.sourceEntity );
-						out.Text( "\"\n\"nodrop\" \"1\"\n\"spin\" \"0\"\n\"respawn\" \"0\"\n\"no_respawn\" \"1\"\n" );
-						const mapRackSlot_t &pose = runner.rackSlots[ slot ];
-						out.VectorKey( "origin", pose.origin );
-						out.Text( "\"rotation\" \"" );
-						for ( int value = 0; value < 9; ++value ) {
-							if ( value != 0 ) {
-								out.Text( " " );
-							}
-							out.Scalar( pose.axis[ value ] );
-						}
-						if ( !out.Text( "\"\n" ) || !out.SkillExclusions( exclusions ) || !out.Text( "}\n" ) ) {
-							return false;
-						}
-					}
-				}
 			}
 			continue;
 		}
