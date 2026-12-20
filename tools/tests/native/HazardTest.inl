@@ -1,4 +1,5 @@
 #include "../../../src/game/jkx/entity/Hazard.h"
+#include "../../../src/game/jkx/entity/LightningPolicy.h"
 
 static_assert( jkx::HurtIntervalMP( 0, 5 ) == 100 );
 static_assert( jkx::HurtIntervalMP( 16, 5 ) == 1000 );
@@ -18,6 +19,12 @@ static_assert( jkx::HurtSiegePlayer( false, true, 1, 2 ) );
 static_assert( !jkx::SuffocateJK3MP( 500, 500 ) && jkx::SuffocateJK3MP( 501, 500 ) );
 static_assert( jkx::StrikeDelayJK3MP( 0, 2000 ) == 3000 );
 static_assert( jkx::StrikeDelayJK3MP( 70, 5 ) == 75 );
+static_assert( jkx::LightningTraceEndJK3( 996.0f, true ) == -15388.0f );
+static_assert( jkx::LightningTraceEndJK3( 996.0f, false ) == -130076.0f );
+static_assert( jkx::LightningBoltCountJK3( 0.0f ) == 1 );
+static_assert( jkx::LightningBoltCountJK3( 0.499f ) == 1 );
+static_assert( jkx::LightningBoltCountJK3( 0.5f ) == 2 );
+static_assert( jkx::LightningBoltCountJK3( 1.0f ) == 2 );
 
 namespace {
 constexpr int CompareHurtKey( const char *a, const char *b ) {

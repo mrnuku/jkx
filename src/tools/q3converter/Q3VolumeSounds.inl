@@ -386,6 +386,54 @@ static bool ExportSiegeSupport( assetSet_t &assets, const idStr &root, idStr &so
 	return true;
 }
 
+static bool StormTemplates( assetSet_t &assets, uint64_t &work );
+static bool ExportLightningGraph( assetSet_t &assets, const idStr &root, idStr *names, idStr &materials, uint64_t &work,
+								  uint64_t &output, idList<idStr> &owned );
+
+static bool ExportLightningTrigger( const entityView_t &entities, int i, assetSet_t &assets, const idStr &root,
+									idStr *names, idList<mapVolumeCue_t> &cues, uint64_t &work, uint64_t &output,
+									idList<idStr> &owned ) {
+	char effect[ 256 ];
+	if ( !RunnerText( entities, i, "lightningfx", effect, sizeof( effect ) ) || !effect[ 0 ] ) {
+		common->Warning( "jkxQ3Convert: trigger_lightningstrike %d missing or invalid lightningfx", i );
+		return false;
+	}
+	idStr graph = effect;
+	if ( graph.CheckExtension( ".efx" ) ) {
+		graph.StripFileExtension( );
+	}
+	if ( graph.Icmp( "env/huge_lightning" ) && graph.Icmp( "effects/env/huge_lightning" ) ) {
+		common->Warning( "jkxQ3Convert: trigger_lightningstrike %d requires an authored lightningfx binding for '%s'",
+						 i, effect );
+		return true;
+	}
+	// The arena trigger shares the traced bolt and impact with campaign storms,
+	// but has no rain, thunder or other weather dependencies.
+	if ( names[ WEATHER_LIGHTNING ].IsEmpty( ) ) {
+		if ( !StormTemplates( assets, work ) ) {
+			return true;
+		}
+		idStr materials;
+		if ( !ExportLightningGraph( assets, root, names, materials, work, output, owned ) ||
+			 !PublishSceneMedia( "materials/" + root + ".mtr", materials.c_str( ), materials.Length( ), output,
+								 owned ) ) {
+			return false;
+		}
+	}
+	for ( int j = 0; j < 2; ++j ) {
+		const idStr	  &shader = names[ j ? WEATHER_IMPACT : WEATHER_LIGHTNING ];
+		mapVolumeCue_t cue	  = { };
+		if ( cues.Num( ) >= 16384 || shader.Length( ) >= int( sizeof( cue.shader ) ) ) {
+			return false;
+		}
+		cue.sourceEntity = i;
+		cue.key			 = j ? "fx_impact" : "fx_strike";
+		idStr::Copynz( cue.shader, shader, sizeof( cue.shader ) );
+		cues.Append( cue );
+	}
+	return true;
+}
+
 // Bind only real samples present in the selected title. Both retail SP
 // defaults name sound/world/electro, which neither game's archives ship.
 static bool ExportVolumeSounds( const entityView_t &entities, assetSet_t &assets, const char *stem, bool mp,
@@ -398,6 +446,7 @@ static bool ExportVolumeSounds( const entityView_t &entities, assetSet_t &assets
 	sceneScore_t	   score;
 	doorSoundLibrary_t runnerSounds;
 	bool			   runnerSoundsLoaded = false;
+	idStr			   lightning[ WEATHER_BINDINGS ];
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const entityString_t *type = entities.Find( i, "classname" );
 		if ( !type ) {
@@ -444,7 +493,11 @@ static bool ExportVolumeSounds( const entityView_t &entities, assetSet_t &assets
 							( entities.Equal( *type, "func_breakable" ) || entities.Equal( *type, "emplaced_gun" ) ||
 							  entities.Equal( *type, "misc_turret" ) || entities.Equal( *type, "misc_turretG2" ) );
 		if ( mp && academy && entities.Equal( *type, "trigger_lightningstrike" ) ) {
-			common->Warning( "jkxQ3Convert: trigger_lightningstrike %d requires an authored lightningfx binding", i );
+			if ( !ExportLightningTrigger( entities, i, assets, root + "strike", lightning, cues, work, output,
+										  owned ) ) {
+				return false;
+			}
+			continue;
 		}
 		if ( !teleport && !push && !hurt && !repair ) {
 			continue;

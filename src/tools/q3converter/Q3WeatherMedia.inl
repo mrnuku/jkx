@@ -104,30 +104,21 @@ static bool StormTemplate( assetSet_t &assets, const char *member, const char *c
 	return !lex.HadError( ) && index == count;
 }
 
-static bool ExportStorm( assetSet_t &assets, const idStr &root, idStr *names, idStr &materials, uint64_t &work,
-						 uint64_t &output, idList<idStr> &owned ) {
+static bool StormTemplates( assetSet_t &assets, uint64_t &work ) {
 	const char *const strike[] = { "gfx/misc/blueLine", "env/small_explode" };
 	const char *const impact[] = { "gfx/exp/explosion1", "gfx/misc/steam", "gfx/misc/spark", "gfx/misc/spark" };
 	if ( !StormTemplate( assets, "effects/env/huge_lightning.efx", strike, 2, work ) ||
 		 !StormTemplate( assets, "effects/env/small_explode.efx", impact, 4, work ) ) {
-		common->Warning( "jkxQ3Convert: unsupported weather strike or impact template" );
+		common->Warning(
+			"jkxQ3Convert: missing or unsupported effects/env/huge_lightning.efx or env/small_explode.efx template" );
 		return false;
 	}
-	idStr sounds;
-	for ( int i = WEATHER_THUNDER1; i <= WEATHER_THUNDER_CLOSE2; ++i ) {
-		const idStr sound  = i < WEATHER_THUNDER_CLOSE1 ? va( "thunder%d", i - WEATHER_THUNDER1 + 1 )
-														: va( "thunder_close%d", i - WEATHER_THUNDER_CLOSE1 + 1 );
-		const idStr shader = root + "_" + sound;
-		if ( !TurretSound( assets, shader, "sound/ambience/" + sound, false, sounds, work, output, owned ) ) {
-			return false;
-		}
-		names[ i ] = "sound/" + shader;
-	}
-	idStr soundPath = root + ".sndshd";
-	soundPath.Replace( "/", "_" );
-	soundPath = "sound/" + soundPath;
-	if ( !PublishSceneMedia( soundPath, sounds.c_str( ), sounds.Length( ), output, owned ) ||
-		 !PanelImage( assets, root, "_line", "gfx/misc/blueline.jpg", "add", "vertexColor", materials, work, output,
+	return true;
+}
+
+static bool ExportLightningGraph( assetSet_t &assets, const idStr &root, idStr *names, idStr &materials, uint64_t &work,
+								  uint64_t &output, idList<idStr> &owned ) {
+	if ( !PanelImage( assets, root, "_line", "gfx/misc/blueline.jpg", "add", "vertexColor", materials, work, output,
 					  owned ) ||
 		 !PanelImage( assets, root, "_steam", "gfx/misc/steam.jpg", "add", "vertexColor", materials, work, output,
 					  owned ) ||
@@ -137,7 +128,7 @@ static bool ExportStorm( assetSet_t &assets, const idStr &root, idStr *names, id
 	}
 	names[ WEATHER_LIGHTNING ] = "effects/" + root + "_lightning";
 	names[ WEATHER_IMPACT ]	   = "effects/" + root + "_impact";
-	// fx_rain_think supplies the start, FxScheduler traces the other end
+	// The caller supplies the start, FxScheduler traces the other end
 	// and plays small_explode at that point. Each bolt uses its own lifetime.
 	const idStr lightning =
 		"effect " + names[ WEATHER_LIGHTNING ] +
@@ -192,6 +183,28 @@ static bool ExportStorm( assetSet_t &assets, const idStr &root, idStr *names, id
 	return PublishSceneMedia( names[ WEATHER_LIGHTNING ] + ".fx", lightning.c_str( ), lightning.Length( ), output,
 							  owned ) &&
 		   PublishSceneMedia( names[ WEATHER_IMPACT ] + ".fx", fx.c_str( ), fx.Length( ), output, owned );
+}
+
+static bool ExportStorm( assetSet_t &assets, const idStr &root, idStr *names, idStr &materials, uint64_t &work,
+						 uint64_t &output, idList<idStr> &owned ) {
+	if ( !StormTemplates( assets, work ) ) {
+		return false;
+	}
+	idStr sounds;
+	for ( int i = WEATHER_THUNDER1; i <= WEATHER_THUNDER_CLOSE2; ++i ) {
+		const idStr sound  = i < WEATHER_THUNDER_CLOSE1 ? va( "thunder%d", i - WEATHER_THUNDER1 + 1 )
+														: va( "thunder_close%d", i - WEATHER_THUNDER_CLOSE1 + 1 );
+		const idStr shader = root + "_" + sound;
+		if ( !TurretSound( assets, shader, "sound/ambience/" + sound, false, sounds, work, output, owned ) ) {
+			return false;
+		}
+		names[ i ] = "sound/" + shader;
+	}
+	idStr soundPath = root + ".sndshd";
+	soundPath.Replace( "/", "_" );
+	soundPath = "sound/" + soundPath;
+	return PublishSceneMedia( soundPath, sounds.c_str( ), sounds.Length( ), output, owned ) &&
+		   ExportLightningGraph( assets, root, names, materials, work, output, owned );
 }
 
 // The saber and acid effects carry the same three sound choices and
