@@ -45,6 +45,42 @@ static void TestLightSwitches( const char *map, bool academy, bool mp ) {
 		   "misc_dlight owner, initial state or campaign gate changed" );
 }
 
+static void TestFlybyMap( const char *map, int first, bool academy, bool mp ) {
+	const char *tag	 = "\"classname\" \"flyby\"";
+	const char *ship = strstr( map, tag );
+	if ( mp ) {
+		Check( !ship && !strstr( map, "\"def_flight\"" ) && !strstr( map, "\"def_flyby\"" ),
+			   "campaign flyby escaped into an arena" );
+		return;
+	}
+	const char *aliases[] = { "tie1", "wave1_tie1", "tie2" };
+	for ( int i = 0; i < ( academy ? 3 : 2 ); ++i ) {
+		const bool bomber = i == 2;
+		const bool routed = academy ? i != 0 : i == 0;
+		char	   alias[ 80 ];
+		char	   route[ 80 ];
+		snprintf( alias, sizeof( alias ), "\"source_script_targetname\" \"%s\"", aliases[ i ] );
+		snprintf( route, sizeof( route ), "\"def_flight\" \"%s_fixture_flight_%d\"", academy ? "jk3" : "jk2",
+				  first + i );
+		Check( SwitchKey( ship, alias ) &&
+				   SwitchKey( ship, bomber ? "\"source_model\" \"models/map_objects/ships/tie_bomber.md3\""
+										   : "\"source_model\" \"models/map_objects/ships/tie_fighter.md3\"" ) &&
+				   SwitchKey( ship, bomber	  ? "\"def_flyby\" \"jk3_fixture_bomber_binding\""
+									: academy ? "\"def_flyby\" \"jk3_fixture_fighter_binding\""
+											  : "\"def_flyby\" \"jk2_fixture_fighter_binding\"" ),
+			   "flyby model, alias or campaign binding changed" );
+		Check( routed ? SwitchKey( ship, route ) : !SwitchKey( ship, "\"def_flight\"" ),
+			   "flyby acquired a route for another campaign, model or receiver" );
+		if ( i == 1 ) {
+			Check( SwitchKey( ship, "\"source_spawnflags\" \"4096\"" ) && SwitchKey( ship, "\"health\" \"120\"" ) &&
+					   SwitchKey( ship, "\"splashDamage\" \"60\"" ) && SwitchKey( ship, "\"splashRadius\" \"170\"" ),
+				   "fighter lost its initial visibility or destructive use gate" );
+		}
+		ship = ship ? strstr( ship + 1, tag ) : NULL;
+	}
+	Check( !ship, "flyby dispatch included an inactive model class or an Outcast bomber" );
+}
+
 // Model 1 is the 16-unit hull, model 2 the 48-unit hull. A single
 // target marker can serve multiple independently linked receivers.
 static void TestMapVolumes( fixture_t &fixture ) {
@@ -104,7 +140,15 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		"{ classname misc_spotlight origin \"8 6 4\" target spot1 target2 alarm spawnflags 1 }\n"
 		"{ classname misc_spotlight origin \"8 7 4\" target camera1 }\n"
 		"{ classname misc_camera origin \"8 6 2\" targetname camera1 }\n"
-		"{ classname misc_model_beacon origin \"4 4 4\" targetname beacon6 forcevisible 1 }\n";
+		"{ classname misc_model_beacon origin \"4 4 4\" targetname beacon6 forcevisible 1 }\n"
+		"{ classname misc_model_breakable model models/map_objects/ships/tie_fighter.md3 origin \"8 0 64\" "
+		"script_targetname tie1 }\n"
+		"{ classname misc_model_breakable model models/map_objects/ships/tie_fighter.md3 origin \"4 0 64\" "
+		"script_targetname wave1_tie1 health 120 spawnflags 4096 splashDamage 60 splashRadius 170 }\n"
+		"{ classname misc_model_breakable model models/map_objects/ships/tie_bomber.md3 origin \"0 0 64\" "
+		"script_targetname tie2 }\n"
+		"{ classname misc_model_static model models/map_objects/ships/tie_fighter.md3 origin \"0 4 64\" }\n"
+		"{ classname func_train model *1 model2 models/map_objects/ships/tie_fighter.md3 }\n";
 	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
 	idList<unsigned char> bytes = fixture.Build( );
 	bspView_t			  bsp;
@@ -176,6 +220,7 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		output.bytes.Append( 0 );
 		const char *map		  = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 		TestLightSwitches( map, academy, mp );
+		TestFlybyMap( map, entities.Count( ) - 5, academy, mp );
 		const char *spot	   = strstr( map, "\"classname\" \"spotlight\"" );
 		const char *secondSpot = spot ? strstr( spot + 1, "\"classname\" \"spotlight\"" ) : NULL;
 		const char *beacon	   = strstr( map, "\"classname\" \"beacon\"" );

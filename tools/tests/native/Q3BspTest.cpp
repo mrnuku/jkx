@@ -8951,7 +8951,7 @@ static void TestIcarusUseScriptSwitch( ) {
 		   "unbound SET_USESCRIPT path is rejected" );
 }
 
-static int InspectIcarus( const char *name ) {
+static int InspectIcarus( const char *name, bool translate = false, bool academy = false ) {
 	FILE *file = fopen( name, "rb" );
 	if ( file == NULL ) {
 		return 2;
@@ -8962,9 +8962,16 @@ static int InspectIcarus( const char *name ) {
 	const bool readError = ferror( file ) != 0;
 	fclose( file );
 	icarusView_t view;
-	if ( readError || !view.Open( bytes.Ptr( ), length ) ) {
+	if ( readError || !view.Open( bytes.Ptr( ), length, bspSettings_t( ), academy ) ) {
 		fprintf( stderr, "ICARUS error %d at byte %d\n", int( view.Error( ) ), view.ErrorOffset( ) );
 		return 1;
+	}
+	if ( translate ) {
+		icarusTranslation_t result;
+		if ( !WriteIcarusScript( view, "probe", NULL, result ) ) {
+			fprintf( stderr, "%s: translation stopped at byte %d\n", name, result.offset );
+			return 1;
+		}
 	}
 	printf( "%d\n", view.Count( ) );
 	return 0;
@@ -9473,6 +9480,10 @@ int main( int argc, char **argv ) {
 	}
 	if ( argc == 3 && strcmp( argv[ 1 ], "--gla" ) == 0 ) {
 		return InspectGla( argv[ 2 ] );
+	}
+	if ( argc == 4 && strcmp( argv[ 1 ], "--translate" ) == 0 &&
+		 ( !strcmp( argv[ 2 ], "jk2" ) || !strcmp( argv[ 2 ], "jk3" ) ) ) {
+		return InspectIcarus( argv[ 3 ], true, !strcmp( argv[ 2 ], "jk3" ) );
 	}
 	if ( argc == 3 && strcmp( argv[ 1 ], "--icarus" ) == 0 ) {
 		return InspectIcarus( argv[ 2 ] );

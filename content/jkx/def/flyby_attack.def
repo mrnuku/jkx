@@ -1,0 +1,48 @@
+entityDef flyby_shot {
+	"inherit" "projectile_blaster"
+	"spawnclass" "jkxBoltProjectile"
+	"def_damage" "damage_flyby"
+	"def_splash_damage" ""
+	"velocity" "8000 0 0"
+	"fuse" "10"
+	"detonate_on_fuse" "0"
+	"detonate_on_world" "1"
+	"detonate_on_actor" "1"
+	"shield_reflectable" "0"
+	"clipmask_rendermodel" "0"
+	"clipmask_largeshot" "0"
+	"corpse_impacts" "1"
+	"impact_gib" "0"
+	"gravity" "0"
+	"push" "0"
+	"fx_fly" ""
+	"fx_launch" ""
+	"fx_impact" ""
+	"snd_fly" ""
+	"snd_explode" ""
+	"model" ""
+	"mins" "-1 -1 -1"
+	"maxs" "1 1 1"
+}
+
+entityDef damage_flyby {
+	"damage" "30"
+	"scaleEntityDamage" "1"
+	"knockback" "0"
+	"noKnockback" "1"
+	"noDifficultyScale" "1"
+	"noDynamicProtection" "1"
+}
+
+entityDef tie_bomb {
+	"spawnclass" "jkxTieBomb"
+	"noclipmodel" "1"
+	"def_splash" "damage_tie_bomb"
+}
+
+entityDef damage_tie_bomb {
+	"damage" "1"
+	"scaleEntityDamage" "1"
+	"noDifficultyScale" "1"
+	"noDynamicProtection" "1"
+}

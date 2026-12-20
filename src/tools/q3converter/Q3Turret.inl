@@ -117,6 +117,8 @@ static bool ExportTurretRig( const char *base, const char *scene, mapTurret_t ki
 #include "Q3WeldEffect.inl"
 #include "Q3Machinery.inl"
 #include "Q3SignalMedia.inl"
+#include "Q3FlybyMedia.inl"
+#include "Q3FlybyTracks.inl"
 
 static bool ExportMapEquipment( const bspView_t &bsp, const char *base, const char *stem, bool multiplayer,
 								assetSet_t &assets, idList<mapVolumeCue_t> &volumeCues,
@@ -141,6 +143,8 @@ static bool ExportMapEquipment( const bspView_t &bsp, const char *base, const ch
 		if ( !FindMapTurrets( entities, multiplayer, needed, chair, web ) ||
 			 ( !multiplayer && !ExportMachinery( entities, base, stem, assets, held, work, output, owned ) ) ||
 			 ( !multiplayer && !ExportSignalMedia( entities, base, stem, assets, held, work, output, owned ) ) ||
+			 ( !multiplayer && !ExportFlybyMedia( entities, base, stem, assets, held, work, output, owned ) ) ||
+			 ( !multiplayer && !ExportFlightTracks( entities, stem, assets, work, output, owned ) ) ||
 			 !ExportVolumeSounds( entities, assets, stem, multiplayer, volumeCues, runners, work, output, owned ) ) {
 			return false;
 		}
