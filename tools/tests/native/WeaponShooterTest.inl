@@ -1,5 +1,18 @@
 #include "src/game/jkx/entity/WeaponShooterPolicy.h"
 
+static_assert( jkx::ArenaShooter( jkx::gameVariant_t::JK2MP, true, false ) );
+static_assert( jkx::ArenaShooter( jkx::gameVariant_t::JK3MP, true, false ) );
+static_assert( jkx::ArenaShooter( jkx::gameVariant_t::JK3MP, false, true ) );
+static_assert( !jkx::ArenaShooter( jkx::gameVariant_t::JK3MP, false, false ) );
+static_assert( !jkx::ArenaShooter( jkx::gameVariant_t::JK2MP, false, true ) );
+static_assert( !jkx::ArenaShooter( jkx::gameVariant_t::JK3SP, false, true ) );
+static_assert( !jkx::ArenaShooter( jkx::gameVariant_t::JK2SP, true, false ) );
+static_assert( jkx::ShooterLobTarget( false, true, true, false ) );
+static_assert( jkx::ShooterLobTarget( false, true, false, true ) );
+static_assert( !jkx::ShooterLobTarget( false, true, false, false ) );
+static_assert( !jkx::ShooterLobTarget( false, false, false, true ) );
+static_assert( !jkx::ShooterLobTarget( true, true, true, true ) );
+
 static_assert( jkx::WeaponShooterWait( false, 0, 0, 0 ) == 500 );
 static_assert( jkx::WeaponShooterWait( false, 250, 400, 0.502f ) == 450 );
 static_assert( jkx::WeaponShooterWait( true, 250, 400, 0.502f ) == 250 );

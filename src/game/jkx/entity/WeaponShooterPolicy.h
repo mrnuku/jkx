@@ -1,8 +1,18 @@
 #pragma once
 
+#include "../GameVariant.h"
 #include "../weapon/WeaponIdentity.h"
 
 namespace jkx {
+constexpr bool ArenaShooter( gameVariant_t variant, bool mapShooter, bool weaponShooter ) {
+	return ( variant == gameVariant_t::JK2MP && mapShooter ) ||
+		   ( variant == gameVariant_t::JK3MP && ( mapShooter || weaponShooter ) );
+}
+
+constexpr bool ShooterLobTarget( bool multiplayer, bool hasTarget, bool enemy, bool hasPosition ) {
+	return !multiplayer && hasTarget && ( enemy || hasPosition );
+}
+
 constexpr int WeaponShooterWait( bool multiplayer, float wait, float random, float draw ) {
 	return int( wait ? wait : 500.0f ) + ( multiplayer ? 0 : int( draw * random ) );
 }

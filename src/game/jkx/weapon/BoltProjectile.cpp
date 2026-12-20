@@ -7,6 +7,7 @@
 #include "../../Projectile.h"
 #include "../../spawner.h"
 #include "BoltProjectile.h"
+#include "../entity/WeaponShooter.h"
 #include "../jk3mp/Pistol.h"
 #include "../mp/DamageContact.h"
 #include "../ai/AlertEvents.h"
@@ -188,14 +189,24 @@ void jkxBoltProjectile::Launch( const idVec3 &start, const idVec3 &direction, co
 		spawnArgs.Set( "def_damage", "" );
 	} else if ( owner && !owner->IsType( idPlayer::Type ) &&
 				!idStr::Icmp( spawnArgs.GetString( "def_bolt" ), "demp2_bolt" ) ) {
-		const int skill = g_skill.GetInteger( );
-		damagePower *= ( skill <= 0 ? 6.0f : skill == 1 ? 12.0f : 18.0f ) / 15.0f;
+		if ( jkxWeaponShooter::ArenaShooter( GetOwner( ) ) ) {
+			// WP_DEMP2_MainFire has a fixed damage value in Academy MP.
+			const idDict *base = gameLocal.FindEntityDefDict( spawnArgs.GetString( "def_damage" ), false );
+			if ( base && base->GetInt( "damage" ) > 0 ) {
+				damagePower *= 35.0f / base->GetInt( "damage" );
+			}
+		} else {
+			const int skill = g_skill.GetInteger( );
+			damagePower *= ( skill <= 0 ? 6.0f : skill == 1 ? 12.0f : 18.0f ) / 15.0f;
+		}
 	}
 	const bool rifle = jk2::IsBlasterBolt( this );
 	if ( rifle || jk2::IsBryarBolt( this ) ) {
 		spawnArgs.SetBool( "clipmask_rendermodel", true );
 		spawnArgs.SetBool( "detonate_on_fuse", false );
-		const bool npc	  = owner && !owner->IsType( idPlayer::Type );
+		// Academy MP checks ET_NPC. Its temporary shooter client fires
+		// player-strength bolts without acquiring an actual player slot.
+		const bool npc	  = owner && !owner->IsType( idPlayer::Type ) && !jkxWeaponShooter::ArenaShooter( GetOwner( ) );
 		const int  skill  = g_skill.GetInteger( );
 		int		   damage = 14;
 		float	   speed  = 1800.0f;
@@ -206,7 +217,9 @@ void jkxBoltProjectile::Launch( const idVec3 &start, const idVec3 &direction, co
 			if ( base && base->GetInt( "damage" ) > 0 ) {
 				damagePower *= float( damage ) / base->GetInt( "damage" );
 			}
-			speed = npc ? ( skill < 2 ? 1150.0f : 1610.0f ) : 2300.0f;
+			// SP reduces damage by entity number, but reduces speed only
+			// for a nonzero clientNum. The shooter client starts zeroed.
+			speed = npc && !owner->IsType( jkxWeaponShooter::Type ) ? ( skill < 2 ? 1150.0f : 1610.0f ) : 2300.0f;
 		} else {
 			if ( npc ) {
 				spawnArgs.Set( "def_damage", "damage_bryar_imperial" );
@@ -295,7 +308,7 @@ void jkxBoltProjectile::RestartBlasterTrail( ) {
 		return;
 	}
 	spawnArgs.SetInt( "bolt_birth", gameLocal.time );
-	const bool npc = owner && !owner->IsType( idPlayer::Type );
+	const bool npc = owner && !owner->IsType( idPlayer::Type ) && !jkxWeaponShooter::ArenaShooter( GetOwner( ) );
 	if ( jk2::IsBlasterBolt( this ) ) {
 		spawnArgs.Set( "def_bolt", npc ? "bolt_e11_npc" : "bolt_e11" );
 	} else {
