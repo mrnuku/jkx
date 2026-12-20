@@ -3,6 +3,8 @@
 #include "../../Projectile.h"
 #include "WeaponEmplaced.h"
 #include "Emplaced.h"
+#include "../OutcastRandom.h"
+#include "../sp/vehicle/EmplacedBurst.h"
 #include "../sp/vehicle/EmplacedPolicy.h"
 
 CLASS_DECLARATION( rvVehicleWeapon, jkxWeaponEmplaced )
@@ -30,6 +32,26 @@ void jkxWeaponEmplaced::Load( idActor &driver ) {
 	currentAmmo		 = jkx::EmplacedAmmo( driver.spawnArgs.GetInt( "ammo_emplaced" ), amount );
 	driver.spawnArgs.SetInt( "ammo_emplaced", currentAmmo );
 	jointIndex = driver.spawnArgs.GetInt( "emplaced_barrel" ) & 1;
+	spawnArgs.SetInt( "emplaced_burst", 0 );
+}
+
+static int EmplacedShootThink( idDict &weapon, const rvVehicle &gun, const idActor &driver ) {
+	const bool reelo = !idStr::Icmp( driver.spawnArgs.GetString( "npc_class", driver.GetEntityDefName( ) ), "reelo" );
+	const int  skill = g_skill.GetInteger( );
+	int		   remaining = weapon.GetInt( "emplaced_burst" );
+	if ( !reelo ) {
+		if ( !remaining ) {
+			// Raven calls Q_irand even when the burst bounds are equal.
+			remaining = jkx::EmplacedBurstCount( skill ) + jk2::RandomInteger( gameLocal.random, 1 );
+		} else {
+			--remaining;
+		}
+		weapon.SetInt( "emplaced_burst", remaining );
+	}
+	const int jitter =
+		!remaining && gun.GetGameTitle( ) == jkx::GAME_JK3 ? jk2::RandomInteger( gameLocal.random, 301 ) - 150 : 0;
+	return jkx::EmplacedShotDelay( skill, reelo, remaining, gun.spawnArgs.GetInt( "delay", "200" ),
+								   gun.spawnArgs.GetInt( "wait", "800" ), jitter );
 }
 
 void jkxWeaponEmplaced::RunPostPhysics( ) {
@@ -37,8 +59,14 @@ void jkxWeaponEmplaced::RunPostPhysics( ) {
 		 ( position->mInputCmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) == 0 || gameLocal.time < nextFireTime ) {
 		return;
 	}
+	idActor	  *driver = position->GetDriver( );
+	const bool npc	  = driver && !driver->IsType( idPlayer::Type );
+	if ( npc ) {
+		currentAmmo = jkx::EmplacedReserve( parent->GetGameTitle( ) == jkx::GAME_JK3, currentAmmo );
+	}
 	if ( Fire( ) ) {
-		nextFireTime = gameLocal.time + fireDelay;
+		const int interval = npc ? EmplacedShootThink( spawnArgs, *parent.GetEntity( ), *driver ) : fireDelay;
+		nextFireTime	   = gameLocal.time + Max( fireDelay, interval );
 	}
 }
 

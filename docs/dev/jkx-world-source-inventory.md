@@ -3385,3 +3385,7 @@ Outcast 85f5846 game/g_weapon.cpp emplaced_gun_use and game/g_active.cpp RunEmpl
 The player now consumes exit before VehiclePosition can queue a delayed jump. Both G_Damage implementations redirect only through a vulnerable chair. Academy excludes E-Web users. The SDK keeps player damage, knockback and the unoccupied gun separate. See also [mounted fire](jkx-npc-source-inventory.md#w6-mounted-fire). The earlier 7c0f2a830 seat guard still owns vacancy and health eligibility. MP uses independent rules.
 
 Compile-time checks cover use thresholds, facing, ammunition, exit radius, pitch-independent exit input and vulnerability. Native Academy placement follows in the converter stage. W9 must check control transfer, muzzle and stance alignment, no delayed exit or weapon change, obstruction recovery, damage while operating and save restoration. Recheck Kejim with the existing chair and compare a placed Academy E-Web to its scripted operator. Weapon cadence and damage scoring remain separate A8 decisions.
+
+### W6 mounted bursts
+
+NPC_combat.cpp ShootThink and WeaponThink (Outcast 85f5846 lines 766, 875 and 986, Academy d71d53e lines 959, 1086 and 1197) supply rounds below ten and one respectively. Skill changes both the remaining burst count and the delay. Academy draws an inclusive ±150 ms variation at burst end. Reelo fires singles. Keep the vehicle weapon's fire delay as the hard floor and the remaining burst in its saved dictionary. Use EmplacedBurstTest.inl for the thresholds and W9 for intervals across reloads.
