@@ -396,6 +396,42 @@ typedef struct renderView_s {
 	float					fovTanRight = 0.0f;
 	float					fovTanUp = 0.0f;
 	float					fovTanDown = 0.0f;
+
+	// A linked window projects the eye through a surface. Visibility starts
+	// at the destination marker and clipping faces along its authored aim.
+	// Ordinary remote cameras only supply the eye.
+	bool   remotePortal		  = false;
+	idVec3 remotePortalOrigin = idVec3( 0, 0, 0 );
+	idVec3 remotePortalNormal = idVec3( 0, 0, 0 );
+
+	idVec3 remotePortalSource	 = idVec3( 0, 0, 0 );
+	idMat3 remotePortalTransform = idMat3( 1, 0, 0, 0, 1, 0, 0, 0, 1 );
+
+	void ProjectPortalEye( const renderView_s &viewer ) {
+		vieworg		  = remotePortalOrigin + ( viewer.vieworg - remotePortalSource ) * remotePortalTransform;
+		viewaxis	  = viewer.viewaxis * remotePortalTransform;
+		fov_x		  = viewer.fov_x;
+		fov_y		  = viewer.fov_y;
+		asymmetricFov = viewer.asymmetricFov;
+		fovTanLeft	  = viewer.fovTanLeft;
+		fovTanRight	  = viewer.fovTanRight;
+		fovTanUp	  = viewer.fovTanUp;
+		fovTanDown	  = viewer.fovTanDown;
+	}
+
+	int RemoteBoundary( idVec3 &areaOrigin, idPlane &plane, bool skipClip ) const {
+		areaOrigin = remotePortal ? remotePortalOrigin : vieworg;
+		if ( !remotePortal || skipClip ) {
+			return 0;
+		}
+		idVec3 normal = remotePortalNormal;
+		if ( normal.Normalize( ) == 0.0f ) {
+			return 0;
+		}
+		plane	   = normal;
+		plane[ 3 ] = -( normal * areaOrigin );
+		return 1;
+	}
 } renderView_t;
 
 

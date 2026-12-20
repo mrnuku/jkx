@@ -329,8 +329,8 @@ static bool ClassifyCaptureTarget( const sceneSubviewCapture_t &capture,
 		capture.cubeFace, capture.copyDepth, type );
 }
 
-static bool HasSupportedSpecialSemantics( const viewDef_t &viewDef,
-		classicSubviewDomainKind_t kind ) {
+static bool HasSupportedSpecialSemantics( const viewDef_t &viewDef, classicSubviewDomainKind_t kind,
+										  bool skipSubviewClip ) {
 	if ( viewDef.numClipPlanes < 0 || viewDef.numClipPlanes > MAX_CLIP_PLANES ) {
 		return false;
 	}
@@ -344,7 +344,12 @@ static bool HasSupportedSpecialSemantics( const viewDef_t &viewDef,
 		return !viewDef.isXraySubview && viewDef.numClipPlanes == 1;
 	case CLASSIC_SUBVIEW_DOMAIN_KIND_XRAY:
 		return viewDef.isXraySubview && viewDef.numClipPlanes == 0;
-	case CLASSIC_SUBVIEW_DOMAIN_KIND_REMOTE_CAMERA:
+	case CLASSIC_SUBVIEW_DOMAIN_KIND_REMOTE_CAMERA: {
+		// A portal clips the destination room at its exit plane. Ordinary
+		// camera feeds have no exit boundary and must remain unclipped.
+		const bool clipped = viewDef.renderView.remotePortal && !skipSubviewClip;
+		return !viewDef.isMirror && !viewDef.isXraySubview && viewDef.numClipPlanes == ( clipped ? 1 : 0 );
+	}
 	case CLASSIC_SUBVIEW_DOMAIN_KIND_REFRACTION:
 		return !viewDef.isMirror && !viewDef.isXraySubview
 			&& viewDef.numClipPlanes == 0;
@@ -485,7 +490,7 @@ static bool PrepareView( const idScenePacketFrame &packetFrame,
 				CLASSIC_SUBVIEW_DOMAIN_FAILURE_CAPTURE_SURFACE_MISMATCH, captureIndex );
 		}
 	}
-	if ( !HasSupportedSpecialSemantics( *viewDef, view.kind ) ) {
+	if ( !HasSupportedSpecialSemantics( *viewDef, view.kind, r_skipSubviewClip.GetBool( ) ) ) {
 		return FailView( view,
 			CLASSIC_SUBVIEW_DOMAIN_FAILURE_UNSUPPORTED_SPECIAL_SEMANTICS,
 			static_cast<int>( view.kind ) );
@@ -1127,27 +1132,77 @@ const char *ClassicSubviewDomainBackend_Name( classicSubviewDomainBackend_t back
 	}
 }
 
+static bool CheckRemoteCameraClipContract( ) {
+	viewDef_t						 view		= { };
+	const classicSubviewDomainKind_t camera		= CLASSIC_SUBVIEW_DOMAIN_KIND_REMOTE_CAMERA;
+	const classicSubviewDomainKind_t refraction = CLASSIC_SUBVIEW_DOMAIN_KIND_REFRACTION;
+	renderView_t					&remote		= view.renderView;
+	remote.remotePortalOrigin.Set( -256, 0, 0 );
+	remote.remotePortalNormal.Set( -1, 0, 0 );
+	remote.vieworg.Set( -224, 16, 24 );
+	view.numClipPlanes = remote.RemoteBoundary( view.initialViewAreaOrigin, view.clipPlanes[ 0 ], false );
+	if ( view.numClipPlanes != 0 || view.initialViewAreaOrigin != remote.vieworg ||
+		 !HasSupportedSpecialSemantics( view, camera, false ) ||
+		 !HasSupportedSpecialSemantics( view, refraction, false ) ||
+		 HasSupportedSpecialSemantics( view, CLASSIC_SUBVIEW_DOMAIN_KIND_MIRROR, false ) ) {
+		return false;
+	}
+	view.numClipPlanes = 1;
+	if ( HasSupportedSpecialSemantics( view, camera, false ) ||
+		 !HasSupportedSpecialSemantics( view, CLASSIC_SUBVIEW_DOMAIN_KIND_MIRROR, false ) ) {
+		return false;
+	}
+	remote.remotePortal = true;
+	renderView_t eye	= { };
+	eye.viewaxis.Identity( );
+	eye.vieworg.Set( 32, 18, 24 );
+	eye.asymmetricFov = true;
+	eye.fovTanLeft	  = -0.75f;
+	remote.ProjectPortalEye( eye );
+	if ( remote.vieworg != idVec3( -224, 18, 24 ) || !remote.asymmetricFov || remote.fovTanLeft != eye.fovTanLeft ) {
+		return false;
+	}
+	view.numClipPlanes = remote.RemoteBoundary( view.initialViewAreaOrigin, view.clipPlanes[ 0 ], false );
+	if ( view.numClipPlanes != 1 || view.initialViewAreaOrigin != remote.remotePortalOrigin ||
+		 !( view.clipPlanes[ 0 ].Distance( idVec3( -240, 0, 0 ) ) < 0.0f ) ||
+		 !( view.clipPlanes[ 0 ].Distance( idVec3( -272, 0, 0 ) ) > 0.0f ) ||
+		 !HasSupportedSpecialSemantics( view, camera, false ) ||
+		 HasSupportedSpecialSemantics( view, refraction, false ) ) {
+		return false;
+	}
+	view.isMirror = true;
+	if ( HasSupportedSpecialSemantics( view, camera, false ) ) {
+		return false;
+	}
+	view.isMirror	   = false;
+	view.isXraySubview = true;
+	if ( HasSupportedSpecialSemantics( view, camera, false ) ) {
+		return false;
+	}
+	view.isXraySubview		   = false;
+	view.initialViewAreaOrigin = remote.vieworg;
+	view.numClipPlanes		   = remote.RemoteBoundary( view.initialViewAreaOrigin, view.clipPlanes[ 0 ], true );
+	return view.numClipPlanes == 0 && view.initialViewAreaOrigin == remote.remotePortalOrigin &&
+		   !HasSupportedSpecialSemantics( view, camera, false ) && HasSupportedSpecialSemantics( view, camera, true );
+}
+
 bool RendererClassicSubviewDomain_RunSelfTest( void ) {
 	R_ClassicCinematicPostDomain_ResetFrame();
-	if ( CLASSIC_SUBVIEW_DOMAIN_MAX_VIEWS != SCENE_PACKET_MAX_SUBVIEW_CAPTURES
-			|| idStr::Cmp( ClassicSubviewDomainKind_Name(
-				CLASSIC_SUBVIEW_DOMAIN_KIND_REMOTE_CAMERA ), "remoteCamera" ) != 0
-			|| idStr::Cmp( ClassicSubviewDomainKind_Name(
-				CLASSIC_SUBVIEW_DOMAIN_KIND_DIRECT_MIRROR ), "directMirror" ) != 0
-			|| idStr::Cmp( ClassicSubviewDomainCaptureType_Name(
-				CLASSIC_SUBVIEW_DOMAIN_CAPTURE_DEPTH_CUBEMAP ),
-				"depthCubemap" ) != 0
-			|| idStr::Cmp( ClassicSubviewDomainFailure_Name(
-				CLASSIC_SUBVIEW_DOMAIN_FAILURE_UNSUPPORTED_CAPTURE_TARGET ),
-				"unsupportedCaptureTarget" ) != 0
-			|| idStr::Cmp( ClassicSubviewDomainFailure_Name(
-				CLASSIC_SUBVIEW_DOMAIN_FAILURE_BACKEND_NESTING_INCOMPLETE ),
-				"backendNestingIncomplete" ) != 0
-			|| idStr::Cmp( ClassicSubviewDomainFailure_Name(
-				CLASSIC_SUBVIEW_DOMAIN_FAILURE_BACKEND_NESTED_CINEMATIC_POST_INCOMPLETE ),
-				"backendNestedCinematicPostIncomplete" ) != 0
-			|| idStr::Cmp( ClassicSubviewDomainBackend_Name(
-				CLASSIC_SUBVIEW_DOMAIN_BACKEND_VULKAN ), "Vulkan" ) != 0 ) {
+	if ( !CheckRemoteCameraClipContract( ) || CLASSIC_SUBVIEW_DOMAIN_MAX_VIEWS != SCENE_PACKET_MAX_SUBVIEW_CAPTURES ||
+		 idStr::Cmp( ClassicSubviewDomainKind_Name( CLASSIC_SUBVIEW_DOMAIN_KIND_REMOTE_CAMERA ), "remoteCamera" ) !=
+			 0 ||
+		 idStr::Cmp( ClassicSubviewDomainKind_Name( CLASSIC_SUBVIEW_DOMAIN_KIND_DIRECT_MIRROR ), "directMirror" ) !=
+			 0 ||
+		 idStr::Cmp( ClassicSubviewDomainCaptureType_Name( CLASSIC_SUBVIEW_DOMAIN_CAPTURE_DEPTH_CUBEMAP ),
+					 "depthCubemap" ) != 0 ||
+		 idStr::Cmp( ClassicSubviewDomainFailure_Name( CLASSIC_SUBVIEW_DOMAIN_FAILURE_UNSUPPORTED_CAPTURE_TARGET ),
+					 "unsupportedCaptureTarget" ) != 0 ||
+		 idStr::Cmp( ClassicSubviewDomainFailure_Name( CLASSIC_SUBVIEW_DOMAIN_FAILURE_BACKEND_NESTING_INCOMPLETE ),
+					 "backendNestingIncomplete" ) != 0 ||
+		 idStr::Cmp( ClassicSubviewDomainFailure_Name(
+						 CLASSIC_SUBVIEW_DOMAIN_FAILURE_BACKEND_NESTED_CINEMATIC_POST_INCOMPLETE ),
+					 "backendNestedCinematicPostIncomplete" ) != 0 ||
+		 idStr::Cmp( ClassicSubviewDomainBackend_Name( CLASSIC_SUBVIEW_DOMAIN_BACKEND_VULKAN ), "Vulkan" ) != 0 ) {
 		return false;
 	}
 	// Prepare a valid empty companion domain so standalone subview cases also

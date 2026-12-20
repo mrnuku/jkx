@@ -73,7 +73,8 @@ def run(q4):
                      f"trigger {title}_credit", "npc score player1", f"trigger {title}_penalty", "npc score player1",
                      f"trigger {title}_give", "wait 2", f"trigger {title}_give", f"echo END_ACTION_{title}"]
         sample(("untouched",), [10])
-    commands.append("quit")
+    # Exercise the renderer loaded by this client, including the portal exit plane.
+    commands.extend(("rendererClassicSubviewDomainSelfTest", "quit"))
     with cfg.open("x", encoding="ascii") as output:
         output.write("\n".join(commands) + "\n")
     try:
@@ -84,6 +85,10 @@ def run(q4):
                           "+exec", "configs/" + cfg.name], 180, visible=True, render_api="vulkan")
     finally:
         cfg.unlink()
+    if "RendererClassicSubviewDomain self-test passed" not in log:
+        raise RuntimeError(f"Remote portal subview contract failed, see {label}.log")
+    # Console echo may append whitespace after the last argument.
+    log = re.sub(r"(?m)^(\b(?:BEGIN|END)_\w+)[ \t]+$", r"\1", log)
     for tag, title, names, expected in samples:
         section = log.partition("BEGIN_" + tag + "\n")[2].partition("END_" + tag + "\n")[0]
         counts = [int(value) for value in re.findall(r'"counter_remaining"\s+(?:\^\d)?"(\d+)"', section)]

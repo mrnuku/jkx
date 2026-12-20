@@ -753,7 +753,8 @@ extern rvGameLog *				gameLog;
 // 67: idCommon appends GetParallelWorkerCount and RunParallelFor so the game
 //     module shares the engine-owned idJobSystem worker pool (CORE-08).
 // 69: JKX bake filter and HUD extensions with the shared worker API.
-const int GAME_API_VERSION = 70;
+// 71: renderView_t carries the remote portal destination and clipping normal.
+const int GAME_API_VERSION = 71;
 
 // openQ4 (CORE-07): what the engine loads the game library for. The logical
 // module names game_sp and game_mp (com_activeGameModule) are these two modes of
