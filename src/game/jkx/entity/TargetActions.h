@@ -36,6 +36,13 @@ constexpr bool TargetGiveVisible( bool multiplayer, bool hidden, bool pickedUp )
 	return !pickedUp && ( !multiplayer || !hidden );
 }
 
+// BG_CanItemBeGrabbed caps each inventory item from electrobinoculars
+// through sentry separately. INV_GOODIE_KEY follows that range in both games.
+// A key still attached to its carrier belongs to NPC_Touch, not Touch_Item.
+constexpr bool CanTakeHoldableNPCSP( int count, bool goodie, bool carrier ) {
+	return !carrier && ( goodie || count < 5 );
+}
+
 constexpr bool TargetGiveNPCSP( gameTitle_t title, int flags, bool playerTeam, bool droppedEligible, bool goal ) {
 	if ( title == GAME_JK3 ) {
 		// Academy's ITMSF_NOPLAYER tests a nonzero client number despite

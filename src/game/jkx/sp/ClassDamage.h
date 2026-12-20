@@ -4,6 +4,15 @@
 
 namespace jkx {
 
+// Pickup_Armor uses the item quantity even when the entity overrides count.
+// A full shield leaves the item available for a later touch.
+constexpr int ArmorPickupAmount( int armor, int maxHealth, int quantity ) {
+	if ( armor < 0 || armor >= maxHealth || quantity <= 0 ) {
+		return 0;
+	}
+	return quantity < maxHealth - armor ? quantity : maxHealth - armor;
+}
+
 // Raven's SP DEMP2 tables differ even on the same droid. Sentries drop
 // out of the multiplier list in Academy, but still have their pain reaction.
 constexpr int DroidDamage( gameTitle_t title, int damage, bool groundDroid, bool probeOrInterrogator, bool sentry ) {

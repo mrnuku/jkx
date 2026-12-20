@@ -3545,6 +3545,14 @@ static_assert( jkx::CanUseBrushMP( true, true, false ) );
 static_assert( !jkx::CanUseBrushMP( true, false, true ) );
 static_assert( !jkx::CanUseBrushMP( false, true, false ) );
 
+// Full ordinary stacks leave the target available for another receiver.
+// Loose goodie keys do not use the five security key slots or the stack cap.
+static_assert( jkx::CanTakeHoldableNPCSP( 4, false, false ) );
+static_assert( !jkx::CanTakeHoldableNPCSP( 5, false, false ) );
+static_assert( !jkx::CanTakeHoldableNPCSP( 6, false, false ) );
+static_assert( jkx::CanTakeHoldableNPCSP( 5, true, false ) );
+static_assert( !jkx::CanTakeHoldableNPCSP( 0, true, true ) );
+
 // The same low bits select opposing teams in Outcast and block or
 // admit NPCs regardless of allegiance in Academy.
 static_assert( !jkx::TargetGiveNPCSP( jkx::GAME_JK2, 0, true, false, false ) );
