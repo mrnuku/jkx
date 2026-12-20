@@ -2023,3 +2023,7 @@ These findings trace the remaining open outcomes to active callers or missing de
 ### W6 campaign launch paths
 
 The [campaign turret review](jkx-world-source-inventory.md#w6-campaign-turret-control) supersedes the earlier missing panel path. Panels and ordinary automated guns keep separate firing profiles. Academy turbo fire uses the Imperial ship bolt in SP, matching FX_EmplacedProjectileThink. The A campaign still needs to check missile ignores and mounted gun damage independently.
+
+### W6 gun operator timing
+
+See [campaign operators](jkx-world-source-inventory.md#w6-campaign-operators) and [mounted bursts](jkx-world-source-inventory.md#w6-mounted-bursts). The shared chair and E-Web consume their own barrel and cooldown. Player control, NPC supply and script admission have separate checks. A8 owns final impact and ammo comparison.
