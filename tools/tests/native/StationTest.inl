@@ -1,0 +1,50 @@
+#include "src/game/jkx/entity/StationPolicy.h"
+
+static_assert( jkx::StationCapacity( jkx::station_t::SHIELD, false, false, 1, 0, true ) == 75 );
+static_assert( jkx::StationCapacity( jkx::station_t::AMMO, false, true, 2, 0, false ) == 50 );
+static_assert( jkx::StationCapacity( jkx::station_t::SHIELD, true, false, 2, 0, true ) == 50 );
+static_assert( jkx::StationCapacity( jkx::station_t::HEALTH, true, false, 0, 0, false ) == 100 );
+static_assert( jkx::StationCapacity( jkx::station_t::AMMO, true, true, 0, 0, false ) == 200 );
+static_assert( jkx::StationCapacity( jkx::station_t::AMMO, true, true, 0, 0, true ) == 0 );
+static_assert( jkx::StationRateMP( jkx::station_t::SHIELD, false, false, 0 ) == 3000 );
+static_assert( jkx::StationRateMP( jkx::station_t::AMMO, true, true, 0 ) == 100 );
+static_assert( jkx::StationRateMP( jkx::station_t::AMMO, false, true, 400 ) == 0 );
+static_assert( jkx::StationRateMP( jkx::station_t::SHIELD, true, true, 400 ) == 400 );
+static_assert( !jkx::StationRecharges( true, true, 2000, 1000 ) );
+static_assert( !jkx::StationRecharges( true, false, 1000, 1000 ) );
+static_assert( jkx::StationRecharges( false, true, 2000, 1000 ) );
+static_assert( jkx::StationRecharges( true, false, 1001, 1000 ) );
+static_assert( jkx::StationPacket( 8, 10, 2 ) == 2 );
+static_assert( jkx::StationPacket( 8, 10, 5 ) == 5 );
+static_assert( jkx::StationPacket( 1, 10, 5 ) == 1 );
+static_assert( jkx::StationAmmoJK2MP( 300, 2, 510 ) == 302 );
+static_assert( jkx::StationAmmoJK2MP( 509, 2, 510 ) == 510 );
+static_assert( jkx::StationAmmoJK2MP( 510, 2, 511 ) == 511 );
+static_assert( jkx::StationAmmoJK2MP( -1, 2, 510 ) == -1 );
+
+constexpr bool CheckVitalsMP( ) {
+	int charge = 6;
+	return jkx::StationVitalMP( charge, 20, true, false, false ) == 5 && charge == 6 &&
+		   jkx::StationVitalMP( charge, 20, false, false, false ) == 2 && charge == 4 &&
+		   jkx::StationVitalMP( charge, 20, true, true, true ) == 2 && charge == 4 &&
+		   jkx::StationVitalMP( charge, 1, true, true, false ) == 1 && charge == 3 &&
+		   jkx::StationVitalMP( charge, 20, true, false, false ) == 3 && charge == 3;
+}
+
+static_assert( CheckVitalsMP( ) );
+
+constexpr bool CheckAmmoFloorJK3MP( ) {
+	jkx::stationAmmo_t state{ 12 };
+	if ( jkx::StationAmmoJK3MP( state, 300, 300, true, false, false ) != 300 || state.charge != 12 ||
+		 jkx::StationAmmoJK3MP( state, 0, 300, true, false, false ) != 15 || state.charge != 9 || state.stop ||
+		 jkx::StationAmmoJK3MP( state, 300, 300, true, false, false ) != 300 || state.charge != 6 ||
+		 jkx::StationAmmoJK3MP( state, 10, 25, true, false, true ) != 10 || state.charge != 6 ||
+		 jkx::StationAmmoJK3MP( state, 0, 800, true, false, false ) != 40 || state.charge != 0 || !state.stop ) {
+		return false;
+	}
+	jkx::stationAmmo_t noDrain{ 1 };
+	return jkx::StationAmmoJK3MP( noDrain, 298, 300, true, true, false ) == 300 && noDrain.charge == 1 &&
+		   jkx::StationAmmoJK3MP( noDrain, 0, 300, false, true, false ) == 30 && noDrain.charge == 1;
+}
+
+static_assert( CheckAmmoFloorJK3MP( ) );

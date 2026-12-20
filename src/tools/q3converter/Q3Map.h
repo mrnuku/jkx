@@ -78,7 +78,8 @@ enum mapPickupKind_t {
 enum mapFloorStationKind_t {
 	MAP_FLOOR_STATION_NONE,
 	MAP_FLOOR_STATION_SHIELD,
-	MAP_FLOOR_STATION_AMMO
+	MAP_FLOOR_STATION_AMMO,
+	MAP_FLOOR_STATION_HEALTH
 };
 
 enum mapRackKind_t {

@@ -1253,6 +1253,7 @@ static_assert( jkx::EffectiveTitle( jkx::GAME_JK2, jkx::TITLE_UNSET ) == jkx::GA
 static_assert( jkx::EffectiveTitle( jkx::TITLE_UNSET, jkx::GAME_JK3 ) == jkx::TITLE_UNSET );
 
 #include "../../../src/game/jkx/entity/StationPolicy.h"
+#include "StationTest.inl"
 #include "../../../src/game/jkx/ai/GalakShield.h"
 #include "../../../src/game/jkx/ai/ProbeFlight.h"
 #include "../../../src/game/jkx/ai/JediTactics.h"
@@ -3941,12 +3942,12 @@ int main( ) {
 	if ( reserve ) {
 		return 1;
 	}
-	const int nextPacket = jk2::StationDeadline( 500, true );
-	const int done		 = jk2::StationDeadline( 500, false );
-	if ( jk2::StationReady( 600, nextPacket ) || !jk2::StationReady( 601, nextPacket ) ||
-		 jk2::StationReady( 1500, done ) || !jk2::StationReady( 1501, done ) || jk2::StationPacket( 75 ) != 4 ||
-		 jk2::StationPacket( 2 ) != 2 || jk2::StationPacket( 75, 1 ) != 1 || jk2::StationPacket( 75, 0 ) != 0 ||
-		 jk2::StationPacket( 0 ) != 0 ) {
+	const int nextPacket = jkx::StationDeadline( 500, true );
+	const int done		 = jkx::StationDeadline( 500, false );
+	if ( jkx::StationReady( 600, nextPacket ) || !jkx::StationReady( 601, nextPacket ) ||
+		 jkx::StationReady( 1500, done ) || !jkx::StationReady( 1501, done ) || jkx::StationPacket( 75 ) != 4 ||
+		 jkx::StationPacket( 2 ) != 2 || jkx::StationPacket( 75, 1 ) != 1 || jkx::StationPacket( 75, 0 ) != 0 ||
+		 jkx::StationPacket( 0 ) != 0 ) {
 		std::fprintf( stderr, "Floor station packet or cooldown mismatch\n" );
 		return 1;
 	}

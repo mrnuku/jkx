@@ -1,66 +1,157 @@
 #include "../../Game_local.h"
-#include "../../ai/AI.h"
+#include "../jk3mp/Siege.h"
+#include "../mp/Pickup.h"
+#include "../weapon/ArsenalPickupPolicy.h"
 #include "FloorStation.h"
 #include "StationPolicy.h"
 
 static const idEventDef EV_FloorStationStop( "<jkxFloorStationStop>" );
-
 
 CLASS_DECLARATION( idEntity, jkxFloorStation )
 EVENT( EV_Activate, jkxFloorStation::Event_Use )
 EVENT( EV_FloorStationStop, jkxFloorStation::Event_Stop )
 END_CLASS
 
+static jkx::station_t StationType( const idDict &args, bool &floorUnit ) {
+	const char *source = args.GetString( "source_class" );
+	const bool	shield = !idStr::Icmp( source, "misc_shield_floor_unit" );
+	const bool	ammo   = !idStr::Icmp( source, "misc_ammo_floor_unit" );
+	floorUnit		   = shield || ammo;
+	if ( shield || !idStr::Icmp( source, "misc_model_shield_power_converter" ) ) {
+		return jkx::station_t::SHIELD;
+	}
+	if ( ammo || !idStr::Icmp( source, "misc_model_ammo_power_converter" ) ) {
+		return jkx::station_t::AMMO;
+	}
+	return !idStr::Icmp( source, "misc_model_health_power_converter" ) ? jkx::station_t::HEALTH
+																	   : jkx::station_t::INVALID;
+}
+
 void jkxFloorStation::Spawn( ) {
-	const char *source = spawnArgs.GetString( "source_class" );
-	const bool	shield = idStr::Cmp( source, "misc_shield_floor_unit" ) == 0;
-	const bool	ammo   = idStr::Cmp( source, "misc_ammo_floor_unit" ) == 0;
-	const int	flags  = spawnArgs.GetInt( "spawnflags" );
-	const int	count  = spawnArgs.GetInt( "station_count" );
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle != jkx::GAME_JK2 ||
-		 ( !shield && !ammo ) || ( flags & ~( 8 | 256 | 512 | 1024 ) ) != 0 || count < 0 || count > 1000000 ) {
+	bool				 floorUnit;
+	const jkx::station_t type		 = StationType( spawnArgs, floorUnit );
+	const bool			 shield		 = type == jkx::station_t::SHIELD;
+	const bool			 multiplayer = gameLocal.isMultiplayer;
+	const bool			 academy	 = GetGameTitle( ) == jkx::GAME_JK3;
+	const int			 flags		 = spawnArgs.GetInt( "spawnflags" );
+	int					 count;
+	const bool specified = spawnArgs.GetInt( "station_count", "0", count ) || spawnArgs.GetInt( "count", "0", count );
+	if ( !gameLocal.world || GetGameTitle( ) == jkx::TITLE_UNSET || type == jkx::station_t::INVALID ||
+		 ( !multiplayer && type == jkx::station_t::HEALTH ) || count < 0 || count > 1000000 ) {
 		gameLocal.Warning( "JKX: invalid floor station '%s'", GetName( ) );
 		PostEventMS( &EV_Remove, 0 );
 		return;
 	}
 	const int difficulty = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
-	if ( ( flags & ( 256 << difficulty ) ) != 0 ) {
+	if ( ( !multiplayer && ( flags & ( 256 << difficulty ) ) ) ||
+		 ( multiplayer && floorUnit &&
+		   ( shield ? gameLocal.gameType != GAME_CTF && !jkx::SiegeJK3MP( ) : !academy ) ) ) {
 		Hide( );
 		PostEventMS( &EV_Remove, 0 );
 		return;
 	}
-	const int defaultCharge[] = { 100, 75, 50 };
-	spawnArgs.SetInt( "station_remaining", count > 0 ? count : defaultCharge[ difficulty ] );
+	const int capacity = jkx::StationCapacity( type, multiplayer, academy, difficulty, count, specified );
+	spawnArgs.SetInt( "station_remaining", capacity );
+	spawnArgs.SetInt( "station_capacity", capacity );
 	spawnArgs.SetBool( "floor_station", true );
 	spawnArgs.SetBool( "station_shield", shield );
 	fl.usable	  = true;
 	fl.takedamage = false;
-	GetPhysics( )->SetClipBox( idBounds( idVec3( -16, -16, 0 ), idVec3( 16, 16, 32 ) ), 1 );
+	idBounds bounds( idVec3( -16, -16, -16 ), idVec3( 16, 16, 16 ) );
+	if ( floorUnit ) {
+		bounds[ 0 ].z = 0;
+		bounds[ 1 ].z = multiplayer ? 40 : 32;
+		if ( multiplayer ) {
+			// Leave the top in place while lifting the base off its support.
+			idVec3 start = GetPhysics( )->GetOrigin( );
+			start.z += 0.1f;
+			bounds[ 1 ].z -= 0.1f;
+			trace_t floor;
+			// A sweep can return zero for valid contact within clip epsilon.
+			// Test actual overlap independently before tracing the floor.
+			gameLocal.TraceBounds( this, floor, start, start, bounds, MASK_SOLID, this );
+			if ( floor.fraction < 1 ) {
+				gameLocal.Warning( "JKX station '%s' starts in solid at %s", GetName( ), start.ToString( ) );
+				PostEventMS( &EV_Remove, 0 );
+				return;
+			}
+			gameLocal.TraceBounds( this, floor, start, start - idVec3( 0, 0, 4096 ), bounds, MASK_SOLID, this );
+			SetOrigin( floor.endpos );
+			bounds[ 1 ].z = 40;
+		} else {
+			SetShaderParm( 8, 1.0f );
+			SetShaderParm( 9, 0.0f );
+		}
+	} else if ( !multiplayer ) {
+		bounds[ 0 ] = spawnArgs.GetVector( "mins", "-16 -16 -16" );
+		bounds[ 1 ] = spawnArgs.GetVector( "maxs", "16 16 16" );
+	}
+	GetPhysics( )->SetClipBox( bounds, 1 );
 	GetPhysics( )->SetContents( CONTENTS_SOLID | CONTENTS_RENDERMODEL );
-	SetShaderParm( 8, 1.0f );
-	SetShaderParm( 9, 0.0f );
+	if ( multiplayer && !gameLocal.isClient ) {
+		const int rate = jkx::StationRateMP( type, floorUnit, academy, spawnArgs.GetInt( "chargerate" ) );
+		spawnArgs.SetInt( "station_rate", rate );
+		spawnArgs.SetInt( "station_charge_start", gameLocal.time + ( academy ? 200 : 3000 ) );
+		BecomeActive( TH_THINK );
+	}
+}
+
+void jkxFloorStation::BeginLoop( ) {
+	if ( !spawnArgs.GetBool( "station_running" ) ) {
+		if ( *spawnArgs.GetString( "snd_station_run" ) ) {
+			StartSound( "snd_station_run", SND_CHANNEL_BODY, 0, gameLocal.isMultiplayer, NULL );
+		}
+		spawnArgs.SetBool( "station_running", true );
+	}
 }
 
 void jkxFloorStation::Event_Stop( ) {
-	StopSound( SND_CHANNEL_BODY, false );
-	spawnArgs.SetBool( "station_running", false );
+	if ( spawnArgs.GetBool( "station_running" ) ) {
+		StopSound( SND_CHANNEL_BODY, gameLocal.isMultiplayer );
+		spawnArgs.SetBool( "station_running", false );
+	}
+}
+
+void jkxFloorStation::PlayCue( const char *key ) {
+	if ( *spawnArgs.GetString( key ) ) {
+		StartSound( key, SND_CHANNEL_ITEM, 0, gameLocal.isMultiplayer, NULL );
+	}
 }
 
 void jkxFloorStation::Event_Use( idEntity *activator ) {
-	idPlayer *player = gameLocal.GetLocalPlayer( );
-	if ( player == NULL || activator != player || player->health <= 0 || IsHidden( ) ||
-		 spawnArgs.GetBool( "inactive" ) || !spawnArgs.GetBool( "floor_station" ) ) {
+	if ( gameLocal.isClient || !activator || !activator->IsType( idPlayer::Type ) || IsHidden( ) || IsUseInactive( ) ||
+		 !spawnArgs.GetBool( "floor_station" ) ) {
 		return;
 	}
-	if ( jk2::StationReady( gameLocal.time, spawnArgs.GetInt( "station_next_ms" ) ) ) {
+	idPlayer *player = static_cast<idPlayer *>( activator );
+	if ( gameLocal.isMultiplayer ) {
+		UseArena( *player );
+	} else if ( player == gameLocal.GetLocalPlayer( ) && player->health > 0 ) {
+		idEntityPtr<idEntity> self( this );
+		idEntityPtr<idPlayer> user( player );
+		const char			 *callback = spawnArgs.GetString( "function" );
+		if ( *callback ) {
+			const function_t *function = FindTargetScript( callback, *this );
+			if ( function ) {
+				RunTargetScript( function, this, callback, *this );
+			}
+		}
+		if ( self.GetEntity( ) && user.GetEntity( ) ) {
+			UseCampaign( player );
+		}
+	}
+}
+
+void jkxFloorStation::UseCampaign( idPlayer *player ) {
+	if ( jkx::StationReady( gameLocal.time, spawnArgs.GetInt( "station_next_ms" ) ) ) {
 		int		   charge = spawnArgs.GetInt( "station_remaining" );
-		const int  packet = jk2::StationPacket( charge );
+		const int  packet = jkx::StationPacket( charge );
 		const bool shield = spawnArgs.GetBool( "station_shield" );
 		bool	   full;
 		if ( shield ) {
 			const int previousArmor = player->inventory.armor;
 			const int capacity		= Min( 100, player->inventory.maxarmor );
-			const int amount		= jk2::StationPacket( charge, capacity - previousArmor );
+			const int amount		= jkx::StationPacket( charge, capacity - previousArmor );
 			if ( amount > 0 ) {
 				player->Give( "armor", va( "%d", amount ), false, true );
 				charge -= player->inventory.armor - previousArmor;
@@ -90,16 +181,13 @@ void jkxFloorStation::Event_Use( idEntity *activator ) {
 
 		const bool running = charge > 0 && !full;
 		spawnArgs.SetInt( "station_remaining", charge );
-		spawnArgs.SetInt( "station_next_ms", jk2::StationDeadline( gameLocal.time, running ) );
+		spawnArgs.SetInt( "station_next_ms", jkx::StationDeadline( gameLocal.time, running ) );
 		if ( running ) {
-			if ( !spawnArgs.GetBool( "station_running" ) ) {
-				StartSound( "snd_station_run", SND_CHANNEL_BODY, 0, false, NULL );
-				spawnArgs.SetBool( "station_running", true );
-			}
+			BeginLoop( );
 		} else {
 			Event_Stop( );
-			StartSound( charge == 0 ? "snd_station_empty" : "snd_station_done", SND_CHANNEL_ITEM, 0, false, NULL );
-			if ( charge == 0 ) {
+			PlayCue( charge == 0 ? "snd_station_empty" : "snd_station_done" );
+			if ( charge == 0 && renderEntity.shaderParms[ 8 ] ) {
 				SetShaderParm( 9, 1.0f );
 			}
 		}
@@ -111,4 +199,153 @@ void jkxFloorStation::Event_Use( idEntity *activator ) {
 	if ( spawnArgs.GetBool( "station_running" ) ) {
 		PostEventMS( &EV_FloorStationStop, 500 );
 	}
+}
+
+void jkxFloorStation::Think( ) {
+	idEntity::Think( );
+	if ( gameLocal.isMultiplayer && !gameLocal.isClient &&
+		 gameLocal.time >= spawnArgs.GetInt( "station_charge_start" ) ) {
+		CheckRecharge( );
+	}
+}
+
+void jkxFloorStation::CheckRecharge( ) {
+	const int			  now	  = gameLocal.time;
+	const bool			  academy = GetGameTitle( ) == jkx::GAME_JK3;
+	idEntityPtr<idPlayer> user;
+	user.SetSpawnId( spawnArgs.GetInt( "station_user" ) );
+	idPlayer *player = user.GetEntity( );
+	if ( spawnArgs.GetInt( "station_loop_until" ) < now ||
+		 ( academy && ( !player || !( player->usercmd.buttons & BUTTON_USE ) ) ) ) {
+		if ( academy && player ) {
+			PlayCue( "snd_station_done" );
+		}
+		Event_Stop( );
+		spawnArgs.SetInt( "station_user", 0 );
+		player = NULL;
+	}
+	if ( jkx::StationRecharges( academy, player != NULL, now, spawnArgs.GetInt( "station_charge_next" ) ) ) {
+		const int charge = spawnArgs.GetInt( "station_remaining" );
+		if ( charge < spawnArgs.GetInt( "station_capacity" ) ) {
+			spawnArgs.SetInt( "station_remaining", charge + 1 );
+		}
+		// Academy polls release each frame. Outcast only polls on recharge
+		// ticks, including a zero-rate model's once-per-frame think.
+		spawnArgs.SetInt( academy ? "station_charge_next" : "station_charge_start",
+						  now + spawnArgs.GetInt( "station_rate" ) );
+	}
+}
+
+static void GiveStationAmmoJK2MP( idPlayer &player, int packet ) {
+	// Native blaster ammo reserves the all-ones value for infinite ammo.
+	// The two nine-bit JKX snapshot reserves have no sentinel.
+	const int index			 = rvWeapon::GetAmmoIndexForName( "ammo_blaster" );
+	int		 &blaster		 = player.inventory.ammo[ index ];
+	blaster					 = jkx::StationAmmoJK2MP( blaster, packet, ( 1 << ASYNC_PLAYER_INV_AMMO_BITS ) - 2 );
+	const char *const keys[] = { "ammo_powercell", "ammo_metal_bolts" };
+	for ( const char *key : keys ) {
+		player.spawnArgs.SetInt( key, jkx::StationAmmoJK2MP( player.spawnArgs.GetInt( key ), packet, 511 ) );
+	}
+}
+
+static void GiveStationAmmoJK3MP( idPlayer &player, jkx::stationAmmo_t &state, bool floorUnit, bool noDrain ) {
+	// Follow ammoData order, including AMMO_EMPLACED. Its reserve still
+	// affects converter drain even when no mounted weapon is equipped.
+	const int slots[] = { 1, 3, 5, 8, 0, 9, 10, 11 };
+	for ( int slot : slots ) {
+		const bool	native	= slot == 1 || slot == 8;
+		const char *key		= slot == 1	  ? "ammo_blaster"
+							  : slot == 8 ? "ammo_rocketlauncher"
+							  : slot == 0 ? "ammo_emplaced"
+										  : ArsenalPickupPolicy( slot )->ammoKey;
+		const int	index	= native ? rvWeapon::GetAmmoIndexForName( key ) : 0;
+		const int	current = native ? player.inventory.ammo[ index ] : player.spawnArgs.GetInt( key );
+		const int	maximum = slot == 0	  ? 800
+							  : slot == 1 ? 300
+										  : jkx::ArenaAmmoLimit( slot, ArsenalPickupPolicy( slot )->maximum );
+		const int	amount =
+			jkx::StationAmmoJK3MP( state, current, maximum, floorUnit, noDrain, slot == 8 && jkx::SiegeJK3MP( ) );
+		if ( native ) {
+			player.inventory.ammo[ index ] = amount;
+		} else {
+			player.spawnArgs.SetInt( key, amount );
+		}
+		if ( floorUnit && state.charge <= 0 && !noDrain && state.gaveSome ) {
+			break;
+		}
+	}
+	if ( !floorUnit ) {
+		// The wall model deducts the last iteration's add (one detpack),
+		// even if every pool was full. The floor model pays per iteration.
+		if ( !noDrain ) {
+			--state.charge;
+		}
+		state.stop = false;
+	}
+}
+
+void jkxFloorStation::UseArena( idPlayer &player ) {
+	bool				 floorUnit;
+	const jkx::station_t type	 = StationType( spawnArgs, floorUnit );
+	const bool			 shield	 = type == jkx::station_t::SHIELD;
+	const bool			 ammo	 = type == jkx::station_t::AMMO;
+	const bool			 academy = GetGameTitle( ) == jkx::GAME_JK3;
+	const bool			 generic = ammo && floorUnit;
+	const bool			 noDrain = academy && ( floorUnit || ammo ) && spawnArgs.GetBool( "nodrain" );
+	const int			 now	 = gameLocal.time;
+	int					 next	 = spawnArgs.GetInt( "station_next_ms" );
+	int					 charge	 = spawnArgs.GetInt( "station_remaining" );
+	bool				 stop	 = true;
+	if ( jkx::StationReady( now, next ) ) {
+		BeginLoop( );
+		// Academy's generic floor unit leaves the ordinary 100 ms setTime
+		// assignment disabled. TryUse remains the player's own rate limiter.
+		if ( !generic ) {
+			next = now + 100;
+		}
+		bool usingStation = false;
+		if ( ammo ) {
+			if ( academy && ( generic || charge ) ) {
+				jkx::stationAmmo_t state{ charge };
+				GiveStationAmmoJK3MP( player, state, generic, noDrain );
+				charge		 = state.charge;
+				stop		 = state.stop;
+				usingStation = true;
+			} else if ( !academy && charge ) {
+				const int packet = jkx::StationPacket( charge, 2, 2 );
+				GiveStationAmmoJK2MP( player, packet );
+				charge -= packet;
+				stop		 = false;
+				usingStation = true;
+			}
+		} else {
+			int		 &reserve = shield ? player.inventory.armor : player.health;
+			const int deficit = player.inventory.maxHealth - reserve;
+			if ( deficit > 0 ) {
+				reserve += jkx::StationVitalMP( charge, deficit, academy, shield, noDrain );
+				if ( shield && charge <= 0 ) {
+					next = 0;
+				}
+				stop		 = false;
+				usingStation = true;
+			}
+		}
+		if ( usingStation ) {
+			spawnArgs.SetInt( "station_loop_until", now + ( academy ? 500 : 50 ) );
+			if ( academy ) {
+				spawnArgs.SetInt( "station_user", gameLocal.GetSpawnId( &player ) );
+			}
+		}
+		spawnArgs.SetInt( "station_remaining", charge );
+	}
+	if ( stop || ( ( shield || generic ) && charge <= 0 ) ) {
+		if ( ( shield || generic ) && jkx::StationReady( now, next ) ) {
+			if ( spawnArgs.GetBool( "station_running" ) ) {
+				PlayCue( academy && charge <= 0 ? "snd_station_empty" : "snd_station_done" );
+			}
+			next = now + spawnArgs.GetInt( "station_rate" ) + 100;
+		}
+		Event_Stop( );
+	}
+	spawnArgs.SetInt( "station_next_ms", next );
 }

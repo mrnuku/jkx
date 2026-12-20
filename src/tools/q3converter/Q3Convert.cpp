@@ -8763,6 +8763,7 @@ static bool ReadBrushMover( const entityView_t &entities, int i, int modelIndex,
 // the unclaimed brush entities before collecting their surface dependencies.
 #include "Q3ArenaBreakable.inl"
 #include "Q3Breakables.inl"
+#include "Q3Stations.inl"
 
 static bool ReadWorldMovers( const bspView_t &bsp, assetSet_t &assets, const char *scene, bool multiplayer,
 							 campaignRunners_t &campaign, uint64_t &work ) {
@@ -11686,7 +11687,7 @@ static bool ExportPlacedModels( const char *base, const char *scene, assetSet_t 
 		if ( runner.placedSource[ 0 ] == '\0' ) {
 			continue;
 		}
-		if ( runner.sourceModelClass[ 0 ] &&
+		if ( runner.floorStation == MAP_FLOOR_STATION_NONE && runner.sourceModelClass[ 0 ] &&
 			 !ExportBreakableVariants( base, scene, assets, runner, externalMemory, work, output, owned ) ) {
 			return false;
 		}
@@ -13150,7 +13151,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		}
 		if ( modelIndex == 0 && !refreshMap &&
 			 ( emitRunners || outputNamespace.academy || !arena.longName.IsEmpty( ) ) &&
-			 ( !ReadBreakableModels( bsp, assets, stem, !arena.longName.IsEmpty( ), campaign, remainingWork ) ||
+			 ( !ReadStations( bsp, assets, stem, !arena.longName.IsEmpty( ), campaign, remainingWork ) ||
+			   !ReadBreakableModels( bsp, assets, stem, !arena.longName.IsEmpty( ), campaign, remainingWork ) ||
 			   !ReadWorldMovers( bsp, assets, stem, !arena.longName.IsEmpty( ), campaign, remainingWork ) ) ) {
 			common->Warning( "jkxQ3Convert: invalid world mover configuration" );
 			return;
@@ -13407,7 +13409,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 								   baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
 								   remainingWork, remainingOutput, owned );
 		}
-		if ( success && outputNamespace.academy && modelIndex == 0 && !refreshMap ) {
+		if ( success && ( outputNamespace.academy || !arena.longName.IsEmpty( ) ) && modelIndex == 0 && !refreshMap ) {
 			success =
 				ExportPlacedModels( retailBase, stem, assets, campaign,
 									baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
