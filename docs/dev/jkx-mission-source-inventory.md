@@ -2871,3 +2871,11 @@ Release EE1556364104 passed the four native fixtures. Run jkx_characters.py with
 ### W8 arriving story state
 
 An Academy campaign world may replace the tier saved by jkxCampaign::Store. RestorePersistantInfo reads it before jkxCampaign::Open computes the next pending story. Exit increments remain in RecordExit. See [world defaults](jkx-world-source-inventory.md#w8-academy-world-story-override).
+
+### W8 fighter receivers
+
+Outcast 85f5846 Q3_Interface.cpp Q3_GetFloat and Academy d71d53e8 Q3_Interface.cpp read the current entity count. OpenJK retains that decision. [Event_GetCount](../../src/game/jkx/sp/script/PropertyEvents.inl "idEntity::Event_GetCount") uses counter_remaining even when zero and falls back to the authored count. Academy SET_DAMAGEENTITY passes the receiver as both attacker and inflictor. [Event_DamageEntity](../../src/game/jkx/sp/script/PropertyEvents.inl "idEntity::Event_DamageEntity") uses ordinary damage callbacks. The shipped SET_COLLIDABLE_ROFFS token lacks a setter in both Academy sources. The translator records that fact without changing collision.
+
+[IsDispatchTask](../../src/tools/q3converter/Q3Icarus.cpp "IsDispatchTask") accepts direct variable writes and remote dispatches. Waiting stays on the receiver. Academy root loops outside actor patrols require an unconditional positive wait at entry. Camera shake samples both ranges at execution time and truncates duration at the native millisecond boundary. Actor callback cancellation excludes the executing thread. Existing conditions for voice, alignment, navigation, fade and actor animations remain independent of these branches.
+
+See [Byss translation evidence and pending checks](jkx-world-source-inventory.md#w8-academy-fighter-tasks).

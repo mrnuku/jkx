@@ -2102,11 +2102,12 @@ void idThread::Event_CameraShake( float amplitude, float milliseconds ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || player == NULL ||
 		 gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ||
 		 !( amplitude >= 0.0f && amplitude <= 65536.0f && milliseconds >= 0.0f && milliseconds <= 600000.0f ) ||
-		 milliseconds != float( int( milliseconds ) ) ) {
+		 ( gameLocal.CampaignTitle( ) != jkx::GAME_JK3 && milliseconds != float( int( milliseconds ) ) ) ) {
 		gameLocal.Warning( "JKX_CAMERA_SHAKE_INVALID (amplitude %g, duration %g ms)", amplitude, milliseconds );
 		ReturnInt( 0 );
 		return;
 	}
+	// Academy may sample a fractional duration at execution time. Truncate once at the native clock boundary.
 	player->playerView.StartCameraShake( amplitude, int( milliseconds ) );
 	ReturnInt( 1 );
 }

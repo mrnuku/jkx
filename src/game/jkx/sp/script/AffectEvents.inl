@@ -115,7 +115,7 @@ static void Affect( idEntity &owner, const char *target, const char *callback, c
 	const idThread *caller = idThread::CurrentThread( );
 	const int		scope  = caller != NULL ? caller->GetCinematicScope( ) : 0;
 	if ( !insert ) {
-		if ( caller != NULL && receiver->IsType( idAI::Type ) ) {
+		if ( caller != NULL && ( receiver->IsType( idAI::Type ) || receiver == gameLocal.GetLocalPlayer( ) ) ) {
 			idThread::FlushActorCallbacks( gameLocal.GetSpawnId( receiver ) );
 		}
 		idThread::CancelAffectThread( gameLocal.GetSpawnId( receiver ), scope );
@@ -144,8 +144,9 @@ void idEntity::Event_InsertAffect( const char *target, const char *callback, con
 
 void idEntity::Event_FlushActor( ) {
 	if ( idThread::CurrentThread( ) == NULL || gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 !IsType( idAI::Type ) || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
-		gameLocal.Error( "JKX actor FLUSH requires a JK2 single-player actor" );
+		 ( !IsType( idAI::Type ) && this != gameLocal.GetLocalPlayer( ) ) ||
+		 gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
+		gameLocal.Error( "JKX actor FLUSH requires a campaign actor" );
 		return;
 	}
 	idThread::FlushActorCallbacks( gameLocal.GetSpawnId( this ) );

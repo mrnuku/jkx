@@ -664,6 +664,8 @@ protected:
 	void Event_NavGoalUnsupported( const char *goalName );
 	void Event_FloatVar( const char *name, int operation, float value );
 	void Event_GetFloatVar( const char *name );
+	void Event_GetCount( );
+	void Event_DamageEntity( float amount );
 	void Event_GetWaitParm( int slot );
 	void Event_WaitForParm( int slot );
 	void Event_TestFloatVar( const char *name, int comparison, float value );
