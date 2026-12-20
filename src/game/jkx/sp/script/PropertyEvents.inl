@@ -143,17 +143,57 @@ void idEntity::Event_SetScriptOrigin( const idVec3 &origin ) {
 void idEntity::Event_AdvanceModelFrame( ) {
 	const int end	= spawnArgs.GetInt( "anim_end" );
 	const int frame = int( renderEntity.shaderParms[ SHADERPARM_MD3_FRAME ] );
-	const int next	= jkx::NextModelFrame( frame, spawnArgs.GetInt( "anim_start" ), end );
+	const int start = spawnArgs.GetInt( "anim_start" );
+	const int next	= jkx::NextModelFrame( frame, start, end, spawnArgs.GetBool( "loopAnim" ) );
+	if ( frame == next ) {
+		return;
+	}
 	SetShaderParm( SHADERPARM_MD3_FRAME, next );
-	if ( next != end ) {
+	// G_Animate tests loopAnim on the tick *after* reaching the end.
+	// Leave that interval available to script changes even on a one-shot.
+	if ( start != end ) {
 		PostEventMS( &EV_AdvanceModelFrame, 50 );
 	}
+}
+
+static bool ShaderClockReceiver( const idEntity &entity ) {
+	// Outcast reads EF_DISABLE_SHADER_ANIM only in CG_Mover. Academy
+	// also checks it in CG_General. Beams reserve parm11 for their width.
+	const idDict &args	= entity.spawnArgs;
+	const char	 *model = args.GetString( "model" );
+	if ( entity.IsType( idBeam::Type ) || entity.IsType( idActor::Type ) || !idStr::Icmp( model, "_beam" ) ||
+		 !idStr::Icmp( model, "_conebeam" ) ) {
+		return false;
+	}
+	const char *type = args.GetString( "source_classname", args.GetString( "source_class" ) );
+	return entity.GetGameTitle( ) == jkx::GAME_JK3 || entity.IsType( idMover::Type ) ||
+		   entity.IsType( idMover_Binary::Type ) || entity.IsType( idMover_Periodic::Type ) ||
+		   entity.IsType( jkxUsable::Type ) || !idStr::Icmpn( type, "func_", 5 ) ||
+		   ( entity.IsType( idStaticEntity::Type ) && args.GetBool( "shader_frames" ) );
 }
 
 void idEntity::Event_SetBrushFrame( int setMode, float value ) {
 	const int endFrame = spawnArgs.GetInt( "anim_end" );
 	const int  frames	= spawnArgs.GetInt( "model_frames" );
 	const bool model	= frames > 0;
+	if ( setMode == 4 || setMode == 5 ) {
+		if ( !gameLocal.world || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ||
+			 GetGameTitle( ) == jkx::TITLE_UNSET || ( value != 0 && value != 1 ) ) {
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		if ( setMode == 4 ) {
+			if ( ShaderClockReceiver( *this ) ) {
+				SetShaderParm( jkx::SHADERPARM_DISABLE_SHADER_ANIM, value );
+			}
+		} else if ( model && !IsType( idActor::Type ) && !IsType( idBeam::Type ) ) {
+			// Q3_SetLoopAnim changes only the flag. A stopped MD3 must
+			// not restart, nor may this reset an existing frame deadline.
+			spawnArgs.SetBool( "loopAnim", value != 0 );
+		}
+		idThread::ReturnInt( 1 );
+		return;
+	}
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ||
 		 ( !model && !spawnArgs.GetBool( "shader_frames" ) ) || !( value >= 0 && value <= 65535 ) || endFrame < 0 ||
 		 endFrame > 65535 || setMode < 0 || setMode > 3 || ( setMode == 1 && value != 0 && value != 1 ) ||

@@ -213,6 +213,7 @@ struct materialSettings_t {
 	bool		  remotePortal					= false;
 	bool		  actorFill						= false;
 	bool		  entityModeFrames				= false;
+	bool		  entityShaderClock				= false;
 	bool		  assumeZeroEntityTextureOffset = false;
 	// Caller has verified opaque alpha on the exported geometry using this material.
 	bool brushBlendWeights	 = false;

@@ -602,6 +602,12 @@ public:
 		return Text( text );
 	}
 
+	void Clock( ) {
+		// Raven's EF_DISABLE_SHADER_ANIM makes the current render time
+		// the entity's start time. Resume on the global clock when cleared.
+		Text( settings.entityShaderClock ? "( time * ( parm11 == 0 ) )" : "time" );
+	}
+
 	void WaveValue( materialWave_t::kind_t kind, const float values[ 4 ], const char *nativeName ) {
 		Scalar( values[ 0 ] );
 		Text( " + " );
@@ -613,18 +619,24 @@ public:
 		if ( kind == materialWave_t::SIN ) {
 			Text( "sinTable[ " );
 			Scalar( values[ 2 ] );
-			Text( " + time * " );
+			Text( " + " );
+			Clock( );
+			Text( " * " );
 			Scalar( values[ 3 ] );
 		} else {
 			Text( nativeName );
 			Text( WaveSuffix( kind ) );
 			if ( kind == materialWave_t::RANDOM_STEP ) {
 				// Raven random uses millisecond phase and a threshold, not a rate.
-				Text( "[ ( time * 1000 + " );
+				Text( "[ ( " );
+				Clock( );
+				Text( " * 1000 + " );
 				Scalar( values[ 2 ] );
 				Text( " ) / 256" );
 			} else if ( kind == materialWave_t::NOISE ) {
-				Text( "[ ( time + " );
+				Text( "[ ( " );
+				Clock( );
+				Text( " + " );
 				Scalar( values[ 2 ] );
 				Text( " ) * " );
 				Scalar( values[ 3 ] );
@@ -632,7 +644,9 @@ public:
 			} else {
 				Text( "[ " );
 				Scalar( values[ 2 ] );
-				Text( " + time * " );
+				Text( " + " );
+				Clock( );
+				Text( " * " );
 				Scalar( values[ 3 ] );
 			}
 		}
@@ -840,9 +854,12 @@ static void WriteWaterFlow( materialWriter_t &out, const materialStage_t &stage 
 	for ( int i = 0; i < stage.modifierCount; ++i ) {
 		const materialStage_t::modifier_t &modifier = stage.modifiers[ i ];
 		if ( modifier.kind == materialStage_t::UV_SCROLL ) {
-			out.Text( "time * " );
+			out.Clock( );
+			out.Text( " * " );
 			out.Scalar( modifier.values[ 0 ] );
-			out.Text( ", time * " );
+			out.Text( ", " );
+			out.Clock( );
+			out.Text( " * " );
 			out.Scalar( modifier.values[ 1 ] );
 			return;
 		}
@@ -1976,7 +1993,9 @@ static bool WriteMaterialDeclaration( const shaderView_t &source, const material
 		out.Scalar( plan.sourceWave[ 1 ] );
 		out.Text( " * sinTable[ " );
 		out.Scalar( plan.sourceWave[ 2 ] );
-		out.Text( " + time * " );
+		out.Text( " + " );
+		out.Clock( );
+		out.Text( " * " );
 		out.Scalar( plan.sourceWave[ 3 ] );
 		out.Text( " ] )\n" );
 	}
@@ -2078,9 +2097,13 @@ static bool WriteMaterialDeclaration( const shaderView_t &source, const material
 					  : plan.reflectionModulatesDestination ? "{\nblend gl_dst_color, gl_one\n"
 															: "{\nblend add\n" );
 			if ( plan.reflectionScroll[ 0 ] || plan.reflectionScroll[ 1 ] ) {
-				out.Text( "scroll time * " );
+				out.Text( "scroll " );
+				out.Clock( );
+				out.Text( " * " );
 				out.Scalar( plan.reflectionScroll[ 0 ] );
-				out.Text( ", time * " );
+				out.Text( ", " );
+				out.Clock( );
+				out.Text( " * " );
 				out.Scalar( plan.reflectionScroll[ 1 ] );
 				out.Text( "\n" );
 			}
@@ -2104,8 +2127,10 @@ static bool WriteMaterialDeclaration( const shaderView_t &source, const material
 				out.Text( "if ( parm10 == 0 && " );
 				out.Text( nativeName );
 				char suffix[ 64 ];
-				idStr::snPrintf( suffix, sizeof( suffix ), "_frames%d[ time * ", i );
+				idStr::snPrintf( suffix, sizeof( suffix ), "_frames%d[ ", i );
 				out.Text( suffix );
+				out.Clock( );
+				out.Text( " * " );
 				out.Scalar( stage.frameRate / stage.frameCount );
 				out.Text( " ] == " );
 				out.Scalar( float( frame ) );
@@ -2118,7 +2143,8 @@ static bool WriteMaterialDeclaration( const shaderView_t &source, const material
 				out.Text( "if ( ( parm8 == 0 && ( " );
 				if ( stage.oneShot ) {
 					if ( frame != 0 ) {
-						out.Text( "time * " );
+						out.Clock( );
+						out.Text( " * " );
 						out.Scalar( stage.frameRate );
 						out.Text( " >= " );
 						out.Scalar( float( frame ) );
@@ -2127,17 +2153,21 @@ static bool WriteMaterialDeclaration( const shaderView_t &source, const material
 						if ( frame != 0 ) {
 							out.Text( " && " );
 						}
-						out.Text( "time * " );
+						out.Clock( );
+						out.Text( " * " );
 						out.Scalar( stage.frameRate );
 						out.Text( " < " );
 						out.Scalar( float( frame + 1 ) );
 					}
 				} else {
-					out.Text( frame == 0 ? "time < 0 || " : "time >= 0 && " );
+					out.Clock( );
+					out.Text( frame == 0 ? " < 0 || " : " >= 0 && " );
 					out.Text( nativeName );
 					char suffix[ 64 ];
-					idStr::snPrintf( suffix, sizeof( suffix ), "_frames%d[ time * ", i );
+					idStr::snPrintf( suffix, sizeof( suffix ), "_frames%d[ ", i );
 					out.Text( suffix );
+					out.Clock( );
+					out.Text( " * " );
 					out.Scalar( stage.frameRate );
 					out.Text( " / " );
 					out.Scalar( float( stage.frameCount ) );
@@ -2241,7 +2271,9 @@ static bool WriteMaterialDeclaration( const shaderView_t &source, const material
 			for ( int index = stage.modifierCount - 1; index >= 0; --index ) {
 				const materialStage_t::modifier_t &modifier = stage.modifiers[ index ];
 				if ( modifier.kind == materialStage_t::UV_ROTATE ) {
-					out.Text( "rotate time * " );
+					out.Text( "rotate " );
+					out.Clock( );
+					out.Text( " * " );
 					out.Scalar( -modifier.values[ 0 ] / 360.0f );
 				} else if ( modifier.kind == materialStage_t::UV_STRETCH ) {
 					// Raven reciprocates the wave about UV (0.5, 0.5). Its exact-zero
@@ -2269,7 +2301,9 @@ static bool WriteMaterialDeclaration( const shaderView_t &source, const material
 						out.Scalar( modifier.values[ 1 ] );
 						out.Text( " * sinTable[ " );
 						out.Scalar( modifier.values[ 2 ] );
-						out.Text( " + time * " );
+						out.Text( " + " );
+						out.Clock( );
+						out.Text( " * " );
 						out.Scalar( modifier.values[ 3 ] );
 						out.Text( " ]" );
 					}
@@ -2280,7 +2314,8 @@ static bool WriteMaterialDeclaration( const shaderView_t &source, const material
 							out.Text( ", " );
 						}
 						if ( modifier.kind == materialStage_t::UV_SCROLL ) {
-							out.Text( "time * " );
+							out.Clock( );
+							out.Text( " * " );
 						}
 						out.Scalar( modifier.values[ axis ] );
 					}

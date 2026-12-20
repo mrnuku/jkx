@@ -2460,11 +2460,14 @@ static bool FormatBrushSet( const icarusView_t &script, const icarusInstruction_
 		}
 		return true;
 	}
-	const bool setMode	  = AsciiEqual( field, "set_shader_anim" );
+	const bool disableShader = AsciiEqual( field, "set_disable_shader_anim" );
+	const bool loopAnim		 = AsciiEqual( field, "set_loop_anim" );
+	const bool setMode		 = AsciiEqual( field, "set_shader_anim" );
 	const bool setVisible = AsciiEqual( field, "set_func_usable_visible" );
 	const bool setEnd	  = AsciiEqual( field, "set_endframe" );
 	const bool setStart	  = AsciiEqual( field, "set_startframe" );
-	if ( !setMode && !setVisible && !setStart && !setEnd && !AsciiEqual( field, "set_animframe" ) ) {
+	const bool toggle		 = setMode || setVisible || disableShader || loopAnim;
+	if ( !toggle && !setStart && !setEnd && !AsciiEqual( field, "set_animframe" ) ) {
 		return false;
 	}
 	icarusMember_t operand;
@@ -2472,7 +2475,7 @@ static bool FormatBrushSet( const icarusView_t &script, const icarusInstruction_
 		return false;
 	}
 	int value;
-	if ( setMode || setVisible ) {
+	if ( toggle ) {
 		const char *text = operand.Text( );
 		if ( text == NULL || ( !AsciiEqual( text, "true" ) && !AsciiEqual( text, "false" ) ) ) {
 			return false;
@@ -2496,10 +2499,12 @@ static bool FormatBrushSet( const icarusView_t &script, const icarusInstruction_
 		return true;
 	}
 	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxSetBrushFrame( %d, %d ) ) { return%s; }\n",
-					 setMode	? 1
-					 : setStart ? 3
-					 : setEnd	? 2
-								: 0,
+					 disableShader ? 4
+					 : loopAnim	   ? 5
+					 : setMode	   ? 1
+					 : setStart	   ? 3
+					 : setEnd	   ? 2
+								   : 0,
 					 value, taskBody ? " 0" : "" );
 	return true;
 }

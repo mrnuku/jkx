@@ -1,6 +1,7 @@
 #include "../../../Game_local.h"
 #include "PlantedBomb.h"
 #include "../../sp/entity/Hazards.h"
+#include "../../sp/script/FramePolicy.h"
 
 CLASS_DECLARATION( idEntity, jkxPlantedBomb )
 EVENT( EV_Activate, jkxPlantedBomb::Event_Activate )
@@ -42,6 +43,7 @@ void jkxPlantedBomb::Event_Activate( idEntity *activator ) {
 	spawnArgs.SetInt( "count", 0 );
 	StartSound( "snd_disarm", SND_CHANNEL_ANY, 0, false, NULL );
 	StopSound( SND_CHANNEL_AMBIENT, false );
+	SetShaderParm( jkx::SHADERPARM_DISABLE_SHADER_ANIM, 1 );
 	SetShaderParm( SHADERPARM_MD3_FRAME, 0 );
 	SetShaderParm( SHADERPARM_MD3_LASTFRAME, 0 );
 	BecomeActive( TH_THINK );
