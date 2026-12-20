@@ -2586,6 +2586,51 @@ static bool WriteWorldTargets( const bspView_t &bsp, mapWriter_t &out, const map
 #include "Q3Weather.inl"
 #include "Q3Outside.inl"
 
+bool ReadPlacedTransform( const entityView_t &entities, int index, mapScriptRunner_t &runner, bool academyStatic,
+						  bool multiplayer ) {
+	bool found;
+	if ( !entities.Vector( index, "angles", runner.placedAngles, found ) ) {
+		return false;
+	}
+	if ( !found || academyStatic ) {
+		float yaw = 0;
+		bool  hasYaw;
+		if ( !entities.Scalar( index, "angle", yaw, hasYaw ) ) {
+			return false;
+		}
+		if ( hasYaw && !found ) {
+			runner.placedAngles[ 1 ] = yaw;
+		} else if ( hasYaw && multiplayer ) {
+			// Raven CG_CreateModelFromSpawnEnt replaces just yaw when nonzero.
+			if ( yaw != 0 ) {
+				runner.placedAngles[ 1 ] = yaw;
+			}
+		} else if ( hasYaw && entities.Find( index, "angle" )->offset > entities.Find( index, "angles" )->offset ) {
+			// SP parses fields in source order. F_ANGLEHACK replaces the entire
+			// orientation, including pitch and roll, even when yaw is zero.
+			runner.placedAngles[ 0 ] = 0;
+			runner.placedAngles[ 1 ] = yaw;
+			runner.placedAngles[ 2 ] = 0;
+		}
+	}
+	float uniform = 0;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		runner.placedScale[ axis ] = 1;
+	}
+	if ( !entities.Vector( index, "modelscale_vec", runner.placedScale, found ) ||
+		 !entities.Scalar( index, "modelscale", uniform, found ) ) {
+		return false;
+	}
+	if ( uniform != 0 ) {
+		for ( int axis = 0; axis < 3; ++axis ) {
+			runner.placedScale[ axis ] = uniform;
+		}
+	}
+	// CG_DrawMiscEnts adjusts the visibility sample for a bad model pivot.
+	// Q4 culls the transformed model bounds. Never translate the mesh here.
+	return !academyStatic || entities.Scalar( index, "zoffset", runner.placedCullOffset, found );
+}
+
 bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSettings_t &settings,
 						mapReport_t &report ) {
 	report = mapReport_t( );
@@ -3725,6 +3770,11 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			if ( settings.academyScene && runner.placedScenery ) {
 				out.MatrixKey( "rotation", runner.placedAxis );
+				if ( runner.placedCullOffset != 0 ) {
+					out.Text( "\"source_zoffset\" \"" );
+					out.Scalar( runner.placedCullOffset );
+					out.Text( "\"\n" );
+				}
 			}
 			if ( runner.placedSolid ) {
 				out.VectorKey( "mins", runner.placedBounds[ 0 ] );
