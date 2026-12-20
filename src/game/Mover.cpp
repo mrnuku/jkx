@@ -1621,10 +1621,9 @@ void idMover::Event_RotateMover( const idVec3 &milliDegrees, float seconds ) {
 }
 
 void idMover::Event_MoveToTag( const char *tag, float seconds ) {
-	idEntity *destination = gameLocal.FindEntity( va( "q3_ref_tag_%s", tag ) );
+	idEntity *destination = idThread::FindTag( tag );
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ||
-		 !spawnArgs.GetBool( "scripted_mover" ) || destination == NULL ||
-		 !destination->spawnArgs.GetBool( "ref_tag" ) || !( seconds >= 0 && seconds <= 600 ) ) {
+		 !spawnArgs.GetBool( "scripted_mover" ) || destination == NULL || !( seconds >= 0 && seconds <= 600 ) ) {
 		gameLocal.Warning( "JKX_MOVE_INVALID on '%s' (tag '%s', duration %g)", GetName( ), tag, seconds );
 		idThread::ReturnInt( 0 );
 		return;

@@ -62,6 +62,7 @@ static const idEventDef EV_Thread_CameraCut( "jkxCameraCut", "s", 'd' );
 static const idEventDef EV_Thread_CameraBegin( "jkxCameraBegin", "sf", 'd' );
 static const idEventDef EV_Thread_CameraVector( "jkxCameraVector", "dvf", 'd' );
 static const idEventDef EV_Thread_CameraMove( "jkxCameraMove", "sf", 'd' );
+static const idEventDef EV_Thread_FindTag( "jkxFindTag", "s", 'e' );
 static const idEventDef EV_Thread_CameraPan( "jkxCameraPan", "sf", 'd' );
 static const idEventDef EV_Thread_CameraZoom( "jkxCameraZoom", "ff", 'd' );
 static const idEventDef EV_Thread_CameraShake( "jkxCameraShake", "ff", 'd' );
@@ -199,6 +200,7 @@ CLASS_DECLARATION( idClass, idThread )
 	EVENT( EV_Thread_CameraShake, idThread::Event_CameraShake )
 	EVENT( EV_Thread_CameraVector, idThread::Event_CameraVector )
 	EVENT( EV_Thread_CameraMove, idThread::Event_CameraMove )
+	EVENT( EV_Thread_FindTag, idThread::Event_FindTag )
 	EVENT( EV_Thread_CameraPan, idThread::Event_CameraPan )
 	EVENT( EV_Thread_CameraGroup, idThread::Event_CameraGroup )
 	EVENT( EV_Thread_CameraFollow, idThread::Event_CameraFollow )
@@ -1994,6 +1996,36 @@ void idThread::Event_SetCamera( idEntity *ent ) {
 idThread::Event_FirstPerson
 ================
 */
+idEntity *idThread::FindTag( const char *tag ) {
+	if ( !tag || !tag[ 0 ] || !gameLocal.world || gameLocal.isMultiplayer ||
+		 gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
+		return NULL;
+	}
+	idEntity *reference = gameLocal.FindEntity( va( "q3_ref_tag_%s", tag ) );
+	// Raven's SP_waypoint_navgoal registers a generic TAG_Add entry alongside
+	// ref_tag. A live actor may also be a movement goal but has no static tag.
+	int first =
+		reference && reference->spawnArgs.GetBool( "ref_tag" ) ? reference->spawnArgs.GetInt( "q3_source_entity" ) : -1;
+	idEntity *result = first >= 0 ? reference : NULL;
+	for ( idEntity *marker = gameLocal.spawnedEntities.Next( ); marker; marker = marker->spawnNode.Next( ) ) {
+		if ( !marker->spawnArgs.GetInt( "navgoal_half_width" ) ||
+			 idStr::Icmp( marker->spawnArgs.GetString( "navgoal_name" ), tag ) ) {
+			continue;
+		}
+		// TAG_Add rejects duplicate names. Map export can reorder entity types.
+		const int index = marker->spawnArgs.GetInt( "q3_source_entity" );
+		if ( !result || ( index > 0 && index < first ) ) {
+			first  = index;
+			result = marker;
+		}
+	}
+	return result;
+}
+
+void idThread::Event_FindTag( const char *tag ) {
+	ReturnEntity( FindTag( tag ) );
+}
+
 static idCameraView *TagCamera( idEntity *entity ) {
 	if ( entity != NULL && entity->IsType( idCameraView::Type ) && entity->spawnArgs.GetBool( "ref_tag" ) ) {
 		return static_cast<idCameraView *>( entity );
@@ -2059,7 +2091,7 @@ void idThread::Event_CameraBegin( const char *tag, float angle ) {
 
 void idThread::Event_CameraPan( const char *tag, float seconds ) {
 	idCameraView	   *camera		= TagCamera( gameLocal.GetCamera( ) );
-	const idCameraView *destination = TagCamera( gameLocal.FindEntity( va( "q3_ref_tag_%s", tag ) ) );
+	const idEntity	   *destination = FindTag( tag );
 	if ( camera == NULL || destination == NULL || !( seconds == 0.0f || ( seconds >= 0.001f && seconds <= 600.0f ) ) ) {
 		gameLocal.Warning( "JKX_CAMERA_PAN_INVALID (tag '%s', duration %g)", tag, seconds );
 		ReturnInt( 0 );
@@ -2086,9 +2118,8 @@ void idThread::Event_CameraVector( int pan, const idVec3 &destination, float sec
 
 void idThread::Event_CameraMove( const char *tag, float seconds ) {
 	idCameraView   *camera		= TagCamera( gameLocal.GetCamera( ) );
-	const idEntity *destination = gameLocal.FindEntity( va( "q3_ref_tag_%s", tag ) );
-	if ( camera == NULL || destination == NULL || !destination->spawnArgs.GetBool( "ref_tag" ) ||
-		 !( seconds == 0.0f || ( seconds >= 0.001f && seconds <= 600.0f ) ) ) {
+	const idEntity *destination = FindTag( tag );
+	if ( camera == NULL || destination == NULL || !( seconds == 0.0f || ( seconds >= 0.001f && seconds <= 600.0f ) ) ) {
 		gameLocal.Warning( "JKX_CAMERA_MOVE_INVALID (tag '%s', duration %g)", tag, seconds );
 		ReturnInt( 0 );
 		return;
