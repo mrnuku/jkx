@@ -5,6 +5,7 @@
 #include "Game_local.h"
 #include "ai/AI_Manager.h"
 #include "mp/match/MatchDeadline.h"
+#include "jkx/entity/Usable.h"
 
 // a mover will update any gui entities in it's target list with 
 // a key/val pair of "mover" "state" from below.. guis can represent
@@ -162,6 +163,7 @@ CLASS_DECLARATION( idEntity, idMover )
 	EVENT( EV_StartSpline,			idMover::Event_StartSpline )
 	EVENT( EV_StopSpline,			idMover::Event_StopSpline )
 	EVENT( EV_Activate,				idMover::Event_Activate )
+	EVENT( EV_UsableThink, idMover::Event_UsableThink )
 	EVENT( EV_IsMoving,				idMover::Event_IsMoving )
 	EVENT( EV_IsRotating,			idMover::Event_IsRotating )
 // RAVEN BEGIN
@@ -536,6 +538,9 @@ void idMover::Spawn( void ) {
 	// precache decls
 	declManager->FindType( DECL_ENTITYDEF, "damage_moverCrush", false, false );
 // RAVEN END
+	if ( spawnArgs.GetBool( "scripted_mover" ) ) {
+		jkx::SpawnUsable( *this );
+	}
 }
 
 // RAVEN BEGIN
@@ -663,12 +668,22 @@ void idMover::Show( void ) {
 	SetPhysics( &physicsObj );
 }
 
+bool idMover::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	if ( spawnArgs.GetBool( "scripted_mover" ) && jkx::DamageUsable( *this, attacker, attacker, false ) ) {
+		return true;
+	}
+	return idEntity::Pain( inflictor, attacker, damage, dir, location );
+}
+
 /*
 ============
 idMover::Killed
 ============
 */
 void idMover::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	if ( spawnArgs.GetBool( "scripted_mover" ) && jkx::DamageUsable( *this, inflictor, attacker, true ) ) {
+		return;
+	}
 	fl.takedamage = false;
 	const char *splash = spawnArgs.GetString( "mover_death_damage" );
 	if ( splash[ 0 ] != '\0' && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
@@ -2018,12 +2033,20 @@ void idMover::Event_StopSpline( void ) {
 	splineEnt = NULL;
 }
 
+void idMover::Event_UsableThink( idEntity *activator ) {
+	jkx::UsableThink( *this, activator );
+}
+
 /*
 ================
 idMover::Event_Activate
 ================
 */
 void idMover::Event_Activate( idEntity *activator ) {
+	if ( spawnArgs.GetBool( "scripted_mover" ) && !spawnArgs.GetBool( "roff_hall_break" ) &&
+		 jkx::UseBrush( *this, activator ) ) {
+		return;
+	}
 	if ( spawnArgs.GetBool( "toggle_mover" ) && spawnArgs.GetBool( "scripted_mover" ) ) {
 		if ( IsHidden( ) ) {
 			Show( );

@@ -56,6 +56,7 @@ public:
 	void					Save( idSaveGame *savefile ) const;
 	void					Restore( idRestoreGame *savefile );
 
+	bool Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 	virtual void			Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location );
 
 	virtual void			WriteToSnapshot( idBitMsgDelta &msg ) const;
@@ -228,7 +229,8 @@ private:
 	void					Event_StartSpline( idEntity *splineEntity );
 	void					Event_StopSpline( void );
 	void					Event_Activate( idEntity *activator );
-// RAVEN BEGIN
+	void Event_UsableThink( idEntity *activator );
+	// RAVEN BEGIN
 	void					Event_PostRestoreExt( int start, int total, int accel, int decel, bool useSplineAng );
 // RAVEN END
 	void					Event_IsMoving( void );

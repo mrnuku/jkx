@@ -1,3 +1,9 @@
+entityDef world_usable {
+	"inherit" "func_static"
+	"spawnclass" "jkxUsable"
+	"networkSync" "1"
+}
+
 entityDef info_map_marker {
 	"inherit" "func_static"
 	"editor_mins" "-4 -4 -4"

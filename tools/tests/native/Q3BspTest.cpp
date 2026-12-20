@@ -1892,6 +1892,38 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( clearMap, "\"exit_target\" \"clear\"\n\"exit_delay\" \"0.5\"" ),
 		   "Delay, MULTIPLE and clear must coexist" );
 
+	mapScriptRunner_t receiver = { };
+	receiver.sourceEntity	   = 83;
+	receiver.worldBrush		   = true;
+	receiver.usableModel	   = 1;
+	receiver.brushFlags		   = 64;
+	receiver.brushHealth	   = 40;
+	receiver.wait			   = 0.25f;
+	receiver.usableCallback	   = true;
+	memcpy( receiver.relayTarget, "open", sizeof( "open" ) );
+	memcpy( receiver.brushTarget2, "close", sizeof( "close" ) );
+	settings.scriptRunners = &receiver;
+	testFile_t receiverOutput;
+	Check( WriteCollisionMap( bsp, 0, receiverOutput, settings, report ), "Usable receiver export failed" );
+	receiverOutput.bytes.Append( 0 );
+	const char *receiverText = reinterpret_cast<const char *>( receiverOutput.bytes.Ptr( ) );
+	Check( strstr( receiverText, "\"classname\" \"world_usable\"" ) &&
+			   strstr( receiverText, "\"source_classname\" \"func_usable\"\n\"source_spawnflags\" \"64\"" ) &&
+			   strstr( receiverText, "\"source_target\" \"open\"\n\"source_target2\" \"close\"\n\"wait\" \"0.25\"" ) &&
+			   strstr( receiverText, "\"health\" \"40\"" ) &&
+			   strstr( receiverText, "\"function\" \"icarus_runner_83\"" ),
+		   "Usable receiver lost outputs, health, flags or callback" );
+	receiver.staticBrush   = true;
+	receiver.brushFlags	   = 16;
+	receiver.scriptedMover = true;
+	testFile_t staticOutput;
+	Check( WriteCollisionMap( bsp, 0, staticOutput, settings, report ), "Scripted static brush export failed" );
+	staticOutput.bytes.Append( 0 );
+	const char *staticText = reinterpret_cast<const char *>( staticOutput.bytes.Ptr( ) );
+	Check( strstr( staticText, "\"classname\" \"func_mover\"" ) &&
+			   strstr( staticText, "\"source_classname\" \"func_static\"\n\"source_spawnflags\" \"16\"" ),
+		   "Scripted static brush lost native mover ownership" );
+
 	mapScriptRunner_t confirm = { };
 	confirm.sourceEntity	  = 266;
 	confirm.triggerModel	  = 1;
@@ -8242,8 +8274,10 @@ static void TestIcarusAnnouncer( ) {
 		   "ICARUS announcer cue did not use the global sound mode" );
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	Check( strstr( script, "owner.startSoundShader( \"sound/jk2/jan_cue\", 0 );" ) != NULL &&
-			   strstr( script, "sys.wait(" ) == NULL && strstr( script, "sys.jkxWait(" ) == NULL,
+	// The common prologue also contains the blocked teleport retry loop.
+	const char *cue = strstr( script, "void icarus_announcer( entity owner )" );
+	Check( cue && strstr( cue, "owner.startSoundShader( \"sound/jk2/jan_cue\", 0 );" ) != NULL &&
+			   strstr( cue, "sys.wait(" ) == NULL && strstr( cue, "sys.jkxWait(" ) == NULL,
 		   "ICARUS announcer cue blocked script execution or used the voice channel" );
 }
 

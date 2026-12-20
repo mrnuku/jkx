@@ -1149,3 +1149,4 @@ int main( ) {
 
 #include "CampaignDropTest.inl"
 #include "WorldTargetTest.inl"
+#include "UsableTest.inl"
