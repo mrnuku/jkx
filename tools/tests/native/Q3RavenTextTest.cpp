@@ -1,6 +1,7 @@
 #include "src/idlib/precompiled.h"
 #include "src/game/anim/Anim_Library.h"
 #include "src/game/jkx/jk3sp/ai/Spawn.h"
+#include "src/game/jkx/jk3mp/SiegeWeapons.h"
 #include "src/tools/q3converter/Q3Skeletal.h"
 #include "src/tools/q3converter/Q3Arena.h"
 #include "src/tools/q3converter/Q3Score.h"
@@ -260,16 +261,27 @@ void TestRetailSiege( int argc, char **argv ) {
 				   BindSiegeClasses( arena, teams, classes ),
 			   path.c_str( ) );
 		int extraAmmo = 0;
+		int doubled		= 0;
+		int unsupported = 0;
 		int eweb	  = 0;
 		for ( const siegeSide_t &side : arena.sides ) {
 			Check( side.classCount > 0 && side.classCount <= 16, path.c_str( ) );
 			for ( int i = 0; i < side.classCount; ++i ) {
-				extraAmmo += side.classes[ i ].extraAmmo ? 1 : 0;
+				const siegeClass_t		 &profile = side.classes[ i ];
+				const jkx::siegeWeapons_t kit =
+					jkx::SiegeWeapons( profile.weapons, profile.extraAmmo, profile.singleRocket );
+				Check( ( kit.mask & ( 1 << kit.slot ) ) != 0, profile.name.c_str( ) );
+				if ( kit.unsupported ) {
+					printf( "unsupported class=%s weapons=0x%x\n", profile.name.c_str( ), kit.unsupported );
+					++unsupported;
+				}
+				doubled += kit.doubleAmmo ? 1 : 0;
+				extraAmmo += profile.extraAmmo ? 1 : 0;
 				eweb += ( side.classes[ i ].holdables & siegeEWeb ) != 0 ? 1 : 0;
 			}
 		}
-		printf( "%s team1=%d team2=%d extra_ammo=%d eweb=%d\n", path.c_str( ), arena.sides[ 0 ].classCount,
-				arena.sides[ 1 ].classCount, extraAmmo, eweb );
+		printf( "%s team1=%d team2=%d extra_ammo=%d eweb=%d doubled=%d unsupported=%d\n", path.c_str( ),
+				arena.sides[ 0 ].classCount, arena.sides[ 1 ].classCount, extraAmmo, eweb, doubled, unsupported );
 	}
 }
 

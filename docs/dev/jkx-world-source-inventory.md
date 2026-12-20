@@ -4160,3 +4160,9 @@ StationTest.inl covers zero, positive and absent class indices, zero armor and d
 ### W8 Siege reserve snapshots
 
 Raven d71d53e ClientSpawn can award 600 rounds. In JKX the native player state reserves the all-ones nine-bit value for infinity. A class grant must survive before the station can refill it. Academy Siege pairs blaster and rockets within native player state, power cells and thermals within entity state, and metal bolts and mines within entity state. Detpacks stay independent. The pairs are decoded together only on accepted snapshots. The command threshold from bce1fd34e, life reset and reattachment remain unchanged. See [network evidence](jkx-network-source-inventory.md#w8-siege-reserve-pairs).
+
+### W8 Siege starting weapons
+
+Raven d71d53e codemp/game/g_client.c and OpenJK ClientSpawn replace the normal kit before movement. A saber takes priority, otherwise the highest owned retail weapon wins. The server translates those ordinals into JKX slots, fills shared reserves once per pool and grants one or ten rockets. Only an owned nonrocket ranged weapon enables doubled capacity. The flag uses the high bit of the nine-bit detpack field (legal counts 0–20) on accepted Siege snapshots. The same reserve limit applies to predicted and authoritative spending.
+
+The native class fixture resolved a selectable weapon for all 36 active slots. Desert doubled seven, Hoth six and Korriban two. Korriban has three flagged slots, including one without an eligible gun. The Desert Merc Assault Specialist has an unsupported concussion bit. Check its firing, recoil and replicated slot during the Weapons campaign. W9 should inspect actual starting weapons, depletion across 511 and death with a different class pending.

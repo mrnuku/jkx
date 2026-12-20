@@ -640,3 +640,7 @@ Both arenas use the Q4 unreliable world event path for teleport and spawn feedba
 For network.snapshot.mp.1, the original and OpenJK Academy ClientSpawn double eligible pools. JKX keeps Q4 command replay and nine-bit field order. Siege encodes a large pool of 511 to 600 as its excess over 511 and adds 256 to the paired small pool. A small pool of −1 becomes 255 in that case. The decoder recognizes only that reserved range. Ordinary counts and the original unlimited codes retain their meanings. Both ends need this implementation for over-capacity Siege reserves. Other modes keep their previous encoding.
 
 CheckSiegeAmmo round-tripped all 31,304 legal input pairs, including −1 on either side. The Release policy executable passed. This covers the codec. W9 must check both snapshot paths against rejected and accepted commands, a charge crossing 511 and respawn under latency. The existing life correction and remote limb consumers are unchanged.
+
+### W8 Siege weapon grants
+
+The later Siege weapon grant also carries EF_DOUBLE_AMMO in the high bit of the detpack field. Accepted snapshots restore it before replay. Check the first shot after respawn and after a rejected command with a 600-round reserve. See [class fixture results](jkx-world-source-inventory.md#w8-siege-starting-weapons).

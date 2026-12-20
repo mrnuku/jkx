@@ -9,6 +9,7 @@
 #include "../mp/Player.h"
 #include "../mp/DamageContact.h"
 #include "../mp/Pickup.h"
+#include "../jk3mp/Siege.h"
 #include "../mp/Charge.h"
 #include "ArsenalPickupPolicy.h"
 
@@ -742,27 +743,34 @@ bool rvWeapon::UsesMetalBoltAmmo( ) const {
 // The authored stations and campaign persistence already own these
 // reserves. Weapon spending and HUD queries use the same live dictionary.
 const char *rvWeapon::ReserveKey( int &maximum ) const {
+	// This limit also clamps the pre-shot balance during command replay.
+	// Pickup and station eligibility use their own retail limits.
+	const bool extra = owner && owner->spawnArgs.GetBool( "siege_double_ammo" ) && jkx::SiegeJK3MP( );
 	maximum = 0;
 	if ( owner != NULL && UsesJediReserves( ) ) {
 		if ( spawnArgs.GetBool( "tripmine_ammo" ) ) {
-			maximum = gameLocal.isMultiplayer ? jkx::ArenaAmmoLimit( 10, TRIPMINE_AMMO_MAX ) : TRIPMINE_AMMO_MAX;
+			maximum = extra						? 20
+					  : gameLocal.isMultiplayer ? jkx::ArenaAmmoLimit( 10, TRIPMINE_AMMO_MAX )
+												: TRIPMINE_AMMO_MAX;
 			return "ammo_tripmine";
 		}
 		if ( spawnArgs.GetBool( "detpack_ammo" ) ) {
-			maximum = gameLocal.isMultiplayer ? jkx::ArenaAmmoLimit( 11, DETPACK_AMMO_MAX ) : DETPACK_AMMO_MAX;
+			maximum = extra						? 20
+					  : gameLocal.isMultiplayer ? jkx::ArenaAmmoLimit( 11, DETPACK_AMMO_MAX )
+												: DETPACK_AMMO_MAX;
 			return "ammo_detpack";
 		}
 	}
 	if ( owner != NULL && UsesJediReserves( ) && spawnArgs.GetBool( "thermal_ammo" ) ) {
-		maximum = 10;
+		maximum = extra ? 20 : 10;
 		return "ammo_thermal";
 	}
 	if ( UsesMetalBoltAmmo( ) ) {
-		maximum = 400;
+		maximum = extra ? 600 : 400;
 		return "ammo_metal_bolts";
 	}
 	if ( owner != NULL && UsesJediReserves( ) && spawnArgs.GetBool( "power_cell_ammo" ) ) {
-		maximum = 300;
+		maximum = extra ? 600 : 300;
 		return "ammo_powercell";
 	}
 	return NULL;
