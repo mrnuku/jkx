@@ -1,10 +1,10 @@
 #include "../../Game_local.h"
 #include "../OutcastRandom.h"
 #include "Waypoints.h"
-#include "../jk2sp/ai/WaypointRanks.h"
+#include "WaypointRanks.h"
 #include "../movement/HullClearance.inl"
 
-namespace jk2 {
+namespace jkx {
 namespace {
 struct waypoint_t {
 	idVec3 feet;
@@ -13,14 +13,41 @@ struct waypoint_t {
 	int	   count;
 };
 
-idList<waypoint_t> nodes;
-idList<int>		   edges;
-idList<int>		   costs;
-idList<int>		   ranks;
-bool			   checked;
-bool			   rawPending;
+struct waypointGraph_t {
+	idList<waypoint_t> nodes;
+	idList<int>		   edges;
+	idList<int>		   costs;
+	idList<int>		   ranks;
 
-bool ReadGraph( ) {
+	void Clear( ) {
+		nodes.Clear( );
+		edges.Clear( );
+		costs.Clear( );
+		ranks.Clear( );
+	}
+
+	bool ReadGraph( );
+};
+
+struct storedWaypoint_t {
+	idVec3 origin;
+	int	   radius;
+	idStr  name;
+	idStr  targets[ 4 ];
+
+	void Store( const idEntity &marker ) {
+		const idDict &args		 = marker.spawnArgs;
+		origin					 = marker.GetPhysics( )->GetOrigin( );
+		radius					 = args.GetInt( "waypoint_radius" );
+		name					 = args.GetString( "waypoint_name" );
+		const char *const keys[] = { "source_target", "source_target2", "source_target3", "source_target4" };
+		for ( int i = 0; i < 4; ++i ) {
+			targets[ i ] = args.GetString( keys[ i ] );
+		}
+	}
+};
+
+bool waypointGraph_t::ReadGraph( ) {
 	idStr path = gameLocal.GetMapName( );
 	path.SetFileExtension( ".waypoints" );
 	idFileLocal file( fileSystem->OpenFileRead( path ) );
@@ -74,24 +101,80 @@ bool ReadGraph( ) {
 	return file->Tell( ) == file->Length( );
 }
 
-bool HasWaypointGraph( ) {
-	if ( !checked ) {
-		checked = true;
-		rawPending = !ReadGraph( );
-		if ( rawPending ) {
-			nodes.Clear( );
-			edges.Clear( );
-			costs.Clear( );
-			ranks.Clear( );
+static void CalculatePaths( waypointGraph_t &graph, const idList<storedWaypoint_t> &markers ) {
+	if ( markers.Num( ) == 0 ) {
+		return;
+	}
+	idList<idList<int>> links;
+	links.SetNum( markers.Num( ) );
+	graph.nodes.SetNum( markers.Num( ) );
+	for ( int i = 0; i < markers.Num( ); ++i ) {
+		const storedWaypoint_t &point = markers[ i ];
+		graph.nodes[ i ].feet		  = point.origin;
+		graph.nodes[ i ].feet.z -= 24.0f;
+		graph.nodes[ i ].radius = point.radius;
+		for ( const idStr &target : point.targets ) {
+			if ( target.IsEmpty( ) ) {
+				continue;
+			}
+			for ( int j = 0; j < markers.Num( ); ++j ) {
+				if ( !idStr::Icmp( target, markers[ j ].name ) ) {
+					// HardConnect keeps blocked edges too. Q4 handles live
+					// doors and removable obstacles during actual movement.
+					links[ i ].AddUnique( j );
+					links[ j ].AddUnique( i );
+					break;
+				}
+			}
 		}
 	}
-	return !rawPending && nodes.Num( ) > 0;
+	for ( int i = 0; i < graph.nodes.Num( ); ++i ) {
+		waypoint_t &node = graph.nodes[ i ];
+		node.first		 = graph.edges.Num( );
+		node.count		 = links[ i ].Num( );
+		for ( int j = 0; j < node.count; ++j ) {
+			const int	target = links[ i ][ j ];
+			const float distance	= ( markers[ i ].origin - markers[ target ].origin ).Length( );
+			const int maxDistance = idMath::INT_MAX / jkx::MAX_STORED_WAYPOINTS;
+			if ( !( distance <= float( maxDistance ) ) ) {
+				gameLocal.Error( "Invalid waypoint distance from %d to %d", i, target );
+				return;
+			}
+			graph.edges.Append( target );
+			graph.costs.Append( int( distance ) );
+		}
+	}
+	graph.ranks.SetNum( graph.nodes.Num( ) * graph.nodes.Num( ) );
+	for ( int i = 0; i < graph.nodes.Num( ); ++i ) {
+		jkx::CalculatePathRanks( i, graph.nodes.Num( ), graph.nodes.Ptr( ), graph.edges.Ptr( ), graph.costs.Ptr( ),
+								 graph.ranks.Ptr( ) + i * graph.nodes.Num( ) );
+	}
 }
 
-static void CalculatePaths( ) {
+}
+}
+
+namespace jk2 {
+namespace {
+jkx::waypointGraph_t graph;
+bool				 checked;
+bool				 rawPending;
+
+bool HasWaypointGraph( ) {
+	if ( !checked ) {
+		checked	   = true;
+		rawPending = !graph.ReadGraph( );
+		if ( rawPending ) {
+			graph.Clear( );
+		}
+	}
+	return !rawPending && graph.nodes.Num( ) > 0;
+}
+
+static void CalculatePathsJK2( ) {
 	// Rebuild from the accepted, saved markers after all entities spawn.
 	// Preserve spawn order for NAV_GetStoredWaypoint's first name match.
-	idStaticList<idEntity *, jkx::MAX_STORED_WAYPOINTS> markers;
+	idList<jkx::storedWaypoint_t> markers;
 	for ( idEntity *marker = gameLocal.spawnedEntities.Next( ); marker; marker = marker->spawnNode.Next( ) ) {
 		const idDict &args = marker->spawnArgs;
 		if ( marker->GetGameTitle( ) != jkx::GAME_JK2 || !args.FindKey( "waypoint_radius" ) ) {
@@ -105,68 +188,18 @@ static void CalculatePaths( ) {
 			gameLocal.Error( "Too many Outcast waypoints (limit %d)", jkx::MAX_STORED_WAYPOINTS );
 			return;
 		}
-		markers.Append( marker );
+		markers.Alloc( ).Store( *marker );
 	}
-	if ( markers.Num( ) == 0 ) {
-		return;
-	}
-	idList<idList<int>> links;
-	links.SetNum( markers.Num( ) );
-	nodes.SetNum( markers.Num( ) );
-	const char *const keys[] = { "source_target", "source_target2", "source_target3", "source_target4" };
-	for ( int i = 0; i < markers.Num( ); ++i ) {
-		const idDict &args = markers[ i ]->spawnArgs;
-		nodes[ i ].feet	   = markers[ i ]->GetPhysics( )->GetOrigin( );
-		nodes[ i ].feet.z -= 24.0f;
-		nodes[ i ].radius = args.GetInt( "waypoint_radius" );
-		for ( const char *key : keys ) {
-			const char *target = args.GetString( key );
-			if ( !target[ 0 ] ) {
-				continue;
-			}
-			for ( int j = 0; j < markers.Num( ); ++j ) {
-				if ( !idStr::Icmp( target, markers[ j ]->spawnArgs.GetString( "waypoint_name" ) ) ) {
-					// HardConnect keeps blocked edges too. Q4 handles live
-					// doors and removable obstacles during actual movement.
-					links[ i ].AddUnique( j );
-					links[ j ].AddUnique( i );
-					break;
-				}
-			}
-		}
-	}
-	for ( int i = 0; i < nodes.Num( ); ++i ) {
-		waypoint_t &node = nodes[ i ];
-		node.first		 = edges.Num( );
-		node.count		 = links[ i ].Num( );
-		for ( int j = 0; j < node.count; ++j ) {
-			const int	target = links[ i ][ j ];
-			const float distance =
-				( markers[ i ]->GetPhysics( )->GetOrigin( ) - markers[ target ]->GetPhysics( )->GetOrigin( ) )
-					.Length( );
-			const int maxDistance = idMath::INT_MAX / jkx::MAX_STORED_WAYPOINTS;
-			if ( !( distance <= float( maxDistance ) ) ) {
-				gameLocal.Error( "Invalid Outcast waypoint distance from %d to %d", i, target );
-				return;
-			}
-			edges.Append( target );
-			costs.Append( int( distance ) );
-		}
-	}
-	ranks.SetNum( nodes.Num( ) * nodes.Num( ) );
-	for ( int i = 0; i < nodes.Num( ); ++i ) {
-		jkx::CalculatePathJK2( i, nodes.Num( ), nodes.Ptr( ), edges.Ptr( ), costs.Ptr( ),
-							   ranks.Ptr( ) + i * nodes.Num( ) );
-	}
+	jkx::CalculatePaths( graph, markers );
 }
 
 bool Valid( int node ) {
 	if ( !HasWaypointGraph( ) && rawPending && !gameLocal.isMultiplayer &&
 		 gameLocal.GameState( ) == GAMESTATE_ACTIVE ) {
 		rawPending = false;
-		CalculatePaths( );
+		CalculatePathsJK2( );
 	}
-	return node >= 0 && node < nodes.Num( );
+	return node >= 0 && node < graph.nodes.Num( );
 }
 
 bool ClearPath( idActor &actor, const idVec3 &end, bool bodies ) {
@@ -187,10 +220,7 @@ bool ClearPath( idActor &actor, const idVec3 &end, bool bodies ) {
 }
 
 void ClearWaypoints( ) {
-	nodes.Clear( );
-	edges.Clear( );
-	costs.Clear( );
-	ranks.Clear( );
+	graph.Clear( );
 	checked = false;
 	rawPending = false;
 }
@@ -199,7 +229,7 @@ bool WaypointPosition( int index, idVec3 &feet ) {
 	if ( !Valid( index ) ) {
 		return false;
 	}
-	feet = nodes[ index ].feet;
+	feet = graph.nodes[ index ].feet;
 	return true;
 }
 
@@ -211,10 +241,10 @@ int FleeWaypointEdge( int index, const idVec3 &feet, const idVec3 &danger ) {
 	}
 	idVec3 dangerDir = danger - feet;
 	dangerDir.Normalize( );
-	const waypoint_t &node = nodes[ index ];
+	const jkx::waypoint_t &node = graph.nodes[ index ];
 	for ( int i = 0; i < node.count; ++i ) {
-		const int next	 = edges[ node.first + i ];
-		idVec3	  runDir = nodes[ next ].feet - feet;
+		const int next	 = graph.edges[ node.first + i ];
+		idVec3	  runDir = graph.nodes[ next ].feet - feet;
 		runDir.Normalize( );
 		const float threshold = RandomInteger( gameLocal.random, 32768 ) * ( 0.5f / 32768.0f );
 		if ( runDir * dangerDir <= threshold ) {
@@ -227,25 +257,25 @@ int FleeWaypointEdge( int index, const idVec3 &feet, const idVec3 &danger ) {
 // Outcast CNavigator::GetPathCost examines edges in authored order, including
 // returning immediately when an edge has no rank in the destination's row.
 int WaypointPathCost( int start, int end ) {
-	if ( !Valid( start ) || !Valid( end ) || !nodes[ start ].count ) {
+	if ( !Valid( start ) || !Valid( end ) || !graph.nodes[ start ].count ) {
 		return InfiniteWaypointCost;
 	}
 	int cost = 0;
 
-	for ( int step = 0; step < nodes.Num( ); ++step ) {
+	for ( int step = 0; step < graph.nodes.Num( ); ++step ) {
 		if ( start == end ) {
 			return cost;
 		}
-		const waypoint_t &node	   = nodes[ start ];
+		const jkx::waypoint_t &node		= graph.nodes[ start ];
 		int				  best	   = -1;
 		int				  bestRank = idMath::INT_MAX;
 		for ( int i = node.first; i < node.first + node.count; ++i ) {
-			const int target = edges[ i ];
+			const int target = graph.edges[ i ];
 			if ( target == end ) {
 				best = i;
 				break;
 			}
-			const int rank = ranks[ end * nodes.Num( ) + target ];
+			const int rank = graph.ranks[ end * graph.nodes.Num( ) + target ];
 			if ( rank < 0 ) {
 				return InfiniteWaypointCost;
 			}
@@ -254,32 +284,32 @@ int WaypointPathCost( int start, int end ) {
 				best	 = i;
 			}
 		}
-		if ( best < 0 || costs[ best ] < 0 || costs[ best ] >= InfiniteWaypointCost - cost ) {
+		if ( best < 0 || graph.costs[ best ] < 0 || graph.costs[ best ] >= InfiniteWaypointCost - cost ) {
 			return InfiniteWaypointCost;
 		}
-		cost += costs[ best ];
-		start = edges[ best ];
+		cost += graph.costs[ best ];
+		start = graph.edges[ best ];
 	}
 	return InfiniteWaypointCost;
 }
 
 int RandomWaypointEdge( int index ) {
-	if ( !Valid( index ) || !nodes[ index ].count ) {
+	if ( !Valid( index ) || !graph.nodes[ index ].count ) {
 		return -1;
 	}
-	return edges[ nodes[ index ].first + RandomInteger( gameLocal.random, nodes[ index ].count ) ];
+	return graph.edges[ graph.nodes[ index ].first + RandomInteger( gameLocal.random, graph.nodes[ index ].count ) ];
 }
 
 int NearestWaypoint( idActor &actor, int previous, int target ) {
 	const idVec3 origin = actor.GetPhysics( )->GetOrigin( );
 	if ( Valid( previous ) && target < 0 ) {
-		const waypoint_t &last	   = nodes[ previous ];
+		const jkx::waypoint_t &last		= graph.nodes[ previous ];
 		float			  distance = FLT_MAX;
 		int				  best	   = -1;
 		for ( int i = -1; i < last.count; ++i ) {
-			const int	index = i < 0 ? previous : edges[ last.first + i ];
-			const float d	  = ( nodes[ index ].feet - origin ).LengthSqr( );
-			if ( d < distance && ClearPath( actor, nodes[ index ].feet, true ) ) {
+			const int	index = i < 0 ? previous : graph.edges[ last.first + i ];
+			const float d	  = ( graph.nodes[ index ].feet - origin ).LengthSqr( );
+			if ( d < distance && ClearPath( actor, graph.nodes[ index ].feet, true ) ) {
 				best	 = index;
 				distance = d;
 			}
@@ -292,8 +322,8 @@ int NearestWaypoint( idActor &actor, int previous, int target ) {
 	int	  indices[ 16 ];
 	float distances[ 16 ];
 	int	  count = 0;
-	for ( int i = 0; i < nodes.Num( ); ++i ) {
-		const float d = ( nodes[ i ].feet - origin ).LengthSqr( );
+	for ( int i = 0; i < graph.nodes.Num( ); ++i ) {
+		const float d = ( graph.nodes[ i ].feet - origin ).LengthSqr( );
 		if ( d > 512.0f * 512.0f ) {
 			continue;
 		}
@@ -314,7 +344,7 @@ int NearestWaypoint( idActor &actor, int previous, int target ) {
 	int best	 = -1;
 	int bestCost = InfiniteWaypointCost;
 	for ( int i = 0; i < count; ++i ) {
-		const waypoint_t &node = nodes[ indices[ i ] ];
+		const jkx::waypoint_t &node = graph.nodes[ indices[ i ] ];
 		if ( distances[ i ] < float( node.radius ) * node.radius && idMath::Fabs( node.feet.z - origin.z ) < 18.0f ) {
 			return indices[ i ];
 		}

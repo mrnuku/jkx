@@ -11,7 +11,8 @@ struct rankEdge_t {
 // CNavigator::CalculatePath marks a waypoint on insertion, not removal.
 // A later, cheaper route therefore cannot reorder an already queued node.
 template<class Node>
-constexpr void CalculatePathJK2( int root, int size, const Node *nodes, const int *edges, const int *costs, int *row ) {
+constexpr void CalculatePathRanks( int root, int size, const Node *nodes, const int *edges, const int *costs,
+								   int *row ) {
 	for ( int i = 0; i < size; ++i ) {
 		row[ i ] = -1;
 	}

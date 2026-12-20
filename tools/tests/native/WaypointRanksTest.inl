@@ -1,4 +1,4 @@
-#include "src/game/jkx/jk2sp/ai/WaypointRanks.h"
+#include "src/game/jkx/ai/WaypointRanks.h"
 
 constexpr bool CheckOutcastRanks( ) {
 	struct node_t {
@@ -12,7 +12,7 @@ constexpr bool CheckOutcastRanks( ) {
 	const int	 targets[]	= { 1, 2, 3, 0, 2, 0, 1, 0 };
 	const int	 costs[]	= { 1, 9, 4, 1, 1, 9, 1, 4 };
 	int			 ranks[ 5 ] = { };
-	jkx::CalculatePathJK2( 0, 5, nodes, targets, costs, ranks );
+	jkx::CalculatePathRanks( 0, 5, nodes, targets, costs, ranks );
 	return ranks[ 0 ] == 0 && ranks[ 1 ] == 1 && ranks[ 2 ] == 3 && ranks[ 3 ] == 2 && ranks[ 4 ] == -1;
 }
 
