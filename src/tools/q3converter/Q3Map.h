@@ -407,6 +407,7 @@ struct mapPortal_t {
 };
 
 struct mapSettings_t {
+	const char					 *weatherMaterials[ 4 ] = { };
 	const idList<mapPortal_t>	 *portals	 = NULL;
 	const idList<mapVolumeCue_t> *volumeCues = NULL;
 	const idList<mapRemap_t>	 *remaps	 = NULL;

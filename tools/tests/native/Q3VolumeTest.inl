@@ -113,6 +113,40 @@ static void TestGhoulMap( const char *map, int first, bool academy, bool mp ) {
 	Check( !display, "duplicate skeletal display" );
 }
 
+static bool WeatherKey( const char *map, int index, const char *suffix, const char *value ) {
+	char key[ 256 ];
+	snprintf( key, sizeof( key ), "\"weather_%d%s\" \"%s\"", index, suffix, value );
+	return SwitchKey( map, key );
+}
+
+static void TestWeather( const char *map, int first, bool academy, bool mp ) {
+	if ( mp && !academy ) {
+		Check( !strstr( map, "\"weather_" ) && !strstr( map, "\"mtr_rain\"" ), "Outcast arena acquired weather" );
+		return;
+	}
+	Check( WeatherKey( map, first, "", academy ? "fx_snow 0 0 0 0 0 0" : "fx_snow 0 1000 0 0 0 0" ) &&
+			   WeatherKey( map, first + 1, "", academy ? "fx_rain 0 0 0 0 0 0" : "fx_rain 0 500 0 0 0 0" ) &&
+			   WeatherKey( map, first + 1, "_fields", "0" ) &&
+			   WeatherKey( map, first + 2, "", "fx_rain 4 0 0 0 0 0" ) &&
+			   WeatherKey( map, first + 2, "_fields", "3" ) && WeatherKey( map, first + 2, "_flashdelay", "3000" ) &&
+			   SwitchKey( map, "\"mtr_rain\" \"textures/fixture/rain\"" ),
+		   "weather count defaults, flags, explicit zero or material binding" );
+	Check( WeatherKey( map, first + 3, "", "fx_wind 2 0 0 90 0 500" ) == academy &&
+			   WeatherKey( map, first + 4, "", "fx_spacedust 0 123 0 0 0 0" ) == ( academy && mp ) &&
+			   WeatherKey( map, first + 5, "_origin", "2 4 6" ) == !mp &&
+			   WeatherKey( map, first + 5, "_radius", "3000" ) == !mp,
+		   "weather spawner crossed variant boundary" );
+	// The fixture gives both inline models zero bounds and non-zero hulls. The
+	// renderer gets the padded model bounds, not a reconstruction from planes.
+	Check( WeatherKey( map, first + 6, "_bounds", "-1 -1 -1 1 1 1" ) == ( academy && !mp ) &&
+			   WeatherKey( map, first + 7, "", "fx_wind_zone 0 0 5 10 15 0" ) == ( academy && !mp ) &&
+			   WeatherKey( map, first + 7, "_bounds", "-1 -1 -1 1 1 1" ) == ( academy && !mp ) &&
+			   WeatherKey( map, first + 8, "", "fx_puff 0 1000 0 0 0 0" ) == ( academy && !mp ) &&
+			   WeatherKey( map, first + 8, "_puff3", "blowing low 3" ) == ( academy && !mp ) &&
+			   WeatherKey( map, first + 8, "_puff4", "blowing duration 5" ) == ( academy && !mp ),
+		   "campaign weather zone, wind vector or ordered puff settings" );
+}
+
 // Model 1 is the 16-unit hull, model 2 the 48-unit hull. A single
 // target marker can serve multiple independently linked receivers.
 static void TestMapVolumes( fixture_t &fixture ) {
@@ -173,6 +207,15 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		"{ classname misc_spotlight origin \"8 7 4\" target camera1 }\n"
 		"{ classname misc_camera origin \"8 6 2\" targetname camera1 }\n"
 		"{ classname misc_model_beacon origin \"4 4 4\" targetname beacon6 forcevisible 1 }\n"
+		"{ classname fx_snow }\n"
+		"{ classname fx_rain }\n"
+		"{ classname fx_rain count 0 spawnflags 4 flashdelay 3000 }\n"
+		"{ classname fx_wind angle 90 spawnflags 2 }\n"
+		"{ classname fx_spacedust count 123 }\n"
+		"{ classname fx_cloudlayer origin \"2 4 6\" radius 3000 }\n"
+		"{ classname misc_weather_zone model *1 }\n"
+		"{ classname fx_wind_zone model *2 angles \"5 10 15\" speed 0 origin \"8 16 24\" }\n"
+		"{ classname fx_puff whichsystem 1 sabersparks 1 blowing \"low 3\" blowing \"duration 5\" }\n"
 		"{ classname target_relay targetname switchPanel targetShaderName models/props/panel "
 		"targetShaderNewName models/props/on }\n"
 		"{ classname target_relay targetname tint targetShaderName textures/wall targetShaderNewName textures/wall2 }\n"
@@ -228,6 +271,7 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		remote.distance	   = 4;
 		portals.Append( remote );
 		settings.portals		   = &portals;
+		settings.weatherMaterials[ 0 ] = "textures/fixture/rain";
 		const int		   tint	   = entities.Count( ) - 14;
 		const int		   panel   = tint - 1;
 		idList<mapRemap_t> remaps;
@@ -312,6 +356,22 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		Check( WriteCollisionMap( bsp, 0, output, settings, report ), "map volume conversion failed" );
 		output.bytes.Append( 0 );
 		const char *map		  = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+		TestWeather( map, panel - 9, academy, mp );
+		fixture_t marker = fixture;
+		PutInt( marker.lumps[ LUMP_MODELS ].Ptr( ) + 36, 1 );
+		PutInt( marker.lumps[ LUMP_SHADERS ].Ptr( ) + 68, academy ? raven::CONTENTS_INSIDE : raven::CONTENTS_OUTSIDE );
+		idList<unsigned char> markerBytes = marker.Build( );
+		bspView_t			  markerBsp;
+		testFile_t			  markerFile;
+		mapReport_t			  markerReport;
+		Check( markerBsp.Open( markerBytes.Ptr( ), markerBytes.Num( ) ) &&
+				   WriteCollisionMap( markerBsp, 0, markerFile, settings, markerReport ),
+			   "weather marker export" );
+		markerFile.bytes.Append( 0 );
+		const char *markerMap = reinterpret_cast<const char *>( markerFile.bytes.Ptr( ) );
+		const char *plane	  = academy ? "\"weatherBrush_0_0\" \"inside 1 0 0 16 -1 0 0 16"
+										: "\"weatherBrush_0_0\" \"outside 1 0 0 16 -1 0 0 16";
+		Check( ( strstr( markerMap, plane ) != NULL ) == ( academy || !mp ), "weather marker classification" );
 		TestLightSwitches( map, academy, mp );
 		char mapping[ 160 ];
 		snprintf( mapping, sizeof( mapping ),

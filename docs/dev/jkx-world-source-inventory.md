@@ -3684,3 +3684,9 @@ The MP G_UseTargets and G_UseTargets2 paths described in [arena shader activatio
 The scene exporter now retains pending pairs through MD3 and GLM binding. RecordModelRemaps captures final declarations, including reused names, skin substitutions and shared asset paths. FinishArenaRemaps diagnoses an unresolved source after all supported scene models are bound. Independent character and equipment packages outside the map export are beyond this scene inventory. Campaign output is unchanged.
 
 TestMapVolumes checks a remap-only relay, two model aliases with no BSP match, a mixed brush/model pair, case and extension handling, invalid tokens, duplicate suppression and both SP exclusions. The fixture supplies model binding names directly. Real archive extraction and Vulkan display are separate from that check. W9 retains the MP replay and reset checks in [arena shader reset](#w8-arena-shader-reset).
+
+### W8 weather entity import
+
+Outcast 85f5846 code/game/g_fx.cpp registers campaign precipitation and cloud layers. CODE-mp has no equivalent weather dispatch. Academy d71d53e code/game/g_fx.cpp adds wind, wind zones, puffs and lightning parameters. Its misc_weather_zone exports a padded inline-model box. The MP copy frees that entity and registers space dust. The MP wind producer appeared in OpenJK 51d18b3c. The importer accepts it for maintained Academy compatibility.
+
+WriteWeather records source order and explicit field presence alongside defaults. Numbered puff commands retain duplicates. WriteWeatherMarkers keeps the original convex planes in worldspawn, independent of solid and liquid export. Each plane retains the original distance sign. Native volume fixtures check all four dispatches, explicit zero counts, bounds, ordered puff fields, sky marker polarity and material references. Conversion alone supplies no visible weather. Runtime command interpretation and presentation are reviewed separately.
