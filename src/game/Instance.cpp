@@ -26,6 +26,7 @@ rvInstance::rvInstance( int id, bool deferPopulate ) {
 }
 
 rvInstance::~rvInstance() {
+	ResetShaderState( );
 	if ( mapEntityNumbers ) {
 		delete[] mapEntityNumbers;
 		mapEntityNumbers = NULL;
@@ -34,6 +35,7 @@ rvInstance::~rvInstance() {
 }
 
 void rvInstance::Populate( int serverChecksum ) {
+	ResetShaderState( );
 	gameState_t currentState = gameLocal.GameState();
 	
 	// disable the minSpawnIndex lock out
@@ -175,6 +177,7 @@ void rvInstance::JoinInstance( idPlayer* player ) {
 	} else {
 		networkSystem->ServerSendReliableMessage( player->entityNumber, mapEntityMsg );
 	}
+	SendShaderState( player->entityNumber );
 }
 
 void rvInstance::PrintMapNumbers( void ) {

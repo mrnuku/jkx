@@ -54,11 +54,9 @@ void jkxGlass::Fracture( idEntity *attacker, const idVec3 &direction ) {
 	if ( gameLocal.isMultiplayer ) {
 		// GlassDie signals while the pane still exists. Latch before a
 		// target can recursively use the same pane.
-		if ( target[ 0 ] ) {
-			ActivateNamedTargets( target, GetName( ), attacker );
-			if ( !pane.GetEntity( ) ) {
-				return;
-			}
+		ActivateNamedTargets( target, GetName( ), attacker );
+		if ( !pane.GetEntity( ) ) {
+			return;
 		}
 	} else {
 		// Both campaigns detonate sticky missiles instead of leaving them

@@ -773,6 +773,13 @@ void idGameLocal::ServerWriteInitialReliableMessages( int clientNum ) {
 		}
 	}
 
+	if ( clientNum >= 0 && clientNum < MAX_CLIENTS && entities[ clientNum ] ) {
+		const int arena = entities[ clientNum ]->GetInstance( );
+		if ( arena >= 0 && arena < GetNumInstances( ) && GetInstance( arena ) ) {
+			GetInstance( arena )->SendShaderState( clientNum );
+		}
+	}
+
 	// update portals for opened doors
 	int numPortals = gameRenderWorld->NumPortals();
 	outMsg.Init( msgBuf, sizeof( msgBuf ) );

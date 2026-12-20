@@ -8,6 +8,7 @@
 #define __INSTANCE_H__
 
 #include "Game_local.h"
+#include "jkx/mp/ShaderRemap.h"
 
 class rvInstance {
 public:
@@ -19,15 +20,24 @@ public:
 	void Restart( void );
 	
 	void JoinInstance( idPlayer* player );
+	void SendShaderState( int clientNum ) const;
+	void AddShaderRemap( int sourceIndex, int time, const idEntity *source );
 	int GetInstanceID( void );
-	
+
 	void SetSpawnInstanceID( int newInstance );
+
+	int GetSpawnInstanceID( ) const {
+		return spawnInstanceID;
+	}
 
 	void PrintMapNumbers( void );
 	int	GetNumMapEntities( void ) { return numMapEntities; }
 	unsigned short GetMapEntityNumber( int i ) { return mapEntityNumbers[ i ]; }
 
 private:
+	jkx::shaderState_t shaderState;
+	void ResetShaderState( );
+	void ApplyShaderState( int first ) const;
 	void					BuildInstanceMessage( void );
 
 	int						instanceID;

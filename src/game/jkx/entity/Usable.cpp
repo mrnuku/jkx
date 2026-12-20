@@ -71,7 +71,9 @@ void SpawnUsable( idEntity &brush ) {
 
 static void FireBrushTarget( idEntity &brush, const char *key, idEntity *activator ) {
 	const char *target = brush.spawnArgs.GetString( key );
-	if ( target[ 0 ] ) {
+	// func_static fires unconditionally. func_usable checks for a
+	// target before entering the remap and activation path.
+	if ( target[ 0 ] || ( gameLocal.isMultiplayer && !IsUsableBrush( brush ) ) ) {
 		brush.ActivateNamedTargets( target, brush.GetName( ), activator );
 	}
 }

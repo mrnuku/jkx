@@ -105,7 +105,9 @@ bool jkxWorldTarget::UseBehavior( ) {
 
 void jkxWorldTarget::FireGroup( idEntity *activator, const char *key ) {
 	const char *target = spawnArgs.GetString( key );
-	if ( target[ 0 ] ) {
+	// An intermediate counter only calls G_UseTargets2 for a supplied
+	// target2. Its terminal pulse, timers and normal relays always call it.
+	if ( target[ 0 ] || ( gameLocal.isMultiplayer && !idStr::Icmp( key, "source_target" ) ) ) {
 		ActivateNamedTargets( target, GetName( ), activator );
 	}
 }

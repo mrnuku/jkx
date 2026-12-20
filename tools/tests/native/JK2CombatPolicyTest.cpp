@@ -1,4 +1,29 @@
 #include "src/game/jkx/movement/Stride.h"
+#include "src/game/jkx/mp/ShaderRemap.h"
+
+namespace {
+constexpr bool ShaderStateFixture( ) {
+	jkx::shaderState_t first;
+	jkx::shaderState_t second;
+	if ( first.AddRemap( 1, 0, 0 ) || first.AddRemap( 0, -1, 0 ) || first.AddRemap( 0, 0, -1 ) ) {
+		return false;
+	}
+	for ( int i = 0; i < 128; ++i ) {
+		if ( !first.AddRemap( i, 101 + i, 123 * i ) ) {
+			return false;
+		}
+	}
+	// Replacing a source at capacity retains both its position and the
+	// original clocks of subsequent entries replayed to joining clients.
+	return !first.AddRemap( 128, 229, 20000 ) && first.AddRemap( 0, 229, 20001 ) && first.count == 128 &&
+		   first.entries[ 0 ].sourceIndex == 229 && first.entries[ 0 ].time == 20001 &&
+		   first.entries[ 1 ].sourceIndex == 102 && first.entries[ 1 ].time == 123 &&
+		   first.entries[ 127 ].sourceIndex == 228 && second.count == 0;
+}
+
+static_assert( ShaderStateFixture( ) );
+}
+
 #include "AccuracyTest.inl"
 #include "HullClearanceTest.inl"
 #include "PlacementTest.inl"
