@@ -3231,3 +3231,9 @@ Moved the existing Academy brush class to the shared MP directory before adding 
 ### W4 shared explosive damage
 
 The rotor break path from W3 now delegates the same bounds query, radial damage calculation, impulse marking and restoration to BrushSplash. The initial caller remains the Academy MP rotor. The extraction preserves the timing relative to target use and removal.
+
+### W4 usable damage and dormant callbacks
+
+The shared receiver introduced in 99e5463b4 already routes SP pain and death through DamageUsable. Store the SP activator before the blocked-solid retry so Academy paintarget retains the initiator. In both multiplayer releases InitMover installs a resting ordinary mover. G_Damage intercepts an eligible hit before subtracting health (JK2MP g_combat.c at 2238 and Academy g_combat.c at 4586). [Damage](../../src/game/jkx/entity/Usable.cpp "jkxUsable::Damage") operates it through the ordinary cooldown instead. Test two shots separated by wait against a one-health usable and verify no consumption. Check the SP activator while obstructed.
+
+Neither pinned campaign assigns the station_pain callback. The generated enums and switch entries dispatch only an assigned callback. Verify by checking the initialization of both floor unit types before enabling any model swap. Academy MP already records the commented-out ATST_ManageDamageBoxes call. Outcast MP still uses it after the cheat-only #mm command in g_cmds.c gives the client an AT-ST. MP walker ownership is a prerequisite. Once present, damage a side box, check the forwarded hit on the driver and remove the box after exiting.
