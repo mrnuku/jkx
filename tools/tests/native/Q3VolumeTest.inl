@@ -29,7 +29,8 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		"{ classname target_location targetname west message Courtyard origin \"-105 200 300\" }\n"
 		"{ classname target_location message @siege_dese_loc_1 }\n"
 		"{ classname waypoint origin \"4 5 6\" targetname start target last targetJump upper spawnflags 2 }\n"
-		"{ classname waypoint_small targetname last angle 170 }\n";
+		"{ classname waypoint_small targetname last angle 170 }\n"
+		"{ classname target_screenshake targetname quake intensity 1.5 duration 413 globalshake 0 }\n";
 	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
 	idList<unsigned char> bytes = fixture.Build( );
 	bspView_t			  bsp;
@@ -65,6 +66,12 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		Check( WriteCollisionMap( bsp, 0, output, settings, report ), "map volume conversion failed" );
 		output.bytes.Append( 0 );
 		const char *map		  = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+		const char *shake	  = strstr( map, "\"classname\" \"arena_screenshake\"" );
+		Check( ( shake != NULL ) == ( mp && academy ) &&
+				   ( !shake ||
+					 ( strstr( shake, "\"source_targetname\" \"quake\"" ) && strstr( shake, "\"intensity\" \"1.5\"" ) &&
+					   strstr( shake, "\"duration\" \"413\"" ) && strstr( shake, "\"globalshake\" \"0\"" ) ) ),
+			   "Academy arena shake dispatch" );
 		const char *coolant	  = strstr( map, "\"source_targetname\" \"c_hurt\"" );
 		const char *generator = strstr( map, "\"source_targetname\" \"gen_hurt\"" );
 		const char *first	  = strstr( map, "\"source_targetname\" \"ww_death\"" );

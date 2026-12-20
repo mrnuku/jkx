@@ -1873,6 +1873,28 @@ static bool WriteNavigationPoints( mapWriter_t &out, const mapSettings_t &settin
 	return true;
 }
 
+static bool WriteScreenShake( mapWriter_t &out, const entityView_t &entities, int i ) {
+	float origin[ 3 ] = { };
+	bool  found;
+	if ( !entities.Vector( i, "origin", origin, found ) ) {
+		return false;
+	}
+	out.Text( "{\n\"classname\" \"arena_screenshake\"\n\"name\" \"q3_shake_" );
+	out.Integer( i );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( i );
+	out.Text( "\"\n\"source_classname\" \"target_screenshake\"\n" );
+	out.VectorKey( "origin", origin );
+	if ( !WriteTargetString( out, entities, i, "targetname", "source_targetname" ) ||
+		 !WriteTargetString( out, entities, i, "intensity", "intensity" ) ||
+		 !WriteTargetString( out, entities, i, "duration", "duration" ) ||
+		 !WriteTargetString( out, entities, i, "globalshake", "globalshake" ) ) {
+		return false;
+	}
+	out.Text( "}\n" );
+	return true;
+}
+
 static bool WriteWorldTargets( const bspView_t &bsp, mapWriter_t &out, const mapSettings_t &settings,
 							   mapReport_t &report ) {
 	if ( !settings.entities ||
@@ -1888,6 +1910,15 @@ static bool WriteWorldTargets( const bspView_t &bsp, mapWriter_t &out, const map
 		return false;
 	}
 	for ( int i = 1; i < entities.Count( ); ++i ) {
+		if ( settings.multiplayerArena && settings.academyScene ) {
+			const entityString_t *target = entities.Find( i, "classname" );
+			if ( target && entities.Equal( *target, "target_screenshake" ) ) {
+				if ( !WriteScreenShake( out, entities, i ) ) {
+					return false;
+				}
+				continue;
+			}
+		}
 		const char *type = WorldTargetClass( entities, i, settings.academyScene, settings.multiplayerArena );
 		if ( !type ) {
 			continue;
