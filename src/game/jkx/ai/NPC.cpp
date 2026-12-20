@@ -4472,20 +4472,20 @@ bool jkxNPC::EquipPickupWeapon( jkx::weapon_t weapon ) {
 	return true;
 }
 
-void jkxNPC::PickupTargetItem( idItem &item, int flags ) {
+bool jkxNPC::PickupTargetItem( idItem &item, int flags ) {
 	const bool academy = AcademyBehavior( );
 	const bool dropped = EligibleDrop( item ) && CanRecoverWeapon( );
 	const bool goal	   = move.goalEntity == &item;
 	if ( !jkx::TargetGiveNPCSP( GetGameTitle( ), flags, team == TEAM_MARINE, dropped, goal ) ||
 		 !CanPickUpWeapons( spawnArgs.GetString( "npc_class" ), academy ) ) {
-		return;
+		return false;
 	}
 	const int amount = item.spawnArgs.GetInt( "inv_health" );
 	if ( amount > 0 ) {
 		const int  maximum = spawnArgs.GetInt( "health" );
 		const bool rage	   = gameLocal.time < spawnArgs.GetInt( "force_rage_until" );
 		if ( !jkx::LookAtHealth( academy, rage, health, maximum ) ) {
-			return;
+			return false;
 		}
 		const int count = item.spawnArgs.GetInt( "count" );
 		health			= Min( maximum, health + ( count ? count : amount ) );
@@ -4494,7 +4494,7 @@ void jkxNPC::PickupTargetItem( idItem &item, int flags ) {
 		const jkx::weapon_t weapon = PickupWeapon( item, academy );
 		if ( item.spawnArgs.GetBool( "arsenal_ammo_only" ) || !spawnArgs.GetBool( "weapon_none" ) ||
 			 weapon == jkx::weapon_t::WP_NONE || !EquipPickupWeapon( weapon ) ) {
-			return;
+			return false;
 		}
 		const int until = gameLocal.time + 1000 + jk2::RandomInteger( gameLocal.random, 2001 );
 		spawnArgs.SetInt( "duck", until );
@@ -4510,11 +4510,13 @@ void jkxNPC::PickupTargetItem( idItem &item, int flags ) {
 			spawnArgs.SetInt( "flee", gameLocal.time - 1 );
 		}
 	}
+	item.pickedUp = true;
 	item.StartSound( "snd_acquire", SND_CHANNEL_ITEM, 0, false, NULL );
 	const char *target = item.spawnArgs.GetString( "pickup_target", item.spawnArgs.GetString( "source_target" ) );
 	if ( *target ) {
 		item.ActivateNamedTargets( target, item.GetName( ), this );
 	}
+	return true;
 }
 
 void jkxNPC::TouchDroppedWeapons( ) {

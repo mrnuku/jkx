@@ -3430,7 +3430,9 @@ static_assert( jkx::TargetFrictionSP( jkx::GAME_JK2, 2, true ) == 6 );
 static_assert( jkx::TargetFrictionSP( jkx::GAME_JK3, 2, true ) == 2 );
 static_assert( jkx::TargetFrictionSP( jkx::GAME_JK2, 0, false ) == 0 );
 
-static_assert( jkx::TargetGiveVisible( false, true, true ) );
+static_assert( jkx::TargetGiveVisible( false, true, false ) );
+static_assert( !jkx::TargetGiveVisible( false, true, true ) );
+static_assert( !jkx::TargetGiveVisible( false, false, true ) );
 static_assert( !jkx::TargetGiveVisible( true, true, false ) );
 static_assert( !jkx::TargetGiveVisible( true, false, true ) );
 static_assert( jkx::TargetGiveVisible( true, false, false ) );

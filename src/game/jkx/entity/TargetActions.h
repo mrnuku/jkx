@@ -30,9 +30,10 @@ constexpr float TargetFrictionSP( gameTitle_t title, float friction, bool use ) 
 }
 
 // Use_Target_Give supplies a touch even for an item that has not been linked.
-// Only the MP Touch_Item implementations reject EF_NODRAW and placeholders.
-constexpr bool TargetGiveVisible( bool multiplayer, bool hidden, bool placeholder ) {
-	return !multiplayer || ( !hidden && !placeholder );
+// SP permits hidden items, but a successful Touch_Item frees them. In MP
+// pickedUp identifies a placeholder and EF_NODRAW also prevents the touch.
+constexpr bool TargetGiveVisible( bool multiplayer, bool hidden, bool pickedUp ) {
+	return !pickedUp && ( !multiplayer || !hidden );
 }
 
 constexpr bool TargetGiveNPCSP( gameTitle_t title, int flags, bool playerTeam, bool droppedEligible, bool goal ) {
