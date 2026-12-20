@@ -2650,7 +2650,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 	}
 	if ( !settings.multiplayerArena && ( settings.jk2Campaign || settings.jk2TavionDuel || settings.academyScene ) ) {
 		if ( modelIndex == 0 && settings.academyScene && settings.entities &&
-			 !WriteTargetString( out, *settings.entities, 0, "clearstats", "clearstats" ) ) {
+			 ( !WriteTargetString( out, *settings.entities, 0, "clearstats", "clearstats" ) ||
+			   !WriteTargetString( out, *settings.entities, 0, "tier_storyinfo", "tier_storyinfo" ) ) ) {
 			return false;
 		}
 		out.Text( settings.academyScene ? "\"title\" \"jk3\"\n\"player\" \"player_jaden\"\n" : "\"title\" \"jk2\"\n" );

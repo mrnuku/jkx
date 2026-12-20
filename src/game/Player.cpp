@@ -4552,6 +4552,11 @@ void idPlayer::RestorePersistantInfo( void ) {
 		// Academy ClientBegin keeps both mission counters only when the
 		// arriving world explicitly disables the normal statistics reset.
 		idDict &world = gameLocal.world->spawnArgs;
+		// Academy SP_worldspawn overrides the carried story only when the
+		// key exists. Zero resets it. Only a level exit interprets "++".
+		if ( world.FindKey( "tier_storyinfo" ) ) {
+			spawnArgs.SetInt( "tier_storyinfo", world.GetInt( "tier_storyinfo" ) );
+		}
 		if ( !world.GetBool( "clearstats", "1" ) && persistent.FindKey( "totalSecrets" ) ) {
 			inventory.secretAreasDiscovered = persistent.GetInt( "secretsFound" );
 			world.SetInt( "newTotalSecrets", persistent.GetInt( "totalSecrets" ) );
