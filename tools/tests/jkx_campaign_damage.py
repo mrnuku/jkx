@@ -22,6 +22,8 @@ def run(q4, title):
         attack = attack if " " in attack else attack + " damage_force_lightning"
         commands.extend(["give health 100", f"give armor {armor}", f"echo HIT_{name}",
                          f"damage player1 {attack}", "testMission player1", f"echo END_{name}"])
+    if academy:
+        commands.append("broadsword 2")
     commands.extend(["give health 100", "give armor 0", "echo DEATH_BEGIN",
                      "damage player1 200 damage_force_lightning cranium", "wait 15", "echo DEATH_END"])
     cfg.parent.mkdir(parents=True, exist_ok=True)
@@ -40,6 +42,15 @@ def run(q4, title):
     if deaths != [("17", "BOTH_DEATH17")]:
         raise AssertionError((label, deaths, fatal[-900:]))
     print(title, "lightning death", deaths[0])
+    handoff = re.findall(r"JKX_RAGDOLL_FINAL_FRAME name=player1 clip=(\w+) frame=(\d+) joints=(\d+) "
+                         r"position_error=([\d.]+) axis_error=([\d.]+)", fatal)
+    if academy:
+        if (len(handoff) != 1 or handoff[0][:3] != ("BOTH_DEATH17", "0", "54")
+                or float(handoff[0][3]) > 0.01 or float(handoff[0][4]) > 0.001):
+            raise AssertionError((label, handoff, fatal[-1400:]))
+        print(title, "authored death AF", handoff[0])
+    elif handoff:
+        raise AssertionError((label, handoff))
     for name, (_, _, hp, shield) in cases.items():
         section = log.partition("HIT_" + name)[2].partition("END_" + name)[0]
         health = re.search(r"testMission: name=player1 health=(\d+)", section)

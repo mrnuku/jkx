@@ -83,6 +83,24 @@ static bool DragPoint( idActor &actor, const char *joint, idVec3 &point ) {
 	return handle != INVALID_JOINT && actor.GetJointWorldTransform( handle, gameLocal.time, point, axis );
 }
 
+// G_RagDoll checks the grab distance before letting a held body skip
+// the death animation. The living hull is still installed at this point.
+static idActor *DeathHolder( idActor &target ) {
+	idActor *holder = GrabActor( target, "heldByClient" );
+	if ( !holder || GrabActor( *holder, "heldClient" ) != &target ) {
+		return NULL;
+	}
+	idVec3 hand;
+	idVec3 torso;
+	if ( holder->health <= 0 || holder->GetGameTitle( ) != GAME_JK3 ||
+		 ( DragPoint( *holder, "rhand", hand ) && DragPoint( target, "thoracic", torso ) &&
+		   BodyDragAction( ( hand - torso ).Length( ) ) == DRAG_RELEASE ) ) {
+		ReleaseEntity( *holder );
+		return NULL;
+	}
+	return holder;
+}
+
 static void BodyDragUpdate( idActor &holder ) {
 	idActor *target = GrabActor( holder, "heldClient" );
 	if ( holder.health <= 0 || holder.GetGameTitle( ) != GAME_JK3 || !target ||

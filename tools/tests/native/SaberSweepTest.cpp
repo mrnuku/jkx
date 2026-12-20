@@ -330,6 +330,7 @@ static_assert( !jkx::RagDollEligibleJK3( 1, 100, 100, false ) && jkx::RagDollEli
 static_assert( !jkx::RagDollEligibleJK3( 2, 0, 101, true ) && !jkx::RagDollImmediateJK3( 1, true, 400.0f ) );
 static_assert( jkx::RagDollImmediateJK3( 1, true, 401.0f ) && !jkx::RagDollImmediateJK3( 1, false, 401.0f ) );
 static_assert( jkx::RagDollImmediateJK3( 2, false, 0.0f ) );
+static_assert( jkx::RagDollImmediateJK3( 1, false, 0.0f, true ) && !jkx::RagDollImmediateJK3( 1, false, 0.0f, false ) );
 #include "../../../src/game/jkx/mp/Dismemberment.h"
 static_assert( !jkx::DismemberMP( true, 0, 0, 100 ) && !jkx::DismemberMP( true, 75, 76, 100 ) );
 static_assert( !jkx::DismemberMP( false, 100, 100, 19 ) && jkx::DismemberMP( false, 100, 100, 20 ) );

@@ -1208,6 +1208,29 @@ void idAF::Stop( void ) {
 	isActive = false;
 }
 
+// A respawned player must not save or reuse the previous life's death
+// frame as a standing AF. Regular preloaded figures remain resident.
+void idAF::UnloadDeathPose( ) {
+	if ( isActive || !HasExactReferencePose( ) || !self || self->GetPhysics( ) == &physicsObj ) {
+		return;
+	}
+	while ( physicsObj.GetNumBodies( ) ) {
+		physicsObj.DeleteBody( 0 );
+	}
+	jointMods.Clear( );
+	jointBody.Clear( );
+	animator->ClearAFPose( );
+	self	 = NULL;
+	animator = NULL;
+	name.Clear( );
+	modifiedAnim	   = 0;
+	referenceFrame	   = -1;
+	poseTime		   = -1;
+	restStartTime	   = -1;
+	isLoaded		   = false;
+	hasBindConstraints = false;
+}
+
 /*
 ================
 idAF::Rest
