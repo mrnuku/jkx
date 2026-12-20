@@ -184,7 +184,7 @@ struct mapScriptRunner_t {
 	bool				  toggleFloor;
 	int					 toggleActorClipModel;
 	char				 locationName[ 128 ];
-	float				 locationBounds[ 2 ][ 3 ];
+	int					  locationModel;
 	float triggerYaw;
 	float triggerRandom;
 	bool  triggerFacing;

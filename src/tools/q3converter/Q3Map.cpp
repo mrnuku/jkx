@@ -2769,6 +2769,94 @@ static bool WriteLevelMusic( mapWriter_t &out, const mapSettings_t &settings, in
 	return true;
 }
 
+static bool WriteCampaignLocation( const bspView_t &bsp, mapWriter_t &out, const mapSettings_t &settings,
+								   mapReport_t &report, const mapScriptRunner_t &marker ) {
+	bspModel_t model;
+	if ( settings.multiplayerArena || marker.locationModel <= 0 || !bsp.ReadModel( marker.locationModel, model ) ||
+		 model.brushCount < 1 ) {
+		return false;
+	}
+	out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_location_" );
+	out.Integer( marker.sourceEntity );
+	out.Text( "\"\n\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n\"location\" \"" );
+	out.Text( marker.locationName );
+	out.Text( "\"\n" );
+	if ( settings.entities &&
+		 ( !WriteTargetString( out, *settings.entities, marker.sourceEntity, "targetname", "source_targetname" ) ||
+		   !WriteTargetString( out, *settings.entities, marker.sourceEntity, "script_targetname",
+							   "source_script_targetname" ) ||
+		   !WriteTargetString( out, *settings.entities, marker.sourceEntity, "NPC_targetname", "NPC_targetname" ) ) ) {
+		return false;
+	}
+	// Raven describes locations as rectangular, but shipped locations can
+	// have sloping faces and multiple brushes. Keep CM_TestBoxInBrush's
+	// six axial bounds and every remaining separating plane per brush.
+	for ( int b = 0; b < model.brushCount; ++b ) {
+		bspBrush_t brush;
+		if ( !bsp.ReadBrush( model.firstBrush + b, brush ) || brush.sideCount < 6 ||
+			 uint64_t( brush.sideCount ) > settings.geometry.limits.maximumReferences - report.references ) {
+			return false;
+		}
+		report.references += brush.sideCount;
+		const bool simple = model.brushCount == 1 && brush.sideCount == 6;
+		char	   key[ 64 ];
+		if ( !simple ) {
+			if ( b == 0 ) {
+				out.Text( "\"location_brushes\" \"" );
+				out.Integer( model.brushCount );
+				out.Text( "\"\n" );
+			}
+			idStr::snPrintf( key, sizeof( key ), "\"location_%d_planes\" \"", b );
+			out.Text( key );
+			out.Integer( brush.sideCount - 6 );
+			out.Text( "\"\n" );
+		}
+		float bounds[ 2 ][ 3 ];
+		for ( int s = 0; s < brush.sideCount; ++s ) {
+			bspBrushSide_t side;
+			bspPlane_t	   plane;
+			if ( !bsp.ReadBrushSide( brush.firstSide + s, side ) || !bsp.ReadPlane( side.plane, plane ) ) {
+				return false;
+			}
+			if ( s < 6 ) {
+				const int	axis  = s / 2;
+				const int	bound = s % 2;
+				const float sign  = bound ? 1.0f : -1.0f;
+				for ( int j = 0; j < 3; ++j ) {
+					if ( plane.normal[ j ] != ( j == axis ? sign : 0.0f ) ) {
+						return false;
+					}
+				}
+				bounds[ bound ][ axis ] = sign * plane.distance + marker.origin[ axis ];
+				if ( bound && bounds[ 0 ][ axis ] >= bounds[ 1 ][ axis ] ) {
+					return false;
+				}
+				continue;
+			}
+			idStr::snPrintf( key, sizeof( key ), "\"location_%d_plane_%d\" \"", b, s - 6 );
+			out.Text( key );
+			float distance = plane.distance;
+			for ( int j = 0; j < 3; ++j ) {
+				distance += plane.normal[ j ] * marker.origin[ j ];
+				out.Scalar( plane.normal[ j ] );
+				out.Text( " " );
+			}
+			out.Scalar( distance );
+			out.Text( "\"\n" );
+		}
+		if ( simple ) {
+			out.VectorKey( "location_min", bounds[ 0 ] );
+			out.VectorKey( "location_max", bounds[ 1 ] );
+		} else {
+			idStr::snPrintf( key, sizeof( key ), "location_%d_min", b );
+			out.VectorKey( key, bounds[ 0 ] );
+			idStr::snPrintf( key, sizeof( key ), "location_%d_max", b );
+			out.VectorKey( key, bounds[ 1 ] );
+		}
+	}
+	return out.Text( "}\n" );
+}
+
 static bool WriteDistanceCull( mapWriter_t &out, const mapSettings_t &settings, int modelIndex ) {
 	// The same map key is parsed as an integer sight limit input in SP
 	// and as a floating-point snapshot distance in MP. Keep its spelling.
@@ -4290,14 +4378,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			continue;
 		}
 		if ( runner.locationName[ 0 ] != '\0' ) {
-			out.Text( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_location_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n\"location\" \"" );
-			out.Text( runner.locationName );
-			out.Text( "\"\n" );
-			out.VectorKey( "location_min", runner.locationBounds[ 0 ] );
-			out.VectorKey( "location_max", runner.locationBounds[ 1 ] );
-			if ( !out.Text( "}\n" ) ) {
+			if ( !WriteCampaignLocation( bsp, out, settings, report, runner ) ) {
 				return false;
 			}
 			continue;

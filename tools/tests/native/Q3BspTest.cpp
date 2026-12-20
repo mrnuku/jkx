@@ -1104,6 +1104,58 @@ static void TestEntities( ) {
 		   "malformed/nonfinite entity numbers accepted" );
 }
 
+static void TestCampaignLocation( ) {
+	for ( int multi = 0; multi < 2; ++multi ) {
+		fixture_t	   fixture;
+		const int	   sideCount = multi ? 13 : 6;
+		unsigned char *planes	 = fixture.Allocate( LUMP_PLANES, sideCount * 16 );
+		unsigned char *sides	 = fixture.Allocate( LUMP_BRUSH_SIDES, sideCount * 12 );
+		for ( int i = 0; i < sideCount; ++i ) {
+			const int side = i >= 7 ? i - 7 : i;
+			if ( i == 6 ) {
+				PutFloat( planes + i * 16, -0.6f );
+				PutFloat( planes + i * 16 + 4, 0.8f );
+			} else {
+				PutFloat( planes + i * 16 + ( side / 2 ) * 4, side & 1 ? 1.0f : -1.0f );
+			}
+			PutFloat( planes + i * 16 + 12, 16.0f );
+			PutInt( sides + i * 12, i );
+			PutInt( sides + i * 12 + 8, -1 );
+		}
+		unsigned char *brushes = fixture.Allocate( LUMP_BRUSHES, ( 1 + multi ) * 12 );
+		PutInt( brushes + 4, multi ? 7 : 6 );
+		if ( multi ) {
+			PutInt( brushes + 12, 7 );
+			PutInt( brushes + 16, 6 );
+		}
+		unsigned char *models = fixture.Allocate( LUMP_MODELS, 2 * 40 );
+		PutInt( models + 28, 1 );
+		PutInt( models + 40 + 36, 1 + multi );
+		const idList<unsigned char> bytes = fixture.Build( );
+		bspView_t					bsp;
+		Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "location fixture source rejected" );
+		mapScriptRunner_t marker = { };
+		marker.sourceEntity		 = 3;
+		marker.locationModel	 = 1;
+		marker.origin[ 0 ]		 = 10;
+		memcpy( marker.locationName, "here", sizeof( "here" ) );
+		mapSettings_t settings;
+		settings.jk2Campaign	   = true;
+		settings.scriptRunners	   = &marker;
+		settings.scriptRunnerCount = 1;
+		testFile_t	output;
+		mapReport_t report;
+		Check( WriteCollisionMap( bsp, 0, output, settings, report ), "location export" );
+		output.bytes.Append( 0 );
+		const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+		Check( strstr( map, "\"location\" \"here\"" ) &&
+				   ( multi ? strstr( map, "\"location_brushes\" \"2\"" ) && strstr( map, "\"location_0_plane_0\"" ) &&
+								 strstr( map, "\"location_1_planes\" \"0\"" )
+						   : strstr( map, "\"location_min\" \"-6 " ) && !strstr( map, "\"location_brushes\"" ) ),
+			   "lost campaign location shape" );
+	}
+}
+
 static void TestNavigationObstacle( ) {
 	fixture_t fixture;
 	PutInt( fixture.lumps[ LUMP_SHADERS ].Ptr( ) + 68, raven::CONTENTS_BOTCLIP );
@@ -10113,6 +10165,7 @@ int main( int argc, char **argv ) {
 	TestWorldRay( );
 	TestCoreShieldBevels( );
 	TestBaseCoolantHurt( );
+	TestCampaignLocation( );
 	TestNavigationObstacle( );
 	TestBaseSecurityBinding( );
 	TestAdditionalBaseKeys( );
