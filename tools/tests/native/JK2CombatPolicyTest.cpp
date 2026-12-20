@@ -16,6 +16,16 @@ static_assert( jkx::ObjectImpactInjury( jkx::gameVariant_t::JK3SP, 400, 50, 8, t
 static_assert( jkx::ObjectImpactInjury( jkx::gameVariant_t::JK3SP, 399, 300, 8, true ) == 0 );
 static_assert( jkx::ObjectBounceFactor( 50 ) == 1 && jkx::ObjectBounceFactor( 120 ) == 0.5f );
 
+#include "src/game/jkx/force/DoorPolicy.h"
+static_assert( jkx::DoorForceDirection( true, false, 25, 50 ) && !jkx::DoorForceDirection( true, true, 25, 50 ) );
+static_assert( jkx::DoorForceDirection( false, true, 25, 50 ) && !jkx::DoorForceDirection( false, false, 25, 50 ) );
+static_assert( jkx::DoorForceDirection( true, true, 50, 25 ) && jkx::DoorForceDirection( false, false, 50, 25 ) );
+static_assert( jkx::DoorForceDirection( true, true, 30, 30 ) && !jkx::DoorForceDirection( false, true, 30, 30 ) );
+static_assert( !jkx::DoorForceCandidate( false, 32, 384, 1, 1 ) );
+static_assert( jkx::DoorForceCandidate( true, 383, 384, 0.5f, 1 ) && !jkx::DoorForceCandidate( true, 384, 384, 1, 1 ) );
+static_assert( jkx::DoorForceCandidate( true, 750, 1024, 0.6f, 0.6f ) &&
+			   !jkx::DoorForceCandidate( true, 750, 1024, 0.59f, 0.6f ) );
+
 #include "src/game/jkx/entity/BinaryPolicy.h"
 static_assert( jkx::BinaryReturnTime( true, false, 1000, 320, true ) == 320 );
 static_assert( jkx::BinaryReturnTime( true, false, 1000, 320, false ) == 1000 );

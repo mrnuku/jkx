@@ -1,3 +1,5 @@
+#include "../../force/Door.h"
+
 static bool ForceThrowable( const idEntity *entity ) {
 	return entity != NULL &&
 		   ( entity->IsType( idMoveable::Type ) || entity->IsType( jkxJedi::Type ) ||
@@ -83,17 +85,23 @@ static void ForceThrow( idPlayer *player, bool pull ) {
 	const int castAnim = player->GetAnimator( )->GetAnim( pull ? "BOTH_FORCEPULL" : "BOTH_FORCEPUSH" );
 	player->spawnArgs.SetInt( "forcePushUntil", gameLocal.time + player->GetAnimator( )->AnimLength( castAnim ) + 500 );
 	jkxJedi::ReactToProtectedThrowTargets( *player, pull, range );
+	const idVec3 origin = player->GetPhysics( )->GetOrigin( ) - player->GetPhysics( )->GetGravityNormal( ) * 24;
 	if ( cone >= 1.0f ) {
 		gameLocal.TracePoint( player, trace, eye, eye + forward * range, MASK_SHOT_BOUNDINGBOX, player );
 		idEntity *target = trace.fraction < 1.0f && trace.c.entityNum >= 0 && trace.c.entityNum < ENTITYNUM_MAX_NORMAL
 							   ? gameLocal.entities[ trace.c.entityNum ]
 							   : NULL;
 		target			 = FindAimedLooseTarget( eye, forward, range * trace.fraction, target );
-		if ( ForceThrowable( target ) && ApplyForceThrow( player, target, pull, powerLevel ) ) {
+		if ( target && target->IsType( idDoor::Type ) ) {
+			jkx::ForceDoor( *player, origin, eye, forward, range, cone, pull, powerLevel, target );
+		} else if ( ForceThrowable( target ) && ApplyForceThrow( player, target, pull, powerLevel ) ) {
 			moved = 1;
 		}
 	} else {
 		int traces = 0;
+		if ( jkx::ForceDoor( *player, origin, eye, forward, range, cone, pull, powerLevel ) ) {
+			++moved;
+		}
 		for ( int i = 0; i < ENTITYNUM_MAX_NORMAL && traces < 64 && moved < 16; ++i ) {
 			idEntity *target = gameLocal.entities[ i ];
 			if ( !ForceThrowable( target ) ) {

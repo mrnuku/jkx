@@ -3192,3 +3192,7 @@ Both SP releases at 85f5846 and d71d53e dispatch ClientImpacts once per touched 
 The two campaigns toggle named rotors and initially stopped bobs. Neither MP spawn assigns the rotor use routine, including the Academy definition retained in OpenJK. Academy MP spinangles and contact flag 16 differ from SP flag 2. Q4 provides parametric timing, collision and push rollback. The sine quarter duration is quantized to native milliseconds. The damageable Academy rotor uses the extracted Siege weapon filter. Academy MP radar, secondary model presentation and chunk effects still need presentation owners. Train and periodic soundsets use the native campaign audio resolver.
 
 Run CheckWorldMovers, jkx_world_movers.py and the --world-movers prediction fixture for each arena at W9. Watch upper hold, button fire, rotor damage, blocked sine motion and restoration. Validate the existing SP crackle sample in both installations.
+
+### W3 Force door activation
+
+The SP wp_saber and MP w_force throw paths share a direct door trace and endpoint comparison. Outcast MP uses the waist and adds the current center to both endpoints. Academy MP and both campaigns use the eye and compensate for the current offset of a zero-origin brush. The server owns activation and does not replay the use on a predicting client. JK2CombatPolicyTest checks equal distances, both directions, rank limits and moving-door rejection. W9 needs paired stationary and moving door casts.
