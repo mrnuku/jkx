@@ -2,6 +2,7 @@
 #include "../gamesys/Timer.h"
 #include "../../ai/AI_Manager.h"
 #include "Stormtrooper.h"
+#include "../jk3sp/ai/WaypointPolicy.h"
 #include "StormtrooperTactics.h"
 #include "AlertEvents.h"
 #include "SightGrid.h"
@@ -574,9 +575,21 @@ void jkxStormtrooper::ThinkNPC( ) {
 		spawnArgs.Delete( "rocketFireDelay" );
 	}
 	const int end = spawnArgs.GetInt( "jetPackTime" );
+	bool	  waypointJet = end && spawnArgs.GetBool( "waypointJet" ) && !enemy.ent;
+	if ( waypointJet && ( !move.fl.moving || move.moveCommand != MOVE_TO_POSITION_DIRECT ) ) {
+		// NPC_HandleAIFlags keeps a jet pack running between waypoints
+		// while the ground is still more than 90% of a 60-unit probe away.
+		const idVec3 origin = physicsObj.GetOrigin( );
+		trace_t		 ground;
+		gameLocal.TracePoint( this, ground, origin, origin - idVec3( 0, 0, 60 ), physicsObj.GetClipMask( ), this );
+		waypointJet = jkx::KeepWaypointJetJK3( physicsObj.OnGround( ), ground.fraction );
+	}
+	if ( !waypointJet && spawnArgs.FindKey( "waypointJet" ) ) {
+		spawnArgs.Delete( "waypointJet" );
+	}
 	if ( end &&
-		 ( health <= 0 || !enemy.ent || enemy.ent->health <= 0 || leader || aifl.scripted || CinematicOwnsBehavior( ) ||
-		   ForcedMarch( ) || IsHidden( ) || ( end > 0 && gameLocal.time >= end ) ) ) {
+		 ( health <= 0 || ( !waypointJet && ( !enemy.ent || enemy.ent->health <= 0 ) ) || leader || aifl.scripted ||
+		   CinematicOwnsBehavior( ) || ForcedMarch( ) || IsHidden( ) || ( end > 0 && gameLocal.time >= end ) ) ) {
 		FlyStopJK3( );
 	}
 	if ( AcademyBehavior( ) && !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "saboteur" ) ) {

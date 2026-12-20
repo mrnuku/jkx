@@ -5313,3 +5313,9 @@ SET_ENEMY_TEAM overrides the opponent team used by HostileEnemy and CheckPlayerT
 ### W8 Graph admission
 
 [Marker clearance](jkx-world-source-inventory.md#w8-marker-clearance-and-graph-admission) now applies Academy SP medium clearance before [BuildWaypointsJK3](../../src/game/jkx/jk3sp/ai/WaypointGraph.inl "BuildWaypointsJK3") links markers. Check a blocked combat point and a blocked script goal separately from tag lookup. The arena fallback retains its standing and crouched probes.
+
+### W8 Academy airborne routes and recovery
+
+Raven d71d53e and OpenJK NPC_spawn.cpp supply flight capability independently of the active move type. g_navigator.cpp marks a link as flying when either endpoint floats. Jump permission is an additional test. [SearchNeighbor](../../src/game/jkx/ai/NPC.cpp "jkxNPC::SearchNeighbor") now checks both endpoints. [MoveToBranchJK3](../../src/game/jkx/ai/NPC.cpp "jkxNPC::MoveToBranchJK3") checks the hull before launching a grounded jetpack actor and uses native direct flight to preserve altitude. Between branches NPC_HandleAIFlags retains flight above the 60-unit ground probe's 90 percent threshold. Search and flee can retry jumps during [blocked recovery](jkx-world-source-inventory.md#w8-blocked-actor-clearance).
+
+The native policy fixture checks link direction, simultaneous flight and jump requirements and ground distance. Live jetpack takeoff, interrupted travel, landing and saved ownership remain pending. AAS remains responsible for ordinary travel. Graph region grouping, changing blockers and nearest-edge projection need separate work.

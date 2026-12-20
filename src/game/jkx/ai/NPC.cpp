@@ -1313,6 +1313,9 @@ void jkxNPC::ThinkNPC( ) {
 	}
 	UpdateFollowerAim( );
 	idAI::Think( );
+	if ( AcademyBehavior( ) ) {
+		UpdateBlockedNavigationJK3( );
+	}
 }
 
 void jkxNPC::FollowLeaderUpdateEnemy( ) {
@@ -1655,8 +1658,28 @@ void jkxNPC::EndSearch( const char *next ) {
 // deadlines and choices, using native walk areas and reachabilities.
 #include "../jk3sp/ai/WaypointGraph.inl"
 
+bool jkxNPC::CanFlyEdgeJK3( ) const {
+	if ( !AcademyBehavior( ) ) {
+		return false;
+	}
+	// NPC_SetMiscDefaultData grants flying links by class. A jetpack
+	// trooper can choose one before launch, unlike a grounded walker.
+	if ( IsType( jkxImperialProbe::Type ) || IsType( jkxSentry::Type ) ) {
+		return true;
+	}
+	const char		 *kind		= spawnArgs.GetString( "npc_class" );
+	const char *const classes[] = { "probe",  "remote",	   "seeker",   "sentry",
+									"glider", "impworker", "bobafett", "rockettrooper" };
+	for ( const char *name : classes ) {
+		if ( !idStr::Icmp( kind, name ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
 int jkxNPC::SearchNodeJK3( int previous, const idVec3 &feet ) {
-	const int handle = jkx::NearestWaypointJK3( *this, previous, feet, move.moveType == MOVETYPE_FLY );
+	const int handle = jkx::NearestWaypointJK3( *this, previous, feet, CanFlyEdgeJK3( ) );
 	if ( handle >= 0 ) {
 		return handle;
 	}
@@ -1681,7 +1704,7 @@ bool jkxNPC::SearchPosition( int node, idVec3 &position ) const {
 			return false;
 		}
 		const jkx::wayNodeJK3_t &marker = jkx::wayNodes[ index ];
-		position						= move.moveType == MOVETYPE_FLY ? marker.point : marker.feet;
+		position						= marker.floating || move.moveType == MOVETYPE_FLY ? marker.point : marker.feet;
 		return true;
 	}
 	if ( !aas || !aas->GetFile( ) || node <= 0 || node >= aas->GetFile( )->GetNumAreas( ) ) {
@@ -1712,15 +1735,17 @@ int jkxNPC::SearchNeighbor( int node, const idVec3 *danger ) {
 	const int index = jkx::NodeIndexJK3( node );
 	if ( index >= 0 ) {
 		const jkx::wayNodeJK3_t &source = jkx::wayNodes[ index ];
+		const bool				 canFly	 = CanFlyEdgeJK3( );
+		const bool				 canJump = CanJumpEdgeJK3( );
 		for ( int i = 0; i < source.edges.Num( ); ++i ) {
 			const jkx::wayEdgeJK3_t &edge		 = source.edges[ i ];
 			const jkx::wayNodeJK3_t &destination = jkx::wayNodes[ edge.to ];
 			idVec3					 point;
-			if ( ( edge.jump && !CanJumpEdgeJK3( ) ) || ( destination.floating && move.moveType != MOVETYPE_FLY ) ||
+			if ( !jkx::WaypointEdgeAllowedJK3( source.floating, destination.floating, edge.jump, canFly, canJump ) ||
 				 !SearchPosition( destination.handle, point ) ) {
 				continue;
 			}
-			if ( !edge.jump && move.moveType != MOVETYPE_FLY ) {
+			if ( !edge.jump && !source.floating && !destination.floating && move.moveType != MOVETYPE_FLY ) {
 				const int start = aas ? PointReachableAreaNum( actorOrigin ) : 0;
 				const int end	= aas ? PointReachableAreaNum( point ) : 0;
 				aasPath_t path;
@@ -1756,8 +1781,35 @@ int jkxNPC::SearchNeighbor( int node, const idVec3 *danger ) {
 }
 
 bool jkxNPC::MoveToBranchJK3( int from, int to, const idVec3 &position, float radius ) {
-	const bool jump		= jkx::JumpLinkJK3( from, to );
-	const bool accepted = jump ? TryJumpEdgeJK3( position ) : MoveTo( position, radius );
+	const bool jump		   = jkx::JumpLinkJK3( from, to );
+	const int  source	   = jkx::NodeIndexJK3( from );
+	const int  destination = jkx::NodeIndexJK3( to );
+	const bool fromAir	   = source >= 0 && jkx::wayNodes[ source ].floating;
+	const bool toAir	   = destination >= 0 && jkx::wayNodes[ destination ].floating;
+	if ( !jkx::WaypointEdgeAllowedJK3( fromAir, toAir, jump, CanFlyEdgeJK3( ), CanJumpEdgeJK3( ) ) ) {
+		return false;
+	}
+	bool accepted;
+	if ( jump ) {
+		accepted = TryJumpEdgeJK3( position );
+	} else if ( toAir || ( fromAir && move.moveType == MOVETYPE_FLY ) ) {
+		// Keep the airborne endpoint. AAS ground projection loses its altitude.
+		trace_t trace;
+		if ( gameLocal.TraceBounds( this, trace, physicsObj.GetOrigin( ), position, physicsObj.GetBounds( ),
+									physicsObj.GetClipMask( ), this ) ) {
+			return false;
+		}
+		if ( move.moveType != MOVETYPE_FLY &&
+			 ( !IsType( jkxStormtrooper::Type ) || !static_cast<jkxStormtrooper *>( this )->FlyStartJK3( 0 ) ) ) {
+			return false;
+		}
+		accepted = StartMove( MOVE_TO_POSITION_DIRECT, position, 0, NULL, NULL, radius > 0 ? radius : 8.0f );
+		if ( accepted && spawnArgs.GetInt( "jetPackTime" ) ) {
+			spawnArgs.SetBool( "waypointJet", true );
+		}
+	} else {
+		accepted = MoveTo( position, radius );
+	}
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "JK3_NAV_BRANCH actor=%s from=%d to=%d jump=%d accepted=%d\n", GetName( ), from, to, jump,
 						  accepted );

@@ -28,3 +28,13 @@ static_assert( jkx::WaypointHandleJK3( -1 ) == -1 && jkx::WaypointHandleJK3( 409
 static_assert( jkx::WaypointHandleJK3( 0x7fffffff ) == -1 );
 static_assert( jkx::WaypointEntityJK3( 0x3fffffff ) == -1 && jkx::WaypointEntityJK3( 0x40000ffd ) == -1 );
 static_assert( jkx::WaypointEntityJK3( -2147483647 - 1 ) == -1 && jkx::WaypointEntityJK3( 0x7fffffff ) == -1 );
+
+static_assert( jkx::WaypointEdgeAllowedJK3( false, false, false, false, false ) );
+static_assert( !jkx::WaypointEdgeAllowedJK3( false, true, false, false, true ) );
+static_assert( !jkx::WaypointEdgeAllowedJK3( true, false, false, false, true ) );
+static_assert( jkx::WaypointEdgeAllowedJK3( true, false, false, true, false ) );
+static_assert( !jkx::WaypointEdgeAllowedJK3( false, true, true, true, false ) );
+static_assert( jkx::WaypointEdgeAllowedJK3( false, true, true, true, true ) );
+static_assert( !jkx::KeepWaypointJetJK3( true, 1.0f ) );
+static_assert( !jkx::KeepWaypointJetJK3( false, 0.9f ) );
+static_assert( jkx::KeepWaypointJetJK3( false, 0.901f ) );

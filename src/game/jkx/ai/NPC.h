@@ -238,6 +238,8 @@ private:
 	void EndSearch( const char *next );
 	void ClearWaypointOrder( );
 	void UpdateWaypointOrder( );
+	void UpdateBlockedNavigationJK3( );
+	bool CanFlyEdgeJK3( ) const;
 	bool CanJumpEdgeJK3( ) const;
 	bool TryJumpEdgeJK3( const idVec3 &destinationFeet );
 	bool UpdateJumpEdgeJK3( );
