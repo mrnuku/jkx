@@ -62,3 +62,7 @@ static constexpr bool CheckPortableUse( ) {
 	return deploy == 0 && track == 550;
 }
 static_assert( CheckPortableUse( ) );
+
+static_assert( jkx::SentryUseTargets( true, true ) && !jkx::SentryExplodes( true, false ) );
+static_assert( !jkx::SentryUseTargets( false, true ) && !jkx::SentryExplodes( false, true ) );
+static_assert( !jkx::SentryUseTargets( true, false ) && jkx::SentryExplodes( true, true ) );

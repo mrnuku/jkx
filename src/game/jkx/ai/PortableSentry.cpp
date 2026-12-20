@@ -275,18 +275,33 @@ void jkxPortableSentry::Track( ) {
 	}
 }
 
-void jkxPortableSentry::RemoveMP( bool explode ) {
+void jkxPortableSentry::RemoveMP( bool destroyed, idEntity *attacker ) {
 	if ( removing || gameLocal.isClient ) {
 		return;
 	}
-	removing		= true;
-	fl.takedamage	= false;
-	idActor *player = owner.GetEntity( );
-	if ( player && player->IsType( jkxMultiplayerPlayer::Type ) ) {
-		static_cast<jkxMultiplayerPlayer *>( player )->SentryRemoved( this, explode );
+	removing	  = true;
+	fl.takedamage = false;
+	idEntityPtr<idEntity> self( this );
+	const char			 *target = spawnArgs.GetString( "source_target" );
+	if ( jkx::SentryUseTargets( destroyed, *target != 0 ) ) {
+		ActivateNamedTargets( target, GetName( ), attacker );
+		if ( !self.GetEntity( ) ) {
+			return;
+		}
 	}
+	idActor	  *player	   = owner.GetEntity( );
+	const bool hasDeployer = player && player->IsType( jkxMultiplayerPlayer::Type );
+	const bool explode	   = jkx::SentryExplodes( destroyed, hasDeployer );
 	if ( explode ) {
+		health = 0;
+		static_cast<jkxMultiplayerPlayer *>( player )->SendSentryExplosion( this );
 		gameLocal.RadiusDamage( body.GetOrigin( ), this, player, this, this, spawnArgs.GetString( "def_damage" ) );
+		if ( !self.GetEntity( ) ) {
+			return;
+		}
+	}
+	if ( hasDeployer && owner.GetEntity( ) ) {
+		static_cast<jkxMultiplayerPlayer *>( owner.GetEntity( ) )->SentryRemoved( this );
 	}
 	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 		gameLocal.Printf( "JKX_SENTRY_REMOVE reason=%s id=%d spawn=%d time=%d\n", explode ? "destroyed" : "owner",
@@ -311,7 +326,7 @@ void jkxPortableSentry::Killed( idEntity *inflictor, idEntity *attacker, int dam
 							  attacker ? attacker->entityNumber : -1, gameLocal.GetSpawnId( this ), gameLocal.time,
 							  health );
 		}
-		RemoveMP( true );
+		RemoveMP( true, attacker );
 		return;
 	}
 	if ( GetGameTitle( ) != jkx::GAME_JK2 && GetGameTitle( ) != jkx::GAME_JK3 ) {
@@ -369,13 +384,13 @@ void jkxPortableSentry::ThinkMP( ) {
 	idActor *player = owner.GetEntity( );
 	if ( !player || player->team != ownerTeam || player->GetInstance( ) != GetInstance( ) ||
 		 ( player->IsType( idPlayer::Type ) && static_cast<idPlayer *>( player )->spectating ) ) {
-		RemoveMP( false );
+		RemoveMP( false, NULL );
 		return;
 	}
 	const int now = gameLocal.time;
 	if ( shuttingDown ) {
 		if ( now >= expireTime ) {
-			RemoveMP( true );
+			RemoveMP( true, this );
 		}
 		return;
 	}

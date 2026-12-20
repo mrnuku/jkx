@@ -31,7 +31,7 @@ private:
 	void ApplyAim( );
 	void CheckSupportMP( );
 	void ThinkMP( );
-	void RemoveMP( bool explode );
+	void RemoveMP( bool destroyed, idEntity *attacker );
 	idPhysics_RigidBody body;
 	int					ownerTeam	 = 0;
 	int					expireTime	 = 0;

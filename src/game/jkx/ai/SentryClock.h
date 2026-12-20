@@ -14,4 +14,14 @@ constexpr void ToggleSentryClock( int now, int flags, int &deployAt, int &nextTr
 	}
 }
 
+// Both MP turret_die paths dispatch targets before rechecking the deployer.
+// Losing the owner during the callback suppresses the blast, not the target.
+constexpr bool SentryUseTargets( bool destroyed, bool hasTarget ) {
+	return destroyed && hasTarget;
+}
+
+constexpr bool SentryExplodes( bool destroyed, bool hasDeployer ) {
+	return destroyed && hasDeployer;
+}
+
 } // namespace jkx
