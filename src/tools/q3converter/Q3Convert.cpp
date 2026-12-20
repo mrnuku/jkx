@@ -20,6 +20,7 @@
 #include "Q3TriangleTrace.h"
 #include "Q3SourceGrid.h"
 #include "Q3Waypoints.h"
+#include "Q3WaypointPolicy.h"
 #include "../../idlib/hashing/MD4.h"
 #include "Q3SourceGridWrite.h"
 #include "Q3Icarus.h"
@@ -12413,8 +12414,33 @@ static bool ExportPortalModel( const bspView_t &bsp, const char *stem, const map
 	return true;
 }
 
+// CNavigator::Load validates the NPC graph against the selected BSP, including
+// archive overrides. The independent bot route below never supplies NPC nodes.
+static bool ReadArenaWaypoints( assetSet_t &assets, const bspView_t &bsp, const unsigned char *bytes, const idStr &stem,
+								idFile_Memory &waypoints ) {
+	assetReference_t source;
+	if ( assets.Find( idStr( "maps/" ) + stem + ".nav", source ) ) {
+		idList<byte> data;
+		if ( !assets.Read( source, data, 64u * 1024u * 1024u ) ) {
+			return false;
+		}
+		const unsigned checksum = MD4_BlockChecksum( bytes, bsp.FileBytes( ) );
+		if ( UseArenaWaypoints( data.Ptr( ), data.Num( ), checksum ) ) {
+			if ( !WriteWaypoints( data.Ptr( ), data.Num( ), checksum, waypoints ) ) {
+				common->Warning( "jkxQ3Convert: malformed NPC graph %s", source.name );
+				return false;
+			}
+			return true;
+		}
+		common->Warning( "jkxQ3Convert: stale NPC graph %s, using map waypoints", source.name );
+	} else {
+		common->Printf( "jkxQ3Convert: no NPC graph for %s, using map waypoints\n", stem.c_str( ) );
+	}
+	return waypoints.Write( "WRAW", 4 ) == 4;
+}
+
 static bool ReadMultiplayerArena( assetSet_t &assets, const bspView_t &bsp, const unsigned char *bytes,
-								  const char *sourceBsp, arena_t &arena ) {
+								  const char *sourceBsp, arena_t &arena, idFile_Memory &waypoints ) {
 	entityView_t entities;
 	if ( !entities.Open( bsp ) ) {
 		return false;
@@ -12470,6 +12496,9 @@ static bool ReadMultiplayerArena( assetSet_t &assets, const bspView_t &bsp, cons
 		return false;
 	}
 	data.Clear( );
+	if ( outputNamespace.academy && !ReadArenaWaypoints( assets, bsp, bytes, stem, waypoints ) ) {
+		return false;
+	}
 	if ( outputNamespace.academy && arena.siege ) {
 		if ( !assets.Find( idStr( "maps/" ) + stem + ".siege", source ) || !assets.Read( source, data, 65536 ) ) {
 			common->Warning( "jkxQ3Convert: missing Siege definition %s", stem.c_str( ) );
@@ -12660,6 +12689,32 @@ static bool ExportArenaItems( const bspView_t &bsp, const char *base, idStr &out
 	return true;
 }
 
+static bool PublishArenaWaypoints( const char *stem, idFile_Memory &waypoints, uint64_t &output, idStrList &owned ) {
+	const idStr path = outputNamespace.Map( stem ) + ".waypoints";
+	idFileLocal existing( fileSystem->OpenFileRead( path, false ) );
+	if ( static_cast<idFile *>( existing ) != NULL ) {
+		// Reused files must not be added to this scene's rollback list.
+		if ( existing->Length( ) == waypoints.Length( ) ) {
+			char buffer[ 4096 ];
+			int	 offset = 0;
+			while ( offset < waypoints.Length( ) ) {
+				const int size = Min( int( sizeof( buffer ) ), waypoints.Length( ) - offset );
+				if ( existing->Read( buffer, size ) != size ||
+					 memcmp( buffer, waypoints.GetDataPtr( ) + offset, size ) ) {
+					break;
+				}
+				offset += size;
+			}
+			if ( offset == waypoints.Length( ) ) {
+				return true;
+			}
+		}
+		common->Warning( "jkxQ3Convert: conflicting arena waypoints %s", path.c_str( ) );
+		return false;
+	}
+	return PublishSceneMedia( path, waypoints.GetDataPtr( ), waypoints.Length( ), output, owned );
+}
+
 static bool PublishMultiplayerArena( const arena_t &arena, const char *stem, idStrList &owned ) {
 	const idStr prefix = idStr( "def/" ) + outputNamespace.maps + "_";
 	idStr		decl   = va( "mapDef %s/%s {\n\"name\" \"%s\"\n", outputNamespace.maps, stem, arena.longName.c_str( ) );
@@ -12843,6 +12898,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 					   : 0 ) +
 		( emitRunners ? RUNNER_SCRATCH_BYTES : 0 ) +
 		( refreshMap != NULL ? uint64_t( refreshMap->NumAllocated( ) ) : 0 );
+	idFile_Memory waypoints;
 	if ( captionsOnly || scriptOnly ) {
 		assetSet_t		  assets;
 		campaignRunners_t campaign;
@@ -12859,8 +12915,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		bool prepared;
 		if ( scriptOnly && outputNamespace.academy ) {
 			arena_t arena;
-			prepared = ReadMultiplayerArena( assets, bsp, bytes, sourceBsp, arena ) && arena.longName.IsEmpty( ) &&
-					   ReadAcademyScenery( bsp, assets, stem, arena, campaign, work );
+			prepared = ReadMultiplayerArena( assets, bsp, bytes, sourceBsp, arena, waypoints ) &&
+					   arena.longName.IsEmpty( ) && ReadAcademyScenery( bsp, assets, stem, arena, campaign, work );
 		} else {
 			prepared = PrepareCampaignRunners( bsp, assets,
 											   captionLimits.memoryLimit - assets.MemoryBytes( ) - RUNNER_SCRATCH_BYTES,
@@ -13061,7 +13117,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			return;
 		}
 		if ( modelIndex == 0 && !emitRunners && !refreshMap && sourceBsp != NULL &&
-			 !ReadMultiplayerArena( assets, bsp, bytes, sourceBsp, arena ) ) {
+			 !ReadMultiplayerArena( assets, bsp, bytes, sourceBsp, arena, waypoints ) ) {
 			common->Warning( "jkxQ3Convert: could not read arena dependencies for %s", sourceBsp );
 			return;
 		}
@@ -14040,13 +14096,14 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		}
 	}
 	if ( success && isArena ) {
-		success =
-			PublishMultiplayerArena( arena, stem, owned ) && ExportArenaItems( bsp, retailBase, bakedEntities, owned );
+		success = ( !outputNamespace.academy || PublishArenaWaypoints( stem, waypoints, remainingOutput, owned ) ) &&
+				  PublishMultiplayerArena( arena, stem, owned ) &&
+				  ExportArenaItems( bsp, retailBase, bakedEntities, owned );
 		bakedEntities += arena.entities;
 	}
 	if ( success ) {
 		const uint64_t held = tableBudget + PathMemory( owned ) + nameStorage + keyStorage +
-							  uint64_t( fogs.NumAllocated( ) ) * sizeof( mapFog_t ) +
+							  uint64_t( waypoints.Length( ) ) + uint64_t( fogs.NumAllocated( ) ) * sizeof( mapFog_t ) +
 							  uint64_t( suns.NumAllocated( ) ) * sizeof( sunLight_t ) +
 							  uint64_t( surfaceLights.NumAllocated( ) ) * sizeof( mapSurfaceLight_t ) + 262144 +
 							  ( emitRunners ? RUNNER_SCRATCH_BYTES : 0 ) + projectorAreas.StorageBytes( ) +
