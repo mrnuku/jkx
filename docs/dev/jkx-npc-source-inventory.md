@@ -5263,3 +5263,7 @@ Jan has the required cues. Luke lacks extra sound and cover lines in both releas
 ### W6 mounted fire
 
 Both SP NPC_behavior.cpp implementations check forced fire before the saber duel exclusion (Outcast 1656, Academy 2002). A clear shot can still injure the other duelist after a deflection. Mounted operators now call EnemyInSaberDuel from BSEmplaced, matching the mobile infantry gate added in e4998693f. The native seat owns attack execution. This review covers the exclusion only. Verify a visible enemy, dual saber users and an explicit fire order at W9.
+
+### N07 campaign goal arrival after W8
+
+For authored full-width points, [NavGoalOverlapsAt](../../src/game/jkx/ai/NPC.cpp "jkxNPC::NavGoalOverlapsAt") uses the requested actor center for explicit radii. Academy also accepts the point inside the translated actor hull, including its default 12-unit arrival test. Narrow Outcast tags use box overlap. The original Outcast radius test includes vertical distance. [ReachedGoal](../../src/game/jkx/ai/NPC.cpp "jkxNPC::ReachedGoal") retains live radius handling for moving Academy actors without a tag width. See the [placement and routing evidence](jkx-world-source-inventory.md#w8-navigation-points-and-goal-arrival). W9 must recheck Jan and Rosh at steps and narrow landings.

@@ -2,6 +2,7 @@
 #include "../../Target.h"
 #include "../../ai/AI_Manager.h"
 #include "NPC.h"
+#include "../movement/HullClearance.h"
 #include "../entity/BinaryMover.h"
 #include "../entity/PeriodicMover.h"
 #include "../sp/Door.h"
@@ -3563,26 +3564,41 @@ idEntity *jkxNPC::FindNavGoal( idEntity &owner, const char *goalName ) {
 }
 
 bool jkxNPC::ReachedGoal( const idEntity &goal ) const {
-	// Academy STEER::Reached accepts the target inside the actor even
-	// when its authored radius is smaller than the feet-to-waist offset.
-	const float radius = goal.spawnArgs.GetFloat( "navgoal_radius" );
-	if ( radius > 0.0f && AcademyBehavior( ) ) {
-		const idVec3 &target = goal.GetPhysics( )->GetOrigin( );
-		const idVec3  origin = physicsObj.GetOrigin( ) - physicsObj.GetGravityNormal( ) * 24.0f;
-		return physicsObj.GetAbsBounds( ).ContainsPoint( target ) ||
-			   ( target - origin ).LengthSqr( ) < Square( radius );
+	// Moving goals are actors rather than fixed TAG_Add points. Keep
+	// their live radius and allow an arrival inside the actor bounds.
+	if ( !goal.spawnArgs.GetInt( "navgoal_half_width" ) && AcademyBehavior( ) ) {
+		const float radius = goal.spawnArgs.GetFloat( "navgoal_radius" );
+		if ( radius > 0.0f ) {
+			const idVec3 &target = goal.GetPhysics( )->GetOrigin( );
+			const idVec3  center = physicsObj.GetOrigin( ) - physicsObj.GetGravityNormal( ) * 24.0f;
+			return physicsObj.GetAbsBounds( ).ContainsPoint( target ) ||
+				   ( target - center ).LengthSqr( ) < Square( radius );
+		}
 	}
 	return NavGoalOverlapsAt( physicsObj, goal, physicsObj.GetOrigin( ) );
 }
 
 bool jkxNPC::NavGoalOverlapsAt( const idPhysics &physics, const idEntity &goal, const idVec3 &origin ) {
-	const idVec3 &point	 = goal.GetPhysics( )->GetOrigin( );
-	const float	  radius = goal.spawnArgs.GetFloat( "navgoal_radius" );
-	if ( radius > 0.0f ) {
-		return ( point - origin ).LengthSqr( ) <= Square( radius );
+	const idVec3			&point	  = goal.GetPhysics( )->GetOrigin( );
+	const int				 width	  = goal.spawnArgs.GetInt( "navgoal_half_width" );
+	const float				 authored = goal.spawnArgs.GetFloat( "navgoal_radius" );
+	const jkx::gameVariant_t variant = jkx::GameVariant( physics.GetSelf( )->GetGameTitle( ), gameLocal.isMultiplayer );
+	const bool				 academy = variant == jkx::gameVariant_t::JK3SP;
+	const int				 radius	 = jkx::NavigationGoalRadius( width, authored );
+	if ( width == 16 && ( academy || authored != 0.0f ) ) {
+		// NAV_HitNavGoal uses distance for manually sized goals against
+		// walls. The pinned Outcast source uses the full origin difference.
+		const idVec3 center = origin - physics.GetGravityNormal( ) * 24.0f;
+		if ( jkx::NavigationGoalDistance( variant, ( point - center ).LengthSqr( ), radius ) ) {
+			return true;
+		}
+		// Academy STEER::Reached also accepts the point inside the actor.
+		return academy && physics.GetAbsBounds( ).Translate( origin - physics.GetOrigin( ) ).ContainsPoint( point );
 	}
-	const float	   width	   = goal.spawnArgs.GetFloat( "navgoal_half_width" );
-	const idBounds bounds	   = idBounds( point ).Expand( width == 16.0f ? 12.0f : width );
+	if ( !width && authored > 0.0f ) {
+		return ( point - origin ).LengthSqr( ) <= Square( authored );
+	}
+	const idBounds bounds	   = idBounds( point ).Expand( float( radius ) );
 	const idBounds actorBounds = physics.GetAbsBounds( ).Translate( origin - physics.GetOrigin( ) );
 	return actorBounds.IntersectsBounds( bounds );
 }

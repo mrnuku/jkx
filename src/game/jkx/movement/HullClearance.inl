@@ -31,13 +31,25 @@ inline bool CheckInSolid( idEntity &self, idVec3 &feet, float drop, idBounds hul
 	}
 }
 
+void SpawnWaypoint( idEntity &marker, gameVariant_t variant, bool smallPoint );
+
 inline void SpawnNavigationMarker( idEntity &marker ) {
 	if ( ExpireOriginMarker( marker ) ) {
 		return;
 	}
+	const gameVariant_t variant = GameVariant( marker.GetGameTitle( ), gameLocal.isMultiplayer );
+	if ( variant == gameVariant_t::NONE || variant == gameVariant_t::JK2MP ) {
+		return;
+	}
+	const char *type	   = marker.spawnArgs.GetString( "source_class" );
+	const bool	smallPoint = !idStr::Icmp( type, "waypoint_small" );
+	if ( smallPoint || !idStr::Icmp( type, "waypoint" ) ) {
+		SpawnWaypoint( marker, variant, smallPoint );
+		return;
+	}
 	const int width = marker.spawnArgs.GetInt( "navgoal_half_width" );
 	const bool combat = marker.spawnArgs.GetBool( "combat_point" );
-	if ( !NavigationMarker( GameVariant( marker.GetGameTitle( ), gameLocal.isMultiplayer ), width, combat ) ) {
+	if ( !NavigationMarker( variant, width, combat ) ) {
 		return;
 	}
 	idVec3 origin = marker.GetPhysics( )->GetOrigin( );
@@ -52,6 +64,18 @@ inline void SpawnNavigationMarker( idEntity &marker ) {
 		if ( CheckInSolid( marker, feet, 24.0f, hull, marker.GetPhysics( )->GetClipMask( ), false ) ) {
 			gameLocal.Warning( "Waypoint_navgoal %s at %s in solid", marker.GetName( ), origin.ToString( ) );
 		}
+	}
+	if ( !combat ) {
+		// TAG_Add stores angles for explicit script lookup. Reaching the
+		// marker by itself does not make an actor turn towards this heading.
+		if ( marker.spawnArgs.FindKey( "source_angles" ) ) {
+			marker.SetAngles( marker.spawnArgs.GetAngles( "source_angles" ) );
+		}
+		const float radius	 = marker.spawnArgs.GetFloat( "navgoal_radius" );
+		const int	distance = NavigationGoalRadius( width, radius );
+		marker.spawnArgs.SetInt( "navgoal_tag_radius", distance );
+		marker.spawnArgs.SetBool( "navgoal_use_radius",
+								  variant == gameVariant_t::JK3SP || ( width == 16 && radius != 0.0f ) );
 	}
 	origin.z = NavigationTagHeight( origin.z );
 	marker.SetOrigin( origin );

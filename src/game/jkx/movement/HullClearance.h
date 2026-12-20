@@ -38,6 +38,33 @@ constexpr bool NavigationMarker( gameVariant_t variant, int width, bool combat )
 		   ( variant != gameVariant_t::JK3SP && ( width == 8 || width == 4 || width == 2 || width == 1 ) );
 }
 
+constexpr float WaypointHalfWidth( gameVariant_t variant, bool smallPoint ) {
+	return smallPoint ? 2.0f : variant == gameVariant_t::JK3MP ? 15.0f : 16.0f;
+}
+
+constexpr float WaypointStartHeight( gameVariant_t variant, bool smallPoint, int flags, float height ) {
+	return variant == gameVariant_t::JK3SP && !smallPoint && ( flags & 2 ) ? height + 128.0f : height;
+}
+
+constexpr float WaypointDistance( gameVariant_t variant, float minimum, float fraction ) {
+	// Outcast and Academy MP truncate after each probe, before passing the
+	// shorter trace length to the next direction. Academy SP keeps floats.
+	return variant == gameVariant_t::JK3SP ? minimum * fraction : float( int( minimum * fraction ) );
+}
+
+constexpr float WaypointRadius( gameVariant_t variant, bool smallPoint, float distance ) {
+	return smallPoint ? 2.0f : variant == gameVariant_t::JK3SP ? distance + 16.0f : distance;
+}
+
+constexpr int NavigationGoalRadius( int width, float radius ) {
+	return width == 16 ? ( radius != 0.0f ? int( radius ) : 12 ) : width;
+}
+
+constexpr bool NavigationGoalDistance( gameVariant_t variant, float distanceSquared, int radius ) {
+	const float square = float( radius ) * radius;
+	return variant == gameVariant_t::JK3SP ? distanceSquared < square : distanceSquared <= square;
+}
+
 constexpr float NavigationTagHeight( float z ) {
 	return z + 0.125f;
 }
