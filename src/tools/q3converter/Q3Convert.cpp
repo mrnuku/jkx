@@ -3289,6 +3289,9 @@ static bool ReadCombatPoint( const entityView_t &entities, int index, int &count
 	return true;
 }
 
+static bool LinkWorldSpawnScript( const entityView_t &entities, assetSet_t &assets, uint64_t &work, const char *scene,
+								  campaignRunners_t &campaign );
+
 static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, uint64_t available, uint64_t &work,
 									const char *sceneStem, const char *baseExitStem, campaignRunners_t &runners ) {
 	entitySettings_t settings;
@@ -7627,6 +7630,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				"jkxQ3Convert: shuttle guard anger/death callbacks deferred (incomplete anger_shuttle closure)" );
 		}
 	}
+	if ( !LinkWorldSpawnScript( entities, assets, work, sceneStem, runners ) ) {
+		return false;
+	}
 	common->Printf( "jkxQ3Convert: prepared %d native JK2 script runners, %d deferred\n",
 					runners.entries.Num( ) - relayCount - triggerCount - usableCount - navGoalCount - combatPointCount -
 						janCount - cinematicActorCount - cockpitSpeakerCount - cinematicAudioCount - shuttleGuardCount -
@@ -10706,13 +10712,13 @@ static idStr StaticModelPath( const char *member, const idVec3 &scale ) {
 	return path + ".lwo";
 }
 
-static bool LinkAcademyRunner( campaignRunContext_t &context, campaignRunners_t &campaign, const char *scene,
-							   const mapScriptRunner_t &runner, const char *role = NULL ) {
+static bool LinkCampaignRunner( campaignRunContext_t &context, campaignRunners_t &campaign, const char *scene,
+								const mapScriptRunner_t &runner, const char *role = NULL ) {
 	idList<unsigned char> bytes;
 	icarusView_t		  script;
 	if ( !LoadCampaignIcarusRun( runner.sourceScript, bytes, icarusView_t::MAX_BYTES, &context ) ||
-		 !script.Open( bytes.Ptr( ), bytes.Num( ), bspSettings_t( ), true ) ) {
-		common->Warning( "Academy entity %d missing program %s", runner.sourceEntity, runner.sourceScript );
+		 !script.Open( bytes.Ptr( ), bytes.Num( ), bspSettings_t( ), outputNamespace.academy ) ) {
+		common->Warning( "ICARUS entity %d missing program %s", runner.sourceEntity, runner.sourceScript );
 		return false;
 	}
 	char stem[ 64 ];
@@ -10731,7 +10737,7 @@ static bool LinkAcademyRunner( campaignRunContext_t &context, campaignRunners_t 
 									 LoadCampaignIcarusRun, &context, CollectCampaignSound, &sound,
 									 role && !idStr::Icmp( role, "spawn" ) ) ) {
 		campaign.sounds.SetNum( firstSound );
-		common->Warning( "Academy entity %d unsupported %s (opcode %u at byte %d)", runner.sourceEntity,
+		common->Warning( "ICARUS entity %d unsupported %s (opcode %u at byte %d)", runner.sourceEntity,
 						 failurePath[ 0 ] ? failurePath : runner.sourceScript, result.opcode, result.offset );
 		return false;
 	}
@@ -10765,6 +10771,29 @@ static bool LinkAcademyRunner( campaignRunContext_t &context, campaignRunners_t 
 		campaign.entries.Append( runner );
 	}
 	return true;
+}
+
+static bool LinkWorldSpawnScript( const entityView_t &entities, assetSet_t &assets, uint64_t &work, const char *scene,
+								  campaignRunners_t &campaign ) {
+	// G_SpawnEntitiesFromString gives worldspawn's program its own one-shot
+	// runner after ordinary entities. The world itself never joins ICARUS.
+	char callback[ 512 ];
+	if ( !RunnerText( entities, 0, "spawnscript", callback, sizeof( callback ) ) ) {
+		return false;
+	}
+	if ( !*callback ) {
+		return true;
+	}
+	mapScriptRunner_t runner = { };
+	runner.count			 = 1;
+	runner.worldSpawn		 = true;
+	if ( campaign.entries.Num( ) >= ( outputNamespace.academy ? 4096 : RUNNER_LIMIT ) ||
+		 !CanonicalIcarusPath( callback, runner.sourceScript ) ) {
+		common->Warning( "jkxQ3Convert: cannot bind world spawnscript '%s' in %s", callback, scene );
+		return false;
+	}
+	campaignRunContext_t context = { assets, work };
+	return LinkCampaignRunner( context, campaign, scene, runner );
 }
 
 static const char *AcademyCinematicCast( const entityView_t &entities, const entityString_t &type ) {
@@ -11219,7 +11248,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 					common->Printf( "Academy entity %d missing source callback %s\n", i, link.sourceScript );
 					continue;
 				}
-				if ( !LinkAcademyRunner( context, campaign, scene, link, roles[ j ] ) ) {
+				if ( !LinkCampaignRunner( context, campaign, scene, link, roles[ j ] ) ) {
 					return false;
 				}
 				if ( j == 0 ) {
@@ -11298,7 +11327,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			runner.runOnActivator = !runner.usableCallback && !runner.relayCallback && ( int( flags ) & 1 ) != 0;
 			idStrList			 skips;
 			campaignRunContext_t context = { assets, work, &skips };
-			if ( !LinkAcademyRunner( context, campaign, scene, runner ) ) {
+			if ( !LinkCampaignRunner( context, campaign, scene, runner ) ) {
 				if ( runner.relayCallback || runner.usableCallback ) {
 					return false;
 				}
@@ -11321,7 +11350,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				skip.sourceEntity	   = i;
 				skip.skipIndex		   = campaign.entries.Num( );
 				idStr::Copynz( skip.sourceScript, skips[ j ], sizeof( skip.sourceScript ) );
-				if ( !LinkAcademyRunner( context, campaign, scene, skip ) ) {
+				if ( !LinkCampaignRunner( context, campaign, scene, skip ) ) {
 					return false;
 				}
 			}
@@ -11382,7 +11411,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		}
 		door.doorSoundSet = true;
 	}
-	return true;
+	return multiplayer || LinkWorldSpawnScript( entities, assets, work, scene, campaign );
 }
 
 static bool PublishSceneMedia( const idStr &path, const void *bytes, int size, uint64_t &output,
@@ -12490,6 +12519,12 @@ static bool ReadMultiplayerArena( assetSet_t &assets, const bspView_t &bsp, cons
 		common->Warning( "jkxQ3Convert: arena BSP differs from retail %s", stem.c_str( ) );
 		return false;
 	}
+	char message[ 1024 ];
+	if ( !RunnerText( entities, 0, "message", message, sizeof( message ) ) ) {
+		common->Warning( "jkxQ3Convert: invalid loading title for %s", stem.c_str( ) );
+		return false;
+	}
+	arena.loadingName = message;
 	data.Clear( );
 	if ( outputNamespace.academy && !ReadArenaWaypoints( assets, bsp, bytes, stem, waypoints ) ) {
 		return false;
@@ -12712,7 +12747,8 @@ static bool PublishArenaWaypoints( const char *stem, idFile_Memory &waypoints, u
 
 static bool PublishMultiplayerArena( const arena_t &arena, const char *stem, idStrList &owned ) {
 	const idStr prefix = idStr( "def/" ) + outputNamespace.maps + "_";
-	idStr		decl   = va( "mapDef %s/%s {\n\"name\" \"%s\"\n", outputNamespace.maps, stem, arena.longName.c_str( ) );
+	idStr		decl   = va( "mapDef %s/%s {\n", outputNamespace.maps, stem );
+	decl += arena.MapNames( );
 	if ( arena.deathmatch ) {
 		decl += "\"DM\" \"1\"\n";
 	}

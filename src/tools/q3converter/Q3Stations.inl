@@ -1,5 +1,5 @@
-static bool LinkAcademyRunner( campaignRunContext_t &context, campaignRunners_t &campaign, const char *scene,
-							   const mapScriptRunner_t &runner, const char *role );
+static bool LinkCampaignRunner( campaignRunContext_t &context, campaignRunners_t &campaign, const char *scene,
+								const mapScriptRunner_t &runner, const char *role );
 
 static bool ReadStationSounds( campaignSoundContext_t &sounds, mapScriptRunner_t &runner, bool multiplayer,
 							   bool floor ) {
@@ -125,7 +125,7 @@ static bool ReadStations( const bspView_t &bsp, assetSet_t &assets, const char *
 				}
 				if ( academy && CanonicalIcarusPath( callback, runner.sourceScript ) ) {
 					campaignRunContext_t context = { assets, work, NULL };
-					if ( LinkAcademyRunner( context, campaign, scene, runner, NULL ) ) {
+					if ( LinkCampaignRunner( context, campaign, scene, runner, NULL ) ) {
 						continue;
 					}
 				}

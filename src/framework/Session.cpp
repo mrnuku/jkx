@@ -7817,7 +7817,11 @@ void idSessionLocal::LoadLoadingGui( const char *mapName ) {
 	idDict mapDeclDict;
 	const idDict *mapDef = Session_GetMapDeclDict( spawnMapPath, spawnEntityFilter, mapDeclDict ) ? &mapDeclDict : NULL;
 	if ( mapDef ) {
-		loadingLevelName = common->GetLanguageDict()->GetString( mapDef->GetString( "name", spawnMapPath ) );
+		const char *levelName = mapDef->GetString( "loading_name" );
+		if ( !levelName[ 0 ] ) {
+			levelName = mapDef->GetString( "name", spawnMapPath );
+		}
+		loadingLevelName  = common->GetLanguageDict( )->GetString( levelName );
 		loadingObjectives = common->GetLanguageDict()->GetString( mapDef->GetString( "objectives", "" ) );
 
 		const char *loadingAuthorKey = mapDef->GetString( "author", "" );

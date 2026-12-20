@@ -70,6 +70,10 @@ void TestArena( ) {
 	Check( ReadArena( info, sizeof( info ) - 1, "ffa_test", arena ) && arena.longName == "A: B" && arena.deathmatch &&
 			   arena.duel && arena.team,
 		   "arena metadata" );
+	Check( arena.MapNames( ) == "\"name\" \"A: B\"\n", "absent world message keeps the arena name" );
+	arena.loadingName = "BSP Title";
+	Check( arena.MapNames( ) == "\"name\" \"A: B\"\n\"loading_name\" \"BSP Title\"\n",
+		   "loading title must not replace the browser name" );
 	Check( !ReadArena( info, sizeof( info ) - 1, "ffa_test", arena ), "duplicate arena accepted" );
 	const char siege[] = "{ map \"mp/test\" longname \"Valley\" type \"siege\" }";
 	arena_t	   scenario;

@@ -27,6 +27,7 @@ struct arena_t {
 	arenaNotice_t notices[ 4 ];
 	siegeSide_t sides[ 2 ];
 	idStr longName;
+	idStr		  loadingName;
 	bool  deathmatch = false;
 	bool  duel		 = false;
 	bool  siege		 = false;
@@ -35,6 +36,16 @@ struct arena_t {
 	int	  levelFlags = -1;
 	int	  pointCount = 0;
 	idStr entities;
+
+	// CG_DrawInformation uses the BSP message independently of the
+	// arena longname shown in the menu and server browser.
+	idStr MapNames( ) const {
+		idStr names = idStr( "\"name\" \"" ) + longName + "\"\n";
+		if ( !loadingName.IsEmpty( ) ) {
+			names += idStr( "\"loading_name\" \"" ) + loadingName + "\"\n";
+		}
+		return names;
+	}
 };
 
 // Raven g_bot.c arena blocks and ai_wpnav.c LoadPathData, independent of the runtime bot manager.

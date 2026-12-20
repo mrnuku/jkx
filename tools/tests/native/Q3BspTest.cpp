@@ -771,8 +771,12 @@ static void TestEntities( ) {
 	checkpoint.checkpoint		 = true;
 	checkpoint.relayCallback	 = true;
 	checkpoint.count			 = -1;
-	campaign.scriptRunners		 = &checkpoint;
-	campaign.scriptRunnerCount	 = 1;
+	mapScriptRunner_t runners[ 2 ] = { checkpoint, { } };
+	runners[ 1 ].worldSpawn		   = true;
+	runners[ 1 ].count			   = 1;
+	idStr::Copynz( runners[ 1 ].sourceScript, "scripts/start.ibi", sizeof( runners[ 1 ].sourceScript ) );
+	campaign.scriptRunners	   = runners;
+	campaign.scriptRunnerCount = 2;
 	testFile_t campaignMap;
 	Check( WriteCollisionMap( mixedBsp, 0, campaignMap, campaign, report ), "Academy campaign start export failed" );
 	campaignMap.bytes.Append( 0 );
@@ -782,6 +786,9 @@ static void TestEntities( ) {
 	Check( strstr( academyEntry, "\"source_targetname\" \"entry\"" ) &&
 			   strstr( academyEntry, "\"spawn_target\" \"arrival\"" ),
 		   "Academy start mixed up incoming and outgoing targets" );
+	Check( strstr( academyEntry, "\"function\" \"jk3::icarus_runner_0\"\n\"source_script\" \"scripts/start.ibi\"" ) &&
+			   strstr( academyEntry, "\"world_spawn\" \"1\"\n}" ),
+		   "world script must use a nonspatial campaign runner" );
 	Check( strstr( academyEntry, "\"checkpoint\" \"1\"\n\"function\" \"jk3::icarus_runner_46\"" ),
 		   "Academy checkpoint did not bind its Use callback" );
 	campaign.academyScene = false;
@@ -793,6 +800,9 @@ static void TestEntities( ) {
 	Check( strstr( outcastEntry, "\"source_targetname\" \"entry\"" ) &&
 			   strstr( outcastEntry, "\"spawn_target\" \"arrival\"" ),
 		   "Outcast start mixed up incoming and outgoing targets" );
+	Check( strstr( outcastEntry, "\"function\" \"icarus_runner_0\"\n\"source_script\" \"scripts/start.ibi\"" ) &&
+			   strstr( outcastEntry, "\"world_spawn\" \"1\"\n}" ),
+		   "world script must use a nonspatial campaign runner" );
 	Check( strstr( outcastEntry, "\"checkpoint\" \"1\"\n\"function\" \"icarus_runner_46\"" ),
 		   "Outcast checkpoint did not bind its Use callback" );
 	markers[ 0 ].campaignTarget[ 0 ] = '\0';

@@ -184,7 +184,15 @@ void restoreVoice(entity actor) {
         sys.println("RESTORE_MEDIA voice_done");
     }
 }
+void restoreWorld(entity owner) {
+    float elapsed = sys.getTime() - $player1.getFloatKey("world_start");
+    if (elapsed < 0.099 || elapsed > 0.2) {
+        sys.println("RESTORE_WORLD bad_time");
+    }
+    sys.println("RESTORE_WORLD " + owner.getName());
+}
 void beginRestoreTasks() {
+    $player1.setKey("world_start", "" + sys.getTime());
     $player1.setKey("task_stamp", "@STAMP@");
     $player1.jkxAffect("parm", "restoreParm", "fixture:parm");
     $player1.jkxAffect("keeper", "restoreRoot", "fixture:keep");
@@ -283,13 +291,15 @@ def run(q4, title):
         "spawn script_runner name task_parm source_script_targetname parm source_parm16 900",
         "spawn script_runner name task_repeat function restoreRepeat count 3",
         "spawn script_runner name task_delay function restoreDelayed delay 3 count 1", "wait 6",
-        f"testMission call beginRestoreTasks configs/{script.name}", "trigger task_delay", "trigger task_gone",
+        f"testMission call beginRestoreTasks configs/{script.name}",
+        "spawn script_runner name task_world world_spawn 1 function restoreWorld count 3 run_on_activator 1",
+        "trigger task_world", "trigger task_delay", "trigger task_gone",
         "trigger task_direct", "trigger task_activator", "trigger task_repeat", "wait 4",
         "trigger task_interrupter", "trigger task_repeat",
         "waitMsec 350",
         f"saveGame {label}", "wait 15", "testMission call markAfterSave", "wait 5",
         f"loadGame {label}", "wait 15", "testMission call verifyRestoreTasks", "waitMsec 3400",
-        "trigger task_delay", "waitMsec 3300", "echo TASK_RESTORE_END", "quit",
+        "trigger task_world", "trigger task_delay", "waitMsec 3300", "echo TASK_RESTORE_END", "quit",
     ]
     with script.open("x", encoding="ascii") as output:
         output.write(source)
@@ -308,6 +318,10 @@ def run(q4, title):
     events = re.findall(r"^RESTORE_TASK (\w+)", log, re.M)
     print(title, events)
     before, _, after = log.partition("RESTORE_TASK restored")
+    # Worldspawn owns a separate one-shot runner even if activated manually.
+    world = re.findall(r"^RESTORE_WORLD (\w+)", log, re.M)
+    if world != ["task_world"] or "RESTORE_WORLD task_world" not in before:
+        raise RuntimeError(f"{title} incorrect world spawn timing, owner or replay: {world}")
     # The in-flight GET is saved behind INSERT. Its new duration must be
     # reread even after recall, without resetting the timestamp on every poll.
     parm = re.findall(r"^RESTORE_PARM (\w+)", after, re.M)

@@ -5253,7 +5253,12 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		if ( !WriteCampaignNumericParms( out, runner ) ) {
 			return false;
 		}
-		out.VectorKey( "origin", runner.origin );
+		if ( runner.worldSpawn ) {
+			// This runner has no spatial origin and must not seed a BSP flood.
+			out.Text( "\"world_spawn\" \"1\"\n" );
+		} else {
+			out.VectorKey( "origin", runner.origin );
+		}
 		out.Text( "}\n" );
 	}
 	for ( int i = 0; i < settings.sunCount; ++i ) {

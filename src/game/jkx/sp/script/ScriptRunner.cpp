@@ -24,6 +24,15 @@ void jkxScriptRunner::Spawn( ) {
 	if ( TargetExcludedOnSkill( spawnArgs ) ) {
 		spawnArgs.Delete( "source_targetname" );
 		PostEventMS( &EV_Remove, 0 );
+		return;
+	}
+	if ( spawnArgs.GetBool( "world_spawn" ) && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
+		// G_SpawnEntitiesFromString gives the world's spawnscript its own
+		// ICARUS owner after map population. It has no use handler or
+		// activator and runs once, 100 ms after the level starts.
+		count	= 1;
+		pending = true;
+		PostEventMS( &EV_RunnerExecute, 100, static_cast<idEntity *>( NULL ) );
 	}
 }
 
@@ -63,7 +72,7 @@ void jkxScriptRunner::Event_Use( idEntity *activator ) {
 		return;
 	}
 	if ( pending || useScriptSelection == 0 || gameLocal.time < nextUseTime || count == 0 ||
-		 spawnArgs.GetBool( "inactive" ) ) {
+		 spawnArgs.GetBool( "inactive" ) || spawnArgs.GetBool( "world_spawn" ) ) {
 		return;
 	}
 	const float delay = spawnArgs.GetFloat( "delay" );
@@ -89,7 +98,7 @@ void jkxScriptRunner::Event_Run( idEntity *activator ) {
 	if ( function == NULL ) {
 		return;
 	}
-	idEntity   *owner = spawnArgs.GetBool( "run_on_activator" ) ? activator : this;
+	idEntity *owner = !spawnArgs.GetBool( "world_spawn" ) && spawnArgs.GetBool( "run_on_activator" ) ? activator : this;
 	const float wait  = spawnArgs.GetFloat( "wait" );
 	if ( owner == NULL || !( wait >= 0 && wait <= 600 ) ) {
 		gameLocal.Warning( "JKX script runner '%s' has no owner or has invalid wait", GetName( ) );
