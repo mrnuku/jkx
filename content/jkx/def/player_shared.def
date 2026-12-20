@@ -128,6 +128,9 @@ entityDef damage_target_electrocute {
 
 entityDef damage_arena_fall {
 	"damage" "9999"
+	"noProtection" "1"
+	"noTeam" "1"
+	"noKnockback" "1"
 	"noArmor" "1"
 	"noGod" "1"
 	"knockback" "0"

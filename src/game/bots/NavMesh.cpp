@@ -11,6 +11,7 @@
 #include "../Game_local.h"
 #include "../mp/ClassicRules.h"
 #include "../jkx/jk2mp/BotRoute.h"
+#include "../jkx/entity/Hazard.h"
 #include "NavMesh.h"
 
 rvNavMesh					navMesh;
@@ -299,6 +300,15 @@ mod's retune is honoured.  A gib declaration kills regardless of its number.
 */
 static float NavHurtDamagePerTouch( const idEntity *ent, bool &gibs ) {
 	gibs = false;
+	if ( gameLocal.isMultiplayer && ent->GetGameTitle( ) != jkx::TITLE_UNSET &&
+		 ent->spawnArgs.GetBool( "brush_trigger" ) ) {
+		if ( !idStr::Icmp( ent->spawnArgs.GetString( "source_class" ), "trigger_space" ) ) {
+			return 50.0f;
+		}
+		const int hurt = ent->spawnArgs.GetInt( "dmg" );
+		gibs		   = hurt == -1;
+		return float( hurt ? Max( 0, hurt ) : 5 );
+	}
 
 	const char *damageName = ent->spawnArgs.GetString( "def_damage", "damage_painTrigger" );
 	const idDict *damage = damageName[0] ? gameLocal.FindEntityDefDict( damageName, false ) : NULL;
@@ -1859,7 +1869,10 @@ void rvNavMesh::GatherHazards( void ) {
 			continue;
 		}
 		// idTrigger_Hurt applies its damage once per "delay" seconds of contact.
-		const float delay = Max( 0.05f, ent->spawnArgs.GetFloat( "delay", "1.0" ) );
+		const bool	arena  = gameLocal.isMultiplayer && ent->GetGameTitle( ) != jkx::TITLE_UNSET &&
+							 ent->spawnArgs.GetBool( "brush_trigger" );
+		const float delay  = arena ? MS2SEC( jkx::HurtIntervalMP( ent->spawnArgs.GetInt( "spawnflags" ), 0 ) )
+								   : Max( 0.05f, ent->spawnArgs.GetFloat( "delay", "1.0" ) );
 		const bool deadly = gibs || damage >= NAV_LETHAL_HURT_DAMAGE ||
 							damage / delay >= NAV_LETHAL_HURT_RATE;
 		bool swept = false;

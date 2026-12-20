@@ -1,0 +1,20 @@
+#include "../../../src/game/jkx/entity/Hazard.h"
+
+static_assert( jkx::HurtIntervalMP( 0, 5 ) == 100 );
+static_assert( jkx::HurtIntervalMP( 16, 5 ) == 1000 );
+static_assert( jkx::HurtIntervalMP( 16, -1 ) == 0 );
+static_assert( jkx::HurtDamageSP( 5, 0, 1000 ) == 0 );
+static_assert( jkx::HurtDamageSP( 5, 500, 1000 ) == 2 );
+static_assert( jkx::HurtDamageSP( 5, 1100, 1000 ) == 5 );
+static_assert( jkx::HurtDamageSP( 5, 0, 0 ) == 5 );
+static_assert( !jkx::HurtReadySP( 0, 105, 100, 100, false, 0 ) );
+static_assert( jkx::HurtReadySP( 2048, 100, 100, 100, false, 0 ) );
+static_assert( !jkx::HurtReadySP( 2048, 100, 100, 100, true, 100 ) );
+static_assert( !jkx::HurtReadySP( 2048, 101, 100, 100, false, 0 ) );
+static_assert( jkx::HurtReadySP( 0, 200, 100, 100, true, 100 ) );
+static_assert( !jkx::HurtSiegePlayer( true, true, 1, 2 ) );
+static_assert( jkx::HurtSiegePlayer( true, true, 2, 2 ) );
+static_assert( jkx::HurtSiegePlayer( false, true, 1, 2 ) );
+static_assert( !jkx::SuffocateJK3MP( 500, 500 ) && jkx::SuffocateJK3MP( 501, 500 ) );
+static_assert( jkx::StrikeDelayJK3MP( 0, 2000 ) == 3000 );
+static_assert( jkx::StrikeDelayJK3MP( 70, 5 ) == 75 );

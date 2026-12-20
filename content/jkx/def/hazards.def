@@ -19,3 +19,61 @@ entityDef planted_bomb {
 	"mins" "-16 -16 0"
 	"maxs" "16 16 70"
 }
+
+entityDef world_hurt {
+	"spawnclass" "idTrigger_Hurt"
+	"brush_trigger" "1"
+	"source_class" "trigger_hurt"
+	"def_damage" "damage_hazard"
+	"def_damage_unprotected" "damage_hazard_unprotected"
+	"def_fall" "damage_fall"
+	"def_fall_unprotected" "damage_fall_unprotected"
+}
+
+entityDef damage_hazard {
+	"damage" "1"
+	"scaleEntityDamage" "1"
+	"noDifficultyScale" "1"
+	"noDynamicProtection" "1"
+	"noKnockback" "1"
+	"knockback" "0"
+	"push" "0"
+}
+
+entityDef damage_hazard_unprotected {
+	"inherit" "damage_hazard"
+	"noProtection" "1"
+	"noGod" "1"
+	"noTeam" "1"
+}
+
+entityDef damage_arena_fall_jk3 {
+	"inherit" "damage_hazard_unprotected"
+	"damage" "9999"
+}
+
+entityDef world_space {
+	"spawnclass" "idTrigger_Hurt"
+	"source_class" "trigger_space"
+	"brush_trigger" "1"
+	"def_damage" "damage_space"
+}
+
+entityDef damage_space {
+	"inherit" "damage_hazard"
+	"noArmor" "1"
+}
+
+entityDef world_lightning {
+	"spawnclass" "jkxLightningStrike"
+	"brush_trigger" "1"
+	"def_damage" "damage_hazard"
+	"def_splash" "damage_lightning_strike"
+}
+
+entityDef damage_lightning_strike {
+	"inherit" "damage_hazard"
+	"arenaSplash" "1"
+	"noKnockback" "0"
+	"radius" "1"
+}

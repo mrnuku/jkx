@@ -139,6 +139,12 @@ public:
 	void SaberClash( const idVec3 &point );
 	void StartFallingToDeath( );
 	void Event_FallingToDeath( );
+	void RememberPusher( idEntity *attacker );
+	void ThinkMatchPaused( int deltaMsec ) override;
+	bool FallingToDeath( ) const;
+	float FallFade( ) const;
+	void FallView( renderView_t &view ) const;
+	void SpaceTouch( idEntity &volume );
 	void DuelTeamCommand( const idCmdArgs &args );
 	bool ServerReceiveEvent( int event, int time, const idBitMsg &msg ) override;
 	bool ClientReceiveEvent( int event, int time, const idBitMsg &msg ) override;
@@ -357,6 +363,19 @@ public:
 
 private:
 	friend class jkxArenaEmplaced;
+	idEntityPtr<idPlayer> otherKiller;
+	int					  otherKillerTime		  = 0;
+	int					  otherKillerDebounceTime = 0;
+	int					  fallLife				  = 0;
+	int					  fallTime				  = 0;
+	idVec3				  fallOrigin			  = vec3_origin;
+	idEntityPtr<idEntity> spaceVolume;
+	int					  spaceLife		   = 0;
+	int					  spaceSuffocation = 0;
+	bool				  spaceGravity	   = false;
+	idVec3				  previousGravity  = vec3_origin;
+	void UpdateSpace( idPhysics_Player &physics );
+	void SendHazard( int state );
 	friend class jkxEWeb;
 	void LostEWeb( );
 	bool						  gunHidWeapon = false;
@@ -524,7 +543,8 @@ private:
 		EVENT_PAIN_MP,
 		EVENT_SEVER_LIMB,
 		EVENT_BODY_DIE,
-		EVENT_BUTTON_HOLD
+		EVENT_BUTTON_HOLD,
+		EVENT_HAZARD
 	};
 
 	jkx::damageFeedbackMP_t damageFeedback;
