@@ -744,3 +744,7 @@ The cut trials exercise model substitution and launch. A second pair of trials i
 ## Remaining combat review
 
 At `cdadb644a` the register has 11 C6 outcomes, 11 C7 outcomes and 10 C8 outcomes requiring work. JK2MP object destruction is inactive because its only external call is commented out. Keep the separate Academy Siege heavy melee blocker visible. Count implementation and observed gameplay independently. For C6 compare the four radius and hit paths before changing the shared projectile, then check SP breakable and MP turret callbacks separately.
+
+### Campaign kill command
+
+Both Raven SP releases and OpenJK check the five-second respawn window in `Cmd_Kill_f` before clearing god mode. The shared [Kill](../../src/game/Player.cpp "idPlayer::Kill") now uses the saved spawn stamp, reports early rejection through localized feedback and sends zero health directly to Killed. Ordinary damage mitigation cannot cancel an accepted command. The multiplayer spectator, delay and damage branches retain their order. The LocationDamage fixture checks elapsed times 4999 and 5000 ms. Live command checks are pending.
