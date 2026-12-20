@@ -1820,6 +1820,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		}
 	}
 	idList<int>		nonBlockingBrushes;
+	idList<int>		noDropBrushes;
 	collisionHull_t hull;
 	for ( int i = 0; i < model.brushCount; ++i ) {
 		geometrySettings_t geometry = settings.geometry;
@@ -1836,6 +1837,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		out.Text( "// source brush " );
 		out.Integer( hull.sourceBrush );
 		out.Text( "\n" );
+		if ( modelIndex == 0 && ( hull.shader.contents & raven::CONTENTS_NODROP ) != 0 ) {
+			noDropBrushes.Append( hull.sourceBrush );
+		}
 		int portalCap = -1;
 		if ( hull.areaPortal ) {
 			++report.sourceAreaPortals;
@@ -2037,6 +2041,22 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		}
 	}
 	out.Text( "}\n" );
+	// Raven G_RunItem samples the impact point even inside nonblocking death fog.
+	// Keep the original hull separate from any solid or liquid policy on the same brush.
+	for ( int i = 0; i < noDropBrushes.Num( ); ++i ) {
+		bspModel_t volume = { };
+		volume.firstBrush = noDropBrushes[ i ];
+		volume.brushCount = 1;
+		out.Text( "{\n\"classname\" \"trigger_nodrop\"\n\"name\" \"q3_nodrop_" );
+		out.Integer( volume.firstBrush );
+		out.Text( "\"\n\"model\" \"q3_nodrop_" );
+		out.Integer( volume.firstBrush );
+		out.Text( "\"\n\"jkx_noDropVolume\" \"1\"\n\"noFlood\" \"1\"\n" );
+		if ( !WriteCampaignBrushes( bsp, volume, "textures/common/trigmulti", out, settings, report ) ||
+			 !out.Text( "}\n" ) ) {
+			return false;
+		}
+	}
 	if ( settings.nonBlockingFace != NULL &&
 		 !WriteNonBlockingFaces( bsp, model, nonBlockingBrushes, settings, report, out ) ) {
 		return false;

@@ -10,6 +10,7 @@
 #include "jkx/weapon/ArsenalPickupPolicy.h"
 #include "jkx/mp/Player.h"
 #include "mp/match/MatchDeadline.h"
+#include "jkx/entity/ItemMotion.inl"
 
 
 /*
@@ -561,6 +562,12 @@ idItem::Collide
 ================
 */
 bool idItem::Collide( const trace_t &collision, const idVec3 &velocity ) {
+	if ( itemContact ) {
+		if ( itemContact->fraction == 1.0f ) {
+			*itemContact = collision;
+		}
+		return true;
+	}
 	idEntity* lol = gameLocal.entities[ collision.c.entityNum ];
 	if ( gameLocal.isMultiplayer && collision.c.contents & CONTENTS_ITEMCLIP && lol && !lol->IsType( idItem::GetClassType() ) ) {
 		PostEventMS( &EV_Remove, 0 );
@@ -575,8 +582,8 @@ idItem::Think
 ================
 */
 void idItem::Think( void ) {
-	if ( thinkFlags & TH_PHYSICS ) {
-		RunPhysics();		
+	if ( ( thinkFlags & TH_PHYSICS ) || ( !pickedUp && MovingDrop( *this ) ) ) {
+		RunItem( );
 		UpdateTrigger();
 	}
 
@@ -688,12 +695,12 @@ void idItem::Spawn( void ) {
 	idVec3		vSize;
 	idBounds	bounds(vec3_origin);
 
-	// check for triggerbounds, which allows for non-square triggers (useful for, say, a CTF flag)	
-	if ( spawnArgs.GetVector( "triggerbounds", "16 16 16", vSize )) {
+	const bool launch = DropBounds( *this, bounds );
+	// check for triggerbounds, which allows for non-square triggers (useful for, say, a CTF flag)
+	if ( !launch && spawnArgs.GetVector( "triggerbounds", "16 16 16", vSize ) ) {
 		bounds.AddPoint(idVec3( vSize.x*0.5f,  vSize.y*0.5f, 0.0f));
 		bounds.AddPoint(idVec3(-vSize.x*0.5f, -vSize.y*0.5f, vSize.z));
-	}
-	else {
+	} else if ( !launch ) {
 		// create a square trigger for item pickup
 		float tsize;
 		spawnArgs.GetFloat( "triggersize", "16.0", tsize );
@@ -711,8 +718,8 @@ void idItem::Spawn( void ) {
 // RAVEN END
 // RAVEN BEGIN
 // ddynerman: multiple clip worlds
-	trigger->Link( this, 0, GetPhysics()->GetOrigin(), GetPhysics()->GetAxis() );
-// RAVEN END
+	trigger->Link( this, 0, GetPhysics( )->GetOrigin( ), launch ? mat3_identity : GetPhysics( )->GetAxis( ) );
+	// RAVEN END
 
 	physicsObj.SetSelf ( this );
 // RAVEN BEGIN
@@ -725,7 +732,11 @@ void idItem::Spawn( void ) {
 	const bool		   jk2FloorPickup = idStr::Icmp( itemClass, "cargo_battery" ) == 0 ||
 										idStr::Icmp( itemClass, "rack_energy" ) == 0 ||
 										idStr::Icmp( itemClass, "rack_energy_hard" ) == 0;
-	if ( jk2FloorPickup && ( sourceClip == NULL || !sourceClip->IsTraceModel( ) ) ) {
+	if ( launch ) {
+		idTraceModel hull( bounds );
+		hull.Rotate( GetPhysics( )->GetAxis( ).Transpose( ) );
+		physicsObj.SetClipModel( new idClipModel( hull ), 1.0f );
+	} else if ( jk2FloorPickup && ( sourceClip == NULL || !sourceClip->IsTraceModel( ) ) ) {
 		// Raven settles loose pickups with an ITEM_RADIUS box.
 		constexpr float ITEM_RADIUS = 15.0f;
 		const idBounds	pickupBounds( idVec3( -ITEM_RADIUS, -ITEM_RADIUS, -2.0f ),
@@ -850,8 +861,9 @@ void idItem::Spawn( void ) {
 	}
 
 	UpdateFlatDiffusePresentation();
-	
-	GetPhysics( )->SetClipMask( GetPhysics( )->GetClipMask( ) | CONTENTS_ITEMCLIP );
+
+	GetPhysics( )->SetClipMask( launch ? MASK_SOLID | CONTENTS_PLAYERCLIP
+									   : GetPhysics( )->GetClipMask( ) | CONTENTS_ITEMCLIP );
 	pickedUp = false;
 	pickedUpByClientNum = -1;
 }
@@ -1032,7 +1044,11 @@ bool idItem::Pickup( idPlayer *player ) {
 	}
 		
 	// trigger our targets
-	ActivateTargets( player );
+	const bool namedDrop = dropped && !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET &&
+						   *spawnArgs.GetString( "source_target" );
+	if ( !namedDrop ) {
+		ActivateTargets( player );
+	}
 
 	player->lastPickupTime = gameLocal.time;
 
@@ -1149,6 +1165,9 @@ bool idItem::Pickup( idPlayer *player ) {
 	
 	StopEffect( "fx_idle" );
 
+	if ( namedDrop ) {
+		ActivateNamedTargets( spawnArgs.GetString( "source_target" ), GetName( ), player );
+	}
 	return true;
 }
 
@@ -1951,7 +1970,9 @@ void idMoveableItem::Spawn( void ) {
 	spawnArgs.GetString( "itemclipmodel", "", clipModelName );
 	bool hasTraceModel = clipModelName[ 0 ] != '\0' &&
 						 collisionModelManager->TrmFromModel( gameLocal.GetMapName( ), clipModelName, trm );
-	if ( clipModelName[ 0 ] == '\0' && spawnArgs.GetBool( "weapon_physics" ) && gameLocal.world != NULL &&
+	idBounds   launchBounds;
+	const bool launch = DropBounds( *this, launchBounds );
+	if ( !launch && clipModelName[ 0 ] == '\0' && spawnArgs.GetBool( "weapon_physics" ) && gameLocal.world != NULL &&
 		 !gameLocal.isMultiplayer && gameLocal.gameTitle != jkx::TITLE_UNSET ) {
 		// Match the rendered pickup while keeping the independent pickup trigger generous.
 		const idRenderModel *model = renderEntity.hModel;
@@ -1966,7 +1987,7 @@ void idMoveableItem::Spawn( void ) {
 			}
 		}
 	}
-	if ( hasTraceModel ) {
+	if ( hasTraceModel && !launch ) {
 		physicsObj.SetClipModel( new idClipModel( trm ), density );
 	} else {
 		physicsObj.SetClipModel( new idClipModel( GetPhysics( )->GetClipModel( ) ), density );
@@ -1978,10 +1999,19 @@ void idMoveableItem::Spawn( void ) {
 	physicsObj.SetOrigin( GetPhysics()->GetOrigin() );
 	physicsObj.SetAxis( GetPhysics()->GetAxis() );
 	physicsObj.SetBouncyness( bouncyness );
-	physicsObj.SetFriction( 0.6f, 0.6f, friction );
+	if ( launch ) {
+		physicsObj.SetFriction( 0.0f, 0.0f, 0.0f );
+	} else {
+		physicsObj.SetFriction( 0.6f, 0.6f, friction );
+	}
 	physicsObj.SetGravity( gameLocal.GetGravity() );
 	physicsObj.SetContents( CONTENTS_RENDERMODEL );
-	physicsObj.SetClipMask( MASK_SOLID | CONTENTS_MOVEABLECLIP );
+	physicsObj.SetClipMask( MASK_SOLID | ( launch ? CONTENTS_PLAYERCLIP : CONTENTS_MOVEABLECLIP ) );
+	if ( launch && !gameLocal.isMultiplayer ) {
+		idEntityPtr<idEntity> owner;
+		owner.SetSpawnId( spawnArgs.GetInt( "dropOwner" ) );
+		physicsObj.GetClipModel( )->SetOwner( owner.GetEntity( ) );
+	}
 	SetPhysics( &physicsObj );
 
 // RAVEN BEGIN
@@ -1998,7 +2028,7 @@ idMoveableItem::Think
 ================
 */
 void idMoveableItem::Think( void ) {
-	RunPhysics();
+	RunItem( );
 	UpdateTrigger( );
 	Present();
 }
@@ -2450,7 +2480,9 @@ void rvItemCTFFlag::Spawn () {
 		}	
 	}
 
-	GetPhysics( )->SetClipMask( GetPhysics( )->GetClipMask( ) | CONTENTS_ITEMCLIP );
+	if ( !MovingDrop( *this ) ) {
+		GetPhysics( )->SetClipMask( GetPhysics( )->GetClipMask( ) | CONTENTS_ITEMCLIP );
+	}
 
 	spin = false;
 }
@@ -2684,6 +2716,9 @@ rvItemCTFFlag::Collide
 ================
 */
 bool rvItemCTFFlag::Collide( const trace_t &collision, const idVec3 &velocity ) {
+	if ( itemContact ) {
+		return idItem::Collide( collision, velocity );
+	}
 	idEntity* lol = gameLocal.entities[ collision.c.entityNum ];
 	
 	if ( collision.c.contents & CONTENTS_ITEMCLIP && lol && !lol->IsType( idItem::GetClassType() ) ) {
