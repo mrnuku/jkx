@@ -34,6 +34,8 @@
 #include "Q3Assets.h"
 #include "Q3Arena.h"
 #include "Q3Academy.h"
+#include "Q3Loading.h"
+#include "../../idlib/LangDict.h"
 #include "Q3ShaderLibrary.h"
 #include "Q3DoorSoundSets.h"
 #include "RavenFlags.h"
@@ -12834,6 +12836,20 @@ static bool PublishArenaWaypoints( const char *stem, idFile_Memory &waypoints, u
 	return PublishSceneMedia( path, waypoints.GetDataPtr( ), waypoints.Length( ), output, owned );
 }
 
+static bool ReadCampaignLoading( assetSet_t &assets, const bspView_t &bsp, idStr &decl );
+
+static bool PublishCampaignLoading( const char *stem, const idStr &keys, idStrList &owned ) {
+	const idStr	  name	   = idStr( outputNamespace.maps ) + "/" + stem;
+	const idStr	  path	   = idStr( "def/" ) + outputNamespace.maps + "_" + stem + ".def";
+	const idDecl *existing = declManager->FindType( DECL_MAPDEF, name, false );
+	if ( existing && idStr::Icmp( existing->GetFileName( ), path ) != 0 ) {
+		common->Warning( "jkxQ3Convert: mapDef %s already belongs to %s", name.c_str( ), existing->GetFileName( ) );
+		return false;
+	}
+	const idStr decl = idStr( "mapDef " ) + name + " {\n\"jkx_campaign_message\" \"1\"\n" + keys + "}\n";
+	return PublishArenaDecl( path, decl, owned );
+}
+
 static bool PublishMultiplayerArena( const arena_t &arena, const char *stem, idStrList &owned ) {
 	const idStr prefix = idStr( "def/" ) + outputNamespace.maps + "_";
 	idStr		decl   = va( "mapDef %s/%s {\n", outputNamespace.maps, stem );
@@ -13252,6 +13268,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	idList<int> bakedSurfaces;
 	arena_t	 arena;
 	bool		isArena = false;
+	idStr		loadingKeys;
 	{
 		assetSet_t assets;
 		if ( !OpenSources( retailBase, assets, limits ) ) {
@@ -13264,6 +13281,10 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		}
 		isArena =
 			arena.deathmatch || arena.duel || arena.team || ( outputNamespace.academy && ( arena.ctf || arena.siege ) );
+		if ( modelIndex == 0 && !refreshMap && !isArena && !ReadCampaignLoading( assets, bsp, loadingKeys ) ) {
+			common->Warning( "jkxQ3Convert: invalid campaign loading message for %s", stem );
+			return;
+		}
 		if ( emitRunners ) {
 			campaign.playerDefinition = playerDefinition;
 			if ( assets.MemoryBytes( ) >= limits.memoryLimit ||
@@ -14243,6 +14264,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				  PublishMultiplayerArena( arena, stem, owned ) &&
 				  ExportArenaItems( bsp, retailBase, bakedEntities, owned );
 		bakedEntities += arena.entities;
+	} else if ( success && !loadingKeys.IsEmpty( ) ) {
+		success = PublishCampaignLoading( stem, loadingKeys, owned );
 	}
 	if ( success ) {
 		const uint64_t held = tableBudget + PathMemory( owned ) + nameStorage + keyStorage +
@@ -14811,6 +14834,82 @@ static bool ReadJK2ObjectiveText( assetSet_t &assets, const char *member, jk2Obj
 		}
 	}
 	return version == 1 && package >= 0 && package <= 255;
+}
+
+static bool AppendCampaignText( idStr &decl, const char *language, const char *value ) {
+	idStr	   converted;
+	const bool legacy = LangDict_ConvertCodePageToUtf8( value, idStr::Length( value ), LANGCP_WESTERN, converted );
+	return CampaignMessageKey( decl, language, legacy ? converted.c_str( ) : value );
+}
+
+static bool ReadCampaignPackage( assetSet_t &assets, const char *text, idStr &decl ) {
+	idStr package;
+	idStr reference;
+	if ( !CampaignMessageReference( text, package, reference ) ) {
+		return false;
+	}
+	// The package itself can contain underscores. Resolve it against
+	// installed packages before looking up the remaining reference.
+	for ( ;; ) {
+		package.ToLower( );
+		assetReference_t file;
+		if ( outputNamespace.academy ) {
+			if ( assets.Find( idStr( "strings/english/" ) + package + ".str", file ) &&
+				 ReadAcademyLoading( assets, package, reference, decl ) ) {
+				return true;
+			}
+		} else {
+			const idStr		   member = idStr( "strip/" ) + package + ".sp";
+			const char		  *ids[]  = { reference.c_str( ) };
+			jk2ObjectiveText_t entry;
+			if ( assets.Find( member, file ) && ReadJK2ObjectiveText( assets, member, &entry, ids, 1 ) &&
+				 !entry.texts[ 0 ].IsEmpty( ) ) {
+				if ( !AppendCampaignText( decl, "", entry.texts[ 0 ] ) ) {
+					return false;
+				}
+				for ( int i = 0; i < jk2ObjectiveLanguageCount; ++i ) {
+					if ( !entry.texts[ i ].IsEmpty( ) &&
+						 !AppendCampaignText( decl, jk2ObjectiveLanguages[ i ].language, entry.texts[ i ] ) ) {
+						return false;
+					}
+				}
+				return true;
+			}
+		}
+		decl.Clear( );
+		const int split = reference.Find( '_' );
+		if ( split < 0 || split + 1 >= reference.Length( ) ) {
+			return false;
+		}
+		package += "_";
+		package += reference.Left( split );
+		reference = reference.Mid( split + 1, reference.Length( ) - split - 1 );
+	}
+}
+
+static bool ReadCampaignLoading( assetSet_t &assets, const bspView_t &bsp, idStr &decl ) {
+	entityView_t entities;
+	if ( !entities.Open( bsp ) ) {
+		return false;
+	}
+	const entityString_t *value = entities.Find( 0, "message" );
+	if ( !value || !value->length ) {
+		return true;
+	}
+	char text[ 1024 ];
+	if ( !entities.CopyString( *value, text, sizeof( text ) ) ) {
+		return false;
+	}
+	// CG_DrawInformation resolves only the leading @ form. Never show
+	// an unavailable package key as a literal campaign title.
+	if ( text[ 0 ] != '@' ) {
+		return AppendCampaignText( decl, "", text );
+	}
+	if ( !ReadCampaignPackage( assets, text, decl ) ) {
+		common->Warning( "jkxQ3Convert: unresolved campaign message %s", text );
+		decl.Clear( );
+	}
+	return true;
 }
 
 static void AppendJK2ObjectiveString( idStr &table, int id, const idStr &value ) {
